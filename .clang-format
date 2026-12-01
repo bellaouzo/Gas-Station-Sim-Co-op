@@ -1,0 +1,12 @@
+# See docs/CONVENTIONS.md section 3. external/ submodules carry their own .clang-format.
+BasedOnStyle: Microsoft
+Language: Cpp
+Standard: c++20
+IndentWidth: 4
+ColumnLimit: 120
+PointerAlignment: Left
+SortIncludes: CaseInsensitive
+IncludeBlocks: Regroup
+AllowShortFunctionsOnASingleLine: Inline
+NamespaceIndentation: None
+FixNamespaceComments: true

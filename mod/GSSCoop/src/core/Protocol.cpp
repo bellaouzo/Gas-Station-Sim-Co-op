@@ -1,0 +1,147 @@
+#include "Protocol.h"
+
+#include "Bytes.h"
+
+namespace gsscoop::core
+{
+namespace
+{
+
+template <class... Ts> struct Overloaded : Ts...
+{
+    using Ts::operator()...;
+};
+
+void write_player(ByteWriter& w, const PlayerInfo& p)
+{
+    w.u8(p.id);
+    w.str(p.name);
+}
+
+PlayerInfo read_player(ByteReader& r)
+{
+    PlayerInfo p;
+    p.id = r.u8();
+    p.name = r.str();
+    return p;
+}
+
+void write_transform(ByteWriter& w, const PlayerTransform& t)
+{
+    w.u8(t.id);
+    w.u32(t.seq);
+    w.f64(t.time);
+    w.vec3(t.pose.pos);
+    w.rot3(t.pose.rot);
+    w.vec3(t.pose.vel);
+}
+
+PlayerTransform read_transform(ByteReader& r)
+{
+    PlayerTransform t;
+    t.id = r.u8();
+    t.seq = r.u32();
+    t.time = r.f64();
+    t.pose.pos = r.vec3();
+    t.pose.rot = r.rot3();
+    t.pose.vel = r.vec3();
+    return t;
+}
+
+std::optional<Message> read_body(MsgType type, ByteReader& r)
+{
+    switch (type)
+    {
+    case MsgType::Hello: {
+        HelloMsg m;
+        m.protocol_version = r.u16();
+        m.name = r.str();
+        m.map = r.str();
+        return m;
+    }
+    case MsgType::Welcome: {
+        WelcomeMsg m;
+        m.your_id = r.u8();
+        const std::uint8_t count = r.u8();
+        for (std::uint8_t i = 0; i < count && r.ok(); ++i)
+        {
+            m.players.push_back(read_player(r));
+        }
+        return m;
+    }
+    case MsgType::Reject: {
+        RejectMsg m;
+        m.reason = static_cast<RejectReason>(r.u8());
+        m.message = r.str();
+        return m;
+    }
+    case MsgType::PlayerJoined:
+        return PlayerJoinedMsg{read_player(r)};
+    case MsgType::PlayerLeft:
+        return PlayerLeftMsg{r.u8()};
+    case MsgType::PlayerTransform:
+        return TransformMsg{read_transform(r)};
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+Bytes encode(const Message& msg)
+{
+    ByteWriter w;
+    std::visit(Overloaded{
+                   [&](const HelloMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::Hello));
+                       w.u16(m.protocol_version);
+                       w.str(m.name);
+                       w.str(m.map);
+                   },
+                   [&](const WelcomeMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::Welcome));
+                       w.u8(m.your_id);
+                       w.u8(static_cast<std::uint8_t>(m.players.size()));
+                       for (const auto& p : m.players)
+                       {
+                           write_player(w, p);
+                       }
+                   },
+                   [&](const RejectMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::Reject));
+                       w.u8(static_cast<std::uint8_t>(m.reason));
+                       w.str(m.message);
+                   },
+                   [&](const PlayerJoinedMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::PlayerJoined));
+                       write_player(w, m.player);
+                   },
+                   [&](const PlayerLeftMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::PlayerLeft));
+                       w.u8(m.id);
+                   },
+                   [&](const TransformMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::PlayerTransform));
+                       write_transform(w, m.transform);
+                   },
+               },
+               msg);
+    return w.take();
+}
+
+std::optional<Message> decode(std::span<const std::uint8_t> data)
+{
+    ByteReader r(data);
+    const auto type = static_cast<MsgType>(r.u8());
+    if (!r.ok())
+    {
+        return std::nullopt;
+    }
+    auto msg = read_body(type, r);
+    if (!msg || !r.ok() || !r.at_end())
+    {
+        return std::nullopt;
+    }
+    return msg;
+}
+
+} // namespace gsscoop::core

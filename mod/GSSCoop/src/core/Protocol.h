@@ -1,0 +1,79 @@
+#pragma once
+// Wire messages. Keep in sync with docs/protocol.md and bump k_protocol_version on any change.
+#include "Types.h"
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace gsscoop::core
+{
+
+enum class MsgType : std::uint8_t
+{
+    Hello = 1,
+    Welcome = 2,
+    Reject = 3,
+    PlayerJoined = 4,
+    PlayerLeft = 5,
+    PlayerTransform = 10,
+};
+
+enum class RejectReason : std::uint8_t
+{
+    Version = 1,
+    MapMismatch = 2,
+    Full = 3,
+};
+
+struct PlayerInfo
+{
+    PlayerId id{k_no_player};
+    std::string name;
+};
+
+struct HelloMsg
+{
+    std::uint16_t protocol_version{};
+    std::string name;
+    std::string map;
+};
+
+struct WelcomeMsg
+{
+    PlayerId your_id{k_no_player};
+    std::vector<PlayerInfo> players;  // everyone already in the session, host included
+};
+
+struct RejectMsg
+{
+    RejectReason reason{};
+    std::string message;
+};
+
+struct PlayerJoinedMsg
+{
+    PlayerInfo player;
+};
+
+struct PlayerLeftMsg
+{
+    PlayerId id{k_no_player};
+};
+
+struct TransformMsg
+{
+    PlayerTransform transform;
+};
+
+using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg>;
+
+Bytes encode(const Message& msg);
+
+// Returns nullopt for unknown types, truncated data, or trailing garbage.
+std::optional<Message> decode(std::span<const std::uint8_t> data);
+
+} // namespace gsscoop::core

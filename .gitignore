@@ -1,0 +1,26 @@
+# Build output
+build/
+out/
+*.dll
+*.pdb
+*.lib
+*.exp
+*.obj
+
+# Game IP: never commit dumps or extracted assets
+research/dumps/
+research/extracted/
+*.pak
+*.usmap
+*.utoc
+*.ucas
+
+# Downloaded third-party tools (UE4SS zips, FModel, etc.)
+tools/
+
+# Editor / OS
+.vs/
+.vscode/
+*.user
+Thumbs.db
+.DS_Store

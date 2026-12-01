@@ -1,0 +1,25 @@
+#pragma once
+// GSSCoop.ini: one file, every key has a default and a comment, generated on first run.
+#include <cstdint>
+#include <filesystem>
+#include <string>
+
+namespace gsscoop::platform
+{
+
+struct Config
+{
+    // [Player]
+    std::string player_name{"Player"};
+    // [Network]
+    std::string join_address{"127.0.0.1"};
+    std::uint16_t port{7777};
+    // [Features]
+    bool sync_players{true};
+    bool verbose_log{false};
+};
+
+// Reads path; writes a commented default file first if it does not exist. Never throws.
+Config load_or_create_config(const std::filesystem::path& path);
+
+} // namespace gsscoop::platform

@@ -1,0 +1,28 @@
+# GSSCoop UE4SS C++ mod. Built from the root CMakeLists (needs the UE4SS target).
+# Sources are listed explicitly; keep the layering from docs/CONVENTIONS.md (game -> net -> core).
+set(TARGET GSSCoop)
+
+add_library(${TARGET} SHARED
+    src/dllmain.cpp
+
+    src/core/Bytes.cpp
+    src/core/Interpolator.cpp
+    src/core/Protocol.cpp
+    src/core/Session.cpp
+
+    src/net/EnetTransport.cpp
+
+    src/platform/Config.cpp
+    src/platform/Platform.cpp
+
+    src/game/CoopController.cpp
+    src/game/LocalPlayer.cpp
+    src/game/Log.cpp
+    src/game/PuppetManager.cpp
+)
+
+target_include_directories(${TARGET} PRIVATE
+    src
+    "${PROJECT_SOURCE_DIR}/external/enet/include"
+)
+target_link_libraries(${TARGET} PUBLIC UE4SS PRIVATE enet)

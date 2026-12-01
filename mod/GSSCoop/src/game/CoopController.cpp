@@ -1,0 +1,191 @@
+#include "CoopController.h"
+
+#include "Log.h"
+#include "core/Version.h"
+#include "platform/Platform.h"
+
+#include <format>
+#include <type_traits>
+#include <variant>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+const char* reject_text(core::RejectReason r)
+{
+    switch (r)
+    {
+    case core::RejectReason::Version:
+        return "version mismatch";
+    case core::RejectReason::MapMismatch:
+        return "different map";
+    case core::RejectReason::Full:
+        return "session full";
+    }
+    return "rejected";
+}
+
+} // namespace
+
+CoopController::CoopController(platform::Config config) : m_config(std::move(config))
+{
+    set_verbose(m_config.verbose_log);
+}
+
+CoopController::~CoopController()
+{
+    m_transport.stop();
+}
+
+void CoopController::tick()
+{
+    const double now = platform::now_seconds();
+    handle_requests(now);
+    if (!m_session)
+    {
+        return;
+    }
+
+    // Leaving the map (menu, reload) ends the session: the other side's world no longer matches.
+    const std::string map = m_local.map_name(now);
+    if (!map.empty() && map != m_session_map)
+    {
+        stop(std::format("map changed to '{}'", map));
+        return;
+    }
+
+    pump_network(now);
+    if (m_session)
+    {
+        send_local_pose(now);
+        m_puppets.update(m_local.world(now), now);
+    }
+}
+
+void CoopController::handle_requests(double now)
+{
+    const bool host = m_host_requested.exchange(false);
+    const bool join = m_join_requested.exchange(false);
+    if (!host && !join)
+    {
+        return;
+    }
+    if (m_session)
+    {
+        stop("left by key press");
+        return;
+    }
+    start(host ? core::Role::Host : core::Role::Client, now);
+}
+
+void CoopController::start(core::Role role, double now)
+{
+    const std::string map = m_local.map_name(now);
+    if (map.empty())
+    {
+        log_warn("session", "no world loaded yet; load your save first");
+        return;
+    }
+
+    std::string error;
+    const bool ok = role == core::Role::Host
+                        ? m_transport.start_host(m_config.port, core::k_max_players - 1, error)
+                        : m_transport.start_client(m_config.join_address, m_config.port, error);
+    if (!ok)
+    {
+        log_error("net", "could not start: " + error);
+        return;
+    }
+
+    m_session = std::make_unique<core::Session>(m_transport, core::SessionConfig{role, m_config.player_name});
+    m_session->set_map(map);
+    m_session_map = map;
+    m_next_send = now;
+    if (role == core::Role::Host)
+    {
+        log_info("session", std::format("hosting on UDP port {} (map '{}', protocol {})", m_config.port, map,
+                                        core::k_protocol_version));
+    }
+    else
+    {
+        log_info("session", std::format("joining {}:{} ...", m_config.join_address, m_config.port));
+    }
+}
+
+void CoopController::stop(std::string_view reason)
+{
+    m_transport.stop();
+    m_session.reset();
+    m_puppets.clear();
+    m_session_map.clear();
+    log_info("session", std::format("session ended ({})", reason));
+}
+
+void CoopController::pump_network(double now)
+{
+    for (const auto& event : m_transport.poll())
+    {
+        m_session->handle(event);
+    }
+    for (const auto& event : m_session->take_events())
+    {
+        apply(event, now);
+        if (!m_session)
+        {
+            return;  // apply() ended the session
+        }
+    }
+}
+
+void CoopController::apply(const core::SessionEvent& event, double now)
+{
+    std::visit(
+        [&](const auto& e) {
+            using T = std::decay_t<decltype(e)>;
+            if constexpr (std::is_same_v<T, core::ev::Welcomed>)
+            {
+                log_info("session", std::format("joined as player {}", e.your_id));
+            }
+            else if constexpr (std::is_same_v<T, core::ev::Rejected>)
+            {
+                log_error("session", std::format("host refused: {} ({})", reject_text(e.reason), e.message));
+            }
+            else if constexpr (std::is_same_v<T, core::ev::RemoteJoined>)
+            {
+                m_puppets.add(e.player);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::RemoteLeft>)
+            {
+                m_puppets.remove(e.id);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::RemoteTransform>)
+            {
+                if (m_config.sync_players)
+                {
+                    m_puppets.push(e.transform, now);
+                }
+            }
+            else if constexpr (std::is_same_v<T, core::ev::Ended>)
+            {
+                stop(e.reason);
+            }
+        },
+        event);
+}
+
+void CoopController::send_local_pose(double now)
+{
+    if (!m_config.sync_players || now < m_next_send || !m_session->active())
+    {
+        return;
+    }
+    m_next_send = now + core::k_send_interval;
+    if (const auto pose = m_local.sample(now))
+    {
+        m_session->send_local_pose(*pose, now);
+    }
+}
+
+} // namespace gsscoop::game

@@ -1,0 +1,2 @@
+# Files allowed to exceed docs/CONVENTIONS.md size limits.
+# Format: relative/path<TAB>reason   (keep this list short; prefer splitting the file)

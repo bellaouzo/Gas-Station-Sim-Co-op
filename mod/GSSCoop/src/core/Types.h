@@ -1,0 +1,42 @@
+#pragma once
+// Plain data types shared by every layer. No UE4SS / Unreal includes (see CONVENTIONS.md).
+#include <cstdint>
+#include <vector>
+
+namespace gsscoop::core
+{
+
+using Bytes = std::vector<std::uint8_t>;
+using PlayerId = std::uint8_t;  // 1 = host, 2..k_max_players = clients, 0 = none
+using PeerId = std::uint32_t;   // transport-level connection handle
+
+inline constexpr PlayerId k_no_player = 0;
+inline constexpr PlayerId k_host_player = 1;
+
+struct Vec3
+{
+    float x{}, y{}, z{};
+};
+
+// Unreal FRotator order and units (degrees).
+struct Rot3
+{
+    float pitch{}, yaw{}, roll{};
+};
+
+struct Pose
+{
+    Vec3 pos;
+    Rot3 rot;
+    Vec3 vel;
+};
+
+struct PlayerTransform
+{
+    PlayerId id{k_no_player};
+    std::uint32_t seq{};
+    double time{};  // sender clock, seconds
+    Pose pose;
+};
+
+} // namespace gsscoop::core

@@ -1,0 +1,89 @@
+// UE4SS entry point only: mod metadata, keybinds, and the game-thread tick hook.
+// All behaviour lives in game/CoopController.
+#include "core/Version.h"
+#include "game/CoopController.h"
+#include "game/Log.h"
+#include "platform/Config.h"
+#include "platform/Platform.h"
+
+#include <Mod/CppUserModBase.hpp>
+#include <UE4SSProgram.hpp>
+#include <Unreal/Hooks/Hooks.hpp>
+
+#include <filesystem>
+#include <memory>
+#include <string>
+
+namespace
+{
+
+using namespace gsscoop;
+
+class GSSCoopMod final : public RC::CppUserModBase
+{
+  public:
+    GSSCoopMod()
+    {
+        ModName = STR("GSSCoop");
+        const std::string version = core::k_mod_version;
+        ModVersion = RC::StringType(version.begin(), version.end());
+        ModDescription = STR("Co-op for Gas Station Simulator: see other players in your station.");
+        ModAuthors = STR("GSSCoop contributors");
+
+        const auto config_path =
+            std::filesystem::path(RC::UE4SSProgram::get_program().get_mods_directory()) / "GSSCoop" / "config" /
+            "GSSCoop.ini";
+        m_controller = std::make_unique<game::CoopController>(platform::load_or_create_config(config_path));
+
+        // Keybind callbacks run on the UE4SS update thread: only set request flags here.
+        register_keydown_event(RC::Input::Key::F7, [this] {
+            if (platform::own_window_has_focus())
+            {
+                m_controller->request_host_toggle();
+            }
+        });
+        register_keydown_event(RC::Input::Key::F8, [this] {
+            if (platform::own_window_has_focus())
+            {
+                m_controller->request_join_toggle();
+            }
+        });
+    }
+
+    ~GSSCoopMod() override
+    {
+        if (m_tick_id != RC::Unreal::Hook::ERROR_ID)
+        {
+            RC::Unreal::Hook::UnregisterCallback(m_tick_id);
+        }
+        m_controller.reset();  // stops the network thread
+    }
+
+    auto on_unreal_init() -> void override
+    {
+        m_tick_id = RC::Unreal::Hook::RegisterEngineTickPreCallback(
+            [this](auto&, RC::Unreal::UEngine*, float, bool) { m_controller->tick(); },
+            {false, false, STR("GSSCoop"), STR("GameThreadTick")});
+        game::log_info("mod", std::string("GSSCoop ") + core::k_mod_version + " loaded: F7 host, F8 join (press again to leave)");
+    }
+
+  private:
+    std::unique_ptr<game::CoopController> m_controller;
+    RC::Unreal::Hook::GlobalCallbackId m_tick_id{RC::Unreal::Hook::ERROR_ID};
+};
+
+} // namespace
+
+#define GSSCOOP_API __declspec(dllexport)
+extern "C"
+{
+    GSSCOOP_API RC::CppUserModBase* start_mod()
+    {
+        return new GSSCoopMod();
+    }
+
+    GSSCOOP_API void uninstall_mod(RC::CppUserModBase* mod)
+    {
+        delete mod;
+    }
+}

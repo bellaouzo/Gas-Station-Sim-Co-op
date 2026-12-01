@@ -1,0 +1,246 @@
+#include "Session.h"
+
+#include "Version.h"
+
+#include <algorithm>
+#include <format>
+
+namespace gsscoop::core
+{
+
+Session::Session(Transport& transport, SessionConfig config) : m_transport(transport), m_config(std::move(config))
+{
+    if (m_config.role == Role::Host)
+    {
+        m_local_id = k_host_player;
+    }
+}
+
+std::vector<SessionEvent> Session::take_events()
+{
+    return std::exchange(m_events, {});
+}
+
+void Session::handle(const TransportEvent& event)
+{
+    using Kind = TransportEvent::Kind;
+    const bool host = m_config.role == Role::Host;
+
+    if (event.kind == Kind::Connected)
+    {
+        if (host)
+        {
+            m_remotes.push_back(Remote{event.peer, k_no_player, {}});
+            return;
+        }
+        m_connected = true;
+        m_host_peer = event.peer;
+        m_transport.send(event.peer, encode(HelloMsg{k_protocol_version, m_config.player_name, m_map}),
+                         Channel::Reliable);
+        return;
+    }
+
+    if (event.kind == Kind::Disconnected)
+    {
+        if (host)
+        {
+            host_disconnected(event.peer);
+            return;
+        }
+        const bool was_connected = m_connected;
+        for (const auto& r : m_remotes)
+        {
+            m_events.emplace_back(ev::RemoteLeft{r.id});
+        }
+        m_remotes.clear();
+        m_local_id = k_no_player;
+        m_connected = false;
+        m_events.emplace_back(ev::Ended{was_connected ? "connection to host closed" : "could not reach host"});
+        return;
+    }
+
+    const auto msg = decode(event.data);
+    if (!msg)
+    {
+        return;  // malformed or unknown: ignore (fail soft)
+    }
+    if (host)
+    {
+        host_receive(event.peer, *msg);
+    }
+    else
+    {
+        client_receive(*msg);
+    }
+}
+
+void Session::host_receive(PeerId peer, const Message& msg)
+{
+    if (const auto* hello = std::get_if<HelloMsg>(&msg))
+    {
+        host_hello(peer, *hello);
+        return;
+    }
+    const auto* t = std::get_if<TransformMsg>(&msg);
+    Remote* from = find_by_peer(peer);
+    if (!t || !from || from->id == k_no_player)
+    {
+        return;  // clients may only send transforms after the handshake
+    }
+    TransformMsg relayed = *t;
+    relayed.transform.id = from->id;  // never trust the sender's claimed id
+    m_events.emplace_back(ev::RemoteTransform{relayed.transform});
+    send_to_clients(relayed, Channel::Unreliable, peer);
+}
+
+void Session::host_hello(PeerId peer, const HelloMsg& hello)
+{
+    Remote* client = find_by_peer(peer);
+    if (!client || client->id != k_no_player)
+    {
+        return;  // unknown peer or duplicate Hello
+    }
+    if (hello.protocol_version != k_protocol_version)
+    {
+        reject(peer, RejectReason::Version,
+               std::format("protocol {} != host protocol {}; install the same GSSCoop version",
+                           hello.protocol_version, k_protocol_version));
+        return;
+    }
+    if (hello.map != m_map)
+    {
+        reject(peer, RejectReason::MapMismatch,
+               std::format("you are on '{}' but the host is on '{}'; load the same save first", hello.map, m_map));
+        return;
+    }
+    const PlayerId id = next_free_id();
+    if (id == k_no_player)
+    {
+        reject(peer, RejectReason::Full, "session is full");
+        return;
+    }
+
+    WelcomeMsg welcome{id, {PlayerInfo{m_local_id, m_config.player_name}}};
+    for (const auto& r : m_remotes)
+    {
+        if (r.id != k_no_player)
+        {
+            welcome.players.push_back(PlayerInfo{r.id, r.name});
+        }
+    }
+    client->id = id;
+    client->name = hello.name;
+    m_transport.send(peer, encode(welcome), Channel::Reliable);
+
+    const PlayerInfo info{id, hello.name};
+    send_to_clients(PlayerJoinedMsg{info}, Channel::Reliable, peer);
+    m_events.emplace_back(ev::RemoteJoined{info});
+}
+
+void Session::host_disconnected(PeerId peer)
+{
+    const auto it = std::find_if(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.peer == peer; });
+    if (it == m_remotes.end())
+    {
+        return;
+    }
+    const PlayerId id = it->id;
+    m_remotes.erase(it);
+    if (id != k_no_player)
+    {
+        m_events.emplace_back(ev::RemoteLeft{id});
+        send_to_clients(PlayerLeftMsg{id}, Channel::Reliable, peer);
+    }
+}
+
+void Session::client_receive(const Message& msg)
+{
+    if (const auto* w = std::get_if<WelcomeMsg>(&msg))
+    {
+        m_local_id = w->your_id;
+        m_events.emplace_back(ev::Welcomed{w->your_id});
+        for (const auto& p : w->players)
+        {
+            m_remotes.push_back(Remote{m_host_peer, p.id, p.name});
+            m_events.emplace_back(ev::RemoteJoined{p});
+        }
+    }
+    else if (const auto* r = std::get_if<RejectMsg>(&msg))
+    {
+        m_events.emplace_back(ev::Rejected{r->reason, r->message});
+    }
+    else if (const auto* j = std::get_if<PlayerJoinedMsg>(&msg))
+    {
+        m_remotes.push_back(Remote{m_host_peer, j->player.id, j->player.name});
+        m_events.emplace_back(ev::RemoteJoined{j->player});
+    }
+    else if (const auto* l = std::get_if<PlayerLeftMsg>(&msg))
+    {
+        std::erase_if(m_remotes, [&](const Remote& r) { return r.id == l->id; });
+        m_events.emplace_back(ev::RemoteLeft{l->id});
+    }
+    else if (const auto* t = std::get_if<TransformMsg>(&msg))
+    {
+        if (active() && t->transform.id != m_local_id)
+        {
+            m_events.emplace_back(ev::RemoteTransform{t->transform});
+        }
+    }
+}
+
+void Session::send_local_pose(const Pose& pose, double time)
+{
+    if (!active())
+    {
+        return;
+    }
+    const TransformMsg msg{PlayerTransform{m_local_id, ++m_seq, time, pose}};
+    if (m_config.role == Role::Host)
+    {
+        send_to_clients(msg, Channel::Unreliable, PeerId{});
+    }
+    else
+    {
+        m_transport.send(m_host_peer, encode(msg), Channel::Unreliable);
+    }
+}
+
+void Session::reject(PeerId peer, RejectReason reason, std::string message)
+{
+    m_transport.send(peer, encode(RejectMsg{reason, std::move(message)}), Channel::Reliable);
+    m_transport.disconnect(peer);
+}
+
+void Session::send_to_clients(const Message& msg, Channel channel, PeerId except)
+{
+    const Bytes bytes = encode(msg);
+    for (const auto& r : m_remotes)
+    {
+        if (r.id != k_no_player && r.peer != except)
+        {
+            m_transport.send(r.peer, bytes, channel);
+        }
+    }
+}
+
+PlayerId Session::next_free_id() const
+{
+    for (int id = k_host_player + 1; id <= k_max_players; ++id)
+    {
+        const bool taken =
+            std::any_of(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; });
+        if (!taken)
+        {
+            return static_cast<PlayerId>(id);
+        }
+    }
+    return k_no_player;
+}
+
+Session::Remote* Session::find_by_peer(PeerId peer)
+{
+    const auto it = std::find_if(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.peer == peer; });
+    return it == m_remotes.end() ? nullptr : &*it;
+}
+
+} // namespace gsscoop::core

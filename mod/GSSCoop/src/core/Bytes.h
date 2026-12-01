@@ -1,0 +1,57 @@
+#pragma once
+// Little-endian binary writer/reader for the wire protocol (docs/protocol.md).
+#include "Types.h"
+
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace gsscoop::core
+{
+
+class ByteWriter
+{
+  public:
+    void u8(std::uint8_t v);
+    void u16(std::uint16_t v);
+    void u32(std::uint32_t v);
+    void f32(float v);
+    void f64(double v);
+    void str(std::string_view s);  // u8 length + UTF-8 bytes, truncated to 255
+    void vec3(const Vec3& v);
+    void rot3(const Rot3& r);
+
+    Bytes take() { return std::move(m_buf); }
+
+  private:
+    void raw(const void* data, std::size_t size);
+    Bytes m_buf;
+};
+
+// Every read past the end returns a zero value and clears ok(); check ok() once at the end.
+class ByteReader
+{
+  public:
+    explicit ByteReader(std::span<const std::uint8_t> data) : m_data(data) {}
+
+    std::uint8_t u8();
+    std::uint16_t u16();
+    std::uint32_t u32();
+    float f32();
+    double f64();
+    std::string str();
+    Vec3 vec3();
+    Rot3 rot3();
+
+    bool ok() const { return m_ok; }
+    bool at_end() const { return m_pos == m_data.size(); }
+
+  private:
+    bool raw(void* out, std::size_t size);
+    std::span<const std::uint8_t> m_data;
+    std::size_t m_pos{};
+    bool m_ok{true};
+};
+
+} // namespace gsscoop::core
