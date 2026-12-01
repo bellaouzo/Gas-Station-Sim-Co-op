@@ -1,0 +1,6 @@
+[submodule "external/RE-UE4SS"]
+	path = external/RE-UE4SS
+	url = https://github.com/UE4SS-RE/RE-UE4SS.git
+[submodule "external/enet"]
+	path = external/enet
+	url = https://github.com/lsalzman/enet.git
