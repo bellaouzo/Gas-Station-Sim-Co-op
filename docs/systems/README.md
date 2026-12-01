@@ -26,4 +26,7 @@ The sync cards on the Trello roadmap point at these files. A system is "mapped" 
 
 - **"GameAction" classes** (`UAddMoneyGameAction`, `USpawnEventGameAction`, ...): a possible central command pattern. They may be the cleanest single place to intercept authoritative changes. Still to be confirmed with traces.
 - **"Handle actor"** (`GSSCharacterBase:SetHandleActor`): the game's name for whatever the player currently holds or uses.
-- **`InteractableActor:GetCurrentUser` / `GetCurrentEmployee`**: the game already models "who is using this object". Ownership locks can build on it.
+- **`InteractableActor:GetCurrentUser` / `GetCurrentEmployee`**: the game already models "who is using this object". Ownership locks can build on it. However, `AInteractableActor` has no plain current-user field, so it's unclear how this is stored (`interaction.md`).
+- **`GSS_InteractionManager:OnHandleActorUpdated`** fires on *every* change of the held object (pickup, throw, pump nozzle). It's the single best hook for `HoldChanged`; read `AGSSCharacterBase.HandleActor` (offset 0x0520).
+- **The RNG is global and unseeded (hypothesis):** `GSS2.hpp` contains no `FRandomStream`, so sharing a seed won't keep machines in step. Every random outcome (customer spawns, tasks, trunk loot) must be **decided on the host and replicated as a result**.
+- **Some setters already carry "who did it":** e.g. `UTrafficManagerSubsystem:SetFuelSellPrice(FuelType, NewPrice, BroadcastUpdate, ActionInstigator)`. Changes made through the game's action system may be attributable to a player, which is useful for request/result sync.
