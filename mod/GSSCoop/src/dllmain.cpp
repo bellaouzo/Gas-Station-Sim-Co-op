@@ -4,7 +4,7 @@
 #include "game/CoopController.h"
 #include "game/Log.h"
 #include "platform/Config.h"
-#include "platform/Platform.h"
+#include "common/Platform.h"
 
 #include <Mod/CppUserModBase.hpp>
 #include <UE4SSProgram.hpp>

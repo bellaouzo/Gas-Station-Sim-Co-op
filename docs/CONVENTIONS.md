@@ -10,21 +10,24 @@ The layout follows [Pitchfork](https://github.com/vector-of-bool/pitchfork), wit
 external/            third-party code as git submodules. NEVER edited here.
   RE-UE4SS/          pinned to the tag matching the installed UE4SS.dll (ABI!)
   enet/
-mod/GSSCoop/         UE4SS C++ mod
+mod/common/          static lib GSSCommon shared by all C++ mods: clock, window focus, INI helpers.
+                     No UE4SS includes. Included as "common/Platform.h", "common/Ini.h".
+mod/GSSCoop/         UE4SS C++ mod (shipped)
   src/dllmain.cpp    entry point only (start_mod / uninstall_mod, CppUserModBase subclass)
   src/core/          pure logic: protocol encode/decode, interpolation, session state.
                      Plain structs in, plain structs out. NO UE4SS / Unreal includes.
   src/net/           ENet transport and network thread. No UE4SS includes.
-  src/platform/      small Win32 helpers (config INI, clock, window focus). No UE4SS includes.
+  src/platform/      GSSCoop config (GSSCoop.ini). No UE4SS includes.
   src/game/          everything that touches UObjects: hooks, pawn sampling, puppets.
-  tests/             unit tests; link only core/ (and net/ where useful). Run off-game.
-mod/CoopProbe/       Lua research mod (spike tooling, not shipped)
+mod/GSSTracer/       UE4SS C++ research mod: function-call tracer (not shipped)
+mod/tests/           one off-game test executable for every mod's pure code (no UE4SS)
+mod/CoopProbe/       Lua research mod (spike tooling, dumps; not shipped)
 scripts/             deploy, launch, checks (PowerShell)
 docs/                see "Docs" below
 research/            local-only dumps/notes from the game (git-ignored)
 ```
 
-**Dependency direction:** `game -> net -> core`, and `game -> platform`. `core` depends on nothing. Only `game/` may include UE4SS headers. This keeps most logic unit-testable without launching the game ("functional core, imperative shell").
+**Dependency direction:** `game -> net -> core`, and `game -> platform -> common`. `core` depends on nothing. Code needed by more than one mod goes in `mod/common`; never copy it between mods. Only `game/` may include UE4SS headers. This keeps most logic unit-testable without launching the game ("functional core, imperative shell").
 
 ## 2. Size limits
 

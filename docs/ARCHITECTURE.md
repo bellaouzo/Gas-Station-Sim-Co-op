@@ -40,9 +40,12 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
   - One ENet thread per session, with mutex-guarded in and out queues.
   - Channel 0 is reliable; channel 1 is unreliable and sequenced.
 
-### `platform/`: Win32 helpers, no UE4SS
-- **`Config`:** `GSSCoop.ini`, generated with commented defaults.
+### `platform/`: no UE4SS
+- **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`).
+
+### `mod/common/` (static lib `GSSCommon`, shared by all C++ mods, no UE4SS)
 - **`Platform`:** a monotonic clock and `own_window_has_focus`.
+- **`Ini`:** `ensure_ini`, `ini_string` and `ini_int`.
 
 ### `game/`: the only layer that includes UE4SS/Unreal headers
 - **`CoopController`:** owns the transport, session, local player and puppets. It's driven by `tick()`.
@@ -52,7 +55,21 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 
 ### Other
 - **`dllmain.cpp`:** the UE4SS entry (`start_mod`/`uninstall_mod`), keybinds, and the EngineTick hook registration.
-- **`mod/GSSCoop/tests/`:** a standalone test executable (core + net + ENet, no UE4SS). Run it with `scripts/build.ps1 -Tests`.
+- **`mod/tests/`:** one standalone test executable for every mod's pure code (GSSCoop core + net + ENet loopback, GSSTracer `TraceFilter`), with no UE4SS. Run it with `scripts/build.ps1 -Tests`.
+
+## Research tooling (not shipped)
+
+### `mod/GSSTracer`: a function-call tracer (UE4SS C++)
+- **What it hooks:**
+  - **S:** Blueprint function bodies, via `ProcessLocalScriptFunction`. In 4.27, `ProcessInternal` funnels into it.
+  - **N:** every native UFunction under `/Script/GSS2.`, via per-function hooks installed on first use.
+  - **E:** other native functions called through ProcessEvent.
+- **Filtering:** `TraceFilter` (pure, unit-tested) applies the include/exclude path filters, mutes functions above a calls-per-second limit, and mutes everything that fires during a baseline window.
+- **Output:** an indented call tree plus a summary, written to `Mods/GSSTracer/traces/trace-<time>.log`.
+
+### `mod/CoopProbe` (Lua)
+- The listen-server spike, pawn logging and test spawns.
+- Runs every UE4SS dumper with F11, or automatically when `scripts/dump-game.ps1` arms it.
 
 ## Invariants
 

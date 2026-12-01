@@ -24,5 +24,18 @@ All notable changes to this project are documented here. The format follows [Kee
   - **Network:** transforms are sent at 20 Hz.
   - **Puppets:** remote players appear as interpolated cubes.
   - **Config:** `Mods/GSSCoop/config/GSSCoop.ini`, with name, join address, port and feature flags.
+- `scripts/dump-game.ps1` and the CoopProbe F11 key / auto-dump-on-load run every UE4SS dumper and collect the results into `research/dumps/`.
+- FModel is set up under `tools/` (git-ignored).
+- GSSTracer research mod. It hooks Blueprint script calls, native `/Script/GSS2` functions and ProcessEvent natives.
+  - **Keys:** F3 records a baseline that mutes idle noise, F2 starts and stops a recording, F4 clears the mutes.
+  - **Filtering:**
+    - Functions that run on 4 consecutive frames are muted, as are functions called more than 30 times a second.
+    - Bursts of calls within a single frame are kept.
+    - Include/exclude filters are set in `GSSTracer.ini`.
+  - **Output:** an indented trace with a summary.
+
+### Changed
+- Shared code moved to `mod/common` (the GSSCommon static lib: clock, focus, INI helpers).
+- Unit tests moved to `mod/tests` and now cover the tracer's filter too (49 tests).
 - `scripts/build.ps1` builds the mod and runs the off-game unit tests (43 tests: core and ENet loopback).
 - `scripts/deploy.ps1` installs C++ mods to `dlls/main.dll` and adds them to `mods.txt`.

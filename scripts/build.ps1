@@ -28,7 +28,7 @@ function Invoke-Checked([string[]] $cmdArgs) {
 }
 
 if ($Tests) {
-    $src = Join-Path $root 'mod\GSSCoop\tests'
+    $src = Join-Path $root 'mod\tests'
     $bin = Join-Path $root 'build\tests'
     Invoke-Checked @('-S', $src, '-B', $bin, '-G', $generator, '-A', 'x64')
     Invoke-Checked @('--build', $bin, '--config', 'Debug')

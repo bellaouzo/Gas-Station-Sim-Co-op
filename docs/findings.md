@@ -73,6 +73,50 @@ NativePlatformService=Steam
     - The client stack runs through ProcessEvent.
   - So the transport works (IpNetDriver through NetDriverEOS passthrough). The game's Blueprints are not written for a second player or for running as a net client.
 
+## Dump index (build 22000268, 2026-12-01)
+
+The dumps are in `research/dumps/build-22000268/` (git-ignored). Regenerate them with `scripts/dump-game.ps1`.
+- **Contents:** 1408 CXX headers, the object dump, `.usmap`, Lua types, and actor CSV.
+- **Native module:** `GSS2.hpp` defines 867 native classes and structs.
+
+Starting points per system (native unless marked *BP*):
+
+| System | Classes |
+|---|---|
+| Game state / managers | `AGSSGameState` (*BP* `GSSGameState_BP`, `GSSGameState_BP_AiManger`), `AGlobalGameEventManager`, `UGlobalEventSubsystem`, `UGameManagerLibrary` |
+| Save | `UGSSSaveGame`, `USaveSlot`, `USaveGameInstanceSubsystem`, `ASaveGameDataActor` (*BP* `DemoMapkaSaveGameActor_BP`), `UGSSStatSave`, per-DLC `USaveGame*ActorComponent` |
+| Money / economy | `UAddMoneyGameAction`, `UMoneyTransferEvent`, `UPC_MoneyTransfer`, `UEconomyTracker`, `UEconomyTrackingSubsystem`, `UEconomyBlueprintLibrary`, `UStatKeeper`, `UFameManager` |
+| Customers / AI | `AGSSNPAICharacterBase`, `AGSSNPAIManager`, `UAIManager`, `AAIVehicleController`, `UTrafficManagerSubsystem`, `UPathfindingManager`, `UDA_SpecificShoppingAITask`, `URushHourEvent` |
+| Interaction / items | `IInteraction`, `UGSS_InteractionManager`, `AInteractableActor`, `AItem`, `AItemBox`, `AKeyItem`, `AGasStationProduct`, `AShelf`, *BP* `PickUpItem_Base` |
+| Shop / checkout | `ACashShop`, `ACentralShop`, `UTaskCash`, *BP* `CashShop_BP`, `Cashing_Minigame`, `WBP_CashDesk_Widget` |
+| Fuel | `AFuelStation`, `AFuelEnter` (*BP* `FuelEnter_*` per car type), `AFuelPistolBase`, `AFuelPriceBoard`, `UDA_FuelData`, `UAddGasStationFuelGameAction`, `UPC_FuelOrder` |
+| Car services | `ACarWash*`, `ACarLift`, `UCustomerRepairCar`, `AVehiclePart` |
+| Orders / deliveries | `UPC_OrderList`, `UPC_OrderPreset`, `UPC_DeliveryStatus`, *BP* `Delivery_Base`, `DeliveryMarker_BP` |
+| Building / upgrades | `AInteractableBuilding`, `ABuildingBlueprint`, `UFeatureUpgrade`, `UDA_BuildingUpgrades`, `UPC_Upgrades`, *BP* `WBP_PlacingShelfs` |
+| Employees | `UEmployeeTask`, `UEmployeeShift`, `UShiftsManager`, *BP* `Employee_Base` / `_Cash` / `_Fuel` / `_Cleaning` / `_Garage` |
+| Quests / events | `UGSSQuest`, `UQuestSubsystem`, `UGSS_QuestManager`, `UTutorialManager`, `UGSSEvent`, `AQuestChallengeManager` |
+| Trash / cleaning | `ATrashBin`, `ATrashItemBase`, `ADirtyDecal`, *BP* `DirtyActor_*` |
+| Vehicles | `AGSSWheeledVehicle`, `APlayerVehicle`, `UNewVehicleMovementComponent`, `AWaterVehicle` |
+| DLC managers | `ADLCAirstripManager`, `ADLCDriveInCinemaManager`, `ADLCTradingSystemManager`, `AJunkyardManager`, `URVCampManager`, `UDLCShadyDealsManager`, `APartyTime` |
+
+**Note:** the "GameAction" classes (`UAddMoneyGameAction`, `USpawnEventGameAction`, `UUnlockItemGameAction`, ...) look like a central command pattern. They may be the cleanest place to hook authoritative changes.
+
+## Trace 1: trash, customer spawn, fuel pump (GSSTracer, 2026-12-01)
+
+- **File:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (git-ignored).
+- **Hooks verified:** all three fire (raw E=9703, S=264443, N=62124 in about 13 s).
+
+| Action | Hook candidates | Sync notes |
+|---|---|---|
+| Look at an item | `Item:DisplayInteractionInfo`, `Item:CanBeInteractable`, `Product:GetInteractionName` | Per-frame UI; local only |
+| Pick up (LMB) | `PlayerCharacter_BP:Action_LPM_Pressed` → `ForceTraceLine` → `Item:SimpleInteraction`; `GSS_InteractionManager:OnHandleActorUpdated`, `GSSCharacterBase:SetHandleActor` | "Handle actor" = what the player holds. Replicate for held-item display and ownership locks |
+| Throw (RMB minigame) | `Action_RPM_Pressed`, `Item:UseItem`, `00_TrashItem:UseItem`, `TrashItem:ReceiveHit`, `Product:HandleLanding`, `Product:BeginOverlapOnTrash` | Physics item → transform stream; trash-bin overlap = host-decided result |
+| Customer leaves | `AIHumanBase_BP:DestroySelf`, `TaskBase:FinishEndTask`, `PathPoint:StopReservePathPoint`, `GSSWayPoint:EndPlayAITargetPoint` | Despawn is host-only |
+| **Customer car spawns** | `AIManager_BP:TrySpawnVehicle` → `AIManager:TrySpawnVehicle` → `RandomCustomerVehicleAndCharacter` → `RandomCharacter` / `GenerateTasks` / `GenerateRandomTasks`; then `AI_Human:StartAI`, `TaskBase:StartTask` | **Host-only RNG**: suppress on clients, replicate the result |
+| Customer drives in | `GSSWheeledVehicle:PreStartDriving` / `StartDriving`, `PathfindingManager:FindPath`, `NewVehicleMovementComponent:TryStartDriving` | Client replicas: interpolate, AI off |
+| Fuel pump | `FuelStation_Bp:SimpleInteraction`, `FuelPistol:PistolUse` / `PutDownPistol`, `FuelStation_Bp:PistolUserChanged`, `FuelEnter:GetVehicleInventory`, `InteractableActor:GetCurrentUser` | Lock the pump per user; `GetCurrentUser` / `GetCurrentEmployee` already model "who uses this" |
+| **Trunk loot roll** | `BackMask:RandomAwards` → `AwardMoney` / `AwardProduct` / `AwardDecoration`, `InventoryComponent:AddMoneyInventory`, `BackMask:SetLockDifficulty` | **Host-only RNG** |
+
 ## Architecture decision: **B (custom sync layer)**
 
 Native replication connects but crashes both host and client within 4 s, inside the game's own logic. There's no PDB, and every gameplay BP would need patching.

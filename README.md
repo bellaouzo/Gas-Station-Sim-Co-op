@@ -32,8 +32,10 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
 | Path | What it is |
 |---|---|
 | `mod/GSSCoop/` | The UE4SS **C++** mod. Its layers are `src/core` (pure), `net` (ENet), `platform`, and `game` (UE4SS). |
-| `mod/GSSCoop/tests/` | Off-game unit tests for core and net. |
-| `mod/CoopProbe/` | The UE4SS **Lua** research mod used for the feasibility spike (see `docs/findings.md`). |
+| `mod/common/` | Code shared by the C++ mods: clock, window focus, INI helpers. |
+| `mod/GSSTracer/` | A research **C++** mod that logs which game functions run when you do something. |
+| `mod/tests/` | Off-game unit tests for every mod's pure code. |
+| `mod/CoopProbe/` | The UE4SS **Lua** research mod used for the feasibility spike and the dumps (see `docs/findings.md`). |
 | `external/` | Pinned submodules: RE-UE4SS v4.0.0 and ENet v1.3.18. Never edit these. |
 | `scripts/` | `build`, `deploy`, `launch-two`, `check-size`, `net-override` |
 | `docs/` | Architecture, conventions, protocol, findings, ADRs |
@@ -60,12 +62,22 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
 
 ### Research tools
 
-- **FModel** ([fmodel.app](https://fmodel.app)) browses the pak: `GAME_UE4_27`, no AES key. Load the `.usmap` from the UE4SS dumpers.
-- **UE4SS dumps** (CXX headers, USMAP, objects) go in `research/dumps/`, which is git-ignored because it's game IP.
+- **UE4SS dumps:** `.\scripts\dump-game.ps1` starts the game. You load a save, and CoopProbe runs every dumper (objects, CXX headers, USMAP, Lua types, actors). The script then copies the results into `research\dumps\build-<steam build>\`, which is git-ignored because it's game IP.
+  - Dumpers only see loaded classes, so always dump with a save loaded.
+  - In game, **F11** re-runs the dump. Collect afterwards with `-CollectOnly`.
+- **FModel** (`tools\FModel\FModel.exe`, git-ignored; download it from [fmodel.app](https://fmodel.app)) browses the pak.
+  - In *Settings → Directory selector*, add the game folder `...\Gas Station Simulator`, set UE version **GAME_UE4_27**, and leave the AES key empty.
+  - Optionally set *Settings → Mapping file* to the dumped `Mappings.usmap`.
+- **GSSTracer** (`.\scripts\build.ps1 -Target GSSTracer`, then `.\scripts\deploy.ps1 -Mod GSSTracer`) answers "which game functions run when I do X?":
+  1. Load a save and stand still. Press **F3** to record a 5 s baseline, which mutes the idle noise.
+  2. Press **F2**, do the action (sell an item, pump fuel, ...), then press **F2** again.
+  3. Read `ue4ss\Mods\GSSTracer\traces\trace-<time>.log`. It has an indented call tree and a summary of every function that fired.
+  4. **F4** clears the mutes. Filters live in `Mods\GSSTracer\config\GSSTracer.ini`.
 - **CoopProbe keys:**
   - F5: log the pawn and net state.
   - F6: spawn a test cube.
   - F9: arm listen-hosting on the next save load.
   - F10: join.
+  - F11: run every UE4SS dumper.
 
   Each instance logs to `Mods\CoopProbe\probe-<role>.log`.

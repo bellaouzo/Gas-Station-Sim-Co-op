@@ -1,0 +1,33 @@
+# Off-game unit tests for every mod's pure code (no UE4SS). Build+run: .\scripts\build.ps1 -Tests
+#   GSSCoop: core/ + net/ (with ENet loopback)   GSSTracer: TraceFilter
+cmake_minimum_required(VERSION 3.22)
+project(GSSCoopTests LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+set(COOP_SRC "${REPO_ROOT}/mod/GSSCoop/src")
+set(TRACER_SRC "${REPO_ROOT}/mod/GSSTracer/src")
+add_subdirectory("${REPO_ROOT}/external/enet" "${CMAKE_BINARY_DIR}/enet" EXCLUDE_FROM_ALL)
+
+add_executable(GSSCoopTests
+    TestMain.cpp
+    test_bytes.cpp
+    test_protocol.cpp
+    test_interpolator.cpp
+    test_session.cpp
+    test_enet.cpp
+    test_tracefilter.cpp
+    "${COOP_SRC}/core/Bytes.cpp"
+    "${COOP_SRC}/core/Protocol.cpp"
+    "${COOP_SRC}/core/Session.cpp"
+    "${COOP_SRC}/core/Interpolator.cpp"
+    "${COOP_SRC}/net/EnetTransport.cpp"
+    "${TRACER_SRC}/TraceFilter.cpp"
+)
+target_include_directories(GSSCoopTests PRIVATE "${COOP_SRC}" "${TRACER_SRC}" "${REPO_ROOT}/external/enet/include")
+target_link_libraries(GSSCoopTests PRIVATE enet)
+if(MSVC)
+    target_compile_options(GSSCoopTests PRIVATE /W4 /permissive- /utf-8)
+endif()

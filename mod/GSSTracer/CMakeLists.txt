@@ -1,0 +1,13 @@
+# GSSTracer: research-only UE4SS C++ mod (function-call tracer). Not shipped to players.
+set(TARGET GSSTracer)
+
+add_library(${TARGET} SHARED
+    src/dllmain.cpp
+    src/TraceFilter.cpp
+    src/Tracer.cpp
+    src/TracerConfig.cpp
+    src/TracerLog.cpp
+)
+
+target_include_directories(${TARGET} PRIVATE src)
+target_link_libraries(${TARGET} PUBLIC UE4SS PRIVATE GSSCommon)

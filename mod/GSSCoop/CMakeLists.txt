@@ -13,7 +13,6 @@ add_library(${TARGET} SHARED
     src/net/EnetTransport.cpp
 
     src/platform/Config.cpp
-    src/platform/Platform.cpp
 
     src/game/CoopController.cpp
     src/game/LocalPlayer.cpp
@@ -25,4 +24,4 @@ target_include_directories(${TARGET} PRIVATE
     src
     "${PROJECT_SOURCE_DIR}/external/enet/include"
 )
-target_link_libraries(${TARGET} PUBLIC UE4SS PRIVATE enet)
+target_link_libraries(${TARGET} PUBLIC UE4SS PRIVATE GSSCommon enet)

@@ -1,0 +1,45 @@
+#include "Ini.h"
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+
+#include <fstream>
+#include <system_error>
+
+namespace gsscoop::platform
+{
+
+void ensure_ini(const std::filesystem::path& path, std::string_view default_text)
+{
+    std::error_code ec;
+    if (std::filesystem::exists(path, ec))
+    {
+        return;
+    }
+    std::filesystem::create_directories(path.parent_path(), ec);
+    std::ofstream(path) << default_text;
+}
+
+std::string ini_string(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key,
+                       const std::string& fallback)
+{
+    wchar_t buf[1024]{};
+    const std::wstring wfallback(fallback.begin(), fallback.end());
+    GetPrivateProfileStringW(section, key, wfallback.c_str(), buf, static_cast<DWORD>(std::size(buf)),
+                             path.wstring().c_str());
+    const int len = WideCharToMultiByte(CP_UTF8, 0, buf, -1, nullptr, 0, nullptr, nullptr);
+    std::string out(len > 0 ? len - 1 : 0, '\0');
+    if (len > 1)
+    {
+        WideCharToMultiByte(CP_UTF8, 0, buf, -1, out.data(), len, nullptr, nullptr);
+    }
+    return out;
+}
+
+int ini_int(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, int fallback)
+{
+    return static_cast<int>(GetPrivateProfileIntW(section, key, fallback, path.wstring().c_str()));
+}
+
+} // namespace gsscoop::platform

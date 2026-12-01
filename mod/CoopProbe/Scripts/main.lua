@@ -32,6 +32,9 @@ local function log(fmt, ...)
     end
 end
 
+local dumps_ok, dumps = pcall(require, "dumps")
+if not dumps_ok then log("dumps.lua not loaded: %s", tostring(dumps)); dumps = nil end
+
 local function valid(obj)
     return obj ~= nil and obj.IsValid ~= nil and obj:IsValid()
 end
@@ -333,6 +336,8 @@ if RegisterLoadMapPostHook then
                 loadingMap = false
                 pcall(RegisterFailureHooks)
                 pcall(ReportOnce, "map loaded")
+                local pc = LocalPlayerController()
+                if dumps and pc then pcall(dumps.on_map_loaded, WorldPackagePath(pc:GetWorld()), log) end
             end)
         end)
     end)
@@ -349,6 +354,10 @@ end))
 RegisterKeyBind(Key.F6, safe("F6", SpawnMarker))
 RegisterKeyBind(Key.F9, safe("F9", HostListen))
 RegisterKeyBind(Key.F10, safe("F10", Join))
+-- Dumpers run off the game thread (like UE4SS's own Keybinds mod), so no ExecuteInGameThread here.
+RegisterKeyBind(Key.F11, function()
+    if dumps and ROLE ~= "client" then dumps.dump_all(log) end
+end)
 
-log("loaded as role '%s' (log file: %s). F5=log  F6=marker  F9=arm host (then load save from menu)  F10=join %s",
+log("loaded as role '%s' (log file: %s). F5=log F6=marker F9=arm host F10=join %s F11=dump all",
     ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)

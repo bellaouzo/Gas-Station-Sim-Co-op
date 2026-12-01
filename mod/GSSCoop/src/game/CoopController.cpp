@@ -2,7 +2,7 @@
 
 #include "Log.h"
 #include "core/Version.h"
-#include "platform/Platform.h"
+#include "common/Platform.h"
 
 #include <format>
 #include <type_traits>
