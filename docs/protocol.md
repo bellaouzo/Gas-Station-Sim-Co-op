@@ -30,12 +30,14 @@
 | 70 | ActionRequest | C→H | reliable | `u32 requestId` (≠ 0), `u16 action` (≠ 0), `u32 entityNetId` (0 = none), `blob args` |
 | 71 | ActionResult | H→C | reliable | `u32 requestId`, `u8 status` (0 = accepted, 1 = denied, 2 = unknown action, 3 = bad args), `blob data` |
 | 72 | ActionApplied | H→C | reliable | `u16 action` (≠ 0), `u32 entityNetId`, `u8 byPlayer`, `blob data` |
+| 80 | CustomerSpawn | H→C | reliable | `u32 netId` (≠ 0), `u32 vehicleNetId` (0 = no car), `str characterClass`, `str vehicleClass` (empty exactly when there is no car), `f32×3 pos`, `f32×3 rot`, `f32×3 vehiclePos`, `f32×3 vehicleRot` |
+| 81 | CustomerGone | H→C | reliable | `u32 netId` (a customer or a customer's car) |
 
 - **Strings:** `u8 length` followed by UTF-8 bytes (max 255).
 - **Blobs:** `u16 length` followed by raw bytes (max 65535).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.
-- **Protocol version:** 8. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`; version 8 added `ActionRequest`, `ActionResult` and `ActionApplied`.
+- **Protocol version:** 9. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`; version 8 added `ActionRequest`, `ActionResult` and `ActionApplied`; version 9 added `CustomerSpawn` and `CustomerGone`.
 - **Station locks:** the first claim wins. A losing claim gets a `LockState` naming the holder, joining players get every held lock, and a leaving player's locks are freed.
 - **Shelves:** products are named by class path (for example `/Game/Blueprints/Items/Food/Food_1.Food_1_C`). See `docs/systems/shop.md`, "Implemented: shared shelf contents".
 - **Time:** the host sends `TimeSync` once per game minute (1 real second) and to each joining player. The fields are copied raw from `AGSSGameState.TimeStruct` and the sky's `Time of Day` / `Internal Time of Day`. Clients only apply it when their clock is 2 or more game minutes off. See `docs/systems/time.md`.
@@ -49,6 +51,14 @@ A generic way for a client to ask the host to do something that only the host ma
 - **Applied:** if the host accepted the action and it changed shared state, it also broadcasts `ActionApplied` to every client (the requester included), naming the player who did it.
 - **Timeout:** a client gives up on a request after 10 s, or when the session ends, and treats it as timed out. A late `ActionResult` is ignored.
 - **Action ids** are listed here as features add them. None are defined yet.
+
+## Customers
+
+The host announces its customers so clients can show the same ones (`docs/systems/customers.md`).
+- **Spawn:** when a customer's AI starts (`AI_Human_C:StartAI`), the host sends `CustomerSpawn` with fresh net ids for the customer and its car, taken from the same id space as entities. A car that is already known (a second passenger) keeps its id.
+- **Gone:** when the customer or its car no longer exists on the host, it sends `CustomerGone` with that id. A customer whose car is gone keeps walking without it.
+- **Join:** a joining player gets one `CustomerSpawn` per live customer. Positions are the ones at spawn time; later movement is a separate message.
+- Clients still spawn their own customers unless `SuppressClientLogic` is on. Showing the host's customers on clients is the next step.
 
 ## Entities
 

@@ -37,6 +37,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`MoneySync`:** spots wallet changes by comparing readings with the last known balance; `plausible_money_delta` rejects garbage deltas.
 - **`StockSync`:** per-shelf, per-product counts; spots changes between readings (a missing product counts as 0).
 - **`LockTable`:** who holds which station; first claim wins, a leaving player's locks are freed.
+- **`CustomerRoster`:** the host's live customers and their cars by net id. The host side dedupes spawns, reuses a car's id for a second passenger and reports gone actors; the client side mirrors `CustomerSpawn` / `CustomerGone`.
 - **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `CoopController` routes the messages and exposes `action_host()` / `request_action()`.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
@@ -66,6 +67,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`ShelfShare`:** shared shelf contents (`docs/systems/shop.md`). Polls registered shelves twice a second; clients send changes as deltas, and the host applies them with `AddProduct` / `RemoveProduct` and broadcasts the counts. Joining clients get every shelf's full contents.
 - **`WarehouseShare`:** the shared warehouse (`docs/systems/orders.md`). Finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`), polls its slots twice a second, and syncs changes like `ShelfShare` (deltas to the host, counts back). `RawTypes.h` holds the in-place engine layouts it and `ShelfShare` read (`TArray`, soft pointers).
 - **`StationLocks`:** one player per register and pump. Watches the register's `bMinigameActive` and the pump nozzle's `PistolUser` on registered stations, claims and releases them on the host, and blocks the stations' `SimpleInteraction` for other players.
+- **`CustomerShare`:** customer announcements (`docs/systems/customers.md`). The host hooks `AI_Human_C:StartAI` after it runs, reads the pawn, its car, their classes and transforms, and broadcasts `CustomerSpawn`; it scans existing customers at session start, sends them to joining players, and polls weak references twice a second for `CustomerGone`. Clients keep the roster.
 - **`HookRegistry`:** pre/post hooks on game UFunctions by path (`/Package.Class:Function`), with parameters read by name.
   - Natives use UE4SS's per-function `RegisterHook`. Blueprint functions share one `ProcessLocalScriptFunction` callback, looked up by `UFunction*`.
   - Functions that aren't loaded yet (Blueprints load with the map) are retried every 2 s; unloaded ones are looked for again. Each problem logs once.

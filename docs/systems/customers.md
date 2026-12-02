@@ -201,6 +201,15 @@ UE4SS `RegisterHook` gives pre/post callbacks but cannot cancel a call. Suppress
 
 ## Sync design (draft)
 
+### Implemented: customer announcements (protocol 9, `game/CustomerShare`)
+
+- **Host:** a post hook on `AI_Human_C:StartAI` reads the controller's `Pawn`, the pawn's `Vehicle`, both class paths and transforms, and broadcasts `CustomerSpawn` with new ids from the entity id space. The second `StartAI` call is deduped by pawn, and a second passenger reuses the car's id.
+- **Session start and joins:** the host scans existing `AI_Human_C` controllers when it starts hosting and sends every live customer to a joining player.
+- **Despawn:** the host holds weak references and checks them twice a second; a destroyed customer or car sends `CustomerGone`. This covers every destroy path (exit overlap, road end) without hooking each one.
+- **Client:** keeps the host's roster (`core::CustomerRoster`). It doesn't spawn replicas yet, and still spawns its own customers unless `SuppressClientLogic=1`.
+- **Not yet:** replicas, movement, car colours, tasks and trunk loot (the rest of the table below).
+
+
 Type numbers are left out to avoid clashes with `fuel.md` / `interaction.md`. Assign them in `docs/protocol.md`.
 
 | Message | Dir | Channel | Fields |

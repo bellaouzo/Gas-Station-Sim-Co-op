@@ -48,13 +48,16 @@ struct WarehouseDelta { PlayerId from; WarehouseDeltaMsg delta; }; // host only
 struct ActionRequest { PlayerId from; ActionRequestMsg request; };  // host only
 struct ActionResult { ActionResultMsg result; };                    // client only
 struct ActionApplied { ActionAppliedMsg applied; };                 // client only
+struct CustomerSpawn { CustomerSpawnMsg spawn; };                   // client only
+struct CustomerGone { NetId id; };                                  // client only
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
                                   ev::Ended, ev::EntityBound, ev::EntityGone, ev::MoneyState, ev::MoneyDelta,
                                   ev::TimeSync, ev::ShelfContents, ev::ShelfStock, ev::ShelfDelta, ev::LockClaim,
                                   ev::LockRelease, ev::LockState, ev::WarehouseContents, ev::WarehouseStock,
-                                  ev::WarehouseDelta, ev::ActionRequest, ev::ActionResult, ev::ActionApplied>;
+                                  ev::WarehouseDelta, ev::ActionRequest, ev::ActionResult, ev::ActionApplied,
+                                  ev::CustomerSpawn, ev::CustomerGone>;
 
 class Session
 {

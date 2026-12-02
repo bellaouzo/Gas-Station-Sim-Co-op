@@ -31,6 +31,8 @@ class EntityRegistry
     std::size_t add_all_of(std::wstring_view class_name);
     std::vector<core::Message> snapshot() const;
     std::vector<core::Message> take_outgoing();
+    // An id from the same space, for systems that announce their own actors (customers).
+    core::NetId allocate_id() { return m_table.allocate(); }
 
     // client
     void on_bind(const core::EntityBindMsg& bind);

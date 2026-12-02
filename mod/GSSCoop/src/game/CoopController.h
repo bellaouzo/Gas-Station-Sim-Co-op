@@ -3,6 +3,7 @@
 #include "ClientAuthority.h"
 #include "ClientSaves.h"
 #include "ClockShare.h"
+#include "CustomerShare.h"
 #include "EntityRegistry.h"
 #include "HookRegistry.h"
 #include "LocalPlayer.h"
@@ -70,6 +71,7 @@ class CoopController
     ClockShare m_clock;
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;
+    CustomerShare m_customers;
     core::ActionHost m_action_host;
     core::ActionClient m_action_client;
     ClientSaves m_client_saves;

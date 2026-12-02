@@ -1,0 +1,229 @@
+#include "CustomerShare.h"
+
+#include "EntityRegistry.h"
+#include "HookRegistry.h"
+#include "Log.h"
+
+#include <Unreal/AActor.hpp>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+
+#include <cstdint>
+#include <format>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "customers";
+constexpr double k_check_interval = 0.5;
+// Fires twice per customer, once the pawn, its car and its first task exist (customers.md, Spawn).
+constexpr const char* k_start_ai = "/Game/Blueprints/AI/Humans/AI_Human.AI_Human_C:StartAI";
+
+bool live_actor(UObject* obj)
+{
+    return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) && obj->IsA<AActor>();
+}
+
+core::EntityHandle handle_of(UObject* obj)
+{
+    return obj ? reinterpret_cast<std::uintptr_t>(obj) : 0;
+}
+
+UObject* actor_field(UObject* obj, const TCHAR* name)
+{
+    auto** p = obj->GetValuePtrByPropertyNameInChain<UObject*>(name);
+    return p && live_actor(*p) ? *p : nullptr;
+}
+
+std::string class_path(UObject* obj)
+{
+    auto* cls = obj->GetClassPrivate();
+    return cls ? narrow(cls->GetPathName()) : std::string{};
+}
+
+std::string short_name(const std::string& path)
+{
+    const auto dot = path.rfind('.');
+    return dot == std::string::npos ? path : path.substr(dot + 1);
+}
+
+void read_pose(UObject* obj, core::Vec3& pos, core::Rot3& rot)
+{
+    auto* actor = static_cast<AActor*>(obj);
+    const auto l = actor->K2_GetActorLocation();
+    const auto r = actor->K2_GetActorRotation();
+    pos = {static_cast<float>(l.X()), static_cast<float>(l.Y()), static_cast<float>(l.Z())};
+    rot = {static_cast<float>(r.GetPitch()), static_cast<float>(r.GetYaw()), static_cast<float>(r.GetRoll())};
+}
+
+} // namespace
+
+void CustomerShare::install(HookRegistry& hooks)
+{
+    hooks.post(k_start_ai, k_system, [this](HookCall& call) {
+        if (m_running && m_role == core::Role::Host)
+        {
+            track(call.self());
+        }
+    });
+}
+
+void CustomerShare::start(core::Role role, EntityRegistry& entities)
+{
+    stop();
+    m_role = role;
+    m_entities = &entities;
+    m_running = true;
+}
+
+void CustomerShare::stop()
+{
+    m_running = false;
+    m_scanned = false;
+    m_roster.clear();
+    m_actors.clear();
+    m_outgoing.clear();
+}
+
+void CustomerShare::tick(core::Session& session, double now)
+{
+    if (!m_running || m_role != core::Role::Host)
+    {
+        return;
+    }
+    if (!m_scanned)
+    {
+        m_scanned = true;
+        scan_existing();
+    }
+    for (const auto& msg : m_outgoing)
+    {
+        session.broadcast(msg);
+    }
+    m_outgoing.clear();
+    if (now >= m_next_check)
+    {
+        m_next_check = now + k_check_interval;
+        drop_dead(session);
+    }
+}
+
+void CustomerShare::on_join(core::Session& session, core::PlayerId id)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    for (const auto& spawn : m_roster.snapshot())
+    {
+        session.send_to_player(id, spawn);
+    }
+}
+
+void CustomerShare::on_spawn(const core::CustomerSpawnMsg& spawn)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    m_roster.on_spawn(spawn);
+    log_info(k_system, std::format("host customer {} ({}), {} live", spawn.id, short_name(spawn.character_class),
+                                      m_roster.customers()));
+}
+
+void CustomerShare::on_gone(core::NetId id)
+{
+    if (m_running)
+    {
+        m_roster.on_gone(id);
+    }
+}
+
+void CustomerShare::track(UObject* controller)
+{
+    UObject* pawn = controller && !controller->IsUnreachable() ? actor_field(controller, STR("Pawn")) : nullptr;
+    if (!pawn)
+    {
+        return;
+    }
+    UObject* vehicle = actor_field(pawn, STR("Vehicle"));
+    // A destroyed actor's address can come back for a new one before drop_dead() notices.
+    for (UObject* obj : {pawn, vehicle})
+    {
+        const auto it = obj ? m_actors.find(handle_of(obj)) : m_actors.end();
+        if (it != m_actors.end() && !it->second.Get())
+        {
+            m_actors.erase(it);
+            if (const core::NetId gone = m_roster.remove(handle_of(obj)); gone != core::k_no_entity)
+            {
+                m_outgoing.push_back(core::CustomerGoneMsg{gone});
+            }
+        }
+    }
+
+    core::CustomerSpawnMsg spawn;
+    spawn.character_class = class_path(pawn);
+    read_pose(pawn, spawn.pos, spawn.rot);
+    if (vehicle)
+    {
+        spawn.vehicle_class = class_path(vehicle);
+        read_pose(vehicle, spawn.vehicle_pos, spawn.vehicle_rot);
+    }
+    const auto msg =
+        m_roster.add(handle_of(pawn), handle_of(vehicle), spawn, [this] { return m_entities->allocate_id(); });
+    if (!msg)
+    {
+        return;  // StartAI's second call, or a customer the start-up scan already found
+    }
+    m_actors[handle_of(pawn)] = FWeakObjectPtr(pawn);
+    if (vehicle)
+    {
+        m_actors[handle_of(vehicle)] = FWeakObjectPtr(vehicle);
+    }
+    m_outgoing.push_back(*msg);
+    log_info(k_system, std::format("customer {} spawned: {}{}", msg->id, short_name(msg->character_class),
+                                   vehicle ? std::format(" in car {} ({})", msg->vehicle, short_name(msg->vehicle_class))
+                                           : std::string(" on foot")));
+}
+
+void CustomerShare::scan_existing()
+{
+    std::vector<UObject*> controllers;
+    UObjectGlobals::FindAllOf(STR("AI_Human_C"), controllers);
+    for (UObject* controller : controllers)
+    {
+        if (controller && !controller->HasAnyFlags(RF_ClassDefaultObject))
+        {
+            track(controller);
+        }
+    }
+    log_info(k_system, std::format("{} customers already on the map", m_roster.customers()));
+}
+
+void CustomerShare::drop_dead(core::Session& session)
+{
+    std::vector<core::EntityHandle> dead;
+    for (const auto& [handle, weak] : m_actors)
+    {
+        if (!weak.Get())
+        {
+            dead.push_back(handle);
+        }
+    }
+    for (const auto handle : dead)
+    {
+        m_actors.erase(handle);
+        if (const core::NetId id = m_roster.remove(handle); id != core::k_no_entity)
+        {
+            session.broadcast(core::CustomerGoneMsg{id});
+            log_verbose(k_system, std::format("{} gone, {} customers left", id, m_roster.customers()));
+        }
+    }
+}
+
+} // namespace gsscoop::game

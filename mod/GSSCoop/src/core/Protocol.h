@@ -37,6 +37,8 @@ enum class MsgType : std::uint8_t
     ActionRequest = 70,
     ActionResult = 71,
     ActionApplied = 72,
+    CustomerSpawn = 80,
+    CustomerGone = 81,
 };
 
 enum class EntityKind : std::uint8_t
@@ -228,11 +230,32 @@ struct ActionAppliedMsg
     Bytes data;
 };
 
+// A customer the host spawned, with its car if it came in one. Classes are class paths, e.g.
+// "/Game/.../Customer_NBM_FE_16.Customer_NBM_FE_16_C".
+struct CustomerSpawnMsg
+{
+    NetId id{k_no_entity};
+    NetId vehicle{k_no_entity};  // k_no_entity = walked in, or the car is already gone
+    std::string character_class;
+    std::string vehicle_class;
+    Vec3 pos;
+    Rot3 rot;
+    Vec3 vehicle_pos;
+    Rot3 vehicle_rot;
+};
+
+// A customer or a customer's car no longer exists on the host.
+struct CustomerGoneMsg
+{
+    NetId id{k_no_entity};
+};
+
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
                              EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg,
                              ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg,
                              LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg,
-                             ActionRequestMsg, ActionResultMsg, ActionAppliedMsg>;
+                             ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg,
+                             CustomerGoneMsg>;
 
 Bytes encode(const Message& msg);
 

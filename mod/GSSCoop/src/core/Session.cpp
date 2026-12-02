@@ -289,6 +289,20 @@ void Session::client_receive(const Message& msg)
             m_events.emplace_back(ev::ActionApplied{*app});
         }
     }
+    else if (const auto* cs = std::get_if<CustomerSpawnMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::CustomerSpawn{*cs});
+        }
+    }
+    else if (const auto* cg = std::get_if<CustomerGoneMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::CustomerGone{cg->id});
+        }
+    }
 }
 
 void Session::send_to_host(const Message& msg)

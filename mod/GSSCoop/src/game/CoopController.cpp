@@ -53,6 +53,10 @@ CoopController::CoopController(platform::Config config)
     {
         m_locks.install(m_hooks);
     }
+    if (m_config.share_customers)
+    {
+        m_customers.install(m_hooks);
+    }
 }
 
 CoopController::~CoopController()
@@ -102,6 +106,7 @@ void CoopController::sync_entities(double now)
     m_shelves.tick(*m_session, m_entities, now);
     m_warehouse.tick(*m_session, now);
     m_locks.tick(*m_session, m_entities, now);
+    m_customers.tick(*m_session, now);
     m_action_client.expire(now, k_action_timeout);
 }
 
@@ -182,6 +187,10 @@ void CoopController::start(core::Role role, double now)
     {
         m_locks.start(role);
     }
+    if (m_config.share_customers)
+    {
+        m_customers.start(role, m_entities);
+    }
     if (role == core::Role::Host)
     {
         for (const auto* cls : k_shared_actor_classes)
@@ -216,6 +225,7 @@ void CoopController::stop(std::string_view reason)
     m_shelves.stop();
     m_warehouse.stop();
     m_locks.stop();
+    m_customers.stop();
     m_action_client.fail_all();
     m_session_map.clear();
     log_info("session", std::format("session ended ({})", reason));
@@ -277,6 +287,7 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                     m_shelves.on_join(*m_session, m_entities, e.player.id);
                     m_warehouse.on_join(*m_session, e.player.id, now);
                     m_locks.on_join(*m_session, e.player.id);
+                    m_customers.on_join(*m_session, e.player.id);
                 }
             }
             else if constexpr (std::is_same_v<T, core::ev::WarehouseDelta>)
@@ -358,6 +369,14 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                 {
                     m_session->broadcast(*out.applied);
                 }
+            }
+            else if constexpr (std::is_same_v<T, core::ev::CustomerSpawn>)
+            {
+                m_customers.on_spawn(e.spawn);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::CustomerGone>)
+            {
+                m_customers.on_gone(e.id);
             }
             else if constexpr (std::is_same_v<T, core::ev::ActionResult>)
             {

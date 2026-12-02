@@ -21,6 +21,7 @@ struct Config
     bool share_shelves{true};
     bool share_warehouse{true};
     bool lock_stations{true};
+    bool share_customers{true};
     bool protect_client_saves{true};
     bool verbose_log{false};
     bool hook_probe{false};

@@ -56,6 +56,9 @@ std::vector<Message> every_message()
         ActionRequestMsg{8, 3, k_no_entity, {}},
         ActionResultMsg{7, ActionStatus::BadArgs, Bytes{9}},
         ActionAppliedMsg{3, 12, 2, Bytes{4, 5}},
+        CustomerSpawnMsg{5, 6, "/Game/C.C_C", "/Game/V.V_C", {1, 2, 3}, {0, 90, 0}, {4, 5, 6}, {0, 180, 0}},
+        CustomerSpawnMsg{7, k_no_entity, "/Game/C.C_C", "", {}, {}, {}, {}},
+        CustomerGoneMsg{6},
     };
 }
 

@@ -232,6 +232,24 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         const bool ok = m.request != 0 && status <= static_cast<std::uint8_t>(ActionStatus::BadArgs);
         return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
     }
+    case MsgType::CustomerSpawn: {
+        CustomerSpawnMsg m;
+        m.id = r.u32();
+        m.vehicle = r.u32();
+        m.character_class = r.str();
+        m.vehicle_class = r.str();
+        m.pos = r.vec3();
+        m.rot = r.rot3();
+        m.vehicle_pos = r.vec3();
+        m.vehicle_rot = r.rot3();
+        const bool ok = m.id != k_no_entity && m.id != m.vehicle && !m.character_class.empty() &&
+                        (m.vehicle == k_no_entity) == m.vehicle_class.empty();
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::CustomerGone: {
+        const NetId id = r.u32();
+        return id != k_no_entity ? std::optional<Message>(CustomerGoneMsg{id}) : std::nullopt;
+    }
     case MsgType::ActionApplied: {
         ActionAppliedMsg m;
         m.action = r.u16();
@@ -366,6 +384,21 @@ Bytes encode(const Message& msg)
                        w.u32(m.request);
                        w.u8(static_cast<std::uint8_t>(m.status));
                        w.blob(m.data);
+                   },
+                   [&](const CustomerSpawnMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::CustomerSpawn));
+                       w.u32(m.id);
+                       w.u32(m.vehicle);
+                       w.str(m.character_class);
+                       w.str(m.vehicle_class);
+                       w.vec3(m.pos);
+                       w.rot3(m.rot);
+                       w.vec3(m.vehicle_pos);
+                       w.rot3(m.vehicle_rot);
+                   },
+                   [&](const CustomerGoneMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::CustomerGone));
+                       w.u32(m.id);
                    },
                    [&](const ActionAppliedMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::ActionApplied));
