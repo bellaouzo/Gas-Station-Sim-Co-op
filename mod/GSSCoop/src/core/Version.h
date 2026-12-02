@@ -1,6 +1,5 @@
 #pragma once
-// Bump k_mod_version per SemVer with every release (also CHANGELOG.md).
-// Bump k_protocol_version on ANY wire-format change (also docs/protocol.md).
+// bump k_mod_version every release and k_protocol_version on any wire format change
 #include <cstdint>
 
 namespace gsscoop::core

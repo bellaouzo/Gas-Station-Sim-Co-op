@@ -1,5 +1,4 @@
-// UE4SS entry point only: mod metadata, keybinds, and the game-thread tick hook.
-// All behaviour lives in game/CoopController.
+// UE4SS entry point, the mod itself lives in game/CoopController
 #include "core/Version.h"
 #include "game/CoopController.h"
 #include "game/Log.h"
@@ -35,7 +34,7 @@ class GSSCoopMod final : public RC::CppUserModBase
             "GSSCoop.ini";
         m_controller = std::make_unique<game::CoopController>(platform::load_or_create_config(config_path));
 
-        // Keybind callbacks run on the UE4SS update thread: only set request flags here.
+        // keybinds fire on the UE4SS update thread, so just set request flags
         register_keydown_event(RC::Input::Key::F7, [this] {
             if (platform::own_window_has_focus())
             {

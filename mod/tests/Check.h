@@ -1,6 +1,5 @@
 #pragma once
-// Minimal self-registering test harness (no external dependency).
-//   TEST(name) { CHECK(expr); CHECK_EQ(a, b); }
+// Minimal self-registering test harness, no external deps.
 #include <functional>
 #include <iostream>
 #include <string>

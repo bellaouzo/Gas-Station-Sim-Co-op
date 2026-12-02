@@ -1,5 +1,4 @@
 #pragma once
-// GSSTracer.ini: generated with commented defaults on first run.
 #include "Tracer.h"
 
 #include <filesystem>

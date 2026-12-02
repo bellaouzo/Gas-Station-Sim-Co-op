@@ -16,7 +16,7 @@ std::wstring line(std::string_view message)
 
 } // namespace
 
-// Text goes in as an argument, never as the format string (paths may contain braces).
+// Pass text as an argument, not as the format string. Paths can contain braces.
 void log_info(std::string_view message)
 {
     RC::Output::send<RC::LogLevel::Default>(STR("{}"), line(message));

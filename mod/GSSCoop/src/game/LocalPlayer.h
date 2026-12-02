@@ -19,8 +19,7 @@ namespace gsscoop::game
 class LocalPlayer
 {
   public:
-    // Local PlayerController of the current world, or nullptr (e.g. during a map load).
-    // Re-searches at most once per second when the cached one is gone.
+    // nullptr during a map load. re-searches at most once a second when the cached one is gone
     RC::Unreal::UObject* controller(double now);
 
     RC::Unreal::UWorld* world(double now);
@@ -28,7 +27,7 @@ class LocalPlayer
     // Short world name, e.g. "DemoMapka" or "Menu_Map4"; empty if there is no world.
     std::string map_name(double now);
 
-    // Current pawn pose (velocity derived from position deltas), or nullopt without a pawn.
+    // velocity comes from position deltas; nullopt without a pawn
     std::optional<core::Pose> sample(double now);
 
   private:

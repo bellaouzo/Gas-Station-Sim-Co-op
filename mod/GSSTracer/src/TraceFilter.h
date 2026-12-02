@@ -1,10 +1,5 @@
 #pragma once
-// Noise filter for the call tracer. Pure logic (no UE4SS), unit-tested in mod/tests.
-//  - static: include path prefixes / exclude substrings, decided once per function
-//  - baseline: while on, every function that fires gets muted (record "idle" noise, then act)
-//  - hot: a function called more than N times within one second is muted automatically
-//  - per-frame: a function that runs on K consecutive engine frames is muted (tick-like noise);
-//    many calls within ONE frame (a burst, e.g. 18 markers spawning) do not count as a streak
+// Tracer noise filter. No UE4SS in here so it can be unit-tested.
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -22,7 +17,7 @@ struct FilterSettings
     int per_frame_streak{4};  // 0 = off
 };
 
-// "a; b ;c" -> {"a","b","c"} (trimmed, empties dropped)
+// Items are trimmed and empty ones dropped.
 std::vector<std::string> split_list(std::string_view text, char separator = ';');
 
 class TraceFilter
@@ -32,16 +27,15 @@ class TraceFilter
     {
         Log,
         Skip,
-        BecameHot,  // muted just now; caller logs a one-line note
+        BecameHot,  // just muted, so the caller can log it once
     };
 
     explicit TraceFilter(FilterSettings settings) : m_settings(std::move(settings)) {}
 
-    // Static decision for a function path like "/Game/Blueprints/X.X_C:DoThing".
+    // path looks like "/Game/Blueprints/X.X_C:DoThing"
     bool matches(std::string_view path) const;
 
-    // Per call, for functions that matched. key identifies the function (e.g. its pointer);
-    // frame is the engine frame counter.
+    // Only for functions that matched. key is any per-function id, we use the UFunction pointer.
     Verdict on_call(std::uintptr_t key, double now, std::uint64_t frame);
 
     void set_baseline(bool on) { m_baseline = on; }

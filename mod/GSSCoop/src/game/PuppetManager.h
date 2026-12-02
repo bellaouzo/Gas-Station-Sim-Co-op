@@ -1,6 +1,5 @@
 #pragma once
-// Remote players as puppet actors (milestone 1: a scaled cube). Game thread only.
-// Puppets are held weakly: when a map change destroys them they are simply respawned.
+// game thread only. puppets are held weakly so a map change just respawns them
 #include "core/Interpolator.h"
 #include "core/Protocol.h"
 #include "core/Types.h"
@@ -26,10 +25,10 @@ class PuppetManager
     void remove(core::PlayerId id);
     void push(const core::PlayerTransform& transform, double now);
 
-    // Spawn missing puppets into world and move all of them to their interpolated pose.
+    // spawns missing puppets, then moves each one to its interpolated pose
     void update(RC::Unreal::UWorld* world, double now);
 
-    // Destroy every puppet actor and forget all players (session ended).
+    // destroys the actors too
     void clear();
 
     std::size_t size() const { return m_puppets.size(); }

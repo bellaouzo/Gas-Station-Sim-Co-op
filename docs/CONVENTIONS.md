@@ -68,6 +68,9 @@ Count non-blank lines. **warn** means look at it in review. **fail** means split
   - The network thread talks to the game thread only through the message queues in `core/`/`net/`.
   - Never hold a `UObject*` across frames without re-validating it.
 - **No exceptions across the DLL boundary.** Hook callbacks catch everything and log.
+- **Comments:** only where the code can't say it: a workaround, an engine quirk, a threading rule, a non-obvious why. Short and plain.
+  - No comments that restate the code, no section banners (`// ---- Foo ----`), no usage examples or essays at the top of headers.
+  - No references to the roadmap, cards, tickets or "for now" plans. That belongs in Trello or the docs.
 
 ## 4. Mod practices
 

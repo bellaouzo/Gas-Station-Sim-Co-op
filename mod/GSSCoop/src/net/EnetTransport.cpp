@@ -7,7 +7,7 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
-// ENet's CMake only links these for MinGW; MSVC consumers must bring them in themselves.
+// ENet's CMake only links these for MinGW, not MSVC
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "winmm.lib")
 #endif
@@ -46,7 +46,7 @@ constexpr enet_uint8 k_reliable_channel = 0;
 constexpr enet_uint8 k_unreliable_channel = 1;
 static_assert(core::k_channel_count == 2, "channel mapping below assumes two channels");
 
-// enet_initialize/enet_deinitialize are process-global; several transports may coexist.
+// enet_initialize/deinitialize are process-global and several transports may coexist
 std::mutex g_init_mutex;
 int g_init_count = 0;
 
@@ -93,19 +93,18 @@ struct Command
 
 struct EnetTransport::Impl
 {
-    // Shared between the owner thread and the network thread (guarded).
+    // shared with the network thread, guarded by the mutexes
     std::mutex out_mutex;
     std::vector<Command> outgoing;
     std::mutex in_mutex;
     std::vector<TransportEvent> incoming;
     std::atomic<bool> quit{false};
 
-    // Network thread only (the owner thread sets these up before the thread starts).
+    // network thread only, set up before it starts
     ENetHost* host{};
     std::unordered_map<PeerId, ENetPeer*> peers;
     PeerId next_id{1};  // never reset, so stale ids from an old session can't hit a new peer
 
-    // Owner thread only.
     std::thread thread;
     bool enet_ref{};
 
@@ -143,7 +142,7 @@ void EnetTransport::Impl::run()
         int result = enet_host_service(host, &event, k_service_timeout_ms);
         if (result < 0)
         {
-            std::this_thread::sleep_for(std::chrono::milliseconds(k_service_timeout_ms));  // socket error: don't spin
+            std::this_thread::sleep_for(std::chrono::milliseconds(k_service_timeout_ms));  // don't spin on a socket error
             continue;
         }
         while (result > 0)
@@ -173,7 +172,7 @@ void EnetTransport::Impl::execute(const Command& cmd)
     const auto it = peers.find(cmd.peer);
     if (it == peers.end())
     {
-        return;  // peer already gone: drop silently
+        return;  // peer already gone
     }
     if (cmd.kind == Command::Kind::Disconnect)
     {
@@ -189,7 +188,7 @@ void EnetTransport::Impl::execute(const Command& cmd)
     }
     if (enet_peer_send(it->second, reliable ? k_reliable_channel : k_unreliable_channel, packet) < 0)
     {
-        enet_packet_destroy(packet);  // not connected (yet/anymore) or too large
+        enet_packet_destroy(packet);  // not connected or too large
     }
 }
 
@@ -275,7 +274,7 @@ void EnetTransport::Impl::clear_queues()
     incoming.clear();
 }
 
-// Hands the host to a new network thread. On failure the host is destroyed; the caller calls stop().
+// on failure the host is destroyed and the caller still has to stop()
 bool EnetTransport::Impl::launch(ENetHost* new_host, std::atomic<bool>& running, std::string& error)
 {
     host = new_host;
@@ -308,7 +307,7 @@ EnetTransport::~EnetTransport()
 namespace
 {
 
-// Takes a process-wide ENet reference for this session (released by stop()).
+// released by stop()
 bool begin_session(bool& enet_ref, std::string& error)
 {
     if (!enet_acquire())

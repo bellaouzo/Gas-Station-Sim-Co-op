@@ -1,7 +1,5 @@
 #pragma once
-// Snapshot interpolation for one remote player (docs/protocol.md: 100 ms buffer).
-// Sender timestamps are mapped onto the local clock via a running minimum offset, so the two
-// machines' clocks never need to agree.
+// snapshot interpolation for a remote player; a running min offset maps sender time onto our clock
 #include "Types.h"
 
 #include <cstdint>

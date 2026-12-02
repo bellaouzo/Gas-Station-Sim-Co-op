@@ -62,7 +62,7 @@ void Session::handle(const TransportEvent& event)
     const auto msg = decode(event.data);
     if (!msg)
     {
-        return;  // malformed or unknown: ignore (fail soft)
+        return;  // drop malformed or unknown packets
     }
     if (host)
     {

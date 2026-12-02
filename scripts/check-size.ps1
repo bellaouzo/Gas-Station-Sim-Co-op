@@ -2,15 +2,13 @@
 .SYNOPSIS
   Check file sizes against docs/CONVENTIONS.md section 2 (non-blank lines).
 .DESCRIPTION
-  Prints WARN/FAIL per file and exits 1 if anything FAILs.
-  Exceptions: scripts/size-allowlist.txt, one "relative/path<TAB>reason" per line.
-  Run after every large change (see CONVENTIONS.md).
+  Exits 1 on any FAIL. Exceptions go in scripts/size-allowlist.txt as "relative/path<TAB>reason".
 #>
 param([string] $Root = (Join-Path $PSScriptRoot '..'))
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path $Root).Path
 
-# extension -> @(warn, fail)
+# @(warn, fail) per extension
 $limits = @{
     '.cpp' = @(400, 800); '.h' = @(250, 500); '.hpp' = @(250, 500)
     '.lua' = @(300, 600); '.ps1' = @(200, 400); '.md' = @(400, 800)

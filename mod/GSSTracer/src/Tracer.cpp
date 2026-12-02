@@ -20,8 +20,8 @@ namespace
 
 using namespace RC::Unreal;
 
-thread_local int t_depth = 0;  // nesting of hooked calls on this thread (all sources, active or not)
-Tracer* g_tracer = nullptr;    // hook callbacks are plain lambdas; one tracer per process
+thread_local int t_depth = 0;  // tracked even while inactive so it stays balanced
+Tracer* g_tracer = nullptr;    // hook callbacks can't capture, so one tracer per process
 
 std::string narrow(const RC::StringType& s)
 {
@@ -36,7 +36,7 @@ std::string narrow(const RC::StringType& s)
 
 std::string timestamp_name()
 {
-    // Floor to whole seconds, otherwise %S prints fractional seconds into the file name.
+    // without the floor, %S puts fractional seconds in the file name
     const auto secs = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     const auto now = std::chrono::zoned_time{std::chrono::current_zone(), secs};
     return std::format("trace-{:%Y%m%d-%H%M%S}.log", now.get_local_time());
@@ -82,7 +82,7 @@ void Tracer::enter(Source source, UObject* context, UFunction* function)
     FnInfo& fn = info(function);
     if (!fn.matches || (source == Source::Event && fn.native_hooked))
     {
-        return;  // filtered, or already reported by its own native hook
+        return;  // natives with their own hook already got reported there
     }
     switch (m_filter.on_call(reinterpret_cast<std::uintptr_t>(function), m_now, m_frame))
     {

@@ -1,9 +1,5 @@
--- CoopProbe dumps: run every UE4SS dumper in one go.
---   F11                      dump now
---   auto-dump flag file      Mods/CoopProbe/dump-on-load.txt (created by scripts/dump-game.ps1):
---                            dumps once ~8 s after a gameplay map loads, then deletes the flag.
--- Writes Mods/CoopProbe/dumps-done.txt when finished so the script knows it can collect.
--- Dumpers only see classes that are loaded, so dump with a save loaded, not at the main menu.
+-- Runs every UE4SS dumper on F11, or once ~8 s after a gameplay map loads if dump-on-load.txt exists
+-- (dump-game.ps1 creates it). Dumpers only see loaded classes, so dump with a save loaded.
 
 local M = {}
 
@@ -54,7 +50,6 @@ function M.dump_all(log)
     running = false
 end
 
--- Call from the map-loaded hook with the loaded map path.
 function M.on_map_loaded(map_path, log)
     if map_path:find("Menu") then return end
     local flag = mod_file("dump-on-load.txt")

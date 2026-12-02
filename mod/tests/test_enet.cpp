@@ -25,7 +25,6 @@ struct Side
     std::vector<TransportEvent> log;
 };
 
-// Polls both sides into their logs until pred() holds or k_max_wait passes.
 bool pump_until(Side& a, Side& b, const std::function<bool()>& pred)
 {
     const auto deadline = Clock::now() + k_max_wait;
@@ -62,7 +61,6 @@ bool has(const std::vector<TransportEvent>& log, Kind kind, PeerId peer, const B
                        [&](const TransportEvent& e) { return e.kind == kind && e.peer == peer && e.data == data; });
 }
 
-// Starts a host on a free high port (tries a few); returns the port or 0.
 std::uint16_t start_on_free_port(EnetTransport& transport)
 {
     const auto seed = static_cast<unsigned>(Clock::now().time_since_epoch().count() / 1000);
@@ -78,7 +76,6 @@ std::uint16_t start_on_free_port(EnetTransport& transport)
     return 0;
 }
 
-// Host + client connected over loopback. Returns false (after failing a CHECK) if that didn't work.
 bool connect_pair(Side& host, Side& client, PeerId& client_on_host, PeerId& host_on_client)
 {
     const std::uint16_t port = start_on_free_port(host.transport);
@@ -123,7 +120,7 @@ TEST(enet_loopback_exchange_and_disconnect)
 
     const Bytes rel_up{1, 2, 3};
     const Bytes unrel_up{4, 5};
-    const Bytes rel_down(3000, 0x5A);  // larger than one MTU: exercises fragmentation
+    const Bytes rel_down(3000, 0x5A);  // bigger than one MTU, so it gets fragmented
     const Bytes unrel_down{7, 8, 9, 10};
     client.transport.send(host_id, rel_up, Channel::Reliable);
     client.transport.send(host_id, unrel_up, Channel::Unreliable);
@@ -149,7 +146,7 @@ TEST(enet_loopback_exchange_and_disconnect)
 
 TEST(enet_host_disconnect_flushes_queued_packet)
 {
-    // Session::reject sends a Reject and immediately disconnects; the packet must still arrive.
+    // Session::reject sends and disconnects right away, the Reject still has to arrive.
     Side host;
     Side client;
     PeerId client_id{};
@@ -211,7 +208,7 @@ TEST(enet_start_client_bad_host_fails)
 TEST(enet_idle_transport_is_safe)
 {
     EnetTransport t;
-    t.send(1, Bytes{1}, Channel::Reliable);  // not running: dropped
+    t.send(1, Bytes{1}, Channel::Reliable);  // not running, gets dropped
     t.disconnect(1);
     CHECK(t.poll().empty());
     t.stop();

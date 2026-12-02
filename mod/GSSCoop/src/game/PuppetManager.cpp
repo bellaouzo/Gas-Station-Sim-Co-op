@@ -36,7 +36,7 @@ constexpr const RC::CharType* k_mesh_candidates[] = {
 FVector to_fvector(const core::Vec3& v) { return FVector(v.x, v.y, v.z); }
 FRotator to_frotator(const core::Rot3& r) { return FRotator(r.pitch, r.yaw, r.roll); }
 
-// Call a UFunction by name with a caller-built POD param struct. Returns false if missing.
+// params must match the UFunction's parameter layout
 template <class Params> bool call(UObject* obj, const RC::CharType* function, Params& params)
 {
     UFunction* fn = obj ? obj->GetFunctionByNameInChain(function) : nullptr;

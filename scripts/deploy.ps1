@@ -2,10 +2,8 @@
 .SYNOPSIS
   Install a mod from .\mod\<Mod> into the game's UE4SS Mods folder.
 .DESCRIPTION
-  Lua mod (no CMakeLists.txt): the folder is copied as-is.
-  C++ mod (has CMakeLists.txt): the built DLL goes to Mods\<Mod>\dlls\main.dll and
-  "<Mod> : 1" is added to mods.txt above the Keybinds line (UE4SS install guide).
-  Existing Mods\<Mod>\config\ is preserved.
+  Lua mods are copied as-is. C++ mods (with a CMakeLists.txt) get the built DLL as
+  dlls\main.dll and a "<Mod> : 1" line in mods.txt above Keybinds.
 .EXAMPLE
   .\scripts\deploy.ps1 -Mod CoopProbe
   .\scripts\deploy.ps1 -Mod GSSCoop
@@ -56,4 +54,4 @@ function Install-CppMod {
 }
 
 if (Test-Path (Join-Path $src 'CMakeLists.txt')) { Install-CppMod } else { Install-LuaMod }
-Write-Host "Deployed $Mod -> $dst"
+Write-Host "Deployed $Mod to $dst"

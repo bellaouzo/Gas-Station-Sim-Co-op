@@ -1,13 +1,9 @@
 <#
 .SYNOPSIS
-  Generate all UE4SS dumps (objects, CXX headers, USMAP, Lua types, actors) and collect them
-  into research\dumps\<steam build>\ (git-ignored: game IP).
+  Generate all UE4SS dumps and collect them into research\dumps\<steam build>\ (git-ignored).
 .DESCRIPTION
-  1. Deploys CoopProbe and arms its auto-dump flag.
-  2. Starts the game. YOU load a save (dumpers only see loaded classes).
-  3. ~8 s after the gameplay map loads, CoopProbe runs every dumper (the game may freeze a bit).
-  4. This script waits for Mods\CoopProbe\dumps-done.txt and copies everything into the repo.
-  Use -CollectOnly to just copy existing dumps (e.g. after pressing F11 in game yourself).
+  Starts the game with CoopProbe's auto-dump armed; load a save and wait. -CollectOnly just
+  copies existing dumps (e.g. after pressing F11 in game).
 #>
 param(
     [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
@@ -33,7 +29,7 @@ function Wait-ForDumps {
 
     Start-Process -FilePath (Join-Path $win64 'GSS2-Win64-Shipping.exe') -WorkingDirectory $win64
     Write-Host ''
-    Write-Host '>>> Game starting. LOAD A SAVE (the dump runs ~8 s after you are in the station). <<<' -ForegroundColor Cyan
+    Write-Host 'Game starting. LOAD A SAVE (the dump runs ~8 s after you are in the station).' -ForegroundColor Cyan
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     while (-not (Test-Path $done)) {
         if ((Get-Date) -gt $deadline) { throw "No dumps after $TimeoutMinutes min. Press F11 in game, then rerun with -CollectOnly." }

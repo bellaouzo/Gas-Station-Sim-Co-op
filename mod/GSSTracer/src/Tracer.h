@@ -1,11 +1,5 @@
 #pragma once
-// UE4SS-facing call tracer. Hooks three sources, filters through TraceFilter, and writes an
-// indented call tree to Mods/GSSTracer/traces/trace-<time>.log:
-//   S = Blueprint function bodies   (ProcessLocalScriptFunction; ProcessInternal funnels into it)
-//   N = native game functions       (per-UFunction hooks on everything under NativePrefix)
-//   E = other native functions called through ProcessEvent
-// Hooks are installed lazily on first use. request_* are safe from any thread; everything else
-// runs on the game thread (EngineTick / hook callbacks).
+// request_* are safe from any thread, everything else runs on the game thread.
 #include "TraceFilter.h"
 
 #include <atomic>
@@ -56,7 +50,6 @@ class Tracer
 
     void tick(double now);
 
-    // Hook entry points.
     void enter(Source source, RC::Unreal::UObject* context, RC::Unreal::UFunction* function);
     void leave();
     bool active() const { return m_recording || m_baselining; }
@@ -91,8 +84,8 @@ class Tracer
     std::filesystem::path m_out_path;
     double m_t0{};
     double m_now{};
-    std::uint64_t m_frame{};  // engine frames, for TraceFilter's per-frame detection
-    std::uint64_t m_seen[3]{};  // raw calls per source while active: E, S, N
+    std::uint64_t m_frame{};
+    std::uint64_t m_seen[3]{};  // raw calls while active, indexed E, S, N
     std::uint64_t m_lines{};
 
     std::atomic<bool> m_recording{false};

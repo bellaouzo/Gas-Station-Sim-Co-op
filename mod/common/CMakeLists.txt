@@ -1,9 +1,8 @@
-# Code shared by every mod (no UE4SS): clock, window focus, INI helpers.
-# Include as "common/Platform.h" / "common/Ini.h".
+# Shared by every mod, no UE4SS dependency.
 add_library(GSSCommon STATIC
     Platform.cpp
     Ini.cpp
 )
 target_include_directories(GSSCommon PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
-# Does not link UE4SS, so it does not inherit UE4SS's language standard; match it explicitly.
+# Doesn't link UE4SS, so its C++ standard isn't inherited.
 target_compile_features(GSSCommon PUBLIC cxx_std_23)

@@ -1,5 +1,5 @@
 #pragma once
-// Plain data types shared by every layer. No UE4SS / Unreal includes (see CONVENTIONS.md).
+// plain data shared by every layer, so no UE4SS or Unreal includes
 #include <cstdint>
 #include <vector>
 

@@ -2,9 +2,8 @@
 .SYNOPSIS
   Start two windowed game instances for local co-op testing.
 .DESCRIPTION
-  Launching the shipping exe directly (outside Steam) needs steam_appid.txt next to it.
-  This script creates it (app 1149620) if missing. Steam must be running.
-  If the second instance refuses to start, test with a second PC/VM on the LAN instead.
+  Running the exe outside Steam needs steam_appid.txt next to it (created if missing).
+  Steam must be running.
 #>
 param(
     [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
@@ -26,8 +25,7 @@ if (Get-Process -Name 'GSS2*' -ErrorAction SilentlyContinue) {
     throw 'A game instance is already running. Close it first so the roles line up (left = host, right = client).'
 }
 
-# UE4SS keybinds fire in every instance, so each one gets a role through an env var that
-# CoopProbe reads (GSSCOOP_ROLE): F9 works only in the host, F10 only in clients.
+# UE4SS keybinds fire in every instance, so CoopProbe gates them on GSSCOOP_ROLE.
 try {
     for ($i = 0; $i -lt $Count; $i++) {
         $role = if ($i -eq 0) { 'host' } else { 'client' }

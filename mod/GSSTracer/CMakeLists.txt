@@ -1,4 +1,4 @@
-# GSSTracer: research-only UE4SS C++ mod (function-call tracer). Not shipped to players.
+# Research-only function-call tracer, not shipped.
 set(TARGET GSSTracer)
 
 add_library(${TARGET} SHARED

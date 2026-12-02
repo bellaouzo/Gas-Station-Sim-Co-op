@@ -53,7 +53,7 @@ TEST(tracefilter_hot_function_is_muted_once)
     CHECK(f.on_call(1, 0.1, 10) == Verdict::Log);
     CHECK(f.on_call(1, 0.2, 20) == Verdict::Log);
     CHECK(f.on_call(1, 0.3, 30) == Verdict::BecameHot);
-    CHECK(f.on_call(1, 5.0, 300) == Verdict::Skip);  // stays muted
+    CHECK(f.on_call(1, 5.0, 300) == Verdict::Skip);
     CHECK_EQ(f.muted_count(), std::size_t{1});
 }
 

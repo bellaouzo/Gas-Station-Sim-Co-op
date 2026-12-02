@@ -48,7 +48,7 @@ void CoopController::tick()
         return;
     }
 
-    // Leaving the map (menu, reload) ends the session: the other side's world no longer matches.
+    // leaving the map (menu, reload) ends the session since the worlds no longer match
     const std::string map = m_local.map_name(now);
     if (!map.empty() && map != m_session_map)
     {

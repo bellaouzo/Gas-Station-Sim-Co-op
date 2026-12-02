@@ -1,6 +1,5 @@
 #pragma once
-// Protocol state machine for host and client. Pure logic: runs on the game thread, talks to a
-// Transport, and reports what happened as SessionEvents for the game layer to apply.
+// host/client protocol state machine, pure logic; the game layer applies the SessionEvents it emits
 #include "Protocol.h"
 #include "Transport.h"
 #include "Types.h"
@@ -26,12 +25,12 @@ struct SessionConfig
 
 namespace ev
 {
-struct Welcomed { PlayerId your_id; };            // client: handshake accepted
+struct Welcomed { PlayerId your_id; };            // client only
 struct Rejected { RejectReason reason; std::string message; };
 struct RemoteJoined { PlayerInfo player; };
 struct RemoteLeft { PlayerId id; };
 struct RemoteTransform { PlayerTransform transform; };
-struct Ended { std::string reason; };              // client: lost/closed connection to host
+struct Ended { std::string reason; };              // client lost its connection to the host
 } // namespace ev
 
 using SessionEvent =
@@ -42,7 +41,7 @@ class Session
   public:
     Session(Transport& transport, SessionConfig config);
 
-    // The local map; the host rejects clients on a different map (protocol.md, Reject reason 2).
+    // host rejects clients that are on a different map
     void set_map(std::string map) { m_map = std::move(map); }
 
     void handle(const TransportEvent& event);
@@ -57,7 +56,7 @@ class Session
   private:
     struct Remote
     {
-        PeerId peer{};               // host only: connection of this client
+        PeerId peer{};               // host only
         PlayerId id{k_no_player};    // k_no_player until the host accepts its Hello
         std::string name;
     };
@@ -76,7 +75,7 @@ class Session
     std::string m_map;
     PlayerId m_local_id{k_no_player};
     PeerId m_host_peer{};  // client only
-    bool m_connected{};    // client only: transport reached the host
+    bool m_connected{};    // client only, set once the transport reaches the host
     std::uint32_t m_seq{};
     std::vector<Remote> m_remotes;
     std::vector<SessionEvent> m_events;

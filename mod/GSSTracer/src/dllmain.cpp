@@ -1,5 +1,4 @@
-// GSSTracer: research mod that records which game functions run when you do something.
-// Entry point only: metadata, keybinds, game-thread tick. Logic lives in Tracer.
+// Research mod that logs which game functions run while you do something.
 #include "Tracer.h"
 #include "TracerConfig.h"
 #include "TracerLog.h"
@@ -30,7 +29,7 @@ class GSSTracerMod final : public RC::CppUserModBase
         const auto dir = std::filesystem::path(RC::UE4SSProgram::get_program().get_mods_directory()) / "GSSTracer";
         m_tracer = std::make_unique<Tracer>(dir / "traces", load_or_create_tracer_config(dir / "config" / "GSSTracer.ini"));
 
-        // Keybind thread: only set request flags, and only for the focused game window.
+        // These run on the keybind thread, so they only set request flags.
         register_keydown_event(RC::Input::Key::F2, [this] { if (gsscoop::platform::own_window_has_focus()) m_tracer->request_toggle(); });
         register_keydown_event(RC::Input::Key::F3, [this] { if (gsscoop::platform::own_window_has_focus()) m_tracer->request_baseline(); });
         register_keydown_event(RC::Input::Key::F4, [this] { if (gsscoop::platform::own_window_has_focus()) m_tracer->request_clear(); });

@@ -1,15 +1,10 @@
--- CoopProbe: Phase 1 research mod for Gas Station Simulator co-op.
---   F5  toggle 1 Hz pawn transform / net-state log
---   F6  spawn (or move) a test marker actor 2 m in front of the player
---   F9  spike: arm hosting; the next save loaded from the menu opens with ?listen
---   F10 spike: join JOIN_ADDRESS                         (open <ip>)
--- All UObject access is done inside ExecuteInGameThread.
+-- CoopProbe research mod. F5 transform log, F6 test marker, F9 arm hosting (next save opens
+-- with ?listen), F10 join JOIN_ADDRESS, F11 dump all.
 
 local JOIN_ADDRESS = "127.0.0.1"
 
--- UE4SS keybinds fire in EVERY running game instance, focused or not, and all instances share
--- one UE4SS.log. launch-two.ps1 sets GSSCOOP_ROLE=host|client per process; we use it to gate keys
--- and to write a separate log file per instance (ue4ss\Mods\CoopProbe\probe-<role>.log).
+-- UE4SS keybinds fire in every running instance, focused or not, and all share one UE4SS.log.
+-- launch-two.ps1 sets GSSCOOP_ROLE per process so we can gate keys and log per instance.
 local ROLE = "solo"
 pcall(function() ROLE = os.getenv("GSSCOOP_ROLE") or "solo" end)
 
@@ -49,7 +44,6 @@ local function safe(name, fn)
     end
 end
 
----------------------------------------------------------------- helpers
 local function cdo(path)
     local o = StaticFindObject(path)
     if valid(o) then return o end
@@ -75,7 +69,7 @@ local function LocalPawn()
     return nil, pc
 end
 
--- "World /Game/Maps/Foo.Foo" -> "/Game/Maps/Foo"
+-- "World /Game/Maps/Foo.Foo" becomes "/Game/Maps/Foo"
 local function WorldPackagePath(world)
     local full = world:GetFullName()
     local path = full:match("^%S+%s+([^%.]+)")
@@ -103,7 +97,6 @@ local function PlayerCount()
     return -1
 end
 
----------------------------------------------------------------- reports
 local function ReportOnce(header)
     local pawn, pc = LocalPawn()
     if not pc then log("%s: no local PlayerController yet", header); return end
@@ -138,7 +131,6 @@ local function StartLoop()
     end)
 end
 
----------------------------------------------------------------- marker spawn
 local MESH_CANDIDATES = {
     "/Engine/BasicShapes/Cube.Cube",
     "/Engine/BasicShapes/Cylinder.Cylinder",
@@ -196,7 +188,6 @@ local function SpawnMarker()
     marker = actor
 end
 
----------------------------------------------------------------- spike
 local function Console(cmd)
     local pc = LocalPlayerController()
     if not pc then log("no PlayerController for console command"); return end
@@ -209,9 +200,8 @@ local function StopLogForTravel()
     if logging then logging = false; log("transform log OFF for travel") end
 end
 
--- F9 arms hosting. Reopening the map ourselves (open <map>?listen) skips the game's save
--- loading and starts a new game, so instead we add "listen" to the menu's own OpenLevel call
--- when you load a save.
+-- Reopening the map ourselves (open <map>?listen) skips save loading and starts a new game,
+-- so F9 instead adds "listen" to the menu's own OpenLevel call when a save is loaded.
 local hostArmed = false
 local function HostListen()
     if ROLE == "client" then return end -- key press meant for the host window
@@ -237,11 +227,11 @@ local function OnOpenLevel(levelName, options)
     local newOpts = (opts == "" or opts == "?") and "listen" or (opts .. "?listen")
     local ok, err = pcall(function() options:set(newOpts) end)
     if ok then
-        log("  -> rewrote options to '%s' (now '%s')", newOpts, fstr(options))
+        log("  rewrote options to '%s' (now '%s')", newOpts, fstr(options))
         hostArmed = false
         StopLogForTravel()
     else
-        log("  -> FAILED to rewrite options: %s", tostring(err))
+        log("  FAILED to rewrite options: %s", tostring(err))
     end
 end
 
@@ -256,7 +246,6 @@ local function Join()
     Console("open " .. JOIN_ADDRESS)
 end
 
----------------------------------------------------------------- hooks
 local function TryHook(path, fn)
     local ok, err = pcall(RegisterHook, path, fn)
     log("hook %s: %s", path, ok and "ok" or ("FAILED " .. tostring(err)))
@@ -271,7 +260,7 @@ TryHook("/Script/Engine.PlayerController:ClientRestart", function(self, newPawn)
     if not ok then log("ClientRestart hook error: %s", tostring(err)) end
 end)
 
--- How does the menu load a save? Log every level open and console command.
+-- Logged to see how the menu loads a save.
 TryHook("/Script/Engine.GameplayStatics:OpenLevel", function(self, ctx, levelName, absolute, options)
     local name = select(2, pcall(function() return levelName:get():ToString() end))
     local ok, err = pcall(OnOpenLevel, tostring(name), options)
@@ -292,7 +281,7 @@ NotifyOnNewObject("/Script/Engine.PlayerController", function(pc)
     log("new PlayerController: %s", pc:GetFullName())
 end)
 
--- Network / travel failures (engine enums ENetworkFailure / ETravelFailure)
+-- Indexed by ENetworkFailure / ETravelFailure.
 local NET_FAILURE = { [0] = "NetDriverAlreadyExists", "NetDriverCreateFailure", "NetDriverListenFailure",
     "ConnectionLost", "ConnectionTimeout", "FailureReceived", "OutdatedClient", "OutdatedServer",
     "PendingConnectionFailure", "NetGuidMismatch", "NetChecksumMismatch" }
@@ -306,8 +295,8 @@ local function enumName(tbl, p)
     return string.format("%s(%s)", tbl[v] or "?", tostring(v))
 end
 
--- The game instance BP may not be loaded when the mod starts, so these hooks are registered
--- after the first map load. Try the native event and the BP override; whichever exists fires.
+-- The game instance BP may not be loaded at startup, so hook after the first map load.
+-- Both the native event and the BP override are tried; whichever exists fires.
 local failureHooksDone = false
 local function RegisterFailureHooks()
     if failureHooksDone then return end
@@ -343,7 +332,6 @@ if RegisterLoadMapPostHook then
     end)
 end
 
----------------------------------------------------------------- keybinds
 RegisterKeyBind(Key.F5, safe("F5", function()
     logging = not logging
     loadingMap = false -- in case a load never fired its post hook

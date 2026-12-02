@@ -1,6 +1,5 @@
 #pragma once
-// Orchestrates one co-op session on the game thread:
-//   keybinds (any thread) -> atomic requests -> tick() -> transport/session -> puppets.
+// runs one co-op session from the game thread tick
 #include "LocalPlayer.h"
 #include "PuppetManager.h"
 #include "core/Session.h"
@@ -21,11 +20,11 @@ class CoopController
     explicit CoopController(platform::Config config);
     ~CoopController();
 
-    // Safe from any thread (UE4SS keybind thread). Applied on the next tick.
+    // safe from any thread, applied on the next tick
     void request_host_toggle() { m_host_requested = true; }
     void request_join_toggle() { m_join_requested = true; }
 
-    // Game thread only (EngineTick hook).
+    // game thread only
     void tick();
 
   private:

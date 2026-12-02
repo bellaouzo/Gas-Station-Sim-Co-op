@@ -54,10 +54,9 @@ struct Node
 };
 
 constexpr PeerId k_host_peer = 1;     // how every client's transport names the host
-constexpr PeerId k_first_peer = 100;  // host-side PeerIds of clients: 100, 101, ...
+constexpr PeerId k_first_peer = 100;  // clients are 100, 101, ... on the host side
 
-// One host Session wired to N client Sessions in memory. Sends are delivered by pump();
-// disconnect() requests are applied after the sends queued before them (like disconnect_later).
+// Host and N client Sessions wired together in memory.
 class Loopback
 {
   public:
@@ -78,7 +77,6 @@ class Loopback
         return i;
     }
 
-    // Drop client i's connection; both ends observe Disconnected.
     void drop(std::size_t i)
     {
         drop_quiet(i);
@@ -98,7 +96,6 @@ class Loopback
     }
 
   private:
-    // Client indices whose connection either side asked to drop since the last call.
     std::vector<std::size_t> take_drops()
     {
         std::vector<std::size_t> drops;
@@ -118,7 +115,7 @@ class Loopback
 
     bool deliver_round()
     {
-        // Disconnects requested so far apply only after the sends queued before them are delivered.
+        // Like disconnect_later, a disconnect only lands after the sends queued before it.
         const std::vector<std::size_t> drops = take_drops();
         bool moved = !drops.empty();
         for (auto& s : std::exchange(m_host.transport.sent, {}))
@@ -408,7 +405,7 @@ TEST(session_client_unreachable_host_ends)
 
 TEST(session_transforms_before_welcome_ignored)
 {
-    // Client side: connected but not welcomed yet.
+    // client that's connected but not welcomed yet
     FakeTransport client_transport;
     Session client(client_transport, SessionConfig{Role::Client, "A"});
     client.handle({Kind::Connected, k_host_peer, {}});
@@ -417,7 +414,7 @@ TEST(session_transforms_before_welcome_ignored)
     client.send_local_pose(pose_at(1.0f), 0.0);
     CHECK_EQ(client_transport.sent.size(), std::size_t{1});  // only the Hello
 
-    // Host side: a connected peer that never said Hello.
+    // host with a connected peer that never said Hello
     Loopback lb;
     lb.connect("A");
     clear_all(lb, 1);
