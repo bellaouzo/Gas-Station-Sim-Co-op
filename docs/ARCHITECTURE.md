@@ -59,7 +59,7 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
   - Natives use UE4SS's per-function `RegisterHook`. Blueprint functions share one `ProcessLocalScriptFunction` callback, looked up by `UFunction*`.
   - Functions that aren't loaded yet (Blueprints load with the map) are retried every 2 s; unloaded ones are looked for again. Each problem logs once.
   - `block()` skips the original call: Blueprint functions in the `ProcessLocalScriptFunction` pre-callback, natives in a `ProcessEvent` pre-callback. A native called straight from Blueprint bytecode can't be skipped (ADR 0002).
-- **`ClientAuthority`:** the list of host-only functions that clients skip (customer spawning so far). Active per `[Features] SuppressClientLogic` and the session role, decided by `core/Authority`.
+- **`ClientAuthority`:** the list of host-only functions that clients skip (customer spawning so far). Active per `[Features] SuppressClientLogic` (off by default until customers replicate) and the session role, decided by `core/Authority`.
 - **`HookProbe`:** with `[Features] HookProbe=1`, logs every wallet change and customer payout with its values.
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.
 - **`PuppetManager`:** spawns a scaled `StaticMeshActor` cube per remote player and moves it each frame.

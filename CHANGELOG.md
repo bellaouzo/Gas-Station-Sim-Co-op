@@ -35,7 +35,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - **Output:** an indented trace with a summary.
 - GSSCoop hook layer (`HookRegistry`): pre/post hooks on native and Blueprint UFunctions declared in one line by path, with parameters read by name and size-checked. Missing functions are retried and logged once. `[Features] HookProbe=1` logs wallet changes and customer payouts through it.
 - Network entity registry, protocol 2: the host gives shared world actors a `netId` (`EntityBind`, `EntityGone`), and clients map each id to their own actor by level path or by class and position. Shelves, pumps, registers and bins are shared at session start.
-- Client suppression (ADR 0002): `HookRegistry::block()` skips Blueprint functions and natives called through ProcessEvent. A joined client no longer spawns its own customers (`[Features] SuppressClientLogic`, 2 = always, for testing on one instance).
+- Client suppression (ADR 0002): `HookRegistry::block()` skips Blueprint functions and natives called through ProcessEvent. It can stop a joined client from spawning its own customers (`[Features] SuppressClientLogic`: 1 = as a client, 2 = always). Off by default until customers replicate from the host, otherwise the client's station stays empty.
 - System map (`docs/systems/`) built from GSSTracer traces recorded on a level 2 save:
   - New: `shop.md` (shelf stocking, register checkout), `orders.md` (PC product orders, delivery truck, unloading), `money.md`, `time.md`.
   - Updated: `fuel.md` (price change, full fill-up with payment), `interaction.md` (trash into bins, trash bag), `customers.md` (visit ending in a cancelled checkout).

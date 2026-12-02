@@ -7,12 +7,12 @@ SuppressMode suppress_mode_from_int(int value)
 {
     switch (value)
     {
-    case 0:
-        return SuppressMode::Off;
+    case 1:
+        return SuppressMode::Client;
     case 2:
         return SuppressMode::Always;
     default:
-        return SuppressMode::Client;
+        return SuppressMode::Off;
     }
 }
 

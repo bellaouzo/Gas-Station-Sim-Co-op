@@ -27,8 +27,9 @@ VerboseLog=0
 ; Debug: log every money change and customer payout with its values (1 = on).
 HookProbe=0
 ; Skip host-only game logic (customer spawning so far) so only the host decides it.
+; Leave at 0 until the host sends customers to clients, or a client's station stays empty.
 ; 0 = never, 1 = while joined as a client, 2 = always (to test on one instance without a session).
-SuppressClientLogic=1
+SuppressClientLogic=0
 )";
 
 } // namespace
@@ -45,7 +46,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.sync_players = ini_int(path, L"Features", L"SyncPlayers", 1) != 0;
     c.verbose_log = ini_int(path, L"Features", L"VerboseLog", 0) != 0;
     c.hook_probe = ini_int(path, L"Features", L"HookProbe", 0) != 0;
-    c.suppress_client_logic = ini_int(path, L"Features", L"SuppressClientLogic", 1);
+    c.suppress_client_logic = ini_int(path, L"Features", L"SuppressClientLogic", 0);
     return c;
 }
 

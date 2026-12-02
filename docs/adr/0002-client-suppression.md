@@ -22,9 +22,10 @@ A native called directly from Blueprint bytecode goes through neither detour. It
   - Observers (`pre`/`post`) don't run for a skipped call. The post callback learns this from `OriginalFunctionCallPrevented()`.
 - **Natives reached from bytecode are not skipped.** We skip their Blueprint caller instead. For example, `AIManager_BP_C:TrySpawnVehicle` is skipped, which also covers the native `AIManager:TrySpawnVehicle` that the Blueprint calls. We don't patch `Func` thunks.
 - **`ClientAuthority`** owns the rule list and turns skipping on with `[Features] SuppressClientLogic`:
-  - `1` (default): only while joined as a client.
+  - `0` (default): never.
+  - `1`: only while joined as a client.
   - `2`: always, for testing on one instance.
-  - `0`: never.
+- **The default stays `0` until customers replicate from the host.** With `1`, the first two-instance test showed the client's station staying empty: suppression worked, but nothing replaced the skipped spawns. Turning on `1` by default is part of customer replication.
 - **A system's rules are added only once the host replicates that system.** Skipping without a replacement just removes a feature from the client.
   - The first rules cover customer spawning (`customers.md`): the Blueprint `TrySpawnVehicle` and six native spawn entries on `UAIManager`.
   - Money, time, orders and fuel rules come with their sync work. The candidate lists are in the Hook points tables of `docs/systems/*.md`.

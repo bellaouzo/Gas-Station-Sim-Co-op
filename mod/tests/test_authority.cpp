@@ -7,13 +7,13 @@ using gsscoop::core::suppress_mode_from_int;
 using gsscoop::core::suppression_active;
 using gsscoop::core::SuppressMode;
 
-TEST(authority_mode_from_int_defaults_to_client)
+TEST(authority_mode_from_int_defaults_to_off)
 {
     CHECK_EQ(suppress_mode_from_int(0), SuppressMode::Off);
     CHECK_EQ(suppress_mode_from_int(1), SuppressMode::Client);
     CHECK_EQ(suppress_mode_from_int(2), SuppressMode::Always);
-    CHECK_EQ(suppress_mode_from_int(-1), SuppressMode::Client);
-    CHECK_EQ(suppress_mode_from_int(7), SuppressMode::Client);
+    CHECK_EQ(suppress_mode_from_int(-1), SuppressMode::Off);
+    CHECK_EQ(suppress_mode_from_int(7), SuppressMode::Off);
 }
 
 TEST(authority_client_mode_only_for_a_client_in_a_session)

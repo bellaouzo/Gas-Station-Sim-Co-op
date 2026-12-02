@@ -45,7 +45,7 @@ class CoopController
     void sync_entities(double now);
 
     platform::Config m_config;
-    core::SuppressMode m_suppress_mode{core::SuppressMode::Client};
+    core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
     ClientAuthority m_authority;  // before m_hooks: its block callbacks must outlive the hooks
     HookRegistry m_hooks;
     net::EnetTransport m_transport;

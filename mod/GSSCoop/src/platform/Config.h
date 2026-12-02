@@ -18,7 +18,7 @@ struct Config
     bool sync_players{true};
     bool verbose_log{false};
     bool hook_probe{false};
-    int suppress_client_logic{1};
+    int suppress_client_logic{0};
 };
 
 // Reads path; writes a commented default file first if it does not exist. Never throws.
