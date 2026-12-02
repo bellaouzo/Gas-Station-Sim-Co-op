@@ -121,17 +121,24 @@ class HudCanvas
     bool m_failed{};
 };
 
-void draw_status(HudCanvas& canvas, const OverlayFrame& frame, float ui)
+// Top centre: the game's own widgets fill the corners (money and needs top left, clock top right),
+// and they draw over the HUD canvas.
+void draw_status(HudCanvas& canvas, const OverlayFrame& frame, float screen_w, float ui)
 {
-    const float x = k_margin * ui;
+    const float scale = k_status_scale * ui;
     float y = k_margin * ui;
+    const auto line = [&](const std::string& utf8, Color color) {
+        const std::wstring text = platform::utf8_to_wide(utf8);
+        const float w = canvas.measure(text, scale).w + 2 * k_pad;
+        y += canvas.boxed(text, (screen_w - w) / 2, y, color, scale) + k_gap * ui;
+    };
     if (!frame.status_line.empty())
     {
-        y += canvas.boxed(platform::utf8_to_wide(frame.status_line), x, y, k_text, k_status_scale * ui) + k_gap * ui;
+        line(frame.status_line, k_text);
     }
     for (const auto& toast : frame.toasts)
     {
-        y += canvas.boxed(platform::utf8_to_wide(toast), x, y, k_toast, k_status_scale * ui) + k_gap * ui;
+        line(toast, k_toast);
     }
 }
 
@@ -305,7 +312,7 @@ void Overlay::draw(HookCall& call)
     {
         draw_tags(canvas, m_frame.name_tags, w, h, ui);
     }
-    draw_status(canvas, m_frame, ui);
+    draw_status(canvas, m_frame, w, ui);
     if (!m_frame.players.empty() && list_key_held())
     {
         draw_players(canvas, m_frame.players, w, h, ui);
