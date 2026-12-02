@@ -63,7 +63,7 @@ void WorldJoin::begin(Host host, core::SessionConfig config, std::string_view ma
     if (!m_transport)
     {
         log_error("world", "could not start: " + error);
-        m_ui.toast("Could not join: " + error, now);
+        m_ui.toast("Could not join: " + error, now, core::ToastKind::Error);
         return;
     }
     config.role = core::Role::Client;
@@ -221,7 +221,7 @@ void WorldJoin::on_load_map()
 void WorldJoin::fail(std::string_view why, double now)
 {
     log_error("world", std::format("could not load the host's world: {}", why));
-    m_ui.toast(std::format("Could not join: {}", why), now);
+    m_ui.toast(std::format("Could not join: {}", why), now, core::ToastKind::Error);
     reset();
 }
 
@@ -247,21 +247,22 @@ void WorldJoin::close_fetch()
     }
 }
 
-std::string WorldJoin::status() const
+WorldJoin::Progress WorldJoin::progress() const
 {
+    using core::UiState;
     switch (m_stage)
     {
     case Stage::Fetching:
         if (m_session && m_session->world_size())
         {
-            return std::format("downloading the host's world {}%",
-                               100ull * m_session->world_received() / m_session->world_size());
+            const auto fraction = static_cast<double>(m_session->world_received()) / m_session->world_size();
+            return {UiState::JoinStage::Downloading, static_cast<float>(fraction)};
         }
-        return "asking the host for its world";
+        return {UiState::JoinStage::AskingWorld};
     case Stage::ToMenu:
     case Stage::Continue:
     case Stage::Loading:
-        return "loading the host's world";
+        return {UiState::JoinStage::Loading};
     default:
         return {};
     }

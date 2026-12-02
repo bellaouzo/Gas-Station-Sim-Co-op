@@ -96,7 +96,8 @@ class CoopController
     LocalPlayer m_local;
     ClientSaves m_client_saves;
     std::string m_session_map;
-    std::string m_join_label;                      // shown while joining: an address or "over Steam"
+    std::string m_join_label;                      // shown while joining: the host's name or address
+    std::string m_join_name;                       // the friend picked to join, until the join starts
     std::optional<std::uint64_t> m_pending_lobby;  // an invite waiting for Steam (or, without LoadHostWorld, a world)
     MainMenuButtons m_menu;
     SaveShare m_save_share;  // host

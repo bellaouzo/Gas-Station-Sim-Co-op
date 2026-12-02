@@ -151,7 +151,7 @@ std::vector<NameTag> PuppetManager::name_tags() const
         const auto loc = actor->K2_GetActorLocation();
         const float above = p.character && p.half_height > 0.f ? p.half_height + k_tag_margin : k_cube_tag_height;
         tags.push_back({static_cast<float>(loc.X()), static_cast<float>(loc.Y()), static_cast<float>(loc.Z()) + above,
-                        p.name});
+                        p.name, id});
     }
     return tags;
 }

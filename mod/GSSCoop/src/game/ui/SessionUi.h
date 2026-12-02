@@ -1,11 +1,12 @@
 #pragma once
-// Turns session state and events into what the player sees: the status line, messages, the player list
+// Turns session state and events into what the player sees: the status bar, messages, the player list
 // and name tags in game, and the snapshot the ImGui panel draws. Game thread only.
-#include "Overlay.h"
 #include "UiBridge.h"
 #include "core/session/Session.h"
 #include "core/UiState.h"
+#include "game/ui/hud/Overlay.h"
 
+#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
@@ -15,9 +16,7 @@ namespace gsscoop::game
 
 struct SessionView
 {
-    core::UiState::Mode mode{core::UiState::Mode::Off};
-    bool steam{};
-    std::string detail;
+    core::UiState::Status status;  // the player count is filled in from players
     std::vector<core::PlayerView> players;
     std::vector<NameTag> name_tags;
     bool steam_available{};
@@ -29,9 +28,12 @@ class SessionUi
   public:
     explicit SessionUi(UiBridge& bridge) : m_bridge(bridge) {}
 
-    void install(HookRegistry& hooks, bool show_overlay, bool show_name_tags);
+    void install(HookRegistry& hooks, bool show_overlay, bool show_name_tags, std::filesystem::path icon_dir);
 
-    void toast(std::string text, double now) { m_state.toast(std::move(text), now); }
+    void toast(std::string text, double now, core::ToastKind kind = core::ToastKind::Info)
+    {
+        m_state.toast(std::move(text), now, kind);
+    }
     // call before the event is applied, so a leaving player's name is still known
     void on_event(const core::SessionEvent& event, bool is_host, double now);
 

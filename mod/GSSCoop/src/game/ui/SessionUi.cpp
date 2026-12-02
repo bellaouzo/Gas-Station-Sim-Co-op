@@ -27,12 +27,13 @@ std::string dlc_text(const core::ev::DlcMismatch& e, bool is_host)
 
 } // namespace
 
-void SessionUi::install(HookRegistry& hooks, bool show_overlay, bool show_name_tags)
+void SessionUi::install(HookRegistry& hooks, bool show_overlay, bool show_name_tags,
+                        std::filesystem::path icon_dir)
 {
     m_overlay.set_enabled(show_overlay, show_name_tags);
     if (show_overlay || show_name_tags)
     {
-        m_overlay.install(hooks);
+        m_overlay.install(hooks, std::move(icon_dir));
     }
 }
 
@@ -49,29 +50,44 @@ void SessionUi::on_event(const core::SessionEvent& event, bool is_host, double n
             using T = std::decay_t<decltype(e)>;
             if constexpr (std::is_same_v<T, core::ev::Welcomed>)
             {
-                toast("Joined the host's game", now);
+                toast("Joined the host's game", now, core::ToastKind::Join);
             }
             else if constexpr (std::is_same_v<T, core::ev::Rejected>)
             {
-                toast(std::format("Host refused the join: {}", core::reject_reason_text(e.reason)), now);
+                toast(std::format("Host refused the join: {}", core::reject_reason_text(e.reason)), now,
+                      core::ToastKind::Error);
             }
             else if constexpr (std::is_same_v<T, core::ev::RemoteJoined>)
             {
                 m_names[e.player.id] = e.player.name;
-                toast(std::format("{} joined", e.player.name), now);
+                toast(std::format("{} joined", e.player.name), now, core::ToastKind::Join);
             }
             else if constexpr (std::is_same_v<T, core::ev::RemoteLeft>)
             {
-                toast(name_of(e.id) + (e.timed_out ? " lost connection" : " left"), now);
+                if (e.timed_out)
+                {
+                    toast(name_of(e.id) + " lost connection", now, core::ToastKind::Warning);
+                }
+                else
+                {
+                    toast(name_of(e.id) + " left", now, core::ToastKind::Leave);
+                }
                 m_names.erase(e.id);
             }
             else if constexpr (std::is_same_v<T, core::ev::DlcMismatch>)
             {
-                toast(dlc_text(e, is_host), now);
+                toast(dlc_text(e, is_host), now, core::ToastKind::Warning);
             }
             else if constexpr (std::is_same_v<T, core::ev::Ended>)
             {
-                toast(e.reached_host ? std::format("Session ended: {}", e.reason) : "Could not reach the host", now);
+                if (e.reached_host)
+                {
+                    toast(std::format("Session ended: {}", e.reason), now, core::ToastKind::Warning);
+                }
+                else
+                {
+                    toast("Could not reach the host", now, core::ToastKind::Error);
+                }
             }
         },
         event);
@@ -79,9 +95,10 @@ void SessionUi::on_event(const core::SessionEvent& event, bool is_host, double n
 
 void SessionUi::update(const SessionView& view, const UiSnapshot& settings, double now)
 {
-    const auto kind = view.steam ? core::UiState::TransportKind::Steam : core::UiState::TransportKind::Enet;
-    const int count = view.mode == core::UiState::Mode::Off ? 0 : static_cast<int>(view.players.size());
-    m_state.set_status(view.mode, kind, count, view.detail);
+    const bool active = view.status.mode != core::UiState::Mode::Off;
+    core::UiState::Status status = view.status;
+    status.players = active ? static_cast<int>(view.players.size()) : 0;
+    m_state.set_status(std::move(status));
     m_state.set_players(view.players);
     for (const auto& p : view.players)
     {
@@ -89,8 +106,10 @@ void SessionUi::update(const SessionView& view, const UiSnapshot& settings, doub
     }
 
     OverlayFrame frame;
-    const bool active = view.mode != core::UiState::Mode::Off;
-    frame.status_line = active ? m_state.status_line() : std::string{};
+    if (active)
+    {
+        frame.status = m_state.status_view();
+    }
     frame.toasts = m_state.visible_toasts(now);
     frame.players = view.players;
     frame.name_tags = view.name_tags;
@@ -98,13 +117,13 @@ void SessionUi::update(const SessionView& view, const UiSnapshot& settings, doub
 
     UiSnapshot snap = settings;
     snap.status_line = m_state.status_line();
-    snap.mode = view.mode;
-    snap.in_session = active && view.mode != core::UiState::Mode::Ended;
-    snap.is_host = view.mode == core::UiState::Mode::Hosting;
+    snap.mode = view.status.mode;
+    snap.in_session = active && view.status.mode != core::UiState::Mode::Ended;
+    snap.is_host = view.status.mode == core::UiState::Mode::Hosting;
     snap.steam_available = view.steam_available;
     snap.can_invite = view.can_invite;
     snap.players = view.players;
-    snap.toasts = m_state.visible_toasts(now);
+    snap.toasts = m_state.toast_texts(now);
     m_bridge.publish(std::move(snap));
 }
 

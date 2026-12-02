@@ -2,6 +2,7 @@
 // Client: before joining, downloads the host's save, loads it through the main menu's Continue, and then
 // hands the host back to CoopController to join as usual. Game thread only.
 #include "core/session/Session.h"
+#include "core/UiState.h"
 
 #include <cstdint>
 #include <memory>
@@ -47,8 +48,12 @@ class WorldJoin
     bool busy() const { return m_stage != Stage::Idle; }
     // true while the menu's buttons should be left alone
     bool using_menu() const { return m_stage == Stage::Continue || m_stage == Stage::Loading; }
-    // shown after "Co-op: joining"
-    std::string status() const;
+    struct Progress
+    {
+        core::UiState::JoinStage stage{core::UiState::JoinStage::Connecting};
+        std::optional<float> fraction;
+    };
+    Progress progress() const;
     // the host's world is loaded: join it now
     std::optional<Host> take_ready();
 

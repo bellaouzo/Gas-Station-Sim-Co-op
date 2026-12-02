@@ -98,9 +98,16 @@ add_library(${TARGET} SHARED
     src/game/ui/CoopPanel.cpp
     src/game/ui/MainMenuButtons.cpp
     src/game/ui/MenuWidgets.cpp
-    src/game/ui/Overlay.cpp
     src/game/ui/PauseGuard.cpp
     src/game/ui/SessionUi.cpp
+
+    src/game/ui/hud/HudCanvas.cpp
+    src/game/ui/hud/HudIcons.cpp
+    src/game/ui/hud/NameTags.cpp
+    src/game/ui/hud/Overlay.cpp
+    src/game/ui/hud/PlayerList.cpp
+    src/game/ui/hud/StatusBar.cpp
+    src/game/ui/hud/ToastStack.cpp
 )
 
 target_include_directories(${TARGET} PRIVATE

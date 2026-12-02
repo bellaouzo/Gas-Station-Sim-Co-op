@@ -3,13 +3,31 @@
 #include "Types.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace gsscoop::core
 {
+
+enum class ToastKind
+{
+    Info,
+    Join,
+    Leave,
+    Warning,
+    Error,
+};
+
+struct ToastView
+{
+    std::string text;
+    ToastKind kind{ToastKind::Info};
+    double age{};
+    double lifetime{};
+    double fade_out{};  // the last part of the lifetime is spent fading
+};
 
 class UiState
 {
@@ -29,16 +47,49 @@ class UiState
         Steam,
     };
 
+    enum class JoinStage
+    {
+        Connecting,
+        AskingWorld,
+        Downloading,
+        Loading,
+    };
+
+    struct Status
+    {
+        Mode mode{Mode::Off};
+        TransportKind kind{TransportKind::Enet};
+        int players{};
+        std::string target;  // joining: who we join
+        JoinStage stage{JoinStage::Connecting};
+        std::optional<float> progress;  // downloading, 0 to 1
+        std::string reason;  // ended
+        std::string room_code;  // hosting with a code
+    };
+
+    // The status bar's pieces. Empty strings are left out.
+    struct StatusView
+    {
+        Mode mode{Mode::Off};
+        std::string primary, secondary, tertiary;
+        std::optional<float> progress;
+        bool busy{};
+        std::string room_code;
+    };
+
     static constexpr std::size_t k_max_toasts = 4;
-    static constexpr double k_toast_seconds = 5.0;
+    static constexpr double k_fade_out = 0.3;
+    static constexpr double k_cut_fade = 0.15;  // an overflowing toast fades out this fast
+    static double toast_seconds(ToastKind kind);
 
-    // detail is the address while joining and the reason once ended; unused otherwise
-    void set_status(Mode mode, TransportKind kind, int players, std::string_view detail);
+    void set_status(Status status) { m_status = std::move(status); }
     std::string status_line() const;
-    Mode mode() const { return m_mode; }
+    StatusView status_view() const;
+    Mode mode() const { return m_status.mode; }
 
-    void toast(std::string text, double now);
-    std::vector<std::string> visible_toasts(double now) const;
+    void toast(std::string text, double now, ToastKind kind = ToastKind::Info);
+    std::vector<ToastView> visible_toasts(double now) const;
+    std::vector<std::string> toast_texts(double now) const;
 
     void set_players(std::vector<PlayerView> players) { m_players = std::move(players); }
     const std::vector<PlayerView>& players() const { return m_players; }
@@ -47,13 +98,14 @@ class UiState
     struct Toast
     {
         std::string text;
+        ToastKind kind{};
         double shown_at{};
+        double expires_at{};
+        double fade_out{};
+        bool leaving{};
     };
 
-    Mode m_mode{Mode::Off};
-    TransportKind m_kind{TransportKind::Enet};
-    int m_player_count{};
-    std::string m_detail;
+    Status m_status;
     std::vector<Toast> m_toasts;  // oldest first
     std::vector<PlayerView> m_players;
 };

@@ -32,7 +32,7 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
     }
     m_suppress_mode = core::suppress_mode_from_int(m_config.suppress_client_logic);
     m_sync.install(m_hooks, m_suppress_mode != core::SuppressMode::Off);
-    m_ui.install(m_hooks, m_config.show_overlay, m_config.name_tags);
+    m_ui.install(m_hooks, m_config.show_overlay, m_config.name_tags, m_config.path.parent_path().parent_path() / "ui");
     m_menu.install(m_hooks);
     m_save_share.install(m_hooks);
     if (m_config.no_pause_in_session)
@@ -143,7 +143,7 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     if (!transport)
     {
         log_error("net", "could not start: " + error);
-        m_ui.toast("Could not start co-op: " + error, now);
+        m_ui.toast("Could not start co-op: " + error, now, core::ToastKind::Error);
         return false;
     }
     const std::string map = m_local.map_name(now);
@@ -377,24 +377,26 @@ void CoopController::handle_commands(double now)
 
 void CoopController::update_ui(double now)
 {
+    using Mode = core::UiState::Mode;
     SessionView view;
+    auto& status = view.status;
+    status.kind = m_net.using_steam() ? core::UiState::TransportKind::Steam : core::UiState::TransportKind::Enet;
+    status.target = m_join_label;
     if (m_session)
     {
         const bool host = m_session->role() == core::Role::Host;
-        view.mode = host ? core::UiState::Mode::Hosting
-                         : (m_session->active() ? core::UiState::Mode::Connected : core::UiState::Mode::Joining);
-        view.detail = view.mode == core::UiState::Mode::Joining ? m_join_label
-                      : m_host_code.empty()                     ? std::string{}
-                                                                : "room code " + m_host_code;
+        status.mode = host ? Mode::Hosting : (m_session->active() ? Mode::Connected : Mode::Joining);
+        status.room_code = host ? m_host_code : std::string{};
         view.players = m_session->players();
         view.name_tags = m_sync.name_tags();
     }
     if (m_world_join.busy())
     {
-        view.mode = core::UiState::Mode::Joining;
-        view.detail = m_join_label + ", " + m_world_join.status();
+        const auto progress = m_world_join.progress();
+        status.mode = Mode::Joining;
+        status.stage = progress.stage;
+        status.progress = progress.fraction;
     }
-    view.steam = m_net.using_steam();
     view.steam_available = m_net.steam_available();
     view.can_invite = m_net.can_invite();
 

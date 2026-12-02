@@ -33,7 +33,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`Version`:** the mod version, `k_protocol_version`, and tuning constants.
 - **`Bytes`:** `ByteWriter` and `ByteReader`, the little-endian primitives the wire format is built from.
 - **`Transport`:** the abstract send/disconnect interface, plus `TransportEvent`.
-- **`UiState`:** the status line, the toast queue and the player rows that the overlay and the panel show.
+- **`UiState`:** the status (as one line for the panel, and in pieces for the overlay's status bar), the toast queue with a kind and lifetime per toast, and the player rows.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 
 #### `core/protocol/`
@@ -142,7 +142,13 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 #### `game/ui/`
 - **`SessionUi`:** turns session events into toasts, and feeds `Overlay` and the ImGui panel (through `UiBridge`) every tick, from `core/UiState`.
-- **`Overlay`:** text on the game's HUD canvas: the status line, toasts, the player list while Left Alt is held, and name tags over puppets (`PuppetManager::name_tags`). It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` with the HUD's own `DrawText`, `DrawRect`, `GetTextSize` and `Project` (`docs/systems/ui.md`); strings go in through `FunctionCall::set_string`. It hides while F1 or photo mode hides the game's HUD (`GSS_NewHud:ToggleHudWidgets`).
+
+#### `game/ui/hud/`
+- **`Overlay`:** the co-op HUD on the game's canvas. It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` and hides while F1 or photo mode hides the game's HUD (`GSS_NewHud:ToggleHudWidgets`). Each frame it draws name tags, the status bar, toasts and the player list, in that order. Sizes are 1080p pixels scaled by `max(0.75, height / 1080)`.
+- **`HudCanvas`:** the HUD's `DrawText`, `DrawRect`, `DrawLine`, `DrawTexture`, `GetTextSize`, `Project` and `Deproject`, called through `FunctionCall` (`docs/systems/ui.md`). Colours are picked as sRGB and converted to linear, since the canvas applies display gamma. Text sizes are cached across frames in `TextMetrics`.
+- **`HudStyle`:** colours, player colours and ping quality. **`HudFrame`:** what the overlay draws, set once per tick by `SessionUi`.
+- **`HudIcons`:** the icon PNGs in `Mods/GSSCoop/ui/`, imported once with `KismetRenderingLibrary:ImportFileAsTexture2D` and kept in the root set. Missing icons fall back to text or nothing.
+- **`StatusBar`, `ToastStack`, `PlayerList`, `NameTags`:** one element each. Name tags fade and shrink with distance, and players out of view get a marker at the screen edge. The camera axes for that come from deprojecting the screen centre and two edges, as the HUD has no camera accessor.
 - **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a per-tick check). The menu stays the game's own.
 - **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu under Load, each opening a choice in the same list (Steam or room code) plus an `EditableTextBox` for typing a code. It detects clicks with post hooks on the button's click and `OnPressedSelect` (mouse, Enter and gamepad), and runs the menu's own Continue to load the latest save. `MenuWidgets` holds the UMG helpers it calls through reflection.
 - **`UiBridge`, `CoopPanel`:** the "Co-op" tab in the UE4SS window. The panel renders on the UE4SS GUI thread, so it only reads `UiBridge` snapshots and queues commands that the game thread applies.

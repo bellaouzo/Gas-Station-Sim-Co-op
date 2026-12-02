@@ -2,7 +2,7 @@
 // game thread only. puppets are held weakly so a map change just respawns them.
 // A puppet is a customer character spawned without AI, animated from its speed. If that class can't
 // be loaded it falls back to a cube.
-#include "game/ui/Overlay.h"
+#include "game/ui/hud/HudFrame.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "core/sync/Interpolator.h"
 #include "core/protocol/Protocol.h"

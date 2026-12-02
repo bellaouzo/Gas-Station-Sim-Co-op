@@ -35,7 +35,7 @@ Parameter offsets are hex offsets into the ProcessEvent parameter block, from th
 | `GetTextSize` | `Text` FString 0x00, `OutWidth` float 0x10 (out), `OutHeight` float 0x14 (out), `Font` UFont* 0x18, `Scale` float 0x20 | 0x28 |
 | `Project` | `Location` FVector 0x00, `ReturnValue` FVector 0x0C | 0x18 |
 
-- `DrawLine`, `DrawTexture`, `DrawTextureSimple` and `Deproject` also exist.
+- `DrawLine`, `DrawTexture`, `DrawTextureSimple` and `Deproject` also exist. The overlay uses `DrawLine` (edge marker chevrons), `DrawTexture` (icons, `BlendMode` 2 = translucent, tinted through `TintColor`) and `Deproject` (camera axes for markers of players behind you). Icons come from `KismetRenderingLibrary:ImportFileAsTexture2D` (`WorldContextObject` 0x00, `Filename` FString 0x08, `ReturnValue` UTexture2D* 0x18).
 - `Project` returns screen pixels in X and Y. Z is 0 when the point is behind the camera, so skip the tag then.
 - A null `Font` falls back to the engine's medium font (UE 4.27 `AHUD::DrawText`).
 

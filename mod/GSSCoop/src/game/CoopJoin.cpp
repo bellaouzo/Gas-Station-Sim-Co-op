@@ -26,7 +26,7 @@ void CoopController::start(core::Role role, double now, bool by_code)
     if (!in_game_world(now))
     {
         log_warn("session", "no world loaded yet; load your save first");
-        m_ui.toast("Load your save first, then host", now);
+        m_ui.toast("Load your save first, then host", now, core::ToastKind::Warning);
         return;
     }
     std::string room = m_config.room_code;
@@ -77,7 +77,8 @@ void CoopController::join_by_code(const std::string& typed, double now)
 void CoopController::start_client(std::uint64_t host_steam_id, double now, std::optional<std::string> lobby_room)
 {
     const std::uint64_t host = host_steam_id ? host_steam_id : steam_id_from_address(m_config.join_address).value_or(0);
-    m_join_label = host ? std::string("over Steam") : host_address();
+    m_join_label = !host ? host_address() : m_join_name.empty() ? std::string("via Steam") : m_join_name;
+    m_join_name.clear();
     const WorldJoin::Host target{host, m_config.join_address, lobby_room.value_or(m_config.room_code)};
     if (!m_config.load_host_world)
     {
@@ -102,7 +103,7 @@ void CoopController::join_host(const WorldJoin::Host& host, double now)
     if (!in_game_world(now))
     {
         log_warn("session", "no world loaded yet; load your save first");
-        m_ui.toast("Load your save first, then join", now);
+        m_ui.toast("Load your save first, then join", now, core::ToastKind::Warning);
         return;
     }
     if (!m_client_saves.before_join())
@@ -125,7 +126,7 @@ bool CoopController::has_save_to_join(double now)
     }
     log_warn("session", "you have no save yet. Joining loads the host's world through a save of your own, so "
                         "start a new game, let it save once (or save from the pause menu), then join.");
-    m_ui.toast("You need a save to join. Start a new game, save once, then join", now);
+    m_ui.toast("You need a save to join. Start a new game, save once, then join", now, core::ToastKind::Warning);
     return false;
 }
 
@@ -165,7 +166,7 @@ void CoopController::handle_lobby(double now)
                 else if constexpr (std::is_same_v<T, net::lobby_ev::HostFailed>)
                 {
                     log_warn("steam", "no lobby, so no invites: " + e.reason);
-                    m_ui.toast("Steam invites unavailable: " + e.reason, now);
+                    m_ui.toast("Steam invites unavailable: " + e.reason, now, core::ToastKind::Warning);
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::InviteAccepted>)
                 {
@@ -177,6 +178,7 @@ void CoopController::handle_lobby(double now)
                     m_world_join.cancel("joining another game");
                     m_pending_lobby = e.lobby_id;
                     m_invite_continue_at = 0;
+                    m_join_name.clear();
                     m_ui.toast("Joining your friend's game...", now);
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::JoinReady>)
@@ -186,7 +188,7 @@ void CoopController::handle_lobby(double now)
                 else if constexpr (std::is_same_v<T, net::lobby_ev::JoinFailed>)
                 {
                     log_warn("steam", "could not join the lobby: " + e.reason);
-                    m_ui.toast("Could not join: " + e.reason, now);
+                    m_ui.toast("Could not join: " + e.reason, now, core::ToastKind::Error);
                 }
             },
             event);
@@ -219,6 +221,7 @@ bool CoopController::find_hosting_friend(double now)
     log_info("steam", std::format("{} friend(s) in a lobby; joining {} (lobby {})", friends.size(), host.name,
                                   host.lobby_id));
     m_ui.toast("Joining " + host.name + "...", now);
+    m_join_name = host.name;
     m_pending_lobby = host.lobby_id;
     m_invite_continue_at = 0;
     return true;

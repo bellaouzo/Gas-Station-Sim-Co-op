@@ -1,0 +1,183 @@
+#include "HudCanvas.h"
+
+#include "common/Platform.h"
+#include "game/engine/Log.h"
+
+#include <Unreal/UObject.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <format>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using RC::Unreal::UObject;
+
+constexpr float k_default_em = 13.33f;
+constexpr float k_line_em = 1.17f;  // GetTextSize height of one line, in ems
+constexpr std::size_t k_max_cached = 1024;
+constexpr std::uint8_t k_blend_translucent = 2;  // EBlendMode
+
+struct LinearColor
+{
+    float r, g, b, a;
+};
+static_assert(sizeof(LinearColor) == 16);  // FLinearColor
+
+float to_linear(float c)
+{
+    return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+}
+
+// The canvas applies display gamma, so it wants linear colour.
+LinearColor canvas_color(Color c)
+{
+    return {to_linear(c.r), to_linear(c.g), to_linear(c.b), c.a};
+}
+
+float px(float v, float ui)
+{
+    return std::round(v * ui);
+}
+
+} // namespace
+
+void TextMetrics::begin_frame(float ui)
+{
+    if (ui != m_ui || m_sizes.size() > k_max_cached)
+    {
+        m_sizes.clear();
+        m_ui = ui;
+    }
+}
+
+HudCanvas::HudCanvas(UObject* hud, UObject* font, float ui, TextMetrics& metrics)
+    : m_text(hud, STR("DrawText")), m_size(hud, STR("GetTextSize")), m_rect(hud, STR("DrawRect")),
+      m_project(hud, STR("Project")), m_line(hud, STR("DrawLine")), m_texture(hud, STR("DrawTexture")),
+      m_deproject(hud, STR("Deproject")), m_font(font), m_ui(ui), m_metrics(metrics)
+{
+}
+
+float HudCanvas::em()
+{
+    if (m_metrics.m_em > 0.f)
+    {
+        return m_metrics.m_em;
+    }
+    track(m_size.set_string("Text", L"Hg") && m_size.set<UObject*>("Font", m_font) &&
+          m_size.set<float>("Scale", 1.f) && m_size.invoke());
+    const float h = m_size.get<float>("OutHeight").value_or(0.f);
+    const float measured = h / k_line_em;
+    m_metrics.m_em = measured > 5.f && measured < 40.f ? measured : k_default_em;
+    log_info("ui", std::format("HUD font: {:.2f} px at scale 1", m_metrics.m_em));
+    return m_metrics.m_em;
+}
+
+TextSize HudCanvas::measure(std::string_view text, float size)
+{
+    const auto key = std::make_pair(std::string(text), size);
+    if (const auto it = m_metrics.m_sizes.find(key); it != m_metrics.m_sizes.end())
+    {
+        return it->second;
+    }
+    track(m_size.set_string("Text", platform::utf8_to_wide(text)) && m_size.set<UObject*>("Font", m_font) &&
+          m_size.set<float>("Scale", size / em() * m_ui) && m_size.invoke());
+    const TextSize result{m_size.get<float>("OutWidth").value_or(0.f) / m_ui,
+                          m_size.get<float>("OutHeight").value_or(0.f) / m_ui};
+    m_metrics.m_sizes.emplace(key, result);
+    return result;
+}
+
+void HudCanvas::text(std::string_view text, float x, float y, Color color, float size)
+{
+    if (color.a <= 0.f)
+    {
+        return;
+    }
+    track(m_text.set_string("Text", platform::utf8_to_wide(text)) &&
+          m_text.set<LinearColor>("TextColor", canvas_color(color)) && m_text.set<float>("ScreenX", px(x, m_ui)) &&
+          m_text.set<float>("ScreenY", px(y, m_ui)) && m_text.set<UObject*>("Font", m_font) &&
+          m_text.set<float>("Scale", size / em() * m_ui) && m_text.set<bool>("bScalePosition", false) &&
+          m_text.invoke());
+}
+
+void HudCanvas::text_in_row(std::string_view line, float x, float y, float h, Color color, float size)
+{
+    text(line, x, y + (h - measure(line, size).h) / 2, color, size);
+}
+
+void HudCanvas::rect(float x, float y, float w, float h, Color color)
+{
+    if (color.a <= 0.f || w <= 0.f || h <= 0.f)
+    {
+        return;
+    }
+    // Round both edges so rects that touch at 1080p still touch when scaled.
+    const float x0 = px(x, m_ui), y0 = px(y, m_ui);
+    const float sw = std::max(1.f, px(x + w, m_ui) - x0), sh = std::max(1.f, px(y + h, m_ui) - y0);
+    track(m_rect.set<LinearColor>("RectColor", canvas_color(color)) && m_rect.set<float>("ScreenX", x0) &&
+          m_rect.set<float>("ScreenY", y0) && m_rect.set<float>("ScreenW", sw) && m_rect.set<float>("ScreenH", sh) &&
+          m_rect.invoke());
+}
+
+void HudCanvas::line(Point from, Point to, Color color, float thickness)
+{
+    if (!m_line.valid() || color.a <= 0.f)
+    {
+        return;
+    }
+    track(m_line.set<float>("StartScreenX", from.x * m_ui) && m_line.set<float>("StartScreenY", from.y * m_ui) &&
+          m_line.set<float>("EndScreenX", to.x * m_ui) && m_line.set<float>("EndScreenY", to.y * m_ui) &&
+          m_line.set<LinearColor>("LineColor", canvas_color(color)) &&
+          m_line.set<float>("LineThickness", thickness * m_ui) && m_line.invoke());
+}
+
+void HudCanvas::texture(UObject* texture, float x, float y, float size, Color tint)
+{
+    if (!m_texture.valid() || !texture || tint.a <= 0.f)
+    {
+        return;
+    }
+    const float s = px(size, m_ui);
+    track(m_texture.set<UObject*>("Texture", texture) && m_texture.set<float>("ScreenX", px(x, m_ui)) &&
+          m_texture.set<float>("ScreenY", px(y, m_ui)) && m_texture.set<float>("ScreenW", s) &&
+          m_texture.set<float>("ScreenH", s) && m_texture.set<float>("TextureUWidth", 1.f) &&
+          m_texture.set<float>("TextureVHeight", 1.f) &&
+          m_texture.set<LinearColor>("TintColor", canvas_color(tint)) &&
+          m_texture.set<std::uint8_t>("BlendMode", k_blend_translucent) && m_texture.set<float>("Scale", 1.f) &&
+          m_texture.invoke());
+}
+
+std::optional<Point> HudCanvas::project(core::Vec3 world)
+{
+    const bool ok = m_project.set<core::Vec3>("Location", world) && m_project.invoke();
+    track(ok);
+    const auto screen = ok ? m_project.get<core::Vec3>("ReturnValue") : std::nullopt;
+    if (!screen || screen->z <= 0.f)  // Project returns Z = 0 for points behind the camera
+    {
+        return std::nullopt;
+    }
+    return Point{screen->x / m_ui, screen->y / m_ui};
+}
+
+std::optional<HudCanvas::Ray> HudCanvas::deproject(Point screen)
+{
+    if (!m_deproject.valid() || !m_deproject.set<float>("ScreenX", screen.x * m_ui) ||
+        !m_deproject.set<float>("ScreenY", screen.y * m_ui) || !m_deproject.invoke())
+    {
+        return std::nullopt;
+    }
+    const auto origin = m_deproject.get<core::Vec3>("WorldPosition");
+    const auto dir = m_deproject.get<core::Vec3>("WorldDirection");
+    if (!origin || !dir)
+    {
+        return std::nullopt;
+    }
+    return Ray{*origin, *dir};
+}
+
+} // namespace gsscoop::game

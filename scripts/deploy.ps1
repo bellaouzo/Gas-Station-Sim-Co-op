@@ -3,7 +3,7 @@
   Install a mod from .\mod\<Mod> into the game's UE4SS Mods folder.
 .DESCRIPTION
   Lua mods are copied as-is. C++ mods (with a CMakeLists.txt) get the built DLL as
-  dlls\main.dll and a "<Mod> : 1" line in mods.txt above Keybinds.
+  dlls\main.dll, their ui folder if they have one, and a "<Mod> : 1" line in mods.txt above Keybinds.
 .EXAMPLE
   .\scripts\deploy.ps1 -Mod CoopProbe
   .\scripts\deploy.ps1 -Mod GSSCoop
@@ -42,6 +42,11 @@ function Install-CppMod {
     Copy-Item $dll.FullName (Join-Path $dlls 'main.dll') -Force
     Write-Host "Copied $($dll.FullName)"
     if ($Mod -eq 'GSSCoop') { Copy-Item (Join-Path $PSScriptRoot 'collect-logs.ps1') $dst -Force }
+    $ui = Join-Path $src 'ui'
+    if (Test-Path $ui) {
+        New-Item -ItemType Directory -Force (Join-Path $dst 'ui') | Out-Null
+        Copy-Item (Join-Path $ui '*') (Join-Path $dst 'ui') -Force
+    }
 
     $modsTxt = Join-Path $modsRoot 'mods.txt'
     $lines = [System.Collections.Generic.List[string]](Get-Content $modsTxt)

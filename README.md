@@ -39,7 +39,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
 
 1. **Install UE4SS v4.0.0.** Download the `UE4SS_v4.0.0.zip` release and extract it into `...\Gas Station Simulator\GSS2\Binaries\Win64\`, next to `GSS2-Win64-Shipping.exe`. In `ue4ss\UE4SS-settings.ini`, set `GuiConsoleVisible = 0`. Otherwise the UE4SS window opens before the game's and the Steam overlay (Shift+Tab, invites) shows up on it instead of the game. Ctrl+O still opens it when you need it.
 2. **Install GSSCoop:**
-   - Copy `main.dll` into `Win64\ue4ss\Mods\GSSCoop\dlls\`.
+   - Copy `main.dll` into `Win64\ue4ss\Mods\GSSCoop\dlls\`, and the `ui` folder (the HUD icons) into `Win64\ue4ss\Mods\GSSCoop\`.
    - Add the line `GSSCoop : 1` to `ue4ss\Mods\mods.txt`, above the `Keybinds` line.
    - Developers can do both with `.\scripts\deploy.ps1 -Mod GSSCoop` instead.
 3. **Set your name.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini` and set `Name`, or set it in the **Co-op** tab of the UE4SS window (Ctrl+O).
@@ -56,7 +56,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
    - **Room code:** a host whose port is open to the internet should set `RoomCode` in `GSSCoop.ini` (or **Room code** in the Co-op tab); then only players who enter the same code can join or download the save. Friends joining through Steam get it automatically. Letter case doesn't matter.
    - Press F6 or F8 again, or **Leave** in the Co-op tab, to end the session.
    - If the host can't be reached, you get a message after about 5 s (ENet) or 15 s (Steam). If a game closes, the others see it right away; a crash or a dropped connection takes 5 to 10 s.
-   - **On screen:** a status line at the top left, messages for joins, leaves and errors, and names above other players. Hold **Left Alt** for the player list with ping. The host can kick from the Co-op tab.
+   - **On screen:** a status bar at the top centre (with the room code when hosting by code), messages for joins, leaves and errors under it, and names above other players, with a marker at the screen edge for players out of view. Hold **Left Alt** for the player list with ping. The host can kick from the Co-op tab.
 6. **Your own saves are safe as a client.** Joining backs up your saves before the host's save is written over them, and they are put back when you leave and again before the next map loads.
    - Anything the game saves while you're joined, or after you leave but before you return to the menu or load a save, is moved to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` rather than deleted.
    - If the game closes mid-session, the backup is put back the next time you start it with GSSCoop installed.

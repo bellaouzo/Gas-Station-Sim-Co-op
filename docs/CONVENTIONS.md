@@ -30,7 +30,8 @@ mod/GSSCoop/         UE4SS C++ mod (shipped)
       replicas/      client copies of the host's customers and cars
     economy/         money and the clock
     shop/            shelves, warehouse, registers, station locks
-    ui/              overlay, pause guard, main menu buttons, Co-op tab
+    ui/              pause guard, main menu buttons, Co-op tab
+      hud/           the in-game overlay: status bar, toasts, player list, name tags
 mod/GSSTracer/       UE4SS C++ research mod: function-call tracer (not shipped)
 mod/tests/           one off-game test executable for every mod's pure code (no UE4SS)
 mod/CoopProbe/       Lua research mod (spike tooling, dumps; not shipped)

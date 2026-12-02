@@ -1,11 +1,14 @@
 #pragma once
-// Text drawn on the game's HUD canvas. Game thread only, except list_key_held.
-#include "core/Types.h"
+// The co-op HUD, drawn on the game's HUD canvas. Game thread only, except list_key_held.
+#include "HudCanvas.h"
+#include "HudFrame.h"
+#include "HudIcons.h"
+#include "PlayerList.h"
+#include "ToastStack.h"
 
 #include <Unreal/FWeakObjectPtr.hpp>
 
-#include <string>
-#include <vector>
+#include <filesystem>
 
 namespace RC::Unreal
 {
@@ -18,24 +21,10 @@ namespace gsscoop::game
 class HookCall;
 class HookRegistry;
 
-struct NameTag
-{
-    float x, y, z;  // world position above the head
-    std::string name;
-};
-
-struct OverlayFrame
-{
-    std::string status_line;  // empty draws nothing
-    std::vector<std::string> toasts;  // oldest first
-    std::vector<core::PlayerView> players;  // shown while the list key is held
-    std::vector<NameTag> name_tags;
-};
-
 class Overlay
 {
   public:
-    void install(HookRegistry& hooks);
+    void install(HookRegistry& hooks, std::filesystem::path icon_dir);
     void set_frame(OverlayFrame frame);
     // Left Alt, only while our window has focus. Safe from any thread.
     bool list_key_held() const;
@@ -57,6 +46,11 @@ class Overlay
     bool m_broken{};
     double m_waiting_since{-1.0};
     bool m_no_draw_logged{};
+    double m_last_draw{-1.0};
+    TextMetrics m_metrics;
+    HudIcons m_icons;
+    ToastStack m_toasts;
+    PlayerList m_list;
 };
 
 } // namespace gsscoop::game
