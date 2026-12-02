@@ -52,6 +52,15 @@ constexpr const char* k_play_montage_node =
     "/Script/AnimGraphRuntime.PlayMontageCallbackProxy:CreateProxyObjectForPlayMontage";
 constexpr const char* k_montage_play = "/Script/Engine.AnimInstance:Montage_Play";
 
+// Car-entry notifies move and turn the customer into the seat. On a replica they fight the host's
+// pose, so a client that shows replicas skips them.
+constexpr const char* k_seat_notifies[] = {
+    "/Game/Assets/Characters/Blueprints/Notifies/ANS_CarEnterWarp.ANS_CarEnterWarp_C:Received_NotifyBegin",
+    "/Game/Assets/Characters/Blueprints/Notifies/ANS_CarEnterWarp.ANS_CarEnterWarp_C:Received_NotifyTick",
+    "/Game/Assets/Characters/Blueprints/Notifies/ANS_CarEnterWarp.ANS_CarEnterWarp_C:Received_NotifyEnd",
+    "/Game/Assets/Characters/Blueprints/Notifies/ANS_CarOrient.ANS_CarOrient_C:Received_NotifyTick",
+};
+
 bool actor_hidden(UObject* actor)
 {
     static FBoolProperty* hidden = nullptr;
@@ -145,6 +154,10 @@ void CustomerShare::install(HookRegistry& hooks)
                            call.get<float>("InPlayRate").value_or(1.f),
                            call.get<float>("InTimeToStartMontageAt").value_or(0.f));
     });
+    for (const char* path : k_seat_notifies)
+    {
+        hooks.block(path, k_system, [this](HookCall&) { return m_show_cars; });
+    }
     for (const auto& hook : k_anim_hooks)
     {
         hooks.post(hook.path, k_system, [this, hook](HookCall& call) {
@@ -440,7 +453,8 @@ void CustomerShare::send_transforms(core::Session& session, double now)
             std::uint8_t flags = actor_hidden(actor) ? core::k_pose_hidden : 0;
             if (m_roster.find(id))
             {
-                flags |= attached_to_car(actor) ? core::k_pose_in_vehicle : 0;  // customers only, not cars
+                // customers only, not cars
+                flags |= (attached_to_car(actor) ? core::k_pose_in_vehicle : 0) | read_anim_flags(actor);
             }
             core::AiPose pose{id, {}, {}, flags};
             read_pose(actor, pose.pos, pose.rot);

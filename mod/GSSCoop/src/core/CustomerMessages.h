@@ -46,6 +46,11 @@ struct CustomerGoneMsg
 
 inline constexpr std::uint8_t k_pose_hidden = 1;      // the host hides the actor
 inline constexpr std::uint8_t k_pose_in_vehicle = 2;  // the customer is attached to its car (seated)
+// The body animation Blueprint's car state, set when the car-entry montage starts and held while driving.
+inline constexpr std::uint8_t k_pose_anim_vehicle = 4;
+inline constexpr std::uint8_t k_pose_anim_ground = 8;
+inline constexpr std::uint8_t k_pose_anim_entered = 16;
+inline constexpr std::uint8_t k_pose_anim_flags = k_pose_anim_vehicle | k_pose_anim_ground | k_pose_anim_entered;
 
 struct AiPose
 {

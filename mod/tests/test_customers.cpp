@@ -169,6 +169,6 @@ TEST(customers_montages_round_trip_and_reject_missing_names)
     }
     CHECK(!decode(encode(CustomerMontageMsg{4, "", m.montage, 1.f, 0.f})).has_value());
     CHECK(!decode(encode(CustomerMontageMsg{4, m.mesh, "", 1.f, 0.f})).has_value());
-    const auto flags = decode(encode(AiTransformsMsg{1, 0.0, {AiPose{4, {}, {}, k_pose_hidden | k_pose_in_vehicle}}}));
-    CHECK(flags && std::get<AiTransformsMsg>(*flags).poses[0].flags == (k_pose_hidden | k_pose_in_vehicle));
+    const auto flags = decode(encode(AiTransformsMsg{1, 0.0, {AiPose{4, {}, {}, k_pose_hidden | k_pose_in_vehicle | k_pose_anim_ground}}}));
+    CHECK(flags && std::get<AiTransformsMsg>(*flags).poses[0].flags == (k_pose_hidden | k_pose_in_vehicle | k_pose_anim_ground));
 }

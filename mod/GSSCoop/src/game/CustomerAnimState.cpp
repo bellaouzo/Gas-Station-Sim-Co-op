@@ -34,14 +34,17 @@ UObject* load_object(const std::string& path)
     return nullptr;
 }
 
-void set_car_entered(UObject* pawn, bool entered)
+// Plain Blueprint bools (one byte each) on NPC_NBM_*_AnimBp_C.
+struct AnimFlag
 {
-    UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
-    if (auto* flag = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("bCarEnterFinished")) : nullptr)
-    {
-        *flag = entered ? 1 : 0;
-    }
-}
+    const wchar_t* property;
+    std::uint8_t bit;
+};
+constexpr AnimFlag k_anim_flags[] = {
+    {STR("Vehicle"), core::k_pose_anim_vehicle},
+    {STR("Ground"), core::k_pose_anim_ground},
+    {STR("bCarEnterFinished"), core::k_pose_anim_entered},
+};
 
 } // namespace
 
@@ -49,6 +52,30 @@ UObject* anim_instance(UObject* mesh)
 {
     FunctionCall get(mesh, STR("GetAnimInstance"));
     return get.invoke() ? get.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+}
+
+std::uint8_t read_anim_flags(UObject* pawn)
+{
+    UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
+    std::uint8_t flags = 0;
+    for (const auto& f : k_anim_flags)
+    {
+        const auto* value = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(f.property) : nullptr;
+        flags |= value && *value ? f.bit : 0;
+    }
+    return flags;
+}
+
+void write_anim_flags(UObject* pawn, std::uint8_t flags)
+{
+    UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
+    for (const auto& f : k_anim_flags)
+    {
+        if (auto* value = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(f.property) : nullptr)
+        {
+            *value = (flags & f.bit) ? 1 : 0;
+        }
+    }
 }
 
 bool attached_to_car(UObject* pawn)
@@ -76,15 +103,10 @@ void seat_in_car(UObject* pawn, UObject* car)
     {
         *velocity = {};
     }
-    // On the host the car-entry task sets this (VehicleEnteringFinished) when the montage blends out,
-    // which switches the body animation to sitting. Calling that function on a replica moved it to
-    // the world origin, so only the flag is set.
-    set_car_entered(pawn, true);
 }
 
 void leave_car(UObject* pawn)
 {
-    set_car_entered(pawn, false);
     FunctionCall detach(pawn, STR("K2_DetachFromActor"));
     if (detach.set<std::uint8_t>("LocationRule", k_keep_world) && detach.set<std::uint8_t>("RotationRule", k_keep_world) &&
         detach.set<std::uint8_t>("ScaleRule", k_keep_world))

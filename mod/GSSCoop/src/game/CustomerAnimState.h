@@ -16,6 +16,11 @@ namespace gsscoop::game
 
 RC::Unreal::UObject* anim_instance(RC::Unreal::UObject* mesh);
 
+// The body animation Blueprint's car state (Vehicle, Ground, bCarEnterFinished) as k_pose_anim_* bits.
+// The host reads it every pose; the client writes it on the replica every frame, so the two always match.
+std::uint8_t read_anim_flags(RC::Unreal::UObject* pawn);
+void write_anim_flags(RC::Unreal::UObject* pawn, std::uint8_t flags);
+
 // Host: the customer sits in a car (the game attaches it there while seated).
 bool attached_to_car(RC::Unreal::UObject* pawn);
 // Client: seat the replica in the replica car the way the host's customer sits, or get it out again.

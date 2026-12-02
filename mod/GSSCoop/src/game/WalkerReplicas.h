@@ -46,6 +46,7 @@ class WalkerReplicas
         bool hidden_shown{};    // what the replica shows
         core::NetId vehicle{core::k_no_entity};
         bool in_car{};                      // what the host says
+        std::uint8_t anim_flags{};          // k_pose_anim_* from the host
         RC::Unreal::FWeakObjectPtr seated;  // the replica car it is attached to
         core::Vec3 last_pos;
         double last_time{-1.0};
