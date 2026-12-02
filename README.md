@@ -95,6 +95,7 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
   2. Press **F2**, do the action (sell an item, pump fuel, ...), then press **F2** again.
   3. Read `ue4ss\Mods\GSSTracer\traces\trace-<time>.log`. It has an indented call tree and a summary of every function that fired.
   4. **F4** clears the mutes. Filters live in `Mods\GSSTracer\config\GSSTracer.ini`.
+  5. To see argument values, add the function to `[Params] Functions`. Functions in `[Baseline] Keep` survive F3. Delete an old INI to get the new sections with comments.
 - **CoopProbe keys:**
   - F5: log the pawn and net state.
   - F6: spawn a test cube.

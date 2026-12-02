@@ -13,12 +13,15 @@ struct FilterSettings
 {
     std::vector<std::string> include_prefixes{"/Game/", "/Script/GSS2."};  // empty = everything
     std::vector<std::string> exclude_substrings{"ExecuteUbergraph", "Tick"};
+    std::vector<std::string> baseline_keep;  // the baseline never mutes paths containing one of these
     int hot_calls_per_second{30};
     int per_frame_streak{4};  // 0 = off
 };
 
 // Items are trimmed and empty ones dropped.
 std::vector<std::string> split_list(std::string_view text, char separator = ';');
+
+bool contains_any(std::string_view path, const std::vector<std::string>& substrings);
 
 class TraceFilter
 {
@@ -34,9 +37,11 @@ class TraceFilter
 
     // path looks like "/Game/Blueprints/X.X_C:DoThing"
     bool matches(std::string_view path) const;
+    bool baseline_keeps(std::string_view path) const { return contains_any(path, m_settings.baseline_keep); }
 
     // Only for functions that matched. key is any per-function id, we use the UFunction pointer.
-    Verdict on_call(std::uintptr_t key, double now, std::uint64_t frame);
+    // kept functions are skipped while the baseline runs but never muted by it.
+    Verdict on_call(std::uintptr_t key, double now, std::uint64_t frame, bool kept = false);
 
     void set_baseline(bool on) { m_baseline = on; }
     bool baseline() const { return m_baseline; }

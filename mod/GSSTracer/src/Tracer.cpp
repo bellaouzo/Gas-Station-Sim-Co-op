@@ -1,5 +1,7 @@
 #include "Tracer.h"
 
+#include "ParamText.h"
+#include "TraceText.h"
 #include "TracerLog.h"
 
 #include <Unreal/CoreUObject/UObject/Class.hpp>
@@ -22,17 +24,6 @@ using namespace RC::Unreal;
 
 thread_local int t_depth = 0;  // tracked even while inactive so it stays balanced
 Tracer* g_tracer = nullptr;    // hook callbacks can't capture, so one tracer per process
-
-std::string narrow(const RC::StringType& s)
-{
-    std::string out;
-    out.reserve(s.size());
-    for (const auto ch : s)
-    {
-        out.push_back(ch < 128 ? static_cast<char>(ch) : '?');
-    }
-    return out;
-}
 
 std::string timestamp_name()
 {
@@ -66,11 +57,13 @@ Tracer::FnInfo& Tracer::info(UFunction* function)
     {
         it->second.path = narrow(function->GetPathName());
         it->second.matches = m_filter.matches(it->second.path);
+        it->second.log_params = contains_any(it->second.path, m_config.param_functions);
+        it->second.baseline_kept = it->second.log_params || m_filter.baseline_keeps(it->second.path);
     }
     return it->second;
 }
 
-void Tracer::enter(Source source, UObject* context, UFunction* function)
+void Tracer::enter(Source source, UObject* context, UFunction* function, std::uint8_t* parms, FFrame* script_frame)
 {
     const int depth = t_depth++;
     if (!active() || !function)
@@ -84,12 +77,12 @@ void Tracer::enter(Source source, UObject* context, UFunction* function)
     {
         return;  // natives with their own hook already got reported there
     }
-    switch (m_filter.on_call(reinterpret_cast<std::uintptr_t>(function), m_now, m_frame))
+    switch (m_filter.on_call(reinterpret_cast<std::uintptr_t>(function), m_now, m_frame, fn.baseline_kept))
     {
     case TraceFilter::Verdict::Log:
         if (m_recording)
         {
-            write_line(source, context, fn, m_now, depth);
+            write_line(source, context, function, fn, parms, script_frame, depth);
         }
         break;
     case TraceFilter::Verdict::BecameHot:
@@ -109,7 +102,8 @@ void Tracer::leave()
     t_depth = std::max(0, t_depth - 1);
 }
 
-void Tracer::write_line(Source source, UObject* context, FnInfo& fn, double now, int depth)
+void Tracer::write_line(Source source, UObject* context, UFunction* function, FnInfo& fn, std::uint8_t* parms,
+                        FFrame* script_frame, int depth)
 {
     std::string who = "?";
     if (context)
@@ -117,12 +111,14 @@ void Tracer::write_line(Source source, UObject* context, FnInfo& fn, double now,
         auto* cls = context->GetClassPrivate();
         who = (cls ? narrow(cls->GetName()) : std::string("?")) + "/" + narrow(context->GetName());
     }
+    const std::string args =
+        fn.log_params ? param_text(function, parms, script_frame, m_config.max_value_chars) : std::string();
     const int indent = std::min(depth, 30) * 2;
-    m_buffer += std::format("{:9.3f} {} {:{}}{}  <{}>\n", now - m_t0, static_cast<char>(source), "", indent, fn.path,
-                            who);
+    m_buffer += std::format("{:9.3f} {} {:{}}{}{}  <{}>\n", m_now - m_t0, static_cast<char>(source), "", indent,
+                            fn.path, args, who);
     if (fn.logged++ == 0)
     {
-        fn.first_logged = now - m_t0;
+        fn.first_logged = m_now - m_t0;
     }
     ++m_lines;
 }
@@ -182,6 +178,7 @@ void Tracer::start_recording(double now)
     }
     m_buffer += std::format("# GSSTracer  sources: S=Blueprint  N=native {}  E=ProcessEvent\n", m_config.native_prefix);
     m_buffer += std::format("# {} functions muted by baseline/hot filter at start\n", m_filter.muted_count());
+    m_buffer += "# (?) after a path: arguments not readable (a native called straight from Blueprint)\n";
     m_recording = true;
     log_info("recording... press F2 again to stop -> " + m_out_path.string());
 }
@@ -244,7 +241,9 @@ void Tracer::install_hooks()
     if (m_config.hook_script)
     {
         m_global_hook_ids.push_back(Hook::RegisterProcessLocalScriptFunctionPreCallback(
-            [](auto&, UObject* ctx, FFrame& stack, void*) { g_tracer->enter(Source::Script, ctx, stack.Node()); },
+            [](auto&, UObject* ctx, FFrame& stack, void*) {
+                g_tracer->enter(Source::Script, ctx, stack.Node(), stack.Locals(), &stack);
+            },
             k_options));
         m_global_hook_ids.push_back(Hook::RegisterProcessLocalScriptFunctionPostCallback(
             [](auto&, UObject*, FFrame&, void*) { g_tracer->leave(); }, k_options));
@@ -252,11 +251,11 @@ void Tracer::install_hooks()
     if (m_config.hook_events)
     {
         m_global_hook_ids.push_back(Hook::RegisterProcessEventPreCallback(
-            [](auto&, UObject* ctx, UFunction* fn, void*) {
+            [](auto&, UObject* ctx, UFunction* fn, void* parms) {
                 // Blueprint functions are reported by the script hook; only natives here.
                 if (fn && fn->HasAnyFunctionFlags(FUNC_Native))
                 {
-                    g_tracer->enter(Source::Event, ctx, fn);
+                    g_tracer->enter(Source::Event, ctx, fn, static_cast<std::uint8_t*>(parms));
                 }
                 else
                 {
@@ -299,7 +298,10 @@ void Tracer::install_native_hooks()
         auto ids = UObjectGlobals::RegisterHook(
             fn,
             [](UnrealScriptFunctionCallableContext& ctx, void* data) {
-                g_tracer->enter(Source::Native, ctx.Context, static_cast<UFunction*>(data));
+                auto* fn = static_cast<UFunction*>(data);
+                // Called from Blueprint, the stack is the caller's and the arguments are still unread bytecode.
+                std::uint8_t* parms = ctx.TheStack.Node() == fn ? ctx.TheStack.Locals() : nullptr;
+                g_tracer->enter(Source::Native, ctx.Context, fn, parms);
             },
             [](UnrealScriptFunctionCallableContext&, void*) { g_tracer->leave(); }, fn);
         m_native_hooks.emplace_back(fn, ids);

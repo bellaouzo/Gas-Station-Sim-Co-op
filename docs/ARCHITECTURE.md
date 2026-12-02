@@ -76,7 +76,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 ### Other
 - **`dllmain.cpp`:** the UE4SS entry (`start_mod`/`uninstall_mod`), keybinds, and the EngineTick hook registration.
-- **`mod/tests/`:** one standalone test executable for every mod's pure code (GSSCoop core + net + ENet loopback, GSSTracer `TraceFilter`), with no UE4SS. Run it with `scripts/build.ps1 -Tests`.
+- **`mod/tests/`:** one standalone test executable for every mod's pure code (GSSCoop core + net + ENet loopback, GSSTracer `TraceFilter` and `TraceText`), with no UE4SS. Run it with `scripts/build.ps1 -Tests`.
 
 ## Research tooling (not shipped)
 
@@ -85,7 +85,8 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
   - **S:** Blueprint function bodies, via `ProcessLocalScriptFunction`. In 4.27, `ProcessInternal` funnels into it.
   - **N:** every native UFunction under `/Script/GSS2.`, via per-function hooks installed on first use.
   - **E:** other native functions called through ProcessEvent.
-- **Filtering:** `TraceFilter` (pure, unit-tested) applies the include/exclude path filters, mutes functions above a calls-per-second limit, and mutes everything that fires during a baseline window.
+- **Filtering:** `TraceFilter` (pure, unit-tested) applies the include/exclude path filters, mutes functions above a calls-per-second limit, and mutes everything that fires during a baseline window except the `[Baseline] Keep` list.
+- **Arguments:** for functions in `[Params] Functions`, `ParamText` prints each input parameter with `FProperty::ExportTextItem`. It reads the function's own frame: `Locals` for Blueprint bodies (by-ref values come from `OutParms`), the ProcessEvent parms for natives. A native called straight from Blueprint still has its arguments as unread bytecode on the caller's frame, so it logs `(?)`.
 - **Output:** an indented call tree plus a summary, written to `Mods/GSSTracer/traces/trace-<time>.log`.
 
 ### `mod/CoopProbe` (Lua)

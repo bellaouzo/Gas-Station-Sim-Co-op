@@ -207,7 +207,7 @@ When a player disconnects, the host releases their locks (`LockChanged`) and dro
 - [ ] **Using the register** (`ACashShop:OnHandleItem`, `CashShop_BP`, `Cashing_Minigame`): the current-user lock and scanning a held product.
 - [ ] **`GetCurrentUser` with no backing field.** How is it derived for the register and for employees (`GetCurrentEmployee`)?
 - [ ] **Physics calls.** Are `SetItemPhysic`, `ActivatePhysicsOnObjectForFewSeconds` and `PhysicsHandleComponent` used on pickup or throw (all unseen, maybe native-only)?
-- [ ] **Parameter values.** GSSTracer logs no parameters. Add param logging for `UseItem(Throw, AimingTime)` and `OnHandleActorUpdated(Actor)`.
+- [ ] **Parameter values.** GSSTracer now logs them (`[Params]`, on by default for both). Record a trace for `UseItem(Throw, AimingTime)` and `OnHandleActorUpdated(Actor)`.
 - [ ] **Identity check.** With CoopProbe on two instances, confirm that level actor names (`TrashItem37`) match after a save load.
 - [ ] **Unobserved events.** When do `AGSSGameState.OnPlayerThrowed` and the dirt meter (`Dirty_Widget:OnDirtyLevelUpdated`) actually change state?
 

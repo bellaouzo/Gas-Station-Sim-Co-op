@@ -30,6 +30,12 @@ std::vector<std::string> split_list(std::string_view text, char separator)
     return out;
 }
 
+bool contains_any(std::string_view path, const std::vector<std::string>& substrings)
+{
+    return std::any_of(substrings.begin(), substrings.end(),
+                       [&](const std::string& s) { return path.find(s) != std::string_view::npos; });
+}
+
 bool TraceFilter::matches(std::string_view path) const
 {
     const auto& inc = m_settings.include_prefixes;
@@ -39,19 +45,20 @@ bool TraceFilter::matches(std::string_view path) const
     {
         return false;
     }
-    const auto& exc = m_settings.exclude_substrings;
-    return std::none_of(exc.begin(), exc.end(),
-                        [&](const std::string& s) { return path.find(s) != std::string_view::npos; });
+    return !contains_any(path, m_settings.exclude_substrings);
 }
 
-TraceFilter::Verdict TraceFilter::on_call(std::uintptr_t key, double now, std::uint64_t frame)
+TraceFilter::Verdict TraceFilter::on_call(std::uintptr_t key, double now, std::uint64_t frame, bool kept)
 {
-    Stats& s = m_stats[key];
     if (m_baseline)
     {
-        s.muted = true;
+        if (!kept)
+        {
+            m_stats[key].muted = true;
+        }
         return Verdict::Skip;
     }
+    Stats& s = m_stats[key];
     if (s.muted)
     {
         return Verdict::Skip;

@@ -1,5 +1,5 @@
 # Off-game unit tests for every mod's pure code (no UE4SS). Build+run: .\scripts\build.ps1 -Tests
-#   GSSCoop: core/ + net/ (with ENet loopback)   GSSTracer: TraceFilter
+#   GSSCoop: core/ + net/ (with ENet loopback)   GSSTracer: TraceFilter, TraceText
 cmake_minimum_required(VERSION 3.22)
 project(GSSCoopTests LANGUAGES C CXX)
 
@@ -19,6 +19,7 @@ add_executable(GSSCoopTests
     test_session.cpp
     test_enet.cpp
     test_tracefilter.cpp
+    test_tracetext.cpp
     test_hooktable.cpp
     test_authority.cpp
     test_entity.cpp
@@ -39,6 +40,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/Interpolator.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"
     "${TRACER_SRC}/TraceFilter.cpp"
+    "${TRACER_SRC}/TraceText.cpp"
 )
 target_include_directories(GSSCoopTests PRIVATE "${COOP_SRC}" "${TRACER_SRC}" "${REPO_ROOT}/external/enet/include")
 target_link_libraries(GSSCoopTests PRIVATE enet)

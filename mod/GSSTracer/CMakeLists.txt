@@ -3,7 +3,9 @@ set(TARGET GSSTracer)
 
 add_library(${TARGET} SHARED
     src/dllmain.cpp
+    src/ParamText.cpp
     src/TraceFilter.cpp
+    src/TraceText.cpp
     src/Tracer.cpp
     src/TracerConfig.cpp
     src/TracerLog.cpp

@@ -16,6 +16,7 @@ namespace RC::Unreal
 {
 class UObject;
 class UFunction;
+struct FFrame;
 } // namespace RC::Unreal
 
 namespace gsstracer
@@ -29,6 +30,8 @@ struct TracerConfig
     bool hook_events{true};
     std::string native_prefix{"/Script/GSS2."};
     double baseline_seconds{5.0};
+    std::vector<std::string> param_functions;  // log arguments for paths containing one of these
+    std::size_t max_value_chars{120};
 };
 
 class Tracer
@@ -50,7 +53,9 @@ class Tracer
 
     void tick(double now);
 
-    void enter(Source source, RC::Unreal::UObject* context, RC::Unreal::UFunction* function);
+    // parms is the call's parameter block when it can be read, else null.
+    void enter(Source source, RC::Unreal::UObject* context, RC::Unreal::UFunction* function,
+               std::uint8_t* parms = nullptr, RC::Unreal::FFrame* script_frame = nullptr);
     void leave();
     bool active() const { return m_recording || m_baselining; }
 
@@ -60,6 +65,8 @@ class Tracer
         std::string path;
         bool matches{};
         bool native_hooked{};
+        bool log_params{};
+        bool baseline_kept{};
         std::uint32_t logged{};
         double first_logged{-1.0};
     };
@@ -70,7 +77,8 @@ class Tracer
     void remove_hooks();
     void start_recording(double now);
     void stop_recording();
-    void write_line(Source source, RC::Unreal::UObject* context, FnInfo& fn, double now, int depth);
+    void write_line(Source source, RC::Unreal::UObject* context, RC::Unreal::UFunction* function, FnInfo& fn,
+                    std::uint8_t* parms, RC::Unreal::FFrame* script_frame, int depth);
     void flush();
 
     std::filesystem::path m_trace_dir;

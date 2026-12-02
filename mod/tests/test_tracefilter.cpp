@@ -101,3 +101,31 @@ TEST(tracefilter_baseline_mutes_everything_seen)
     CHECK(f.on_call(10, 2.0, 120) == Verdict::Log);
     CHECK_EQ(f.muted_count(), std::size_t{0});
 }
+
+TEST(tracefilter_baseline_keeps_listed_functions)
+{
+    FilterSettings s;
+    s.baseline_keep = {":TrySpawnVehicle", "TaskBase:StartTask"};
+    TraceFilter f(s);
+    CHECK(f.baseline_keeps("/Game/Blueprints/Managers/AIManager_BP.AIManager_BP_C:TrySpawnVehicle"));
+    CHECK(f.baseline_keeps("/Script/GSS2.TaskBase:StartTask"));
+    CHECK(!f.baseline_keeps("/Script/GSS2.TaskBase:FinishEndTask"));
+
+    f.set_baseline(true);
+    CHECK(f.on_call(20, 0.0, 0, true) == Verdict::Skip);  // nothing is logged during the baseline
+    CHECK(f.on_call(21, 0.0, 0, false) == Verdict::Skip);
+    f.set_baseline(false);
+    CHECK(f.on_call(20, 1.0, 60, true) == Verdict::Log);
+    CHECK(f.on_call(21, 1.0, 60, false) == Verdict::Skip);
+    CHECK_EQ(f.muted_count(), std::size_t{1});
+}
+
+TEST(tracefilter_kept_functions_can_still_go_hot)
+{
+    FilterSettings s = rate_only(2);
+    s.baseline_keep = {"Spawn"};
+    TraceFilter f(s);
+    CHECK(f.on_call(30, 0.0, 0, true) == Verdict::Log);
+    CHECK(f.on_call(30, 0.1, 10, true) == Verdict::Log);
+    CHECK(f.on_call(30, 0.2, 20, true) == Verdict::BecameHot);
+}

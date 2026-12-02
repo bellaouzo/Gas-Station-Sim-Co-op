@@ -36,7 +36,23 @@ Events=1
 
 [Baseline]
 Seconds=5
+; F3 never mutes functions whose path contains one of these. The hot filter still can.
+Keep=TrySpawnVehicle;SpawnAICharacter;:StartAI;:InitializeTask;:StartTask;OnTimeUpdated_Hours;NextShiftStartsCheck;Event_Thief_C:CustomEvent;Event_NewEmployee_C:CustomEvent;RandomEmployees
+
+[Params]
+; Log argument values for functions whose path contains one of these. F3 never mutes them either.
+Functions=Task Result;:AddMoney;:AddCashMoney;:AddFuelMoney;:FinishFuelMiniGame;:SetFuelSellPrice;:OpenCloseAllFuelStations;:UpdateHappyAngry;:UseItem;:OnHandleActorUpdated;:SetHandleActor;:RandomEmployees;:OnTimeUpdated_Hours
+; Longest text logged for one argument. 0 = no limit.
+MaxValueLength=120
 )";
+
+constexpr const char* k_default_keep = "TrySpawnVehicle;SpawnAICharacter;:StartAI;:InitializeTask;:StartTask;"
+                                       "OnTimeUpdated_Hours;NextShiftStartsCheck;Event_Thief_C:CustomEvent;"
+                                       "Event_NewEmployee_C:CustomEvent;RandomEmployees";
+constexpr const char* k_default_params = "Task Result;:AddMoney;:AddCashMoney;:AddFuelMoney;:FinishFuelMiniGame;"
+                                         ":SetFuelSellPrice;:OpenCloseAllFuelStations;:UpdateHappyAngry;:UseItem;"
+                                         ":OnHandleActorUpdated;:SetHandleActor;:RandomEmployees;"
+                                         ":OnTimeUpdated_Hours";
 
 } // namespace
 
@@ -56,6 +72,9 @@ TracerConfig load_or_create_tracer_config(const std::filesystem::path& path)
     c.hook_events = ini_int(path, L"Hooks", L"Events", 1) != 0;
     c.native_prefix = ini_string(path, L"Hooks", L"NativePrefix", c.native_prefix);
     c.baseline_seconds = std::max(1, ini_int(path, L"Baseline", L"Seconds", 5));
+    c.filter.baseline_keep = split_list(ini_string(path, L"Baseline", L"Keep", k_default_keep));
+    c.param_functions = split_list(ini_string(path, L"Params", L"Functions", k_default_params));
+    c.max_value_chars = static_cast<std::size_t>(std::max(0, ini_int(path, L"Params", L"MaxValueLength", 120)));
     return c;
 }
 
