@@ -111,7 +111,10 @@ struct CustomerTaskMsg
     NetId target{k_no_entity};        // the register, pump or shelf it targets, if that is an entity
     PlayerId assistant{k_no_player};  // the player serving it
     std::uint8_t result{};            // ETaskResult of the task: 0 success, 1 failed, 2 ignore
+    float fuel{};                     // AAICharacterBase.FuelAmount: what it wants at a pump
 };
+
+inline constexpr float k_max_fuel_amount = 100000.f;
 
 struct BasketItem
 {

@@ -197,7 +197,7 @@ TEST(customers_pose_flags_carry_the_movement_type)
 
 TEST(customers_task_message_round_trips_and_rejects_bad_ones)
 {
-    const CustomerTaskMsg task{51, "GoToCash_C", 7, k_host_player, 1};
+    const CustomerTaskMsg task{51, "GoToCash_C", 7, k_host_player, 1, 13.5f};
     const auto decoded = decode(encode(task));
     CHECK(decoded.has_value());
     const auto* t = decoded ? std::get_if<CustomerTaskMsg>(&*decoded) : nullptr;
@@ -205,11 +205,12 @@ TEST(customers_task_message_round_trips_and_rejects_bad_ones)
     if (t)
     {
         CHECK(t->id == 51 && t->task == "GoToCash_C" && t->target == 7);
-        CHECK(t->assistant == k_host_player && t->result == 1);
+        CHECK(t->assistant == k_host_player && t->result == 1 && t->fuel == 13.5f);
     }
     CHECK(!decode(encode(CustomerTaskMsg{0, "GoToCash_C", 7, 0, 0})).has_value());
     CHECK(!decode(encode(CustomerTaskMsg{51, "", 7, 0, 0})).has_value());
     CHECK(!decode(encode(CustomerTaskMsg{51, "GoToCash_C", 7, 0, 3})).has_value());
+    CHECK(!decode(encode(CustomerTaskMsg{51, "TakeFuel_C", 7, 0, 0, -1.f})).has_value());
 }
 
 TEST(customers_task_stages_follow_the_task_class)

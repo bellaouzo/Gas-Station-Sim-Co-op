@@ -7,6 +7,8 @@
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 
+#include <cmath>
+
 namespace gsscoop::game
 {
 
@@ -37,6 +39,10 @@ core::CustomerTaskMsg read_task(UObject* pawn, core::NetId id, const EntityRegis
     if (UObject* target = field_object(pawn, STR("TargetActor")))
     {
         msg.target = entities.id_of(target);
+    }
+    if (const auto* fuel = pawn->GetValuePtrByPropertyNameInChain<float>(STR("FuelAmount")))
+    {
+        msg.fuel = std::isfinite(*fuel) && *fuel > 0.f && *fuel <= core::k_max_fuel_amount ? *fuel : 0.f;
     }
     return msg;
 }

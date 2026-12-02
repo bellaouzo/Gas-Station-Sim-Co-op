@@ -30,6 +30,10 @@ constexpr const char* k_fuel = "fuel";
 constexpr double k_refresh_interval = 0.5;
 constexpr const wchar_t* k_pump_class = STR("/Script/GSS2.FuelStation");
 constexpr const char* k_pump_click = "/Game/Blueprints/Buildings/FuelStation/FuelStation_Bp.FuelStation_Bp_C:SimpleInteraction";
+// The fuel cap only starts the minigame for a customer in the Wait state (EAIState 0). A replica has no
+// AI controller, so the game reads another state for it.
+constexpr const char* k_ai_state = "/Script/GSS2.AICharacterBase:GetAICharacterState";
+constexpr std::uint8_t k_ai_wait = 0;
 constexpr const char* k_cap_click =
     "/Game/Blueprints/Vehicles/VehicleParts/FuelEnters/FuelEnter_00.FuelEnter_00_C:SimpleInteraction";
 // A replica's pump task must not move its car, run its queue or touch the notifications; the host's
@@ -102,20 +106,34 @@ void FuelClient::install(HookRegistry& hooks)
                                          call.get<bool>("ReturnValue").value_or(false), name_of(nozzle_user(call.self()))));
         }
     });
-    hooks.pre(k_cap_click, k_fuel, [this](HookCall& call) {
-        if (!m_running)
+    hooks.post(k_ai_state, k_fuel, [this](HookCall& call) {
+        if (staged_replica(call.self()))
         {
-            return;
+            call.set_return(k_ai_wait);
         }
-        FunctionCall vehicle(call.self(), STR("GetOwnerVehicle"));
+    });
+    // On both sides, so the host's own fill-ups show what a working one looks like.
+    hooks.pre(k_cap_click, k_fuel, [this](HookCall& call) {
+        UObject* cap = call.self();
+        FunctionCall vehicle(cap, STR("GetOwnerVehicle"));
         UObject* car = vehicle.invoke() ? vehicle.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
         UObject* owner = field_object(car, STR("Owner"));
         FunctionCall state(owner, STR("GetAICharacterState"));
         const int ai_state = state.invoke() ? state.get<std::uint8_t>("ReturnValue").value_or(255) : -1;
         UObject* task = field_object(owner, STR("CurrentActiveTask"));
-        log_info(k_fuel, std::format("fuel cap clicked: car {}, its owner {} (host customer {}), task {}, state {}",
-                                     name_of(car), name_of(owner), m_customers->replica_id(owner),
-                                     task ? class_name(task) : "none", ai_state));
+        FunctionCall inventory(cap, STR("GetVehicleInventory"));
+        UObject* tank = inventory.invoke() ? inventory.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+        const auto* fuel = tank ? tank->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuelCapacity")) : nullptr;
+        const auto* max = tank ? tank->GetValuePtrByPropertyNameInChain<float>(STR("MaxFuelCapacity")) : nullptr;
+        const auto* wanted = owner ? owner->GetValuePtrByPropertyNameInChain<float>(STR("FuelAmount")) : nullptr;
+        log_info(k_fuel, std::format("fuel cap clicked: car {}, its owner {} (host customer {}), task {}, state {}, "
+                                     "car fuel {:.1f} of {:.1f}, customer wants {:.1f}",
+                                     name_of(car), name_of(owner), m_running ? m_customers->replica_id(owner) : 0,
+                                     task ? class_name(task) : "none", ai_state, fuel ? *fuel : -1.f, max ? *max : -1.f,
+                                     wanted ? *wanted : -1.f));
+    });
+    hooks.post(k_cap_click, k_fuel, [](HookCall& call) {
+        log_info(k_fuel, std::format("fuel cap click returned {}", call.get<bool>("ReturnValue").value_or(false)));
     });
 }
 
@@ -255,6 +273,12 @@ UObject* FuelClient::bind_car(Staged& staged, UObject* replica)
         staged.car = FWeakObjectPtr(car);
         prepare_car(car);
     }
+    // The minigame's target: what the host's customer wants.
+    const core::CustomerTaskMsg* task = m_customers->tasks().find(staged.customer);
+    if (auto* fuel = replica->GetValuePtrByPropertyNameInChain<float>(STR("FuelAmount")); fuel && task && task->fuel > 0.f)
+    {
+        *fuel = task->fuel;
+    }
     if (field_object(replica, STR("Vehicle")) == car)
     {
         return car;
@@ -343,6 +367,22 @@ void FuelClient::on_customer_gone(core::NetId id)
     }
     m_reported.erase(id);
     m_failed.erase(id);
+}
+
+bool FuelClient::staged_replica(UObject* actor) const
+{
+    if (!m_running || !actor)
+    {
+        return false;
+    }
+    for (const auto& [pump, s] : m_staged)
+    {
+        if (s.replica.Get() == actor && !m_reported.contains(s.customer))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool FuelClient::is_replica_task(HookCall& call) const

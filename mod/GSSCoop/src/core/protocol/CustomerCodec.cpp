@@ -180,6 +180,7 @@ void write(ByteWriter& w, const CustomerTaskMsg& m)
     w.u32(m.target);
     w.u8(m.assistant);
     w.u8(m.result);
+    w.f32(m.fuel);
 }
 
 bool read(ByteReader& r, CustomerTaskMsg& m)
@@ -189,7 +190,9 @@ bool read(ByteReader& r, CustomerTaskMsg& m)
     m.target = r.u32();
     m.assistant = r.u8();
     m.result = r.u8();
-    return m.id != k_no_entity && !m.task.empty() && m.result <= k_task_result_max;
+    m.fuel = r.f32();
+    return m.id != k_no_entity && !m.task.empty() && m.result <= k_task_result_max && std::isfinite(m.fuel) &&
+           m.fuel >= 0.f && m.fuel <= k_max_fuel_amount;
 }
 
 void write(ByteWriter& w, const CheckoutBasketMsg& m)

@@ -78,7 +78,7 @@ bool CustomerTasks::observe(const CustomerTaskMsg& now)
     }
     CustomerTaskMsg& old = it->second.task;
     if (old.task == now.task && old.target == now.target && old.assistant == now.assistant &&
-        old.result == now.result)
+        old.result == now.result && old.fuel == now.fuel)
     {
         return false;
     }

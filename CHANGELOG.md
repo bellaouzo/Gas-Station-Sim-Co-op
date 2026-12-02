@@ -13,7 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - CoopProbe `uispike.lua` finds the live main menu instead of the menu blueprint's empty template.
 
 ### Added
-- **Fueling host customers:** a client showing the host's customers can pick up the nozzle and fuel the host customer at a pump. The host pays and the customer leaves on both screens. The amount and price of the fill still come from the client's game. Protocol 21: `CustomerSpawn` carries the job each car was set up for, so a client's copy of a pump customer's car has its fuel cap.
+- **Fueling host customers:** a client showing the host's customers can pick up the nozzle and fuel the host customer at a pump. The host pays and the customer leaves on both screens. The price of the fill still comes from the client's game. Protocol 21: `CustomerSpawn` carries the job each car was set up for, so a client's copy of a pump customer's car has its fuel cap. Protocol 22: `CustomerTask` carries the fuel the customer wants.
 - **Join loads the host's world (protocol 20):** a joining client first downloads the host's save, writes it over its own (backed up), loads it through the main menu's Continue and then joins, so the building, upgrades, trash and progress match the host's (`[Features] LoadHostWorld`, default on). The host sends its newest autosave since loading, otherwise the save it loaded.
 - **No save, no join:** joining without a save of your own now says so instead of waiting on a Continue button that never enables.
 - **Steam co-op:** play over Steam networking with no port forwarding.
