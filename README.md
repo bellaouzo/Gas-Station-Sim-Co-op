@@ -43,7 +43,7 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
    - Developers can do both with `.\scripts\deploy.ps1 -Mod GSSCoop` instead.
 3. **Configure.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini`. Set your `Name`, and on the client set the host's `JoinAddress`.
 4. **Load the map.** Both players load a save on the same map.
-5. **Connect.** The host presses **F7**, and the client presses **F8**. Press the same key again to leave.
+5. **Connect.** The host presses **F9**, and the client presses **F10**. Press the same key again to leave.
    - The host must allow UDP port 7777 through the firewall.
    - For internet play, the host must also forward UDP 7777 on their router.
 
@@ -99,8 +99,8 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
 - **CoopProbe keys:**
   - F5: log the pawn and net state.
   - F6: spawn a test cube.
-  - F9: arm listen-hosting on the next save load.
-  - F10: join.
+  - Ctrl+F9: arm listen-hosting on the next save load.
+  - Ctrl+F10: join.
   - F11: run every UE4SS dumper.
 
   Each instance logs to `Mods\CoopProbe\probe-<role>.log`.

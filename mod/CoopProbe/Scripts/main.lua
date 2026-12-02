@@ -1,5 +1,5 @@
--- CoopProbe research mod. F5 transform log, F6 test marker, F9 arm hosting (next save opens
--- with ?listen), F10 join JOIN_ADDRESS, F11 dump all.
+-- CoopProbe research mod. F5 transform log, F6 test marker, Ctrl+F9 arm hosting (next save opens
+-- with ?listen), Ctrl+F10 join JOIN_ADDRESS, F11 dump all. Plain F9/F10 belong to GSSCoop.
 -- Ctrl+F5/F6/F8 are the live reads in reads.lua.
 
 local JOIN_ADDRESS = "127.0.0.1"
@@ -204,15 +204,15 @@ local function StopLogForTravel()
 end
 
 -- Reopening the map ourselves (open <map>?listen) skips save loading and starts a new game,
--- so F9 instead adds "listen" to the menu's own OpenLevel call when a save is loaded.
+-- so Ctrl+F9 instead adds "listen" to the menu's own OpenLevel call when a save is loaded.
 local hostArmed = false
 local function HostListen()
     if ROLE == "client" then return end -- key press meant for the host window
     hostArmed = not hostArmed
     if hostArmed then
-        log("F9: HOST ARMED. Go to the main menu and load your save; it will open as a listen server.")
+        log("Ctrl+F9: HOST ARMED. Go to the main menu and load your save; it will open as a listen server.")
     else
-        log("F9: host disarmed")
+        log("Ctrl+F9: host disarmed")
     end
 end
 
@@ -242,7 +242,7 @@ local function Join()
     if ROLE == "host" then return end -- key press meant for the client window
     local pc = LocalPlayerController()
     if pc and NetState(pc:GetWorld()) == "ListenServer" then
-        log("F10 ignored: this instance is hosting (press F10 in the client window)")
+        log("Ctrl+F10 ignored: this instance is hosting (press Ctrl+F10 in the client window)")
         return
     end
     StopLogForTravel()
@@ -343,8 +343,8 @@ RegisterKeyBind(Key.F5, safe("F5", function()
     if logging then ReportOnce("F5") end
 end))
 RegisterKeyBind(Key.F6, safe("F6", SpawnMarker))
-RegisterKeyBind(Key.F9, safe("F9", HostListen))
-RegisterKeyBind(Key.F10, safe("F10", Join))
+RegisterKeyBind(Key.F9, { ModifierKey.CONTROL }, safe("Ctrl+F9", HostListen))
+RegisterKeyBind(Key.F10, { ModifierKey.CONTROL }, safe("Ctrl+F10", Join))
 if reads then
     RegisterKeyBind(Key.F5, { ModifierKey.CONTROL }, safe("Ctrl+F5", function() reads.snapshot(ROLE, log) end))
     RegisterKeyBind(Key.F6, { ModifierKey.CONTROL }, safe("Ctrl+F6", function() reads.toggle_watch(log) end))
@@ -355,5 +355,5 @@ RegisterKeyBind(Key.F11, function()
     if dumps and ROLE ~= "client" then dumps.dump_all(log) end
 end)
 
-log("loaded as role '%s' (log file: %s). F5=log F6=marker F9=arm host F10=join %s F11=dump all, "
+log("loaded as role '%s' (log file: %s). F5=log F6=marker Ctrl+F9=arm host Ctrl+F10=join %s F11=dump all, "
     .. "Ctrl+F5=snapshot Ctrl+F6=watch Ctrl+F8=time test", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)

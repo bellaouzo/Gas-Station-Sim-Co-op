@@ -34,14 +34,15 @@ class GSSCoopMod final : public RC::CppUserModBase
             "GSSCoop.ini";
         m_controller = std::make_unique<game::CoopController>(platform::load_or_create_config(config_path));
 
-        // keybinds fire on the UE4SS update thread, so just set request flags
-        register_keydown_event(RC::Input::Key::F7, [this] {
+        // keybinds fire on the UE4SS update thread, so just set request flags.
+        // Not F7: the game's ReportBug action is on F7 and ignores modifiers.
+        register_keydown_event(RC::Input::Key::F9, [this] {
             if (platform::own_window_has_focus())
             {
                 m_controller->request_host_toggle();
             }
         });
-        register_keydown_event(RC::Input::Key::F8, [this] {
+        register_keydown_event(RC::Input::Key::F10, [this] {
             if (platform::own_window_has_focus())
             {
                 m_controller->request_join_toggle();
@@ -63,7 +64,7 @@ class GSSCoopMod final : public RC::CppUserModBase
         m_tick_id = RC::Unreal::Hook::RegisterEngineTickPreCallback(
             [this](auto&, RC::Unreal::UEngine*, float, bool) { m_controller->tick(); },
             {false, false, STR("GSSCoop"), STR("GameThreadTick")});
-        game::log_info("mod", std::string("GSSCoop ") + core::k_mod_version + " loaded: F7 host, F8 join (press again to leave)");
+        game::log_info("mod", std::string("GSSCoop ") + core::k_mod_version + " loaded: F9 host, F10 join (press again to leave)");
     }
 
   private:
