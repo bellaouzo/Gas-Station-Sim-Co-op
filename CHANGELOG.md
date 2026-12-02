@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format follows [Kee
   - `launch-two.ps1` (host/client roles)
   - `net-override.ps1` (EOS P2P off)
   - `check-size.ps1`
+  - `collect-logs.ps1`: zips UE4SS, GSSCoop, CoopProbe and game logs plus the newest crash report to the Desktop. `deploy.ps1 -Mod GSSCoop` copies it into the mod folder so players without the repo can run it.
+- CoopProbe `uispike.lua` (off by default): pause, main menu and HUD drawing probes for in-game UI.
 - Docs: findings, protocol draft, conventions, architecture, ADR 0001 (custom sync layer).
 - GSSCoop C++ mod (milestone 1, untested in game). RE-UE4SS is pinned to v4.0.0, and ENet is pinned to v1.3.18.
   - **Keys:** F6 hosts and F8 joins. Press the same key again to leave. The game itself uses F1, F5 (quick save), F7 (bug report) and F9 (quick load), whatever modifiers are held, and F10 opens the Windows menu.

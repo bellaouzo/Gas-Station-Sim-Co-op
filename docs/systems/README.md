@@ -20,6 +20,7 @@ The sync cards on the Trello roadmap point at these files. A system is "mapped" 
 | Building & upgrades | (todo) | n/a | 🏗️ Station Building & Upgrades |
 | Employees | (todo) | n/a | 🚗 Customers & AI |
 | Quests & events | (todo) | n/a | 🏆 Quests, Progression & Achievements |
+| In-game UI: HUD text, pause, main menu buttons | `ui.md` | draft (static only) | Player Presence |
 | Randomness audit | (todo; collects every RNG site from the files above) | n/a | 🔍 Research |
 
 ## Cross-cutting patterns found so far

@@ -53,6 +53,7 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
    - If the game closes mid-session, the backup is put back the next time you start it with GSSCoop installed.
    - Turn it off with `ProtectClientSaves=0` in `GSSCoop.ini`.
    - Two instances on one PC share one save folder, so saves the host makes while a local client is joined are set aside too.
+7. **Reporting a problem.** Right-click `ue4ss\Mods\GSSCoop\collect-logs.ps1` and choose *Run with PowerShell*. It zips the UE4SS, GSSCoop and game logs (and the newest crash report) into `gsscoop-logs-<date>.zip` on your Desktop.
 
 **Uninstall:** delete `ue4ss\Mods\GSSCoop\` and its `mods.txt` line. To remove UE4SS too, delete `dwmapi.dll` and `ue4ss\`, or run Steam's *Verify integrity of game files*.
 
@@ -66,7 +67,7 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
 | `mod/tests/` | Off-game unit tests for every mod's pure code. |
 | `mod/CoopProbe/` | The UE4SS **Lua** research mod used for the feasibility spike and the dumps (see `docs/findings.md`). |
 | `external/` | Pinned submodules: RE-UE4SS v4.0.0 and ENet v1.3.18. Never edit these. |
-| `scripts/` | `build`, `deploy`, `launch-two`, `check-size`, `net-override` |
+| `scripts/` | `build`, `deploy`, `launch-two`, `check-size`, `net-override`, `collect-logs` |
 | `docs/` | Architecture, conventions, protocol, findings, ADRs |
 
 ## Developer setup
@@ -113,5 +114,6 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
   - Ctrl+F11: arm listen-hosting on the next save load.
   - Shift+F11: join.
   - F11: run every UE4SS dumper.
+  - UI spike (off by default; set `UI_SPIKE = true` in `main.lua` or start the game with `COOPPROBE_UISPIKE=1`): logs the pause calls and pause state, dumps the main menu widgets and save slots, and draws test text on the HUD. Shift+F3 adds two test buttons to the main menu, Shift+F8 dumps the menu again.
 
   Each instance logs to `Mods\CoopProbe\probe-<role>.log`.

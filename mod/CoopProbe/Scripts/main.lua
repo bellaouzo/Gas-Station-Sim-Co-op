@@ -2,6 +2,10 @@
 -- save opens with ?listen), Shift+F11 join JOIN_ADDRESS, F11 dump all. Ctrl+F4/F6/F8 are the live
 -- reads in reads.lua. Avoid F1, F5, F7, F9 (game keys that ignore modifiers) and F10 (Windows menu).
 
+-- uispike.lua hooks the pause path and draws on the HUD every frame, so it stays off unless this is
+-- true or the game was started with COOPPROBE_UISPIKE=1.
+local UI_SPIKE = false
+
 local JOIN_ADDRESS = "127.0.0.1"
 
 -- UE4SS keybinds fire in every running instance, focused or not, and all share one UE4SS.log.
@@ -38,6 +42,12 @@ if not animdump_ok then log("animdump.lua not loaded: %s", tostring(animdump)); 
 if not carwatch_ok then log("carwatch.lua not loaded: %s", tostring(carwatch)); carwatch = nil end
 if not patience_ok then log("patience.lua not loaded: %s", tostring(patience)); patience = nil end
 if not reads_ok then log("reads.lua not loaded: %s", tostring(reads)); reads = nil end
+local uispike = nil
+pcall(function() UI_SPIKE = UI_SPIKE or os.getenv("COOPPROBE_UISPIKE") == "1" end)
+if UI_SPIKE then
+    local ok, mod = pcall(require, "uispike")
+    if ok then uispike = mod; pcall(uispike.start, log) else log("uispike.lua not loaded: %s", tostring(mod)) end
+end
 
 local function valid(obj)
     return obj ~= nil and obj.IsValid ~= nil and obj:IsValid()
@@ -336,6 +346,10 @@ if RegisterLoadMapPostHook then
                 pcall(ReportOnce, "map loaded")
                 local pc = LocalPlayerController()
                 if dumps and pc then pcall(dumps.on_map_loaded, WorldPackagePath(pc:GetWorld()), log) end
+                if uispike and pc then
+                    local ok, err = pcall(uispike.on_map_loaded, WorldPackagePath(pc:GetWorld()))
+                    if not ok then log("uispike map load failed: %s", tostring(err)) end
+                end
             end)
         end)
     end)
@@ -364,6 +378,13 @@ if carwatch then
 end
 if patience then
     RegisterKeyBind(Key.F2, { ModifierKey.SHIFT }, safe("Shift+F2", function() patience.toggle(log) end))
+end
+if uispike then
+    RegisterKeyBind(Key.F3, { ModifierKey.SHIFT }, safe("Shift+F3", uispike.add_menu_buttons))
+    RegisterKeyBind(Key.F8, { ModifierKey.SHIFT }, safe("Shift+F8", function()
+        uispike.dump_menu()
+        log("ui pause state: %s", uispike.pause_state())
+    end))
 end
 -- Dumpers run off the game thread (like UE4SS's own Keybinds mod), so no ExecuteInGameThread here.
 RegisterKeyBind(Key.F11, function()
