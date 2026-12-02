@@ -22,17 +22,23 @@ local function flag(v)
     return v and "1" or "0"
 end
 
+-- A bool property of obj, or nil when obj or the property is missing (false must stay false).
+local function prop(obj, name)
+    if not valid(obj) then return nil end
+    return try(function() return obj[name] end)
+end
+
 local function state(pawn)
     local mesh = try(function() return pawn.Mesh end)
     local anim = valid(mesh) and try(function() return mesh:GetAnimInstance() end) or nil
     local montage = valid(anim) and try(function() return anim:GetCurrentActiveMontage() end) or nil
     return string.format("hidden=%s visible=%s attach=%s Vehicle=%s Ground=%s entered=%s montage=%s",
         flag(try(function() return pawn.bHidden end)),
-        flag(valid(mesh) and try(function() return mesh:IsVisible() end) or nil),
+        flag(valid(mesh) and try(function() return mesh:IsVisible() end)),
         short(try(function() return pawn:GetAttachParentActor() end)),
-        flag(valid(anim) and try(function() return anim.Vehicle end) or nil),
-        flag(valid(anim) and try(function() return anim.Ground end) or nil),
-        flag(valid(anim) and try(function() return anim.bCarEnterFinished end) or nil),
+        flag(prop(anim, "Vehicle")),
+        flag(prop(anim, "Ground")),
+        flag(prop(anim, "bCarEnterFinished")),
         short(montage))
 end
 

@@ -61,10 +61,28 @@ void seat_in_car(UObject* pawn, UObject* car)
     {
         attach.invoke();
     }
+    // The replica's movement tick is off, so the last walking speed would keep its legs moving.
+    UObject* movement = field_object(pawn, STR("CharacterMovement"));
+    if (auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr)
+    {
+        *velocity = {};
+    }
+    // On the host the car-entry task calls this when the montage blends out; it switches the body
+    // animation to sitting. The replica has no such task.
+    FunctionCall seated(anim_instance(field_object(pawn, STR("Mesh"))), STR("VehicleEnteringFinished"));
+    if (seated.set<UObject*>("CurrentVehicle", car))
+    {
+        seated.invoke();
+    }
 }
 
 void leave_car(UObject* pawn)
 {
+    FunctionCall left(anim_instance(field_object(pawn, STR("Mesh"))), STR("CarLeavingMontageEnd"));
+    if (left.valid())
+    {
+        left.invoke();  // no montage, not interrupted: back to the ground animation
+    }
     FunctionCall detach(pawn, STR("K2_DetachFromActor"));
     if (detach.set<std::uint8_t>("LocationRule", k_keep_world) && detach.set<std::uint8_t>("RotationRule", k_keep_world) &&
         detach.set<std::uint8_t>("ScaleRule", k_keep_world))
