@@ -95,7 +95,7 @@ DlcDiff diff_dlcs(const std::vector<std::uint32_t>& host, const std::vector<std:
     return diff;
 }
 
-Bytes encode(const Message& msg)
+Bytes encode(const Message& msg, bool& truncated)
 {
     ByteWriter w;
     std::visit(
@@ -104,7 +104,19 @@ Bytes encode(const Message& msg)
             write(w, m);
         },
         msg);
+    truncated = w.truncated();
     return w.take();
+}
+
+Bytes encode(const Message& msg)
+{
+    bool truncated = false;
+    return encode(msg, truncated);
+}
+
+MsgType type_of(const Message& msg)
+{
+    return std::visit([](const auto& m) { return std::decay_t<decltype(m)>::k_type; }, msg);
 }
 
 std::optional<Message> decode(std::span<const std::uint8_t> data)

@@ -8,15 +8,6 @@
 
 namespace gsscoop::core
 {
-namespace
-{
-
-std::uint8_t capped_count(std::size_t size)
-{
-    return static_cast<std::uint8_t>(std::min<std::size_t>(size, 255));
-}
-
-} // namespace
 
 void write(ByteWriter& w, const CustomerSpawnMsg& m)
 {
@@ -28,8 +19,7 @@ void write(ByteWriter& w, const CustomerSpawnMsg& m)
     w.rot3(m.rot);
     w.vec3(m.vehicle_pos);
     w.rot3(m.vehicle_rot);
-    const auto colors = capped_count(m.paint_colors.size());
-    w.u8(colors);
+    const auto colors = w.count8(m.paint_colors.size());
     for (std::size_t i = 0; i < colors; ++i)
     {
         const auto& c = m.paint_colors[i];
@@ -39,8 +29,7 @@ void write(ByteWriter& w, const CustomerSpawnMsg& m)
         w.f32(c.b);
         w.f32(c.a);
     }
-    const auto scalars = capped_count(m.paint_scalars.size());
-    w.u8(scalars);
+    const auto scalars = w.count8(m.paint_scalars.size());
     for (std::size_t i = 0; i < scalars; ++i)
     {
         w.str(m.paint_scalars[i].name);
@@ -110,8 +99,7 @@ void write(ByteWriter& w, const AiTransformsMsg& m)
 {
     w.u32(m.seq);
     w.f64(m.time);
-    const auto count = capped_count(m.poses.size());
-    w.u8(count);
+    const auto count = w.count8(m.poses.size());
     for (std::size_t i = 0; i < count; ++i)
     {
         w.u32(m.poses[i].id);
@@ -217,8 +205,7 @@ void write(ByteWriter& w, const CheckoutBasketMsg& m)
 {
     w.u32(m.station);
     w.u32(m.customer);
-    const auto count = capped_count(m.items.size());
-    w.u8(count);
+    const auto count = w.count8(m.items.size());
     for (std::size_t i = 0; i < count; ++i)
     {
         w.str(m.items[i].item_class);

@@ -90,10 +90,10 @@ bool read(ByteReader& r, HelloMsg& m)
 void write(ByteWriter& w, const WelcomeMsg& m)
 {
     w.u8(m.your_id);
-    w.u8(static_cast<std::uint8_t>(m.players.size()));
-    for (const auto& p : m.players)
+    const auto count = w.count8(m.players.size());
+    for (std::size_t i = 0; i < count; ++i)
     {
-        write_player(w, p);
+        write_player(w, m.players[i]);
     }
     write_identity(w, m.host);
 }

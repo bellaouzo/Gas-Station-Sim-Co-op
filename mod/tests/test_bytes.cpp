@@ -81,6 +81,8 @@ TEST(bytes_string_truncates_at_255)
     CHECK_EQ(buf.size(), std::size_t{256});
     CHECK_EQ(buf[0], 255);
 
+    CHECK(w.truncated());
+
     ByteReader r(buf);
     const std::string back = r.str();
     CHECK_EQ(back, std::string(255, 'x'));
@@ -88,11 +90,25 @@ TEST(bytes_string_truncates_at_255)
     CHECK(r.at_end());
 }
 
+TEST(bytes_count8_caps_and_flags)
+{
+    ByteWriter ok;
+    CHECK_EQ(ok.count8(255), std::uint8_t{255});
+    CHECK(!ok.truncated());
+
+    ByteWriter cut;
+    CHECK_EQ(cut.count8(300), std::uint8_t{255});
+    CHECK(cut.truncated());
+    const Bytes buf = cut.take();
+    CHECK(buf.size() == 1 && buf[0] == 255);
+}
+
 TEST(bytes_string_exactly_255_is_kept)
 {
     const std::string name(255, 'y');
     ByteWriter w;
     w.str(name);
+    CHECK(!w.truncated());
     const Bytes buf = w.take();
     ByteReader r(buf);
     CHECK_EQ(r.str(), name);

@@ -39,7 +39,7 @@ void Session::handle(const TransportEvent& event)
         m_host_peer = event.peer;
         const auto purpose = m_config.fetch_world ? HelloPurpose::World : HelloPurpose::Play;
         m_transport.send(event.peer,
-                         encode(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity, purpose}),
+                         encode_checked(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity, purpose}),
                          Channel::Reliable);
         return;
     }
@@ -227,7 +227,7 @@ void Session::send_to_host(const Message& msg)
 {
     if (m_config.role == Role::Client && active())
     {
-        m_transport.send(m_host_peer, encode(msg), Channel::Reliable);
+        m_transport.send(m_host_peer, encode_checked(msg), Channel::Reliable);
     }
 }
 
@@ -257,7 +257,7 @@ void Session::send_to_player(PlayerId id, const Message& msg)
     {
         if (r.id == id)
         {
-            m_transport.send(r.peer, encode(msg), Channel::Reliable);
+            m_transport.send(r.peer, encode_checked(msg), Channel::Reliable);
             return;
         }
     }
@@ -276,19 +276,19 @@ void Session::send_local_pose(const Pose& pose, double time)
     }
     else
     {
-        m_transport.send(m_host_peer, encode(msg), Channel::Unreliable);
+        m_transport.send(m_host_peer, encode_checked(msg), Channel::Unreliable);
     }
 }
 
 void Session::reject(PeerId peer, RejectReason reason, std::string message)
 {
-    m_transport.send(peer, encode(RejectMsg{reason, std::move(message)}), Channel::Reliable);
+    m_transport.send(peer, encode_checked(RejectMsg{reason, std::move(message)}), Channel::Reliable);
     m_transport.disconnect(peer);
 }
 
 void Session::send_to_clients(const Message& msg, Channel channel, PeerId except)
 {
-    const Bytes bytes = encode(msg);
+    const Bytes bytes = encode_checked(msg);
     for (const auto& r : m_remotes)
     {
         if (r.id != k_no_player && r.peer != except)
@@ -296,6 +296,17 @@ void Session::send_to_clients(const Message& msg, Channel channel, PeerId except
             m_transport.send(r.peer, bytes, channel);
         }
     }
+}
+
+Bytes Session::encode_checked(const Message& msg)
+{
+    bool truncated = false;
+    Bytes bytes = encode(msg, truncated);
+    if (truncated && m_truncated_types.insert(type_of(msg)).second)
+    {
+        m_events.emplace_back(ev::Truncated{type_of(msg)});
+    }
+    return bytes;
 }
 
 PlayerId Session::next_free_id() const

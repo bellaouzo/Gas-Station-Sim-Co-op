@@ -249,6 +249,12 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                 log_warn("session", std::format("{} has a different DLC set ({} only on the host, {} only on the client)",
                                                 e.name, e.only_host.size(), e.only_client.size()));
             }
+            else if constexpr (std::is_same_v<T, core::ev::Truncated>)
+            {
+                log_warn("net", std::format("message type {} had a name or list too long to send and was cut short; "
+                                            "the other side gets an incomplete copy",
+                                            static_cast<int>(e.type)));
+            }
             else if constexpr (std::is_same_v<T, core::ev::Ended>)
             {
                 if (!e.reached_host)

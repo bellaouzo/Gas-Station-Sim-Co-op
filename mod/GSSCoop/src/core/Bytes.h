@@ -22,12 +22,17 @@ class ByteWriter
     void blob(std::span<const std::uint8_t> b);  // u16 length + raw bytes, truncated to 65535
     void vec3(const Vec3& v);
     void rot3(const Rot3& r);
+    // writes a u8 list length, capped at 255; returns how many entries to write
+    std::uint8_t count8(std::size_t size);
 
     Bytes take() { return std::move(m_buf); }
+    // something did not fit and was cut short
+    bool truncated() const { return m_truncated; }
 
   private:
     void raw(const void* data, std::size_t size);
     Bytes m_buf;
+    bool m_truncated{};
 };
 
 // Every read past the end returns a zero value and clears ok(); check ok() once at the end.

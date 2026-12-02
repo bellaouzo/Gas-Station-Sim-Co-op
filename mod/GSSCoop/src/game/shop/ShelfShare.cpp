@@ -156,9 +156,18 @@ std::optional<std::int32_t> ShelfShare::set_amount(UObject* shelf, const std::st
     if (diff != 0)
     {
         FunctionCall call(shelf, diff > 0 ? STR("AddProduct") : STR("RemoveProduct"));
-        call.set<UClass*>("ItemClass", cls);
-        call.set<std::int32_t>("Amount", diff > 0 ? diff : -diff);
-        call.invoke();
+        const bool ok = call.set<UClass*>("ItemClass", cls) &&
+                        call.set<std::int32_t>("Amount", diff > 0 ? diff : -diff) && call.invoke();
+        if (!ok)
+        {
+            if (m_failed_logged.insert(item).second)
+            {
+                log_error("shelves", std::format("could not change {} on a shelf: AddProduct or RemoveProduct "
+                                                "is missing or has other parameters",
+                                                item));
+            }
+            return std::nullopt;
+        }
     }
     return amount(shelf, cls);
 }

@@ -131,6 +131,12 @@ std::optional<std::int32_t> WarehouseShare::set_amount(UObject* inv, const std::
                         (diff < 0 || call.set<bool>("IgnoreLimit", true)) && call.invoke();
         if (!ok)
         {
+            if (m_failed_logged.insert(item).second)
+            {
+                log_error("warehouse", std::format("could not change {} in the warehouse: AddSoftItem or "
+                                                   "RemoveSoftItem is missing or has other parameters; retrying",
+                                                   item));
+            }
             return std::nullopt;
         }
     }
@@ -151,10 +157,9 @@ void WarehouseShare::tick(core::Session& session, double now)
     {
         return;
     }
-    if (m_pending)
+    if (m_pending && apply(session, inv, *m_pending))
     {
-        apply(session, inv, *m_pending);
-        m_pending.reset();
+        m_pending.reset();  // otherwise kept and retried, like shelves
     }
     for (const auto& change : m_sync.observe(k_store, read(inv)))
     {
@@ -223,7 +228,7 @@ void WarehouseShare::on_stock(const core::WarehouseStockMsg& stock)
     }
 }
 
-void WarehouseShare::apply(core::Session& session, UObject* inv, const Pending& target)
+bool WarehouseShare::apply(core::Session& session, UObject* inv, const Pending& target)
 {
     // Report changes made here since the last poll before overwriting them, or they would be lost.
     for (const auto& change : m_sync.observe(k_store, read(inv)))
@@ -238,13 +243,19 @@ void WarehouseShare::apply(core::Session& session, UObject* inv, const Pending& 
             wanted.try_emplace(item, 0);
         }
     }
+    bool done = true;
     for (const auto& [item, amount] : wanted)
     {
         if (const auto actual = set_amount(inv, item, amount))
         {
             m_sync.set_known(k_store, item, *actual);
         }
+        else
+        {
+            done = false;
+        }
     }
+    return done;
 }
 
 } // namespace gsscoop::game

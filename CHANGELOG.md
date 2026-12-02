@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Joining while others play:** the host now handles each network event fully before the next, so a joining player can no longer get a shelf or stock change before its own copy of the station's state.
 - **Ghost players:** a position that arrived after its player left no longer leaves a frozen copy of that player behind.
 - **Bad positions:** player and customer positions that are not finite or lie far outside the world are dropped on arrival instead of being shown and relayed.
+- **Shelf and warehouse updates that failed silently:** when the game refuses a stock change from the host, it is now logged once per product, and the warehouse keeps retrying it as shelves already did instead of dropping it. A message with a name or list too long to send is logged once per type instead of arriving cut short without a word.
 - **Remote checkout:** a client could not start the checkout of a host customer that had waited at its register for more than a few seconds, because the game empties the register's queue. The client now keeps the customer at the head of the queue until its result goes to the host.
 - **Doubled customers after joining:** a client that loaded the host's world kept its own customers from the save, under the host's, and they queued at its register with the host's. It now removes them as they appear.
 - **Queue notifications:** the host's "Customer at [CASH REGISTER] xN" line now drops when a client serves one of its customers, and both players see the same counts.

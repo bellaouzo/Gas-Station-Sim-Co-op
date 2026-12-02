@@ -59,6 +59,7 @@ class ShelfShare
     RC::Unreal::UClass* m_shelf_class{};
     std::unordered_map<std::string, RC::Unreal::FWeakObjectPtr> m_classes;
     std::set<std::string> m_missing_logged;
+    std::set<std::string> m_failed_logged;
     std::map<core::NetId, Pending> m_pending;
 };
 

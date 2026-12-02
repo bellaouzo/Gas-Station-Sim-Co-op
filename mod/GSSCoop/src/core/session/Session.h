@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <variant>
 #include <vector>
@@ -72,6 +73,8 @@ struct CheckoutBasket { CheckoutBasketMsg basket; };                // client on
 struct CheckoutResult { PlayerId from; CheckoutResultMsg result; }; // host only
 struct WorldRequested { PeerId peer; std::string name; };          // host only; answer with serve_world
 struct WorldReceived { Bytes data; std::string file; std::string map; }; // client with fetch_world
+// A message of this type was sent with a string or list cut short. Raised once per type and session.
+struct Truncated { MsgType type; };
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
@@ -82,7 +85,7 @@ using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, 
                                   ev::CustomerSpawn, ev::CustomerGone, ev::AiTransforms,
                                   ev::CustomerAnim, ev::CustomerMontage, ev::CustomerTask,
                                   ev::CheckoutBasket, ev::CheckoutResult, ev::DlcMismatch,
-                                  ev::WorldRequested, ev::WorldReceived>;
+                                  ev::WorldRequested, ev::WorldReceived, ev::Truncated>;
 
 class Session
 {
@@ -142,6 +145,7 @@ class Session
     void client_receive(const Message& msg);
     void reject(PeerId peer, RejectReason reason, std::string message);
     void send_to_clients(const Message& msg, Channel channel, PeerId except);
+    Bytes encode_checked(const Message& msg);
     PlayerId next_free_id() const;
     Remote* find_by_peer(PeerId peer);
 
@@ -155,6 +159,7 @@ class Session
     std::vector<Remote> m_remotes;
     WorldReceiver m_world;  // client with fetch_world
     std::vector<SessionEvent> m_events;
+    std::set<MsgType> m_truncated_types;
 };
 
 } // namespace gsscoop::core

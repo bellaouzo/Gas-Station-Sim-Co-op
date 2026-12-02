@@ -203,6 +203,25 @@ TEST(session_client_losing_host_ends_session)
     CHECK_EQ(a.session.remote_count(), std::size_t{0});
 }
 
+TEST(session_reports_a_cut_short_message_once_per_type)
+{
+    Loopback lb;
+    lb.connect("A");
+    clear_all(lb, 1);
+    WarehouseContentsMsg big;
+    for (int i = 0; i < 300; ++i)
+    {
+        big.items.push_back(ShelfItem{"item" + std::to_string(i), 1});
+    }
+    lb.host().session.broadcast(big);
+    lb.host().session.broadcast(big);
+    lb.host().session.broadcast(WarehouseContentsMsg{{ShelfItem{"small", 1}}});
+    lb.host().collect();
+    const auto cut = events_of<ev::Truncated>(lb.host().events);
+    CHECK_EQ(cut.size(), std::size_t{1});
+    CHECK(cut.size() == 1 && cut[0].type == MsgType::WarehouseContents);
+}
+
 TEST(session_client_unreachable_host_ends)
 {
     FakeTransport transport;

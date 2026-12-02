@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 
 namespace RC::Unreal
@@ -42,7 +43,8 @@ class WarehouseShare
     core::StockCounts read(RC::Unreal::UObject* inventory);
     std::optional<std::int32_t> set_amount(RC::Unreal::UObject* inventory, const std::string& item,
                                            std::int32_t target);
-    void apply(core::Session& session, RC::Unreal::UObject* inventory, const Pending& target);
+    // false if some item could not be set; the caller keeps target and tries again
+    bool apply(core::Session& session, RC::Unreal::UObject* inventory, const Pending& target);
 
     core::StockSync m_sync;
     core::Role m_role{core::Role::Host};
@@ -52,6 +54,7 @@ class WarehouseShare
     bool m_owner_logged{};
     RC::Unreal::FWeakObjectPtr m_inventory;
     std::optional<Pending> m_pending;
+    std::set<std::string> m_failed_logged;
 };
 
 // Item class path to quantity, summed over a UInventoryComponent's slots.

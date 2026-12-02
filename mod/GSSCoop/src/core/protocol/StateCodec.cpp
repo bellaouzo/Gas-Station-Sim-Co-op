@@ -13,8 +13,7 @@ namespace
 
 void write_items(ByteWriter& w, const std::vector<ShelfItem>& items)
 {
-    const auto count = static_cast<std::uint8_t>(std::min<std::size_t>(items.size(), 255));
-    w.u8(count);
+    const auto count = w.count8(items.size());
     for (std::size_t i = 0; i < count; ++i)
     {
         w.str(items[i].item);

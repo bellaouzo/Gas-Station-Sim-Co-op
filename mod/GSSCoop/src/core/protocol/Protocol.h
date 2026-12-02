@@ -207,6 +207,9 @@ using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, P
                              WorldBeginMsg, WorldChunkMsg, WorldAckMsg>;
 
 Bytes encode(const Message& msg);
+// truncated: a string or list was too long for the wire and was cut short
+Bytes encode(const Message& msg, bool& truncated);
+MsgType type_of(const Message& msg);
 
 // Returns nullopt for unknown types, truncated data, or trailing garbage.
 std::optional<Message> decode(std::span<const std::uint8_t> data);

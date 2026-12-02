@@ -44,7 +44,7 @@
 | 91 | WorldChunk | H→C | reliable | `u32 offset`, `blob data` (not empty; `offset + size` ≤ 64 MiB) |
 | 92 | WorldAck | C→H | reliable | `u32 received` (bytes the client has so far, ≤ 64 MiB) |
 
-- **Strings:** `u8 length` followed by UTF-8 bytes (max 255).
+- **Strings:** `u8 length` followed by UTF-8 bytes (max 255). Lists with a `u8` count hold at most 255 entries. A sender that has to cut a string or list logs it once per message type.
 - **Blobs:** `u16 length` followed by raw bytes (max 65535).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.

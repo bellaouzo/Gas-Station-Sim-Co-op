@@ -23,16 +23,24 @@ void ByteWriter::f64(double v) { raw(&v, sizeof v); }
 
 void ByteWriter::str(std::string_view s)
 {
-    const auto len = static_cast<std::uint8_t>(std::min<std::size_t>(s.size(), 255));
-    u8(len);
+    const auto len = count8(s.size());
     raw(s.data(), len);
 }
 
 void ByteWriter::blob(std::span<const std::uint8_t> b)
 {
+    m_truncated |= b.size() > 0xFFFF;
     const auto len = static_cast<std::uint16_t>(std::min<std::size_t>(b.size(), 0xFFFF));
     u16(len);
     raw(b.data(), len);
+}
+
+std::uint8_t ByteWriter::count8(std::size_t size)
+{
+    m_truncated |= size > 255;
+    const auto count = static_cast<std::uint8_t>(std::min<std::size_t>(size, 255));
+    u8(count);
+    return count;
 }
 
 void ByteWriter::vec3(const Vec3& v)
