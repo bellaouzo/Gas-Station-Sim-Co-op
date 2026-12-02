@@ -2,6 +2,7 @@
 
 #include "game/engine/HookProbe.h"
 #include "game/engine/Log.h"
+#include "core/session/SessionPump.h"
 #include "core/sync/Authority.h"
 #include "core/Version.h"
 #include "common/Ini.h"
@@ -214,22 +215,14 @@ void CoopController::on_load_map()
 
 void CoopController::pump_network(double now)
 {
-    for (const auto& event : m_transport->poll())
-    {
-        m_session->handle(event);
-    }
-    for (const auto& event : m_session->take_events())
-    {
+    core::pump_session(*m_session, m_transport->poll(), [&](const core::SessionEvent& event) {
         m_ui.on_event(event, m_session->role() == core::Role::Host, now);
         if (!m_sync.apply(*m_session, event, now))
         {
             apply(event, now);
         }
-        if (!m_session)
-        {
-            return;  // apply() ended the session
-        }
-    }
+        return m_session != nullptr;  // apply() may have ended the session
+    });
 }
 
 void CoopController::apply(const core::SessionEvent& event, double now)
