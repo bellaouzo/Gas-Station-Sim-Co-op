@@ -9,12 +9,16 @@ add_library(${TARGET} SHARED
     src/core/HookTable.cpp
     src/core/UiState.cpp
 
+    src/core/protocol/CustomerCodec.cpp
     src/core/protocol/Protocol.cpp
-    src/core/protocol/ProtocolRead.cpp
+    src/core/protocol/SessionCodec.cpp
+    src/core/protocol/StateCodec.cpp
 
     src/core/session/Actions.cpp
     src/core/session/Session.cpp
+    src/core/session/SessionHandshake.cpp
     src/core/session/SessionWorld.cpp
+    src/core/session/StateEvents.cpp
     src/core/session/WorldTransfer.cpp
 
     src/core/sync/Authority.cpp
@@ -27,6 +31,7 @@ add_library(${TARGET} SHARED
     src/core/sync/MoneySync.cpp
     src/core/sync/StockSync.cpp
 
+    src/net/EnetThread.cpp
     src/net/EnetTransport.cpp
     src/net/MultiTransport.cpp
     src/net/SteamLobby.cpp
@@ -45,6 +50,7 @@ add_library(${TARGET} SHARED
     src/game/SyncSystems.cpp
 
     src/game/customers/ClientAuthority.cpp
+    src/game/customers/CustomerActors.cpp
     src/game/customers/CustomerShare.cpp
     src/game/customers/CustomerTaskRead.cpp
     src/game/customers/QueueNotifications.cpp
@@ -52,12 +58,14 @@ add_library(${TARGET} SHARED
     src/game/customers/replicas/CarPaint.cpp
     src/game/customers/replicas/CarReplicas.cpp
     src/game/customers/replicas/CustomerAnimState.cpp
+    src/game/customers/replicas/CustomerReplicas.cpp
     src/game/customers/replicas/WalkerReplicas.cpp
 
     src/game/economy/ClockShare.cpp
     src/game/economy/MoneyShare.cpp
     src/game/economy/Wallet.cpp
 
+    src/game/engine/ActorRead.cpp
     src/game/engine/EntityRegistry.cpp
     src/game/engine/FunctionCall.cpp
     src/game/engine/HookProbe.cpp
@@ -73,11 +81,15 @@ add_library(${TARGET} SHARED
     src/game/session/SaveShare.cpp
     src/game/session/WorldJoin.cpp
 
-    src/game/shop/CashRegister.cpp
-    src/game/shop/RemoteCheckout.cpp
     src/game/shop/ShelfShare.cpp
     src/game/shop/StationLocks.cpp
     src/game/shop/WarehouseShare.cpp
+
+    src/game/shop/checkout/CashRegister.cpp
+    src/game/shop/checkout/CheckoutClient.cpp
+    src/game/shop/checkout/CheckoutHost.cpp
+    src/game/shop/checkout/RemoteCheckout.cpp
+    src/game/shop/checkout/StagedCustomer.cpp
 
     src/game/ui/CoopPanel.cpp
     src/game/ui/MainMenuButtons.cpp

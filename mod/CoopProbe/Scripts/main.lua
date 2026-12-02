@@ -1,5 +1,5 @@
--- CoopProbe research mod. Ctrl+F2 transform log, Ctrl+F3 test marker, Ctrl+F11 arm hosting (next
--- save opens with ?listen), Shift+F11 join JOIN_ADDRESS, F11 dump all. Ctrl+F4/F6/F8 are the live
+-- CoopProbe research mod. Ctrl+F2 transform log, Ctrl+F3 test marker, F11 dump all. Ctrl+F11 and
+-- Shift+F11 are the listen-server spike in listen.lua. Ctrl+F4/F6/F8 are the live
 -- reads in reads.lua. Avoid F1, F5, F7, F9 (game keys that ignore modifiers) and F10 (Windows menu).
 
 -- uispike.lua hooks the pause path and draws on the HUD every frame, so it stays off unless this is
@@ -207,62 +207,9 @@ local function SpawnMarker()
     marker = actor
 end
 
-local function Console(cmd)
-    local pc = LocalPlayerController()
-    if not pc then log("no PlayerController for console command"); return end
-    log("console: %s", cmd)
-    KismetSystem():ExecuteConsoleCommand(pc:GetWorld(), cmd, pc)
-end
-
 -- Travel commands turn the transform log off first, so a crash during travel can't be blamed on it.
 local function StopLogForTravel()
     if logging then logging = false; log("transform log OFF for travel") end
-end
-
--- Reopening the map ourselves (open <map>?listen) skips save loading and starts a new game,
--- so Ctrl+F11 instead adds "listen" to the menu's own OpenLevel call when a save is loaded.
-local hostArmed = false
-local function HostListen()
-    if ROLE == "client" then return end -- key press meant for the host window
-    hostArmed = not hostArmed
-    if hostArmed then
-        log("Ctrl+F11: HOST ARMED. Go to the main menu and load your save; it will open as a listen server.")
-    else
-        log("Ctrl+F11: host disarmed")
-    end
-end
-
-local function fstr(p)
-    local ok, s = pcall(function() return p:get():ToString() end)
-    return ok and s or "?"
-end
-
-local function OnOpenLevel(levelName, options)
-    local opts = fstr(options)
-    log("OpenLevel: level=%s options='%s'", levelName, opts)
-    if not hostArmed then return end
-    if levelName:find("Menu") then return end -- don't host the main menu
-    if opts:lower():find("listen") then return end
-    local newOpts = (opts == "" or opts == "?") and "listen" or (opts .. "?listen")
-    local ok, err = pcall(function() options:set(newOpts) end)
-    if ok then
-        log("  rewrote options to '%s' (now '%s')", newOpts, fstr(options))
-        hostArmed = false
-        StopLogForTravel()
-    else
-        log("  FAILED to rewrite options: %s", tostring(err))
-    end
-end
-
-local function Join()
-    if ROLE == "host" then return end -- key press meant for the client window
-    local pc = LocalPlayerController()
-    if pc and NetState(pc:GetWorld()) == "ListenServer" then
-        log("Shift+F11 ignored: this instance is hosting (press Shift+F11 in the client window)")
-        return
-    end
-    StopLogForTravel()
-    Console("open " .. JOIN_ADDRESS)
 end
 
 local function TryHook(path, fn)
@@ -279,57 +226,18 @@ TryHook("/Script/Engine.PlayerController:ClientRestart", function(self, newPawn)
     if not ok then log("ClientRestart hook error: %s", tostring(err)) end
 end)
 
--- Logged to see how the menu loads a save.
-TryHook("/Script/Engine.GameplayStatics:OpenLevel", function(self, ctx, levelName, absolute, options)
-    local name = select(2, pcall(function() return levelName:get():ToString() end))
-    local ok, err = pcall(OnOpenLevel, tostring(name), options)
-    if not ok then log("OpenLevel hook error: %s", tostring(err)) end
-end)
-
-TryHook("/Script/Engine.GameplayStatics:OpenLevelBySoftObjectPtr", function(self, ctx, level, absolute, options)
-    local name = select(2, pcall(function() return level:get():ToString() end))
-    local ok, err = pcall(OnOpenLevel, tostring(name), options)
-    if not ok then log("OpenLevelBySoftObjectPtr hook error: %s", tostring(err)) end
-end)
-
-TryHook("/Script/Engine.KismetSystemLibrary:ExecuteConsoleCommand", function(self, ctx, command)
-    log("ExecuteConsoleCommand: %s", fstr(command))
-end)
-
 NotifyOnNewObject("/Script/Engine.PlayerController", function(pc)
     log("new PlayerController: %s", pc:GetFullName())
 end)
 
--- Indexed by ENetworkFailure / ETravelFailure.
-local NET_FAILURE = { [0] = "NetDriverAlreadyExists", "NetDriverCreateFailure", "NetDriverListenFailure",
-    "ConnectionLost", "ConnectionTimeout", "FailureReceived", "OutdatedClient", "OutdatedServer",
-    "PendingConnectionFailure", "NetGuidMismatch", "NetChecksumMismatch" }
-local TRAVEL_FAILURE = { [0] = "NoLevel", "LoadMapFailure", "InvalidURL", "PackageMissing", "PackageVersion",
-    "NoDownload", "TravelFailure", "CheatCommands", "PendingNetGameCreateFailure", "CloudSaveFailure",
-    "ServerTravelFailure", "ClientTravelFailure" }
-
-local function enumName(tbl, p)
-    local ok, v = pcall(function() return p:get() end)
-    if not ok then return "?" end
-    return string.format("%s(%s)", tbl[v] or "?", tostring(v))
-end
-
--- The game instance BP may not be loaded at startup, so hook after the first map load.
--- Both the native event and the BP override are tried; whichever exists fires.
-local failureHooksDone = false
-local function RegisterFailureHooks()
-    if failureHooksDone then return end
-    failureHooksDone = true
-    for _, owner in ipairs({ "/Script/Engine.GameInstance",
-                             "/Game/Blueprints/GSSGameInstance_BP.GSSGameInstance_BP_C" }) do
-        TryHook(owner .. ":HandleNetworkError", function(self, failureType, isServer)
-            log("NETWORK ERROR: %s isServer=%s", enumName(NET_FAILURE, failureType),
-                tostring(select(2, pcall(function() return isServer:get() end))))
-        end)
-        TryHook(owner .. ":HandleTravelError", function(self, failureType)
-            log("TRAVEL ERROR: %s", enumName(TRAVEL_FAILURE, failureType))
-        end)
-    end
+local listen_ok, listen = pcall(require, "listen")
+if listen_ok then
+    listen.install({
+        log = log, role = ROLE, join_address = JOIN_ADDRESS, local_pc = LocalPlayerController,
+        net_state = NetState, kismet = KismetSystem, stop_log_for_travel = StopLogForTravel,
+    })
+else
+    log("listen.lua not loaded: %s", tostring(listen)); listen = nil
 end
 
 if RegisterLoadMapPreHook then
@@ -342,7 +250,7 @@ if RegisterLoadMapPostHook then
         ExecuteWithDelay(2000, function()
             ExecuteInGameThread(function()
                 loadingMap = false
-                pcall(RegisterFailureHooks)
+                if listen then pcall(listen.on_map_loaded) end
                 pcall(ReportOnce, "map loaded")
                 local pc = LocalPlayerController()
                 if dumps and pc then pcall(dumps.on_map_loaded, WorldPackagePath(pc:GetWorld()), log) end
@@ -363,8 +271,10 @@ RegisterKeyBind(Key.F2, { ModifierKey.CONTROL }, safe("Ctrl+F2", function()
     if logging then ReportOnce("Ctrl+F2") end
 end))
 RegisterKeyBind(Key.F3, { ModifierKey.CONTROL }, safe("Ctrl+F3", SpawnMarker))
-RegisterKeyBind(Key.F11, { ModifierKey.CONTROL }, safe("Ctrl+F11", HostListen))
-RegisterKeyBind(Key.F11, { ModifierKey.SHIFT }, safe("Shift+F11", Join))
+if listen then
+    RegisterKeyBind(Key.F11, { ModifierKey.CONTROL }, safe("Ctrl+F11", listen.toggle_host))
+    RegisterKeyBind(Key.F11, { ModifierKey.SHIFT }, safe("Shift+F11", listen.join))
+end
 if reads then
     RegisterKeyBind(Key.F4, { ModifierKey.CONTROL }, safe("Ctrl+F4", function() reads.snapshot(ROLE, log) end))
     RegisterKeyBind(Key.F6, { ModifierKey.CONTROL }, safe("Ctrl+F6", function() reads.toggle_watch(log) end))

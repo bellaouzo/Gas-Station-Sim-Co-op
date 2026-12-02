@@ -1,5 +1,6 @@
 #include "EntityRegistry.h"
 
+#include "ActorRead.h"
 #include "Log.h"
 
 #include <Unreal/AActor.hpp>
@@ -26,23 +27,6 @@ bool usable(UObject* obj)
 {
     return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) &&
            !obj->HasAnyFlags(RF_ArchetypeObject) && obj->IsA<AActor>();
-}
-
-core::EntityHandle handle_of(UObject* obj)
-{
-    return reinterpret_cast<std::uintptr_t>(obj);
-}
-
-core::Vec3 location(UObject* obj)
-{
-    const auto l = static_cast<AActor*>(obj)->K2_GetActorLocation();
-    return {static_cast<float>(l.X()), static_cast<float>(l.Y()), static_cast<float>(l.Z())};
-}
-
-std::string class_path(UObject* obj)
-{
-    auto* cls = obj->GetClassPrivate();
-    return cls ? narrow(cls->GetPathName()) : std::string{};
 }
 
 std::wstring short_class_name(std::string_view path)
@@ -87,7 +71,7 @@ core::NetId EntityRegistry::add(UObject* actor)
         return known;
     }
     core::EntityDesc desc;
-    desc.pos = location(actor);
+    desc.pos = actor_location(actor);
     if (actor->HasAnyFlags(RF_WasLoaded))
     {
         desc.kind = core::EntityKind::Path;
@@ -276,7 +260,7 @@ void EntityRegistry::resolve_placed(const std::string& key, const std::vector<co
         if (usable(obj) && m_table.id_of(handle_of(obj)) == core::k_no_entity && class_path(obj) == key)
         {
             objs.push_back(obj);
-            positions.push_back(location(obj));
+            positions.push_back(actor_location(obj));
         }
     }
     for (const core::NetId id : ids)

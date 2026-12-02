@@ -1,0 +1,319 @@
+#include "CheckoutClient.h"
+
+#include "CashRegister.h"
+#include "game/customers/CustomerShare.h"
+#include "game/engine/EntityRegistry.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/HookRegistry.h"
+#include "game/engine/Log.h"
+#include "game/engine/ReplicaSpawn.h"
+
+#include <Unreal/UObject.hpp>
+
+#include <format>
+#include <iterator>
+#include <utility>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+using namespace cash;
+
+constexpr double k_watch_interval = 0.5;
+constexpr const char* k_task_result = "/Game/Blueprints/AICharacters/AIHumanBase_BP.AIHumanBase_BP_C:Task Result";
+constexpr const char* k_register_click = "/Game/Blueprints/Buildings/CashShop_BP.CashShop_BP_C:SimpleInteraction";
+// The register's "can the player use me" check asks this about the player and the customer in line.
+// It refuses a replica (no AI controller), which shows "You can't use it right now".
+constexpr const char* k_can_interact = "/Game/Blueprints/Buildings/CashShop_BP.CashShop_BP_C:CanBeInteractable";
+constexpr const char* k_allow_customer = "/Script/GSS2.GSSFunctionLibrary:HasAllowPlayerAndCustomer";
+// The register task's start. The game reruns it every 8 s for queued customers, and on a replica it adds
+// the basket to the register's product counter again each time.
+constexpr const char* k_task_start = "/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C:StartTask";
+// The register task's reactions (thanks or anger). A replica gets the host customer's reaction instead.
+constexpr const char* k_task_reactions[] = {"/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C:OnTaskSuccess",
+                                            "/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C:OnTaskFailure"};
+
+} // namespace
+
+void CheckoutClient::install(HookRegistry& hooks)
+{
+    hooks.pre(k_register_click, k_system, [this](HookCall& call) { log_register(call.self(), "clicked"); });
+    hooks.pre(k_can_interact, k_system, [this](HookCall& call) { m_allowing = staged_at(call.self()); });
+    hooks.post(k_can_interact, k_system, [this](HookCall&) { m_allowing = core::k_no_entity; });
+    hooks.post(k_allow_customer, k_system, [this](HookCall& call) {
+        if (m_allowing != core::k_no_entity && call.set_return(true) && m_allow_logged.insert(m_allowing).second)
+        {
+            log_info(k_system, std::format("the register may serve host customer {}", m_allowing));
+        }
+    });
+    hooks.block(k_task_result, k_system, [this](HookCall& call) { return on_task_result(call); });
+    hooks.block(k_task_start, k_system, [this](HookCall& call) { return is_replica_task(call); });
+    for (const char* path : k_task_reactions)
+    {
+        hooks.block(path, k_system, [this](HookCall& call) { return is_replica_task(call); });
+    }
+}
+
+void CheckoutClient::start(EntityRegistry& entities, CustomerShare& customers)
+{
+    stop();
+    m_entities = &entities;
+    m_customers = &customers;
+    m_running = true;
+}
+
+void CheckoutClient::stop()
+{
+    for (auto& [station, s] : m_staged)
+    {
+        s.unstage();
+    }
+    detach();
+}
+
+void CheckoutClient::detach()
+{
+    m_staged.clear();
+    m_pending.clear();
+    m_outgoing.clear();
+    m_reported.clear();
+    m_allow_logged.clear();
+    m_allowing = core::k_no_entity;
+    m_registers_reset = false;
+    m_running = false;
+}
+
+void CheckoutClient::tick(double now, std::vector<core::Message>& out)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    if (!m_registers_reset && m_customers->showing_replicas())
+    {
+        reset_registers();
+    }
+    std::move(m_outgoing.begin(), m_outgoing.end(), std::back_inserter(out));
+    m_outgoing.clear();
+    settle_queues();
+    const bool watch = now >= m_next_watch;
+    for (auto& [station, s] : m_staged)
+    {
+        if (!s.queued() && !s.failed())
+        {
+            if (s.stage())
+            {
+                m_reported.erase(s.basket().customer);
+                log_register(s.station(), "staged");
+            }
+            continue;
+        }
+        if (s.queued())
+        {
+            s.keep_at_head();
+        }
+        if (s.queued() && watch)
+        {
+            s.watch();
+        }
+    }
+    if (watch)
+    {
+        m_next_watch = now + k_watch_interval;
+    }
+}
+
+// Leaving the queue mid-checkout makes every scan fail, so a replica that should go, or a register
+// with a new host customer, waits until the checkout ends.
+void CheckoutClient::settle_queues()
+{
+    for (auto it = m_staged.begin(); it != m_staged.end();)
+    {
+        if (it->second.leaving() && !minigame_active(it->second.station()))
+        {
+            it->second.unstage();
+            it = m_staged.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+    for (auto it = m_pending.begin(); it != m_pending.end();)
+    {
+        if (!minigame_active(m_entities->actor(it->first)))
+        {
+            const auto basket = it->second;
+            it = m_pending.erase(it);
+            on_basket(basket);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+}
+
+// Its own customers were removed when it joined, but its registers may still think one waits.
+void CheckoutClient::reset_registers()
+{
+    const auto found = registers(*m_entities);
+    if (found.empty())
+    {
+        return;  // not matched to the host's entities yet
+    }
+    for (const auto& [station, obj] : found)
+    {
+        FunctionCall(obj, STR("ResetQueue")).invoke();
+        set_waiting(obj, false);
+        clear_basket(obj);  // the removed customer's products are still listed
+    }
+    m_registers_reset = true;
+    log_info(k_system, std::format("cleared {} register queue(s) left by this game's own customers", found.size()));
+}
+
+core::NetId CheckoutClient::staged_at(UObject* station) const
+{
+    if (!m_running || !station)
+    {
+        return core::k_no_entity;
+    }
+    for (const auto& [id, s] : m_staged)
+    {
+        // Starting a checkout on an empty basket crashed the game once, so never allow that.
+        if (s.queued() && s.station() == station && array_size(station, STR("ProductsToScan")) > 0)
+        {
+            return s.basket().customer;
+        }
+    }
+    return core::k_no_entity;
+}
+
+void CheckoutClient::on_basket(const core::CheckoutBasketMsg& basket)
+{
+    if (!m_running || !m_customers->showing_replicas())
+    {
+        return;
+    }
+    auto it = m_staged.find(basket.station);
+    if (it != m_staged.end())
+    {
+        if (it->second.basket().customer == basket.customer)
+        {
+            return;
+        }
+        if (minigame_active(it->second.station()))
+        {
+            m_pending[basket.station] = basket;  // after this checkout
+            return;
+        }
+        it->second.unstage();
+        m_staged.erase(it);
+    }
+    m_staged.emplace(basket.station, StagedCustomer(basket, *m_entities, *m_customers, m_classes));
+}
+
+void CheckoutClient::on_task(const core::CustomerTaskMsg& task)
+{
+    for (auto it = m_staged.begin(); it != m_staged.end();)
+    {
+        const bool still_paying = task.task == k_cash_task_name && task.target == it->first;
+        if (it->second.basket().customer == task.id && !still_paying)
+        {
+            if (it->second.queued() && minigame_active(it->second.station()))
+            {
+                it->second.leave();  // tick() unstages it once the checkout ends
+                ++it;
+                continue;
+            }
+            it->second.unstage();
+            it = m_staged.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+}
+
+void CheckoutClient::on_customer_gone(core::NetId id)
+{
+    on_task(core::CustomerTaskMsg{id, "None", core::k_no_entity, core::k_no_player, k_task_ignore});
+    // The replica is destroyed next, so a checkout in progress can't keep it.
+    for (auto it = m_staged.begin(); it != m_staged.end();)
+    {
+        if (it->second.basket().customer == id)
+        {
+            it->second.unstage();
+            it = m_staged.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+    m_reported.erase(id);
+}
+
+bool CheckoutClient::is_replica_task(HookCall& call) const
+{
+    return m_running && m_customers->replica_id(field_object(call.self(), STR("AICharacterBase"))) != core::k_no_entity;
+}
+
+// A replica must never pay locally. If it was checked out here, the host settles it instead.
+bool CheckoutClient::on_task_result(HookCall& call)
+{
+    if (!m_running)
+    {
+        return false;
+    }
+    const core::NetId id = m_customers->replica_id(call.self());
+    if (id == core::k_no_entity)
+    {
+        return false;  // the client's own customer
+    }
+    for (const auto& [station, s] : m_staged)
+    {
+        if (s.basket().customer == id && m_reported.insert(id).second)
+        {
+            core::CheckoutResultMsg msg{station, id, call.get<std::uint8_t>("TaskResult").value_or(k_task_ignore),
+                                        call.get<float>("money").value_or(0.f)};
+            if (msg.money < 0.f || msg.money > core::k_max_checkout_money)
+            {
+                msg.money = 0.f;
+            }
+            log_info(k_system, std::format("checked out host customer {}: {}, {:.2f}; the host pays", id,
+                                           result_text(msg.result), msg.money));
+            if (UObject* obj = s.station())
+            {
+                log_info(k_system, "register at the end: " + register_state(obj, call.self()));
+            }
+            m_outgoing.push_back(msg);
+        }
+    }
+    return true;
+}
+
+// What the register thinks of its queue, to see why a checkout does or doesn't start.
+void CheckoutClient::log_register(UObject* station, const char* when)
+{
+    if (!m_running || !station)
+    {
+        return;
+    }
+    UObject* current = current_user(station);
+    FunctionCall people(station, STR("GetNumPeopleInQueue"));
+    const auto count = people.invoke() ? people.get<std::int32_t>("ReturnValue").value_or(-1) : -1;
+    const auto* waiting = station->GetValuePtrByPropertyNameInChain<bool>(STR("bCustomerWaitingToBeServed"));
+    const core::NetId id = m_customers->replica_id(current);
+    log_info(k_system, std::format("register {} {}: current user {} (host customer {}), {} in queue, waiting {}, "
+                                   "{} host customer(s) placed at registers here; {}",
+                                   narrow(station->GetName()), when, current ? narrow(current->GetName()) : "none",
+                                   id, count, waiting && *waiting ? "yes" : "no", m_staged.size(),
+                                   register_state(station, current)));
+}
+
+} // namespace gsscoop::game

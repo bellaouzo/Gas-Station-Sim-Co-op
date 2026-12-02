@@ -1,0 +1,38 @@
+#pragma once
+// Client: the host's customers and their cars, shown in place of this game's own. Game thread only.
+#include "CarReplicas.h"
+#include "WalkerReplicas.h"
+#include "core/protocol/Protocol.h"
+
+namespace RC::Unreal
+{
+class UObject;
+class UWorld;
+} // namespace RC::Unreal
+
+namespace gsscoop::game
+{
+
+class CustomerReplicas
+{
+  public:
+    void add(const core::CustomerSpawnMsg& spawn);
+    void remove(core::NetId id);
+    void clear();
+
+    void push(const core::AiTransformsMsg& msg, double now);
+    void play(const core::CustomerAnimMsg& anim);
+    void play_montage(const core::CustomerMontageMsg& montage);
+    // The first call also removes this game's own customers, which would stand under the replicas.
+    void update(RC::Unreal::UWorld* world, double now);
+
+    RC::Unreal::UObject* actor(core::NetId id) const { return m_walkers.actor(id); }
+    core::NetId id_of(RC::Unreal::UObject* actor) const { return m_walkers.id_of(actor); }
+
+  private:
+    CarReplicas m_cars;
+    WalkerReplicas m_walkers;
+    bool m_cleared{};
+};
+
+} // namespace gsscoop::game

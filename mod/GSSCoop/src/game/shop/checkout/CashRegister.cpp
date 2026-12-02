@@ -1,13 +1,16 @@
 #include "CashRegister.h"
 
+#include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
-#include "WarehouseShare.h"
+#include "game/shop/WarehouseShare.h"
 
 #include <Unreal/CoreUObject/UObject/Class.hpp>
+#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 #include <format>
 
@@ -24,6 +27,30 @@ constexpr const wchar_t* k_basket_counters[] = {STR("CurrentMinigameProducts"), 
                                                 STR("CurrentMinigameFailedProducts")};
 
 } // namespace
+
+const char* result_text(std::uint8_t result)
+{
+    return result == 0 ? "success" : result == 1 ? "failed" : "ignored";
+}
+
+std::vector<std::pair<core::NetId, UObject*>> registers(const EntityRegistry& entities)
+{
+    static UClass* cls = nullptr;  // a native class, so it never unloads
+    if (!cls)
+    {
+        cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.CashShop"));
+    }
+    std::vector<std::pair<core::NetId, UObject*>> out;
+    for (const core::NetId id : entities.ids())
+    {
+        UObject* obj = entities.actor(id);
+        if (obj && cls && obj->IsA(cls))
+        {
+            out.emplace_back(id, obj);
+        }
+    }
+    return out;
+}
 
 void set_object(UObject* obj, const wchar_t* field, UObject* value)
 {

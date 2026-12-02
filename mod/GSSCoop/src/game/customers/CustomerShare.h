@@ -2,8 +2,7 @@
 // Host: announces every customer it spawns and every customer or car that goes away. Client: keeps
 // the host's roster and, while its own spawning is skipped, shows the host's cars (docs/systems/customers.md).
 // Game thread only.
-#include "game/customers/replicas/CarReplicas.h"
-#include "game/customers/replicas/WalkerReplicas.h"
+#include "game/customers/replicas/CustomerReplicas.h"
 #include "core/sync/CustomerRoster.h"
 #include "core/sync/CustomerTasks.h"
 #include "core/session/Session.h"
@@ -53,8 +52,8 @@ class CustomerShare
     RC::Unreal::UObject* host_customer(core::NetId id) const;
     core::NetId customer_id(RC::Unreal::UObject* pawn) const;
     // Client: a host customer's replica and its id.
-    RC::Unreal::UObject* replica(core::NetId id) const { return m_walkers.actor(id); }
-    core::NetId replica_id(RC::Unreal::UObject* actor) const { return m_walkers.id_of(actor); }
+    RC::Unreal::UObject* replica(core::NetId id) const { return m_replicas.actor(id); }
+    core::NetId replica_id(RC::Unreal::UObject* actor) const { return m_replicas.id_of(actor); }
 
   private:
     void track(RC::Unreal::UObject* controller);
@@ -62,7 +61,6 @@ class CustomerShare
     void drop_dead(core::Session& session);
     void send_transforms(core::Session& session, double now);
     void poll_tasks(core::Session& session);
-    void remove_local_customers();
     void on_montage_started(RC::Unreal::UObject* mesh, RC::Unreal::UObject* montage, float rate, float start);
 
     core::CustomerRoster m_roster;
@@ -70,14 +68,12 @@ class CustomerShare
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;  // host only
     std::vector<core::Message> m_outgoing;
     std::set<std::string> m_montages_seen;  // host, for the first-time log line
-    CarReplicas m_cars;        // client only
-    WalkerReplicas m_walkers;  // client only
+    CustomerReplicas m_replicas;  // client only
     EntityRegistry* m_entities{};
     core::Role m_role{core::Role::Host};
     bool m_running{};
     bool m_scanned{};
     bool m_show_cars{};
-    bool m_cleared{};
     double m_next_check{};
     double m_next_send{};
     double m_next_task_poll{};

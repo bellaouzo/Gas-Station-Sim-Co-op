@@ -1,0 +1,69 @@
+#include "CustomerActors.h"
+
+#include "game/engine/ActorRead.h"
+#include "game/engine/FunctionCall.h"
+
+#include <Unreal/AActor.hpp>
+#include <Unreal/FWeakObjectPtr.hpp>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+
+#include <vector>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+// Employees share the customers' Blueprint base and may share their controller.
+bool is_employee(UObject* pawn)
+{
+    for (UClass* cls = pawn->GetClassPrivate(); cls; cls = cls->GetSuperClass())
+    {
+        if (cls->GetName() == STR("Employee_Base_C"))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+UObject* customer_of(UObject* controller)
+{
+    if (!controller || controller->IsUnreachable() || controller->HasAnyFlags(RF_ClassDefaultObject))
+    {
+        return nullptr;
+    }
+    UObject* pawn = actor_field(controller, STR("Pawn"));
+    return pawn && !is_employee(pawn) ? pawn : nullptr;
+}
+
+int remove_local_customers()
+{
+    std::vector<UObject*> controllers;
+    UObjectGlobals::FindAllOf(STR("AI_Human_C"), controllers);
+    int removed = 0;
+    for (UObject* controller : controllers)
+    {
+        UObject* pawn = customer_of(controller);
+        if (!pawn)
+        {
+            continue;
+        }
+        const FWeakObjectPtr car(actor_field(pawn, STR("Vehicle")));
+        FunctionCall(pawn, STR("DestroySelf")).invoke();  // the game's own despawn, which ends its tasks
+        if (auto* left = static_cast<AActor*>(car.Get()))
+        {
+            left->K2_DestroyActor();
+        }
+        ++removed;
+    }
+    return removed;
+}
+
+} // namespace gsscoop::game

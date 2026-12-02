@@ -1,0 +1,28 @@
+#pragma once
+// Small reads on actors that several systems share. Game thread only.
+#include "core/Types.h"
+#include "core/sync/EntityTable.h"
+
+#include <string>
+
+namespace RC::Unreal
+{
+class UObject;
+} // namespace RC::Unreal
+
+namespace gsscoop::game
+{
+
+// the address as an opaque key; 0 for null
+core::EntityHandle handle_of(RC::Unreal::UObject* obj);
+// the full path of the object's class, e.g. "/Game/Blueprints/AI/Humans/AI_Human.AI_Human_C"
+std::string class_path(RC::Unreal::UObject* obj);
+// a placed or spawned actor that is not being destroyed (no class defaults)
+bool live_actor(RC::Unreal::UObject* obj);
+// an actor-valued property, if it holds a live actor
+RC::Unreal::UObject* actor_field(RC::Unreal::UObject* obj, const wchar_t* name);
+bool actor_hidden(RC::Unreal::UObject* actor);
+core::Vec3 actor_location(RC::Unreal::UObject* actor);
+void read_pose(RC::Unreal::UObject* actor, core::Vec3& pos, core::Rot3& rot);
+
+} // namespace gsscoop::game

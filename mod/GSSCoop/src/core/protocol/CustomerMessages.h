@@ -1,5 +1,6 @@
 #pragma once
 // Customer messages (docs/protocol.md, "Customers"); part of the Message variant in Protocol.h.
+#include "MsgType.h"
 #include "core/Types.h"
 
 #include <cstdint>
@@ -26,6 +27,7 @@ struct PaintScalar
 // "/Game/.../Customer_NBM_FE_16.Customer_NBM_FE_16_C".
 struct CustomerSpawnMsg
 {
+    static constexpr MsgType k_type = MsgType::CustomerSpawn;
     NetId id{k_no_entity};
     NetId vehicle{k_no_entity};  // k_no_entity = walked in, or the car is already gone
     std::string character_class;
@@ -41,6 +43,7 @@ struct CustomerSpawnMsg
 // A customer or a customer's car no longer exists on the host.
 struct CustomerGoneMsg
 {
+    static constexpr MsgType k_type = MsgType::CustomerGone;
     NetId id{k_no_entity};
 };
 
@@ -73,6 +76,7 @@ enum class CustomerAnimKind : std::uint8_t
 // A one-off animation the host's customer started; the client plays the same on its replica.
 struct CustomerAnimMsg
 {
+    static constexpr MsgType k_type = MsgType::CustomerAnim;
     NetId id{k_no_entity};
     CustomerAnimKind kind{CustomerAnimKind::Action};
     std::int32_t anim{};
@@ -82,6 +86,7 @@ struct CustomerAnimMsg
 // A montage the host's customer started (getting in or out of a car, paying, ...).
 struct CustomerMontageMsg
 {
+    static constexpr MsgType k_type = MsgType::CustomerMontage;
     NetId id{k_no_entity};
     std::string mesh;     // the skeletal mesh component's object name on the customer
     std::string montage;  // object path of the UAnimMontage
@@ -95,6 +100,7 @@ inline constexpr std::uint8_t k_task_result_max = 2;
 
 struct CustomerTaskMsg
 {
+    static constexpr MsgType k_type = MsgType::CustomerTask;
     NetId id{k_no_entity};
     std::string task;                 // task class name, e.g. "GoToCash_C"
     NetId target{k_no_entity};        // the register, pump or shelf it targets, if that is an entity
@@ -111,6 +117,7 @@ struct BasketItem
 // Host: what a customer put on a register's counter, for a client that may serve it.
 struct CheckoutBasketMsg
 {
+    static constexpr MsgType k_type = MsgType::CheckoutBasket;
     NetId station{k_no_entity};
     NetId customer{k_no_entity};
     std::vector<BasketItem> items;
@@ -121,6 +128,7 @@ inline constexpr float k_max_checkout_money = 100000.f;
 // Client: how its checkout of a host customer ended. The host pays and finishes the customer.
 struct CheckoutResultMsg
 {
+    static constexpr MsgType k_type = MsgType::CheckoutResult;
     NetId station{k_no_entity};
     NetId customer{k_no_entity};
     std::uint8_t result{};  // ETaskResult
@@ -129,6 +137,7 @@ struct CheckoutResultMsg
 
 struct AiTransformsMsg
 {
+    static constexpr MsgType k_type = MsgType::AiTransforms;
     std::uint32_t seq{};
     double time{};  // host clock, seconds
     std::vector<AiPose> poses;

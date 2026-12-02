@@ -1,8 +1,10 @@
 #pragma once
 // Wire messages. Keep in sync with docs/protocol.md and bump k_protocol_version on any change.
 #include "CustomerMessages.h"
-#include "core/Types.h"
+#include "MsgType.h"
+#include "StockMessages.h"
 #include "WorldMessages.h"
+#include "core/Types.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -14,44 +16,6 @@
 
 namespace gsscoop::core
 {
-
-enum class MsgType : std::uint8_t
-{
-    Hello = 1,
-    Welcome = 2,
-    Reject = 3,
-    PlayerJoined = 4,
-    PlayerLeft = 5,
-    PlayerTransform = 10,
-    EntityBind = 20,
-    EntityGone = 21,
-    MoneyState = 30,
-    MoneyDelta = 31,
-    TimeSync = 40,
-    ShelfContents = 50,
-    ShelfStock = 51,
-    ShelfDelta = 52,
-    WarehouseContents = 53,
-    WarehouseStock = 54,
-    WarehouseDelta = 55,
-    LockClaim = 60,
-    LockRelease = 61,
-    LockState = 62,
-    ActionRequest = 70,
-    ActionResult = 71,
-    ActionApplied = 72,
-    CustomerSpawn = 80,
-    CustomerGone = 81,
-    AiTransforms = 82,
-    CustomerAnim = 83,
-    CustomerMontage = 84,
-    CustomerTask = 85,
-    CheckoutBasket = 86,
-    CheckoutResult = 87,
-    WorldBegin = 90,
-    WorldChunk = 91,
-    WorldAck = 92,
-};
 
 enum class EntityKind : std::uint8_t
 {
@@ -111,6 +75,7 @@ enum class HelloPurpose : std::uint8_t
 // A Hello from another protocol version decodes to the version alone, whatever its shape.
 struct HelloMsg
 {
+    static constexpr MsgType k_type = MsgType::Hello;
     std::uint16_t protocol_version{};
     std::string name;
     std::string map;
@@ -120,6 +85,7 @@ struct HelloMsg
 
 struct WelcomeMsg
 {
+    static constexpr MsgType k_type = MsgType::Welcome;
     PlayerId your_id{k_no_player};
     std::vector<PlayerInfo> players;  // everyone already in the session, host included
     GameIdentity host;
@@ -127,27 +93,32 @@ struct WelcomeMsg
 
 struct RejectMsg
 {
+    static constexpr MsgType k_type = MsgType::Reject;
     RejectReason reason{};
     std::string message;
 };
 
 struct PlayerJoinedMsg
 {
+    static constexpr MsgType k_type = MsgType::PlayerJoined;
     PlayerInfo player;
 };
 
 struct PlayerLeftMsg
 {
+    static constexpr MsgType k_type = MsgType::PlayerLeft;
     PlayerId id{k_no_player};
 };
 
 struct TransformMsg
 {
+    static constexpr MsgType k_type = MsgType::PlayerTransform;
     PlayerTransform transform;
 };
 
 struct EntityBindMsg
 {
+    static constexpr MsgType k_type = MsgType::EntityBind;
     NetId id{k_no_entity};
     EntityKind kind{EntityKind::Path};
     std::string key;
@@ -156,91 +127,32 @@ struct EntityBindMsg
 
 struct EntityGoneMsg
 {
+    static constexpr MsgType k_type = MsgType::EntityGone;
     NetId id{k_no_entity};
 };
 
 struct MoneyStateMsg
 {
+    static constexpr MsgType k_type = MsgType::MoneyState;
     float balance{};
 };
 
 struct MoneyDeltaMsg
 {
+    static constexpr MsgType k_type = MsgType::MoneyDelta;
     float delta{};
 };
 
 // The game clock as AGSSGameState.TimeStruct holds it, plus the sky's own clock, copied as-is.
 struct TimeSyncMsg
 {
+    static constexpr MsgType k_type = MsgType::TimeSync;
     std::uint32_t days{};
     std::uint8_t hours{};
     std::uint8_t minutes{};
     float time_of_day{};
     float sky_time{};
     float sky_internal_time{};
-};
-
-// Products are named by their class path, e.g. "/Game/Blueprints/Items/Food/Food_1.Food_1_C".
-struct ShelfItem
-{
-    std::string item;
-    std::int32_t amount{};
-};
-
-// Everything on one shelf; the receiver removes whatever isn't listed.
-struct ShelfContentsMsg
-{
-    NetId shelf{k_no_entity};
-    std::vector<ShelfItem> items;
-};
-
-struct ShelfStockMsg
-{
-    NetId shelf{k_no_entity};
-    std::string item;
-    std::int32_t amount{};
-};
-
-struct ShelfDeltaMsg
-{
-    NetId shelf{k_no_entity};
-    std::string item;
-    std::int32_t delta{};
-};
-
-// The warehouse stock (the store every restock and delivery goes through); same shapes as the shelf messages.
-struct WarehouseContentsMsg
-{
-    std::vector<ShelfItem> items;
-};
-
-struct WarehouseStockMsg
-{
-    std::string item;
-    std::int32_t amount{};
-};
-
-struct WarehouseDeltaMsg
-{
-    std::string item;
-    std::int32_t delta{};
-};
-
-// A station (register, pump) one player uses at a time.
-struct LockClaimMsg
-{
-    NetId station{k_no_entity};
-};
-
-struct LockReleaseMsg
-{
-    NetId station{k_no_entity};
-};
-
-struct LockStateMsg
-{
-    NetId station{k_no_entity};
-    PlayerId holder{k_no_player};  // k_no_player = free
 };
 
 // A player action the host decides (docs/protocol.md, "Actions"). Each action encodes its own args
@@ -259,6 +171,7 @@ enum class ActionStatus : std::uint8_t
 
 struct ActionRequestMsg
 {
+    static constexpr MsgType k_type = MsgType::ActionRequest;
     RequestId request{};  // never 0, chosen by the client
     ActionId action{};    // never 0
     NetId entity{k_no_entity};
@@ -268,6 +181,7 @@ struct ActionRequestMsg
 // Sent back to the requester only.
 struct ActionResultMsg
 {
+    static constexpr MsgType k_type = MsgType::ActionResult;
     RequestId request{};
     ActionStatus status{ActionStatus::Accepted};
     Bytes data;
@@ -276,6 +190,7 @@ struct ActionResultMsg
 // Sent to every client after an accepted action that changed shared state.
 struct ActionAppliedMsg
 {
+    static constexpr MsgType k_type = MsgType::ActionApplied;
     ActionId action{};
     NetId entity{k_no_entity};
     PlayerId by{k_no_player};

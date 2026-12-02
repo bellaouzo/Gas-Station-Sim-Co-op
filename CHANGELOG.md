@@ -84,6 +84,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 - The GSSCoop source is grouped into subfolders by system (`game/customers/replicas/`, `core/sync/`, `platform/steam/` and so on), and the synced systems moved out of `CoopController` into `SyncSystems`. No behaviour change. `docs/CONVENTIONS.md` says when to add a subfolder.
+- Files over the size warning were split, with no behaviour or wire change: the protocol codec (per-message `write`/`read`), `Session` (handshake, state events), the ENet thread, the customer replicas and actor helpers, the remote checkout (`game/shop/checkout/`: host, client, one staged customer) and the CoopProbe listen-server spike (`listen.lua`).
 - `scripts/launch-two.ps1` lays the instances out in columns on the primary screen, each game with its UE4SS Debugging Tools window below it (always on top). The UE4SS text consoles are minimized and other screens are left alone. A hidden watcher (`-Watch`) puts the windows back when loading a save applies the game's own resolution setting, and exits when the games close. `-LayoutOnly` re-applies the layout once. Window helpers are in `scripts/lib/WindowLayout.ps1`.
 - `scripts/build.ps1` only runs the CMake configure step for a new build dir or with `-Reconfigure`. A no-change build dropped from ~45 s to ~3 s.
 - Shared code moved to `mod/common` (the GSSCommon static lib: clock, focus, INI helpers).

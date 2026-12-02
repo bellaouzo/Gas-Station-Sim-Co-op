@@ -165,7 +165,7 @@ Not covered yet:
 - **The warehouse** is shared separately, by `game/shop/WarehouseShare` (protocol 7, see `orders.md`). Restocking from the toolbar changes both the shelf and the warehouse, and each syncs on its own.
 - Shelves built during a session aren't registered as entities yet.
 
-### Implemented: remote checkout (protocol 18, `game/shop/RemoteCheckout`)
+### Implemented: remote checkout (protocol 18, `game/shop/checkout/`)
 
 - **Host:** polls each register's `GetCurrentUser` twice a second. When the customer it serves next changes, it sends `CheckoutBasket {register, customer, items}`, plus one per register to joining players. The products come from the customer's `ItemInventory` (filled while shopping); if that is empty, from the register's `CashBasket` inventory or `ProductsToScan`. A first test read `ProductsToScan` right after `PutProductByCustomer` and found it empty, and hooking that call missed customers already at the counter when the session started.
 - **Client registers after joining:** the client's own customers are removed when it joins, but a register whose customer was removed kept `bCustomerWaitingToBeServed` with an empty queue. The client calls `ResetQueue` and clears the flag on its registers once they are matched to the host's.

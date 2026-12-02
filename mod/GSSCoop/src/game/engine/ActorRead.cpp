@@ -1,0 +1,62 @@
+#include "ActorRead.h"
+
+#include "Log.h"
+
+#include <Unreal/AActor.hpp>
+#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+
+#include <cstdint>
+
+namespace gsscoop::game
+{
+
+using namespace RC::Unreal;
+
+core::EntityHandle handle_of(UObject* obj)
+{
+    return obj ? reinterpret_cast<std::uintptr_t>(obj) : 0;
+}
+
+std::string class_path(UObject* obj)
+{
+    auto* cls = obj->GetClassPrivate();
+    return cls ? narrow(cls->GetPathName()) : std::string{};
+}
+
+bool live_actor(UObject* obj)
+{
+    return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) && obj->IsA<AActor>();
+}
+
+UObject* actor_field(UObject* obj, const wchar_t* name)
+{
+    auto** p = obj->GetValuePtrByPropertyNameInChain<UObject*>(name);
+    return p && live_actor(*p) ? *p : nullptr;
+}
+
+bool actor_hidden(UObject* actor)
+{
+    static FBoolProperty* hidden = nullptr;
+    if (!hidden)
+    {
+        hidden = static_cast<FBoolProperty*>(actor->GetPropertyByNameInChain(STR("bHidden")));
+    }
+    return hidden && hidden->GetPropertyValueInContainer(actor);
+}
+
+core::Vec3 actor_location(UObject* actor)
+{
+    const auto l = static_cast<AActor*>(actor)->K2_GetActorLocation();
+    return {static_cast<float>(l.X()), static_cast<float>(l.Y()), static_cast<float>(l.Z())};
+}
+
+void read_pose(UObject* actor, core::Vec3& pos, core::Rot3& rot)
+{
+    const auto r = static_cast<AActor*>(actor)->K2_GetActorRotation();
+    pos = actor_location(actor);
+    rot = {static_cast<float>(r.GetPitch()), static_cast<float>(r.GetYaw()), static_cast<float>(r.GetRoll())};
+}
+
+} // namespace gsscoop::game

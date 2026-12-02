@@ -1,5 +1,6 @@
 #pragma once
 // The host's save sent to a client before it loads (docs/protocol.md, "World"); part of the Message variant.
+#include "MsgType.h"
 #include "core/Types.h"
 
 #include <cstddef>
@@ -14,6 +15,7 @@ inline constexpr std::size_t k_world_chunk_size = 60000;  // fits a blob
 
 struct WorldBeginMsg
 {
+    static constexpr MsgType k_type = MsgType::WorldBegin;
     std::uint32_t size{};  // 1 to k_max_world_size
     std::uint32_t crc{};   // CRC-32 of the whole file
     std::string file;      // the host's file name, for logs
@@ -23,6 +25,7 @@ struct WorldBeginMsg
 // In order, on the reliable channel; offset is where data goes in the file.
 struct WorldChunkMsg
 {
+    static constexpr MsgType k_type = MsgType::WorldChunk;
     std::uint32_t offset{};
     Bytes data;
 };
@@ -30,6 +33,7 @@ struct WorldChunkMsg
 // Bytes the client has so far; the host keeps a bounded amount unacknowledged.
 struct WorldAckMsg
 {
+    static constexpr MsgType k_type = MsgType::WorldAck;
     std::uint32_t received{};
 };
 

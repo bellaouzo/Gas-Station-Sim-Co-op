@@ -10,7 +10,7 @@
 #include "game/economy/MoneyShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/players/PuppetManager.h"
-#include "game/shop/RemoteCheckout.h"
+#include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/ShelfShare.h"
 #include "game/shop/StationLocks.h"
 #include "game/shop/WarehouseShare.h"
