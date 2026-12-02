@@ -41,7 +41,7 @@ Keep=TrySpawnVehicle;SpawnAICharacter;:StartAI;:InitializeTask;:StartTask;OnTime
 
 [Params]
 ; Log argument values for functions whose path contains one of these. F3 never mutes them either.
-Functions=Task Result;:AddMoney;:AddCashMoney;:AddFuelMoney;:FinishFuelMiniGame;:SetFuelSellPrice;:OpenCloseAllFuelStations;:UpdateHappyAngry;:UseItem;:OnHandleActorUpdated;:SetHandleActor;:RandomEmployees;:OnTimeUpdated_Hours;:UpdateTrashBinCapacity
+Functions=Task Result;:AddMoney;:AddCashMoney;:AddFuelMoney;:FinishFuelMiniGame;:SetFuelSellPrice;:OpenCloseAllFuelStations;:UpdateHappyAngry;:UseItem;:OnHandleActorUpdated;:SetHandleActor;:RandomEmployees;:OnTimeUpdated_Hours;:UpdateTrashBinCapacity;:FinishBeginTask;:AutoFinishTask;:LeaveQueue;:LeaveFuelStation;:StartWaitingInLine;:AddReasonToStopTask
 ; Longest text logged for one argument. 0 = no limit.
 MaxValueLength=120
 )";
@@ -52,7 +52,9 @@ constexpr const char* k_default_keep = "TrySpawnVehicle;SpawnAICharacter;:StartA
 constexpr const char* k_default_params = "Task Result;:AddMoney;:AddCashMoney;:AddFuelMoney;:FinishFuelMiniGame;"
                                          ":SetFuelSellPrice;:OpenCloseAllFuelStations;:UpdateHappyAngry;:UseItem;"
                                          ":OnHandleActorUpdated;:SetHandleActor;:RandomEmployees;"
-                                         ":OnTimeUpdated_Hours;:UpdateTrashBinCapacity";
+                                         ":OnTimeUpdated_Hours;:UpdateTrashBinCapacity;:FinishBeginTask;"
+                                         ":AutoFinishTask;:LeaveQueue;:LeaveFuelStation;:StartWaitingInLine;"
+                                         ":AddReasonToStopTask";
 
 } // namespace
 

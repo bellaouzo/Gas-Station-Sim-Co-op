@@ -105,6 +105,7 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
   - Ctrl+F2: log the pawn and net state.
   - Ctrl+F3: spawn a test cube.
   - Ctrl+F4 / Ctrl+F6 / Ctrl+F8: live reads (snapshot, watch changes, time test).
+  - Shift+F2: log every customer's active task and its patience timers every 2 s.
   - Ctrl+F11: arm listen-hosting on the next save load.
   - Shift+F11: join.
   - F11: run every UE4SS dumper.

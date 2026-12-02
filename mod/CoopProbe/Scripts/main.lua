@@ -31,6 +31,8 @@ end
 local dumps_ok, dumps = pcall(require, "dumps")
 if not dumps_ok then log("dumps.lua not loaded: %s", tostring(dumps)); dumps = nil end
 local reads_ok, reads = pcall(require, "reads")
+local patience_ok, patience = pcall(require, "patience")
+if not patience_ok then log("patience.lua not loaded: %s", tostring(patience)); patience = nil end
 if not reads_ok then log("reads.lua not loaded: %s", tostring(reads)); reads = nil end
 
 local function valid(obj)
@@ -350,10 +352,13 @@ if reads then
     RegisterKeyBind(Key.F6, { ModifierKey.CONTROL }, safe("Ctrl+F6", function() reads.toggle_watch(log) end))
     RegisterKeyBind(Key.F8, { ModifierKey.CONTROL }, safe("Ctrl+F8", function() reads.time_test(log) end))
 end
+if patience then
+    RegisterKeyBind(Key.F2, { ModifierKey.SHIFT }, safe("Shift+F2", function() patience.toggle(log) end))
+end
 -- Dumpers run off the game thread (like UE4SS's own Keybinds mod), so no ExecuteInGameThread here.
 RegisterKeyBind(Key.F11, function()
     if dumps and ROLE ~= "client" then dumps.dump_all(log) end
 end)
 
 log("loaded as role '%s' (log file: %s). Ctrl+F2=log Ctrl+F3=marker Ctrl+F11=arm host Shift+F11=join %s F11=dump all, "
-    .. "Ctrl+F4=snapshot Ctrl+F6=watch Ctrl+F8=time test", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)
+    .. "Ctrl+F4=snapshot Ctrl+F6=watch Ctrl+F8=time test Shift+F2=patience", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)
