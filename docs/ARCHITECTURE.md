@@ -86,7 +86,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
   - **N:** every native UFunction under `/Script/GSS2.`, via per-function hooks installed on first use.
   - **E:** other native functions called through ProcessEvent.
 - **Filtering:** `TraceFilter` (pure, unit-tested) applies the include/exclude path filters, mutes functions above a calls-per-second limit, and mutes everything that fires during a baseline window except the `[Baseline] Keep` list.
-- **Arguments:** for functions in `[Params] Functions`, `ParamText` prints each input parameter with `FProperty::ExportTextItem`. It reads the function's own frame: `Locals` for Blueprint bodies (by-ref values come from `OutParms`), the ProcessEvent parms for natives. A native called straight from Blueprint still has its arguments as unread bytecode on the caller's frame, so it logs `(?)`.
+- **Arguments:** for functions in `[Params] Functions`, `ParamText` prints each input parameter with `FProperty::ExportTextItem`. It reads the function's own frame: `Locals` for Blueprint bodies (by-ref values come from `OutParms`), the ProcessEvent parms for natives. If a native hook sees the caller's frame instead (`Node()` is not the function), it logs `(?)` rather than guess. Natives called from Blueprint scripts have been readable in practice.
 - **Output:** an indented call tree plus a summary, written to `Mods/GSSTracer/traces/trace-<time>.log`.
 
 ### `mod/CoopProbe` (Lua)

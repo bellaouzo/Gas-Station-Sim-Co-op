@@ -178,7 +178,7 @@ void Tracer::start_recording(double now)
     }
     m_buffer += std::format("# GSSTracer  sources: S=Blueprint  N=native {}  E=ProcessEvent\n", m_config.native_prefix);
     m_buffer += std::format("# {} functions muted by baseline/hot filter at start\n", m_filter.muted_count());
-    m_buffer += "# (?) after a path: arguments not readable (a native called straight from Blueprint)\n";
+    m_buffer += "# (?) after a path: arguments not readable (the hook saw a frame that is not the function's own)\n";
     m_recording = true;
     log_info("recording... press F2 again to stop -> " + m_out_path.string());
 }
@@ -299,7 +299,7 @@ void Tracer::install_native_hooks()
             fn,
             [](UnrealScriptFunctionCallableContext& ctx, void* data) {
                 auto* fn = static_cast<UFunction*>(data);
-                // Called from Blueprint, the stack is the caller's and the arguments are still unread bytecode.
+                // If the stack is the caller's, the arguments may still be unread bytecode.
                 std::uint8_t* parms = ctx.TheStack.Node() == fn ? ctx.TheStack.Locals() : nullptr;
                 g_tracer->enter(Source::Native, ctx.Context, fn, parms);
             },

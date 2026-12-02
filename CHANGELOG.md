@@ -34,7 +34,7 @@ All notable changes to this project are documented here. The format follows [Kee
     - Include/exclude filters are set in `GSSTracer.ini`.
     - `[Baseline] Keep` lists functions F3 never mutes (customer spawn and task start, hour-tick handlers by default).
   - **Output:** an indented trace with a summary.
-  - **Arguments:** functions listed in `[Params] Functions` are logged with their input values, for example `UpdateHappyAngry(Count=-1, ...)`. Natives called straight from Blueprint show `(?)`.
+  - **Arguments:** functions listed in `[Params] Functions` are logged with their input values, for example `UpdateHappyAngry(Count=-1, ...)`. Calls whose frame can't be read show `(?)`.
 - GSSCoop hook layer (`HookRegistry`): pre/post hooks on native and Blueprint UFunctions declared in one line by path, with parameters read by name and size-checked. Missing functions are retried and logged once. `[Features] HookProbe=1` logs wallet changes and customer payouts through it.
 - Shared warehouse, protocol 7: deliveries unloaded on any machine and restocking from the warehouse change everyone's warehouse stock (`WarehouseDelta` to the host, `WarehouseStock` back, `WarehouseContents` on join). Orders themselves stay local (the host's game can't place one without its PC screen). `[Features] ShareWarehouse` (default on).
 - Station locks, protocol 6: one player at a time per register and per fuel pump. Using one claims it on the host (`LockClaim` / `LockRelease` / `LockState`), and other players can't start it until it is free. `[Features] LockStations` (default on).
