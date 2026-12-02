@@ -1,5 +1,6 @@
 #pragma once
 // Wire messages. Keep in sync with docs/protocol.md and bump k_protocol_version on any change.
+#include "CustomerMessages.h"
 #include "Types.h"
 
 #include <cstdint>
@@ -230,73 +231,6 @@ struct ActionAppliedMsg
     NetId entity{k_no_entity};
     PlayerId by{k_no_player};
     Bytes data;
-};
-
-// One overridden parameter of the car's paint material (the game picks a random colour per car).
-struct PaintColor
-{
-    std::string name;
-    float r{}, g{}, b{}, a{};
-};
-
-struct PaintScalar
-{
-    std::string name;
-    float value{};
-};
-
-// A customer the host spawned, with its car if it came in one. Classes are class paths, e.g.
-// "/Game/.../Customer_NBM_FE_16.Customer_NBM_FE_16_C".
-struct CustomerSpawnMsg
-{
-    NetId id{k_no_entity};
-    NetId vehicle{k_no_entity};  // k_no_entity = walked in, or the car is already gone
-    std::string character_class;
-    std::string vehicle_class;
-    Vec3 pos;
-    Rot3 rot;
-    Vec3 vehicle_pos;
-    Rot3 vehicle_rot;
-    std::vector<PaintColor> paint_colors;  // empty when there is no car
-    std::vector<PaintScalar> paint_scalars;
-};
-
-// A customer or a customer's car no longer exists on the host.
-struct CustomerGoneMsg
-{
-    NetId id{k_no_entity};
-};
-
-inline constexpr std::uint8_t k_pose_hidden = 1;  // the host hides the actor (a customer inside a car)
-
-struct AiPose
-{
-    NetId id{k_no_entity};
-    Vec3 pos;
-    Rot3 rot;
-    std::uint8_t flags{};
-};
-
-enum class CustomerAnimKind : std::uint8_t
-{
-    Action = 1,  // OnStartActionAnim: paying, thanking, angry, ...
-    Dialog = 2,  // OnStartDialogAnim: talking head
-};
-
-// A one-off animation the host's customer started; the client plays the same on its replica.
-struct CustomerAnimMsg
-{
-    NetId id{k_no_entity};
-    CustomerAnimKind kind{CustomerAnimKind::Action};
-    std::int32_t anim{};
-};
-
-// Where the host's customers and their cars are, sent with the player transforms.
-struct AiTransformsMsg
-{
-    std::uint32_t seq{};
-    double time{};  // host clock, seconds
-    std::vector<AiPose> poses;
 };
 
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
