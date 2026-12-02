@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace gsscoop::game
@@ -241,7 +242,10 @@ bool MainMenuButtons::continue_latest_save()
     FunctionCall run(overview, k_continue_handler);
     if (!run.valid())
     {
-        log_warn("menu", "the menu's Continue handler was not found; load your save by hand");
+        if (!std::exchange(m_continue_missing_logged, true))
+        {
+            log_warn("menu", "the menu's Continue handler was not found; load your save by hand");
+        }
         return false;
     }
     return run.invoke();

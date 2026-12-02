@@ -109,6 +109,7 @@ class CoopController
     bool m_pending_host{};       // Host co-op pressed in the menu; hosts once the save is loaded
     bool m_pending_join{};       // Join co-op pressed in the menu without an invite (ENet)
     bool m_invite_when_hosting{};
+    bool m_loading_for_invite{};  // ran Continue for a pending invite; cleared when the join starts
     double m_next_send{};
     double m_join_deadline{};  // client only, until the host welcomes us
     bool m_quitting{};

@@ -606,6 +606,7 @@ void CoopController::handle_lobby(double now)
 {
     if (const auto lobby = m_net.take_launch_lobby())
     {
+        log_info("steam", std::format("started from an invite to lobby {}", *lobby));
         m_pending_lobby = lobby;
     }
     for (const auto& event : m_net.take_lobby_events())
@@ -628,11 +629,13 @@ void CoopController::handle_lobby(double now)
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::InviteAccepted>)
                 {
+                    log_info("steam", std::format("invite to lobby {} accepted", e.lobby_id));
                     if (m_session)
                     {
                         stop("joining a friend's game");
                     }
                     m_pending_lobby = e.lobby_id;
+                    m_ui.toast("Joining your friend's game...", now);
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::JoinReady>)
                 {
@@ -650,7 +653,7 @@ void CoopController::handle_lobby(double now)
     if (m_pending_lobby && !m_session && in_game_world(now))
     {
         log_info("steam", std::format("joining lobby {}", *m_pending_lobby));
-        m_ui.toast("Joining your friend's game...", now);
+        m_loading_for_invite = false;
         m_net.join_lobby(*std::exchange(m_pending_lobby, std::nullopt));
     }
 }
@@ -685,6 +688,13 @@ void CoopController::handle_menu(double now)
         return;
     }
     const auto click = m_menu.tick(now);
+    // An invite accepted here joins straight away: load the latest save, then handle_lobby joins.
+    if (m_pending_lobby && !m_loading_for_invite && m_menu.continue_latest_save())
+    {
+        log_info("steam", "loading your latest save to join the invite");
+        m_loading_for_invite = true;
+        return;
+    }
     if (click == MainMenuButtons::Click::Host)
     {
         m_pending_host = m_menu.continue_latest_save();
