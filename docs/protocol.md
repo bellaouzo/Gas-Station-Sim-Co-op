@@ -32,13 +32,14 @@
 | 72 | ActionApplied | H→C | reliable | `u16 action` (≠ 0), `u32 entityNetId`, `u8 byPlayer`, `blob data` |
 | 80 | CustomerSpawn | H→C | reliable | `u32 netId` (≠ 0), `u32 vehicleNetId` (0 = no car), `str characterClass`, `str vehicleClass` (empty exactly when there is no car), `f32×3 pos`, `f32×3 rot`, `f32×3 vehiclePos`, `f32×3 vehicleRot`, `u8 nColors`, `nColors × {str name, f32×4 rgba}`, `u8 nScalars`, `nScalars × {str name, f32 value}` (the car's paint) |
 | 81 | CustomerGone | H→C | reliable | `u32 netId` (a customer or a customer's car) |
-| 82 | AiTransforms | H→C | unreliable | `u32 seq`, `f64 time`, `u8 count`, then `count × {u32 netId (≠ 0), f32×3 pos, f32×3 rot}` |
+| 82 | AiTransforms | H→C | unreliable | `u32 seq`, `f64 time`, `u8 count`, then `count × {u32 netId (≠ 0), f32×3 pos, f32×3 rot, u8 flags}` (flags bit 0: hidden) |
+| 83 | CustomerAnim | H→C | reliable | `u32 netId` (≠ 0), `u8 kind` (1 = action, 2 = dialog), `i32 anim` (the game's action or dialog id) |
 
 - **Strings:** `u8 length` followed by UTF-8 bytes (max 255).
 - **Blobs:** `u16 length` followed by raw bytes (max 65535).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.
-- **Protocol version:** 11. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`; version 8 added `ActionRequest`, `ActionResult` and `ActionApplied`; version 9 added `CustomerSpawn` and `CustomerGone`; version 10 added `AiTransforms`; version 11 added the car paint to `CustomerSpawn`.
+- **Protocol version:** 12. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`; version 8 added `ActionRequest`, `ActionResult` and `ActionApplied`; version 9 added `CustomerSpawn` and `CustomerGone`; version 10 added `AiTransforms`; version 11 added the car paint to `CustomerSpawn`; version 12 added pose flags to `AiTransforms` and `CustomerAnim`.
 - **Station locks:** the first claim wins. A losing claim gets a `LockState` naming the holder, joining players get every held lock, and a leaving player's locks are freed.
 - **Shelves:** products are named by class path (for example `/Game/Blueprints/Items/Food/Food_1.Food_1_C`). See `docs/systems/shop.md`, "Implemented: shared shelf contents".
 - **Time:** the host sends `TimeSync` once per game minute (1 real second) and to each joining player. The fields are copied raw from `AGSSGameState.TimeStruct` and the sky's `Time of Day` / `Internal Time of Day`. Clients only apply it when their clock is 2 or more game minutes off. See `docs/systems/time.md`.
@@ -61,7 +62,8 @@ The host announces its customers so clients can show the same ones (`docs/system
 - **Join:** a joining player gets one `CustomerSpawn` per live customer. Positions are the ones at spawn time.
 - **Paint:** the game gives each car a random colour at BeginPlay. `CustomerSpawn` carries every colour and scalar override of the car's paint material (`DynamicMaterial`), and the client sets them on its replica.
 - **Movement:** the host sends `AiTransforms` for every tracked customer and car at the player rate (20 Hz). Clients interpolate them 100 ms behind, like player transforms.
-- **Replicas:** a client shows the host's cars only while its own customer spawning is skipped (`SuppressClientLogic=1`), so it never shows two sets. Customers on foot are not shown yet.
+- **Replicas:** a client shows the host's customers and cars only while its own customer spawning is skipped (`SuppressClientLogic=1`), so it never shows two sets. A customer the host hides (inside a car) has the hidden flag set and is hidden on the client too.
+- **Animations:** walking and idling follow from the replica's speed. One-off animations (paying, thanking, angry, talking) are sent as `CustomerAnim` when the host's customer animation Blueprints receive `OnStartActionAnim` / `OnStartDialogAnim`, and the client calls the same handler on its replica.
 
 ## Entities
 

@@ -1,0 +1,177 @@
+#include "WalkerReplicas.h"
+
+#include "FunctionCall.h"
+#include "Log.h"
+
+#include <Unreal/AActor.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/World.hpp>
+
+#include <format>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "customers";
+constexpr double k_spawn_retry = 2.0;
+
+// Meshes whose animation Blueprints handle the customer's one-off animations: the body
+// (NPC_NBM_*_AnimBp, action) and the head (NBM_Head_ABP, dialog).
+constexpr const wchar_t* k_anim_meshes[] = {STR("Mesh"), STR("Head_SMC")};
+
+void set_hidden(UObject* actor, bool hidden)
+{
+    FunctionCall call(actor, STR("SetActorHiddenInGame"));
+    if (call.set<bool>("bNewHidden", hidden))
+    {
+        call.invoke();
+    }
+    static_cast<AActor*>(actor)->SetActorEnableCollision(!hidden);
+}
+
+} // namespace
+
+void WalkerReplicas::add(const core::CustomerSpawnMsg& spawn)
+{
+    if (spawn.id == core::k_no_entity || m_walkers.contains(spawn.id))
+    {
+        return;
+    }
+    Walker& w = m_walkers[spawn.id];
+    w.character_class = spawn.character_class;
+    w.start.pos = spawn.pos;
+    w.start.rot = spawn.rot;
+}
+
+void WalkerReplicas::remove(core::NetId id)
+{
+    const auto it = m_walkers.find(id);
+    if (it != m_walkers.end())
+    {
+        destroy_actor(it->second.actor);
+        m_walkers.erase(it);
+    }
+}
+
+void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
+{
+    for (const auto& p : msg.poses)
+    {
+        const auto it = m_walkers.find(p.id);
+        if (it == m_walkers.end())
+        {
+            continue;
+        }
+        core::PlayerTransform t;
+        t.seq = msg.seq;
+        t.time = msg.time;
+        t.pose.pos = p.pos;
+        t.pose.rot = p.rot;
+        it->second.interp.push(t, now);
+        it->second.hidden = (p.flags & core::k_pose_hidden) != 0;
+    }
+}
+
+void WalkerReplicas::update(UWorld* world, double now)
+{
+    if (!world)
+    {
+        return;
+    }
+    for (auto& [id, w] : m_walkers)
+    {
+        const core::Pose pose = w.interp.sample(now).value_or(w.start);
+        UObject* actor = w.actor.Get();
+        if (!actor)
+        {
+            if (now < w.next_spawn)
+            {
+                continue;
+            }
+            w.next_spawn = now + k_spawn_retry;
+            actor = spawn(world, id, w, pose);
+            if (!actor)
+            {
+                continue;
+            }
+        }
+        move(actor, w, pose, now);
+    }
+}
+
+void WalkerReplicas::play(const core::CustomerAnimMsg& anim)
+{
+    const auto it = m_walkers.find(anim.id);
+    UObject* actor = it != m_walkers.end() ? it->second.actor.Get() : nullptr;
+    if (!actor)
+    {
+        return;
+    }
+    const bool action = anim.kind == core::CustomerAnimKind::Action;
+    const wchar_t* handler = action ? STR("OnStartActionAnim_Event_0") : STR("OnStartDialogAnim_Event_0");
+    for (const wchar_t* mesh_name : k_anim_meshes)
+    {
+        FunctionCall get(field_object(actor, mesh_name), STR("GetAnimInstance"));
+        UObject* instance = get.invoke() ? get.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+        FunctionCall call(instance, handler);
+        if (call.valid() && call.set<std::int32_t>(action ? "ActionID" : "DialogID", anim.anim) &&
+            call.set<UObject*>("AICharacterBase", actor))
+        {
+            call.invoke();
+        }
+    }
+}
+
+void WalkerReplicas::clear()
+{
+    for (auto& [id, w] : m_walkers)
+    {
+        destroy_actor(w.actor);
+    }
+    m_walkers.clear();
+}
+
+UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const core::Pose& pose)
+{
+    UObject* actor = m_spawner.spawn(world, w.character_class, pose);
+    if (!actor)
+    {
+        return nullptr;
+    }
+    // Without a controller the movement component would zero the velocity the animation reads.
+    if (UObject* movement = field_object(actor, STR("CharacterMovement")))
+    {
+        set_component_tick(movement, false);
+    }
+    w.actor = FWeakObjectPtr(actor);
+    w.hidden_shown = false;
+    w.last_time = -1.0;
+    log_verbose(k_system, std::format("customer {} ({}) shown", id, short_class_name(w.character_class)));
+    return actor;
+}
+
+void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, double now)
+{
+    place_actor(actor, pose);
+    if (w.hidden != w.hidden_shown)
+    {
+        w.hidden_shown = w.hidden;
+        set_hidden(actor, w.hidden);
+    }
+    UObject* movement = field_object(actor, STR("CharacterMovement"));
+    auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
+    if (velocity && w.last_time >= 0.0 && now > w.last_time)
+    {
+        const auto inv = static_cast<float>(1.0 / (now - w.last_time));
+        *velocity = {(pose.pos.x - w.last_pos.x) * inv, (pose.pos.y - w.last_pos.y) * inv,
+                     (pose.pos.z - w.last_pos.z) * inv};
+    }
+    w.last_pos = pose.pos;
+    w.last_time = now;
+}
+
+} // namespace gsscoop::game

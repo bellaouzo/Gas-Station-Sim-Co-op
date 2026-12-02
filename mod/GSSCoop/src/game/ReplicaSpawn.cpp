@@ -1,0 +1,153 @@
+#include "ReplicaSpawn.h"
+
+#include "FunctionCall.h"
+#include "Log.h"
+#include "RawTypes.h"
+
+#include <Unreal/AActor.hpp>
+#include <Unreal/FHitResult.hpp>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+#include <Unreal/World.hpp>
+
+#include <cstdint>
+#include <format>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "customers";
+constexpr std::uint8_t k_always_spawn = 1;  // ESpawnActorCollisionHandlingMethod::AlwaysSpawn
+constexpr std::uint8_t k_no_auto_ai = 0;    // EAutoPossessAI::Disabled
+
+// FTransform in UE 4.27: FQuat, then FVector translation and scale, each padded to 16 bytes.
+struct alignas(16) RawTransform
+{
+    float rotation[4]{0.f, 0.f, 0.f, 1.f};
+    float translation[3]{};
+    float pad0{};
+    float scale[3]{1.f, 1.f, 1.f};
+    float pad1{};
+};
+static_assert(sizeof(RawTransform) == 48);
+
+UObject* gameplay_statics()
+{
+    return UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
+}
+
+} // namespace
+
+UObject* field_object(UObject* obj, const wchar_t* name)
+{
+    auto** p = obj ? obj->GetValuePtrByPropertyNameInChain<UObject*>(name) : nullptr;
+    return p && *p && !(*p)->IsUnreachable() ? *p : nullptr;
+}
+
+void set_component_tick(UObject* component, bool enabled)
+{
+    FunctionCall tick(component, STR("SetComponentTickEnabled"));
+    if (tick.set<bool>("bEnabled", enabled))
+    {
+        tick.invoke();
+    }
+}
+
+void place_actor(UObject* actor, const core::Pose& pose)
+{
+    FHitResult hit{};
+    static_cast<AActor*>(actor)->K2_SetActorLocationAndRotation(
+        FVector(pose.pos.x, pose.pos.y, pose.pos.z), FRotator(pose.rot.pitch, pose.rot.yaw, pose.rot.roll), false,
+        hit, true);
+}
+
+void destroy_actor(FWeakObjectPtr& actor)
+{
+    if (auto* a = static_cast<AActor*>(actor.Get()))
+    {
+        a->K2_DestroyActor();
+    }
+    actor = FWeakObjectPtr();
+}
+
+std::string short_class_name(const std::string& path)
+{
+    const auto dot = path.rfind('.');
+    return dot == std::string::npos ? path : path.substr(dot + 1);
+}
+
+UClass* ReplicaSpawner::load_class(const std::string& path)
+{
+    if (auto it = m_classes.find(path); it != m_classes.end())
+    {
+        if (UObject* cls = it->second.Get())
+        {
+            return static_cast<UClass*>(cls);
+        }
+    }
+    const std::wstring wide = widen(path);
+    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, wide.c_str());
+    if (!cls)
+    {
+        // Not loaded on this machine yet (the host's AI loaded it asynchronously).
+        UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(
+            nullptr, nullptr, STR("/Script/Engine.Default__KismetSystemLibrary"));
+        FunctionCall load(kismet, STR("LoadClassAsset_Blocking"));
+        if (load.set<RawSoftPtr>("AssetClass", soft_ptr(wide)) && load.invoke())
+        {
+            cls = static_cast<UClass*>(load.get<UObject*>("ReturnValue").value_or(nullptr));
+        }
+    }
+    if (cls)
+    {
+        m_classes[path] = FWeakObjectPtr(cls);
+    }
+    return cls;
+}
+
+UObject* ReplicaSpawner::spawn(UWorld* world, const std::string& class_path, const core::Pose& pose)
+{
+    UClass* cls = load_class(class_path);
+    if (!cls)
+    {
+        if (m_failed.insert(class_path).second)
+        {
+            log_error(k_system, std::format("can't load {}; its replicas stay missing", class_path));
+        }
+        return nullptr;
+    }
+    RawTransform xf;
+    xf.translation[0] = pose.pos.x;
+    xf.translation[1] = pose.pos.y;
+    xf.translation[2] = pose.pos.z;
+
+    UObject* statics = gameplay_statics();
+    FunctionCall begin(statics, STR("BeginDeferredActorSpawnFromClass"));
+    const bool args_ok = begin.set<UObject*>("WorldContextObject", world) && begin.set<UClass*>("ActorClass", cls) &&
+                         begin.set<RawTransform>("SpawnTransform", xf) &&
+                         begin.set<std::uint8_t>("CollisionHandlingOverride", k_always_spawn);
+    UObject* actor = args_ok && begin.invoke() ? begin.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    if (!actor)
+    {
+        return nullptr;
+    }
+    // Before BeginPlay, so the game never gives the replica an AI controller.
+    if (auto* auto_ai = actor->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AutoPossessAI")))
+    {
+        *auto_ai = k_no_auto_ai;
+    }
+    FunctionCall finish(statics, STR("FinishSpawningActor"));
+    if (finish.set<UObject*>("Actor", actor) && finish.set<RawTransform>("SpawnTransform", xf))
+    {
+        finish.invoke();
+    }
+    place_actor(actor, pose);
+    return actor;
+}
+
+} // namespace gsscoop::game

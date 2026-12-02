@@ -62,6 +62,9 @@ std::vector<Message> every_message()
         CustomerGoneMsg{6},
         AiTransformsMsg{9, 12.5, {AiPose{5, {1, 2, 3}, {0, 90, 0}}, AiPose{6, {4, 5, 6}, {0, 180, 0}}}},
         AiTransformsMsg{10, 13.0, {}},
+        AiTransformsMsg{11, 13.5, {AiPose{7, {1, 2, 3}, {0, 0, 0}, k_pose_hidden}}},
+        CustomerAnimMsg{7, CustomerAnimKind::Action, 3},
+        CustomerAnimMsg{7, CustomerAnimKind::Dialog, -1},
     };
 }
 

@@ -253,6 +253,7 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
             p.id = r.u32();
             p.pos = r.vec3();
             p.rot = r.rot3();
+            p.flags = r.u8();
             if (p.id == k_no_entity)
             {
                 return std::nullopt;
@@ -260,6 +261,15 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
             m.poses.push_back(p);
         }
         return m;
+    }
+    case MsgType::CustomerAnim: {
+        CustomerAnimMsg m;
+        m.id = r.u32();
+        const std::uint8_t kind = r.u8();
+        m.anim = static_cast<std::int32_t>(r.u32());
+        m.kind = static_cast<CustomerAnimKind>(kind);
+        const bool ok = m.id != k_no_entity && (kind == 1 || kind == 2);
+        return ok ? std::optional<Message>(m) : std::nullopt;
     }
     case MsgType::CustomerGone: {
         const NetId id = r.u32();

@@ -140,3 +140,19 @@ TEST(customers_transforms_round_trip_and_reject_id_zero)
     m.poses.push_back(AiPose{k_no_entity, {}, {}});
     CHECK(!decode(encode(m)).has_value());
 }
+
+TEST(customers_pose_flags_and_anims_round_trip)
+{
+    const auto t = decode(encode(AiTransformsMsg{1, 2.0, {AiPose{9, {}, {}, k_pose_hidden}}}));
+    CHECK(t && std::get<AiTransformsMsg>(*t).poses[0].flags == k_pose_hidden);
+
+    const auto a = decode(encode(CustomerAnimMsg{9, CustomerAnimKind::Dialog, 4}));
+    CHECK(a.has_value());
+    if (a)
+    {
+        const auto& m = std::get<CustomerAnimMsg>(*a);
+        CHECK(m.id == 9 && m.kind == CustomerAnimKind::Dialog && m.anim == 4);
+    }
+    CHECK(!decode(encode(CustomerAnimMsg{k_no_entity, CustomerAnimKind::Action, 1})).has_value());
+    CHECK(!decode(encode(CustomerAnimMsg{9, static_cast<CustomerAnimKind>(3), 1})).has_value());
+}

@@ -1,13 +1,13 @@
 #pragma once
 // Client copies of the host's customer cars: spawned from CustomerSpawn without AI or physics, moved
 // from AiTransforms, destroyed on CustomerGone. Game thread only.
+#include "ReplicaSpawn.h"
 #include "core/Interpolator.h"
 #include "core/Protocol.h"
 
 #include <Unreal/FWeakObjectPtr.hpp>
 
 #include <map>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -48,11 +48,9 @@ class CarReplicas
     };
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::NetId id, const Car& car, const core::Pose& pose);
-    RC::Unreal::UClass* load_class(const std::string& path);
 
     std::map<core::NetId, Car> m_cars;
-    std::map<std::string, RC::Unreal::FWeakObjectPtr> m_classes;
-    std::set<std::string> m_failed_classes;
+    ReplicaSpawner m_spawner;
 };
 
 } // namespace gsscoop::game

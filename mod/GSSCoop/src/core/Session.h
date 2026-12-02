@@ -51,6 +51,7 @@ struct ActionApplied { ActionAppliedMsg applied; };                 // client on
 struct CustomerSpawn { CustomerSpawnMsg spawn; };                   // client only
 struct CustomerGone { NetId id; };                                  // client only
 struct AiTransforms { AiTransformsMsg transforms; };                // client only
+struct CustomerAnim { CustomerAnimMsg anim; };                      // client only
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
@@ -58,7 +59,8 @@ using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, 
                                   ev::TimeSync, ev::ShelfContents, ev::ShelfStock, ev::ShelfDelta, ev::LockClaim,
                                   ev::LockRelease, ev::LockState, ev::WarehouseContents, ev::WarehouseStock,
                                   ev::WarehouseDelta, ev::ActionRequest, ev::ActionResult, ev::ActionApplied,
-                                  ev::CustomerSpawn, ev::CustomerGone, ev::AiTransforms>;
+                                  ev::CustomerSpawn, ev::CustomerGone, ev::AiTransforms,
+                                  ev::CustomerAnim>;
 
 class Session
 {

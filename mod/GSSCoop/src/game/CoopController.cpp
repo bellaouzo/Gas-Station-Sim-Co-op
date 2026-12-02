@@ -384,6 +384,10 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             {
                 m_customers.on_transforms(e.transforms, now);
             }
+            else if constexpr (std::is_same_v<T, core::ev::CustomerAnim>)
+            {
+                m_customers.on_anim(e.anim);
+            }
             else if constexpr (std::is_same_v<T, core::ev::ActionResult>)
             {
                 m_action_client.on_result(e.result);

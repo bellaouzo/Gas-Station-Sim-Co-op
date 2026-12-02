@@ -8,6 +8,7 @@
 #include "core/Version.h"
 
 #include <Unreal/AActor.hpp>
+#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -26,6 +27,34 @@ constexpr const char* k_system = "customers";
 constexpr double k_check_interval = 0.5;
 // Fires twice per customer, once the pawn, its car and its first task exist (customers.md, Spawn).
 constexpr const char* k_start_ai = "/Game/Blueprints/AI/Humans/AI_Human.AI_Human_C:StartAI";
+
+// The customer animation Blueprints' handlers for one-off animations, and the argument each takes.
+struct AnimHook
+{
+    const char* path;
+    core::CustomerAnimKind kind;
+    const char* param;
+};
+constexpr AnimHook k_anim_hooks[] = {
+    {"/Game/Assets/Characters/NewBaseMesh/Female/NPC_NBM_Female_AnimBp.NPC_NBM_Female_AnimBp_C:OnStartActionAnim_Event_0",
+     core::CustomerAnimKind::Action, "ActionID"},
+    {"/Game/Assets/Characters/NewBaseMesh/NPC_NBM_Male_AnimBp.NPC_NBM_Male_AnimBp_C:OnStartActionAnim_Event_0",
+     core::CustomerAnimKind::Action, "ActionID"},
+    {"/Game/Assets/Characters/Animations/AnimBp/NPC_Ai_MAsterAnimBp.NPC_Ai_MasterAnimBp_C:OnStartActionAnim_Event_0",
+     core::CustomerAnimKind::Action, "ActionID"},
+    {"/Game/Assets/Characters/NewBaseMesh/NBM_Head_ABP.NBM_Head_ABP_C:OnStartDialogAnim_Event_0",
+     core::CustomerAnimKind::Dialog, "DialogID"},
+};
+
+bool actor_hidden(UObject* actor)
+{
+    static FBoolProperty* hidden = nullptr;
+    if (!hidden)
+    {
+        hidden = static_cast<FBoolProperty*>(actor->GetPropertyByNameInChain(STR("bHidden")));
+    }
+    return hidden && hidden->GetPropertyValueInContainer(actor);
+}
 
 bool live_actor(UObject* obj)
 {
@@ -98,6 +127,22 @@ void CustomerShare::install(HookRegistry& hooks)
             track(call.self());
         }
     });
+    for (const auto& hook : k_anim_hooks)
+    {
+        hooks.post(hook.path, k_system, [this, hook](HookCall& call) {
+            if (!m_running || m_role != core::Role::Host)
+            {
+                return;
+            }
+            const auto pawn = call.get<UObject*>("AICharacterBase");
+            const auto anim = call.get<std::int32_t>(hook.param);
+            const core::NetId id = pawn ? m_roster.id_of(handle_of(*pawn)) : core::k_no_entity;
+            if (id != core::k_no_entity && anim)
+            {
+                m_outgoing.push_back(core::CustomerAnimMsg{id, hook.kind, *anim});
+            }
+        });
+    }
 }
 
 void CustomerShare::start(core::Role role, EntityRegistry& entities, bool show_cars)
@@ -119,6 +164,7 @@ void CustomerShare::stop()
     m_actors.clear();
     m_outgoing.clear();
     m_cars.clear();
+    m_walkers.clear();
 }
 
 void CustomerShare::tick(core::Session& session, double now)
@@ -171,6 +217,7 @@ void CustomerShare::on_spawn(const core::CustomerSpawnMsg& spawn)
     if (m_show_cars && spawn.vehicle != core::k_no_entity)
     {
         m_cars.add(spawn);
+        m_walkers.add(spawn);
     }
     log_info(k_system, std::format("host customer {} ({}), {} live", spawn.id, short_name(spawn.character_class),
                                       m_roster.customers()));
@@ -182,6 +229,15 @@ void CustomerShare::on_gone(core::NetId id)
     {
         m_roster.on_gone(id);
         m_cars.remove(id);
+        m_walkers.remove(id);
+    }
+}
+
+void CustomerShare::on_anim(const core::CustomerAnimMsg& anim)
+{
+    if (m_show_cars)
+    {
+        m_walkers.play(anim);
     }
 }
 
@@ -190,6 +246,7 @@ void CustomerShare::on_transforms(const core::AiTransformsMsg& msg, double now)
     if (m_show_cars)
     {
         m_cars.push(msg, now);
+        m_walkers.push(msg, now);
     }
 }
 
@@ -205,6 +262,7 @@ void CustomerShare::update(UWorld* world, double now)
         remove_local_customers();
     }
     m_cars.update(world, now);
+    m_walkers.update(world, now);
 }
 
 // The customers this game loaded or spawned itself would sit exactly under the host's replicas
@@ -328,7 +386,7 @@ void CustomerShare::send_transforms(core::Session& session, double now)
         const core::NetId id = m_roster.id_of(handle);
         if (actor && id != core::k_no_entity && msg.poses.size() < 255)
         {
-            core::AiPose pose{id, {}, {}};
+            core::AiPose pose{id, {}, {}, actor_hidden(actor) ? core::k_pose_hidden : std::uint8_t{0}};
             read_pose(actor, pose.pos, pose.rot);
             msg.poses.push_back(pose);
         }

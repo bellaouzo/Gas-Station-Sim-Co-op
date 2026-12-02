@@ -209,7 +209,14 @@ Bytes encode(const Message& msg)
                            w.u32(m.poses[i].id);
                            w.vec3(m.poses[i].pos);
                            w.rot3(m.poses[i].rot);
+                           w.u8(m.poses[i].flags);
                        }
+                   },
+                   [&](const CustomerAnimMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::CustomerAnim));
+                       w.u32(m.id);
+                       w.u8(static_cast<std::uint8_t>(m.kind));
+                       w.u32(static_cast<std::uint32_t>(m.anim));
                    },
                    [&](const ActionAppliedMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::ActionApplied));

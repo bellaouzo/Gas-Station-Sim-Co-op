@@ -3,6 +3,7 @@
 // the host's roster and, while its own spawning is skipped, shows the host's cars (docs/systems/customers.md).
 // Game thread only.
 #include "CarReplicas.h"
+#include "WalkerReplicas.h"
 #include "core/CustomerRoster.h"
 #include "core/Session.h"
 
@@ -36,6 +37,7 @@ class CustomerShare
     void on_spawn(const core::CustomerSpawnMsg& spawn);       // client
     void on_gone(core::NetId id);                             // client
     void on_transforms(const core::AiTransformsMsg& msg, double now);  // client
+    void on_anim(const core::CustomerAnimMsg& anim);                   // client
     void update(RC::Unreal::UWorld* world, double now);               // client: move the replicas
 
     const core::CustomerRoster& roster() const { return m_roster; }
@@ -50,7 +52,8 @@ class CustomerShare
     core::CustomerRoster m_roster;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;  // host only
     std::vector<core::Message> m_outgoing;
-    CarReplicas m_cars;  // client only
+    CarReplicas m_cars;        // client only
+    WalkerReplicas m_walkers;  // client only
     EntityRegistry* m_entities{};
     core::Role m_role{core::Role::Host};
     bool m_running{};

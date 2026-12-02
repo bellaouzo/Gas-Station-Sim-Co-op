@@ -40,6 +40,7 @@ enum class MsgType : std::uint8_t
     CustomerSpawn = 80,
     CustomerGone = 81,
     AiTransforms = 82,
+    CustomerAnim = 83,
 };
 
 enum class EntityKind : std::uint8_t
@@ -266,11 +267,28 @@ struct CustomerGoneMsg
     NetId id{k_no_entity};
 };
 
+inline constexpr std::uint8_t k_pose_hidden = 1;  // the host hides the actor (a customer inside a car)
+
 struct AiPose
 {
     NetId id{k_no_entity};
     Vec3 pos;
     Rot3 rot;
+    std::uint8_t flags{};
+};
+
+enum class CustomerAnimKind : std::uint8_t
+{
+    Action = 1,  // OnStartActionAnim: paying, thanking, angry, ...
+    Dialog = 2,  // OnStartDialogAnim: talking head
+};
+
+// A one-off animation the host's customer started; the client plays the same on its replica.
+struct CustomerAnimMsg
+{
+    NetId id{k_no_entity};
+    CustomerAnimKind kind{CustomerAnimKind::Action};
+    std::int32_t anim{};
 };
 
 // Where the host's customers and their cars are, sent with the player transforms.
@@ -286,7 +304,7 @@ using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, P
                              ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg,
                              LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg,
                              ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg,
-                             CustomerGoneMsg, AiTransformsMsg>;
+                             CustomerGoneMsg, AiTransformsMsg, CustomerAnimMsg>;
 
 Bytes encode(const Message& msg);
 

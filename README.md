@@ -6,7 +6,7 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 11. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
+Current as of protocol 12. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
 
 | What | How it works | Flag |
 |---|---|---|
@@ -18,7 +18,7 @@ Current as of protocol 11. Every feature can be turned off under `[Features]` in
 | Registers and pumps | One player at a time per register and per pump. | `LockStations` |
 
 **Not synced yet:**
-- **Customers.** Each game spawns its own, so each player serves different customers. With `SuppressClientLogic=1` a client shows the host's cars instead, driving where the host's drive, but not yet the customers walking around. `SuppressClientLogic=1` stops the client spawning them, but then the client's station stays empty.
+- **Customers.** Each game spawns its own, so each player serves different customers. With `SuppressClientLogic=1` a client shows the host's customers and cars instead, moving and animating like the host's. Serving them from a client isn't possible yet. `SuppressClientLogic=1` stops the client spawning them, but then the client's station stays empty.
 - **Orders.** Each player orders from their own PC. The cost comes out of the shared wallet and the goods land in the shared warehouse, but only the player who ordered sees the delivery truck.
 - **Items in hand, thrown items and trash.**
 - **Fuel tank levels and fuel prices.**
@@ -30,7 +30,7 @@ Current as of protocol 11. Every feature can be turned off under `[Features]` in
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 11 |
+| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 12 |
 
 Both players need the **same GSSCoop version**; the host rejects a different protocol.
 
