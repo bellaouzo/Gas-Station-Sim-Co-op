@@ -44,6 +44,7 @@ class WalkerReplicas
         bool hidden{};          // what the host says
         bool hidden_shown{};    // what the replica shows
         std::uint8_t car_flags{};
+        std::uint8_t car_flags_shown{};
         core::Vec3 last_pos;
         double last_time{-1.0};
     };

@@ -161,6 +161,7 @@ UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const c
     }
     w.actor = FWeakObjectPtr(actor);
     w.hidden_shown = false;
+    w.car_flags_shown = 0;
     w.last_time = -1.0;
     log_verbose(k_system, std::format("customer {} ({}) shown", id, short_class_name(w.character_class)));
     return actor;
@@ -174,7 +175,12 @@ void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, dou
         w.hidden_shown = w.hidden;
         set_hidden(actor, w.hidden);
     }
-    write_car_flags(actor, w.car_flags);
+    // Only on a change: the replica's own montage notifies set these too.
+    if (w.car_flags != w.car_flags_shown)
+    {
+        w.car_flags_shown = w.car_flags;
+        write_car_flags(actor, w.car_flags);
+    }
     UObject* movement = field_object(actor, STR("CharacterMovement"));
     auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
     if (velocity && w.last_time >= 0.0 && now > w.last_time)

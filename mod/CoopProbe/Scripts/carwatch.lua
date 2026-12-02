@@ -1,0 +1,76 @@
+-- Customers getting in and out of cars (docs/systems/customers.md): Shift+F4 toggles a log, every
+-- 0.1 s, of each customer whose in-car state changed. Run it in both windows to compare host and client.
+
+local M = {}
+
+local function valid(o)
+    return o ~= nil and o.IsValid ~= nil and o:IsValid()
+end
+
+local function try(fn)
+    local ok, v = pcall(fn)
+    if ok then return v end
+    return nil
+end
+
+local function short(o)
+    return valid(o) and (try(function() return o:GetFName():ToString() end) or "?") or "-"
+end
+
+local function flag(v)
+    if v == nil then return "?" end
+    return v and "1" or "0"
+end
+
+local function state(pawn)
+    local mesh = try(function() return pawn.Mesh end)
+    local anim = valid(mesh) and try(function() return mesh:GetAnimInstance() end) or nil
+    local montage = valid(anim) and try(function() return anim:GetCurrentActiveMontage() end) or nil
+    return string.format("hidden=%s visible=%s attach=%s Vehicle=%s Ground=%s entered=%s montage=%s",
+        flag(try(function() return pawn.bHidden end)),
+        flag(valid(mesh) and try(function() return mesh:IsVisible() end) or nil),
+        short(try(function() return pawn:GetAttachParentActor() end)),
+        flag(valid(anim) and try(function() return anim.Vehicle end) or nil),
+        flag(valid(anim) and try(function() return anim.Ground end) or nil),
+        flag(valid(anim) and try(function() return anim.bCarEnterFinished end) or nil),
+        short(montage))
+end
+
+local last = {}
+
+local function scan(log)
+    for _, pawn in ipairs(FindAllOf("AIHumanBase_BP_C") or {}) do
+        if valid(pawn) then
+            local key = pawn:GetAddress()
+            local s = state(pawn)
+            if last[key] ~= s then
+                last[key] = s
+                local p = try(function() return pawn:K2_GetActorLocation() end)
+                log("car watch %s: %s pos=%s", short(pawn), s,
+                    p and string.format("(%.0f, %.0f, %.0f)", p.X, p.Y, p.Z) or "?")
+            end
+        end
+    end
+end
+
+local watching = false
+local generation = 0
+
+function M.toggle(log)
+    watching = not watching
+    generation = generation + 1
+    local mine = generation
+    last = {}
+    log("car watch %s", watching and "ON (changes every 0.1 s)" or "OFF")
+    if not watching then return end
+    LoopAsync(100, function()
+        if generation ~= mine then return true end
+        ExecuteInGameThread(function()
+            local ok, err = pcall(scan, log)
+            if not ok then log("car watch failed: %s", tostring(err)) end
+        end)
+        return false
+    end)
+end
+
+return M

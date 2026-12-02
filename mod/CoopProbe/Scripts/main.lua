@@ -32,6 +32,8 @@ local dumps_ok, dumps = pcall(require, "dumps")
 if not dumps_ok then log("dumps.lua not loaded: %s", tostring(dumps)); dumps = nil end
 local reads_ok, reads = pcall(require, "reads")
 local patience_ok, patience = pcall(require, "patience")
+local carwatch_ok, carwatch = pcall(require, "carwatch")
+if not carwatch_ok then log("carwatch.lua not loaded: %s", tostring(carwatch)); carwatch = nil end
 if not patience_ok then log("patience.lua not loaded: %s", tostring(patience)); patience = nil end
 if not reads_ok then log("reads.lua not loaded: %s", tostring(reads)); reads = nil end
 
@@ -352,6 +354,9 @@ if reads then
     RegisterKeyBind(Key.F6, { ModifierKey.CONTROL }, safe("Ctrl+F6", function() reads.toggle_watch(log) end))
     RegisterKeyBind(Key.F8, { ModifierKey.CONTROL }, safe("Ctrl+F8", function() reads.time_test(log) end))
 end
+if carwatch then
+    RegisterKeyBind(Key.F4, { ModifierKey.SHIFT }, safe("Shift+F4", function() carwatch.toggle(log) end))
+end
 if patience then
     RegisterKeyBind(Key.F2, { ModifierKey.SHIFT }, safe("Shift+F2", function() patience.toggle(log) end))
 end
@@ -361,4 +366,4 @@ RegisterKeyBind(Key.F11, function()
 end)
 
 log("loaded as role '%s' (log file: %s). Ctrl+F2=log Ctrl+F3=marker Ctrl+F11=arm host Shift+F11=join %s F11=dump all, "
-    .. "Ctrl+F4=snapshot Ctrl+F6=watch Ctrl+F8=time test Shift+F2=patience", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)
+    .. "Ctrl+F4=snapshot Ctrl+F6=watch Ctrl+F8=time test Shift+F2=patience Shift+F4=car watch", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)
