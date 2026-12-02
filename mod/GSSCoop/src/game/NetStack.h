@@ -1,0 +1,87 @@
+#pragma once
+// Owns every transport and the Steam lobby, and picks which ones a session runs on. A host listens on
+// ENet and Steam together unless the ini says otherwise. Game thread only.
+#include "core/Protocol.h"
+#include "core/Transport.h"
+#include "net/EnetTransport.h"
+#include "net/MultiTransport.h"
+#include "net/SteamLobby.h"
+#include "net/SteamTransport.h"
+#include "platform/Config.h"
+#include "platform/SteamCallbacks.h"
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace gsscoop::game
+{
+
+enum class TransportPref
+{
+    Auto,
+    Steam,
+    Enet,
+};
+
+TransportPref transport_pref(std::string_view text);
+// "steam:<64-bit id>", or nullopt for anything else (an IP or host name)
+std::optional<std::uint64_t> steam_id_from_address(std::string_view address);
+
+class NetStack
+{
+  public:
+    explicit NetStack(const platform::Config& config);
+    ~NetStack();
+
+    NetStack(const NetStack&) = delete;
+    NetStack& operator=(const NetStack&) = delete;
+
+    // retries Steam until the game has it up, and runs queued Steam callbacks
+    void tick(double now);
+    // before the engine tears Steam down
+    void shutdown();
+
+    // Both return the transport the Session should use, or null with error set. Anything running is stopped.
+    core::Transport* start_host(std::string& error);
+    core::Transport* start_client(std::uint64_t host_steam_id, const std::string& address, std::string& error);
+    void stop();
+
+    bool steam_available() const;
+    bool using_steam() const { return m_using_steam; }
+    double connect_timeout_seconds() const;
+    void set_pref(TransportPref pref) { m_pref = pref; }
+
+    bool can_invite() const;
+    void invite();
+    bool join_lobby(std::uint64_t lobby_id);
+    std::vector<net::LobbyEvent> take_lobby_events();
+    // the lobby Steam passed on the command line when it launched us from an invite, once
+    std::optional<std::uint64_t> take_launch_lobby();
+
+    // build and DLCs stay unknown until Steam is up
+    const core::GameIdentity& identity() const { return m_identity; }
+    std::uint64_t local_steam_id() const;
+
+  private:
+    void try_steam(double now);
+    void forget_steam();
+
+    TransportPref m_pref;
+    std::uint16_t m_port;
+    net::EnetTransport m_enet;
+    std::unique_ptr<platform::SteamCallbacks> m_callbacks;
+    std::unique_ptr<net::SteamTransport> m_steam;
+    std::unique_ptr<net::SteamLobby> m_lobby;
+    net::MultiTransport m_multi;
+    std::optional<std::uint64_t> m_launch_lobby;
+    core::GameIdentity m_identity;
+    double m_next_steam_try{};
+    bool m_steam_reported{};
+    bool m_using_steam{};
+};
+
+} // namespace gsscoop::game

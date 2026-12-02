@@ -37,6 +37,18 @@ std::string ini_string(const std::filesystem::path& path, const wchar_t* section
     return out;
 }
 
+bool ini_write(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key,
+               const std::string& value)
+{
+    const int len = MultiByteToWideChar(CP_UTF8, 0, value.c_str(), -1, nullptr, 0);
+    std::wstring wide(len > 0 ? len - 1 : 0, L'\0');
+    if (len > 1)
+    {
+        MultiByteToWideChar(CP_UTF8, 0, value.c_str(), -1, wide.data(), len);
+    }
+    return WritePrivateProfileStringW(section, key, wide.c_str(), path.wstring().c_str()) != 0;
+}
+
 int ini_int(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, int fallback)
 {
     return static_cast<int>(GetPrivateProfileIntW(section, key, fallback, path.wstring().c_str()));

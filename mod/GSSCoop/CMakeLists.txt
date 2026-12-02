@@ -23,9 +23,15 @@ add_library(${TARGET} SHARED
     src/core/UiState.cpp
 
     src/net/EnetTransport.cpp
+    src/net/MultiTransport.cpp
+    src/net/SteamLobby.cpp
+    src/net/SteamTransport.cpp
 
     src/platform/Config.cpp
     src/platform/SaveGuard.cpp
+    src/platform/SteamApi.cpp
+    src/platform/SteamCallbacks.cpp
+    src/platform/SteamNetworking.cpp
 
     src/game/ClientAuthority.cpp
     src/game/ClientSaves.cpp
@@ -43,10 +49,14 @@ add_library(${TARGET} SHARED
     src/game/HookProbe.cpp
     src/game/HookRegistry.cpp
     src/game/LocalPlayer.cpp
+    src/game/MainMenuButtons.cpp
     src/game/Log.cpp
     src/game/MoneyShare.cpp
+    src/game/NetStack.cpp
+    src/game/PauseGuard.cpp
     src/game/PuppetManager.cpp
     src/game/RemoteCheckout.cpp
+    src/game/SessionUi.cpp
     src/game/ShelfShare.cpp
     src/game/StationLocks.cpp
     src/game/WarehouseShare.cpp

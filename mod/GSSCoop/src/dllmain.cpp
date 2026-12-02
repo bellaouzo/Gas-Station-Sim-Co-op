@@ -2,6 +2,7 @@
 #include "core/Version.h"
 #include "game/CoopController.h"
 #include "game/Log.h"
+#include "game/UiBridge.h"
 #include "platform/Config.h"
 #include "common/Platform.h"
 
@@ -33,7 +34,7 @@ class GSSCoopMod final : public RC::CppUserModBase
         const auto config_path =
             std::filesystem::path(RC::UE4SSProgram::get_program().get_mods_directory()) / "GSSCoop" / "config" /
             "GSSCoop.ini";
-        m_controller = std::make_unique<game::CoopController>(platform::load_or_create_config(config_path));
+        m_controller = std::make_unique<game::CoopController>(platform::load_or_create_config(config_path), m_bridge);
 
         // keybinds fire on the UE4SS update thread, so just set request flags.
         // The game owns F1, F5 (quick save), F7 (bug report) and F9 (quick load), and Windows owns F10.
@@ -85,6 +86,7 @@ class GSSCoopMod final : public RC::CppUserModBase
     }
 
   private:
+    game::UiBridge m_bridge;  // before the controller, which keeps a reference
     std::unique_ptr<game::CoopController> m_controller;
     RC::Unreal::Hook::GlobalCallbackId m_tick_id{RC::Unreal::Hook::ERROR_ID};
     RC::Unreal::Hook::GlobalCallbackId m_load_map_id{RC::Unreal::Hook::ERROR_ID};

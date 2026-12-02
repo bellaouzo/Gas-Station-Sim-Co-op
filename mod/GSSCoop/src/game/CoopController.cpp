@@ -4,6 +4,7 @@
 #include "Log.h"
 #include "core/Authority.h"
 #include "core/Version.h"
+#include "common/Ini.h"
 #include "common/Platform.h"
 
 #include <format>
@@ -15,31 +16,17 @@ namespace gsscoop::game
 namespace
 {
 
-const char* reject_text(core::RejectReason r)
-{
-    switch (r)
-    {
-    case core::RejectReason::Version:
-        return "version mismatch";
-    case core::RejectReason::MapMismatch:
-        return "different map";
-    case core::RejectReason::Full:
-        return "session full";
-    }
-    return "rejected";
-}
-
 constexpr double k_action_timeout = 10.0;
-// Past the transport's connect timeout: the host answered but never sent Welcome or Reject.
-constexpr double k_handshake_timeout = 10.0;
+// Added to the transport's connect timeout: the host answered but never sent Welcome or Reject.
+constexpr double k_handshake_grace = 5.0;
 
 // station actors every later sync system refers to; native class names, subclasses included
 constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf", L"FuelStation", L"CashShop", L"TrashBin"};
 
 } // namespace
 
-CoopController::CoopController(platform::Config config)
-    : m_config(std::move(config)), m_client_saves(m_config.protect_client_saves)
+CoopController::CoopController(platform::Config config, UiBridge& bridge)
+    : m_config(std::move(config)), m_ui(bridge), m_net(m_config), m_client_saves(m_config.protect_client_saves)
 {
     set_verbose(m_config.verbose_log);
     if (m_config.hook_probe)
@@ -63,13 +50,19 @@ CoopController::CoopController(platform::Config config)
     {
         m_checkout.install(m_hooks);
     }
+    m_ui.install(m_hooks, m_config.show_overlay, m_config.name_tags);
+    if (m_config.no_pause_in_session)
+    {
+        m_pause.install(m_hooks);
+    }
 }
 
 CoopController::~CoopController()
 {
     m_locks.stop();  // its block callback reads m_entities, which is destroyed before the hooks
     m_checkout.detach();  // same, and the world may be gone, so it leaves the replicas alone
-    m_transport.stop();
+    m_session.reset();
+    m_net.shutdown();
 }
 
 void CoopController::tick()
@@ -80,9 +73,14 @@ void CoopController::tick()
     }
     const double now = platform::now_seconds();
     m_hooks.tick(now);
+    m_net.tick(now);
     handle_requests(now);
+    handle_commands(now);
+    handle_lobby(now);
+    handle_menu(now);
     m_authority.set_active(core::suppression_active(m_suppress_mode, m_session != nullptr,
                                                     m_session ? m_session->role() : core::Role::Host));
+    update_ui(now);
     if (!m_session)
     {
         return;
@@ -101,6 +99,8 @@ void CoopController::tick()
     if (m_session)
     {
         send_local_pose(now);
+        m_pause.set_active(m_config.no_pause_in_session);
+        m_pause.tick(m_local.world(now), m_local.pawn(now));
         m_puppets.update(m_local.world(now), m_local.pawn(now), now);
         m_customers.update(m_local.world(now), now);
         sync_entities(now);
@@ -120,7 +120,7 @@ void CoopController::check_join_deadline(double now)
 
 std::string CoopController::host_address() const
 {
-    return std::format("{}:{}", m_config.join_address, m_config.port);
+    return m_net.using_steam() ? std::string("the host over Steam") : std::format("{}:{}", m_config.join_address, m_config.port);
 }
 
 void CoopController::sync_entities(double now)
@@ -173,29 +173,57 @@ void CoopController::handle_requests(double now)
 
 void CoopController::start(core::Role role, double now)
 {
-    const std::string map = m_local.map_name(now);
-    if (map.empty())
+    if (role == core::Role::Client)
+    {
+        start_client(0, now);
+        return;
+    }
+    if (!in_game_world(now))
     {
         log_warn("session", "no world loaded yet; load your save first");
+        m_ui.toast("Load your save first, then host", now);
         return;
     }
+    std::string error;
+    core::Transport* transport = m_net.start_host(error);
+    begin_session(core::Role::Host, transport, error, now);
+}
 
-    if (role == core::Role::Client && !m_client_saves.before_join())
+void CoopController::start_client(std::uint64_t host_steam_id, double now)
+{
+    if (!in_game_world(now))
+    {
+        log_warn("session", "no world loaded yet; load your save first");
+        m_ui.toast("Load your save first, then join", now);
+        return;
+    }
+    const std::uint64_t host = host_steam_id ? host_steam_id : steam_id_from_address(m_config.join_address).value_or(0);
+    if (!m_client_saves.before_join())
     {
         return;
     }
-
     std::string error;
-    const bool ok = role == core::Role::Host
-                        ? m_transport.start_host(m_config.port, core::k_max_players - 1, error)
-                        : m_transport.start_client(m_config.join_address, m_config.port, error);
-    if (!ok)
+    core::Transport* transport = m_net.start_client(host, m_config.join_address, error);
+    m_join_label = host ? std::string("over Steam") : host_address();
+    if (!begin_session(core::Role::Client, transport, error, now))
+    {
+        m_client_saves.after_leave();
+    }
+}
+
+bool CoopController::begin_session(core::Role role, core::Transport* transport, const std::string& error,
+                                   double now)
+{
+    if (!transport)
     {
         log_error("net", "could not start: " + error);
-        return;
+        m_ui.toast("Could not start co-op: " + error, now);
+        return false;
     }
-
-    m_session = std::make_unique<core::Session>(m_transport, core::SessionConfig{role, m_config.player_name});
+    const std::string map = m_local.map_name(now);
+    m_transport = transport;
+    m_session = std::make_unique<core::Session>(
+        *m_transport, core::SessionConfig{role, m_config.player_name, m_net.identity()});
     m_entities.start(role);
     if (m_config.share_money)
     {
@@ -237,24 +265,31 @@ void CoopController::start(core::Role role, double now)
     m_session->set_map(map);
     m_session_map = map;
     m_next_send = now;
-    m_join_deadline = now + k_handshake_timeout;
+    m_join_deadline = now + m_net.connect_timeout_seconds() + k_handshake_grace;
     if (role == core::Role::Host)
     {
-        log_info("session", std::format("hosting on UDP port {} (map '{}', protocol {})", m_config.port, map,
+        log_info("session", std::format("hosting on {}UDP port {} (map '{}', protocol {})",
+                                        m_net.using_steam() ? "Steam and " : "", m_config.port, map,
                                         core::k_protocol_version));
+        m_ui.toast(m_net.can_invite() || m_net.using_steam() ? "Hosting. Invite friends from the Steam overlay"
+                                                             : "Hosting",
+                   now);
     }
     else
     {
         log_info("session", std::format("joining {} (gives up after {} s)...", host_address(),
-                                        net::EnetTransport::k_connect_timeout.count() / 1000));
+                                        m_net.connect_timeout_seconds()));
     }
+    return true;
 }
 
 void CoopController::stop(std::string_view reason)
 {
     const bool was_client = m_session && m_session->role() == core::Role::Client;
-    m_transport.stop();
+    m_net.stop();
     m_session.reset();
+    m_transport = nullptr;
+    m_pause.set_active(false);
     m_checkout.stop();  // first: it takes the replicas out of the register queue
     m_puppets.clear();
     m_entities.stop();
@@ -286,12 +321,13 @@ void CoopController::on_game_quit()
     }
     // Puppets and replicas go down with the world, so only the network is closed here. A client's
     // saves stay set aside; the next map load after a restart puts them back, as after a crash.
-    m_transport.stop();
+    m_net.stop();
     log_info("session", "session ended (the game is closing)");
 }
 
 void CoopController::on_load_map()
 {
+    m_menu.forget();
     if (m_session)
     {
         stop("loading a map");
@@ -301,12 +337,13 @@ void CoopController::on_load_map()
 
 void CoopController::pump_network(double now)
 {
-    for (const auto& event : m_transport.poll())
+    for (const auto& event : m_transport->poll())
     {
         m_session->handle(event);
     }
     for (const auto& event : m_session->take_events())
     {
+        m_ui.on_event(event, m_session->role() == core::Role::Host, now);
         apply(event, now);
         if (!m_session)
         {
@@ -326,7 +363,8 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             }
             else if constexpr (std::is_same_v<T, core::ev::Rejected>)
             {
-                log_error("session", std::format("host refused: {} ({})", reject_text(e.reason), e.message));
+                log_error("session",
+                          std::format("host refused: {} ({})", core::reject_reason_text(e.reason), e.message));
                 stop("refused by the host");
             }
             else if constexpr (std::is_same_v<T, core::ev::RemoteJoined>)
@@ -474,18 +512,217 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             {
                 m_action_client.on_applied(e.applied);
             }
+            else if constexpr (std::is_same_v<T, core::ev::DlcMismatch>)
+            {
+                log_warn("session", std::format("{} has a different DLC set ({} only on the host, {} only on the client)",
+                                                e.name, e.only_host.size(), e.only_client.size()));
+            }
             else if constexpr (std::is_same_v<T, core::ev::Ended>)
             {
                 if (!e.reached_host)
                 {
-                    log_error("session", std::format("could not reach the host at {} (wrong IP? host not on F6 yet? "
-                                                     "firewall blocking UDP {}?)",
-                                                     host_address(), m_config.port));
+                    log_error("session",
+                              m_net.using_steam()
+                                  ? std::string("could not reach the host over Steam (is the host still in game?)")
+                                  : std::format("could not reach the host at {} (wrong IP? host not hosting yet? "
+                                                "firewall blocking UDP {}?)",
+                                                host_address(), m_config.port));
                 }
                 stop(e.reason);
             }
         },
         event);
+}
+
+void CoopController::handle_commands(double now)
+{
+    const auto save = [&](const wchar_t* section, const wchar_t* key, const std::string& value) {
+        if (!platform::ini_write(m_config.path, section, key, value))
+        {
+            log_warn("config", "could not save " + narrow(key) + " to GSSCoop.ini");
+        }
+    };
+    for (auto& command : m_ui.bridge().take_commands())
+    {
+        std::visit(
+            [&](auto& c) {
+                using T = std::decay_t<decltype(c)>;
+                if constexpr (std::is_same_v<T, cmd::Host> || std::is_same_v<T, cmd::Join>)
+                {
+                    if (!m_session)
+                    {
+                        start(std::is_same_v<T, cmd::Host> ? core::Role::Host : core::Role::Client, now);
+                    }
+                }
+                else if constexpr (std::is_same_v<T, cmd::Leave>)
+                {
+                    if (m_session)
+                    {
+                        stop("left from the co-op tab");
+                    }
+                }
+                else if constexpr (std::is_same_v<T, cmd::Invite>)
+                {
+                    m_net.invite();
+                }
+                else if constexpr (std::is_same_v<T, cmd::Kick>)
+                {
+                    if (m_session && m_session->kick(c.id))
+                    {
+                        log_info("session", std::format("kicked player {}", c.id));
+                    }
+                }
+                else if constexpr (std::is_same_v<T, cmd::SetName>)
+                {
+                    m_config.player_name = c.name;
+                    save(L"Player", L"Name", c.name);
+                }
+                else if constexpr (std::is_same_v<T, cmd::SetJoinAddress>)
+                {
+                    m_config.join_address = c.address;
+                    save(L"Network", L"JoinAddress", c.address);
+                }
+                else if constexpr (std::is_same_v<T, cmd::SetTransport>)
+                {
+                    m_config.transport = c.kind;
+                    m_net.set_pref(transport_pref(c.kind));
+                    save(L"Network", L"Transport", c.kind);
+                }
+                else if constexpr (std::is_same_v<T, cmd::OpenLogs>)
+                {
+                    platform::open_folder(m_config.path.parent_path().parent_path());
+                }
+            },
+            command);
+    }
+}
+
+void CoopController::handle_lobby(double now)
+{
+    if (const auto lobby = m_net.take_launch_lobby())
+    {
+        m_pending_lobby = lobby;
+    }
+    for (const auto& event : m_net.take_lobby_events())
+    {
+        std::visit(
+            [&](const auto& e) {
+                using T = std::decay_t<decltype(e)>;
+                if constexpr (std::is_same_v<T, net::lobby_ev::Hosting>)
+                {
+                    log_info("steam", std::format("lobby {} is open to friends", e.lobby_id));
+                    if (std::exchange(m_invite_when_hosting, false))
+                    {
+                        m_net.invite();
+                    }
+                }
+                else if constexpr (std::is_same_v<T, net::lobby_ev::HostFailed>)
+                {
+                    log_warn("steam", "no lobby, so no invites: " + e.reason);
+                    m_ui.toast("Steam invites unavailable: " + e.reason, now);
+                }
+                else if constexpr (std::is_same_v<T, net::lobby_ev::InviteAccepted>)
+                {
+                    if (m_session)
+                    {
+                        stop("joining a friend's game");
+                    }
+                    m_pending_lobby = e.lobby_id;
+                }
+                else if constexpr (std::is_same_v<T, net::lobby_ev::JoinReady>)
+                {
+                    start_client(e.host_steam_id, now);
+                }
+                else if constexpr (std::is_same_v<T, net::lobby_ev::JoinFailed>)
+                {
+                    log_warn("steam", "could not join the lobby: " + e.reason);
+                    m_ui.toast("Could not join: " + e.reason, now);
+                }
+            },
+            event);
+    }
+    // an invite waits until a save is loaded, since the client needs a world to join into
+    if (m_pending_lobby && !m_session && in_game_world(now))
+    {
+        log_info("steam", std::format("joining lobby {}", *m_pending_lobby));
+        m_ui.toast("Joining your friend's game...", now);
+        m_net.join_lobby(*std::exchange(m_pending_lobby, std::nullopt));
+    }
+}
+
+bool CoopController::in_game_world(double now)
+{
+    const std::string map = m_local.map_name(now);
+    return !map.empty() && !map.starts_with("Menu") && m_local.pawn(now) != nullptr;
+}
+
+void CoopController::handle_menu(double now)
+{
+    if (m_session)
+    {
+        return;
+    }
+    if (in_game_world(now))
+    {
+        if (std::exchange(m_pending_host, false))
+        {
+            m_invite_when_hosting = true;
+            start(core::Role::Host, now);
+        }
+        else if (std::exchange(m_pending_join, false))
+        {
+            start_client(0, now);
+        }
+        return;
+    }
+    if (!m_local.map_name(now).starts_with("Menu"))
+    {
+        return;
+    }
+    const auto click = m_menu.tick(now);
+    if (click == MainMenuButtons::Click::Host)
+    {
+        m_pending_host = m_menu.continue_latest_save();
+    }
+    else if (click == MainMenuButtons::Click::Join)
+    {
+        if (m_pending_lobby || !m_net.steam_available())
+        {
+            m_pending_join = !m_pending_lobby;
+            m_menu.continue_latest_save();
+        }
+        else
+        {
+            m_net.invite();  // no lobby yet, so this opens the friends list
+            m_ui.toast("Pick a friend who is hosting and choose Join game", now);
+        }
+    }
+}
+
+void CoopController::update_ui(double now)
+{
+    SessionView view;
+    if (m_session)
+    {
+        const bool host = m_session->role() == core::Role::Host;
+        view.mode = host ? core::UiState::Mode::Hosting
+                         : (m_session->active() ? core::UiState::Mode::Connected : core::UiState::Mode::Joining);
+        view.detail = view.mode == core::UiState::Mode::Joining ? m_join_label : std::string{};
+        view.players = m_session->players();
+        view.name_tags = m_puppets.name_tags();
+    }
+    view.steam = m_net.using_steam();
+    view.steam_available = m_net.steam_available();
+    view.can_invite = m_net.can_invite();
+
+    UiSnapshot settings;
+    settings.player_name = m_config.player_name;
+    settings.join_address = m_config.join_address;
+    settings.transport = m_config.transport;
+    const auto& id = m_net.identity();
+    settings.versions = std::format("mod {}, protocol {}, game build {}", id.mod_version, core::k_protocol_version,
+                                    id.game_build ? std::to_string(id.game_build) : std::string("unknown"));
+    m_ui.update(view, settings, now);
 }
 
 void CoopController::send_local_pose(double now)

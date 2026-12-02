@@ -2,7 +2,8 @@
 
 GSSCoop adds co-op to Gas Station Simulator (UE 4.27) **without** Unreal replication:
 - Every player runs a normal single-player game.
-- A UE4SS C++ mod connects the games over ENet, and the host is authoritative.
+- A UE4SS C++ mod connects the games over ENet or Steam networking, and the host is authoritative.
+- Steam transport choices are in `docs/adr/0003-steam-transport.md`.
 - The reasons are in `docs/adr/0001-custom-sync-layer.md`.
 
 Milestone 1 (current) syncs player positions, money, the clock, shelves, the warehouse and register/pump locks. Remote players appear as puppet actors. The README's "What syncs" section is the player-facing list.
@@ -13,8 +14,10 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
  keybind (UE4SS update thread)      EngineTick pre-hook (GAME THREAD)                 ENet thread
  ─────────────────────────────      ──────────────────────────────────                ───────────
  F6/F8 + own-window focus  ──flag──▶ CoopController::tick()
-                                      ├─ handle_requests: start/stop session
-                                      ├─ pump_network:  EnetTransport::poll() ◀──queue── enet_host_service
+ Co-op tab (UE4SS GUI thread) ─cmd─▶  ├─ handle_requests / commands / lobby / menu: start/stop session
+                                      ├─ NetStack::tick: Steam callbacks drained here
+                                      ├─ pump_network:  Transport::poll() ◀──queue── enet_host_service
+                                      │                 (SteamTransport polls Steam sockets right here)
                                       │                 Session::handle() → SessionEvents
                                       │                 apply(): PuppetManager add/remove/push
                                       ├─ send_local_pose (20 Hz): LocalPlayer::sample()
@@ -30,7 +33,9 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`Bytes`, `Protocol`:** the binary wire format from `docs/protocol.md`. `decode` rejects anything malformed.
 - **`Transport`:** the abstract send/disconnect interface, plus `TransportEvent`.
 - **`Session`:** the host/client handshake and relay state machine. It emits `SessionEvent`s.
-  - The host assigns player ids, checks the protocol version and map, relays transforms, and overwrites spoofed ids.
+  - The host assigns player ids, checks the protocol version, game build, mod version and map, relays transforms, and overwrites spoofed ids. A differing DLC set only raises `DlcMismatch`.
+  - `players()` lists everyone with ping; `kick()` rejects and drops a client.
+- **`UiState`:** the status line, the toast queue and the player rows that the overlay and the panel show.
 - **`Authority`:** whether client suppression is on for a given mode, session and role.
 - **`EntityTable`:** net ids to opaque local handles and back, host id allocation, and `match_placed` (nearest candidate within a tolerance).
 - **`ClockSync`:** game-clock arithmetic: once-per-minute detection for the host, the 2-minute snap rule for clients, and repeated-snap detection.
@@ -46,6 +51,9 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
   - Extrapolates briefly when snapshots stop arriving.
 
 ### `net/`: no UE4SS
+- **`SteamTransport`:** implements `core::Transport` over `ISteamNetworkingSockets` (P2P through Valve's relay). Game thread only: `poll()` runs the socket callbacks and reads messages. A client gives up after 15 s; a deliberate close carries end reason 1001 so the other side can tell it from a drop.
+- **`SteamLobby`:** a friends-only lobby that carries the host's Steam ID and protocol version, the invite overlay, rich presence, and the three ways a friend arrives (invite accepted in game, "Join game" in Steam, or `+connect_lobby` when Steam launches the game).
+- **`MultiTransport`:** lets a host accept players over ENet and Steam at once, with its own peer ids mapped to each inner transport.
 - **`EnetTransport`:** implements `core::Transport`.
   - One ENet thread per session, with mutex-guarded in and out queues.
   - Channel 0 is reliable; channel 1 is unreliable and sequenced.
@@ -53,15 +61,22 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **Shutdown:** UE4SS skips mod cleanup when the process exits, so `dllmain` watches for actors ending play with `Quit` and calls `CoopController::on_game_quit()`. That closes the network (peers get a goodbye, the ENet thread is joined) and leaves the world, which is being torn down, alone.
 
 ### `platform/`: no UE4SS
+- **`SteamApi`, `SteamNetworking`, `SteamCallbacks`:** the Steamworks flat API resolved at run time from the `steam_api64.dll` the game already loaded (SDK v155), with our own minimal declarations in `SteamTypes.h`. Nothing works until the game has a Steam user, and then only from the game thread. Steam runs callbacks on the engine's thread; `SteamCallbacks` copies them into a queue that `drain()` dispatches on the game thread.
 - **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`).
 - **`SaveGuard`:** backs up a client's world saves (`AutoSave*`, `GameSave_*`, `SaveSlots.sav`) to `Saved/GSSCoop/` on join and puts them back later. It works on the files because the game saves from native code that no hook sees. The "armed" marker lives on disk, so a crash mid-session is recovered on the next start. Unit-tested.
 
 ### `mod/common/` (static lib `GSSCommon`, shared by all C++ mods, no UE4SS)
-- **`Platform`:** a monotonic clock and `own_window_has_focus`.
-- **`Ini`:** `ensure_ini`, `ini_string` and `ini_int`.
+- **`Platform`:** a monotonic clock, `own_window_has_focus` and `open_folder`.
+- **`Ini`:** `ensure_ini`, `ini_string`, `ini_int` and `ini_write`.
 
 ### `game/`: the only layer that includes UE4SS/Unreal headers
-- **`CoopController`:** owns the hook registry, transport, session, local player and puppets. It's driven by `tick()`.
+- **`CoopController`:** owns the hook registry, network stack, session, local player and puppets. It's driven by `tick()`, and also runs the panel's commands, lobby events and the main menu flow.
+- **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Network] Transport`). It also fills the handshake's game identity (Steam build id and installed DLCs).
+- **`SessionUi`:** turns session events into toasts, and feeds `Overlay` and the ImGui panel (through `UiBridge`) every tick, from `core/UiState`.
+- **`Overlay`:** draws the status line, toasts, name tags and the held-key player list from a post hook on the HUD's `ReceiveDrawHUD` (`docs/systems/ui.md`).
+- **`CoopPanel`, `UiBridge`:** the "Co-op" tab in the UE4SS debug window. It renders on UE4SS's GUI thread, so it only reads a snapshot from `UiBridge` and queues commands that the controller runs on its next tick.
+- **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a per-tick check). The menu stays the game's own.
+- **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu, detects clicks by polling the inner button, and runs the menu's own Continue to load the latest save.
 - **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
   - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
   - The client resolves ids by object path or by class and position, holds weak references, and retries unresolved ones every 2 s.
@@ -112,6 +127,8 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **The game thread never blocks on the network.**
   - The ENet thread never calls UE4SS or Unreal.
   - Keybind callbacks only set atomics.
+  - The ImGui panel only reads `UiBridge` snapshots and queues commands.
+  - Steam callbacks are queued and handled on the game thread.
 - **Layering:** `core/`, `net/` and `platform/` never include UE4SS headers. Dependencies point `game → net → core`.
 - **Weak references:** UObjects are held via `FWeakObjectPtr` and re-checked every use.
   - A map change silently invalidates puppets, and they respawn.
@@ -124,4 +141,4 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 - Both players must load the same map (a save on `DemoMapka`).
 - Customers, vehicles, held items, fuel and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
-- Puppets have no name tag, and they don't show held items or interactions.
+- Puppets don't show held items or interactions.

@@ -9,9 +9,11 @@ namespace gsscoop::platform
 
 struct Config
 {
+    std::filesystem::path path;  // where it was read from, for saving changes made in game
     // [Player]
     std::string player_name{"Player"};
     // [Network]
+    std::string transport{"Auto"};  // Auto, Steam or ENet
     std::string join_address{"127.0.0.1"};
     std::uint16_t port{7777};
     // [Features]
@@ -23,6 +25,9 @@ struct Config
     bool lock_stations{true};
     bool share_customers{true};
     bool serve_host_customers{true};
+    bool no_pause_in_session{true};
+    bool show_overlay{true};
+    bool name_tags{true};
     bool protect_client_saves{true};
     bool verbose_log{false};
     bool hook_probe{false};

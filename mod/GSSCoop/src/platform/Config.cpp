@@ -14,7 +14,11 @@ constexpr const char* k_default_ini = R"(; GSSCoop configuration. Delete this fi
 Name=Player
 
 [Network]
-; Address the Join key (F8) connects to. LAN IP of the host, or 127.0.0.1 for two instances on one PC.
+; Auto: host over Steam and ENet at once, join over Steam for invites and ENet for an IP address.
+; Steam: Steam only. ENet: direct UDP only (no Steam lobby or invites).
+Transport=Auto
+; Address the Join key (F8) connects to when you were not invited through Steam: the host's LAN IP,
+; 127.0.0.1 for two instances on one PC, or steam:<the host's 64-bit Steam ID>.
 JoinAddress=127.0.0.1
 ; UDP port the host listens on and clients connect to. Forward/allow it in the firewall for internet play.
 Port=7777
@@ -36,6 +40,12 @@ LockStations=1
 ShareCustomers=1
 ; A client showing the host's customers can check them out at its register; the host pays (1 = on).
 ServeHostCustomers=1
+; The pause menu (Esc) keeps the shared world running while you are in a session (1 = on).
+NoPauseInSession=1
+; Draw the co-op status line, messages and the player list (hold Left Alt) on screen (1 = on).
+ShowOverlay=1
+; Draw other players' names above their heads (1 = on).
+NameTags=1
 ; While joined as a client, keep your own saves out of the co-op game: they are backed up when you join
 ; and put back before the next map loads (main menu or load game) (1 = on).
 ProtectClientSaves=1
@@ -56,7 +66,9 @@ Config load_or_create_config(const std::filesystem::path& path)
     ensure_ini(path, k_default_ini);
 
     Config c;
+    c.path = path;
     c.player_name = ini_string(path, L"Player", L"Name", c.player_name);
+    c.transport = ini_string(path, L"Network", L"Transport", c.transport);
     c.join_address = ini_string(path, L"Network", L"JoinAddress", c.join_address);
     const int port = ini_int(path, L"Network", L"Port", c.port);
     c.port = (port > 0 && port < 65536) ? static_cast<std::uint16_t>(port) : std::uint16_t{7777};
@@ -68,7 +80,10 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.lock_stations = ini_int(path, L"Features", L"LockStations", 1) != 0;
     c.share_customers = ini_int(path, L"Features", L"ShareCustomers", 1) != 0;
     c.serve_host_customers = ini_int(path, L"Features", L"ServeHostCustomers", 1) != 0;
-    c.protect_client_saves = ini_int(path, L"Features", L"ProtectClientSaves", 1) != 0;
+    c.no_pause_in_session = ini_int(path, L"Features", L"NoPauseInSession", 1) != 0;
+    c.show_overlay = ini_int(path, L"Features", L"ShowOverlay", 1) != 0;
+    c.name_tags = ini_int(path, L"Features", L"NameTags", 1) != 0;
+    c.protect_client_saves =ini_int(path, L"Features", L"ProtectClientSaves", 1) != 0;
     c.verbose_log = ini_int(path, L"Features", L"VerboseLog", 0) != 0;
     c.hook_probe = ini_int(path, L"Features", L"HookProbe", 0) != 0;
     c.suppress_client_logic = ini_int(path, L"Features", L"SuppressClientLogic", 0);

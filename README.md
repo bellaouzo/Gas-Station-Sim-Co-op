@@ -6,7 +6,7 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 18. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
+Current as of protocol 19. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
 
 | What | How it works | Flag |
 |---|---|---|
@@ -16,6 +16,7 @@ Current as of protocol 18. Every feature can be turned off under `[Features]` in
 | Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |
 | Warehouse | Unloading a delivery or taking stock out changes one shared warehouse. | `ShareWarehouse` |
 | Registers and pumps | One player at a time per register and per pump. | `LockStations` |
+| Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `NoPauseInSession` |
 
 **Not synced yet:**
 - **Customers.** Each game spawns its own, so each player serves different customers. With `SuppressClientLogic=1` a client shows the host's customers and cars instead, moving and animating like the host's. Clients also know what each one is doing (shopping, queueing at the register, fueling) and in what order they reached each station. A client can check out the host's customers at its register (`ServeHostCustomers`, on by default); the host pays and the customer reacts and leaves on both screens. Fueling them from a client isn't possible yet.
@@ -23,16 +24,15 @@ Current as of protocol 18. Every feature can be turned off under `[Features]` in
 - **Items in hand, thrown items and trash.**
 - **Fuel tank levels and fuel prices.**
 - **Employees, popularity, upgrades and building.**
-- **Pausing.** The host's ESC menu stops the host's clock, and clients get pulled back to it.
 - **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see Playing).
 
 ## Compatibility
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 18 |
+| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 19 |
 
-Both players need the **same GSSCoop version**; the host rejects a different protocol.
+Both players need the **same GSSCoop version and game build**; the host turns away a different protocol, mod version or game build with a message. Different DLCs are allowed, with a warning, but DLC content isn't synced.
 
 ## Playing (milestone 1)
 
@@ -41,13 +41,14 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
    - Copy `main.dll` into `Win64\ue4ss\Mods\GSSCoop\dlls\`.
    - Add the line `GSSCoop : 1` to `ue4ss\Mods\mods.txt`, above the `Keybinds` line.
    - Developers can do both with `.\scripts\deploy.ps1 -Mod GSSCoop` instead.
-3. **Configure.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini`. Set your `Name`, and on the client set the host's `JoinAddress`.
-4. **Load the map.** Both players load a save on the same map.
-5. **Connect.** The host presses **F6**, and the client presses **F8**. Press the same key again to leave.
-   - The host must allow UDP port 7777 through the firewall.
-   - For internet play, the host must also forward UDP 7777 on their router.
-   - If the host can't be reached, the client gives up after about 5 s and logs why (`ue4ss\UE4SS.log`).
-   - If a game closes, the other side ends the session or removes that player right away. If a game crashes or the connection drops, that takes 5 to 10 s.
+3. **Set your name.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini` and set `Name`, or set it in the **Co-op** tab of the UE4SS window (Ctrl+O).
+4. **Host.** Press **Host co-op** in the main menu. It loads your latest save, starts hosting and opens Steam's invite dialog. In game, **F6** does the same.
+5. **Join a friend.** Accept their Steam invite, or right-click them in the Steam friends list and choose **Join game**. If you're at the main menu, your latest save loads first and then you join. **Join co-op** in the main menu opens the friends list.
+   - Steam connects you through Valve's relay, so nobody needs to open ports.
+   - **Without Steam (LAN, or two instances on one PC):** set the host's IP in `JoinAddress`, and press **F8** in game. The host must allow UDP 7777 through the firewall, and forward it on their router for internet play. `Transport=ENet` turns Steam off.
+   - Press F6 or F8 again, or **Leave** in the Co-op tab, to end the session.
+   - If the host can't be reached, you get a message after about 5 s (ENet) or 15 s (Steam). If a game closes, the others see it right away; a crash or a dropped connection takes 5 to 10 s.
+   - **On screen:** a status line at the top left, messages for joins, leaves and errors, and names above other players. Hold **Left Alt** for the player list with ping. The host can kick from the Co-op tab.
 6. **Your own saves are safe as a client.** Joining backs up your saves, and they are put back when you leave and again before the next map loads.
    - Anything the game saves while you're joined, or after you leave but before you return to the menu or load a save, is moved to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` rather than deleted.
    - If the game closes mid-session, the backup is put back the next time you start it with GSSCoop installed.
@@ -61,7 +62,7 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
 
 | Path | What it is |
 |---|---|
-| `mod/GSSCoop/` | The UE4SS **C++** mod. Its layers are `src/core` (pure), `net` (ENet), `platform`, and `game` (UE4SS). |
+| `mod/GSSCoop/` | The UE4SS **C++** mod. Its layers are `src/core` (pure), `net` (ENet and Steam), `platform` (config, saves, Steamworks), and `game` (UE4SS). |
 | `mod/common/` | Code shared by the C++ mods: clock, window focus, INI helpers. |
 | `mod/GSSTracer/` | A research **C++** mod that logs which game functions run when you do something. |
 | `mod/tests/` | Off-game unit tests for every mod's pure code. |

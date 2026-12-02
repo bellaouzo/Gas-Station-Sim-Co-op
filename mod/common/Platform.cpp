@@ -19,4 +19,10 @@ bool own_window_has_focus()
     return pid == GetCurrentProcessId();
 }
 
+bool open_folder(const std::filesystem::path& folder)
+{
+    const auto result = ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return reinterpret_cast<INT_PTR>(result) > 32;
+}
+
 } // namespace gsscoop::platform

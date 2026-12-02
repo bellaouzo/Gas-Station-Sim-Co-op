@@ -1,17 +1,17 @@
 # Network protocol (draft, milestone 1)
 
-- **Transport:** ENet over UDP, default port 7777.
+- **Transport:** ENet over UDP (default port 7777) or Steam networking sockets (P2P through Valve's relay, virtual port 0). A host listens on both at once by default; a client uses Steam when it joins through a Steam invite or `steam:<id>`, and ENet for an IP address. The messages are the same on both.
 - **Authority:** the host is authoritative.
 - **Encoding:** every packet starts with `u8 type`. All fields are little-endian.
-- **Version check:** a `PROTOCOL_VERSION` mismatch rejects the join.
-- **Disconnects:** every disconnect a side starts (leaving, closing the game, a Reject) carries ENet disconnect data 1. A disconnect with data 0 is a timeout, so the other side can log it as a crash or lost connection.
-- **Timeouts:** a client gives up connecting after 5 s, and gives up on the handshake if no `Welcome` or `Reject` arrives within 10 s. A connected peer that stops acknowledging is dropped after 5 to 10 s.
+- **Handshake checks:** in order: protocol version, game build (only when both sides know theirs), mod version, map, room. Different DLC sets never block a join; both sides raise a DLC mismatch event with the lists only one side has. A kick is a `Reject` with reason 6 followed by a disconnect, and the others get `PlayerLeft`.
+- **Disconnects:** every disconnect a side starts (leaving, closing the game, a Reject) carries ENet disconnect data 1, or Steam end reason 1001. Anything else is a timeout or a dropped connection, so the other side can log it as a crash or lost connection.
+- **Timeouts:** a client gives up connecting after 5 s over ENet or 15 s over Steam, and gives up on the handshake if no `Welcome` or `Reject` arrives 5 s after that. A connected peer that stops acknowledging is dropped after 5 to 10 s.
 
 | Type | Name | Dir | Channel | Fields |
 |---|---|---|---|---|
-| 1 | Hello | C→H | reliable | `u16 protocolVersion`, `str name`, `str mapName` |
-| 2 | Welcome | H→C | reliable | `u8 yourId`, `u8 count`, then `count × {u8 id, str name}` for existing players |
-| 3 | Reject | H→C | reliable | `u8 reason` (1 = version, 2 = map mismatch, 3 = full), `str message` |
+| 1 | Hello | C→H | reliable | `u16 protocolVersion`, `str name`, `str mapName`, `str modVersion`, `u32 gameBuild` (0 = unknown), `u8 nDlcs` (≤ 64), `nDlcs × u32 dlcId` (strictly ascending). A Hello with any other protocol version is read for its version only, whatever follows, so the host can still reject it |
+| 2 | Welcome | H→C | reliable | `u8 yourId`, `u8 count`, then `count × {u8 id, str name}` for existing players, then the host's `str modVersion`, `u32 gameBuild`, `u8 nDlcs` (≤ 64), `nDlcs × u32 dlcId` (strictly ascending) |
+| 3 | Reject | H→C | reliable | `u8 reason` (1 = version, 2 = map mismatch, 3 = full, 4 = game build, 5 = mod version, 6 = kicked), `str message` |
 | 4 | PlayerJoined | H→all | reliable | `u8 id`, `str name` |
 | 5 | PlayerLeft | H→all | reliable | `u8 id` |
 | 10 | PlayerTransform | any | unreliable-sequenced | `u8 id`, `u32 seq`, `f64 time`, `f32×3 pos`, `f32×3 rot (P,Y,R)`, `f32×3 vel` |
@@ -45,7 +45,7 @@
 - **Blobs:** `u16 length` followed by raw bytes (max 65535).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.
-- **Protocol version:** 18. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`; version 8 added `ActionRequest`, `ActionResult` and `ActionApplied`; version 9 added `CustomerSpawn` and `CustomerGone`; version 10 added `AiTransforms`; version 11 added the car paint to `CustomerSpawn`; version 12 added pose flags to `AiTransforms` and `CustomerAnim`; version 13 added `CustomerMontage` and the in-car pose flags; version 14 changed pose flag bit 1 to "attached to its car" and dropped bit 2; version 15 added the anim Blueprint's car state as bits 2-4; version 16 added the pawn's `MovementType` as bits 5-6; version 17 added `CustomerTask`; version 18 added `CheckoutBasket` and `CheckoutResult`.
+- **Protocol version:** 19. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`; version 8 added `ActionRequest`, `ActionResult` and `ActionApplied`; version 9 added `CustomerSpawn` and `CustomerGone`; version 10 added `AiTransforms`; version 11 added the car paint to `CustomerSpawn`; version 12 added pose flags to `AiTransforms` and `CustomerAnim`; version 13 added `CustomerMontage` and the in-car pose flags; version 14 changed pose flag bit 1 to "attached to its car" and dropped bit 2; version 15 added the anim Blueprint's car state as bits 2-4; version 16 added the pawn's `MovementType` as bits 5-6; version 17 added `CustomerTask`; version 18 added `CheckoutBasket` and `CheckoutResult`; version 19 added the mod version, game build and DLC list to `Hello` and `Welcome`, and the game build, mod version and kicked reject reasons.
 - **Station locks:** the first claim wins. A losing claim gets a `LockState` naming the holder, joining players get every held lock, and a leaving player's locks are freed.
 - **Shelves:** products are named by class path (for example `/Game/Blueprints/Items/Food/Food_1.Food_1_C`). See `docs/systems/shop.md`, "Implemented: shared shelf contents".
 - **Time:** the host sends `TimeSync` once per game minute (1 real second) and to each joining player. The fields are copied raw from `AGSSGameState.TimeStruct` and the sky's `Time of Day` / `Internal Time of Day`. Clients only apply it when their clock is 2 or more game minutes off. See `docs/systems/time.md`.
