@@ -307,7 +307,7 @@ void CustomerShare::update(UWorld* world, double now)
         remove_local_customers();
     }
     m_cars.update(world, now);
-    m_walkers.update(world, now);
+    m_walkers.update(world, now, m_cars);
 }
 
 // The customers this game loaded or spawned itself would sit exactly under the host's replicas
@@ -434,7 +434,7 @@ void CustomerShare::send_transforms(core::Session& session, double now)
             std::uint8_t flags = actor_hidden(actor) ? core::k_pose_hidden : 0;
             if (m_roster.find(id))
             {
-                flags |= read_car_flags(actor);  // customers only, not cars
+                flags |= attached_to_car(actor) ? core::k_pose_in_vehicle : 0;  // customers only, not cars
             }
             core::AiPose pose{id, {}, {}, flags};
             read_pose(actor, pose.pos, pose.rot);

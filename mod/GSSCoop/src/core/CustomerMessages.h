@@ -44,10 +44,8 @@ struct CustomerGoneMsg
     NetId id{k_no_entity};
 };
 
-inline constexpr std::uint8_t k_pose_hidden = 1;  // the host hides the actor
-// Copied from the customer's body animation Blueprint: sitting in a car, and the car entry done.
-inline constexpr std::uint8_t k_pose_in_vehicle = 2;
-inline constexpr std::uint8_t k_pose_car_entered = 4;
+inline constexpr std::uint8_t k_pose_hidden = 1;      // the host hides the actor
+inline constexpr std::uint8_t k_pose_in_vehicle = 2;  // the customer is attached to its car (seated)
 
 struct AiPose
 {

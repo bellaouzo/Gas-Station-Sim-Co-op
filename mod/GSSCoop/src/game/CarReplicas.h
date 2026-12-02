@@ -32,6 +32,7 @@ class CarReplicas
     void clear();
 
     std::size_t count() const { return m_cars.size(); }
+    RC::Unreal::UObject* actor(core::NetId id) const;
 
   private:
     struct Car

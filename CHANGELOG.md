@@ -37,7 +37,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - **Output:** an indented trace with a summary.
   - **Arguments:** functions listed in `[Params] Functions` are logged with their input values, for example `UpdateHappyAngry(Count=-1, ...)`. Calls whose frame can't be read show `(?)`.
 - GSSCoop hook layer (`HookRegistry`): pre/post hooks on native and Blueprint UFunctions declared in one line by path, with parameters read by name and size-checked. Missing functions are retried and logged once. `[Features] HookProbe=1` logs wallet changes and customer payouts through it.
-- Customer montages and car seats, protocol 13: replicas get in and out of cars with the host's montages and sit while driving.
+- Customer montages and car seats, protocols 13-14: replicas get in and out of cars with the host's montages and are attached to the replica car while the host's customer sits in its car.
 - Customer replicas, protocol 12: a client with `SuppressClientLogic=1` also shows the host's customers on foot, walking and idling with their speed, hidden while inside a car, and playing the host's paying, angry and talking animations (`CustomerAnim`).
 - Car colours, protocol 11: replica cars get the host car's random paint (every override on its paint material). A client showing replicas also removes the customers its own save loaded, which sat under the replicas and made them flicker.
 - Customer car replicas, protocol 10: the host streams `AiTransforms` (customer and car positions) at 20 Hz. A client with `SuppressClientLogic=1` spawns the host's cars without AI or physics and moves them with the host's. Customers on foot are not shown yet.

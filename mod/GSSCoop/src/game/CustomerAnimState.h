@@ -1,6 +1,7 @@
 #pragma once
-// A customer's animation state that the host copies to the client's replica: the in-car flags of the
-// body animation Blueprint, and montages (getting in and out of a car, paying, ...). Game thread only.
+// A customer's animation state that the host copies to the client's replica: sitting in its car (the
+// game attaches a seated customer to the car) and montages (getting in and out, paying, ...).
+// Game thread only.
 #include "core/Protocol.h"
 
 #include <cstdint>
@@ -15,9 +16,11 @@ namespace gsscoop::game
 
 RC::Unreal::UObject* anim_instance(RC::Unreal::UObject* mesh);
 
-// k_pose_in_vehicle / k_pose_car_entered from the pawn's body animation Blueprint.
-std::uint8_t read_car_flags(RC::Unreal::UObject* pawn);
-void write_car_flags(RC::Unreal::UObject* pawn, std::uint8_t flags);
+// Host: the customer sits in a car (the game attaches it there while seated).
+bool attached_to_car(RC::Unreal::UObject* pawn);
+// Client: seat the replica in the replica car the way the host's customer sits, or get it out again.
+void seat_in_car(RC::Unreal::UObject* pawn, RC::Unreal::UObject* car);
+void leave_car(RC::Unreal::UObject* pawn);
 
 // Host: a montage started on one of the customer's meshes.
 core::CustomerMontageMsg describe_montage(core::NetId id, RC::Unreal::UObject* mesh, RC::Unreal::UObject* montage,

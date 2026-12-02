@@ -46,6 +46,7 @@ void WalkerReplicas::add(const core::CustomerSpawnMsg& spawn)
     w.character_class = spawn.character_class;
     w.start.pos = spawn.pos;
     w.start.rot = spawn.rot;
+    w.vehicle = spawn.vehicle;
 }
 
 void WalkerReplicas::remove(core::NetId id)
@@ -74,11 +75,11 @@ void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
         t.pose.rot = p.rot;
         it->second.interp.push(t, now);
         it->second.hidden = (p.flags & core::k_pose_hidden) != 0;
-        it->second.car_flags = p.flags & (core::k_pose_in_vehicle | core::k_pose_car_entered);
+        it->second.in_car = (p.flags & core::k_pose_in_vehicle) != 0;
     }
 }
 
-void WalkerReplicas::update(UWorld* world, double now)
+void WalkerReplicas::update(UWorld* world, double now, const CarReplicas& cars)
 {
     if (!world)
     {
@@ -101,7 +102,7 @@ void WalkerReplicas::update(UWorld* world, double now)
                 continue;
             }
         }
-        move(actor, w, pose, now);
+        move(actor, w, pose, now, w.in_car ? cars.actor(w.vehicle) : nullptr);
     }
 }
 
@@ -161,26 +162,38 @@ UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const c
     }
     w.actor = FWeakObjectPtr(actor);
     w.hidden_shown = false;
-    w.car_flags_shown = 0;
+    w.seated = FWeakObjectPtr();
     w.last_time = -1.0;
     log_verbose(k_system, std::format("customer {} ({}) shown", id, short_class_name(w.character_class)));
     return actor;
 }
 
-void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, double now)
+void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, double now, UObject* car)
 {
-    place_actor(actor, pose);
     if (w.hidden != w.hidden_shown)
     {
         w.hidden_shown = w.hidden;
         set_hidden(actor, w.hidden);
     }
-    // Only on a change: the replica's own montage notifies set these too.
-    if (w.car_flags != w.car_flags_shown)
+    UObject* seated = w.seated.Get();
+    if (car && car != seated)
     {
-        w.car_flags_shown = w.car_flags;
-        write_car_flags(actor, w.car_flags);
+        place_actor(actor, pose);
+        seat_in_car(actor, car);  // from here the car carries it, like the host's customer
+        w.seated = FWeakObjectPtr(car);
+        return;
     }
+    if (!car && seated)
+    {
+        leave_car(actor);
+        w.seated = FWeakObjectPtr();
+        w.last_time = -1.0;
+    }
+    if (car)
+    {
+        return;
+    }
+    place_actor(actor, pose);
     UObject* movement = field_object(actor, STR("CharacterMovement"));
     auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
     if (velocity && w.last_time >= 0.0 && now > w.last_time)

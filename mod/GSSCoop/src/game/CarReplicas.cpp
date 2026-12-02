@@ -114,6 +114,12 @@ void CarReplicas::update(UWorld* world, double now)
     }
 }
 
+UObject* CarReplicas::actor(core::NetId id) const
+{
+    const auto it = m_cars.find(id);
+    return it != m_cars.end() ? it->second.actor.Get() : nullptr;
+}
+
 void CarReplicas::clear()
 {
     for (auto& [id, car] : m_cars)

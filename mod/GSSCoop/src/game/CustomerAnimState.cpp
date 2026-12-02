@@ -15,16 +15,7 @@ namespace
 
 using namespace RC::Unreal;
 
-// Plain Blueprint bools (one byte each) on NPC_NBM_*_AnimBp_C.
-struct CarFlag
-{
-    const wchar_t* property;
-    std::uint8_t bit;
-};
-constexpr CarFlag k_car_flags[] = {
-    {STR("Vehicle"), core::k_pose_in_vehicle},
-    {STR("bCarEnterFinished"), core::k_pose_car_entered},
-};
+constexpr std::uint8_t k_keep_world = 1;  // EAttachmentRule::KeepWorld / EDetachmentRule::KeepWorld
 
 UObject* load_object(const std::string& path)
 {
@@ -51,30 +42,34 @@ UObject* anim_instance(UObject* mesh)
     return get.invoke() ? get.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
 }
 
-std::uint8_t read_car_flags(UObject* pawn)
+bool attached_to_car(UObject* pawn)
 {
-    UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
-    std::uint8_t flags = 0;
-    for (const auto& f : k_car_flags)
-    {
-        const auto* value = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(f.property) : nullptr;
-        if (value && *value)
-        {
-            flags |= f.bit;
-        }
-    }
-    return flags;
+    FunctionCall get(pawn, STR("GetAttachParentActor"));
+    return get.invoke() && get.get<UObject*>("ReturnValue").value_or(nullptr) != nullptr;
 }
 
-void write_car_flags(UObject* pawn, std::uint8_t flags)
+void seat_in_car(UObject* pawn, UObject* car)
 {
-    UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
-    for (const auto& f : k_car_flags)
+    // The car-entry notifies read the customer's Vehicle, which a replica never got from the AI.
+    if (auto** vehicle = pawn->GetValuePtrByPropertyNameInChain<UObject*>(STR("Vehicle")))
     {
-        if (auto* value = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(f.property) : nullptr)
-        {
-            *value = (flags & f.bit) ? 1 : 0;
-        }
+        *vehicle = car;
+    }
+    FunctionCall attach(pawn, STR("K2_AttachToActor"));
+    if (attach.set<UObject*>("ParentActor", car) && attach.set<std::uint8_t>("LocationRule", k_keep_world) &&
+        attach.set<std::uint8_t>("RotationRule", k_keep_world) && attach.set<std::uint8_t>("ScaleRule", k_keep_world))
+    {
+        attach.invoke();
+    }
+}
+
+void leave_car(UObject* pawn)
+{
+    FunctionCall detach(pawn, STR("K2_DetachFromActor"));
+    if (detach.set<std::uint8_t>("LocationRule", k_keep_world) && detach.set<std::uint8_t>("RotationRule", k_keep_world) &&
+        detach.set<std::uint8_t>("ScaleRule", k_keep_world))
+    {
+        detach.invoke();
     }
 }
 
