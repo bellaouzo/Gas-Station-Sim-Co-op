@@ -43,6 +43,8 @@ class CarReplicas
         core::Interpolator interp;
         RC::Unreal::FWeakObjectPtr actor;
         double next_spawn{};
+        bool shown{};
+        bool lost_logged{};
     };
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::NetId id, const Car& car, const core::Pose& pose);

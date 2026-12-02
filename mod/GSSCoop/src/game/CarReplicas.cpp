@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <format>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -149,12 +150,17 @@ void CarReplicas::update(UWorld* world, double now)
                 continue;
             }
             car.next_spawn = now + k_spawn_retry;
+            if (car.shown && !std::exchange(car.lost_logged, true))
+            {
+                log_warn(k_system, std::format("car {} was removed by this game; showing it again", id));
+            }
             actor = spawn(world, id, car, pose);
             car.actor = FWeakObjectPtr(actor);
             if (!actor)
             {
                 continue;
             }
+            car.shown = true;
         }
         place(actor, pose);
     }

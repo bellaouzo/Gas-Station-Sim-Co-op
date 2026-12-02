@@ -45,6 +45,7 @@ class CustomerShare
     void scan_existing();
     void drop_dead(core::Session& session);
     void send_transforms(core::Session& session, double now);
+    void remove_local_customers();
 
     core::CustomerRoster m_roster;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;  // host only
@@ -55,6 +56,7 @@ class CustomerShare
     bool m_running{};
     bool m_scanned{};
     bool m_show_cars{};
+    bool m_cleared{};
     double m_next_check{};
     double m_next_send{};
     std::uint32_t m_seq{};

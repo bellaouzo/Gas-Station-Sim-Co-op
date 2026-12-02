@@ -2,6 +2,7 @@
 
 #include "CarPaint.h"
 #include "EntityRegistry.h"
+#include "FunctionCall.h"
 #include "HookRegistry.h"
 #include "Log.h"
 #include "core/Version.h"
@@ -40,6 +41,30 @@ UObject* actor_field(UObject* obj, const TCHAR* name)
 {
     auto** p = obj->GetValuePtrByPropertyNameInChain<UObject*>(name);
     return p && live_actor(*p) ? *p : nullptr;
+}
+
+// Employees share the customers' Blueprint base and may share their controller.
+bool is_employee(UObject* pawn)
+{
+    for (UClass* cls = pawn->GetClassPrivate(); cls; cls = cls->GetSuperClass())
+    {
+        if (cls->GetName() == STR("Employee_Base_C"))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The customer behind an AI controller, or null for anything else.
+UObject* customer_of(UObject* controller)
+{
+    if (!controller || controller->IsUnreachable() || controller->HasAnyFlags(RF_ClassDefaultObject))
+    {
+        return nullptr;
+    }
+    UObject* pawn = actor_field(controller, STR("Pawn"));
+    return pawn && !is_employee(pawn) ? pawn : nullptr;
 }
 
 std::string class_path(UObject* obj)
@@ -89,6 +114,7 @@ void CustomerShare::stop()
     m_running = false;
     m_scanned = false;
     m_show_cars = false;
+    m_cleared = false;
     m_roster.clear();
     m_actors.clear();
     m_outgoing.clear();
@@ -169,15 +195,47 @@ void CustomerShare::on_transforms(const core::AiTransformsMsg& msg, double now)
 
 void CustomerShare::update(UWorld* world, double now)
 {
-    if (m_show_cars)
+    if (!m_show_cars)
     {
-        m_cars.update(world, now);
+        return;
     }
+    if (!m_cleared)
+    {
+        m_cleared = true;
+        remove_local_customers();
+    }
+    m_cars.update(world, now);
+}
+
+// The customers this game loaded or spawned itself would sit exactly under the host's replicas
+// (both games load the same save), so they go. New ones are already skipped by ClientAuthority.
+void CustomerShare::remove_local_customers()
+{
+    std::vector<UObject*> controllers;
+    UObjectGlobals::FindAllOf(STR("AI_Human_C"), controllers);
+    std::size_t removed = 0;
+    for (UObject* controller : controllers)
+    {
+        UObject* pawn = customer_of(controller);
+        if (!pawn)
+        {
+            continue;
+        }
+        UObject* vehicle = actor_field(pawn, STR("Vehicle"));
+        const FWeakObjectPtr car(vehicle);
+        FunctionCall(pawn, STR("DestroySelf")).invoke();  // the game's own despawn, which ends its tasks
+        if (auto* left = static_cast<AActor*>(car.Get()))
+        {
+            left->K2_DestroyActor();
+        }
+        ++removed;
+    }
+    log_info(k_system, std::format("removed {} of this game's own customers; the host's are shown instead", removed));
 }
 
 void CustomerShare::track(UObject* controller)
 {
-    UObject* pawn = controller && !controller->IsUnreachable() ? actor_field(controller, STR("Pawn")) : nullptr;
+    UObject* pawn = customer_of(controller);
     if (!pawn)
     {
         return;
