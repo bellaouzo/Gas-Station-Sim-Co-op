@@ -45,6 +45,7 @@ add_library(${TARGET} SHARED
     src/game/Log.cpp
     src/game/MoneyShare.cpp
     src/game/PuppetManager.cpp
+    src/game/RemoteCheckout.cpp
     src/game/ShelfShare.cpp
     src/game/StationLocks.cpp
     src/game/WarehouseShare.cpp

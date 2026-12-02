@@ -220,6 +220,25 @@ Bytes encode(const Message& msg)
                        w.f32(m.rate);
                        w.f32(m.start);
                    },
+                   [&](const CheckoutBasketMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::CheckoutBasket));
+                       w.u32(m.station);
+                       w.u32(m.customer);
+                       const auto count = static_cast<std::uint8_t>(std::min<std::size_t>(m.items.size(), 255));
+                       w.u8(count);
+                       for (std::size_t i = 0; i < count; ++i)
+                       {
+                           w.str(m.items[i].item_class);
+                           w.u32(static_cast<std::uint32_t>(m.items[i].amount));
+                       }
+                   },
+                   [&](const CheckoutResultMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::CheckoutResult));
+                       w.u32(m.station);
+                       w.u32(m.customer);
+                       w.u8(m.result);
+                       w.f32(m.money);
+                   },
                    [&](const CustomerTaskMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::CustomerTask));
                        w.u32(m.id);

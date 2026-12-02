@@ -26,8 +26,10 @@ class ReplicaSpawner
     // Null if the class can't be loaded (logged once per class) or the spawn fails.
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, const std::string& class_path, const core::Pose& pose);
 
-  private:
+    // Finds the class, or loads it if no instance has loaded it yet. Cached.
     RC::Unreal::UClass* load_class(const std::string& path);
+
+  private:
 
     std::map<std::string, RC::Unreal::FWeakObjectPtr> m_classes;
     std::set<std::string> m_failed;

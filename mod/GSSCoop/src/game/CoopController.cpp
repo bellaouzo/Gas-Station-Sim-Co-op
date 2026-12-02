@@ -59,11 +59,16 @@ CoopController::CoopController(platform::Config config)
     {
         m_customers.install(m_hooks);
     }
+    if (m_config.share_customers && m_config.serve_host_customers)
+    {
+        m_checkout.install(m_hooks);
+    }
 }
 
 CoopController::~CoopController()
 {
     m_locks.stop();  // its block callback reads m_entities, which is destroyed before the hooks
+    m_checkout.detach();  // same, and the world may be gone, so it leaves the replicas alone
     m_transport.stop();
 }
 
@@ -131,6 +136,7 @@ void CoopController::sync_entities(double now)
     m_warehouse.tick(*m_session, now);
     m_locks.tick(*m_session, m_entities, now);
     m_customers.tick(*m_session, now);
+    m_checkout.tick(*m_session);
     m_action_client.expire(now, k_action_timeout);
 }
 
@@ -215,6 +221,10 @@ void CoopController::start(core::Role role, double now)
     {
         // Replicas only replace customers the client no longer spawns itself.
         m_customers.start(role, m_entities, core::suppression_active(m_suppress_mode, true, role));
+        if (m_config.serve_host_customers)
+        {
+            m_checkout.start(role, m_entities, m_customers);
+        }
     }
     if (role == core::Role::Host)
     {
@@ -245,6 +255,7 @@ void CoopController::stop(std::string_view reason)
     const bool was_client = m_session && m_session->role() == core::Role::Client;
     m_transport.stop();
     m_session.reset();
+    m_checkout.stop();  // first: it takes the replicas out of the register queue
     m_puppets.clear();
     m_entities.stop();
     m_money.stop();
@@ -333,6 +344,7 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                     m_warehouse.on_join(*m_session, e.player.id, now);
                     m_locks.on_join(*m_session, e.player.id);
                     m_customers.on_join(*m_session, e.player.id);
+                    m_checkout.on_join(*m_session, e.player.id);
                 }
             }
             else if constexpr (std::is_same_v<T, core::ev::WarehouseDelta>)
@@ -426,6 +438,7 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             }
             else if constexpr (std::is_same_v<T, core::ev::CustomerGone>)
             {
+                m_checkout.on_customer_gone(e.id);
                 m_customers.on_gone(e.id);
             }
             else if constexpr (std::is_same_v<T, core::ev::AiTransforms>)
@@ -443,6 +456,15 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             else if constexpr (std::is_same_v<T, core::ev::CustomerTask>)
             {
                 m_customers.on_task(e.task);
+                m_checkout.on_task(e.task);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::CheckoutBasket>)
+            {
+                m_checkout.on_basket(e.basket);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::CheckoutResult>)
+            {
+                m_checkout.on_result(e.from, e.result);
             }
             else if constexpr (std::is_same_v<T, core::ev::ActionResult>)
             {

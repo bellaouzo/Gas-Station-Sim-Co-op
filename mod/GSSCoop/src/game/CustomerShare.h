@@ -48,6 +48,13 @@ class CustomerShare
     const core::CustomerRoster& roster() const { return m_roster; }
     // What each customer is doing, and who is at which station.
     const core::CustomerTasks& tasks() const { return m_tasks; }
+    bool showing_replicas() const { return m_show_cars; }
+    // Host: a customer's pawn and its id.
+    RC::Unreal::UObject* host_customer(core::NetId id) const;
+    core::NetId customer_id(RC::Unreal::UObject* pawn) const;
+    // Client: a host customer's replica and its id.
+    RC::Unreal::UObject* replica(core::NetId id) const { return m_walkers.actor(id); }
+    core::NetId replica_id(RC::Unreal::UObject* actor) const { return m_walkers.id_of(actor); }
 
   private:
     void track(RC::Unreal::UObject* controller);

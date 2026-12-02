@@ -165,6 +165,15 @@ Not covered yet:
 - **The warehouse** is shared separately, by `game/WarehouseShare` (protocol 7, see `orders.md`). Restocking from the toolbar changes both the shelf and the warehouse, and each syncs on its own.
 - Shelves built during a session aren't registered as entities yet.
 
+### Implemented: remote checkout (protocol 18, `game/RemoteCheckout`)
+
+- **Host:** a post hook on `CashShop:PutProductByCustomer` reads the register's `ProductsToScan` (`FCashShopProduct`: class, amount) and sends `CheckoutBasket {register, customer, items}`. The 8 s queue refresh calls it again for the same customer, so it is sent once per customer and register, plus to joining players.
+- **Client:** with replicas shown, the replica becomes a queued customer of the client's own register, the way `GoToCash_C:StartTask` sets up a real one: a `GoToCash_C` object spawned with `GameplayStatics:SpawnObject` (outer: the replica), its `AICharacterBase` and target set, the replica's `CurrentActiveTask` and `TargetActor` pointed at it and the register, the basket added to the replica's `ItemInventory` (`CleanInventory`, `AddSoftItem`), then `AddToQueue` and `PutProductByCustomer`. The player then clicks the register as usual and the game's checkout runs.
+- **End:** the minigame calls the customer's `OnFinishedTask` → `Task Result`. On a replica that call is skipped (a replica never pays locally) and its `TaskResult` and `money` go to the host as `CheckoutResult`.
+- **Host payout:** if the customer still has its `GoToCash_C` task at that register and the host isn't serving it, the host calls `OnFinishedTask(GoToCash_C, SHOP_CUSTOMER_SERVED, result, money)` on it, which pays into the shared wallet and changes popularity, then `FinishBeginTask(result)` on its task, so it reacts and leaves like after a local checkout.
+- **Cleanup:** when the host customer's task moves on (or it despawns, or the session ends), the client calls `LeaveQueue` on its register, empties the replica's inventory and clears its task.
+- **Not yet:** pumps. Untested in game: whether the native minigame accepts a replica with a spawned task, and what the game does with the replica after its fake task ends.
+
 ### Implemented: register lock (protocol 6, `game/StationLocks`)
 
 - Each side watches its registered registers (`ACashShop.bMinigameActive`). When the local player starts the checkout minigame, the register is claimed on the host (`LockClaim`). When it ends, the register is released.

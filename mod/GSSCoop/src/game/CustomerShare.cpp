@@ -310,6 +310,24 @@ void CustomerShare::on_montage(const core::CustomerMontageMsg& montage)
     m_walkers.play_montage(montage);
 }
 
+UObject* CustomerShare::host_customer(core::NetId id) const
+{
+    for (const auto& [handle, weak] : m_actors)
+    {
+        if (id != core::k_no_entity && m_roster.id_of(handle) == id && m_roster.find(id))
+        {
+            return weak.Get();
+        }
+    }
+    return nullptr;
+}
+
+core::NetId CustomerShare::customer_id(UObject* pawn) const
+{
+    const core::NetId id = pawn ? m_roster.id_of(handle_of(pawn)) : core::k_no_entity;
+    return m_roster.find(id) ? id : core::k_no_entity;
+}
+
 void CustomerShare::on_task(const core::CustomerTaskMsg& task)
 {
     if (!m_running)

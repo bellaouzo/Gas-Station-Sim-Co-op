@@ -141,6 +141,24 @@ void WalkerReplicas::play_montage(const core::CustomerMontageMsg& msg)
     }
 }
 
+UObject* WalkerReplicas::actor(core::NetId id) const
+{
+    const auto it = m_walkers.find(id);
+    return it == m_walkers.end() ? nullptr : it->second.actor.Get();
+}
+
+core::NetId WalkerReplicas::id_of(UObject* actor) const
+{
+    for (const auto& [id, w] : m_walkers)
+    {
+        if (actor && w.actor.Get() == actor)
+        {
+            return id;
+        }
+    }
+    return core::k_no_entity;
+}
+
 void WalkerReplicas::clear()
 {
     for (auto& [id, w] : m_walkers)

@@ -121,6 +121,10 @@ void Session::host_receive(PeerId peer, const Message& msg)
     {
         m_events.emplace_back(ev::WarehouseDelta{from->id, *wd});
     }
+    else if (const auto* cr = std::get_if<CheckoutResultMsg>(&msg))
+    {
+        m_events.emplace_back(ev::CheckoutResult{from->id, *cr});
+    }
     else if (const auto* ar = std::get_if<ActionRequestMsg>(&msg))
     {
         m_events.emplace_back(ev::ActionRequest{from->id, *ar});
@@ -323,6 +327,13 @@ void Session::client_receive(const Message& msg)
         if (active())
         {
             m_events.emplace_back(ev::CustomerAnim{*ca});
+        }
+    }
+    else if (const auto* cb = std::get_if<CheckoutBasketMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::CheckoutBasket{*cb});
         }
     }
     else if (const auto* ct = std::get_if<CustomerTaskMsg>(&msg))

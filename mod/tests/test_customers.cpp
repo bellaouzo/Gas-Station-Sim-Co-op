@@ -240,3 +240,28 @@ TEST(customers_tasks_report_changes_once_and_order_each_station)
     CHECK(tasks.at(0).empty());
     CHECK_EQ(tasks.snapshot().size(), std::size_t{2});
 }
+
+TEST(customers_checkout_messages_round_trip_and_reject_bad_ones)
+{
+    const CheckoutBasketMsg basket{7, 51, {{"/Game/Blueprints/Items/Food/Food_1.Food_1_C", 3}}};
+    const auto b = decode(encode(basket));
+    const auto* bm = b ? std::get_if<CheckoutBasketMsg>(&*b) : nullptr;
+    CHECK(bm != nullptr);
+    if (bm)
+    {
+        CHECK(bm->station == 7 && bm->customer == 51 && bm->items.size() == 1);
+        CHECK(bm->items.size() == 1 && bm->items[0].amount == 3 && bm->items[0].item_class == basket.items[0].item_class);
+    }
+    CHECK(!decode(encode(CheckoutBasketMsg{0, 51, {}})).has_value());
+    CHECK(!decode(encode(CheckoutBasketMsg{7, 51, {{"/Game/X.X_C", 0}}})).has_value());
+    CHECK(!decode(encode(CheckoutBasketMsg{7, 51, {{"", 2}}})).has_value());
+
+    const auto r = decode(encode(CheckoutResultMsg{7, 51, 0, 12.32f}));
+    const auto* rm = r ? std::get_if<CheckoutResultMsg>(&*r) : nullptr;
+    CHECK(rm != nullptr && rm->station == 7 && rm->customer == 51 && rm->result == 0 && rm->money == 12.32f);
+    CHECK(!decode(encode(CheckoutResultMsg{7, 0, 0, 1.f})).has_value());
+    CHECK(!decode(encode(CheckoutResultMsg{7, 51, 3, 1.f})).has_value());
+    CHECK(!decode(encode(CheckoutResultMsg{7, 51, 0, -1.f})).has_value());
+    CHECK(!decode(encode(CheckoutResultMsg{7, 51, 0, k_max_checkout_money * 2})).has_value());
+}
+

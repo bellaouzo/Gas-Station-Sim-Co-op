@@ -11,6 +11,7 @@
 #include "ShelfShare.h"
 #include "StationLocks.h"
 #include "PuppetManager.h"
+#include "RemoteCheckout.h"
 #include "WarehouseShare.h"
 #include "core/Actions.h"
 #include "core/Authority.h"
@@ -65,6 +66,7 @@ class CoopController
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
     ClientAuthority m_authority;  // before m_hooks: its block callbacks must outlive the hooks
     StationLocks m_locks;         // same
+    RemoteCheckout m_checkout;    // same
     HookRegistry m_hooks;
     net::EnetTransport m_transport;
     std::unique_ptr<core::Session> m_session;

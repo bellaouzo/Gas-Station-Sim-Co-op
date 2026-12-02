@@ -281,6 +281,35 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         const bool ok = m.id != k_no_entity && (kind == 1 || kind == 2);
         return ok ? std::optional<Message>(m) : std::nullopt;
     }
+    case MsgType::CheckoutBasket: {
+        CheckoutBasketMsg m;
+        m.station = r.u32();
+        m.customer = r.u32();
+        const std::uint8_t count = r.u8();
+        for (std::uint8_t i = 0; i < count && r.ok(); ++i)
+        {
+            BasketItem item;
+            item.item_class = r.str();
+            item.amount = static_cast<std::int32_t>(r.u32());
+            if (item.item_class.empty() || item.amount <= 0)
+            {
+                return std::nullopt;
+            }
+            m.items.push_back(std::move(item));
+        }
+        const bool ok = m.station != k_no_entity && m.customer != k_no_entity;
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::CheckoutResult: {
+        CheckoutResultMsg m;
+        m.station = r.u32();
+        m.customer = r.u32();
+        m.result = r.u8();
+        m.money = r.f32();
+        const bool ok = m.station != k_no_entity && m.customer != k_no_entity && m.result <= k_task_result_max &&
+                        std::isfinite(m.money) && m.money >= 0.f && m.money <= k_max_checkout_money;
+        return ok ? std::optional<Message>(m) : std::nullopt;
+    }
     case MsgType::CustomerTask: {
         CustomerTaskMsg m;
         m.id = r.u32();

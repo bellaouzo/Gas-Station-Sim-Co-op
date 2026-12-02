@@ -54,6 +54,8 @@ struct AiTransforms { AiTransformsMsg transforms; };                // client on
 struct CustomerAnim { CustomerAnimMsg anim; };                      // client only
 struct CustomerMontage { CustomerMontageMsg montage; };             // client only
 struct CustomerTask { CustomerTaskMsg task; };                      // client only
+struct CheckoutBasket { CheckoutBasketMsg basket; };                // client only
+struct CheckoutResult { PlayerId from; CheckoutResultMsg result; }; // host only
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
@@ -62,7 +64,8 @@ using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, 
                                   ev::LockRelease, ev::LockState, ev::WarehouseContents, ev::WarehouseStock,
                                   ev::WarehouseDelta, ev::ActionRequest, ev::ActionResult, ev::ActionApplied,
                                   ev::CustomerSpawn, ev::CustomerGone, ev::AiTransforms,
-                                  ev::CustomerAnim, ev::CustomerMontage, ev::CustomerTask>;
+                                  ev::CustomerAnim, ev::CustomerMontage, ev::CustomerTask,
+                                  ev::CheckoutBasket, ev::CheckoutResult>;
 
 class Session
 {

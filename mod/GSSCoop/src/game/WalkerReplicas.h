@@ -34,6 +34,9 @@ class WalkerReplicas
     void play_montage(const core::CustomerMontageMsg& msg);
     void clear();
 
+    RC::Unreal::UObject* actor(core::NetId id) const;
+    core::NetId id_of(RC::Unreal::UObject* actor) const;
+
   private:
     struct Walker
     {

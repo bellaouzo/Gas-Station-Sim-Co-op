@@ -102,6 +102,31 @@ struct CustomerTaskMsg
     std::uint8_t result{};            // ETaskResult of the task: 0 success, 1 failed, 2 ignore
 };
 
+struct BasketItem
+{
+    std::string item_class;  // class path of the product
+    std::int32_t amount{};   // > 0
+};
+
+// Host: what a customer put on a register's counter, for a client that may serve it.
+struct CheckoutBasketMsg
+{
+    NetId station{k_no_entity};
+    NetId customer{k_no_entity};
+    std::vector<BasketItem> items;
+};
+
+inline constexpr float k_max_checkout_money = 100000.f;
+
+// Client: how its checkout of a host customer ended. The host pays and finishes the customer.
+struct CheckoutResultMsg
+{
+    NetId station{k_no_entity};
+    NetId customer{k_no_entity};
+    std::uint8_t result{};  // ETaskResult
+    float money{};          // what the game would have paid, tip included
+};
+
 struct AiTransformsMsg
 {
     std::uint32_t seq{};
