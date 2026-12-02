@@ -11,7 +11,9 @@
   .\collect-logs.ps1 -GameDir 'E:\Games\Gas Station Simulator'
 #>
 param(
-    [string] $GameDir
+    [string] $GameDir,
+    # skip the "press Enter" at the end (for runs from a terminal)
+    [switch] $NoPause
 )
 $ErrorActionPreference = 'Stop'
 
@@ -100,10 +102,20 @@ try {
         return
     }
     $desktop = [Environment]::GetFolderPath('Desktop')
+    if (-not $desktop -or -not (Test-Path $desktop)) { $desktop = $env:USERPROFILE }
     $zip = Join-Path $desktop ("gsscoop-logs-{0}.zip" -f (Get-Date -Format 'yyyyMMdd-HHmm'))
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
+    if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+    # Compress-Archive treats [ and ] in paths as wildcards and fails on some PowerShell setups.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip)
     Write-Host "Saved $($script:count) files to $zip"
+}
+catch {
+    Write-Host "Failed: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'Send ue4ss\Mods\GSSCoop\gsscoop.log and ue4ss\UE4SS.log from the game folder instead.'
 }
 finally {
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    # "Run with PowerShell" closes the window as soon as the script ends.
+    if (-not $NoPause -and [Environment]::UserInteractive) { Read-Host 'Press Enter to close' | Out-Null }
 }
