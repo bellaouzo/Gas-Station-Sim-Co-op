@@ -28,9 +28,9 @@ namespace ev
 struct Welcomed { PlayerId your_id; };            // client only
 struct Rejected { RejectReason reason; std::string message; };
 struct RemoteJoined { PlayerInfo player; };
-struct RemoteLeft { PlayerId id; };
+struct RemoteLeft { PlayerId id; bool timed_out{}; };
 struct RemoteTransform { PlayerTransform transform; };
-struct Ended { std::string reason; };              // client lost its connection to the host
+struct Ended { std::string reason; bool reached_host{true}; };  // client lost its connection to the host
 struct EntityBound { EntityBindMsg bind; };        // client only
 struct EntityGone { NetId id; };                   // client only
 struct MoneyState { float balance; };              // client only
@@ -97,7 +97,7 @@ class Session
 
     void host_receive(PeerId peer, const Message& msg);
     void host_hello(PeerId peer, const HelloMsg& hello);
-    void host_disconnected(PeerId peer);
+    void host_disconnected(PeerId peer, bool lost);
     void client_receive(const Message& msg);
     void reject(PeerId peer, RejectReason reason, std::string message);
     void send_to_clients(const Message& msg, Channel channel, PeerId except);

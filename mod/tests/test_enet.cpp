@@ -136,6 +136,9 @@ TEST(enet_loopback_exchange_and_disconnect)
     CHECK(pump_until(host, client, [&] {
         return has(host.log, Kind::Disconnected, client_id) && has(client.log, Kind::Disconnected, host_id);
     }));
+    // a goodbye, not a timeout, on both sides
+    CHECK(!find(host.log, Kind::Disconnected)->lost);
+    CHECK(!find(client.log, Kind::Disconnected)->lost);
 
     client.transport.stop();
     host.transport.stop();
@@ -177,6 +180,33 @@ TEST(enet_stop_disconnects_peers_gracefully)
     CHECK(Clock::now() - before < std::chrono::milliseconds(1000));
     // A graceful disconnect arrives within the RTT; an ENet timeout would take well over 3 s.
     CHECK(pump_until(host, client, [&] { return has(client.log, Kind::Disconnected, host_id); }));
+    CHECK(!find(client.log, Kind::Disconnected)->lost);
+}
+
+TEST(enet_unreachable_host_gives_up_at_the_deadline)
+{
+    // Find a free port, then close it so nothing answers there.
+    std::uint16_t port = 0;
+    {
+        EnetTransport probe;
+        port = start_on_free_port(probe);
+    }
+    CHECK(port != 0);
+    if (port == 0)
+    {
+        return;
+    }
+    Side client;
+    Side idle;
+    std::string error;
+    const auto before = Clock::now();
+    CHECK(client.transport.start_client("127.0.0.1", port, error, std::chrono::milliseconds(300)));
+    CHECK(pump_until(client, idle, [&] { return find(client.log, Kind::Disconnected) != nullptr; }));
+    CHECK(Clock::now() - before < std::chrono::milliseconds(2000));
+    const TransportEvent* gone = find(client.log, Kind::Disconnected);
+    CHECK(gone != nullptr && gone->lost);
+    CHECK(find(client.log, Kind::Connected) == nullptr);
+    client.transport.stop();
 }
 
 TEST(enet_start_host_on_used_port_fails)

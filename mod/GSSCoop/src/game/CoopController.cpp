@@ -30,6 +30,8 @@ const char* reject_text(core::RejectReason r)
 }
 
 constexpr double k_action_timeout = 10.0;
+// Past the transport's connect timeout: the host answered but never sent Welcome or Reject.
+constexpr double k_handshake_timeout = 10.0;
 
 // station actors every later sync system refers to; native class names, subclasses included
 constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf", L"FuelStation", L"CashShop", L"TrashBin"};
@@ -67,6 +69,10 @@ CoopController::~CoopController()
 
 void CoopController::tick()
 {
+    if (m_quitting)
+    {
+        return;
+    }
     const double now = platform::now_seconds();
     m_hooks.tick(now);
     handle_requests(now);
@@ -86,6 +92,7 @@ void CoopController::tick()
     }
 
     pump_network(now);
+    check_join_deadline(now);
     if (m_session)
     {
         send_local_pose(now);
@@ -93,6 +100,22 @@ void CoopController::tick()
         m_customers.update(m_local.world(now), now);
         sync_entities(now);
     }
+}
+
+void CoopController::check_join_deadline(double now)
+{
+    if (!m_session || m_session->role() != core::Role::Client || m_session->active() || now < m_join_deadline)
+    {
+        return;
+    }
+    log_error("session", std::format("{} answered but never accepted the join; is it running the same GSSCoop?",
+                                     host_address()));
+    stop("no answer from the host");
+}
+
+std::string CoopController::host_address() const
+{
+    return std::format("{}:{}", m_config.join_address, m_config.port);
 }
 
 void CoopController::sync_entities(double now)
@@ -204,6 +227,7 @@ void CoopController::start(core::Role role, double now)
     m_session->set_map(map);
     m_session_map = map;
     m_next_send = now;
+    m_join_deadline = now + k_handshake_timeout;
     if (role == core::Role::Host)
     {
         log_info("session", std::format("hosting on UDP port {} (map '{}', protocol {})", m_config.port, map,
@@ -211,7 +235,8 @@ void CoopController::start(core::Role role, double now)
     }
     else
     {
-        log_info("session", std::format("joining {}:{} ...", m_config.join_address, m_config.port));
+        log_info("session", std::format("joining {} (gives up after {} s)...", host_address(),
+                                        net::EnetTransport::k_connect_timeout.count() / 1000));
     }
 }
 
@@ -235,6 +260,23 @@ void CoopController::stop(std::string_view reason)
     {
         m_client_saves.after_leave();
     }
+}
+
+void CoopController::on_game_quit()
+{
+    if (m_quitting)
+    {
+        return;
+    }
+    m_quitting = true;
+    if (!m_session)
+    {
+        return;
+    }
+    // Puppets and replicas go down with the world, so only the network is closed here. A client's
+    // saves stay set aside; the next map load after a restart puts them back, as after a crash.
+    m_transport.stop();
+    log_info("session", "session ended (the game is closing)");
 }
 
 void CoopController::on_load_map()
@@ -269,11 +311,12 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             using T = std::decay_t<decltype(e)>;
             if constexpr (std::is_same_v<T, core::ev::Welcomed>)
             {
-                log_info("session", std::format("joined as player {}", e.your_id));
+                log_info("session", std::format("joined {} as player {}", host_address(), e.your_id));
             }
             else if constexpr (std::is_same_v<T, core::ev::Rejected>)
             {
                 log_error("session", std::format("host refused: {} ({})", reject_text(e.reason), e.message));
+                stop("refused by the host");
             }
             else if constexpr (std::is_same_v<T, core::ev::RemoteJoined>)
             {
@@ -341,6 +384,11 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                 m_puppets.remove(e.id);
                 if (m_session->role() == core::Role::Host)
                 {
+                    if (e.timed_out)
+                    {
+                        log_warn("session", std::format("player {} stopped responding (game crashed or connection lost)",
+                                                        e.id));
+                    }
                     m_locks.on_left(*m_session, e.id);
                 }
             }
@@ -402,6 +450,12 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             }
             else if constexpr (std::is_same_v<T, core::ev::Ended>)
             {
+                if (!e.reached_host)
+                {
+                    log_error("session", std::format("could not reach the host at {} (wrong IP? host not on F6 yet? "
+                                                     "firewall blocking UDP {}?)",
+                                                     host_address(), m_config.port));
+                }
                 stop(e.reason);
             }
         },

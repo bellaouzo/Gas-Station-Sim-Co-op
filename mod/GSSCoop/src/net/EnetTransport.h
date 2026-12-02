@@ -5,6 +5,7 @@
 #include "core/Types.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -25,8 +26,12 @@ class EnetTransport final : public core::Transport
     // listens on all interfaces and stops any previous session
     bool start_host(std::uint16_t port, int max_clients, std::string& error);
 
-    // host is a hostname or IPv4; Connected/Disconnected comes back through poll()
-    bool start_client(const std::string& host, std::uint16_t port, std::string& error);
+    // host is a hostname or IPv4; Connected/Disconnected comes back through poll().
+    // A host that doesn't answer within connect_timeout gives a lost Disconnected.
+    bool start_client(const std::string& host, std::uint16_t port, std::string& error,
+                      std::chrono::milliseconds connect_timeout = k_connect_timeout);
+
+    static constexpr std::chrono::milliseconds k_connect_timeout{5000};
 
     // disconnects peers with a bounded wait, then joins the thread. safe to call twice
     void stop();

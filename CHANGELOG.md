@@ -55,6 +55,9 @@ All notable changes to this project are documented here. The format follows [Kee
   - Updated: `fuel.md` (price change, full fill-up with payment), `interaction.md` (trash into bins, trash bag), `customers.md` (visit ending in a cancelled checkout).
   - Key findings: the wallet is per player (`GSSPlayerState:AddMoney`), so co-op needs a host-owned shared wallet. All customer income flows through `AIHumanBase_BP_C:Task Result`. Midnight is not an event: the day number just increments.
 
+- Clean session ends. Closing the game says goodbye to the other players, and the ENet thread is joined before the game exits. A crashed game or dropped connection is noticed after 5 to 10 s instead of 30, and the log says whether a player left or stopped responding.
+- Faster join failure. A client gives up after 5 s when the host doesn't answer and logs the address with likely causes. A host that answers but never accepts the join is dropped after 10 s, and a refused join ends the session at once.
+
 ### Changed
 - `scripts/launch-two.ps1` lays the instances out in columns on the primary screen, each game with its UE4SS Debugging Tools window below it (always on top). The UE4SS text consoles are minimized and other screens are left alone. A hidden watcher (`-Watch`) puts the windows back when loading a save applies the game's own resolution setting, and exits when the games close. `-LayoutOnly` re-applies the layout once. Window helpers are in `scripts/lib/WindowLayout.ps1`.
 - `scripts/build.ps1` only runs the CMake configure step for a new build dir or with `-Reconfigure`. A no-change build dropped from ~45 s to ~3 s.

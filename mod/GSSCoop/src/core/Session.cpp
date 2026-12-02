@@ -44,18 +44,26 @@ void Session::handle(const TransportEvent& event)
     {
         if (host)
         {
-            host_disconnected(event.peer);
+            host_disconnected(event.peer, event.lost);
             return;
         }
         const bool was_connected = m_connected;
         for (const auto& r : m_remotes)
         {
-            m_events.emplace_back(ev::RemoteLeft{r.id});
+            m_events.emplace_back(ev::RemoteLeft{r.id, event.lost});
         }
         m_remotes.clear();
         m_local_id = k_no_player;
         m_connected = false;
-        m_events.emplace_back(ev::Ended{was_connected ? "connection to host closed" : "could not reach host"});
+        if (!was_connected)
+        {
+            m_events.emplace_back(ev::Ended{"could not reach host", false});
+        }
+        else
+        {
+            m_events.emplace_back(ev::Ended{event.lost ? "lost the connection to the host (timed out)"
+                                                       : "the host closed the session"});
+        }
         return;
     }
 
@@ -163,7 +171,7 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     m_events.emplace_back(ev::RemoteJoined{info});
 }
 
-void Session::host_disconnected(PeerId peer)
+void Session::host_disconnected(PeerId peer, bool lost)
 {
     const auto it = std::find_if(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.peer == peer; });
     if (it == m_remotes.end())
@@ -174,7 +182,7 @@ void Session::host_disconnected(PeerId peer)
     m_remotes.erase(it);
     if (id != k_no_player)
     {
-        m_events.emplace_back(ev::RemoteLeft{id});
+        m_events.emplace_back(ev::RemoteLeft{id, lost});
         send_to_clients(PlayerLeftMsg{id}, Channel::Reliable, peer);
     }
 }

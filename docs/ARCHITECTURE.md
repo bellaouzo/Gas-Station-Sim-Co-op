@@ -48,6 +48,8 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`EnetTransport`:** implements `core::Transport`.
   - One ENet thread per session, with mutex-guarded in and out queues.
   - Channel 0 is reliable; channel 1 is unreliable and sequenced.
+  - A client gives up connecting after 5 s, and peers time out after 5 to 10 s. A `Disconnected` event says whether the peer said goodbye or was lost.
+- **Shutdown:** UE4SS skips mod cleanup when the process exits, so `dllmain` watches for actors ending play with `Quit` and calls `CoopController::on_game_quit()`. That closes the network (peers get a goodbye, the ENet thread is joined) and leaves the world, which is being torn down, alone.
 
 ### `platform/`: no UE4SS
 - **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`).

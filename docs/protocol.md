@@ -4,6 +4,8 @@
 - **Authority:** the host is authoritative.
 - **Encoding:** every packet starts with `u8 type`. All fields are little-endian.
 - **Version check:** a `PROTOCOL_VERSION` mismatch rejects the join.
+- **Disconnects:** every disconnect a side starts (leaving, closing the game, a Reject) carries ENet disconnect data 1. A disconnect with data 0 is a timeout, so the other side can log it as a crash or lost connection.
+- **Timeouts:** a client gives up connecting after 5 s, and gives up on the handshake if no `Welcome` or `Reject` arrives within 10 s. A connected peer that stops acknowledging is dropped after 5 to 10 s.
 
 | Type | Name | Dir | Channel | Fields |
 |---|---|---|---|---|

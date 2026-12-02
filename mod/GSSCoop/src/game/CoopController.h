@@ -40,6 +40,8 @@ class CoopController
     void tick();
     // Before the engine loads any map (menu, load game, reload). The old world is about to go.
     void on_load_map();
+    // The game is closing. Says goodbye to peers and leaves the dying world alone.
+    void on_game_quit();
 
     // hooks stay attached with or without a session
     HookRegistry& hooks() { return m_hooks; }
@@ -56,6 +58,8 @@ class CoopController
     void apply(const core::SessionEvent& event, double now);
     void send_local_pose(double now);
     void sync_entities(double now);
+    void check_join_deadline(double now);
+    std::string host_address() const;
 
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
@@ -77,6 +81,8 @@ class CoopController
     ClientSaves m_client_saves;
     std::string m_session_map;
     double m_next_send{};
+    double m_join_deadline{};  // client only, until the host welcomes us
+    bool m_quitting{};
     std::atomic<bool> m_host_requested{false};
     std::atomic<bool> m_join_requested{false};
 };

@@ -25,7 +25,8 @@ struct TransportEvent
 
     Kind kind{};
     PeerId peer{};
-    Bytes data;  // Received only
+    Bytes data;   // Received only
+    bool lost{};  // Disconnected only: timed out or never answered, instead of saying goodbye
 };
 
 class Transport

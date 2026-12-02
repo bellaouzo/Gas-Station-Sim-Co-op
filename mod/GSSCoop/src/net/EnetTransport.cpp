@@ -28,6 +28,7 @@
 #include <system_error>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace gsscoop::net
@@ -42,6 +43,11 @@ using core::TransportEvent;
 
 constexpr enet_uint32 k_service_timeout_ms = 5;
 constexpr auto k_shutdown_budget = std::chrono::milliseconds(300);
+// A pulled cable or crashed game is noticed after 5 to 10 s instead of ENet's 30.
+constexpr enet_uint32 k_peer_timeout_min_ms = 5000;
+constexpr enet_uint32 k_peer_timeout_max_ms = 10000;
+// Sent with every disconnect we start, so the other side can tell a goodbye from a timeout.
+constexpr enet_uint32 k_goodbye = 1;
 constexpr enet_uint8 k_reliable_channel = 0;
 constexpr enet_uint8 k_unreliable_channel = 1;
 static_assert(core::k_channel_count == 2, "channel mapping below assumes two channels");
@@ -103,14 +109,18 @@ struct EnetTransport::Impl
     // network thread only, set up before it starts
     ENetHost* host{};
     std::unordered_map<PeerId, ENetPeer*> peers;
+    std::unordered_set<PeerId> closing;  // we asked these to disconnect
     PeerId next_id{1};  // never reset, so stale ids from an old session can't hit a new peer
+    PeerId connecting{};  // client only, until the host answers
+    std::chrono::steady_clock::time_point connect_deadline;
 
     std::thread thread;
     bool enet_ref{};
 
     PeerId register_peer(ENetPeer* peer);
-    void push(TransportEvent::Kind kind, PeerId peer, Bytes data = {});
+    void push(TransportEvent::Kind kind, PeerId peer, Bytes data = {}, bool lost = false);
     void run();
+    void check_connect_deadline();
     void drain_outgoing();
     void execute(const Command& cmd);
     void handle(const ENetEvent& event);
@@ -124,13 +134,14 @@ PeerId EnetTransport::Impl::register_peer(ENetPeer* peer)
     const PeerId id = next_id++;
     peer->data = reinterpret_cast<void*>(static_cast<std::uintptr_t>(id));
     peers[id] = peer;
+    enet_peer_timeout(peer, 0, k_peer_timeout_min_ms, k_peer_timeout_max_ms);
     return id;
 }
 
-void EnetTransport::Impl::push(TransportEvent::Kind kind, PeerId peer, Bytes data)
+void EnetTransport::Impl::push(TransportEvent::Kind kind, PeerId peer, Bytes data, bool lost)
 {
     std::lock_guard lock(in_mutex);
-    incoming.push_back(TransportEvent{kind, peer, std::move(data)});
+    incoming.push_back(TransportEvent{kind, peer, std::move(data), lost});
 }
 
 void EnetTransport::Impl::run()
@@ -142,16 +153,35 @@ void EnetTransport::Impl::run()
         int result = enet_host_service(host, &event, k_service_timeout_ms);
         if (result < 0)
         {
-            std::this_thread::sleep_for(std::chrono::milliseconds(k_service_timeout_ms));  // don't spin on a socket error
-            continue;
+            // Don't spin on a socket error. A closed port on the target answers with one.
+            std::this_thread::sleep_for(std::chrono::milliseconds(k_service_timeout_ms));
         }
         while (result > 0)
         {
             handle(event);
             result = enet_host_check_events(host, &event);
         }
+        check_connect_deadline();
     }
     shutdown();
+}
+
+void EnetTransport::Impl::check_connect_deadline()
+{
+    if (connecting == 0 || std::chrono::steady_clock::now() < connect_deadline)
+    {
+        return;
+    }
+    const PeerId id = std::exchange(connecting, PeerId{});
+    const auto it = peers.find(id);
+    if (it == peers.end())
+    {
+        return;
+    }
+    it->second->data = nullptr;
+    enet_peer_reset(it->second);
+    peers.erase(it);
+    push(TransportEvent::Kind::Disconnected, id, {}, true);
 }
 
 void EnetTransport::Impl::drain_outgoing()
@@ -176,7 +206,8 @@ void EnetTransport::Impl::execute(const Command& cmd)
     }
     if (cmd.kind == Command::Kind::Disconnect)
     {
-        enet_peer_disconnect_later(it->second, 0);  // flushes queued packets (e.g. a Reject) first
+        closing.insert(cmd.peer);
+        enet_peer_disconnect_later(it->second, k_goodbye);  // flushes queued packets (e.g. a Reject) first
         return;
     }
     const bool reliable = cmd.channel == Channel::Reliable;
@@ -204,6 +235,10 @@ void EnetTransport::Impl::handle(const ENetEvent& event)
         {
             id = register_peer(event.peer);  // incoming client (outgoing peers are registered at connect)
         }
+        if (id == connecting)
+        {
+            connecting = 0;
+        }
         push(Kind::Connected, id);
         break;
     }
@@ -220,9 +255,15 @@ void EnetTransport::Impl::handle(const ENetEvent& event)
     case ENET_EVENT_TYPE_DISCONNECT: {
         const PeerId id = id_of(event.peer);
         event.peer->data = nullptr;  // ENet never clears it and reuses peer slots
+        if (id == connecting)
+        {
+            connecting = 0;
+        }
+        // ENet reports 0 both for a timeout and for a disconnect we started ourselves
+        const bool we_closed = closing.erase(id) > 0;
         if (id != 0 && peers.erase(id) > 0)
         {
-            push(Kind::Disconnected, id);
+            push(Kind::Disconnected, id, {}, event.data != k_goodbye && !we_closed);
         }
         break;
     }
@@ -236,7 +277,7 @@ void EnetTransport::Impl::shutdown()
     drain_outgoing();  // anything the game queued before stop() still goes out
     for (const auto& [id, peer] : peers)
     {
-        enet_peer_disconnect_later(peer, 0);
+        enet_peer_disconnect_later(peer, k_goodbye);
     }
     // Peers that never finished connecting are reset on the spot, without an event.
     std::erase_if(peers, [](const auto& entry) { return entry.second->state == ENET_PEER_STATE_DISCONNECTED; });
@@ -250,7 +291,7 @@ void EnetTransport::Impl::shutdown()
             handle(event);
             if (event.type == ENET_EVENT_TYPE_CONNECT)
             {
-                enet_peer_disconnect_later(event.peer, 0);  // late joiner during shutdown
+                enet_peer_disconnect_later(event.peer, k_goodbye);  // late joiner during shutdown
             }
         }
     }
@@ -260,6 +301,8 @@ void EnetTransport::Impl::shutdown()
         enet_peer_reset(peer);
     }
     peers.clear();
+    closing.clear();
+    connecting = 0;
     enet_host_destroy(host);
     host = nullptr;
 }
@@ -289,6 +332,7 @@ bool EnetTransport::Impl::launch(ENetHost* new_host, std::atomic<bool>& running,
     {
         running = false;
         peers.clear();
+        connecting = 0;
         enet_host_destroy(host);
         host = nullptr;
         error = std::format("could not start the network thread: {}", e.what());
@@ -347,7 +391,8 @@ bool EnetTransport::start_host(std::uint16_t port, int max_clients, std::string&
     return true;
 }
 
-bool EnetTransport::start_client(const std::string& host_name, std::uint16_t port, std::string& error)
+bool EnetTransport::start_client(const std::string& host_name, std::uint16_t port, std::string& error,
+                                 std::chrono::milliseconds connect_timeout)
 {
     stop();
     if (!begin_session(m_impl->enet_ref, error))
@@ -374,7 +419,8 @@ bool EnetTransport::start_client(const std::string& host_name, std::uint16_t por
         stop();
         return false;
     }
-    m_impl->register_peer(peer);
+    m_impl->connecting = m_impl->register_peer(peer);
+    m_impl->connect_deadline = std::chrono::steady_clock::now() + connect_timeout;
     if (!m_impl->launch(host, m_running, error))
     {
         stop();

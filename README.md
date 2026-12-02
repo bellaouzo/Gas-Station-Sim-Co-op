@@ -46,6 +46,8 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
 5. **Connect.** The host presses **F6**, and the client presses **F8**. Press the same key again to leave.
    - The host must allow UDP port 7777 through the firewall.
    - For internet play, the host must also forward UDP 7777 on their router.
+   - If the host can't be reached, the client gives up after about 5 s and logs why (`ue4ss\UE4SS.log`).
+   - If a game closes, the other side ends the session or removes that player right away. If a game crashes or the connection drops, that takes 5 to 10 s.
 6. **Your own saves are safe as a client.** Joining backs up your saves, and they are put back when you leave and again before the next map loads.
    - Anything the game saves while you're joined, or after you leave but before you return to the menu or load a save, is moved to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` rather than deleted.
    - If the game closes mid-session, the backup is put back the next time you start it with GSSCoop installed.

@@ -386,7 +386,7 @@ TEST(session_client_losing_host_ends_session)
     a.session.handle({Kind::Disconnected, k_host_peer, {}});
     a.collect();
     const auto ended = events_of<ev::Ended>(a.events);
-    CHECK(ended.size() == 1 && ended[0].reason == "connection to host closed");
+    CHECK(ended.size() == 1 && ended[0].reason == "the host closed the session" && ended[0].reached_host);
     CHECK(has_left(a.events, k_host_player));
     CHECK(has_left(a.events, 3));
     CHECK_EQ(events_of<ev::RemoteLeft>(a.events).size(), std::size_t{2});
@@ -400,7 +400,34 @@ TEST(session_client_unreachable_host_ends)
     Session client(transport, SessionConfig{Role::Client, "A"});
     client.handle({Kind::Disconnected, 9, {}});  // connect failed before Connected
     const auto ended = events_of<ev::Ended>(client.take_events());
-    CHECK(ended.size() == 1 && ended[0].reason == "could not reach host");
+    CHECK(ended.size() == 1 && ended[0].reason == "could not reach host" && !ended[0].reached_host);
+}
+
+TEST(session_client_host_timeout_says_so)
+{
+    Loopback lb;
+    lb.connect("A");
+    clear_all(lb, 1);
+    Node& a = lb.client(0);
+    a.session.handle({Kind::Disconnected, k_host_peer, {}, true});
+    a.collect();
+    const auto ended = events_of<ev::Ended>(a.events);
+    CHECK(ended.size() == 1 && ended[0].reached_host);
+    CHECK(ended.size() == 1 && ended[0].reason.find("timed out") != std::string::npos);
+}
+
+TEST(session_host_marks_timed_out_client)
+{
+    Loopback lb;
+    lb.connect("A");
+    lb.connect("B");
+    clear_all(lb, 2);
+    lb.host().session.handle({Kind::Disconnected, Loopback::peer_of(0), {}, true});
+    lb.host().session.handle({Kind::Disconnected, Loopback::peer_of(1), {}, false});
+    lb.host().collect();
+    const auto left = events_of<ev::RemoteLeft>(lb.host().events);
+    CHECK_EQ(left.size(), std::size_t{2});
+    CHECK(left.size() == 2 && left[0].timed_out && !left[1].timed_out);
 }
 
 TEST(session_transforms_before_welcome_ignored)
