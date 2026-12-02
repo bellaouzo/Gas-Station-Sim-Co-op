@@ -189,8 +189,8 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **Fail soft:** a missing class, function or mesh logs once and disables that one feature. Nothing asserts on game state.
 - **Pinned ABI:** `external/RE-UE4SS` is pinned to the UE4SS release that is installed (v4.0.0). Never ship our own `UE4SS.dll`.
 
-## Known limits (milestone 1)
+## Known limits (0.1.0-alpha)
 
 - Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.
-- Customers, vehicles, held items, fuel and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
+- Customers and their cars are per player unless `SuppressClientLogic=1`, which makes clients show and serve the host's. Held items, fuel tanks and prices, and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
 - Puppets don't show held items or interactions.

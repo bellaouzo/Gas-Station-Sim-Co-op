@@ -2,7 +2,7 @@
 
 A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27), built on [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS).
 
-**Status:** milestone 1 is in progress. Two players can run one station together, but customers aren't shared yet (see [What syncs](#what-syncs)). See `docs/ARCHITECTURE.md` for how it works and `docs/CONVENTIONS.md` for how the repo is organized.
+**Status: alpha (0.1.0-alpha).** The base works: players can host and join over Steam (invite or room code) or a direct address, load the host's station, and share money, time, shelves and the warehouse. It has only been tested with two players so far (up to four can connect), and not everything syncs yet (see [What syncs](#what-syncs)). Back up your saves and expect bugs. See `docs/ARCHITECTURE.md` for how it works and `docs/CONVENTIONS.md` for how the repo is organized.
 
 ## What syncs
 
@@ -31,15 +31,15 @@ Current as of protocol 23. Every feature can be turned off under `[Features]` in
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
+| 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
 
 Both players need the **same GSSCoop version and game build**; the host turns away a different protocol, mod version or game build with a message. Different DLCs are allowed, with a warning, but DLC content isn't synced.
 
-## Playing (milestone 1)
+## Playing
 
 1. **Install UE4SS v4.0.0.** Download the `UE4SS_v4.0.0.zip` release and extract it into `...\Gas Station Simulator\GSS2\Binaries\Win64\`, next to `GSS2-Win64-Shipping.exe`. In `ue4ss\UE4SS-settings.ini`, set `GuiConsoleVisible = 0`. Otherwise the UE4SS window opens before the game's and the Steam overlay (Shift+Tab, invites) shows up on it instead of the game. Ctrl+O still opens it when you need it.
 2. **Install GSSCoop:**
-   - Copy `main.dll` into `Win64\ue4ss\Mods\GSSCoop\dlls\`, and the `ui` folder (the HUD icons) into `Win64\ue4ss\Mods\GSSCoop\`.
+   - Download `GSSCoop-<version>.zip` from [Releases](https://github.com/bellaouzo/Gas-Station-Sim-Co-op/releases) and extract it into `Win64\ue4ss\Mods\`, so that you have `ue4ss\Mods\GSSCoop\dlls\main.dll` next to the `ui` folder (the HUD icons) and `collect-logs.ps1`.
    - Add the line `GSSCoop : 1` to `ue4ss\Mods\mods.txt`, above the `Keybinds` line.
    - Developers can do both with `.\scripts\deploy.ps1 -Mod GSSCoop` instead.
 3. **Set your name.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini` and set `Name`, or set it in the **Co-op** tab of the UE4SS window (Ctrl+O).
@@ -76,7 +76,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
 | `mod/tests/` | Off-game unit tests for every mod's pure code. |
 | `mod/CoopProbe/` | The UE4SS **Lua** research mod used for the feasibility spike and the dumps (see `docs/findings.md`). |
 | `external/` | Pinned submodules: RE-UE4SS v4.0.0 and ENet v1.3.18. Never edit these. |
-| `scripts/` | `build`, `deploy`, `launch-two`, `check-size`, `net-override`, `collect-logs` |
+| `scripts/` | `build`, `deploy`, `launch-two`, `check-size`, `net-override`, `collect-logs`, `dump-game` |
 | `docs/` | Architecture, conventions, protocol, findings, ADRs |
 
 ## Developer setup
