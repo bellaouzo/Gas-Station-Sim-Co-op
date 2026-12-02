@@ -72,20 +72,21 @@ std::string LocalPlayer::map_name(double now)
     return w ? narrow(w->GetName()) : std::string{};
 }
 
-std::optional<core::Pose> LocalPlayer::sample(double now)
+UObject* LocalPlayer::pawn(double now)
 {
     UObject* pc = controller(now);
-    if (!pc)
-    {
-        return std::nullopt;
-    }
-    auto** pawn_ptr = pc->GetValuePtrByPropertyNameInChain<UObject*>(STR("Pawn"));
-    if (!pawn_ptr || !*pawn_ptr || (*pawn_ptr)->IsUnreachable())
+    auto** pawn_ptr = pc ? pc->GetValuePtrByPropertyNameInChain<UObject*>(STR("Pawn")) : nullptr;
+    return pawn_ptr && *pawn_ptr && !(*pawn_ptr)->IsUnreachable() ? *pawn_ptr : nullptr;
+}
+
+std::optional<core::Pose> LocalPlayer::sample(double now)
+{
+    auto* pawn = static_cast<AActor*>(this->pawn(now));
+    if (!pawn)
     {
         m_has_prev = false;
         return std::nullopt;
     }
-    auto* pawn = static_cast<AActor*>(*pawn_ptr);
 
     const auto loc = pawn->K2_GetActorLocation();
     const auto rot = pawn->K2_GetActorRotation();

@@ -1,6 +1,9 @@
 #include "PuppetManager.h"
 
+#include "CustomerAnimState.h"
+#include "FunctionCall.h"
 #include "Log.h"
+#include "core/CustomerMessages.h"
 
 #include <Unreal/AActor.hpp>
 #include <Unreal/FHitResult.hpp>
@@ -11,6 +14,7 @@
 #include <Unreal/World.hpp>
 
 #include <format>
+#include <iterator>
 
 namespace gsscoop::game
 {
@@ -21,31 +25,36 @@ using RC::Unreal::AActor;
 using RC::Unreal::FRotator;
 using RC::Unreal::FVector;
 using RC::Unreal::UClass;
-using RC::Unreal::UFunction;
 using RC::Unreal::UObject;
 
 constexpr double k_spawn_retry = 2.0;
 
+// Customers with the newer base mesh, the same kind the client's replicas already show.
+// Picked by player id, so everyone sees a given player as the same person.
+constexpr const char* k_character_classes[] = {
+    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_30.Customer_NBM_Ma_30_C",
+    "/Game/Blueprints/AICharacters/Customer_NBM_FE_12.Customer_NBM_FE_12_C",
+    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_49.Customer_NBM_Ma_49_C",
+    "/Game/Blueprints/AICharacters/Customer_NBM_FE_34.Customer_NBM_FE_34_C",
+};
+
 // Engine meshes that are usually cooked into shipping games; first one found wins.
-constexpr const RC::CharType* k_mesh_candidates[] = {
+constexpr const RC::CharType* k_cube_meshes[] = {
     STR("/Engine/BasicShapes/Cube.Cube"),
     STR("/Engine/BasicShapes/Cylinder.Cylinder"),
     STR("/Engine/EngineMeshes/Sphere.Sphere"),
 };
 
-FVector to_fvector(const core::Vec3& v) { return FVector(v.x, v.y, v.z); }
-FRotator to_frotator(const core::Rot3& r) { return FRotator(r.pitch, r.yaw, r.roll); }
-
-// params must match the UFunction's parameter layout
-template <class Params> bool call(UObject* obj, const RC::CharType* function, Params& params)
+const char* character_class(core::PlayerId id)
 {
-    UFunction* fn = obj ? obj->GetFunctionByNameInChain(function) : nullptr;
-    if (!fn)
-    {
-        return false;
-    }
-    obj->ProcessEvent(fn, &params);
-    return true;
+    const auto count = std::size(k_character_classes);
+    return k_character_classes[(id + count - 1) % count];
+}
+
+float capsule_half_height(UObject* actor)
+{
+    FunctionCall get(field_object(actor, STR("CapsuleComponent")), STR("GetScaledCapsuleHalfHeight"));
+    return get.invoke() ? get.get<float>("ReturnValue").value_or(0.f) : 0.f;
 }
 
 } // namespace
@@ -64,10 +73,7 @@ void PuppetManager::remove(core::PlayerId id)
     {
         return;
     }
-    if (auto* actor = static_cast<AActor*>(it->second.actor.Get()))
-    {
-        actor->K2_DestroyActor();
-    }
+    destroy_actor(it->second.actor);
     log_info("game", std::format("player {} '{}' left", id, it->second.name));
     m_puppets.erase(it);
 }
@@ -82,28 +88,27 @@ void PuppetManager::clear()
 {
     for (auto& [id, p] : m_puppets)
     {
-        if (auto* actor = static_cast<AActor*>(p.actor.Get()))
-        {
-            actor->K2_DestroyActor();
-        }
+        destroy_actor(p.actor);
     }
     m_puppets.clear();
 }
 
-void PuppetManager::update(RC::Unreal::UWorld* world, double now)
+void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, double now)
 {
     if (!world)
     {
         return;
     }
+    // Every player has the same pawn class, so the local capsule says how high a remote one's centre is.
+    const float player_half = local_pawn ? capsule_half_height(local_pawn) : 0.f;
     for (auto& [id, p] : m_puppets)
     {
-        const auto pose = p.interp.sample(now);
+        auto pose = p.interp.sample(now);
         if (!pose)
         {
             continue;  // no transform yet
         }
-        auto* actor = static_cast<AActor*>(p.actor.Get());
+        UObject* actor = p.actor.Get();
         if (!actor)
         {
             if (now < p.next_spawn_attempt)
@@ -111,73 +116,129 @@ void PuppetManager::update(RC::Unreal::UWorld* world, double now)
                 continue;
             }
             p.next_spawn_attempt = now + k_spawn_retry;
-            actor = static_cast<AActor*>(spawn(world, *pose, p.name));
-            p.actor = RC::Unreal::FWeakObjectPtr(actor);
+            actor = spawn(world, id, p, *pose);
             if (!actor)
             {
                 continue;
             }
         }
-        RC::Unreal::FHitResult hit{};
-        actor->K2_SetActorLocationAndRotation(to_fvector(pose->pos), to_frotator(pose->rot), false, hit, true);
-    }
-}
-
-bool PuppetManager::resolve_assets()
-{
-    if (m_assets_resolved)
-    {
-        return m_actor_class != nullptr;
-    }
-    m_assets_resolved = true;
-    m_actor_class = RC::Unreal::UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr,
-                                                                         STR("/Script/Engine.StaticMeshActor"));
-    for (const auto* path : k_mesh_candidates)
-    {
-        m_mesh = RC::Unreal::UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, path);
-        if (m_mesh)
+        pose->rot.pitch = 0.f;  // the pawn turns with yaw only; pitch is the camera
+        pose->rot.roll = 0.f;
+        if (p.character && player_half > 0.f && p.half_height > 0.f)
         {
-            break;
+            pose->pos.z += p.half_height - player_half;  // same feet height
+        }
+        place_actor(actor, *pose);
+        if (p.character)
+        {
+            animate(actor, p, *pose, now);
         }
     }
-    if (!m_actor_class)
-    {
-        log_error("game", "StaticMeshActor class not found; puppets disabled");
-    }
-    if (!m_mesh)
-    {
-        log_warn("game", "no engine mesh found; puppets will be invisible");
-    }
-    return m_actor_class != nullptr;
 }
 
-UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, const core::Pose& pose, const std::string& name)
+UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose)
 {
-    if (!resolve_assets())
-    {
-        return nullptr;
-    }
-    const FVector loc = to_fvector(pose.pos);
-    const FRotator rot = to_frotator(pose.rot);
-    AActor* actor = world->SpawnActor(static_cast<UClass*>(m_actor_class), &loc, &rot);
+    UObject* actor = spawn_character(world, id, p, pose);
     if (!actor)
     {
-        log_warn("game", std::format("could not spawn puppet for '{}'", name));
+        actor = spawn_cube(world, pose);
+        p.character = false;
+        p.half_height = 0.f;
+    }
+    if (!actor)
+    {
+        log_warn("game", std::format("could not spawn puppet for '{}'", p.name));
         return nullptr;
     }
+    p.actor = RC::Unreal::FWeakObjectPtr(actor);
+    p.last_time = -1.0;
+    log_info("game", std::format("spawned puppet for '{}' ({})", p.name,
+                                 p.character ? short_class_name(character_class(id)) : "cube"));
+    return actor;
+}
 
-    actor->SetActorEnableCollision(false);
-    actor->SetActorScale3D(FVector(0.5, 0.5, 1.8));  // roughly person-sized cube, centred on the capsule
-
-    auto** comp = actor->GetValuePtrByPropertyNameInChain<UObject*>(STR("StaticMeshComponent"));
-    if (comp && *comp && m_mesh)
+UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p,
+                                        const core::Pose& pose)
+{
+    UObject* actor = m_spawner.spawn(world, character_class(id), pose);
+    if (!actor)
     {
-        struct { std::uint8_t NewMobility; } mobility{2};  // EComponentMobility::Movable
-        struct { UObject* NewMesh; bool ReturnValue; } mesh{m_mesh, false};
-        call(*comp, STR("SetMobility"), mobility);
-        call(*comp, STR("SetStaticMesh"), mesh);
+        return nullptr;
     }
-    log_info("game", std::format("spawned puppet for '{}'", name));
+    // Players walk through it, and nothing in the world (trash, bins, traces) reacts to it.
+    static_cast<AActor*>(actor)->SetActorEnableCollision(false);
+    // Without a controller the movement component would zero the velocity the animation reads.
+    if (UObject* movement = field_object(actor, STR("CharacterMovement")))
+    {
+        set_component_tick(movement, false);
+    }
+    p.character = true;
+    p.half_height = capsule_half_height(actor);
+    return actor;
+}
+
+void PuppetManager::animate(UObject* actor, Puppet& p, const core::Pose& pose, double now)
+{
+    write_anim_flags(actor, core::k_pose_anim_ground);
+    write_movement_type(actor, 0);  // walking
+    UObject* movement = field_object(actor, STR("CharacterMovement"));
+    auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
+    if (velocity && p.last_time >= 0.0 && now > p.last_time)
+    {
+        const auto inv = static_cast<float>(1.0 / (now - p.last_time));
+        *velocity = {(pose.pos.x - p.last_pos.x) * inv, (pose.pos.y - p.last_pos.y) * inv,
+                     (pose.pos.z - p.last_pos.z) * inv};
+    }
+    p.last_pos = pose.pos;
+    p.last_time = now;
+}
+
+UObject* PuppetManager::spawn_cube(RC::Unreal::UWorld* world, const core::Pose& pose)
+{
+    if (!m_cube_resolved)
+    {
+        m_cube_resolved = true;
+        m_cube_class = RC::Unreal::UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr,
+                                                                             STR("/Script/Engine.StaticMeshActor"));
+        for (const auto* path : k_cube_meshes)
+        {
+            m_cube_mesh = RC::Unreal::UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, path);
+            if (m_cube_mesh)
+            {
+                break;
+            }
+        }
+        if (!m_cube_class || !m_cube_mesh)
+        {
+            log_error("game", "no puppet character and no engine mesh to fall back on; puppets disabled");
+        }
+    }
+    if (!m_cube_class || !m_cube_mesh)
+    {
+        return nullptr;
+    }
+    const FVector loc(pose.pos.x, pose.pos.y, pose.pos.z);
+    const FRotator rot(0.f, pose.rot.yaw, 0.f);
+    AActor* actor = world->SpawnActor(static_cast<UClass*>(m_cube_class), &loc, &rot);
+    if (!actor)
+    {
+        return nullptr;
+    }
+    actor->SetActorEnableCollision(false);
+    actor->SetActorScale3D(FVector(0.5, 0.5, 1.8));  // roughly person-sized, centred on the capsule
+    if (UObject* comp = field_object(actor, STR("StaticMeshComponent")))
+    {
+        FunctionCall mobility(comp, STR("SetMobility"));
+        if (mobility.set<std::uint8_t>("NewMobility", 2))  // EComponentMobility::Movable
+        {
+            mobility.invoke();
+        }
+        FunctionCall mesh(comp, STR("SetStaticMesh"));
+        if (mesh.set<UObject*>("NewMesh", m_cube_mesh))
+        {
+            mesh.invoke();
+        }
+    }
     return actor;
 }
 

@@ -10,7 +10,7 @@ Current as of protocol 16. Every feature can be turned off under `[Features]` in
 
 | What | How it works | Flag |
 |---|---|---|
-| Player positions | Remote players show up as cubes that follow them. | `SyncPlayers` |
+| Player positions | Remote players show up as customer characters that walk where they walk. Each player gets a fixed look by player id. | `SyncPlayers` |
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `SyncTime` |
 | Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |

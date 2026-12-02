@@ -24,6 +24,9 @@ class LocalPlayer
 
     RC::Unreal::UWorld* world(double now);
 
+    // the controller's pawn, or nullptr
+    RC::Unreal::UObject* pawn(double now);
+
     // Short world name, e.g. "DemoMapka" or "Menu_Map4"; empty if there is no world.
     std::string map_name(double now);
 

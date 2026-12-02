@@ -81,7 +81,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`ClientAuthority`:** the list of host-only functions that clients skip (customer spawning and hour-tick events so far). Active per `[Features] SuppressClientLogic` (off by default until customers replicate) and the session role, decided by `core/Authority`.
 - **`HookProbe`:** with `[Features] HookProbe=1`, logs every wallet change and customer payout with its values.
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.
-- **`PuppetManager`:** spawns a scaled `StaticMeshActor` cube per remote player and moves it each frame.
+- **`PuppetManager`:** spawns a customer character per remote player (one of four `Customer_NBM_*` classes, picked by player id) through `ReplicaSpawner`, so it has no AI controller. Collision is off, its feet are matched to the player capsule, it turns with yaw only, and its walk animation follows the velocity written on its movement component, like customer replicas. It falls back to a scaled cube if the class can't be loaded.
 - **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix.
 
 ### Other
@@ -121,4 +121,4 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 - Both players must load the same map (a save on `DemoMapka`).
 - Customers, vehicles, held items, fuel and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
-- Puppets are cubes with no animation or name tag.
+- Puppets have no name tag, and they don't show held items or interactions.

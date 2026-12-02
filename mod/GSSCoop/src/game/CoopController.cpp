@@ -96,7 +96,7 @@ void CoopController::tick()
     if (m_session)
     {
         send_local_pose(now);
-        m_puppets.update(m_local.world(now), now);
+        m_puppets.update(m_local.world(now), m_local.pawn(now), now);
         m_customers.update(m_local.world(now), now);
         sync_entities(now);
     }
