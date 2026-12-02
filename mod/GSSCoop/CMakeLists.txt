@@ -88,8 +88,10 @@ add_library(${TARGET} SHARED
     src/game/shop/checkout/CashRegister.cpp
     src/game/shop/checkout/CheckoutClient.cpp
     src/game/shop/checkout/CheckoutHost.cpp
+    src/game/shop/checkout/FuelClient.cpp
     src/game/shop/checkout/RemoteCheckout.cpp
     src/game/shop/checkout/StagedCustomer.cpp
+    src/game/shop/checkout/StationQueue.cpp
 
     src/game/ui/CoopPanel.cpp
     src/game/ui/MainMenuButtons.cpp

@@ -1,0 +1,68 @@
+#pragma once
+// Client: lets the player fuel the host's customers at this game's pumps. The replica of the host
+// customer at a pump becomes the pump's queued customer, so the nozzle and the fill work as for a real
+// one; the result goes to the host, which pays. Game thread only.
+#include "core/protocol/Protocol.h"
+#include "game/engine/ReplicaSpawn.h"
+
+#include <Unreal/FWeakObjectPtr.hpp>
+
+#include <map>
+#include <set>
+#include <vector>
+
+namespace RC::Unreal
+{
+class UObject;
+}
+
+namespace gsscoop::game
+{
+
+class CustomerShare;
+class EntityRegistry;
+class HookCall;
+class HookRegistry;
+
+class FuelClient
+{
+  public:
+    void install(HookRegistry& hooks);
+    void start(EntityRegistry& entities, CustomerShare& customers);
+    // Takes the replicas out of the pump queues.
+    void stop();
+    // Like stop(), without touching game objects.
+    void detach();
+
+    void tick(double now, std::vector<core::Message>& out);
+    void on_customer_gone(core::NetId id);  // before the replica goes
+    // A replica's task ended here. Reports it if it was fuelled at a pump; true for any replica.
+    bool on_task_result(HookCall& call);
+
+  private:
+    struct Staged
+    {
+        core::NetId customer{core::k_no_entity};
+        RC::Unreal::FWeakObjectPtr replica;
+        bool logged_lost{};
+    };
+
+    void refresh();
+    core::NetId wanted_at(core::NetId pump) const;
+    bool stage(core::NetId pump, core::NetId customer);
+    void unstage(core::NetId pump, Staged& staged);
+    void keep_at_head(core::NetId pump, Staged& staged);
+    bool is_replica_task(HookCall& call) const;
+
+    std::map<core::NetId, Staged> m_staged;  // by pump
+    std::set<core::NetId> m_reported;        // customers whose fill went to the host
+    std::set<core::NetId> m_failed;          // customers that couldn't be staged
+    std::vector<core::Message> m_outgoing;
+    double m_next_refresh{};
+    ReplicaSpawner m_classes;
+    EntityRegistry* m_entities{};
+    CustomerShare* m_customers{};
+    bool m_running{};
+};
+
+} // namespace gsscoop::game

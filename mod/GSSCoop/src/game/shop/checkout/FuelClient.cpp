@@ -1,0 +1,301 @@
+#include "FuelClient.h"
+
+#include "CashRegister.h"
+#include "StationQueue.h"
+#include "game/customers/CustomerShare.h"
+#include "game/engine/EntityRegistry.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/HookRegistry.h"
+#include "game/engine/Log.h"
+
+#include <Unreal/UObject.hpp>
+
+#include <format>
+#include <iterator>
+#include <string>
+#include <utility>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+using namespace cash;
+
+constexpr const char* k_fuel = "fuel";
+constexpr double k_refresh_interval = 0.5;
+constexpr const wchar_t* k_pump_class = STR("/Script/GSS2.FuelStation");
+constexpr const char* k_pump_click = "/Game/Blueprints/Buildings/FuelStation/FuelStation_Bp.FuelStation_Bp_C:SimpleInteraction";
+constexpr const char* k_cap_click =
+    "/Game/Blueprints/Vehicles/VehicleParts/FuelEnters/FuelEnter_00.FuelEnter_00_C:SimpleInteraction";
+// A replica's pump task must not move its car, run its queue or touch the notifications; the host's
+// customer does all that.
+constexpr const char* k_task_functions[] = {
+    "StartTask",       "TickObject",         "CheckIfCanMoveLine", "MoveInQueue",             "QuitQueue",
+    "LeaveFuelStation", "FinishBeginTask",   "StartWaitingInLine", "AddTakeFuelNotification", "UpdateCarPath",
+    "RemoveNotification"};
+
+UObject* nozzle_user(UObject* pump)
+{
+    return field_object(field_object(field_object(pump, STR("Pistolet")), STR("ChildActor")), STR("PistolUser"));
+}
+
+std::string name_of(UObject* obj)
+{
+    return obj ? narrow(obj->GetName()) : "none";
+}
+
+} // namespace
+
+void FuelClient::install(HookRegistry& hooks)
+{
+    for (const char* function : k_task_functions)
+    {
+        hooks.block(std::string(k_fuel_task) + ":" + function, k_fuel,
+                    [this](HookCall& call) { return is_replica_task(call); });
+    }
+    hooks.pre(k_pump_click, k_fuel, [this](HookCall& call) {
+        UObject* pump = call.self();
+        if (!m_running || !pump)
+        {
+            return;
+        }
+        UObject* user = current_user(pump);
+        log_info(k_fuel, std::format("pump {} clicked: current user {} (host customer {}), queue [{}], nozzle held by {}",
+                                     narrow(pump->GetName()), name_of(user), m_customers->replica_id(user),
+                                     queue_text(pump), name_of(nozzle_user(pump))));
+    });
+    hooks.pre(k_cap_click, k_fuel, [this](HookCall& call) {
+        if (!m_running)
+        {
+            return;
+        }
+        FunctionCall vehicle(call.self(), STR("GetOwnerVehicle"));
+        UObject* car = vehicle.invoke() ? vehicle.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+        UObject* owner = field_object(car, STR("Owner"));
+        FunctionCall state(owner, STR("GetAICharacterState"));
+        const int ai_state = state.invoke() ? state.get<std::uint8_t>("ReturnValue").value_or(255) : -1;
+        UObject* task = field_object(owner, STR("CurrentActiveTask"));
+        log_info(k_fuel, std::format("fuel cap clicked: car {}, its owner {} (host customer {}), task {}, state {}",
+                                     name_of(car), name_of(owner), m_customers->replica_id(owner),
+                                     task ? class_name(task) : "none", ai_state));
+    });
+}
+
+void FuelClient::start(EntityRegistry& entities, CustomerShare& customers)
+{
+    stop();
+    m_entities = &entities;
+    m_customers = &customers;
+    m_running = true;
+}
+
+void FuelClient::stop()
+{
+    for (auto& [pump, s] : m_staged)
+    {
+        unstage(pump, s);
+    }
+    detach();
+}
+
+void FuelClient::detach()
+{
+    m_staged.clear();
+    m_reported.clear();
+    m_failed.clear();
+    m_outgoing.clear();
+    m_next_refresh = 0.0;
+    m_running = false;
+}
+
+void FuelClient::tick(double now, std::vector<core::Message>& out)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    std::move(m_outgoing.begin(), m_outgoing.end(), std::back_inserter(out));
+    m_outgoing.clear();
+    if (!m_customers->showing_replicas())
+    {
+        return;
+    }
+    if (now >= m_next_refresh)
+    {
+        m_next_refresh = now + k_refresh_interval;
+        refresh();
+    }
+    for (auto& [pump, s] : m_staged)
+    {
+        if (!m_reported.contains(s.customer))  // once fuelled it must not be served again
+        {
+            keep_at_head(pump, s);
+        }
+    }
+}
+
+// Puts the host customer at each pump into that pump's queue here, and takes out one that moved on.
+// Never in the middle of a fill: the nozzle has to be back first.
+void FuelClient::refresh()
+{
+    const auto& tasks = m_customers->tasks();
+    std::erase_if(m_reported, [&](core::NetId id) {
+        const core::CustomerTaskMsg* task = tasks.find(id);
+        return !task || task->task != k_fuel_task_name;
+    });
+    for (const auto& [pump, obj] : stations_of(*m_entities, k_pump_class))
+    {
+        const core::NetId wanted = wanted_at(pump);
+        auto it = m_staged.find(pump);
+        if ((it != m_staged.end() && it->second.customer == wanted) || nozzle_user(obj))
+        {
+            continue;
+        }
+        if (it != m_staged.end())
+        {
+            unstage(pump, it->second);
+            m_staged.erase(it);
+        }
+        if (wanted != core::k_no_entity)
+        {
+            stage(pump, wanted);
+        }
+    }
+}
+
+// The first host customer whose pump task aims here: the one at the pump, the rest wait behind it.
+core::NetId FuelClient::wanted_at(core::NetId pump) const
+{
+    const auto& tasks = m_customers->tasks();
+    for (const core::NetId id : tasks.at(pump))
+    {
+        const core::CustomerTaskMsg* task = tasks.find(id);
+        if (!task || task->task != k_fuel_task_name)
+        {
+            continue;
+        }
+        const bool usable = !m_reported.contains(id) && !m_failed.contains(id) && m_customers->replica(id);
+        return usable ? id : core::k_no_entity;
+    }
+    return core::k_no_entity;
+}
+
+bool FuelClient::stage(core::NetId pump, core::NetId customer)
+{
+    UObject* station = m_entities->actor(pump);
+    UObject* replica = m_customers->replica(customer);
+    if (!station || !replica)
+    {
+        return false;
+    }
+    if (!give_station_task(m_classes, k_fuel_task, replica, station))
+    {
+        m_failed.insert(customer);
+        log_warn(k_fuel, std::format("can't give customer {} a pump task; it can't be fuelled here", customer));
+        return false;
+    }
+    const bool queued = call_with_actor(station, STR("AddToQueue"), "AICharacterBase", replica);
+    // The fuel cap finds its customer through the car's owner.
+    UObject* car = m_customers->replica_car(customer);
+    FunctionCall own(car, STR("SetOwner"));
+    const bool owned = own.set<UObject*>("NewOwner", replica) && own.invoke();
+    m_staged[pump] = Staged{customer, FWeakObjectPtr(replica)};
+    log_info(k_fuel, std::format("host customer {} is at pump {}{}; its car {}{}", customer,
+                                 narrow(station->GetName()), queued ? "" : " (AddToQueue failed)",
+                                 car ? narrow(car->GetName()) : "is not shown",
+                                 car && !owned ? " (SetOwner failed)" : ""));
+    return true;
+}
+
+void FuelClient::unstage(core::NetId pump, Staged& staged)
+{
+    UObject* replica = staged.replica.Get();
+    if (!replica)
+    {
+        return;
+    }
+    leave_station(m_entities->actor(pump), replica);
+    log_info(k_fuel, std::format("host customer {} leaves this game's pump queue", staged.customer));
+}
+
+// The pick-up and the fill need the replica as the pump's current user (the first queue slot).
+void FuelClient::keep_at_head(core::NetId pump, Staged& staged)
+{
+    UObject* station = m_entities->actor(pump);
+    UObject* replica = m_customers->replica(staged.customer);  // a respawned replica is a new actor
+    if (!station || !replica || (queue_head(station) == replica && has_station_task(replica, station)))
+    {
+        return;
+    }
+    if (!std::exchange(staged.logged_lost, true))
+    {
+        UObject* task = field_object(replica, STR("CurrentActiveTask"));
+        log_warn(k_fuel, std::format("pump {} lost host customer {}; queue [{}], replica {}, its task {}; putting it back",
+                                     narrow(station->GetName()), staged.customer, queue_text(station),
+                                     replica == staged.replica.Get() ? "unchanged" : "respawned",
+                                     task ? class_name(task) : "none"));
+    }
+    if (!has_station_task(replica, station))
+    {
+        give_station_task(m_classes, k_fuel_task, replica, station);
+    }
+    put_at_head(station, replica);
+    staged.replica = FWeakObjectPtr(replica);
+}
+
+void FuelClient::on_customer_gone(core::NetId id)
+{
+    for (auto it = m_staged.begin(); it != m_staged.end();)
+    {
+        if (it->second.customer == id)
+        {
+            unstage(it->first, it->second);
+            it = m_staged.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+    m_reported.erase(id);
+    m_failed.erase(id);
+}
+
+bool FuelClient::is_replica_task(HookCall& call) const
+{
+    return m_running && m_customers->replica_id(field_object(call.self(), STR("AICharacterBase"))) != core::k_no_entity;
+}
+
+// The fill ended here (FinishFuelMiniGame finishes the pump's customer). The host pays instead.
+bool FuelClient::on_task_result(HookCall& call)
+{
+    if (!m_running)
+    {
+        return false;
+    }
+    const core::NetId id = m_customers->replica_id(call.self());
+    if (id == core::k_no_entity)
+    {
+        return false;
+    }
+    for (const auto& [pump, s] : m_staged)
+    {
+        if (s.customer == id && m_reported.insert(id).second)
+        {
+            core::CheckoutResultMsg msg{pump, id, call.get<std::uint8_t>("TaskResult").value_or(k_task_ignore),
+                                        call.get<float>("money").value_or(0.f)};
+            if (msg.money < 0.f || msg.money > core::k_max_checkout_money)
+            {
+                msg.money = 0.f;
+            }
+            log_info(k_fuel, std::format("fuelled host customer {}: {}, {:.2f}; the host pays", id,
+                                         result_text(msg.result), msg.money));
+            m_outgoing.push_back(msg);
+        }
+    }
+    return true;
+}
+
+} // namespace gsscoop::game

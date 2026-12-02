@@ -233,6 +233,12 @@ void CustomerShare::on_montage(const core::CustomerMontageMsg& montage)
     }
 }
 
+UObject* CustomerShare::replica_car(core::NetId id) const
+{
+    const core::CustomerSpawnMsg* spawn = m_roster.find(id);
+    return spawn && spawn->vehicle != core::k_no_entity ? m_replicas.car(spawn->vehicle) : nullptr;
+}
+
 UObject* CustomerShare::host_customer(core::NetId id) const
 {
     for (const auto& [handle, weak] : m_actors)

@@ -1,4 +1,5 @@
 #include "CashRegister.h"
+#include "StationQueue.h"
 
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -10,7 +11,6 @@
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
 
 #include <format>
 
@@ -35,21 +35,7 @@ const char* result_text(std::uint8_t result)
 
 std::vector<std::pair<core::NetId, UObject*>> registers(const EntityRegistry& entities)
 {
-    static UClass* cls = nullptr;  // a native class, so it never unloads
-    if (!cls)
-    {
-        cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.CashShop"));
-    }
-    std::vector<std::pair<core::NetId, UObject*>> out;
-    for (const core::NetId id : entities.ids())
-    {
-        UObject* obj = entities.actor(id);
-        if (obj && cls && obj->IsA(cls))
-        {
-            out.emplace_back(id, obj);
-        }
-    }
-    return out;
+    return stations_of(entities, STR("/Script/GSS2.CashShop"));
 }
 
 void set_object(UObject* obj, const wchar_t* field, UObject* value)

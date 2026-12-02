@@ -7,11 +7,11 @@
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "StationQueue.h"
 
 #include <Unreal/FMemory.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
 
 #include <format>
 #include <utility>
@@ -46,7 +46,7 @@ bool StagedCustomer::stage()
     {
         return false;  // this player is still checking someone out
     }
-    if (!give_task(replica, station))
+    if (!give_station_task(*m_classes, k_cash_task, replica, station))
     {
         m_failed = true;
         log_warn(k_system, std::format("can't give customer {} a register task; it can't be served here",
@@ -86,14 +86,9 @@ void StagedCustomer::unstage()
     }
     log_info(k_system, std::format("host customer {} leaves this game's register queue{}", m_basket.customer,
                                    minigame_active(station) ? " during a checkout" : ""));
+    leave_station(station, replica);
     if (station)
     {
-        FunctionCall leave(station, STR("LeaveQueue"));
-        if (leave.set<UObject*>("AICharacter", replica) && leave.set<std::uint8_t>("TaskState", k_task_ignore) &&
-            leave.set<bool>("ForceLeave", true))
-        {
-            leave.invoke();
-        }
         set_waiting(station, false);
         if (!minigame_active(station))
         {
@@ -104,8 +99,6 @@ void StagedCustomer::unstage()
     {
         FunctionCall(inventory, STR("CleanInventory")).invoke();
     }
-    set_object(replica, STR("CurrentActiveTask"), nullptr);
-    set_object(replica, STR("TargetActor"), nullptr);
     m_queued = false;
 }
 
@@ -121,14 +114,8 @@ void StagedCustomer::keep_at_head()
         return;
     }
     const bool checkout = minigame_active(station);
-    auto* slots = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("Waypoints"));
     UObject* replica = m_customers->replica(m_basket.customer);  // a respawned replica is a new actor
-    UObject* head = slots && slots->data && slots->num > 0 ? *reinterpret_cast<UObject**>(slots->data) : nullptr;
-    if (!slots)
-    {
-        return;
-    }
-    if (replica && head == replica)
+    if (replica && queue_head(station) == replica)
     {
         return;
     }
@@ -147,18 +134,11 @@ void StagedCustomer::keep_at_head()
     {
         report_lost_head(station, replica, checkout);
     }
-    if (field_object(replica, STR("CurrentActiveTask")) == nullptr || field_object(replica, STR("TargetActor")) != station)
+    if (!has_station_task(replica, station))
     {
-        give_task(replica, station);
+        give_station_task(*m_classes, k_cash_task, replica, station);
     }
-    if (slots->num > 0)
-    {
-        *reinterpret_cast<UObject**>(slots->data) = replica;
-    }
-    else
-    {
-        call_with_actor(station, STR("AddToQueue"), "AICharacterBase", replica);
-    }
+    put_at_head(station, replica);
     m_replica = FWeakObjectPtr(replica);
     if (auto* spawned = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("SpawnedActors")))
     {
@@ -171,18 +151,11 @@ void StagedCustomer::keep_at_head()
 
 void StagedCustomer::report_lost_head(UObject* station, UObject* replica, bool checkout)
 {
-    const auto* slots = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("Waypoints"));
-    std::string queue;
-    for (std::int32_t i = 0; slots && slots->data && i < slots->num; ++i)
-    {
-        UObject* c = *reinterpret_cast<UObject**>(slots->data + static_cast<std::size_t>(i) * k_waypoint_size);
-        queue += std::format("{}{}", i ? ", " : "", c ? narrow(c->GetName()) : "empty");
-    }
     UObject* task = field_object(replica, STR("CurrentActiveTask"));
     log_warn(k_system, std::format("register {} lost host customer {} {}; queue [{}], replica {}, "
                                    "its task {}, its target {}; putting it back",
                                    narrow(station->GetName()), m_basket.customer,
-                                   checkout ? "during the checkout" : "while it waited", queue,
+                                   checkout ? "during the checkout" : "while it waited", queue_text(station),
                                    replica == m_replica.Get() ? "unchanged" : "respawned",
                                    task ? class_name(task) : "none",
                                    field_object(replica, STR("TargetActor")) == station ? "this register" : "other"));
@@ -225,27 +198,6 @@ void StagedCustomer::watch()
         log_info(k_system, std::format("register {}: {}", narrow(station->GetName()), state));
         m_watched = std::move(state);
     }
-}
-
-bool StagedCustomer::give_task(UObject* replica, UObject* station)
-{
-    UClass* cls = m_classes->load_class(k_cash_task);
-    UObject* statics =
-        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
-    FunctionCall spawn(statics, STR("SpawnObject"));
-    UObject* task = cls && spawn.set<UObject*>("ObjectClass", cls) && spawn.set<UObject*>("Outer", replica) &&
-                            spawn.invoke()
-                        ? spawn.get<UObject*>("ReturnValue").value_or(nullptr)
-                        : nullptr;
-    if (!task)
-    {
-        return false;
-    }
-    set_object(task, STR("AICharacterBase"), replica);
-    call_with_actor(task, STR("SetTaskTargetActor"), "InActor", station);
-    set_object(replica, STR("CurrentActiveTask"), task);
-    set_object(replica, STR("TargetActor"), station);
-    return true;
 }
 
 void StagedCustomer::give_basket(UObject* replica)

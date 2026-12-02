@@ -1,6 +1,7 @@
 #include "CheckoutHost.h"
 
 #include "CashRegister.h"
+#include "StationQueue.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -11,6 +12,7 @@
 #include <Unreal/UObject.hpp>
 
 #include <format>
+#include <string>
 #include <utility>
 
 namespace gsscoop::game
@@ -24,6 +26,7 @@ using namespace cash;
 constexpr double k_poll_interval = 0.5;
 constexpr double k_basket_wait = 15.0;  // seconds a customer may stand next in line before its own inventory is used
 constexpr std::uint8_t k_shop_customer_served = 0;  // ERenown_Reasons::SHOP_CUSTOMER_SERVED
+constexpr std::uint8_t k_fuel_customer_served = 1;  // ERenown_Reasons::FUEL_CUSTOMER_SERVED
 
 } // namespace
 
@@ -104,7 +107,7 @@ void CheckoutHost::poll_registers(double now, std::vector<core::Message>& out)
     }
 }
 
-// Pay and finish the customer the way the register would have.
+// Pay and finish the customer the way the register or the pump would have.
 void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg& result)
 {
     if (!m_running)
@@ -114,9 +117,12 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
     UObject* pawn = m_customers->host_customer(result.customer);
     UObject* station = m_entities->actor(result.station);
     UObject* task = field_object(pawn, STR("CurrentActiveTask"));
-    if (!pawn || !station || class_name(task) != k_cash_task_name || field_object(pawn, STR("TargetActor")) != station)
+    const std::string task_name = task ? class_name(task) : "";
+    const bool fuel = task_name == k_fuel_task_name;
+    if (!pawn || !station || (task_name != k_cash_task_name && !fuel) ||
+        field_object(pawn, STR("TargetActor")) != station)
     {
-        log_warn(k_system, std::format("player {} finished customer {}, but it is no longer at register {}; ignored",
+        log_warn(k_system, std::format("player {} finished customer {}, but it is no longer at station {}; ignored",
                                        from, result.customer, result.station));
         return;
     }
@@ -128,18 +134,21 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
     }
     FunctionCall finished(pawn, STR("OnFinishedTask"));
     const bool paid = finished.set<UObject*>("FinishedTaskClass", task->GetClassPrivate()) &&
-                      finished.set<std::uint8_t>("RenownReason", k_shop_customer_served) &&
+                      finished.set<std::uint8_t>("RenownReason", fuel ? k_fuel_customer_served : k_shop_customer_served) &&
                       finished.set<std::uint8_t>("TaskResult", result.result) &&
                       finished.set<float>("TotalMoney", result.money) && finished.invoke();
     FunctionCall finish(task, STR("FinishBeginTask"));
     const bool done = finish.set<std::uint8_t>("TaskState", result.result) && finish.invoke();
-    m_sent.erase(result.station);
-    m_served.insert(result.customer);
-    // No checkout ran here, so the served customer's products are still listed; the next customer's
-    // basket must not be read from them.
-    clear_basket(station);
-    log_info(k_system, std::format("player {} served customer {}: {}, {:.2f}{}", from, result.customer,
-                                   result_text(result.result), result.money,
+    if (!fuel)
+    {
+        m_sent.erase(result.station);
+        m_served.insert(result.customer);
+        // No checkout ran here, so the served customer's products are still listed; the next customer's
+        // basket must not be read from them.
+        clear_basket(station);
+    }
+    log_info(k_system, std::format("player {} {} customer {}: {}, {:.2f}{}", from, fuel ? "fuelled" : "served",
+                                   result.customer, result_text(result.result), result.money,
                                    paid && done ? "" : " (could not finish it on the host)"));
 }
 

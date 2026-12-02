@@ -54,6 +54,8 @@ class CustomerShare
     // Client: a host customer's replica and its id.
     RC::Unreal::UObject* replica(core::NetId id) const { return m_replicas.actor(id); }
     core::NetId replica_id(RC::Unreal::UObject* actor) const { return m_replicas.id_of(actor); }
+    // Client: the replica of a host customer's car, if it came by car.
+    RC::Unreal::UObject* replica_car(core::NetId id) const;
 
   private:
     void track(RC::Unreal::UObject* controller);

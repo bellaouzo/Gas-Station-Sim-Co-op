@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - CoopProbe `uispike.lua` finds the live main menu instead of the menu blueprint's empty template.
 
 ### Added
+- **Fueling host customers:** a client showing the host's customers can pick up the nozzle and fuel the host customer at a pump. The host pays and the customer leaves on both screens. The amount and price of the fill still come from the client's game.
 - **Join loads the host's world (protocol 20):** a joining client first downloads the host's save, writes it over its own (backed up), loads it through the main menu's Continue and then joins, so the building, upgrades, trash and progress match the host's (`[Features] LoadHostWorld`, default on). The host sends its newest autosave since loading, otherwise the save it loaded.
 - **No save, no join:** joining without a save of your own now says so instead of waiting on a Continue button that never enables.
 - **Steam co-op:** play over Steam networking with no port forwarding.

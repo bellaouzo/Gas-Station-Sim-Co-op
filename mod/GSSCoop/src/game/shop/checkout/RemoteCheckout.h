@@ -2,9 +2,11 @@
 // A client serving the host's customers at its register (docs/systems/shop.md, "Remote checkout").
 // Host: sends the basket a customer puts on the counter, and pays and finishes that customer when a
 // client's checkout of it ends. Client: makes the replica a queued customer of its own register, so the
-// game's own checkout runs, then reports the result instead of paying locally. Game thread only.
+// game's own checkout runs, then reports the result instead of paying locally. Pumps work the same way
+// (FuelClient), without a basket. Game thread only.
 #include "CheckoutClient.h"
 #include "CheckoutHost.h"
+#include "FuelClient.h"
 #include "core/protocol/Protocol.h"
 #include "core/session/Session.h"
 
@@ -18,7 +20,7 @@ class HookRegistry;
 class RemoteCheckout
 {
   public:
-    void install(HookRegistry& hooks) { m_client.install(hooks); }
+    void install(HookRegistry& hooks);
     void start(core::Role role, EntityRegistry& entities, CustomerShare& customers);
     void stop();
     // Like stop(), without touching game objects.
@@ -29,11 +31,16 @@ class RemoteCheckout
     void on_result(core::PlayerId from, const core::CheckoutResultMsg& result) { m_host.on_result(from, result); }
     void on_basket(const core::CheckoutBasketMsg& basket) { m_client.on_basket(basket); }
     void on_task(const core::CustomerTaskMsg& task) { m_client.on_task(task); }
-    void on_customer_gone(core::NetId id) { m_client.on_customer_gone(id); }  // before the replica goes
+    void on_customer_gone(core::NetId id)  // before the replica goes
+    {
+        m_client.on_customer_gone(id);
+        m_fuel.on_customer_gone(id);
+    }
 
   private:
     CheckoutHost m_host;
     CheckoutClient m_client;
+    FuelClient m_fuel;
     core::Role m_role{core::Role::Host};
 };
 

@@ -23,7 +23,6 @@ using namespace RC::Unreal;
 using namespace cash;
 
 constexpr double k_watch_interval = 0.5;
-constexpr const char* k_task_result = "/Game/Blueprints/AICharacters/AIHumanBase_BP.AIHumanBase_BP_C:Task Result";
 constexpr const char* k_register_click = "/Game/Blueprints/Buildings/CashShop_BP.CashShop_BP_C:SimpleInteraction";
 // The register's "can the player use me" check asks this about the player and the customer in line.
 // It refuses a replica (no AI controller), which shows "You can't use it right now".
@@ -49,7 +48,6 @@ void CheckoutClient::install(HookRegistry& hooks)
             log_info(k_system, std::format("the register may serve host customer {}", m_allowing));
         }
     });
-    hooks.block(k_task_result, k_system, [this](HookCall& call) { return on_task_result(call); });
     hooks.block(k_task_start, k_system, [this](HookCall& call) { return is_replica_task(call); });
     for (const char* path : k_task_reactions)
     {

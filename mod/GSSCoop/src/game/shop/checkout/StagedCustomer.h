@@ -43,7 +43,6 @@ class StagedCustomer
     void leave() { m_leaving = true; }
 
   private:
-    bool give_task(RC::Unreal::UObject* replica, RC::Unreal::UObject* station);
     void give_basket(RC::Unreal::UObject* replica);
     std::int32_t write_basket(RC::Unreal::UObject* station);
     void report_lost_head(RC::Unreal::UObject* station, RC::Unreal::UObject* replica, bool checkout);

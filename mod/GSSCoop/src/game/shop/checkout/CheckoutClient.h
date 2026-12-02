@@ -36,13 +36,14 @@ class CheckoutClient
     void on_basket(const core::CheckoutBasketMsg& basket);
     void on_task(const core::CustomerTaskMsg& task);
     void on_customer_gone(core::NetId id);  // before the replica goes
+    // A replica's task ended here. Reports it if it was checked out here; true for any replica.
+    bool on_task_result(HookCall& call);
 
   private:
     void reset_registers();
     void settle_queues();  // applies what waited for a checkout to end
     core::NetId staged_at(RC::Unreal::UObject* station) const;  // host customer queued there
     bool is_replica_task(HookCall& call) const;
-    bool on_task_result(HookCall& call);
     void log_register(RC::Unreal::UObject* station, const char* when);
 
     std::map<core::NetId, StagedCustomer> m_staged;            // by register
