@@ -43,8 +43,13 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
    - Add the line `GSSCoop : 1` to `ue4ss\Mods\mods.txt`, above the `Keybinds` line.
    - Developers can do both with `.\scripts\deploy.ps1 -Mod GSSCoop` instead.
 3. **Set your name.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini` and set `Name`, or set it in the **Co-op** tab of the UE4SS window (Ctrl+O).
-4. **Host.** Press **Host co-op** in the main menu. It loads your latest save, starts hosting and opens Steam's invite dialog. In game, **F6** does the same.
-5. **Join a friend.** Accept their Steam invite, or right-click them in the Steam friends list and choose **Join game**. **Join co-op** in the main menu (or Join in the Co-op tab) needs no invite: it finds a Steam friend who is hosting and joins them.
+4. **Host.** Press **Host co-op** in the main menu, then pick how others get in. Both load your latest save and start hosting.
+   - **Host: invite Steam friends** opens Steam's invite dialog. In game, **F6** does the same.
+   - **Host: room code** shows a 6-character code at the top of the screen and copies it to the clipboard. Anyone with the code can join over Steam, friend or not, with no ports to open.
+5. **Join.** Press **Join co-op** in the main menu, then:
+   - **Join a Steam friend** finds a friend who is hosting and joins them. Accepting a Steam invite, or **Join game** in the Steam friends list, works too.
+   - **Join with a room code** shows a box: type the host's code and press **Join**.
+   - The Co-op tab of the UE4SS window (Ctrl+O) has the same choices.
    - **You need a save of your own** (any save on the same map; a new game that has saved once is enough). Joining downloads the host's save, puts it in place of yours, goes to the main menu if you're in game, and loads it with Continue, so you see the host's station. Without a save you get a message saying so.
    - Steam connects you through Valve's relay, so nobody needs to open ports.
    - **Without Steam (LAN, or two instances on one PC):** set the host's IP in `JoinAddress`, and press **F8** in game. The host must allow UDP 7777 through the firewall, and forward it on their router for internet play. `Transport=ENet` turns Steam off.

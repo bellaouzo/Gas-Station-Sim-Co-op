@@ -43,12 +43,17 @@ class SteamLobby
     static constexpr const char* k_mod_key = "gsscoop_mod";
     static constexpr const char* k_host_key = "host";
     static constexpr const char* k_room_key = "gsscoop_room";  // friends only, so the room code can ride along
+    static constexpr const char* k_code_key = "gsscoop_code";  // public lobbies: room_code_key of the code
     static constexpr std::string_view k_connect_arg = "+gsscoop_lobby";
 
-    // false if Steam could not start the request; otherwise Hosting or HostFailed follows
-    bool create(int max_members, std::string room);
+    // false if Steam could not start the request; otherwise Hosting or HostFailed follows. by_code makes
+    // a public lobby that a search for the room code finds, tagged with a hash rather than the code.
+    bool create(int max_members, std::string room, bool by_code);
     // false if Steam could not start the request; otherwise JoinReady or JoinFailed follows
     bool join(std::uint64_t lobby_id);
+    // Looks for a lobby hosted with this room code and joins it. False if Steam could not start the
+    // search; otherwise JoinReady (carrying the code) or JoinFailed follows.
+    bool find(std::string code);
     void invite() const;
     // leaves any lobby, cancels a pending create or join, and clears rich presence
     void leave();
@@ -66,6 +71,7 @@ class SteamLobby
 
     void on_lobby_created(const platform::steam::LobbyCreated& created, bool io_failure);
     void on_lobby_entered(const platform::steam::LobbyEnter& enter, bool io_failure);
+    void on_lobby_list(const platform::steam::LobbyMatchList& list, bool io_failure);
     void on_invite(std::uint64_t lobby_id);
     void on_rich_presence_join(std::string_view connect);
 
@@ -78,6 +84,9 @@ class SteamLobby
 
     std::uint64_t m_lobby{};
     std::string m_room;
+    bool m_by_code{};
+    std::string m_searching;  // the code a lobby search is running for
+    std::string m_join_room;  // the code typed for the lobby being joined, which public lobbies don't carry
     bool m_hosting{};
     bool m_creating{};
     std::uint64_t m_joining{};

@@ -47,8 +47,9 @@ class NetStack
     void shutdown();
 
     // Both return the transport the Session should use, or null with error set. Anything running is stopped.
-    // room goes into the Steam lobby, so invited friends join with it
-    core::Transport* start_host(const std::string& room, std::string& error);
+    // room goes into the Steam lobby, so invited friends join with it. by_code makes the lobby public
+    // and findable by the code instead.
+    core::Transport* start_host(const std::string& room, bool by_code, std::string& error);
     core::Transport* start_client(std::uint64_t host_steam_id, const std::string& address, std::string& error);
     void stop();
 
@@ -60,6 +61,8 @@ class NetStack
     bool can_invite() const;
     void invite();
     bool join_lobby(std::uint64_t lobby_id);
+    // false without Steam; otherwise a lobby event follows
+    bool find_lobby_by_code(const std::string& code);
     // Steam friends in a lobby of this game, so Join can find a host without an invite
     std::vector<platform::steam::FriendInLobby> friends_in_lobbies() const;
     std::vector<net::LobbyEvent> take_lobby_events();

@@ -26,4 +26,7 @@ bool key_held(int virtual_key);
 // Invalid sequences become U+FFFD.
 std::wstring utf8_to_wide(std::string_view text);
 
+// Puts text on the Windows clipboard; false if another program holds it open.
+bool copy_to_clipboard(std::string_view text);
+
 } // namespace gsscoop::platform

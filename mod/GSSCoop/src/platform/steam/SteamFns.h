@@ -46,6 +46,11 @@ struct Fns
     bool (*set_lobby_data)(void* self, std::uint64_t lobby_id, const char* key, const char* value){};
     const char* (*lobby_data)(void* self, std::uint64_t lobby_id, const char* key){};
     std::uint64_t (*lobby_owner)(void* self, std::uint64_t lobby_id){};
+    void (*add_list_string_filter)(void* self, const char* key, const char* value, int comparison){};
+    void (*add_list_distance_filter)(void* self, int distance){};
+    void (*add_list_count_filter)(void* self, int max_results){};
+    SteamApiCall (*request_lobby_list)(void* self){};
+    std::uint64_t (*lobby_by_index)(void* self, int index){};
 
     void (*init_relay_network_access)(void* self){};
     void (*identity_set_steam_id)(NetworkingIdentity* self, std::uint64_t steam_id){};

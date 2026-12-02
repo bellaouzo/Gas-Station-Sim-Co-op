@@ -5,6 +5,8 @@
 #include <Windows.h>
 #include <shellapi.h>
 
+#include <cstring>
+
 namespace gsscoop::platform
 {
 
@@ -42,6 +44,35 @@ std::wstring utf8_to_wide(std::string_view text)
     std::wstring wide(static_cast<std::size_t>(count), wchar_t{});
     MultiByteToWideChar(CP_UTF8, 0, text.data(), size, wide.data(), count);
     return wide;
+}
+
+bool copy_to_clipboard(std::string_view text)
+{
+    const std::wstring wide = utf8_to_wide(text);
+    const std::size_t bytes = (wide.size() + 1) * sizeof(wchar_t);
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!memory)
+    {
+        return false;
+    }
+    if (void* dest = GlobalLock(memory))
+    {
+        std::memcpy(dest, wide.c_str(), bytes);
+        GlobalUnlock(memory);
+    }
+    if (!OpenClipboard(nullptr))
+    {
+        GlobalFree(memory);
+        return false;
+    }
+    EmptyClipboard();
+    const bool ok = SetClipboardData(CF_UNICODETEXT, memory) != nullptr;
+    CloseClipboard();
+    if (!ok)
+    {
+        GlobalFree(memory);  // on success the clipboard owns it
+    }
+    return ok;
 }
 
 } // namespace gsscoop::platform

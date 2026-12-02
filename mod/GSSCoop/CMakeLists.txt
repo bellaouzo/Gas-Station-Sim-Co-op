@@ -15,6 +15,7 @@ add_library(${TARGET} SHARED
     src/core/protocol/StateCodec.cpp
 
     src/core/session/Actions.cpp
+    src/core/session/RoomCode.cpp
     src/core/session/Session.cpp
     src/core/session/SessionHandshake.cpp
     src/core/session/SessionWorld.cpp
@@ -96,6 +97,7 @@ add_library(${TARGET} SHARED
 
     src/game/ui/CoopPanel.cpp
     src/game/ui/MainMenuButtons.cpp
+    src/game/ui/MenuWidgets.cpp
     src/game/ui/Overlay.cpp
     src/game/ui/PauseGuard.cpp
     src/game/ui/SessionUi.cpp

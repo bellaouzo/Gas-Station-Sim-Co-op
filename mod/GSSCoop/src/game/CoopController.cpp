@@ -161,9 +161,12 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
         log_info("session", std::format("hosting on {}UDP port {} (map '{}', protocol {})",
                                         m_net.using_steam() ? "Steam and " : "", m_config.port, map,
                                         core::k_protocol_version));
-        m_ui.toast(m_net.can_invite() || m_net.using_steam() ? "Hosting. Invite friends from the Steam overlay"
-                                                             : "Hosting",
-                   now);
+        if (m_host_code.empty())
+        {
+            m_ui.toast(m_net.can_invite() || m_net.using_steam() ? "Hosting. Invite friends from the Steam overlay"
+                                                                 : "Hosting",
+                       now);
+        }
     }
     else
     {
@@ -182,6 +185,7 @@ void CoopController::stop(std::string_view reason)
     m_pause.set_active(false);
     m_sync.stop();
     m_session_map.clear();
+    m_host_code.clear();
     log_info("session", std::format("session ended ({})", reason));
     if (was_client)
     {
@@ -308,8 +312,12 @@ void CoopController::handle_commands(double now)
                 {
                     if (!m_session)
                     {
-                        start(core::Role::Host, now);
+                        start(core::Role::Host, now, c.by_code);
                     }
+                }
+                else if constexpr (std::is_same_v<T, cmd::JoinCode>)
+                {
+                    join_by_code(c.code, now);
                 }
                 else if constexpr (std::is_same_v<T, cmd::Join>)
                 {
@@ -375,7 +383,9 @@ void CoopController::update_ui(double now)
         const bool host = m_session->role() == core::Role::Host;
         view.mode = host ? core::UiState::Mode::Hosting
                          : (m_session->active() ? core::UiState::Mode::Connected : core::UiState::Mode::Joining);
-        view.detail = view.mode == core::UiState::Mode::Joining ? m_join_label : std::string{};
+        view.detail = view.mode == core::UiState::Mode::Joining ? m_join_label
+                      : m_host_code.empty()                     ? std::string{}
+                                                                : "room code " + m_host_code;
         view.players = m_session->players();
         view.name_tags = m_sync.name_tags();
     }

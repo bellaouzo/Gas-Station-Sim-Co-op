@@ -45,6 +45,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
   - The host assigns player ids, checks the protocol version, game build, mod version and map, relays transforms, and overwrites spoofed ids. A differing DLC set only raises `DlcMismatch`.
   - `players()` lists everyone with ping; `kick()` rejects and drops a client.
   - The hello and welcome checks are in `SessionHandshake.cpp`. `StateEvents` turns the synced-state messages into events.
+- **`RoomCode`:** making, normalizing and matching room codes, and the hash a code-hosted Steam lobby is tagged with.
 - **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `SyncSystems` routes the messages; `CoopController` exposes `action_host()` / `request_action()`.
 - **`WorldTransfer`:** CRC-32, `WorldSender` (the host's chunks, with a bounded unacknowledged window) and `WorldReceiver` (in-order assembly and the CRC check). `Session` uses them in fetch mode (`SessionWorld.cpp`): a client with `fetch_world` only downloads the host's save, and the host answers `WorldRequested` with `serve_world` or `refuse_world`.
 
@@ -63,7 +64,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 ### `net/`: no UE4SS
 - **`SteamTransport`:** implements `core::Transport` over `ISteamNetworkingSockets` (P2P through Valve's relay). Game thread only: `poll()` runs the socket callbacks and reads messages. A client gives up after 15 s; a deliberate close carries end reason 1001 so the other side can tell it from a drop.
-- **`SteamLobby`:** a friends-only lobby that carries the host's Steam ID, protocol version and room code, the invite overlay, rich presence, and the three ways a friend arrives (invite accepted in game, "Join game" in Steam, or `+connect_lobby` when Steam launches the game).
+- **`SteamLobby`:** a friends-only lobby that carries the host's Steam ID, protocol version and room code (or, when hosting by code, a public lobby tagged with the code's hash that `find` looks up), the invite overlay, rich presence, and the three ways a friend arrives (invite accepted in game, "Join game" in Steam, or `+connect_lobby` when Steam launches the game).
 - **`MultiTransport`:** lets a host accept players over ENet and Steam at once, with its own peer ids mapped to each inner transport.
 - **`EnetTransport`:** implements `core::Transport`.
   - One ENet thread per session (`EnetThread`), with mutex-guarded in and out queues.
@@ -143,7 +144,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`SessionUi`:** turns session events into toasts, and feeds `Overlay` and the ImGui panel (through `UiBridge`) every tick, from `core/UiState`.
 - **`Overlay`:** text on the game's HUD canvas: the status line, toasts, the player list while Left Alt is held, and name tags over puppets (`PuppetManager::name_tags`). It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` with the HUD's own `DrawText`, `DrawRect`, `GetTextSize` and `Project` (`docs/systems/ui.md`); strings go in through `FunctionCall::set_string`. It hides while F1 or photo mode hides the game's HUD (`GSS_NewHud:ToggleHudWidgets`).
 - **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a per-tick check). The menu stays the game's own.
-- **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu under Load, detects clicks with post hooks on the button's click and `OnPressedSelect` (mouse, Enter and gamepad), and runs the menu's own Continue to load the latest save.
+- **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu under Load, each opening a choice in the same list (Steam or room code) plus an `EditableTextBox` for typing a code. It detects clicks with post hooks on the button's click and `OnPressedSelect` (mouse, Enter and gamepad), and runs the menu's own Continue to load the latest save. `MenuWidgets` holds the UMG helpers it calls through reflection.
 - **`UiBridge`, `CoopPanel`:** the "Co-op" tab in the UE4SS window. The panel renders on the UE4SS GUI thread, so it only reads `UiBridge` snapshots and queues commands that the game thread applies.
 
 ### Other

@@ -78,41 +78,6 @@ const char* reject_reason_text(RejectReason reason)
     return "rejected by host";
 }
 
-namespace
-{
-
-std::string_view trim(std::string_view s)
-{
-    while (!s.empty() && (s.front() == ' ' || s.front() == '\t'))
-    {
-        s.remove_prefix(1);
-    }
-    while (!s.empty() && (s.back() == ' ' || s.back() == '\t'))
-    {
-        s.remove_suffix(1);
-    }
-    return s;
-}
-
-char lower(char c)
-{
-    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-}
-
-} // namespace
-
-bool room_matches(std::string_view host_room, std::string_view client_room)
-{
-    const auto a = trim(host_room);
-    const auto b = trim(client_room);
-    if (a.empty())
-    {
-        return true;
-    }
-    return a.size() == b.size() &&
-           std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) { return lower(x) == lower(y); });
-}
-
 std::vector<std::uint32_t> normalize_dlcs(std::vector<std::uint32_t> dlcs)
 {
     std::sort(dlcs.begin(), dlcs.end());

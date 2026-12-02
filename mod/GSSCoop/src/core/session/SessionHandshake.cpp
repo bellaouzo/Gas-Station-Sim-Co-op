@@ -1,6 +1,7 @@
 // Session: the handshake. The host checks a Hello and welcomes or refuses it; the client takes the Welcome.
 #include "Session.h"
 
+#include "RoomCode.h"
 #include "core/Version.h"
 
 #include <format>

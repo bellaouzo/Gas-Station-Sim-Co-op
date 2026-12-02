@@ -1,5 +1,6 @@
 #include "SteamLobby.h"
 
+#include "core/session/RoomCode.h"
 #include "core/Version.h"
 #include "platform/steam/SteamApi.h"
 #include "platform/steam/SteamCallbacks.h"
@@ -136,11 +137,12 @@ SteamLobby::~SteamLobby()
     m_callbacks.unlisten(m_presence_handle);
 }
 
-bool SteamLobby::create(int max_members, std::string room)
+bool SteamLobby::create(int max_members, std::string room, bool by_code)
 {
     leave();
     m_room = std::move(room);
-    const steam::SteamApiCall call = steam::create_friends_lobby(max_members);
+    m_by_code = by_code && !core::normalize_room_code(m_room).empty();
+    const steam::SteamApiCall call = steam::create_lobby(m_by_code, max_members);
     const bool started = m_callbacks.await_result<steam::LobbyCreated>(
         call, [this](const steam::LobbyCreated& created, bool io_failure) { on_lobby_created(created, io_failure); });
     if (started)
@@ -169,6 +171,50 @@ bool SteamLobby::join(std::uint64_t lobby_id)
     return started;
 }
 
+bool SteamLobby::find(std::string code)
+{
+    leave();
+    code = core::normalize_room_code(code);
+    if (code.empty())
+    {
+        return false;
+    }
+    const steam::SteamApiCall call = steam::request_lobbies(
+        {{k_code_key, core::room_code_key(code)}, {k_proto_key, std::to_string(core::k_protocol_version)}}, 1);
+    const bool started = m_callbacks.await_result<steam::LobbyMatchList>(
+        call, [this](const steam::LobbyMatchList& list, bool io_failure) { on_lobby_list(list, io_failure); });
+    if (started)
+    {
+        m_pending_call = call;
+        m_searching = std::move(code);
+    }
+    return started;
+}
+
+void SteamLobby::on_lobby_list(const steam::LobbyMatchList& list, bool io_failure)
+{
+    if (m_searching.empty())
+    {
+        return;
+    }
+    std::string code = std::exchange(m_searching, {});
+    m_pending_call = steam::k_invalid_api_call;
+    const std::uint64_t lobby_id = !io_failure && list.lobbies_matching > 0 ? steam::lobby_by_index(0) : 0;
+    if (lobby_id == 0)
+    {
+        m_events.emplace_back(lobby_ev::JoinFailed{
+            io_failure ? std::string("Steam could not search for the room code")
+                       : std::format("no game is hosting with room code {}", code)});
+        return;
+    }
+    if (!join(lobby_id))
+    {
+        m_events.emplace_back(lobby_ev::JoinFailed{"Steam could not join that game"});
+        return;
+    }
+    m_join_room = std::move(code);
+}
+
 void SteamLobby::invite() const
 {
     steam::open_invite_dialog(m_lobby);
@@ -188,6 +234,8 @@ void SteamLobby::leave()
     m_hosting = false;
     m_creating = false;
     m_joining = 0;
+    m_searching.clear();
+    m_join_room.clear();
 }
 
 std::vector<LobbyEvent> SteamLobby::take_events()
@@ -254,7 +302,14 @@ void SteamLobby::publish(std::uint64_t lobby_id)
     steam::set_lobby_data(lobby_id, k_proto_key, std::to_string(core::k_protocol_version));
     steam::set_lobby_data(lobby_id, k_mod_key, core::k_mod_version);
     steam::set_lobby_data(lobby_id, k_host_key, std::to_string(steam::local_steam_id()));
-    steam::set_lobby_data(lobby_id, k_room_key, m_room);
+    if (m_by_code)
+    {
+        steam::set_lobby_data(lobby_id, k_code_key, core::room_code_key(m_room));
+    }
+    else
+    {
+        steam::set_lobby_data(lobby_id, k_room_key, m_room);
+    }
     steam::set_rich_presence("status", "Hosting co-op");
     steam::set_rich_presence("connect", std::format("{} {}", k_connect_arg, lobby_id));
 }
@@ -273,9 +328,10 @@ void SteamLobby::on_lobby_entered(const steam::LobbyEnter& enter, bool io_failur
         m_events.emplace_back(lobby_ev::JoinFailed{"Steam could not reach the lobby"});
         return;
     }
+    const std::string typed = std::exchange(m_join_room, {});
     LobbyEvent event = judge_join(lobby_id, enter.response, steam::lobby_data(lobby_id, k_proto_key),
                                   steam::lobby_data(lobby_id, k_host_key), steam::lobby_owner(lobby_id),
-                                  steam::lobby_data(lobby_id, k_room_key));
+                                  typed.empty() ? steam::lobby_data(lobby_id, k_room_key) : typed);
     if (std::holds_alternative<lobby_ev::JoinReady>(event))
     {
         m_lobby = lobby_id;

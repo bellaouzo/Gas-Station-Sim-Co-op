@@ -1,5 +1,6 @@
 #include "MainMenuButtons.h"
 
+#include "MenuWidgets.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -11,8 +12,7 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
-#include <string_view>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -23,12 +23,9 @@ namespace
 
 using namespace RC::Unreal;
 
-// FText's bytes as a function returns them. We never destroy the parameter block that held them, so
-// handing them to the widget moves that one reference rather than sharing it.
-using RawText = std::array<std::uint8_t, 0x18>;
-
 constexpr double k_search_interval = 1.0;
 constexpr int k_max_attempts = 3;
+constexpr float k_code_box_width = 320.0f;
 // A mouse click runs the inner button's handler; Enter and gamepad A run OnPressedSelect instead.
 constexpr const char* k_click_hooks[] = {
     "/MenuSystemPro/Blueprints/UI/Widgets/MainButton.MainButton_C:"
@@ -37,6 +34,14 @@ constexpr const char* k_click_hooks[] = {
 };
 constexpr const wchar_t* k_continue_handler =
     STR("BndEvt__ContinueButton_K2Node_ComponentBoundEvent_1_OnClicked__DelegateSignature");
+
+constexpr const wchar_t* k_labels[] = {
+    STR("Host co-op"),         STR("Join co-op"),          STR("Host: invite Steam friends"),
+    STR("Host: room code"),    STR("Join a Steam friend"), STR("Join with a room code"),
+    STR("Join"),               STR("Back"),
+};
+
+static_assert(std::size(k_labels) == 8, "one label per MainMenuButtons::Item");
 
 // The menu blueprint's own WidgetTree also holds a MainMenuOverviewWidgetBP, a template with no buttons.
 // Only the live menu has its button fields filled in.
@@ -56,142 +61,23 @@ UObject* find_overview()
     return nullptr;
 }
 
-void remove_from_parent(UObject* widget)
+UObject* add_to_box(UObject* box, UObject* widget, UObject* spacing_from)
 {
-    FunctionCall remove(widget, STR("RemoveFromParent"));
-    remove.invoke();
-}
-
-// A VerticalBoxSlot's layout. The slot object itself dies when its widget is removed.
-struct SlotLayout
-{
-    std::array<std::uint8_t, 8> size{};  // FSlateChildSize
-    std::array<float, 4> padding{};  // FMargin
-    std::uint8_t h_align{};
-    std::uint8_t v_align{};
-};
-
-template <class T> void read_field(UObject* obj, const wchar_t* name, T& out)
-{
-    if (const T* p = obj->GetValuePtrByPropertyNameInChain<T>(name))
+    FunctionCall add(box, STR("AddChildToVerticalBox"));
+    add.set("Content", widget);
+    UObject* slot = add.invoke() ? add.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    // match the spacing of the game's own buttons
+    UObject* template_slot = spacing_from ? field_object(spacing_from, STR("Slot")) : nullptr;
+    if (template_slot && slot)
     {
-        out = *p;
-    }
-}
-
-template <class T> void call_setter(UObject* slot, const wchar_t* fn, std::string_view param, T value)
-{
-    FunctionCall set(slot, fn);
-    set.set(param, value);
-    set.invoke();
-}
-
-std::optional<SlotLayout> read_layout(UObject* widget)
-{
-    UObject* slot = field_object(widget, STR("Slot"));
-    if (!slot)
-    {
-        return std::nullopt;
-    }
-    SlotLayout layout;
-    read_field(slot, STR("Size"), layout.size);
-    read_field(slot, STR("Padding"), layout.padding);
-    read_field(slot, STR("HorizontalAlignment"), layout.h_align);
-    read_field(slot, STR("VerticalAlignment"), layout.v_align);
-    return layout;
-}
-
-void apply_layout(UObject* slot, const SlotLayout& layout)
-{
-    call_setter(slot, STR("SetSize"), "InSize", layout.size);
-    call_setter(slot, STR("SetPadding"), "InPadding", layout.padding);
-    call_setter(slot, STR("SetHorizontalAlignment"), "InHorizontalAlignment", layout.h_align);
-    call_setter(slot, STR("SetVerticalAlignment"), "InVerticalAlignment", layout.v_align);
-}
-
-std::vector<UObject*> children_after(UObject* box, UObject* anchor)
-{
-    FunctionCall index(box, STR("GetChildIndex"));
-    index.set("Content", anchor);
-    FunctionCall count(box, STR("GetChildrenCount"));
-    std::vector<UObject*> out;
-    if (!index.invoke() || !count.invoke())
-    {
-        return out;
-    }
-    const int first = index.get<int>("ReturnValue").value_or(-1) + 1;
-    const int total = count.get<int>("ReturnValue").value_or(0);
-    for (int i = first; first > 0 && i < total; ++i)
-    {
-        FunctionCall at(box, STR("GetChildAt"));
-        at.set("Index", i);
-        if (UObject* child = at.invoke() ? at.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr)
+        if (const auto* padding = template_slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")))
         {
-            out.push_back(child);
+            FunctionCall pad(slot, STR("SetPadding"));
+            pad.set("InPadding", *padding);
+            pad.invoke();
         }
     }
-    return out;
-}
-
-// UMG has no InsertChildAt for scripts, and new buttons land at the end, so everything else after `anchor`
-// is taken out and put back after them in the same order and with the same layout.
-void place_after(UObject* box, UObject* anchor, UObject* first, UObject* second)
-{
-    if (!box || !anchor)
-    {
-        return;
-    }
-    for (UObject* child : children_after(box, anchor))
-    {
-        const auto layout = child == first || child == second ? std::nullopt : read_layout(child);
-        if (!layout)
-        {
-            continue;
-        }
-        FunctionCall remove(box, STR("RemoveChild"));
-        remove.set("Content", child);
-        FunctionCall add(box, STR("AddChildToVerticalBox"));
-        add.set("Content", child);
-        if (remove.invoke() && add.invoke())
-        {
-            if (UObject* slot = add.get<UObject*>("ReturnValue").value_or(nullptr))
-            {
-                apply_layout(slot, *layout);
-            }
-        }
-    }
-}
-
-std::optional<RawText> make_text(const wchar_t* text)
-{
-    auto* lib = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                           STR("/Script/Engine.Default__KismetTextLibrary"));
-    FunctionCall conv(lib, STR("Conv_StringToText"));
-    if (!conv.set_string("InString", text) || !conv.invoke())
-    {
-        return std::nullopt;
-    }
-    return conv.get<RawText>("ReturnValue");
-}
-
-void set_label(UObject* button, const wchar_t* label)
-{
-    const auto text = make_text(label);
-    if (!text)
-    {
-        return;
-    }
-    // PreConstruct copies Text into the inner TextBlock whenever the button is added to a panel.
-    if (auto* field = button->GetValuePtrByPropertyNameInChain<RawText>(STR("Text")))
-    {
-        *field = *text;
-    }
-    if (UObject* block = field_object(button, STR("ButtonText")))
-    {
-        FunctionCall set(block, STR("SetText"));
-        set.set("InText", *text);
-        set.invoke();
-    }
+    return slot;
 }
 
 } // namespace
@@ -206,74 +92,186 @@ void MainMenuButtons::install(HookRegistry& hooks)
 
 void MainMenuButtons::on_button_event(UObject* button)
 {
-    if (!button)
+    for (int i = 0; button && i < ItemCount; ++i)
     {
-        return;
-    }
-    if (button == m_host.Get())
-    {
-        m_click = Click::Host;
-    }
-    else if (button == m_join.Get())
-    {
-        m_click = Click::Join;
+        if (button == m_items[i].Get())
+        {
+            m_pressed = static_cast<Item>(i);  // handled on the next tick, outside the widget's own event
+            return;
+        }
     }
 }
 
-MainMenuButtons::Click MainMenuButtons::tick(double now)
+MainMenuButtons::Choice MainMenuButtons::tick(double now)
 {
     UObject* overview = m_overview.Get();
     if (!overview || overview->IsUnreachable())
     {
         if (m_failed || now < m_next_search)
         {
-            return Click::None;
+            return {};
         }
         m_next_search = now + k_search_interval;
         overview = find_overview();
         if (!overview || !attach(overview))
         {
-            return Click::None;
+            return {};
         }
     }
-    return std::exchange(m_click, Click::None);
+    if (std::exchange(m_focus_pending, false))
+    {
+        focus_page();  // the Slate widgets exist one tick after they are shown
+    }
+    if (const auto item = std::exchange(m_pressed, std::nullopt))
+    {
+        press(*item);
+    }
+    return std::exchange(m_choice, Choice{});
+}
+
+void MainMenuButtons::press(Item item)
+{
+    switch (item)
+    {
+    case HostMenu:
+        show(Page::Host);
+        break;
+    case JoinMenu:
+        show(Page::Join);
+        break;
+    case HostInvite:
+    case HostCode:
+    case JoinFriend:
+        m_choice.click = item == HostInvite ? Click::HostInvite : item == HostCode ? Click::HostCode : Click::JoinFriend;
+        show(Page::Main);
+        break;
+    case JoinCode:
+        show(Page::Code);
+        break;
+    case CodeOk:
+        if (std::string code = typed_code(); !code.empty())
+        {
+            m_choice = Choice{Click::JoinCode, std::move(code)};
+            show(Page::Main);
+        }
+        else
+        {
+            m_focus_pending = true;
+        }
+        break;
+    case Back:
+        show(m_page == Page::Code ? Page::Join : Page::Main);
+        break;
+    case ItemCount:
+        break;
+    }
+}
+
+void MainMenuButtons::show(Page page)
+{
+    m_page = page;
+    const auto on = [&](Item item, bool visible) { set_visible(m_items[item].Get(), visible); };
+    on(HostMenu, page == Page::Main);
+    on(JoinMenu, page == Page::Main);
+    on(HostInvite, page == Page::Host);
+    on(HostCode, page == Page::Host);
+    on(JoinFriend, page == Page::Join);
+    on(JoinCode, page == Page::Join);
+    on(CodeOk, page == Page::Code);
+    on(Back, page != Page::Main);
+    set_visible(m_code_box.Get(), page == Page::Code);
+    if (UObject* overview = m_overview.Get())
+    {
+        FunctionCall nav(overview, STR("RebuildNavigation"));
+        nav.set("IsEnabled", true);
+        nav.invoke();
+    }
+    m_focus_pending = true;
+}
+
+void MainMenuButtons::focus_page()
+{
+    switch (m_page)
+    {
+    case Page::Main:
+        set_keyboard_focus(m_items[HostMenu].Get());
+        break;
+    case Page::Host:
+        set_keyboard_focus(m_items[HostInvite].Get());
+        break;
+    case Page::Join:
+        set_keyboard_focus(m_items[JoinFriend].Get());
+        break;
+    case Page::Code:
+        set_keyboard_focus(m_code_box.Get());
+        break;
+    }
+}
+
+std::string MainMenuButtons::typed_code()
+{
+    UObject* box = m_code_box.Get();
+    return box ? text_box_string(box) : std::string{};
 }
 
 void MainMenuButtons::forget()
 {
     m_overview = FWeakObjectPtr();
-    m_host = FWeakObjectPtr();
-    m_join = FWeakObjectPtr();
-    m_click = Click::None;
+    m_items.fill(FWeakObjectPtr());
+    m_code_box = FWeakObjectPtr();
+    m_page = Page::Main;
+    m_pressed.reset();
+    m_focus_pending = false;
+    m_choice = Choice{};
     m_failed = false;
     m_attempts = 0;
 }
 
 bool MainMenuButtons::attach(UObject* overview)
 {
-    UObject* host = add_button(overview, STR("Host co-op"));
-    UObject* join = host ? add_button(overview, STR("Join co-op")) : nullptr;
-    if (!join)
+    std::vector<UObject*> added;
+    std::array<UObject*, ItemCount> items{};
+    for (int i = 0; i < ItemCount; ++i)
     {
-        if (host)
+        if (i == CodeOk)
         {
-            remove_from_parent(host);
+            // the text box goes right above its Join button; the menu still works without it
+            if (UObject* box = add_code_box(overview))
+            {
+                added.push_back(box);
+                m_code_box = FWeakObjectPtr(box);
+            }
         }
-        if (++m_attempts >= k_max_attempts)
+        items[i] = add_button(overview, k_labels[i]);
+        if (!items[i])
         {
-            m_failed = true;
-            log_warn("menu", "could not add the co-op buttons to the main menu; use F6 and F8 in game");
+            for (UObject* widget : added)
+            {
+                remove_from_parent(widget);
+            }
+            m_code_box = FWeakObjectPtr();
+            if (++m_attempts >= k_max_attempts)
+            {
+                m_failed = true;
+                log_warn("menu", "could not add the co-op buttons to the main menu; use F6 and F8 in game");
+            }
+            return false;
         }
-        return false;
+        added.push_back(items[i]);
     }
     place_after(field_object(overview, STR("MainButtonsVerticalBox")), field_object(overview, STR("LoadGameButton")),
-                host, join);
-    FunctionCall nav(overview, STR("RebuildNavigation"));
-    nav.set("IsEnabled", true);
-    nav.invoke();
+                added);
     m_overview = FWeakObjectPtr(overview);
-    m_host = FWeakObjectPtr(host);
-    m_join = FWeakObjectPtr(join);
+    for (int i = 0; i < ItemCount; ++i)
+    {
+        m_items[i] = FWeakObjectPtr(items[i]);
+    }
+    show(Page::Main);
+    m_focus_pending = false;  // leave the menu's own focus alone when it first opens
+    if (!m_code_box.Get())
+    {
+        log_warn("menu", "no text box for room codes on the main menu; join by code from the Co-op tab");
+    }
     log_info("menu", "added Host co-op and Join co-op to the main menu");
     return true;
 }
@@ -303,27 +301,40 @@ UObject* MainMenuButtons::add_button(UObject* overview, const wchar_t* label)
         return nullptr;
     }
     set_label(button, label);
-    FunctionCall add(box, STR("AddChildToVerticalBox"));
-    add.set("Content", button);
-    if (!add.invoke() || !add.get<UObject*>("ReturnValue").value_or(nullptr))
+    if (!add_to_box(box, button, templ))
     {
         log_warn("menu", "could not add a button to MainButtonsVerticalBox");
         remove_from_parent(button);
         return nullptr;
     }
-    // match the spacing of the game's own buttons
-    UObject* template_slot = field_object(templ, STR("Slot"));
-    UObject* slot = add.get<UObject*>("ReturnValue").value_or(nullptr);
-    if (template_slot && slot)
-    {
-        if (const auto* padding = template_slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")))
-        {
-            FunctionCall pad(slot, STR("SetPadding"));
-            pad.set("InPadding", *padding);
-            pad.invoke();
-        }
-    }
     return button;
+}
+
+UObject* MainMenuButtons::add_code_box(UObject* overview)
+{
+    UObject* tree = field_object(overview, STR("WidgetTree"));
+    UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
+    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/UMG.EditableTextBox"));
+    if (!tree || !box || !cls)
+    {
+        return nullptr;
+    }
+    // Owned by the menu's WidgetTree like its own widgets; the box slot keeps it alive until the menu goes.
+    UObject* text_box = UObjectGlobals::NewObject<UObject>(tree, cls);
+    if (!text_box)
+    {
+        return nullptr;
+    }
+    if (auto* width = text_box->GetValuePtrByPropertyNameInChain<float>(STR("MinimumDesiredWidth")))
+    {
+        *width = k_code_box_width;
+    }
+    set_hint(text_box, STR("Room code"));
+    if (!add_to_box(box, text_box, field_object(overview, STR("LoadGameButton"))))
+    {
+        return nullptr;
+    }
+    return text_box;
 }
 
 bool MainMenuButtons::continue_latest_save()

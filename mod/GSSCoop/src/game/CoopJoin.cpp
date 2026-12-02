@@ -2,10 +2,13 @@
 #include "CoopController.h"
 
 #include "game/engine/Log.h"
+#include "core/session/RoomCode.h"
+#include "common/Platform.h"
 
 #include <Unreal/World.hpp>
 
 #include <format>
+#include <random>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -13,7 +16,7 @@
 namespace gsscoop::game
 {
 
-void CoopController::start(core::Role role, double now)
+void CoopController::start(core::Role role, double now, bool by_code)
 {
     if (role == core::Role::Client)
     {
@@ -26,9 +29,49 @@ void CoopController::start(core::Role role, double now)
         m_ui.toast("Load your save first, then host", now);
         return;
     }
+    std::string room = m_config.room_code;
+    if (by_code)
+    {
+        room = core::normalize_room_code(room);
+        if (room.empty())
+        {
+            room = core::make_room_code((std::uint64_t{std::random_device{}()} << 32) | std::random_device{}());
+        }
+    }
+    m_host_code = by_code ? room : std::string{};
     std::string error;
-    core::Transport* transport = m_net.start_host(m_config.room_code, error);
-    begin_session(core::Role::Host, transport, error, m_config.room_code, now);
+    core::Transport* transport = m_net.start_host(room, by_code, error);
+    if (!begin_session(core::Role::Host, transport, error, room, now))
+    {
+        m_host_code.clear();
+        return;
+    }
+    if (by_code)
+    {
+        const bool copied = platform::copy_to_clipboard(room);
+        log_info("session", std::format("hosting with room code {}", room));
+        m_ui.toast(std::format("Room code {}{}", room, copied ? " (copied)" : ""), now);
+        m_ui.toast(m_net.using_steam() ? std::string("Friends pick Join co-op, then Join with a room code")
+                                       : std::string("No Steam: players also need your IP address"),
+                   now);
+    }
+}
+
+void CoopController::join_by_code(const std::string& typed, double now)
+{
+    const std::string code = core::normalize_room_code(typed);
+    if (code.empty() || m_session || m_world_join.busy() || !has_save_to_join(now))
+    {
+        return;
+    }
+    if (m_net.find_lobby_by_code(code))
+    {
+        log_info("steam", std::format("looking for a game with room code {}", code));
+        m_ui.toast(std::format("Looking for room code {}...", code), now);
+        return;
+    }
+    log_info("session", std::format("no Steam search; joining {} with room code {}", m_config.join_address, code));
+    start_client(0, now, code);
 }
 
 void CoopController::start_client(std::uint64_t host_steam_id, double now, std::optional<std::string> lobby_room)
@@ -197,8 +240,9 @@ void CoopController::handle_menu(double now)
     {
         if (std::exchange(m_pending_host, false))
         {
-            m_invite_when_hosting = true;
-            start(core::Role::Host, now);
+            const bool by_code = std::exchange(m_pending_host_code, false);
+            m_invite_when_hosting = !by_code;
+            start(core::Role::Host, now, by_code);
         }
         else if (std::exchange(m_pending_join, false))
         {
@@ -210,7 +254,7 @@ void CoopController::handle_menu(double now)
     {
         return;
     }
-    const auto click = m_menu.tick(now);
+    const auto choice = m_menu.tick(now);
     if (m_world_join.busy())
     {
         return;  // the menu stays attached for its Continue; clicks wait
@@ -233,13 +277,21 @@ void CoopController::handle_menu(double now)
             return;
         }
     }
-    if (click == MainMenuButtons::Click::Host)
+    switch (choice.click)
     {
+    case MainMenuButtons::Click::HostInvite:
+    case MainMenuButtons::Click::HostCode:
         m_pending_host = m_menu.continue_latest_save();
-    }
-    else if (click == MainMenuButtons::Click::Join)
-    {
+        m_pending_host_code = m_pending_host && choice.click == MainMenuButtons::Click::HostCode;
+        break;
+    case MainMenuButtons::Click::JoinFriend:
         handle_join_click(now);
+        break;
+    case MainMenuButtons::Click::JoinCode:
+        join_by_code(choice.code, now);
+        break;
+    case MainMenuButtons::Click::None:
+        break;
     }
 }
 

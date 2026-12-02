@@ -162,6 +162,23 @@ void CoopPanel::render_actions(const UiSnapshot& snap)
         }
         m_bridge.push(cmd::Join{});
     }
+    // By code: the host uses the Room code field (or a new random code if it is empty) and the
+    // client looks that code up over Steam, so no address is needed.
+    if (ImGui::Button("Host with room code"))
+    {
+        if (snap.room_code != m_room.data())
+        {
+            m_bridge.push(cmd::SetRoomCode{m_room.data()});
+        }
+        m_bridge.push(cmd::Host{true});
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(m_room[0] == '\0');
+    if (ImGui::Button("Join with room code"))
+    {
+        m_bridge.push(cmd::JoinCode{m_room.data()});
+    }
+    ImGui::EndDisabled();
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(!snap.in_session);

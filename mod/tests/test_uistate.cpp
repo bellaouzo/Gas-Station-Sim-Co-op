@@ -24,6 +24,8 @@ TEST(uistate_status_lines)
     CHECK_EQ(ui.status_line(), std::string("Co-op: hosting, 2 players (Steam)"));
     ui.set_status(Mode::Hosting, Kind::Enet, 1, {});
     CHECK_EQ(ui.status_line(), std::string("Co-op: hosting, 1 player (ENet)"));
+    ui.set_status(Mode::Hosting, Kind::Steam, 1, "room code K7P2QX");
+    CHECK_EQ(ui.status_line(), std::string("Co-op: hosting, 1 player (Steam), room code K7P2QX"));
     ui.set_status(Mode::Joining, Kind::Enet, 0, "192.168.1.5");
     CHECK_EQ(ui.status_line(), std::string("Co-op: joining 192.168.1.5"));
     ui.set_status(Mode::Connected, Kind::Enet, 3, {});

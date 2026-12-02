@@ -42,7 +42,10 @@ std::string UiState::status_line() const
     case Mode::Off:
         return "Co-op: off";
     case Mode::Hosting:
-        return std::format("Co-op: hosting, {} {} ({})", m_player_count, noun, kind_name(m_kind));
+    {
+        std::string line = std::format("Co-op: hosting, {} {} ({})", m_player_count, noun, kind_name(m_kind));
+        return m_detail.empty() ? line : line + ", " + m_detail;
+    }
     case Mode::Joining:
         return with_detail("Co-op: joining", m_detail);
     case Mode::Connected:

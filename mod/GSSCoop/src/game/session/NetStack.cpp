@@ -133,7 +133,7 @@ void NetStack::tick(double now)
     }
 }
 
-core::Transport* NetStack::start_host(const std::string& room, std::string& error)
+core::Transport* NetStack::start_host(const std::string& room, bool by_code, std::string& error)
 {
     stop();
     m_multi = net::MultiTransport{};
@@ -149,7 +149,7 @@ core::Transport* NetStack::start_host(const std::string& room, std::string& erro
     {
         m_multi.add(*m_steam);
         m_using_steam = true;
-        m_lobby->create(core::k_max_players, room);
+        m_lobby->create(core::k_max_players, room, by_code);
     }
     else if (steam)
     {
@@ -230,6 +230,11 @@ void NetStack::invite()
 bool NetStack::join_lobby(std::uint64_t lobby_id)
 {
     return m_lobby && m_lobby->join(lobby_id);
+}
+
+bool NetStack::find_lobby_by_code(const std::string& code)
+{
+    return steam_available() && m_pref != TransportPref::Enet && m_lobby && m_lobby->find(code);
 }
 
 std::vector<platform::steam::FriendInLobby> NetStack::friends_in_lobbies() const

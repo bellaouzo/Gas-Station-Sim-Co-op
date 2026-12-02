@@ -81,6 +81,11 @@ void resolve_core(Resolver& r, Fns& f)
     r(f.set_lobby_data, "SteamAPI_ISteamMatchmaking_SetLobbyData");
     r(f.lobby_data, "SteamAPI_ISteamMatchmaking_GetLobbyData");
     r(f.lobby_owner, "SteamAPI_ISteamMatchmaking_GetLobbyOwner");
+    r(f.add_list_string_filter, "SteamAPI_ISteamMatchmaking_AddRequestLobbyListStringFilter");
+    r(f.add_list_distance_filter, "SteamAPI_ISteamMatchmaking_AddRequestLobbyListDistanceFilter");
+    r(f.add_list_count_filter, "SteamAPI_ISteamMatchmaking_AddRequestLobbyListResultCountFilter");
+    r(f.request_lobby_list, "SteamAPI_ISteamMatchmaking_RequestLobbyList");
+    r(f.lobby_by_index, "SteamAPI_ISteamMatchmaking_GetLobbyByIndex");
 }
 
 void resolve_networking(Resolver& r, Fns& f)
@@ -278,10 +283,31 @@ void init_relay_network_access()
     }
 }
 
-SteamApiCall create_friends_lobby(int max_members)
+SteamApiCall create_lobby(bool public_lobby, int max_members)
 {
-    return g_available ? g_fns.create_lobby(g_interfaces.matchmaking, k_lobby_type_friends_only, max_members)
-                       : k_invalid_api_call;
+    const int type = public_lobby ? k_lobby_type_public : k_lobby_type_friends_only;
+    return g_available ? g_fns.create_lobby(g_interfaces.matchmaking, type, max_members) : k_invalid_api_call;
+}
+
+SteamApiCall request_lobbies(const std::vector<std::pair<std::string, std::string>>& equal_to, int max_results)
+{
+    if (!g_available)
+    {
+        return k_invalid_api_call;
+    }
+    // filters apply to the next RequestLobbyList only
+    for (const auto& [key, value] : equal_to)
+    {
+        g_fns.add_list_string_filter(g_interfaces.matchmaking, key.c_str(), value.c_str(), k_lobby_comparison_equal);
+    }
+    g_fns.add_list_distance_filter(g_interfaces.matchmaking, k_lobby_distance_worldwide);
+    g_fns.add_list_count_filter(g_interfaces.matchmaking, max_results);
+    return g_fns.request_lobby_list(g_interfaces.matchmaking);
+}
+
+std::uint64_t lobby_by_index(int index)
+{
+    return g_available ? g_fns.lobby_by_index(g_interfaces.matchmaking, index) : 0;
 }
 
 SteamApiCall join_lobby(std::uint64_t lobby_id)

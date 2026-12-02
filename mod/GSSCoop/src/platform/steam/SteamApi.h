@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gsscoop::platform::steam
@@ -37,7 +38,12 @@ bool set_rich_presence(const std::string& key, const std::string& value);
 void clear_rich_presence();
 void init_relay_network_access();
 
-SteamApiCall create_friends_lobby(int max_members);
+// friends-only, or public so a room code search can find it
+SteamApiCall create_lobby(bool public_lobby, int max_members);
+// lobbies of this app anywhere in the world whose data equals each key/value; LobbyMatchList follows
+SteamApiCall request_lobbies(const std::vector<std::pair<std::string, std::string>>& equal_to, int max_results);
+// valid after LobbyMatchList, for index < lobbies_matching
+std::uint64_t lobby_by_index(int index);
 SteamApiCall join_lobby(std::uint64_t lobby_id);
 void leave_lobby(std::uint64_t lobby_id);
 bool set_lobby_data(std::uint64_t lobby_id, const std::string& key, const std::string& value);

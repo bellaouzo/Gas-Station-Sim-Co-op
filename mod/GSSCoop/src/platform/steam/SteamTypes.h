@@ -21,6 +21,9 @@ inline constexpr SteamApiCall k_invalid_api_call = 0;
 
 inline constexpr int k_result_ok = 1;
 inline constexpr int k_lobby_type_friends_only = 1;
+inline constexpr int k_lobby_type_public = 2;
+inline constexpr int k_lobby_comparison_equal = 0;
+inline constexpr int k_lobby_distance_worldwide = 3;
 inline constexpr std::uint32_t k_chat_room_enter_success = 1;
 inline constexpr int k_rich_presence_value_max = 256;
 
@@ -134,6 +137,12 @@ struct LobbyEnter
     std::uint32_t response;
 };
 
+struct LobbyMatchList
+{
+    static constexpr int k_callback_id = 510;
+    std::uint32_t lobbies_matching;
+};
+
 struct GameLobbyJoinRequested
 {
     static constexpr int k_callback_id = 333;
@@ -177,6 +186,7 @@ static_assert(offsetof(LobbyCreated, lobby_id) == 8 && sizeof(LobbyCreated) == 1
 static_assert(offsetof(LobbyEnter, locked) == 12 && offsetof(LobbyEnter, response) == 16);
 static_assert(sizeof(LobbyEnter) == 24);
 static_assert(sizeof(GameLobbyJoinRequested) == 16);
+static_assert(sizeof(LobbyMatchList) == 4);
 static_assert(offsetof(FriendGameInfo, lobby_id) == 16 && sizeof(FriendGameInfo) == 24);
 static_assert(sizeof(GameRichPresenceJoinRequested) == 264);
 

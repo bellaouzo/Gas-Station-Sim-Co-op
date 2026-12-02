@@ -2,6 +2,7 @@
 #include "SessionLoopback.h"
 
 #include "core/Bytes.h"
+#include "core/session/RoomCode.h"
 #include "core/session/Session.h"
 #include "core/Version.h"
 
@@ -92,6 +93,23 @@ TEST(handshake_room_matches)
     CHECK(room_matches("abc", "\tABC "));
     CHECK(!room_matches("abc", ""));
     CHECK(!room_matches("abc", "abcd"));
+}
+
+TEST(room_code_make_normalize_and_key)
+{
+    const std::string a = make_room_code(0);
+    const std::string b = make_room_code(123456789);
+    CHECK_EQ(a.size(), k_room_code_length);
+    CHECK(a != b);
+    for (const char c : b)
+    {
+        CHECK(k_room_code_alphabet.find(c) != std::string_view::npos);
+    }
+    CHECK_EQ(normalize_room_code("  k7p2qx\t"), std::string("K7P2QX"));
+    CHECK_EQ(room_code_key("k7p2qx "), room_code_key("K7P2QX"));
+    CHECK(room_code_key("K7P2QX") != room_code_key("K7P2QY"));
+    CHECK_EQ(room_code_key("K7P2QX").size(), std::size_t{16});
+    CHECK(room_code_key("K7P2QX").find("K7P2QX") == std::string::npos);
 }
 
 TEST(handshake_drops_connections_that_never_say_hello)

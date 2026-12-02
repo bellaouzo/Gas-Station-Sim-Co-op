@@ -34,6 +34,11 @@ namespace cmd
 {
 struct Host
 {
+    bool by_code{};
+};
+struct JoinCode
+{
+    std::string code;
 };
 struct Join
 {
@@ -69,7 +74,7 @@ struct OpenLogs
 };
 } // namespace cmd
 
-using UiCommand = std::variant<cmd::Host, cmd::Join, cmd::Leave, cmd::Invite, cmd::Kick, cmd::SetName,
+using UiCommand = std::variant<cmd::Host, cmd::Join, cmd::JoinCode, cmd::Leave, cmd::Invite, cmd::Kick, cmd::SetName,
                                cmd::SetJoinAddress, cmd::SetRoomCode, cmd::SetTransport, cmd::OpenLogs>;
 
 class UiBridge

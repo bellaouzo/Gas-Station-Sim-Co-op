@@ -89,6 +89,7 @@ TEST(lobby_ignores_results_it_did_not_ask_for)
     SteamLobby lobby(callbacks);
     lobby.on_lobby_entered(platform::steam::LobbyEnter{9, 0, false, 1}, false);
     lobby.on_lobby_created(platform::steam::LobbyCreated{1, 9}, false);
+    lobby.on_lobby_list(platform::steam::LobbyMatchList{1}, false);
     CHECK(lobby.take_events().empty());
     CHECK(lobby.lobby_id() == 0 && !lobby.hosting());
 }
@@ -101,7 +102,8 @@ TEST(lobby_needs_steam)
     }
     platform::SteamCallbacks callbacks;
     SteamLobby lobby(callbacks);
-    CHECK(!lobby.create(4, ""));
+    CHECK(!lobby.create(4, "", false));
+    CHECK(!lobby.find("K7P2QX"));
     CHECK(!lobby.join(123));
     CHECK(!callbacks.await_result(1, 513, 16, [](const void*, bool) {}));
 }

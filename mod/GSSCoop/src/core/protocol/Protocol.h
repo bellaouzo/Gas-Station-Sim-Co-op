@@ -11,7 +11,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -85,9 +84,6 @@ struct HelloMsg
     HelloPurpose purpose{HelloPurpose::Play};
     std::string room;  // checked against the host's room code, if it set one
 };
-
-// Room codes match ignoring ASCII case and surrounding spaces. A host without one accepts any.
-bool room_matches(std::string_view host_room, std::string_view client_room);
 
 struct WelcomeMsg
 {
