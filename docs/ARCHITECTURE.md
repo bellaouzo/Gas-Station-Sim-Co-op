@@ -104,6 +104,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 ### `mod/CoopProbe` (Lua)
 - The listen-server spike, pawn logging and test spawns.
 - Runs every UE4SS dumper with F11, or automatically when `scripts/dump-game.ps1` arms it.
+- `uispike.lua` (off unless `UI_SPIKE` or `COOPPROBE_UISPIKE=1`): pause path, main menu widget tree, HUD drawing and menu button injection tests for `docs/systems/ui.md`.
 
 ## Invariants
 

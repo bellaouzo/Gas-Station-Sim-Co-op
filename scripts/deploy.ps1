@@ -41,6 +41,7 @@ function Install-CppMod {
     New-Item -ItemType Directory -Force $dlls | Out-Null
     Copy-Item $dll.FullName (Join-Path $dlls 'main.dll') -Force
     Write-Host "Copied $($dll.FullName)"
+    if ($Mod -eq 'GSSCoop') { Copy-Item (Join-Path $PSScriptRoot 'collect-logs.ps1') $dst -Force }
 
     $modsTxt = Join-Path $modsRoot 'mods.txt'
     $lines = [System.Collections.Generic.List[string]](Get-Content $modsTxt)

@@ -128,4 +128,4 @@ if ($ready -lt $procs.Count) { Write-Warning "Only $ready of $($procs.Count) ins
 Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-GameDir', "`"$GameDir`"", '-Watch')
 Write-Host "Laid out $($procs.Count) instances on a $($main.Width)x$($main.Height) screen; a hidden watcher keeps them there until they close."
-Write-Host "Per-instance logs: $win64\ue4ss\Mods\CoopProbe\probe-host.log / probe-client.log"
+Write-Host "Per-instance logs: $win64\ue4ss\Mods\GSSCoop\gsscoop-host.log / gsscoop-client.log"
