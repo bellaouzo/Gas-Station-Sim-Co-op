@@ -2,7 +2,29 @@
 
 A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27), built on [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS).
 
-**Status:** milestone 1 is in progress. Players can see each other walk around the same station. Nothing else is shared yet. See `docs/ARCHITECTURE.md` for how it works and `docs/CONVENTIONS.md` for how the repo is organized.
+**Status:** milestone 1 is in progress. Two players can run one station together, but customers aren't shared yet (see [What syncs](#what-syncs)). See `docs/ARCHITECTURE.md` for how it works and `docs/CONVENTIONS.md` for how the repo is organized.
+
+## What syncs
+
+Current as of protocol 7. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
+
+| What | How it works | Flag |
+|---|---|---|
+| Player positions | Remote players show up as cubes that follow them. | `SyncPlayers` |
+| Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
+| Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `SyncTime` |
+| Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |
+| Warehouse | Unloading a delivery or taking stock out changes one shared warehouse. | `ShareWarehouse` |
+| Registers and pumps | One player at a time per register and per pump. | `LockStations` |
+
+**Not synced yet:**
+- **Customers and their cars.** Each game spawns its own, so each player serves different customers. `SuppressClientLogic=1` stops the client spawning them, but then the client's station stays empty.
+- **Orders.** Each player orders from their own PC. The cost comes out of the shared wallet and the goods land in the shared warehouse, but only the player who ordered sees the delivery truck.
+- **Items in hand, thrown items and trash.**
+- **Fuel tank levels and fuel prices.**
+- **Employees, popularity, upgrades and building.**
+- **Pausing.** The host's ESC menu stops the host's clock, and clients get pulled back to it.
+- **Saves.** Each game saves its own copy.
 
 ## Compatibility
 

@@ -5,7 +5,7 @@ GSSCoop adds co-op to Gas Station Simulator (UE 4.27) **without** Unreal replica
 - A UE4SS C++ mod connects the games over ENet, and the host is authoritative.
 - The reasons are in `docs/adr/0001-custom-sync-layer.md`.
 
-Milestone 1 (current) syncs player positions only. Remote players appear as puppet actors.
+Milestone 1 (current) syncs player positions, money, the clock, shelves, the warehouse and register/pump locks. Remote players appear as puppet actors. The README's "What syncs" section is the player-facing list.
 
 ## Data flow
 
@@ -107,5 +107,6 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 
 ## Known limits (milestone 1)
 
-- Both players must load the same map (a save on `DemoMapka`). Nothing else is shared yet: money, customers and stock are still per player.
+- Both players must load the same map (a save on `DemoMapka`).
+- Customers, vehicles, held items, fuel, employees and saves are still per player.
 - Puppets are cubes with no animation or name tag.
