@@ -1,6 +1,6 @@
 -- CoopProbe research mod. F5 transform log, F6 test marker, F9 arm hosting (next save opens
 -- with ?listen), F10 join JOIN_ADDRESS, F11 dump all.
--- Ctrl+F5/F6/F7 are the live reads in reads.lua.
+-- Ctrl+F5/F6/F8 are the live reads in reads.lua.
 
 local JOIN_ADDRESS = "127.0.0.1"
 
@@ -348,7 +348,7 @@ RegisterKeyBind(Key.F10, safe("F10", Join))
 if reads then
     RegisterKeyBind(Key.F5, { ModifierKey.CONTROL }, safe("Ctrl+F5", function() reads.snapshot(ROLE, log) end))
     RegisterKeyBind(Key.F6, { ModifierKey.CONTROL }, safe("Ctrl+F6", function() reads.toggle_watch(log) end))
-    RegisterKeyBind(Key.F7, { ModifierKey.CONTROL }, safe("Ctrl+F7", function() reads.time_test(log) end))
+    RegisterKeyBind(Key.F8, { ModifierKey.CONTROL }, safe("Ctrl+F8", function() reads.time_test(log) end))
 end
 -- Dumpers run off the game thread (like UE4SS's own Keybinds mod), so no ExecuteInGameThread here.
 RegisterKeyBind(Key.F11, function()
@@ -356,4 +356,4 @@ RegisterKeyBind(Key.F11, function()
 end)
 
 log("loaded as role '%s' (log file: %s). F5=log F6=marker F9=arm host F10=join %s F11=dump all, "
-    .. "Ctrl+F5=snapshot Ctrl+F6=watch Ctrl+F7=time test", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)
+    .. "Ctrl+F5=snapshot Ctrl+F6=watch Ctrl+F8=time test", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)

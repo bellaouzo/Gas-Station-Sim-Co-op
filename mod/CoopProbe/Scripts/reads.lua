@@ -1,5 +1,6 @@
 -- Live reads for the open questions in docs/systems. Ctrl+F5 snapshot (and names-<role>.txt),
--- Ctrl+F6 log changes while you act, Ctrl+F7 move TimeStruct.Hours and watch what follows.
+-- Ctrl+F6 log changes while you act, Ctrl+F8 move the clock 3 hours and watch what follows.
+-- (Not Ctrl+F7: the game's ReportBug action is F7 and ignores modifiers.)
 
 local M = {}
 
@@ -74,7 +75,7 @@ end
 local function clock()
     local gs = FindFirstOf("GSSGameState")
     local sky = FindFirstOf("Ultra_Dynamic_Sky_BP_C")
-    local widget = FindFirstOf("Time_Widget_C")
+    local widget = instances("Time_Widget_C")[1]
     local t = valid(gs) and try(function() return gs.TimeStruct end) or nil
     return {
         state = gs,
@@ -202,7 +203,7 @@ local widget_log_until = 0
 local function hook_widget(log)
     if widget_hooked then return end
     widget_hooked = true
-    local ok, err = pcall(RegisterHook, "/Game/UI/Time_Widget.Time_Widget_C:TimeUpdated", function(_, t)
+    local ok, err = pcall(RegisterHook, "/Game/UI/Status_Widgets/Time_Widget.Time_Widget_C:TimeUpdated", function(_, t)
         if os.time() < widget_log_until then
             log("  Time_Widget_C:TimeUpdated fired (Hours=%s)", tostring(try(function() return t:get().Hours end)))
         end
@@ -214,12 +215,14 @@ function M.time_test(log)
     local c = clock()
     if not valid(c.state) or c.hours == nil then log("time test: no GSSGameState.TimeStruct"); return end
     hook_widget(log)
-    -- Stay inside the same day so no midnight logic runs.
-    local target = c.hours < 20 and c.hours + 3 or c.hours - 3
+    -- Stay inside the same day so no midnight logic runs. TimeOfDay is minutes since midnight and
+    -- Hours is rebuilt from it, so both move together.
+    local shift = c.hours < 20 and 3 or -3
+    local target = c.hours + shift
     log("time test: before  %s", clock_text(c))
-    c.state.TimeStruct = { Minutes = c.minutes, Hours = target, Days = c.days, TimeOfDay = c.tod }
+    c.state.TimeStruct = { Minutes = c.minutes, Hours = target, Days = c.days, TimeOfDay = c.tod + shift * 60 }
     widget_log_until = os.time() + 5
-    log("time test: wrote Hours=%d", target)
+    log("time test: wrote Hours=%d TimeOfDay=%.3f", target, c.tod + shift * 60)
     log("time test: now     %s", clock_text(clock()))
     for _, ms in ipairs({ 1000, 5000 }) do
         ExecuteWithDelay(ms, function()

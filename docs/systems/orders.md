@@ -56,7 +56,7 @@ The trace covers the whole flow. The player placed one order, the truck arrived,
 | `TruckDoor_*_BP_C` open state, `ProductsTruck_BP_C:SetTruckDoorsOpen` | bool | Rear doors | player `SimpleInteraction`; driver `CloseVehicleDoors` |
 | `LiftBox_C.InventoryComponent` | `UInventoryComponent` | Goods on the carried pallet | `ExportInventoryItems` from the truck; exported to the warehouse on drop |
 | Who holds the pallet: `AGSSCharacterBase.HandleActor` | `AActor*` | The carrier | `SetHandleActor` / `ReleaseHeldItem` (see `interaction.md`) |
-| Warehouse `ItemInventory` (owner unconfirmed, see `shop.md`) | `UInventoryComponent` | Warehouse stock. The order UI reads `AirplaneItemInventory` capacity, which only exists on `AGSSCharacterBase`, so the warehouse is **probably on the player character** *(hypothesis)* | pallet drop |
+| `AGSSPlayerState.ItemInventory` | `UInventoryComponent` | Warehouse stock. The same component holds the wallet (`money.md`) | pallet drop |
 | `GoToMagazine_C.Inventory` | `UInventoryComponent*` | The inventory the driver waits on *(hypothesis: the truck's)* | task init |
 
 ## Flow
@@ -190,7 +190,7 @@ Join-in-progress needs `MoneyState`, `DeliveryState`, the truck replica with `De
 - [x] **How should the host execute a client's order?** It can't, without its PC screen: filling `ProductsInventory` brings no truck, and `OrderProducts` on an off-screen native widget crashes. Orders stay local, and the warehouse is shared instead (see above).
 - [ ] Why does the truck spawn 2.7 s later? Is it an async load of `VehicleToSpawn`, `UAIManager.VehiclesToSpawn`, or a spawn-point tick? What happens with a second order while the truck is on the road (merged into `ProductsInventory`, or a second truck)?
 - [ ] Which inventory is the truck's: `AGSSWheeledVehicle.ItemInventory` or the `SupBox` one? (The tracer doesn't log outers.)
-- [x] **Which object owns the warehouse `ItemInventory`?** `AGSSPlayerState.ItemInventory` (logged by `WarehouseShare` on both instances), so it is per player, like the wallet. `WarehouseShare` makes it one shared warehouse; tested with two instances (a client's unloaded delivery reached the host's warehouse).
+- [x] **Which object owns the warehouse `ItemInventory`?** `AGSSPlayerState.ItemInventory` (logged by `WarehouseShare` on both instances), so it is per player. It is the wallet's own component (CoopProbe). `WarehouseShare` makes it one shared warehouse; tested with two instances (a client's unloaded delivery reached the host's warehouse).
 - [ ] Is `ExportInventoryItems` a move (source emptied) or a copy? `CleanInventory` runs on the pallet first, so it is probably a move.
 - [ ] Where can the pallet be dropped (`LiftBoxShelvFind`, `CanPlace`, `Shelf`)? What happens if it is thrown (`GSS_ThrowMiniGame_WBP_C`) or the game saves while it is carried (`OnGameSaveStarted`)?
 - [ ] Is `GetProductBuyPrice(Curve, DayOffset)` deterministic per day, or is there a random daily factor? It doesn't matter if the host prices every order.

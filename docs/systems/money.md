@@ -41,7 +41,7 @@ Key findings:
 
 | Where (`Class.Field`) | Type | Meaning | Changes when |
 |---|---|---|---|
-| `AGSSPlayerState.ItemInventory` (0x320) `.money` (0x134) *(hypothesis)* | float | **The wallet.** One per player state, so each machine has its own | `AddMoney`, `SubtractMoney`, native purchases (`TryOrderProducts`) |
+| `AGSSPlayerState.ItemInventory` (0x320) `.money` (0x134) | float | **The wallet.** One per player state, so each machine has its own. The same component also holds the warehouse stock (`shop.md`) | `AddMoney`, `SubtractMoney`, native purchases (`TryOrderProducts`) |
 | `AGSSPlayerState.ContractPoints` (0x32C), credits (no field in dump) | float | Secondary currencies (DLC features *(hypothesis)*) | `AddContractPoints`, `AddCredits` |
 | `AGSSPlayerState.LastLoanVolcanoAngerIncrease` | int32 | Loan side effect (DLC) | loans |
 | save `FPlayerSave.TotalMoney`, `Credits`, `ContractPoints` | float | **Saved wallet**, per player | game save |
@@ -160,7 +160,7 @@ Join-in-progress needs `MoneyState` (with `delta` 0), `PopularityState`, `Econom
 
 ## Open questions / next traces
 
-- [ ] **Where exactly is the balance?** Confirm with CoopProbe that `AddMoney` writes `AGSSPlayerState.ItemInventory.money` (0x320 → 0x134), and that `GetGSSPlayerState` on a machine returns that machine's own player state.
+- [x] **Where exactly is the balance?** `AGSSPlayerState.ItemInventory.money`. CoopProbe `reads.lua`, two instances on the same level 2 save: `GetMoney` and the field both read 667.65, and both moved to 679.97 together on a 12.32 register sale. That component is also the warehouse (`shop.md`). Each standalone instance reads its own player state; what `GetGSSPlayerState` returns on a joined client is still unchecked.
 - [ ] **How should a client apply `MoneyState`?** Write the field (then refresh with `Money_Widget_WBP_C:MoneyUpdate`), or call `AddMoney` / `SubtractMoney` with the delta and `bTrackEconomy = false` under the guard flag? The second gives the HUD animation for free, but `AddMoney` also calls `QuestChallengeManager:StatUpdated`, which may advance client quests.
 - [ ] **`Task Result` branches:** when does it skip `AddMoney` (money = 0? `TaskFalse`?), and what amount reaches `AddCashMoney` on a cancel? GSSTracer logs the arguments now; it needs a trace of a cancelled checkout.
 - [ ] **Payout amounts (register answered):** a register sale passes the same amount (12.32) to `Task Result`, `AddMoney` and `AddCashMoney`, with the VIP bonus inactive (see Flow). Still open: a fuel fill, the balance before and after, and what the VIP bonus and tips add.

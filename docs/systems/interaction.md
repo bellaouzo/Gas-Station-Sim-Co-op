@@ -130,7 +130,7 @@ The player holds `TrashItem37` (`TrashItem_PrologueTrash_C`) next to the big `Co
    The same press also runs `Item:UseItem` on the bag tool.
 3. (4.434) The empty bag tool is put away: `HandleOpeningOfToolMenu` → `BigTrashBag_BP_C:ReceiveDestroyed` / `ClearPointers` → **`GSSCharacterBase:SetHandleActor`** (N) → `OnHandleActorUpdated`.
 4. (6.096) Pick up the full bag: `Product:GetAllowInteraction` → `00_TrashItem_C:SimpleInteraction` → `Item:SimpleInteraction` → `OnHandleActorUpdated`.
-5. (8.663) RMB release next to `Container_BP_2`: `00_TrashItem_C:UseItem` → `Item:UseItem` → `OnHandleActorUpdated` → `TrashBin_Base_BP:OnOnverlapedActor` → **`TrashBin:UpdateTrashBinCapacity`** → `Container_BP:OnTrashBinCapacityUpdated` → `UpdateThrowDistance` (score popup). The bag's `Box` begin-overlap in the same frame **runs `UpdateTrashBinCapacity` a second time** *(hypothesis: double credit, or the second call is idempotent)*.
+5. (8.663) RMB release next to `Container_BP_2`: `00_TrashItem_C:UseItem` → `Item:UseItem` → `OnHandleActorUpdated` → `TrashBin_Base_BP:OnOnverlapedActor` → **`TrashBin:UpdateTrashBinCapacity`** → `Container_BP:OnTrashBinCapacityUpdated` → `UpdateThrowDistance` (score popup). The bag's `Box` begin-overlap in the same frame **runs `UpdateTrashBinCapacity` a second time, and both calls count** (see Open questions).
 6. (8.713-9.196) `Product:DeactivatePhysicsOnTimer`, bounces (`ReceiveHit`), then `Container_BP:OnComponentEndOverlap`: the bag left the container's box. The recording ends at 9.33 s with the bag **still not destroyed**.
 
 **Reading:** disposal is credited at release, the same as Flow G. Emptying a bin spawns a new trash actor, which co-op must treat as a host-spawned entity.
@@ -173,7 +173,7 @@ As a fallback for the invisible native path, compare `HandleActor` (0x0520) on t
 ## Sync design (draft)
 
 **Object identity comes first.** `FItemStruct` has no ID. Two classes of object need IDs:
-- **Level-placed actors** (`TrashItem37`, `Trashcan_BP2`, `FuelStation_Bp_2`): use the object path name as a stable key (hypothesis: identical on every machine loading the same map and save; verify).
+- **Level-placed actors** (`TrashItem37`, `Trashcan_BP2`, `FuelStation_Bp_2`): use the object path name as a stable key. Confirmed: two instances on the same save had identical names for all 3786 level-placed actors.
 - **Runtime-spawned actors** (names like `…_C_2147479757`): the host assigns a `u32 netId` and broadcasts it with the class path.
 
 Messages below use `u32 netId` for both. Type numbers are still to be assigned.
@@ -198,7 +198,7 @@ When a player disconnects, the host releases their locks (`LockChanged`) and dro
 - [x] **Trash into a bin.** Traced into `Container_BP_2`: `Item:UseItem` → `OnOnverlapedActor` → `UpdateTrashBinCapacity` → `UpdateThrowDistance` (see Flow G). The prologue item was not destroyed.
 - [x] **Normal trash into a bin.** The trash bag flow (Flow H) is credited at release, the same as prologue trash. `TrashBin:EmptyTrash` spawns a `Trash_FinalProduct_C` bag.
 - [ ] **When does a binned item disappear?** Neither trace saw a destroy: G kept the item, and H ended 0.7 s after the throw. Record 20+ s after a throw into the container (`TimedDestroyTrash` / `DestroySelfYolo` / `FlyToBag`).
-- [ ] **Is `UpdateTrashBinCapacity` double-counted** when release and box overlap fire in the same frame (H step 5)? Read `ATrashBin.CurrentCapacity` before and after with CoopProbe.
+- [x] **Is `UpdateTrashBinCapacity` double-counted?** Yes. One bag thrown into `Container_BP_2` called `UpdateTrashBinCapacity(TrashCapacity=100, IgnoreLimit=False)` twice in one frame (release `OnOnverlapedActor`, then the `Box` begin-overlap), and `CurrentCapacity` went 4218 to 4418. The bag had taken 50 out of `Trashcan_BP_18` (`EmptyTrash`, 50 to 0), so the amount comes from the thrown item, not from what was emptied. Co-op should sync the resulting capacity from the host, not replay the calls.
 - [ ] Does a long arc throw that only reaches the bin in flight get credited (from `HandleLanding` or an overlap) instead of from `UseItem`?
 - [ ] **Native handle change.** Where does the trash path set `HandleActor` (no `SetHandleActor` in the trace)? Does the `OnHandleActorUpdated` delegate fire on *every* path (shelf, box, tools)?
 - [ ] **Plain drop vs throw.** Which input drops without throwing (`ReleaseHeldItem`? `ClearHandleActor`?), and what did the LMB `UseItem` at 2.867 s do?
@@ -208,7 +208,7 @@ When a player disconnects, the host releases their locks (`LockChanged`) and dro
 - [ ] **`GetCurrentUser` with no backing field.** How is it derived for the register and for employees (`GetCurrentEmployee`)?
 - [ ] **Physics calls.** Are `SetItemPhysic`, `ActivatePhysicsOnObjectForFewSeconds` and `PhysicsHandleComponent` used on pickup or throw (all unseen, maybe native-only)?
 - [ ] **Parameter values.** GSSTracer now logs them (`[Params]`, on by default for both). Record a trace for `UseItem(Throw, AimingTime)` and `OnHandleActorUpdated(Actor)`.
-- [ ] **Identity check.** With CoopProbe on two instances, confirm that level actor names (`TrashItem37`) match after a save load.
+- [x] **Identity check.** Two instances loading the same save: all 3786 level-placed actor names match (`TrashItem37`, `Trashcan_BP2`, `FuelStation_Bp_2`, ...). The ~330 differences per side are all runtime spawns (`_2147...` suffix), which need the entity-id scheme.
 - [ ] **Unobserved events.** When do `AGSSGameState.OnPlayerThrowed` and the dirt meter (`Dirty_Widget:OnDirtyLevelUpdated`) actually change state?
 
 ## Sources

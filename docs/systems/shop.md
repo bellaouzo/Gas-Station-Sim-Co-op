@@ -196,11 +196,11 @@ Shelf ids: shelves are spawned at runtime (`SmallStandFood_lvl1_C_2147480486`), 
 
 ## Open questions / next traces
 
-- [x] **Which object owns the warehouse `ItemInventory`?** `AGSSPlayerState.ItemInventory` (logged at runtime by `WarehouseShare`). Per player, so the mod shares it.
-- [ ] **Hand placement (B):** where does the shelf count change? Diff `AShelf.Products` around `SimpleInteraction` with CoopProbe.
+- [x] **Which object owns the warehouse `ItemInventory`?** `AGSSPlayerState.ItemInventory` (logged at runtime by `WarehouseShare`). Per player, so the mod shares it. CoopProbe shows both racks (`MagazineShelf2_5`, `MagazineShelf3`) point at it, and it is the same component as the wallet: money and warehouse stock live in one `UInventoryComponent`.
+- [x] **Hand placement (B):** the count lives in `AShelf.ItemInventory` (slot quantities), not `AShelf.Products`. CoopProbe `reads.lua`, two instances on the same level 2 save: taking a can from `BigStandSoftDrinks_lvl1` and putting it back moved its `ItemInventory` total 44 to 43 to 44, and storing one in the warehouse moved the warehouse 37 to 38. `Products` kept the same length throughout, so it describes which product lines a shelf shows, not how many items it holds.
 - [x] **Register checkout trace:** done (flow D).
 - [ ] **Money amounts:** read `Task Result.money`, `UI_EndOfMinigameNotification` (`MoneyEarned`, `TipMoney`) and the wallet before and after, with CoopProbe. Is the pay-out the full basket, only scanned items, or reduced by fails? Is the tip random? What does `IsVIPBonusActive` add?
-- [ ] **Where is the wallet?** Confirm `AddMoney` writes `AGSSPlayerState.ItemInventory.money` and what `GetGSSPlayerState` returns on a client (its own state). Plan: one shared wallet on the host.
+- [x] **Where is the wallet?** `AGSSPlayerState.ItemInventory.money`, confirmed live (`money.md`). Plan: one shared wallet on the host.
 - [ ] **Success vs failure rule:** what fail count or cancel makes `TaskFalse`? Read `CashTaskState` and `CurrentMinigameFailedProducts` at the end.
 - [ ] **Basket origin:** where does `PutProductByCustomer` read the basket from (the customer's inventory filled by shelf `RemoveProduct` while shopping)? Needs the shopping trace (`customers.md`).
 - [ ] **RNG in the minigame:** belt spawn interval (`Min/MaxBeltTimeToSpawnNextItem`), spawn point choice (`FindSpawnTransformForItem`), tip. Only matters if watchers mirror the belt.
