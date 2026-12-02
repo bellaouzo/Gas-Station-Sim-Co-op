@@ -47,7 +47,7 @@ Key findings:
 | save `FPlayerSave.TotalMoney`, `Credits`, `ContractPoints` | float | **Saved wallet**, per player | game save |
 | `AGSSGameState.CashMoney` (0xA44), `FuelEarnedMoney` (0xA48), `FuelSpendMoney` (0xA4C), `GarageMoney` (0xA50) | float | Station totals per income kind (also in `FGameStateSave`) | `AddCashMoney`, `AddFuelMoney`, `AddGarageMoney` |
 | `AGSSGameState.HappyAmount` (0xB30), `PopularityLevel` (0xB34) | int32 | Popularity (also saved) | `UpdateHappyAngry` → `OnHappyAngryUpdated`, `OnHappyAngryPopularityLevelUp` |
-| `UEconomyTrackingSubsystem.TotalMoneyEarned` / `TotalMoneySpent`, daily economy info | float, arrays | PC economy charts, keyed by day | money changes with `bTrackEconomy` *(hypothesis)* |
+| `UEconomyTrackingSubsystem.TotalMoneyEarned` / `TotalMoneySpent`, daily economy info | float, arrays | PC economy charts, keyed by day | natively, not through `AddMoney`'s `bTrackEconomy` (a register sale passes `False`) |
 | `UStatKeeper.Stats` | `TArray<FGSSStatHolder>` | Lifetime stats for quests and achievements | `AddValue` |
 | `UInventoryComponent.money` on vehicles (`ABackMask.ItemInventory`) | float | Loot money waiting in a car trunk. **Not in the wallet yet** | `AwardMoney` → `AddMoneyInventory` at car spawn |
 | `UTrafficManagerSubsystem.FuelSellPrices` | array | Fuel price (see `fuel.md`) | `SetFuelSellPrice` |
@@ -65,7 +65,18 @@ From `fuel-up-with-payment.log` (6.901) and `register-checkout.log` (21.534, 41.
 4. A second `VIPSubsystem:IsVIPBonusActive`, then the station stat: **`GSSGameState:AddFuelMoney`** (fuel) or **`GSSGameState:AddCashMoney`** (register); `StatKeeper:AddValue` on success.
 5. **`GSSGameState:UpdateHappyAngry`** → `QuestChallengeManager:StatUpdated`, `Happy_Widget_C:OnHappyAngryUpdated` → `WBP_Hud_Popularity_Anim_C:PlayPlusAnimation` or `PlayMinusAnimation`, `TestScalingWidget_C:UpdateHappy` per customer in view.
 
-Everything happens in one frame. No `UEconomyTracker` or `UEconomyTrackingSubsystem` UFunction shows up, so the economy charts are fed natively, probably inside `AddMoney` *(hypothesis)*.
+Everything happens in one frame. No `UEconomyTracker` or `UEconomyTrackingSubsystem` UFunction shows up, so the economy charts are fed natively. It isn't through `AddMoney`'s own flag: the register payout passes `bTrackEconomy=False` (below).
+
+Argument values for one register sale (`register-checkout-params.log`, 15.932, VIP bonus inactive):
+
+| Call | Arguments |
+|---|---|
+| `Task Result` | `TaskClass=GoToCash_C`, `RenownReason=SHOP_CUSTOMER_SERVED`, `TaskResult=TaskSuccess`, `money=12.32`, `Instaginator=None` |
+| `GSSPlayerState:AddMoney` | `DetailedYieldType=PRODUCTS`, `Quantity=1`, `money=12.32`, `bTrackEconomy=False`, `MoneyType=Normal`, `ForcedYieldType=NOT_RELEVANT` |
+| `GSSGameState:AddCashMoney` | `Count=12.32` |
+| `GSSGameState:UpdateHappyAngry` | `Count=1`, `Instaginator=<the customer>`, `SourceOfRenown=SHOP_CUSTOMER_SERVED`, `HappyReason=None` |
+
+So the amount passes through unchanged: the `Task Result` amount is what lands in the wallet and in the register total. A served customer is worth +1 popularity. (`Instaginator` is the game's own spelling.)
 
 ### Abandoned checkout (no money)
 
@@ -81,7 +92,7 @@ From `pc-order-and-delivery.log` (see `orders.md`):
 
 ### Trunk loot (not the wallet)
 
-Each new car with a lootable trunk runs `00_MaskBack_C:RandomAwards` → `BackMask:AwardMoney` → `InventoryComponent:AddMoneyInventory` on the car's `ItemInventory` (55 times across all traces). This is host RNG at spawn (`customers.md`). How looted money reaches the wallet is not traced.
+Each new car with a lootable trunk runs `00_MaskBack_C:RandomAwards` → `BackMask:AwardMoney` → `InventoryComponent:AddMoneyInventory` on the car's `ItemInventory` (55 times across all traces). This is host RNG at spawn (`customers.md`). The amount is rolled right there, a fractional float: `NewMoney=4.614643` for a `NewCar_06` and `8.090564` for a police car in `register-checkout-params.log`. A client rolling its own trunks would get different loot, so trunk money has to come from the host. How looted money reaches the wallet is not traced.
 
 ### Not traced yet
 
@@ -151,9 +162,9 @@ Join-in-progress needs `MoneyState` (with `delta` 0), `PopularityState`, `Econom
 
 - [ ] **Where exactly is the balance?** Confirm with CoopProbe that `AddMoney` writes `AGSSPlayerState.ItemInventory.money` (0x320 → 0x134), and that `GetGSSPlayerState` on a machine returns that machine's own player state.
 - [ ] **How should a client apply `MoneyState`?** Write the field (then refresh with `Money_Widget_WBP_C:MoneyUpdate`), or call `AddMoney` / `SubtractMoney` with the delta and `bTrackEconomy = false` under the guard flag? The second gives the HUD animation for free, but `AddMoney` also calls `QuestChallengeManager:StatUpdated`, which may advance client quests.
-- [ ] **`Task Result` branches:** when does it skip `AddMoney` (money = 0? `TaskFalse`?), and what amount reaches `AddCashMoney` on a cancel? Needs GSSTracer param logging.
-- [ ] **Payout amounts:** log `Task Result.money`, `AddMoney.money` and the balance before and after for a fuel fill and a checkout. What do the VIP bonus and tips add?
-- [ ] Does `AddMoney` with `bTrackEconomy` call `UEconomyTrackingSubsystem:AddNewDailyEconomyInfo` / `UEconomyTracker:FuelSold` natively? If so, the charts follow the host wallet automatically.
+- [ ] **`Task Result` branches:** when does it skip `AddMoney` (money = 0? `TaskFalse`?), and what amount reaches `AddCashMoney` on a cancel? GSSTracer logs the arguments now; it needs a trace of a cancelled checkout.
+- [ ] **Payout amounts (register answered):** a register sale passes the same amount (12.32) to `Task Result`, `AddMoney` and `AddCashMoney`, with the VIP bonus inactive (see Flow). Still open: a fuel fill, the balance before and after, and what the VIP bonus and tips add.
+- [ ] **What feeds the economy charts?** Not `AddMoney`'s `bTrackEconomy`: the register payout passes `False`. Candidates are `AddCashMoney` / `AddFuelMoney` or `StatKeeper:AddValue` calling `UEconomyTrackingSubsystem` natively. If it's one of those, a client must not run them for host sales.
 - [ ] Does `OnCharacterMoneyDelegate` fire for native changes (`TryOrderProducts`)? The `MoneyUpdate` at 9.139 suggests yes. If so, binding it is a cleaner detector than polling.
 - [ ] **Trace: looting a trunk.** How does `ABackMask.ItemInventory.money` reach the wallet?
 - [ ] **Trace: wages** (`TryToPaySalary`: each hour, each shift or each day?), **a loan** (`RequestLoan`, `PayLoan`, the deadline), **a building upgrade** (`CanBePaid` → `SubtractMoney`?) and **a refused purchase** (not enough money).
@@ -169,6 +180,7 @@ Join-in-progress needs `MoneyState` (with `delta` 0), `PopularityState`, `Econom
   - `2026-12-01_register-checkout.log`: three register payouts at 21.534, 41.885, 59.319 (lines ~875-903, ~1760, ~2457)
   - `2026-12-01_customer-visit-angry.log`: abandoned checkout with no `AddMoney`, at 105.054 (lines ~1480-1495)
   - `2026-12-01_pc-order-and-delivery.log`: `GetMoney` at 0.301, `TryOrderProducts` at 9.122, `MoneyUpdate` / `PlayMinusAnimation` at 9.139
+  - `2026-12-01_register-checkout-params.log` (with argument values): register payout at 15.932 (lines ~1278-1305), trunk money rolls at 6.682 and 7.615 (lines 698, 818)
   - all traces: `BackMask:AwardMoney` → `InventoryComponent:AddMoneyInventory` (55 calls, car spawns)
 - Headers (`research/dumps/build-22000268/CXXHeaderDump/`):
   - `GSS2.hpp`: `AGSSPlayerState`, `AGSSGameState`, `UGSSFunctionLibrary`, `UInventoryComponent`, `UEconomyTracker`, `UEconomyTrackingSubsystem`, `UStatKeeper`, `UAddMoneyGameAction`, `UGameAction`, `UActionManagerSubsystem`, `UMoneyTransferEvent`, `UPC_BankTab`, `ULoansDataAsset`, `UEmployeeShift`, `UGlobalEventSubsystem`, structs `FPlayerSave`, `FGameStateSave`, `FSavedInventory`, `FLoan`, `FGSSStatHolder`
