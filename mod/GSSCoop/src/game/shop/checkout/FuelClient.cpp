@@ -279,15 +279,18 @@ UObject* FuelClient::bind_car(Staged& staged, UObject* replica)
     {
         *fuel = task->fuel;
     }
-    if (field_object(replica, STR("Vehicle")) == car)
+    // A replica seated in its car here already has its Vehicle, but nothing ever owns a replica car.
+    if (field_object(replica, STR("Vehicle")) != car)
     {
-        return car;
+        set_object(replica, STR("Vehicle"), car);
     }
-    set_object(replica, STR("Vehicle"), car);
-    FunctionCall own(car, STR("SetOwner"));
-    if (!own.set<UObject*>("NewOwner", replica) || !own.invoke())
+    if (field_object(car, STR("Owner")) != replica)
     {
-        log_warn(k_fuel, std::format("can't make host customer {} the owner of its car", staged.customer));
+        FunctionCall own(car, STR("SetOwner"));
+        if (!own.set<UObject*>("NewOwner", replica) || !own.invoke())
+        {
+            log_warn(k_fuel, std::format("can't make host customer {} the owner of its car", staged.customer));
+        }
     }
     return car;
 }
