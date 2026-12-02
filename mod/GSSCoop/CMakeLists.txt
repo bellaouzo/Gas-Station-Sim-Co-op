@@ -20,6 +20,7 @@ add_library(${TARGET} SHARED
     src/core/ProtocolRead.cpp
     src/core/Session.cpp
     src/core/StockSync.cpp
+    src/core/UiState.cpp
 
     src/net/EnetTransport.cpp
 
