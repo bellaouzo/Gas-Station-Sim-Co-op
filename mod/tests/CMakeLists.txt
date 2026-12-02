@@ -1,5 +1,5 @@
 # Off-game unit tests for every mod's pure code (no UE4SS). Build+run: .\scripts\build.ps1 -Tests
-#   GSSCoop: core/ + net/ (with ENet loopback) + platform/SaveGuard   GSSTracer: TraceFilter, TraceText
+#   GSSCoop: core/ + net/ (ENet loopback, Steam faked) + platform/   GSSTracer: TraceFilter, TraceText
 cmake_minimum_required(VERSION 3.22)
 project(GSSCoopTests LANGUAGES C CXX)
 
@@ -32,6 +32,8 @@ add_executable(GSSCoopTests
     test_saveguard.cpp
     test_actions.cpp
     test_customers.cpp
+    test_steam_transport.cpp
+    test_steam_lobby.cpp
     "${COOP_SRC}/core/Actions.cpp"
     "${COOP_SRC}/core/Authority.cpp"
     "${COOP_SRC}/core/CustomerRoster.cpp"
@@ -50,6 +52,11 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/Interpolator.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"
+    "${COOP_SRC}/net/SteamTransport.cpp"
+    "${COOP_SRC}/net/SteamLobby.cpp"
+    "${COOP_SRC}/platform/SteamApi.cpp"
+    "${COOP_SRC}/platform/SteamCallbacks.cpp"
+    "${COOP_SRC}/platform/SteamNetworking.cpp"
     "${TRACER_SRC}/TraceFilter.cpp"
     "${TRACER_SRC}/TraceText.cpp"
 )
