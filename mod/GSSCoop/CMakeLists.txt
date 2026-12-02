@@ -20,6 +20,7 @@ add_library(${TARGET} SHARED
     src/net/EnetTransport.cpp
 
     src/platform/Config.cpp
+    src/platform/SaveGuard.cpp
 
     src/game/ClientAuthority.cpp
     src/game/ClockShare.cpp

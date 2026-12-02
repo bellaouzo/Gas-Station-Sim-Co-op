@@ -14,9 +14,11 @@
 #include "core/Session.h"
 #include "net/EnetTransport.h"
 #include "platform/Config.h"
+#include "platform/SaveGuard.h"
 
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -35,6 +37,8 @@ class CoopController
 
     // game thread only
     void tick();
+    // Before the engine loads any map (menu, load game, reload). The old world is about to go.
+    void on_load_map();
 
     // hooks stay attached with or without a session
     HookRegistry& hooks() { return m_hooks; }
@@ -48,6 +52,8 @@ class CoopController
     void apply(const core::SessionEvent& event, double now);
     void send_local_pose(double now);
     void sync_entities(double now);
+    bool protect_saves();
+    void restore_saves(std::string_view when);
 
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
@@ -63,6 +69,7 @@ class CoopController
     ClockShare m_clock;
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;
+    std::optional<platform::SaveGuard> m_saves;  // set when the save folder is known
     std::string m_session_map;
     double m_next_send{};
     std::atomic<bool> m_host_requested{false};

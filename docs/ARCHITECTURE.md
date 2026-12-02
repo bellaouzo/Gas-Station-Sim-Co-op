@@ -49,6 +49,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 ### `platform/`: no UE4SS
 - **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`).
+- **`SaveGuard`:** backs up a client's world saves (`AutoSave*`, `GameSave_*`, `SaveSlots.sav`) to `Saved/GSSCoop/` on join and puts them back later. It works on the files because the game saves from native code that no hook sees. The "armed" marker lives on disk, so a crash mid-session is recovered on the next start. Unit-tested.
 
 ### `mod/common/` (static lib `GSSCommon`, shared by all C++ mods, no UE4SS)
 - **`Platform`:** a monotonic clock and `own_window_has_focus`.
@@ -103,11 +104,12 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **Weak references:** UObjects are held via `FWeakObjectPtr` and re-checked every use.
   - A map change silently invalidates puppets, and they respawn.
   - A map change during a session ends the session.
+- **A client never keeps co-op saves.** `CoopController` arms `SaveGuard` before a client connects (and refuses to join if the backup fails), restores and re-arms on leave, and restores for good in the LoadMap pre-hook, before the next world can read a save.
 - **Fail soft:** a missing class, function or mesh logs once and disables that one feature. Nothing asserts on game state.
 - **Pinned ABI:** `external/RE-UE4SS` is pinned to the UE4SS release that is installed (v4.0.0). Never ship our own `UE4SS.dll`.
 
 ## Known limits (milestone 1)
 
 - Both players must load the same map (a save on `DemoMapka`).
-- Customers, vehicles, held items, fuel, employees and saves are still per player.
+- Customers, vehicles, held items, fuel and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
 - Puppets are cubes with no animation or name tag.

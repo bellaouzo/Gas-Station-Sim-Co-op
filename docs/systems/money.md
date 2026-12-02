@@ -171,7 +171,7 @@ Join-in-progress needs `MoneyState` (with `delta` 0), `PopularityState`, `Econom
 - [ ] Where is `UAddMoneyGameAction` used (which objectives or upgrades)?
 - [ ] Economy charts on a client's PC: mirror the daily economy data on demand, or show "host only"?
 - [ ] Product sell prices: where are they set (`GetProductSellPrice`), and is changing them a player action that needs a request message (shop doc)?
-- [ ] Client's own saved money: keep it untouched during a session and restore it on leave (save doc).
+- [x] Client's own saved money: kept untouched. `SaveGuard` backs up the client's world saves on join and puts them back on leave and before the next map loads (`ProtectClientSaves`).
 
 ## Sources
 

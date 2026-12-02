@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Client save protection (`[Features] ProtectClientSaves`, default on): joining backs up your world saves, which are put back when you leave and before the next map loads. Saves written in between go to `Saved/GSSCoop/set-aside/`. A crash mid-session is recovered on the next start.
 - CoopProbe Lua research mod with these keys:
   - F5: pawn log
   - F6: test actor spawn

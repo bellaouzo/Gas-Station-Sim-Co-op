@@ -1,0 +1,189 @@
+#include "SaveGuard.h"
+
+#include <chrono>
+#include <cstdlib>
+#include <format>
+#include <fstream>
+#include <system_error>
+#include <vector>
+
+namespace gsscoop::platform
+{
+namespace
+{
+
+namespace fs = std::filesystem;
+
+SaveGuardResult fail(const std::string& what, const fs::path& path, const std::error_code& ec)
+{
+    return SaveGuardResult{false, 0, 0, std::format("{} {}: {}", what, path.string(), ec.message())};
+}
+
+std::vector<fs::path> files_in(const fs::path& dir, bool world_saves_only)
+{
+    std::vector<fs::path> out;
+    std::error_code ec;
+    fs::directory_iterator it(dir, ec);
+    for (; !ec && it != fs::directory_iterator(); it.increment(ec))
+    {
+        if (it->is_regular_file(ec) && (!world_saves_only || is_world_save(it->path().filename().string())))
+        {
+            out.push_back(it->path());
+        }
+    }
+    return out;
+}
+
+bool same_file(const fs::path& a, const fs::path& b)
+{
+    std::error_code e1, e2, e3, e4;
+    const auto size_a = fs::file_size(a, e1);
+    const auto size_b = fs::file_size(b, e2);
+    const auto time_a = fs::last_write_time(a, e3);
+    const auto time_b = fs::last_write_time(b, e4);
+    return !e1 && !e2 && !e3 && !e4 && size_a == size_b && time_a == time_b;
+}
+
+// Copies with the source's write time, which same_file() relies on.
+bool copy_exact(const fs::path& from, const fs::path& to, std::error_code& ec)
+{
+    fs::copy_file(from, to, fs::copy_options::overwrite_existing, ec);
+    if (ec)
+    {
+        return false;
+    }
+    const auto time = fs::last_write_time(from, ec);
+    if (!ec)
+    {
+        fs::last_write_time(to, time, ec);
+    }
+    return !ec;
+}
+
+fs::path new_set_aside_dir(const fs::path& root)
+{
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    const std::string stamp = std::format("{:%Y%m%d-%H%M%S}", now);
+    fs::path dir = root / stamp;
+    std::error_code ec;
+    for (int i = 2; fs::exists(dir, ec); ++i)
+    {
+        dir = root / std::format("{}-{}", stamp, i);
+    }
+    return dir;
+}
+
+} // namespace
+
+bool is_world_save(std::string_view name)
+{
+    if (name == "SaveSlots.sav")
+    {
+        return true;
+    }
+    return name.ends_with(".sav") && (name.starts_with("AutoSave") || name.starts_with("GameSave_"));
+}
+
+fs::path default_save_dir()
+{
+    wchar_t* value = nullptr;
+    std::size_t length = 0;
+    if (_wdupenv_s(&value, &length, L"LOCALAPPDATA") != 0 || !value)
+    {
+        return {};
+    }
+    fs::path dir = fs::path(value) / "GSS2" / "Saved" / "SaveGames";
+    std::free(value);
+    return dir;
+}
+
+SaveGuard::SaveGuard(fs::path save_dir, fs::path backup_dir)
+    : m_save_dir(std::move(save_dir)), m_backup_dir(std::move(backup_dir))
+{
+}
+
+bool SaveGuard::armed() const
+{
+    std::error_code ec;
+    return fs::exists(marker(), ec);
+}
+
+SaveGuardResult SaveGuard::arm()
+{
+    if (armed())
+    {
+        return {};
+    }
+    std::error_code ec;
+    fs::remove_all(files_dir(), ec);  // left over from an arm() that failed halfway
+    fs::create_directories(files_dir(), ec);
+    if (ec)
+    {
+        return fail("could not create", files_dir(), ec);
+    }
+    SaveGuardResult result;
+    for (const auto& save : files_in(m_save_dir, true))
+    {
+        if (!copy_exact(save, files_dir() / save.filename(), ec))
+        {
+            return fail("could not back up", save, ec);
+        }
+        ++result.files;
+    }
+    // Written last: a half-made backup must never count as armed.
+    std::ofstream(marker()) << "GSSCoop keeps a copy of your saves here while you are joined to a co-op game.\n";
+    if (!armed())
+    {
+        return fail("could not write", marker(), std::make_error_code(std::errc::io_error));
+    }
+    return result;
+}
+
+SaveGuardResult SaveGuard::restore()
+{
+    if (!armed())
+    {
+        return {};
+    }
+    SaveGuardResult result;
+    std::error_code ec;
+    const fs::path aside = new_set_aside_dir(set_aside_root());
+    for (const auto& current : files_in(m_save_dir, true))
+    {
+        const fs::path backup = files_dir() / current.filename();
+        if (fs::exists(backup, ec) && same_file(current, backup))
+        {
+            continue;
+        }
+        fs::create_directories(aside, ec);
+        fs::rename(current, aside / current.filename(), ec);
+        if (ec)
+        {
+            return fail("could not move aside", current, ec);
+        }
+        ++result.set_aside;
+    }
+    fs::create_directories(m_save_dir, ec);
+    for (const auto& backup : files_in(files_dir(), false))
+    {
+        const fs::path target = m_save_dir / backup.filename();
+        if (fs::exists(target, ec) && same_file(target, backup))
+        {
+            continue;
+        }
+        if (!copy_exact(backup, target, ec))
+        {
+            return fail("could not put back", target, ec);
+        }
+        ++result.files;
+    }
+    fs::remove(marker(), ec);
+    if (ec)
+    {
+        return fail("could not remove", marker(), ec);
+    }
+    fs::remove_all(files_dir(), ec);
+    return result;
+}
+
+} // namespace gsscoop::platform

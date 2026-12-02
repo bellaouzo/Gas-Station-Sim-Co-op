@@ -46,6 +46,10 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
 5. **Connect.** The host presses **F9**, and the client presses **F10**. Press the same key again to leave.
    - The host must allow UDP port 7777 through the firewall.
    - For internet play, the host must also forward UDP 7777 on their router.
+6. **Your own saves are safe as a client.** Joining backs up your saves, and they are put back when you leave and again before the next map loads.
+   - Anything the game saves while you're joined, or after you leave but before you return to the menu or load a save, is moved to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` rather than deleted.
+   - If the game closes mid-session, the backup is put back the next time you start it with GSSCoop installed.
+   - Turn it off with `ProtectClientSaves=0` in `GSSCoop.ini`.
 
 **Uninstall:** delete `ue4ss\Mods\GSSCoop\` and its `mods.txt` line. To remove UE4SS too, delete `dwmapi.dll` and `ue4ss\`, or run Steam's *Verify integrity of game files*.
 

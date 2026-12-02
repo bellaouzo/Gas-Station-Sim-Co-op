@@ -1,5 +1,5 @@
 # Off-game unit tests for every mod's pure code (no UE4SS). Build+run: .\scripts\build.ps1 -Tests
-#   GSSCoop: core/ + net/ (with ENet loopback)   GSSTracer: TraceFilter, TraceText
+#   GSSCoop: core/ + net/ (with ENet loopback) + platform/SaveGuard   GSSTracer: TraceFilter, TraceText
 cmake_minimum_required(VERSION 3.22)
 project(GSSCoopTests LANGUAGES C CXX)
 
@@ -27,8 +27,10 @@ add_executable(GSSCoopTests
     test_clock.cpp
     test_stock.cpp
     test_locks.cpp
+    test_saveguard.cpp
     "${COOP_SRC}/core/Authority.cpp"
     "${COOP_SRC}/core/LockTable.cpp"
+    "${COOP_SRC}/platform/SaveGuard.cpp"
     "${COOP_SRC}/core/StockSync.cpp"
     "${COOP_SRC}/core/ClockSync.cpp"
     "${COOP_SRC}/core/MoneySync.cpp"

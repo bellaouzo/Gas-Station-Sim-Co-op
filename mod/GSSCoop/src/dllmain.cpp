@@ -52,9 +52,12 @@ class GSSCoopMod final : public RC::CppUserModBase
 
     ~GSSCoopMod() override
     {
-        if (m_tick_id != RC::Unreal::Hook::ERROR_ID)
+        for (const auto id : {m_tick_id, m_load_map_id})
         {
-            RC::Unreal::Hook::UnregisterCallback(m_tick_id);
+            if (id != RC::Unreal::Hook::ERROR_ID)
+            {
+                RC::Unreal::Hook::UnregisterCallback(id);
+            }
         }
         m_controller.reset();  // stops the network thread
     }
@@ -64,12 +67,16 @@ class GSSCoopMod final : public RC::CppUserModBase
         m_tick_id = RC::Unreal::Hook::RegisterEngineTickPreCallback(
             [this](auto&, RC::Unreal::UEngine*, float, bool) { m_controller->tick(); },
             {false, false, STR("GSSCoop"), STR("GameThreadTick")});
+        m_load_map_id = RC::Unreal::Hook::RegisterLoadMapPreCallback(
+            [this](auto&, RC::Unreal::UEngine*, auto&, auto, auto*, auto&) { m_controller->on_load_map(); },
+            {false, false, STR("GSSCoop"), STR("LoadMap")});
         game::log_info("mod", std::string("GSSCoop ") + core::k_mod_version + " loaded: F9 host, F10 join (press again to leave)");
     }
 
   private:
     std::unique_ptr<game::CoopController> m_controller;
     RC::Unreal::Hook::GlobalCallbackId m_tick_id{RC::Unreal::Hook::ERROR_ID};
+    RC::Unreal::Hook::GlobalCallbackId m_load_map_id{RC::Unreal::Hook::ERROR_ID};
 };
 
 } // namespace

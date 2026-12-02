@@ -1,0 +1,151 @@
+#include "Check.h"
+
+#include "platform/SaveGuard.h"
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+namespace fs = std::filesystem;
+using gsscoop::platform::is_world_save;
+using gsscoop::platform::SaveGuard;
+
+namespace
+{
+
+struct Dirs
+{
+    fs::path root, saves, backup;
+
+    explicit Dirs(const char* name)
+    {
+        root = fs::temp_directory_path() / (std::string("gsscoop-saveguard-") + name);
+        fs::remove_all(root);
+        saves = root / "SaveGames";
+        backup = root / "GSSCoop";
+        fs::create_directories(saves);
+    }
+    ~Dirs()
+    {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+    }
+};
+
+void write(const fs::path& path, const std::string& text)
+{
+    std::ofstream(path, std::ios::binary) << text;
+}
+
+std::string read(const fs::path& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+std::size_t count_files(const fs::path& dir)
+{
+    if (!fs::exists(dir))
+    {
+        return 0;
+    }
+    std::size_t n = 0;
+    for (const auto& e : fs::recursive_directory_iterator(dir))
+    {
+        n += e.is_regular_file() ? 1 : 0;
+    }
+    return n;
+}
+
+} // namespace
+
+TEST(saveguard_world_saves_are_slots_autosaves_and_manual_saves)
+{
+    CHECK(is_world_save("AutoSave7_DM.sav"));
+    CHECK(is_world_save("GameSave_27_DM.sav"));
+    CHECK(is_world_save("SaveSlots.sav"));
+    CHECK(!is_world_save("GSS_Stats_0.sav"));
+    CHECK(!is_world_save("AchievementProfile0.sav"));
+    CHECK(!is_world_save("AutoSave7_DM.sav.bak"));
+}
+
+TEST(saveguard_untouched_saves_round_trip)
+{
+    Dirs d("roundtrip");
+    write(d.saves / "AutoSave6_DM.sav", "auto6");
+    write(d.saves / "SaveSlots.sav", "slots");
+    SaveGuard guard(d.saves, d.backup);
+    CHECK(!guard.armed());
+
+    const auto armed = guard.arm();
+    CHECK(armed.ok);
+    CHECK_EQ(armed.files, 2);
+    CHECK(guard.armed());
+
+    const auto restored = guard.restore();
+    CHECK(restored.ok);
+    CHECK_EQ(restored.files, 0);
+    CHECK_EQ(restored.set_aside, 0);
+    CHECK(!guard.armed());
+    CHECK_EQ(read(d.saves / "AutoSave6_DM.sav"), std::string("auto6"));
+}
+
+TEST(saveguard_session_saves_are_set_aside_and_originals_put_back)
+{
+    Dirs d("session");
+    write(d.saves / "AutoSave6_DM.sav", "mine");
+    write(d.saves / "GameSave_5_DM.sav", "manual");
+    write(d.saves / "SaveSlots.sav", "slots");
+    write(d.saves / "GSS_Stats_0.sav", "stats");
+    SaveGuard guard(d.saves, d.backup);
+    CHECK(guard.arm().ok);
+
+    write(d.saves / "AutoSave6_DM.sav", "co-op state");  // overwritten during the session
+    write(d.saves / "AutoSave7_DM.sav", "co-op new");     // new autosave slot
+    write(d.saves / "SaveSlots.sav", "slots+1");
+    fs::remove(d.saves / "GameSave_5_DM.sav");
+    write(d.saves / "GSS_Stats_0.sav", "stats+1");  // not a world save, left alone
+
+    const auto r = guard.restore();
+    CHECK(r.ok);
+    CHECK_EQ(r.set_aside, 3);
+    CHECK_EQ(r.files, 3);
+    CHECK_EQ(read(d.saves / "AutoSave6_DM.sav"), std::string("mine"));
+    CHECK_EQ(read(d.saves / "GameSave_5_DM.sav"), std::string("manual"));
+    CHECK_EQ(read(d.saves / "SaveSlots.sav"), std::string("slots"));
+    CHECK(!fs::exists(d.saves / "AutoSave7_DM.sav"));
+    CHECK_EQ(read(d.saves / "GSS_Stats_0.sav"), std::string("stats+1"));
+    CHECK_EQ(count_files(guard.set_aside_root()), std::size_t{3});
+}
+
+TEST(saveguard_rearming_keeps_the_first_backup)
+{
+    Dirs d("rearm");
+    write(d.saves / "AutoSave6_DM.sav", "mine");
+    SaveGuard guard(d.saves, d.backup);
+    CHECK(guard.arm().ok);
+    write(d.saves / "AutoSave6_DM.sav", "co-op state");
+    CHECK_EQ(guard.arm().files, 0);  // rejoin in the same world
+    CHECK(guard.restore().ok);
+    CHECK_EQ(read(d.saves / "AutoSave6_DM.sav"), std::string("mine"));
+}
+
+TEST(saveguard_survives_a_restart_and_restore_without_backup_is_a_no_op)
+{
+    Dirs d("restart");
+    write(d.saves / "AutoSave6_DM.sav", "mine");
+    {
+        SaveGuard before_crash(d.saves, d.backup);
+        CHECK(before_crash.arm().ok);
+    }
+    write(d.saves / "AutoSave6_DM.sav", "co-op state");
+    SaveGuard after_restart(d.saves, d.backup);
+    CHECK(after_restart.armed());
+    CHECK(after_restart.restore().ok);
+    CHECK_EQ(read(d.saves / "AutoSave6_DM.sav"), std::string("mine"));
+
+    const auto again = after_restart.restore();
+    CHECK(again.ok);
+    CHECK_EQ(again.files, 0);
+}
