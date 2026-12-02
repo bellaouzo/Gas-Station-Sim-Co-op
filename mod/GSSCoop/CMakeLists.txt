@@ -16,6 +16,7 @@ add_library(${TARGET} SHARED
     src/core/LockTable.cpp
     src/core/MoneySync.cpp
     src/core/Protocol.cpp
+    src/core/ProtocolRead.cpp
     src/core/Session.cpp
     src/core/StockSync.cpp
 

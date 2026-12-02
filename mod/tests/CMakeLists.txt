@@ -42,6 +42,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/Protocol.cpp"
+    "${COOP_SRC}/core/ProtocolRead.cpp"
     "${COOP_SRC}/core/Session.cpp"
     "${COOP_SRC}/core/Interpolator.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"
