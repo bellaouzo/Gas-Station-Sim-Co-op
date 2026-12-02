@@ -2,6 +2,7 @@
 // Wire messages. Keep in sync with docs/protocol.md and bump k_protocol_version on any change.
 #include "CustomerMessages.h"
 #include "Types.h"
+#include "WorldMessages.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -47,6 +48,9 @@ enum class MsgType : std::uint8_t
     CustomerTask = 85,
     CheckoutBasket = 86,
     CheckoutResult = 87,
+    WorldBegin = 90,
+    WorldChunk = 91,
+    WorldAck = 92,
 };
 
 enum class EntityKind : std::uint8_t
@@ -63,6 +67,7 @@ enum class RejectReason : std::uint8_t
     GameBuild = 4,   // only when both builds are known
     ModVersion = 5,
     Kicked = 6,
+    NoWorld = 7,  // the host could not read a save to send
 };
 
 // short text for the game's messages; unknown reasons get a generic one
@@ -97,6 +102,12 @@ struct PlayerInfo
     std::string name;
 };
 
+enum class HelloPurpose : std::uint8_t
+{
+    Play = 0,
+    World = 1,  // only fetch the host's save; the map isn't checked and no player joins
+};
+
 // A Hello from another protocol version decodes to the version alone, whatever its shape.
 struct HelloMsg
 {
@@ -104,6 +115,7 @@ struct HelloMsg
     std::string name;
     std::string map;
     GameIdentity identity;
+    HelloPurpose purpose{HelloPurpose::Play};
 };
 
 struct WelcomeMsg
@@ -276,7 +288,8 @@ using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, P
                              LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg,
                              ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg,
                              CustomerGoneMsg, AiTransformsMsg, CustomerAnimMsg,
-                             CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg>;
+                             CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg,
+                             WorldBeginMsg, WorldChunkMsg, WorldAckMsg>;
 
 Bytes encode(const Message& msg);
 

@@ -3,15 +3,15 @@
 - **Transport:** ENet over UDP (default port 7777) or Steam networking sockets (P2P through Valve's relay, virtual port 0). A host listens on both at once by default; a client uses Steam when it joins through a Steam invite or `steam:<id>`, and ENet for an IP address. The messages are the same on both.
 - **Authority:** the host is authoritative.
 - **Encoding:** every packet starts with `u8 type`. All fields are little-endian.
-- **Handshake checks:** in order: protocol version, game build (only when both sides know theirs), mod version, map, room. Different DLC sets never block a join; both sides raise a DLC mismatch event with the lists only one side has. A kick is a `Reject` with reason 6 followed by a disconnect, and the others get `PlayerLeft`.
+- **Handshake checks:** in order: protocol version, game build (only when both sides know theirs), mod version, map, room. A Hello asking for the world skips the map and room checks (see "World"). Different DLC sets never block a join; both sides raise a DLC mismatch event with the lists only one side has. A kick is a `Reject` with reason 6 followed by a disconnect, and the others get `PlayerLeft`.
 - **Disconnects:** every disconnect a side starts (leaving, closing the game, a Reject) carries ENet disconnect data 1, or Steam end reason 1001. Anything else is a timeout or a dropped connection, so the other side can log it as a crash or lost connection.
 - **Timeouts:** a client gives up connecting after 5 s over ENet or 15 s over Steam, and gives up on the handshake if no `Welcome` or `Reject` arrives 5 s after that. A connected peer that stops acknowledging is dropped after 5 to 10 s.
 
 | Type | Name | Dir | Channel | Fields |
 |---|---|---|---|---|
-| 1 | Hello | C→H | reliable | `u16 protocolVersion`, `str name`, `str mapName`, `str modVersion`, `u32 gameBuild` (0 = unknown), `u8 nDlcs` (≤ 64), `nDlcs × u32 dlcId` (strictly ascending). A Hello with any other protocol version is read for its version only, whatever follows, so the host can still reject it |
+| 1 | Hello | C→H | reliable | `u16 protocolVersion`, `str name`, `str mapName`, `str modVersion`, `u32 gameBuild` (0 = unknown), `u8 nDlcs` (≤ 64), `nDlcs × u32 dlcId` (strictly ascending), `u8 purpose` (0 = play, 1 = only fetch the host's save). A Hello with any other protocol version is read for its version only, whatever follows, so the host can still reject it |
 | 2 | Welcome | H→C | reliable | `u8 yourId`, `u8 count`, then `count × {u8 id, str name}` for existing players, then the host's `str modVersion`, `u32 gameBuild`, `u8 nDlcs` (≤ 64), `nDlcs × u32 dlcId` (strictly ascending) |
-| 3 | Reject | H→C | reliable | `u8 reason` (1 = version, 2 = map mismatch, 3 = full, 4 = game build, 5 = mod version, 6 = kicked), `str message` |
+| 3 | Reject | H→C | reliable | `u8 reason` (1 = version, 2 = map mismatch, 3 = full, 4 = game build, 5 = mod version, 6 = kicked, 7 = the host has no save to send), `str message` |
 | 4 | PlayerJoined | H→all | reliable | `u8 id`, `str name` |
 | 5 | PlayerLeft | H→all | reliable | `u8 id` |
 | 10 | PlayerTransform | any | unreliable-sequenced | `u8 id`, `u32 seq`, `f64 time`, `f32×3 pos`, `f32×3 rot (P,Y,R)`, `f32×3 vel` |
@@ -40,16 +40,27 @@
 | 85 | CustomerTask | H→C | reliable | `u32 netId` (≠ 0), `str task` (task class name, `None` between tasks; not empty), `u32 targetNetId` (the entity the customer targets: register, pump, shelf; 0 = none or not an entity), `u8 assistant` (player serving it, 0 = none), `u8 result` (`ETaskResult`: 0 success, 1 failed, 2 ignore) |
 | 86 | CheckoutBasket | H→C | reliable | `u32 registerNetId` (≠ 0), `u32 customerNetId` (≠ 0), `u8 count`, then `count × {str itemClass (not empty), i32 amount (> 0)}` (the basket the customer put on the counter) |
 | 87 | CheckoutResult | C→H | reliable | `u32 registerNetId` (≠ 0), `u32 customerNetId` (≠ 0), `u8 result` (`ETaskResult`, ≤ 2), `f32 money` (finite, 0 to 100000) |
+| 90 | WorldBegin | H→C | reliable | `u32 size` (1 to 64 MiB), `u32 crc32` (zlib CRC-32 of the file), `str fileName` (not empty), `str map` |
+| 91 | WorldChunk | H→C | reliable | `u32 offset`, `blob data` (not empty; `offset + size` ≤ 64 MiB) |
+| 92 | WorldAck | C→H | reliable | `u32 received` (bytes the client has so far, ≤ 64 MiB) |
 
 - **Strings:** `u8 length` followed by UTF-8 bytes (max 255).
 - **Blobs:** `u16 length` followed by raw bytes (max 65535).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.
-- **Protocol version:** 19. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`; version 8 added `ActionRequest`, `ActionResult` and `ActionApplied`; version 9 added `CustomerSpawn` and `CustomerGone`; version 10 added `AiTransforms`; version 11 added the car paint to `CustomerSpawn`; version 12 added pose flags to `AiTransforms` and `CustomerAnim`; version 13 added `CustomerMontage` and the in-car pose flags; version 14 changed pose flag bit 1 to "attached to its car" and dropped bit 2; version 15 added the anim Blueprint's car state as bits 2-4; version 16 added the pawn's `MovementType` as bits 5-6; version 17 added `CustomerTask`; version 18 added `CheckoutBasket` and `CheckoutResult`; version 19 added the mod version, game build and DLC list to `Hello` and `Welcome`, and the game build, mod version and kicked reject reasons.
+- **Protocol version:** 20. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`; version 8 added `ActionRequest`, `ActionResult` and `ActionApplied`; version 9 added `CustomerSpawn` and `CustomerGone`; version 10 added `AiTransforms`; version 11 added the car paint to `CustomerSpawn`; version 12 added pose flags to `AiTransforms` and `CustomerAnim`; version 13 added `CustomerMontage` and the in-car pose flags; version 14 changed pose flag bit 1 to "attached to its car" and dropped bit 2; version 15 added the anim Blueprint's car state as bits 2-4; version 16 added the pawn's `MovementType` as bits 5-6; version 17 added `CustomerTask`; version 18 added `CheckoutBasket` and `CheckoutResult`; version 19 added the mod version, game build and DLC list to `Hello` and `Welcome`, and the game build, mod version and kicked reject reasons; version 20 added the `Hello` purpose, `WorldBegin`, `WorldChunk`, `WorldAck` and reject reason 7.
 - **Station locks:** the first claim wins. A losing claim gets a `LockState` naming the holder, joining players get every held lock, and a leaving player's locks are freed.
 - **Shelves:** products are named by class path (for example `/Game/Blueprints/Items/Food/Food_1.Food_1_C`). See `docs/systems/shop.md`, "Implemented: shared shelf contents".
 - **Time:** the host sends `TimeSync` once per game minute (1 real second) and to each joining player. The fields are copied raw from `AGSSGameState.TimeStruct` and the sky's `Time of Day` / `Internal Time of Day`. Clients only apply it when their clock is 2 or more game minutes off. See `docs/systems/time.md`.
 - **Money:** one wallet per session, owned by the host. See `docs/systems/money.md`, "Implemented: shared wallet".
+
+## World
+
+A client loads the host's save before it joins, so everything the save holds (building, upgrades, trash, quests, tutorial) starts out the same.
+- **Fetch:** the client connects and sends `Hello` with purpose 1. The host runs the version, build and mod checks but not the map check, and never makes it a player (no `Welcome`, no `PlayerJoined`).
+- **Which save:** the newest world save written since the host's world loaded (an autosave of it); otherwise the slot the game loaded (`GSSGameInstance:InitLoadGame`); otherwise the newest. With none, the host sends `Reject` reason 7.
+- **Transfer:** `WorldBegin`, then `WorldChunk`s of 60000 bytes in order. The client answers every chunk with `WorldAck`; the host keeps at most 240000 bytes unacknowledged, well under Steam's 512 KB send buffer. Chunks out of order, too much data or a CRC mismatch end the transfer.
+- **Load:** the client closes the connection, backs up its own saves, writes the file over each of its world saves for the same level (the `_DM` in `AutoSave12_DM.sav`) so the menu's Continue loads it whichever it picks, runs Continue (from the main menu, going there first if in game), and then joins again with purpose 0.
 
 ## Actions
 

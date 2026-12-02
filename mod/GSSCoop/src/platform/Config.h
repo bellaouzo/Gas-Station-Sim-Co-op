@@ -29,6 +29,7 @@ struct Config
     bool show_overlay{true};
     bool name_tags{true};
     bool protect_client_saves{true};
+    bool load_host_world{true};
     bool verbose_log{false};
     bool hook_probe{false};
     int suppress_client_logic{0};

@@ -35,12 +35,14 @@ add_executable(GSSCoopTests
     test_steam_transport.cpp
     test_steam_lobby.cpp
     test_multitransport.cpp
+    test_world.cpp
     "${COOP_SRC}/core/Actions.cpp"
     "${COOP_SRC}/core/Authority.cpp"
     "${COOP_SRC}/core/CustomerRoster.cpp"
     "${COOP_SRC}/core/CustomerTasks.cpp"
     "${COOP_SRC}/core/LockTable.cpp"
     "${COOP_SRC}/platform/SaveGuard.cpp"
+    "${COOP_SRC}/platform/WorldSave.cpp"
     "${COOP_SRC}/core/StockSync.cpp"
     "${COOP_SRC}/core/ClockSync.cpp"
     "${COOP_SRC}/core/MoneySync.cpp"
@@ -50,6 +52,8 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/Protocol.cpp"
     "${COOP_SRC}/core/ProtocolRead.cpp"
     "${COOP_SRC}/core/Session.cpp"
+    "${COOP_SRC}/core/SessionWorld.cpp"
+    "${COOP_SRC}/core/WorldTransfer.cpp"
     "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/Interpolator.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"

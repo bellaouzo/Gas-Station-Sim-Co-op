@@ -6,10 +6,11 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 19. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
+Current as of protocol 20. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
 
 | What | How it works | Flag |
 |---|---|---|
+| The station itself | Joining loads the host's save first, so the building, repairs, upgrades, decorations, trash, stock and quest or tutorial progress start out as the host's. Your own saves are backed up and put back when you leave. Changes made after that aren't synced yet (see below). | `LoadHostWorld` |
 | Player positions | Remote players show up as customer characters that walk where they walk. Each player gets a fixed look by player id. | `SyncPlayers` |
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `SyncTime` |
@@ -23,14 +24,14 @@ Current as of protocol 19. Every feature can be turned off under `[Features]` in
 - **Orders.** Each player orders from their own PC. The cost comes out of the shared wallet and the goods land in the shared warehouse, but only the player who ordered sees the delivery truck.
 - **Items in hand, thrown items and trash.**
 - **Fuel tank levels and fuel prices.**
-- **Employees, popularity, upgrades and building.**
+- **Employees, popularity, upgrades and building** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
 - **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see Playing).
 
 ## Compatibility
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 19 |
+| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 20 |
 
 Both players need the **same GSSCoop version and game build**; the host turns away a different protocol, mod version or game build with a message. Different DLCs are allowed, with a warning, but DLC content isn't synced.
 
@@ -43,13 +44,14 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
    - Developers can do both with `.\scripts\deploy.ps1 -Mod GSSCoop` instead.
 3. **Set your name.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini` and set `Name`, or set it in the **Co-op** tab of the UE4SS window (Ctrl+O).
 4. **Host.** Press **Host co-op** in the main menu. It loads your latest save, starts hosting and opens Steam's invite dialog. In game, **F6** does the same.
-5. **Join a friend.** Accept their Steam invite, or right-click them in the Steam friends list and choose **Join game**. If you're at the main menu, your latest save loads first and then you join. **Join co-op** in the main menu (or Join in the Co-op tab) needs no invite: it finds a Steam friend who is hosting, loads your latest save and joins them.
+5. **Join a friend.** Accept their Steam invite, or right-click them in the Steam friends list and choose **Join game**. **Join co-op** in the main menu (or Join in the Co-op tab) needs no invite: it finds a Steam friend who is hosting and joins them.
+   - **You need a save of your own** (any save on the same map; a new game that has saved once is enough). Joining downloads the host's save, puts it in place of yours, goes to the main menu if you're in game, and loads it with Continue, so you see the host's station. Without a save you get a message saying so.
    - Steam connects you through Valve's relay, so nobody needs to open ports.
    - **Without Steam (LAN, or two instances on one PC):** set the host's IP in `JoinAddress`, and press **F8** in game. The host must allow UDP 7777 through the firewall, and forward it on their router for internet play. `Transport=ENet` turns Steam off.
    - Press F6 or F8 again, or **Leave** in the Co-op tab, to end the session.
    - If the host can't be reached, you get a message after about 5 s (ENet) or 15 s (Steam). If a game closes, the others see it right away; a crash or a dropped connection takes 5 to 10 s.
    - **On screen:** a status line at the top left, messages for joins, leaves and errors, and names above other players. Hold **Left Alt** for the player list with ping. The host can kick from the Co-op tab.
-6. **Your own saves are safe as a client.** Joining backs up your saves, and they are put back when you leave and again before the next map loads.
+6. **Your own saves are safe as a client.** Joining backs up your saves before the host's save is written over them, and they are put back when you leave and again before the next map loads.
    - Anything the game saves while you're joined, or after you leave but before you return to the menu or load a save, is moved to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` rather than deleted.
    - If the game closes mid-session, the backup is put back the next time you start it with GSSCoop installed.
    - Turn it off with `ProtectClientSaves=0` in `GSSCoop.ini`.

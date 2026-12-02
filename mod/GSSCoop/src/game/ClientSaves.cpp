@@ -1,8 +1,10 @@
 #include "ClientSaves.h"
 
 #include "Log.h"
+#include "platform/WorldSave.h"
 
 #include <format>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -23,14 +25,17 @@ ClientSaves::ClientSaves(bool enabled) : m_enabled(enabled)
 
 bool ClientSaves::before_join()
 {
-    if (!m_enabled)
-    {
-        return true;
-    }
+    return !m_enabled || arm(false);
+}
+
+bool ClientSaves::arm(bool forced)
+{
     if (!m_guard)
     {
-        log_error("saves", "can't find your save folder (LOCALAPPDATA is not set), so not joining. "
-                           "Set ProtectClientSaves=0 in GSSCoop.ini to join anyway.");
+        log_error("saves", forced ? std::string("can't find your save folder (LOCALAPPDATA is not set), so "
+                                                "the host's world can't be loaded")
+                                  : std::string("can't find your save folder (LOCALAPPDATA is not set), so not "
+                                                "joining. Set ProtectClientSaves=0 in GSSCoop.ini to join anyway."));
         return false;
     }
     const auto result = m_guard->arm();
@@ -61,7 +66,43 @@ void ClientSaves::after_leave()
 
 void ClientSaves::before_map_load()
 {
+    if (std::exchange(m_skip_next_restore, false))
+    {
+        log_info("saves", "loading the host's world; your own saves go back when you leave");
+        return;
+    }
     restore("before the map loads");
+}
+
+bool ClientSaves::has_save_to_join() const
+{
+    const auto dir = platform::default_save_dir();
+    return dir.empty() || platform::has_loadable_save(dir);
+}
+
+bool ClientSaves::write_host_world(std::span<const std::uint8_t> data, std::string_view host_file)
+{
+    if (!arm(true))
+    {
+        return false;
+    }
+    const auto written = platform::write_over_world_saves(platform::default_save_dir(), data, host_file);
+    if (!written.error.empty())
+    {
+        log_error("saves", "could not write the host's save: " + written.error);
+        restore("after the failed write");
+        return false;
+    }
+    log_info("saves", std::format("wrote the host's save ({} bytes) over {} of your save files, which are backed up",
+                                  data.size(), written.files));
+    m_skip_next_restore = true;
+    return true;
+}
+
+void ClientSaves::cancel_host_world()
+{
+    m_skip_next_restore = false;
+    restore("since the host's world was not loaded");
 }
 
 void ClientSaves::restore(std::string_view when)

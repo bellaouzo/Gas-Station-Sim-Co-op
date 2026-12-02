@@ -73,6 +73,8 @@ const char* reject_reason_text(RejectReason reason)
         return "different mod version";
     case RejectReason::Kicked:
         return "kicked by host";
+    case RejectReason::NoWorld:
+        return "the host could not send its save";
     }
     return "rejected by host";
 }
@@ -106,6 +108,7 @@ Bytes encode(const Message& msg)
                        w.str(m.name);
                        w.str(m.map);
                        write_identity(w, m.identity);
+                       w.u8(static_cast<std::uint8_t>(m.purpose));
                    },
                    [&](const WelcomeMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::Welcome));
@@ -313,6 +316,22 @@ Bytes encode(const Message& msg)
                        w.u32(m.entity);
                        w.u8(m.by);
                        w.blob(m.data);
+                   },
+                   [&](const WorldBeginMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::WorldBegin));
+                       w.u32(m.size);
+                       w.u32(m.crc);
+                       w.str(m.file);
+                       w.str(m.map);
+                   },
+                   [&](const WorldChunkMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::WorldChunk));
+                       w.u32(m.offset);
+                       w.blob(m.data);
+                   },
+                   [&](const WorldAckMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::WorldAck));
+                       w.u32(m.received);
                    },
                },
                msg);

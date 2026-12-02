@@ -1,0 +1,266 @@
+// CoopController: starting sessions, and the ways a client gets to a host (menu, invites, the Co-op tab).
+#include "CoopController.h"
+
+#include "Log.h"
+
+#include <Unreal/World.hpp>
+
+#include <format>
+#include <type_traits>
+#include <utility>
+#include <variant>
+
+namespace gsscoop::game
+{
+
+void CoopController::start(core::Role role, double now)
+{
+    if (role == core::Role::Client)
+    {
+        start_client(0, now);
+        return;
+    }
+    if (!in_game_world(now))
+    {
+        log_warn("session", "no world loaded yet; load your save first");
+        m_ui.toast("Load your save first, then host", now);
+        return;
+    }
+    std::string error;
+    core::Transport* transport = m_net.start_host(error);
+    begin_session(core::Role::Host, transport, error, now);
+}
+
+void CoopController::start_client(std::uint64_t host_steam_id, double now)
+{
+    const std::uint64_t host = host_steam_id ? host_steam_id : steam_id_from_address(m_config.join_address).value_or(0);
+    m_join_label = host ? std::string("over Steam") : host_address();
+    if (!m_config.load_host_world)
+    {
+        join_host(WorldJoin::Host{host, m_config.join_address}, now);
+        return;
+    }
+    if (m_world_join.busy() || !has_save_to_join(now))
+    {
+        return;
+    }
+    if (m_session)
+    {
+        stop("loading the host's world");
+    }
+    m_world_join.begin(WorldJoin::Host{host, m_config.join_address},
+                       core::SessionConfig{core::Role::Client, m_config.player_name, m_net.identity()},
+                       m_local.map_name(now), now);
+}
+
+void CoopController::join_host(const WorldJoin::Host& host, double now)
+{
+    if (!in_game_world(now))
+    {
+        log_warn("session", "no world loaded yet; load your save first");
+        m_ui.toast("Load your save first, then join", now);
+        return;
+    }
+    if (!m_client_saves.before_join())
+    {
+        return;
+    }
+    std::string error;
+    core::Transport* transport = m_net.start_client(host.steam_id, host.address, error);
+    if (!begin_session(core::Role::Client, transport, error, now))
+    {
+        m_client_saves.after_leave();
+    }
+}
+
+bool CoopController::has_save_to_join(double now)
+{
+    if (m_client_saves.has_save_to_join())
+    {
+        return true;
+    }
+    log_warn("session", "you have no save yet. Joining loads the host's world through a save of your own, so "
+                        "start a new game, let it save once (or save from the pause menu), then join.");
+    m_ui.toast("You need a save to join. Start a new game, save once, then join", now);
+    return false;
+}
+
+void CoopController::tick_world_join(double now)
+{
+    if (!m_world_join.busy())
+    {
+        return;
+    }
+    m_world_join.tick(now, m_local.map_name(now), in_game_world(now), m_local.world(now));
+    if (const auto host = m_world_join.take_ready())
+    {
+        join_host(*host, now);
+    }
+}
+
+void CoopController::handle_lobby(double now)
+{
+    if (const auto lobby = m_net.take_launch_lobby())
+    {
+        log_info("steam", std::format("started from an invite to lobby {}", *lobby));
+        m_pending_lobby = lobby;
+    }
+    for (const auto& event : m_net.take_lobby_events())
+    {
+        std::visit(
+            [&](const auto& e) {
+                using T = std::decay_t<decltype(e)>;
+                if constexpr (std::is_same_v<T, net::lobby_ev::Hosting>)
+                {
+                    log_info("steam", std::format("lobby {} is open to friends", e.lobby_id));
+                    if (std::exchange(m_invite_when_hosting, false))
+                    {
+                        m_net.invite();
+                    }
+                }
+                else if constexpr (std::is_same_v<T, net::lobby_ev::HostFailed>)
+                {
+                    log_warn("steam", "no lobby, so no invites: " + e.reason);
+                    m_ui.toast("Steam invites unavailable: " + e.reason, now);
+                }
+                else if constexpr (std::is_same_v<T, net::lobby_ev::InviteAccepted>)
+                {
+                    log_info("steam", std::format("invite to lobby {} accepted", e.lobby_id));
+                    if (m_session)
+                    {
+                        stop("joining a friend's game");
+                    }
+                    m_world_join.cancel("joining another game");
+                    m_pending_lobby = e.lobby_id;
+                    m_invite_continue_at = 0;
+                    m_ui.toast("Joining your friend's game...", now);
+                }
+                else if constexpr (std::is_same_v<T, net::lobby_ev::JoinReady>)
+                {
+                    start_client(e.host_steam_id, now);
+                }
+                else if constexpr (std::is_same_v<T, net::lobby_ev::JoinFailed>)
+                {
+                    log_warn("steam", "could not join the lobby: " + e.reason);
+                    m_ui.toast("Could not join: " + e.reason, now);
+                }
+            },
+            event);
+    }
+    if (!m_pending_lobby || m_session || m_world_join.busy() || !m_net.steam_available())
+    {
+        return;
+    }
+    if (!m_config.load_host_world && !in_game_world(now))
+    {
+        return;  // the old way: the client joins from its own world, so a save loads first
+    }
+    const std::uint64_t lobby = *std::exchange(m_pending_lobby, std::nullopt);
+    if (has_save_to_join(now))
+    {
+        log_info("steam", std::format("joining lobby {}", lobby));
+        m_invite_continue_at = 0;
+        m_net.join_lobby(lobby);
+    }
+}
+
+bool CoopController::find_hosting_friend(double now)
+{
+    const auto friends = m_net.friends_in_lobbies();
+    if (friends.empty())
+    {
+        return false;
+    }
+    const auto& host = friends.front();
+    log_info("steam", std::format("{} friend(s) in a lobby; joining {} (lobby {})", friends.size(), host.name,
+                                  host.lobby_id));
+    m_ui.toast("Joining " + host.name + "...", now);
+    m_pending_lobby = host.lobby_id;
+    m_invite_continue_at = 0;
+    return true;
+}
+
+bool CoopController::in_game_world(double now)
+{
+    const std::string map = m_local.map_name(now);
+    return !map.empty() && !map.starts_with("Menu") && m_local.pawn(now) != nullptr;
+}
+
+void CoopController::handle_menu(double now)
+{
+    if (m_session)
+    {
+        return;
+    }
+    if (in_game_world(now))
+    {
+        if (std::exchange(m_pending_host, false))
+        {
+            m_invite_when_hosting = true;
+            start(core::Role::Host, now);
+        }
+        else if (std::exchange(m_pending_join, false))
+        {
+            start_client(0, now);
+        }
+        return;
+    }
+    if (!m_local.map_name(now).starts_with("Menu"))
+    {
+        return;
+    }
+    const auto click = m_menu.tick(now);
+    if (m_world_join.busy())
+    {
+        return;  // the menu stays attached for its Continue; clicks wait
+    }
+    // Without LoadHostWorld an invite accepted here loads the latest save, then handle_lobby joins.
+    // If the save never starts loading (still on the menu), Continue runs again after a while.
+    constexpr double k_continue_retry = 10.0;
+    const bool may_continue = m_invite_continue_at == 0 || now - m_invite_continue_at > k_continue_retry;
+    if (!m_config.load_host_world && m_pending_lobby && may_continue)
+    {
+        if (!has_save_to_join(now))
+        {
+            m_pending_lobby.reset();
+            return;
+        }
+        if (m_menu.continue_latest_save())
+        {
+            log_info("steam", "loading your latest save to join the invite");
+            m_invite_continue_at = now;
+            return;
+        }
+    }
+    if (click == MainMenuButtons::Click::Host)
+    {
+        m_pending_host = m_menu.continue_latest_save();
+    }
+    else if (click == MainMenuButtons::Click::Join)
+    {
+        handle_join_click(now);
+    }
+}
+
+void CoopController::handle_join_click(double now)
+{
+    if (!has_save_to_join(now) || m_pending_lobby || find_hosting_friend(now))
+    {
+        return;  // a pending invite is picked up by handle_lobby
+    }
+    if (m_net.steam_available())
+    {
+        log_info("steam", "no friend is hosting a co-op game; opening the friends list");
+        m_net.invite();  // no lobby yet, so this opens the friends list
+        return;
+    }
+    if (m_config.load_host_world)
+    {
+        start_client(0, now);  // ENet to JoinAddress: fetch the host's world from here
+        return;
+    }
+    m_pending_join = true;
+    m_menu.continue_latest_save();
+}
+
+} // namespace gsscoop::game

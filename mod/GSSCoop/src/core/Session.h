@@ -4,7 +4,10 @@
 #include "Transport.h"
 #include "Types.h"
 #include "Version.h"
+#include "WorldTransfer.h"
 
+#include <memory>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -23,6 +26,7 @@ struct SessionConfig
     Role role{Role::Host};
     std::string player_name{"Player"};
     GameIdentity identity{k_mod_version, 0, {}};
+    bool fetch_world{};  // client: only download the host's save, never join as a player
 };
 
 namespace ev
@@ -66,6 +70,8 @@ struct CustomerMontage { CustomerMontageMsg montage; };             // client on
 struct CustomerTask { CustomerTaskMsg task; };                      // client only
 struct CheckoutBasket { CheckoutBasketMsg basket; };                // client only
 struct CheckoutResult { PlayerId from; CheckoutResultMsg result; }; // host only
+struct WorldRequested { PeerId peer; std::string name; };          // host only; answer with serve_world
+struct WorldReceived { Bytes data; std::string file; std::string map; }; // client with fetch_world
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
@@ -75,7 +81,8 @@ using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, 
                                   ev::WarehouseDelta, ev::ActionRequest, ev::ActionResult, ev::ActionApplied,
                                   ev::CustomerSpawn, ev::CustomerGone, ev::AiTransforms,
                                   ev::CustomerAnim, ev::CustomerMontage, ev::CustomerTask,
-                                  ev::CheckoutBasket, ev::CheckoutResult, ev::DlcMismatch>;
+                                  ev::CheckoutBasket, ev::CheckoutResult, ev::DlcMismatch,
+                                  ev::WorldRequested, ev::WorldReceived>;
 
 class Session
 {
@@ -101,6 +108,13 @@ class Session
     // host only: Reject{Kicked}, drop the peer and tell everyone it left
     bool kick(PlayerId id);
 
+    // host: answer a WorldRequested with the save, or refuse it
+    void serve_world(PeerId peer, std::shared_ptr<const Bytes> data, std::string file);
+    void refuse_world(PeerId peer, std::string message);
+    // client with fetch_world: bytes received so far, and the total (0 until the host starts)
+    std::uint32_t world_received() const { return m_world.received(); }
+    std::uint32_t world_size() const { return m_world.started() ? m_world.size() : 0; }
+
     Role role() const { return m_config.role; }
     PlayerId local_id() const { return m_local_id; }
     bool active() const { return m_local_id != k_no_player; }
@@ -112,11 +126,17 @@ class Session
         PeerId peer{};               // host only
         PlayerId id{k_no_player};    // k_no_player until the host accepts its Hello
         std::string name;
+        bool fetching{};             // host only: asked for the save, not a player
+        std::optional<WorldSender> sender;
     };
 
     void host_receive(PeerId peer, const Message& msg);
     void host_hello(PeerId peer, const HelloMsg& hello);
-    bool host_refuses(PeerId peer, const HelloMsg& hello);
+    bool host_refuses(PeerId peer, const HelloMsg& hello, bool check_map);
+    void host_world_hello(PeerId peer, Remote& client, const HelloMsg& hello);
+    void host_world_ack(Remote& client, const WorldAckMsg& ack);
+    // true if msg was part of the save transfer
+    bool client_world(const Message& msg);
     void client_welcome(const WelcomeMsg& welcome);
     void host_disconnected(PeerId peer, bool lost);
     void client_receive(const Message& msg);
@@ -133,6 +153,7 @@ class Session
     bool m_connected{};    // client only, set once the transport reaches the host
     std::uint32_t m_seq{};
     std::vector<Remote> m_remotes;
+    WorldReceiver m_world;  // client with fetch_world
     std::vector<SessionEvent> m_events;
 };
 

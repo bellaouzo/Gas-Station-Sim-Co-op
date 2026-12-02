@@ -46,6 +46,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`CustomerRoster`:** the host's live customers and their cars by net id. The host side dedupes spawns, reuses a car's id for a second passenger and reports gone actors; the client side mirrors `CustomerSpawn` / `CustomerGone`.
 - **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `CoopController` routes the messages and exposes `action_host()` / `request_action()`.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
+- **`WorldTransfer`:** CRC-32, `WorldSender` (the host's chunks, with a bounded unacknowledged window) and `WorldReceiver` (in-order assembly and the CRC check). `Session` uses them in fetch mode (`SessionWorld.cpp`): a client with `fetch_world` only downloads the host's save, and the host answers `WorldRequested` with `serve_world` or `refuse_world`.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
   - Extrapolates briefly when snapshots stop arriving.
@@ -63,6 +64,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 ### `platform/`: no UE4SS
 - **`SteamApi`, `SteamNetworking`, `SteamCallbacks`:** the Steamworks flat API resolved at run time from the `steam_api64.dll` the game already loaded (SDK v155), with our own minimal declarations in `SteamTypes.h`. Nothing works until the game has a Steam user, and then only from the game thread. Steam runs callbacks on the engine's thread; `SteamCallbacks` copies them into a queue that `drain()` dispatches on the game thread.
 - **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`).
+- **`WorldSave`:** save file helpers for joining: picking the host's save (newest since its world loaded, else the slot it loaded), the "has a save Continue can load" check, and writing the host's save over a client's saves for the same level.
 - **`SaveGuard`:** backs up a client's world saves (`AutoSave*`, `GameSave_*`, `SaveSlots.sav`) to `Saved/GSSCoop/` on join and puts them back later. It works on the files because the game saves from native code that no hook sees. The "armed" marker lives on disk, so a crash mid-session is recovered on the next start. Unit-tested.
 
 ### `mod/common/` (static lib `GSSCommon`, shared by all C++ mods, no UE4SS)
@@ -71,6 +73,9 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 ### `game/`: the only layer that includes UE4SS/Unreal headers
 - **`CoopController`:** owns the hook registry, network stack, session, local player and puppets. It's driven by `tick()`, and also runs the panel's commands, lobby events and the main menu flow.
+- **`CoopJoin.cpp`:** the part of `CoopController` that starts sessions and gets a client to a host: menu buttons, Steam invites and lobbies, the no-save check.
+- **`WorldJoin`:** a client's way into the host's world: a fetch-only session downloads the host's save, then it opens the main menu if needed, has `ClientSaves` write the save, runs the menu's Continue and, once the world is loaded, hands the host back for a normal join (`[Features] LoadHostWorld`).
+- **`SaveShare`:** the host side: remembers the slot `GSSGameInstance:InitLoadGame` loads and when the world loaded, and reads the save to send.
 - **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Network] Transport`). It also fills the handshake's game identity (Steam build id and installed DLCs).
 - **`SessionUi`:** turns session events into toasts, and feeds `Overlay` and the ImGui panel (through `UiBridge`) every tick, from `core/UiState`.
 - **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a per-tick check). The menu stays the game's own.
@@ -135,12 +140,12 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **Weak references:** UObjects are held via `FWeakObjectPtr` and re-checked every use.
   - A map change silently invalidates puppets, and they respawn.
   - A map change during a session ends the session.
-- **A client never keeps co-op saves.** `ClientSaves` (driven by `CoopController`) arms `SaveGuard` before a client connects (and refuses to join if the backup fails), restores and re-arms on leave, and restores for good in the LoadMap pre-hook, before the next world can read a save.
+- **A client never keeps co-op saves.** `ClientSaves` (driven by `CoopController`) arms `SaveGuard` before a client connects (and refuses to join if the backup fails), restores and re-arms on leave, and restores for good in the LoadMap pre-hook, before the next world can read a save. The one exception is the load of the host's world it just wrote: that LoadMap skips the restore, and the saves stay guarded until the client leaves or loads another map.
 - **Fail soft:** a missing class, function or mesh logs once and disables that one feature. Nothing asserts on game state.
 - **Pinned ABI:** `external/RE-UE4SS` is pinned to the UE4SS release that is installed (v4.0.0). Never ship our own `UE4SS.dll`.
 
 ## Known limits (milestone 1)
 
-- Both players must load the same map (a save on `DemoMapka`).
+- Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.
 - Customers, vehicles, held items, fuel and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
 - Puppets don't show held items or interactions.

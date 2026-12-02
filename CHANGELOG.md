@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Join loads the host's world (protocol 20):** a joining client first downloads the host's save, writes it over its own (backed up), loads it through the main menu's Continue and then joins, so the building, upgrades, trash and progress match the host's (`[Features] LoadHostWorld`, default on). The host sends its newest autosave since loading, otherwise the save it loaded.
+- **No save, no join:** joining without a save of your own now says so instead of waiting on a Continue button that never enables.
 - **Steam co-op:** play over Steam networking with no port forwarding.
   - The host opens a friends-only lobby; friends join through the invite overlay, "Join game" in the friends list, or a Steam launch from an invite.
   - A host listens on Steam and ENet at once (`[Network] Transport=Auto`); `Steam` or `ENet` limits it to one. `JoinAddress` also takes `steam:<id64>`.

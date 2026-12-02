@@ -88,6 +88,12 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         {
             return std::nullopt;
         }
+        const std::uint8_t purpose = r.u8();
+        if (purpose > static_cast<std::uint8_t>(HelloPurpose::World))
+        {
+            return std::nullopt;
+        }
+        m.purpose = static_cast<HelloPurpose>(purpose);
         return m;
     }
     case MsgType::Welcome: {
@@ -354,6 +360,26 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         m.result = r.u8();
         const bool ok = m.id != k_no_entity && !m.task.empty() && m.result <= k_task_result_max;
         return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::WorldBegin: {
+        WorldBeginMsg m;
+        m.size = r.u32();
+        m.crc = r.u32();
+        m.file = r.str();
+        m.map = r.str();
+        const bool ok = m.size > 0 && m.size <= k_max_world_size && !m.file.empty();
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::WorldChunk: {
+        WorldChunkMsg m;
+        m.offset = r.u32();
+        m.data = r.blob();
+        const bool ok = !m.data.empty() && m.offset <= k_max_world_size - m.data.size();
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::WorldAck: {
+        const std::uint32_t received = r.u32();
+        return received <= k_max_world_size ? std::optional<Message>(WorldAckMsg{received}) : std::nullopt;
     }
     case MsgType::CustomerGone: {
         const NetId id = r.u32();

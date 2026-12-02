@@ -2,7 +2,9 @@
 // Keeps a client's own saves out of co-op (platform::SaveGuard) and logs what it did. Game thread only.
 #include "platform/SaveGuard.h"
 
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 
 namespace gsscoop::game
@@ -18,13 +20,24 @@ class ClientSaves
     bool before_join();
     // Puts them back, and keeps guarding: the world in memory is still co-op state.
     void after_leave();
-    // Puts them back for good, before the next world can read a save.
+    // Puts them back for good, before the next world can read a save. Skipped once after write_host_world.
     void before_map_load();
+
+    // What the menu's Continue needs. True when the save folder is unknown, so it never blocks a join.
+    bool has_save_to_join() const;
+    // Backs up the saves (even with ProtectClientSaves=0, as they are about to be overwritten), then writes
+    // the host's save over them for Continue to load.
+    bool write_host_world(std::span<const std::uint8_t> data, std::string_view host_file);
+    // The host's world was written but won't be loaded after all.
+    void cancel_host_world();
 
   private:
     void restore(std::string_view when);
 
+    bool arm(bool forced);
+
     bool m_enabled;
+    bool m_skip_next_restore{};
     std::optional<platform::SaveGuard> m_guard;  // empty when the save folder is unknown
 };
 

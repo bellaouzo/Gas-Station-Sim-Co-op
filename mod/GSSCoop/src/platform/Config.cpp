@@ -49,6 +49,9 @@ NameTags=1
 ; While joined as a client, keep your own saves out of the co-op game: they are backed up when you join
 ; and put back before the next map loads (main menu or load game) (1 = on).
 ProtectClientSaves=1
+; Joining loads the host's save first, so the building, upgrades, trash and progress are the host's.
+; Your own saves are backed up and put back when you leave. Needs a save of your own to start from (1 = on).
+LoadHostWorld=1
 ; Extra log lines in UE4SS.log (1 = on).
 VerboseLog=0
 ; Debug: log every money change and customer payout with its values (1 = on).
@@ -84,6 +87,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.show_overlay = ini_int(path, L"Features", L"ShowOverlay", 1) != 0;
     c.name_tags = ini_int(path, L"Features", L"NameTags", 1) != 0;
     c.protect_client_saves =ini_int(path, L"Features", L"ProtectClientSaves", 1) != 0;
+    c.load_host_world = ini_int(path, L"Features", L"LoadHostWorld", 1) != 0;
     c.verbose_log = ini_int(path, L"Features", L"VerboseLog", 0) != 0;
     c.hook_probe = ini_int(path, L"Features", L"HookProbe", 0) != 0;
     c.suppress_client_logic = ini_int(path, L"Features", L"SuppressClientLogic", 0);

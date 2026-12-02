@@ -36,7 +36,9 @@ void Session::handle(const TransportEvent& event)
         }
         m_connected = true;
         m_host_peer = event.peer;
-        m_transport.send(event.peer, encode(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity}),
+        const auto purpose = m_config.fetch_world ? HelloPurpose::World : HelloPurpose::Play;
+        m_transport.send(event.peer,
+                         encode(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity, purpose}),
                          Channel::Reliable);
         return;
     }
@@ -91,6 +93,14 @@ void Session::host_receive(PeerId peer, const Message& msg)
         return;
     }
     Remote* from = find_by_peer(peer);
+    if (from && from->fetching)
+    {
+        if (const auto* ack = std::get_if<WorldAckMsg>(&msg))
+        {
+            host_world_ack(*from, *ack);
+        }
+        return;
+    }
     if (!from || from->id == k_no_player)
     {
         return;  // nothing but Hello before the handshake
@@ -135,11 +145,16 @@ void Session::host_receive(PeerId peer, const Message& msg)
 void Session::host_hello(PeerId peer, const HelloMsg& hello)
 {
     Remote* client = find_by_peer(peer);
-    if (!client || client->id != k_no_player)
+    if (!client || client->id != k_no_player || client->fetching)
     {
         return;  // unknown peer or duplicate Hello
     }
-    if (host_refuses(peer, hello))
+    if (hello.purpose == HelloPurpose::World)
+    {
+        host_world_hello(peer, *client, hello);
+        return;
+    }
+    if (host_refuses(peer, hello, true))
     {
         return;
     }
@@ -174,7 +189,7 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     }
 }
 
-bool Session::host_refuses(PeerId peer, const HelloMsg& hello)
+bool Session::host_refuses(PeerId peer, const HelloMsg& hello, bool check_map)
 {
     const GameIdentity& ours = m_config.identity;
     const GameIdentity& theirs = hello.identity;
@@ -200,7 +215,7 @@ bool Session::host_refuses(PeerId peer, const HelloMsg& hello)
                            ours.mod_version));
         return true;
     }
-    if (hello.map != m_map)
+    if (check_map && hello.map != m_map)
     {
         reject(peer, RejectReason::MapMismatch,
                std::format("you are on '{}' but the host is on '{}'; load the same save first", hello.map, m_map));
@@ -227,6 +242,10 @@ void Session::host_disconnected(PeerId peer, bool lost)
 
 void Session::client_receive(const Message& msg)
 {
+    if (m_config.fetch_world && client_world(msg))
+    {
+        return;
+    }
     if (const auto* w = std::get_if<WelcomeMsg>(&msg))
     {
         client_welcome(*w);

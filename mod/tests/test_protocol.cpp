@@ -69,6 +69,11 @@ std::vector<Message> every_message()
         CustomerAnimMsg{7, CustomerAnimKind::Action, 3},
         CustomerAnimMsg{7, CustomerAnimKind::Dialog, -1},
         CustomerMontageMsg{7, "CharacterMesh0", "/Game/Anims/Enter.Enter", 1.f, 0.25f},
+        HelloMsg{k_protocol_version, "Joel", "Menu_Map4", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::World},
+        RejectMsg{RejectReason::NoWorld, "no save"},
+        WorldBeginMsg{1300000, 0xCAFEF00Du, "AutoSave12_DM.sav", "DemoMapka"},
+        WorldChunkMsg{60000, Bytes{1, 2, 3}},
+        WorldAckMsg{120000},
     };
 }
 
@@ -134,6 +139,7 @@ Bytes hello_with_dlcs(const std::vector<std::uint32_t>& dlcs, std::size_t count)
     {
         w.u32(d);
     }
+    w.u8(0);  // purpose: play
     return w.take();
 }
 
@@ -298,4 +304,21 @@ TEST(protocol_unknown_types_rejected)
         CHECK(!decode(Bytes{type, 0, 0, 0}).has_value());
         CHECK(!decode(Bytes{type}).has_value());
     }
+}
+
+TEST(protocol_world_messages_validated)
+{
+    std::optional<Message> m;
+    CHECK(!decode(encode(WorldBeginMsg{0, 1, "A_DM.sav", "DemoMapka"})).has_value());
+    CHECK(!decode(encode(WorldBeginMsg{k_max_world_size + 1, 1, "A_DM.sav", "DemoMapka"})).has_value());
+    CHECK(!decode(encode(WorldBeginMsg{10, 1, "", "DemoMapka"})).has_value());
+    CHECK(!decode(encode(WorldChunkMsg{0, {}})).has_value());
+    CHECK(!decode(encode(WorldChunkMsg{k_max_world_size, Bytes{1}})).has_value());
+    CHECK(!decode(encode(WorldAckMsg{k_max_world_size + 1})).has_value());
+    const auto* hello = decode_as<HelloMsg>(
+        encode(HelloMsg{k_protocol_version, "J", "M", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::World}), m);
+    CHECK(hello != nullptr && hello->purpose == HelloPurpose::World);
+    Bytes bad = encode(HelloMsg{k_protocol_version, "J", "M"});
+    bad.back() = 2;  // no such purpose
+    CHECK(!decode(bad).has_value());
 }
