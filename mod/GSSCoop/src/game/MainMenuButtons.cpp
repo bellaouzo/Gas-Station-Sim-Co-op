@@ -25,9 +25,12 @@ using namespace RC::Unreal;
 using RawText = std::array<std::uint8_t, 0x18>;
 
 constexpr double k_search_interval = 1.0;
+constexpr int k_max_attempts = 3;
 constexpr const wchar_t* k_continue_handler =
     STR("BndEvt__ContinueButton_K2Node_ComponentBoundEvent_1_OnClicked__DelegateSignature");
 
+// The menu blueprint's own WidgetTree also holds a MainMenuOverviewWidgetBP, a template with no buttons.
+// Only the live menu has its button fields filled in.
 UObject* find_overview()
 {
     std::vector<UObject*> found;
@@ -35,12 +38,19 @@ UObject* find_overview()
     for (UObject* obj : found)
     {
         if (obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) &&
-            !obj->HasAnyFlags(RF_ArchetypeObject))
+            !obj->HasAnyFlags(RF_ArchetypeObject) && field_object(obj, STR("LoadGameButton")) &&
+            field_object(obj, STR("MainButtonsVerticalBox")))
         {
             return obj;
         }
     }
     return nullptr;
+}
+
+void remove_from_parent(UObject* widget)
+{
+    FunctionCall remove(widget, STR("RemoveFromParent"));
+    remove.invoke();
 }
 
 std::optional<RawText> make_text(const wchar_t* text)
@@ -110,6 +120,8 @@ void MainMenuButtons::forget()
     m_host = FWeakObjectPtr();
     m_join = FWeakObjectPtr();
     m_host_down = m_join_down = false;
+    m_failed = false;
+    m_attempts = 0;
 }
 
 bool MainMenuButtons::attach(UObject* overview)
@@ -118,8 +130,15 @@ bool MainMenuButtons::attach(UObject* overview)
     UObject* join = host ? add_button(overview, STR("Join co-op")) : nullptr;
     if (!join)
     {
-        m_failed = true;
-        log_warn("menu", "could not add the co-op buttons to the main menu; use F6 and F8 in game");
+        if (host)
+        {
+            remove_from_parent(host);
+        }
+        if (++m_attempts >= k_max_attempts)
+        {
+            m_failed = true;
+            log_warn("menu", "could not add the co-op buttons to the main menu; use F6 and F8 in game");
+        }
         return false;
     }
     // New buttons land after Quit; move Quit back to the bottom.
@@ -153,6 +172,7 @@ UObject* MainMenuButtons::add_button(UObject* overview, const wchar_t* label)
                                                            STR("/Script/UMG.Default__WidgetBlueprintLibrary"));
     if (!templ || !box || !wbl)
     {
+        log_warn("menu", "main menu has no LoadGameButton or button box yet");
         return nullptr;
     }
     FunctionCall owner(overview, STR("GetOwningPlayer"));
@@ -162,20 +182,19 @@ UObject* MainMenuButtons::add_button(UObject* overview, const wchar_t* label)
     create.set("WorldContextObject", overview);
     create.set("WidgetType", static_cast<UObject*>(templ->GetClassPrivate()));
     create.set("OwningPlayer", owner.get<UObject*>("ReturnValue").value_or(nullptr));
-    if (!create.invoke())
-    {
-        return nullptr;
-    }
-    UObject* button = create.get<UObject*>("ReturnValue").value_or(nullptr);
+    UObject* button = create.invoke() ? create.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
     if (!button)
     {
+        log_warn("menu", "WidgetBlueprintLibrary.Create gave no MainButton");
         return nullptr;
     }
     set_label(button, label);
     FunctionCall add(box, STR("AddChildToVerticalBox"));
     add.set("Content", button);
-    if (!add.invoke())
+    if (!add.invoke() || !add.get<UObject*>("ReturnValue").value_or(nullptr))
     {
+        log_warn("menu", "could not add a button to MainButtonsVerticalBox");
+        remove_from_parent(button);
         return nullptr;
     }
     // match the spacing of the game's own buttons

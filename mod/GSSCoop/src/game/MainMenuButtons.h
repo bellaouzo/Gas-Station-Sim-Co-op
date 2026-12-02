@@ -38,6 +38,7 @@ class MainMenuButtons
     bool m_host_down{};
     bool m_join_down{};
     bool m_failed{};
+    int m_attempts{};
     double m_next_search{};
 };
 
