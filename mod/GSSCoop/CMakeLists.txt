@@ -14,6 +14,7 @@ add_library(${TARGET} SHARED
     src/core/MoneySync.cpp
     src/core/Protocol.cpp
     src/core/Session.cpp
+    src/core/StockSync.cpp
 
     src/net/EnetTransport.cpp
 
@@ -30,6 +31,7 @@ add_library(${TARGET} SHARED
     src/game/Log.cpp
     src/game/MoneyShare.cpp
     src/game/PuppetManager.cpp
+    src/game/ShelfShare.cpp
     src/game/Wallet.cpp
 )
 

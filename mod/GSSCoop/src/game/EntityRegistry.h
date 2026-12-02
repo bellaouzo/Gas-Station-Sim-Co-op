@@ -37,6 +37,7 @@ class EntityRegistry
     void on_gone(core::NetId id);
     void bind_local(core::NetId id, RC::Unreal::UObject* actor);
 
+    std::vector<core::NetId> ids() const { return m_table.ids(); }
     RC::Unreal::UObject* actor(core::NetId id) const;
     core::NetId id_of(RC::Unreal::UObject* actor) const;
 

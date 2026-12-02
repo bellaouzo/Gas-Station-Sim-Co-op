@@ -2,6 +2,7 @@
 
 #include "Bytes.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace gsscoop::core
@@ -124,6 +125,39 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
                         std::isfinite(m.sky_internal_time);
         return ok ? std::optional<Message>(m) : std::nullopt;
     }
+    case MsgType::ShelfContents: {
+        ShelfContentsMsg m;
+        m.shelf = r.u32();
+        const std::uint8_t count = r.u8();
+        for (std::uint8_t i = 0; i < count && r.ok(); ++i)
+        {
+            ShelfItem it;
+            it.item = r.str();
+            it.amount = static_cast<std::int32_t>(r.u32());
+            if (it.item.empty() || it.amount < 0)
+            {
+                return std::nullopt;
+            }
+            m.items.push_back(std::move(it));
+        }
+        return m.shelf != k_no_entity ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::ShelfStock: {
+        ShelfStockMsg m;
+        m.shelf = r.u32();
+        m.item = r.str();
+        m.amount = static_cast<std::int32_t>(r.u32());
+        const bool ok = m.shelf != k_no_entity && !m.item.empty() && m.amount >= 0;
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::ShelfDelta: {
+        ShelfDeltaMsg m;
+        m.shelf = r.u32();
+        m.item = r.str();
+        m.delta = static_cast<std::int32_t>(r.u32());
+        const bool ok = m.shelf != k_no_entity && !m.item.empty() && m.delta != 0;
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
     }
     return std::nullopt;
 }
@@ -193,6 +227,29 @@ Bytes encode(const Message& msg)
                        w.f32(m.time_of_day);
                        w.f32(m.sky_time);
                        w.f32(m.sky_internal_time);
+                   },
+                   [&](const ShelfContentsMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::ShelfContents));
+                       w.u32(m.shelf);
+                       const auto count = static_cast<std::uint8_t>(std::min<std::size_t>(m.items.size(), 255));
+                       w.u8(count);
+                       for (std::size_t i = 0; i < count; ++i)
+                       {
+                           w.str(m.items[i].item);
+                           w.u32(static_cast<std::uint32_t>(m.items[i].amount));
+                       }
+                   },
+                   [&](const ShelfStockMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::ShelfStock));
+                       w.u32(m.shelf);
+                       w.str(m.item);
+                       w.u32(static_cast<std::uint32_t>(m.amount));
+                   },
+                   [&](const ShelfDeltaMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::ShelfDelta));
+                       w.u32(m.shelf);
+                       w.str(m.item);
+                       w.u32(static_cast<std::uint32_t>(m.delta));
                    },
                },
                msg);

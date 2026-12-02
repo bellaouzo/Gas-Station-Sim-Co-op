@@ -97,6 +97,10 @@ void Session::host_receive(PeerId peer, const Message& msg)
     {
         m_events.emplace_back(ev::MoneyDelta{from->id, d->delta});
     }
+    else if (const auto* sd = std::get_if<ShelfDeltaMsg>(&msg))
+    {
+        m_events.emplace_back(ev::ShelfDelta{from->id, *sd});
+    }
 }
 
 void Session::host_hello(PeerId peer, const HelloMsg& hello)
@@ -218,6 +222,20 @@ void Session::client_receive(const Message& msg)
         if (active())
         {
             m_events.emplace_back(ev::TimeSync{*ts});
+        }
+    }
+    else if (const auto* sc = std::get_if<ShelfContentsMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::ShelfContents{*sc});
+        }
+    }
+    else if (const auto* ss = std::get_if<ShelfStockMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::ShelfStock{*ss});
         }
     }
 }

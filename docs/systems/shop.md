@@ -150,6 +150,23 @@ Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `Mini
 
 ## Sync design (draft)
 
+### Implemented: shared shelf contents (protocol 5, `game/ShelfShare`)
+
+Customers still run on every machine, so shelves are shared the same way as the wallet: by watching them, not by blocking the restock UI.
+- **Which shelves:** every shelf the entity registry knows. The host registers all `AShelf` actors at session start (`docs/protocol.md`, "Entities").
+- **Reading:** twice a second each side reads its shelves. The product classes come from `AShelf.Products` (an array of `{UClass*, ISM}`) plus every product it last saw there; each count comes from `Shelf:GetItemAmount(ItemToCheck)`. `core::StockSync` turns readings into per-product changes, so it catches the restock toolbar, hand placement and customers taking items alike.
+- **Client:** sends each change as `ShelfDelta` (type 52: shelf `netId`, product class path, `i32 delta`).
+- **Host:** applies each delta with `Shelf:AddProduct` / `RemoveProduct`, then broadcasts the real count as `ShelfStock` (type 51). The shelf clamps at capacity and zero, so the broadcast count corrects the client. The host's own changes go out as `ShelfStock` too.
+- **Join:** the host sends each shelf's full contents as `ShelfContents` (type 50). The client sets its shelf to exactly that, removing anything not listed.
+- **Client receiving:** it first reports any change of its own since the last poll, then sets counts with `AddProduct` / `RemoveProduct`. Updates wait while the shelf's entity isn't resolved yet or a product class isn't loaded on the client (logged once per class).
+- `[Features] ShareShelves` (default 1) turns it off.
+
+Not covered yet:
+- **The warehouse stays per player.** A client restocking from the toolbar takes from its own warehouse, so shelves match but warehouses don't. Shared warehouse stock is its own piece of work (the warehouse `ItemInventory` and deliveries, `orders.md`).
+- Shelves built during a session aren't registered as entities yet.
+
+### Full design
+
 Shelf ids: shelves are spawned at runtime (`SmallStandFood_lvl1_C_2147480486`), so they need the shared entity-id scheme (host-assigned id, sent in the join snapshot, matched by class and transform). The register is `CashShop_BP_2` in this save; use the same scheme (there may be more than one register after upgrades). `customerId` is the `netId` from `customers.md`.
 
 | Message | Dir | Channel | Fields |

@@ -25,6 +25,9 @@ enum class MsgType : std::uint8_t
     MoneyState = 30,
     MoneyDelta = 31,
     TimeSync = 40,
+    ShelfContents = 50,
+    ShelfStock = 51,
+    ShelfDelta = 52,
 };
 
 enum class EntityKind : std::uint8_t
@@ -114,8 +117,37 @@ struct TimeSyncMsg
     float sky_internal_time{};
 };
 
+// Products are named by their class path, e.g. "/Game/Blueprints/Items/Food/Food_1.Food_1_C".
+struct ShelfItem
+{
+    std::string item;
+    std::int32_t amount{};
+};
+
+// Everything on one shelf; the receiver removes whatever isn't listed.
+struct ShelfContentsMsg
+{
+    NetId shelf{k_no_entity};
+    std::vector<ShelfItem> items;
+};
+
+struct ShelfStockMsg
+{
+    NetId shelf{k_no_entity};
+    std::string item;
+    std::int32_t amount{};
+};
+
+struct ShelfDeltaMsg
+{
+    NetId shelf{k_no_entity};
+    std::string item;
+    std::int32_t delta{};
+};
+
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
-                             EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg>;
+                             EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg,
+                             ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg>;
 
 Bytes encode(const Message& msg);
 

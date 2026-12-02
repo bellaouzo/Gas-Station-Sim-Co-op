@@ -26,6 +26,8 @@ SyncPlayers=1
 ShareMoney=1
 ; The host's clock (day and time, sun position) drives every player's game (1 = on).
 SyncTime=1
+; Shelf contents are shared: restocking and sales on any machine change everyone's shelves (1 = on).
+ShareShelves=1
 ; Extra log lines in UE4SS.log (1 = on).
 VerboseLog=0
 ; Debug: log every money change and customer payout with its values (1 = on).
@@ -50,6 +52,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.sync_players = ini_int(path, L"Features", L"SyncPlayers", 1) != 0;
     c.share_money = ini_int(path, L"Features", L"ShareMoney", 1) != 0;
     c.sync_time = ini_int(path, L"Features", L"SyncTime", 1) != 0;
+    c.share_shelves = ini_int(path, L"Features", L"ShareShelves", 1) != 0;
     c.verbose_log = ini_int(path, L"Features", L"VerboseLog", 0) != 0;
     c.hook_probe = ini_int(path, L"Features", L"HookProbe", 0) != 0;
     c.suppress_client_logic = ini_int(path, L"Features", L"SuppressClientLogic", 0);

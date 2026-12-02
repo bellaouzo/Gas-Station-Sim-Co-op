@@ -24,7 +24,9 @@ add_executable(GSSCoopTests
     test_entity.cpp
     test_money.cpp
     test_clock.cpp
+    test_stock.cpp
     "${COOP_SRC}/core/Authority.cpp"
+    "${COOP_SRC}/core/StockSync.cpp"
     "${COOP_SRC}/core/ClockSync.cpp"
     "${COOP_SRC}/core/MoneySync.cpp"
     "${COOP_SRC}/core/EntityTable.cpp"
