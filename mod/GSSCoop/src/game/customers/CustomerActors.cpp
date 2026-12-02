@@ -1,5 +1,6 @@
 #include "CustomerActors.h"
 
+#include "core/protocol/CustomerMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 
@@ -64,6 +65,12 @@ int remove_local_customers()
         ++removed;
     }
     return removed;
+}
+
+std::uint8_t vehicle_setup(UObject* car)
+{
+    const auto* setup = car ? car->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("VehicleOptymalizeType")) : nullptr;
+    return setup && *setup <= core::k_max_vehicle_setup ? *setup : 0;
 }
 
 } // namespace gsscoop::game

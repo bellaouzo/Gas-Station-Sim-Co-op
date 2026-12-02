@@ -6,7 +6,7 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 20. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
+Current as of protocol 21. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
 
 | What | How it works | Flag |
 |---|---|---|
@@ -31,7 +31,7 @@ Current as of protocol 20. Every feature can be turned off under `[Features]` in
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 20 |
+| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 21 |
 
 Both players need the **same GSSCoop version and game build**; the host turns away a different protocol, mod version or game build with a message. Different DLCs are allowed, with a warning, but DLC content isn't synced.
 

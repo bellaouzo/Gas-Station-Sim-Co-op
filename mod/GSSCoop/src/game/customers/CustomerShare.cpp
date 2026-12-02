@@ -322,6 +322,7 @@ void CustomerShare::track(UObject* controller)
         spawn.vehicle_class = class_path(vehicle);
         read_pose(vehicle, spawn.vehicle_pos, spawn.vehicle_rot);
         read_paint(vehicle, spawn);
+        spawn.vehicle_setup = vehicle_setup(vehicle);
     }
     const auto msg =
         m_roster.add(handle_of(pawn), handle_of(vehicle), spawn, [this] { return m_entities->allocate_id(); });

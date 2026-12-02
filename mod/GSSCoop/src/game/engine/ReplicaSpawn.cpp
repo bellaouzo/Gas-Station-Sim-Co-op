@@ -110,7 +110,8 @@ UClass* ReplicaSpawner::load_class(const std::string& path)
     return cls;
 }
 
-UObject* ReplicaSpawner::spawn(UWorld* world, const std::string& class_path, const core::Pose& pose)
+UObject* ReplicaSpawner::spawn(UWorld* world, const std::string& class_path, const core::Pose& pose,
+                              const std::function<void(UObject*)>& before_begin_play)
 {
     UClass* cls = load_class(class_path);
     if (!cls)
@@ -140,6 +141,10 @@ UObject* ReplicaSpawner::spawn(UWorld* world, const std::string& class_path, con
     if (auto* auto_ai = actor->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AutoPossessAI")))
     {
         *auto_ai = k_no_auto_ai;
+    }
+    if (before_begin_play)
+    {
+        before_begin_play(actor);
     }
     FunctionCall finish(statics, STR("FinishSpawningActor"));
     if (finish.set<UObject*>("Actor", actor) && finish.set<RawTransform>("SpawnTransform", xf))

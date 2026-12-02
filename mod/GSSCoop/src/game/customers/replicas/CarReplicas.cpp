@@ -50,6 +50,7 @@ void CarReplicas::add(const core::CustomerSpawnMsg& spawn)
     car.vehicle_class = spawn.vehicle_class;
     car.paint_colors = spawn.paint_colors;
     car.paint_scalars = spawn.paint_scalars;
+    car.setup = spawn.vehicle_setup;
     car.start.pos = spawn.vehicle_pos;
     car.start.rot = spawn.vehicle_rot;
 }
@@ -131,7 +132,13 @@ void CarReplicas::clear()
 
 UObject* CarReplicas::spawn(UWorld* world, core::NetId id, const Car& car, const core::Pose& pose)
 {
-    UObject* actor = m_spawner.spawn(world, car.vehicle_class, pose);
+    // Before BeginPlay, which removes the parts a car of another job doesn't need (the fuel cap, ...).
+    UObject* actor = m_spawner.spawn(world, car.vehicle_class, pose, [&car](UObject* spawned) {
+        if (auto* setup = spawned->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("VehicleOptymalizeType")))
+        {
+            *setup = car.setup;
+        }
+    });
     if (!actor)
     {
         return nullptr;
@@ -139,8 +146,8 @@ UObject* CarReplicas::spawn(UWorld* world, core::NetId id, const Car& car, const
     make_inert(actor);
     // BeginPlay already gave the replica its own random colour; paint it like the host's car.
     const std::size_t painted = apply_paint(actor, car.paint_colors, car.paint_scalars);
-    log_info(k_system, std::format("car {} ({}) shown, {} of {} paint values applied", id,
-                                   short_class_name(car.vehicle_class), painted,
+    log_info(k_system, std::format("car {} ({}, setup {}) shown, {} of {} paint values applied", id,
+                                   short_class_name(car.vehicle_class), car.setup, painted,
                                    car.paint_colors.size() + car.paint_scalars.size()));
     return actor;
 }

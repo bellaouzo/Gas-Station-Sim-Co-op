@@ -46,6 +46,7 @@ void write(ByteWriter& w, const CustomerSpawnMsg& m)
         w.str(m.paint_scalars[i].name);
         w.f32(m.paint_scalars[i].value);
     }
+    w.u8(m.vehicle_setup);
 }
 
 bool read(ByteReader& r, CustomerSpawnMsg& m)
@@ -85,8 +86,9 @@ bool read(ByteReader& r, CustomerSpawnMsg& m)
         }
         m.paint_scalars.push_back(std::move(s));
     }
+    m.vehicle_setup = r.u8();
     return m.id != k_no_entity && m.id != m.vehicle && !m.character_class.empty() &&
-           (m.vehicle == k_no_entity) == m.vehicle_class.empty();
+           (m.vehicle == k_no_entity) == m.vehicle_class.empty() && m.vehicle_setup <= k_max_vehicle_setup;
 }
 
 void write(ByteWriter& w, const CustomerGoneMsg& m)

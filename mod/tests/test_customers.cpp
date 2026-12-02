@@ -28,6 +28,7 @@ CustomerSpawnMsg spawn_desc(bool with_car)
         s.vehicle_pos = {110.f, 220.f, 0.f};
         s.paint_colors = {PaintColor{"Color", 0.8f, 0.1f, 0.1f, 1.f}};
         s.paint_scalars = {PaintScalar{"BareMetal_Brightness", 0.5f}};
+        s.vehicle_setup = 1;
     }
     return s;
 }
@@ -54,6 +55,7 @@ TEST(customers_messages_round_trip_and_reject_bad_ones)
         CHECK(m.pos.y == 200.f && m.rot.yaw == 90.f && m.vehicle_pos.x == 110.f);
         CHECK(m.paint_colors.size() == 1 && m.paint_colors[0].name == "Color" && m.paint_colors[0].g == 0.1f);
         CHECK(m.paint_scalars.size() == 1 && m.paint_scalars[0].value == 0.5f);
+        CHECK(m.vehicle_setup == 1);
     }
     CHECK(decode(encode(CustomerGoneMsg{4})).has_value());
 
@@ -62,6 +64,9 @@ TEST(customers_messages_round_trip_and_reject_bad_ones)
     CHECK(!decode(encode(bad)).has_value());
     bad = s;
     bad.vehicle = bad.id;
+    CHECK(!decode(encode(bad)).has_value());
+    bad = s;
+    bad.vehicle_setup = k_max_vehicle_setup + 1;
     CHECK(!decode(encode(bad)).has_value());
     bad = s;
     bad.character_class.clear();

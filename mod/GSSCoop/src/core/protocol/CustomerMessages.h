@@ -38,7 +38,12 @@ struct CustomerSpawnMsg
     Rot3 vehicle_rot;
     std::vector<PaintColor> paint_colors;  // empty when there is no car
     std::vector<PaintScalar> paint_scalars;
+    // The car's AGSSWheeledVehicle.VehicleOptymalizeType (0 default, 1 fuel, 2 repair, 3 car wash). Its
+    // BeginPlay keeps only the parts that job needs, so a pump customer's car has a fuel cap.
+    std::uint8_t vehicle_setup{};
 };
+
+inline constexpr std::uint8_t k_max_vehicle_setup = 3;
 
 // A customer or a customer's car no longer exists on the host.
 struct CustomerGoneMsg

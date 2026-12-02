@@ -44,6 +44,7 @@ class FuelClient
     {
         core::NetId customer{core::k_no_entity};
         RC::Unreal::FWeakObjectPtr replica;
+        RC::Unreal::FWeakObjectPtr car;  // its replica car, once prepared
         bool logged_lost{};
     };
 
@@ -52,7 +53,8 @@ class FuelClient
     bool stage(core::NetId pump, core::NetId customer);
     void unstage(core::NetId pump, Staged& staged);
     void keep_at_head(core::NetId pump, Staged& staged);
-    RC::Unreal::UObject* bind_car(core::NetId customer, RC::Unreal::UObject* replica);
+    RC::Unreal::UObject* bind_car(Staged& staged, RC::Unreal::UObject* replica);
+    void prepare_car(RC::Unreal::UObject* car);
     bool is_replica_task(HookCall& call) const;
 
     std::map<core::NetId, Staged> m_staged;  // by pump

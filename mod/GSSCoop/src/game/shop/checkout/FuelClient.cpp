@@ -7,8 +7,11 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/RawTypes.h"
 
+#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 #include <format>
 #include <iterator>
@@ -44,6 +47,30 @@ UObject* nozzle_user(UObject* pump)
 std::string name_of(UObject* obj)
 {
     return obj ? narrow(obj->GetName()) : "none";
+}
+
+// The pump finds the fuel cap as a child actor of the customer's car, so list them all.
+std::string child_actors(UObject* car)
+{
+    static UClass* cls = nullptr;
+    if (!cls)
+    {
+        cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/Engine.ChildActorComponent"));
+    }
+    FunctionCall get(car, STR("K2_GetComponentsByClass"));
+    if (!cls || !get.set<UObject*>("ComponentClass", cls) || !get.invoke())
+    {
+        return "unknown";
+    }
+    const RawArray found = get.get<RawArray>("ReturnValue").value_or(RawArray{});
+    std::string out;
+    for (std::int32_t i = 0; found.data && i < found.num; ++i)
+    {
+        UObject* component = reinterpret_cast<UObject* const*>(found.data)[i];
+        UObject* child = field_object(component, STR("ChildActor"));
+        out += std::format("{}{} = {}", i ? ", " : "", name_of(component), child ? narrow(child->GetClassPrivate()->GetName()) : "none");
+    }
+    return out.empty() ? "none" : out;
 }
 
 } // namespace
@@ -206,8 +233,8 @@ bool FuelClient::stage(core::NetId pump, core::NetId customer)
         return false;
     }
     const bool queued = call_with_actor(station, STR("AddToQueue"), "AICharacterBase", replica);
-    UObject* car = bind_car(customer, replica);
-    m_staged[pump] = Staged{customer, FWeakObjectPtr(replica)};
+    Staged& staged = m_staged[pump] = Staged{customer, FWeakObjectPtr(replica)};
+    UObject* car = bind_car(staged, replica);
     log_info(k_fuel, std::format("host customer {} is at pump {}{}; its car {}", customer, narrow(station->GetName()),
                                  queued ? "" : " (AddToQueue failed)", car ? narrow(car->GetName()) : "is not shown"));
     return true;
@@ -216,10 +243,19 @@ bool FuelClient::stage(core::NetId pump, core::NetId customer)
 // The pump reaches the fuel cap through the customer's Vehicle, and the cap reaches the customer
 // through the car's owner. A replica that never sat in its car here has no Vehicle, and a car the game
 // removed is shown again as a new actor.
-UObject* FuelClient::bind_car(core::NetId customer, UObject* replica)
+UObject* FuelClient::bind_car(Staged& staged, UObject* replica)
 {
-    UObject* car = m_customers->replica_car(customer);
-    if (!car || field_object(replica, STR("Vehicle")) == car)
+    UObject* car = m_customers->replica_car(staged.customer);
+    if (!car)
+    {
+        return nullptr;
+    }
+    if (car != staged.car.Get())
+    {
+        staged.car = FWeakObjectPtr(car);
+        prepare_car(car);
+    }
+    if (field_object(replica, STR("Vehicle")) == car)
     {
         return car;
     }
@@ -227,9 +263,27 @@ UObject* FuelClient::bind_car(core::NetId customer, UObject* replica)
     FunctionCall own(car, STR("SetOwner"));
     if (!own.set<UObject*>("NewOwner", replica) || !own.invoke())
     {
-        log_warn(k_fuel, std::format("can't make host customer {} the owner of its car", customer));
+        log_warn(k_fuel, std::format("can't make host customer {} the owner of its car", staged.customer));
     }
     return car;
+}
+
+// A car at a pump has its parts turned on once its driver gets out (VehicleInteractMode). A replica
+// car is never driven, so this game never does that. Its fuel cap exists only if the host's car was
+// set up for fuel when it spawned (CustomerSpawn.vehicle_setup).
+void FuelClient::prepare_car(UObject* car)
+{
+    FunctionCall interact(car, STR("VehicleInteractMode"));
+    if (interact.set<bool>("bEnable", true))
+    {
+        interact.invoke();
+    }
+    UObject* cap = field_object(field_object(car, STR("FuelEnter")), STR("ChildActor"));
+    if (!cap)
+    {
+        log_warn(k_fuel, std::format("car {} has no fuel cap, so its pump can't be used here; its parts: {}",
+                                     narrow(car->GetName()), child_actors(car)));
+    }
 }
 
 void FuelClient::unstage(core::NetId pump, Staged& staged)
@@ -252,7 +306,7 @@ void FuelClient::keep_at_head(core::NetId pump, Staged& staged)
     {
         return;
     }
-    bind_car(staged.customer, replica);
+    bind_car(staged, replica);
     if (queue_head(station) == replica && has_station_task(replica, station))
     {
         return;

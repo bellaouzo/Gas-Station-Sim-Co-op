@@ -40,6 +40,7 @@ class CarReplicas
         std::string vehicle_class;
         std::vector<core::PaintColor> paint_colors;
         std::vector<core::PaintScalar> paint_scalars;
+        std::uint8_t setup{};
         core::Pose start;
         core::Interpolator interp;
         RC::Unreal::FWeakObjectPtr actor;
