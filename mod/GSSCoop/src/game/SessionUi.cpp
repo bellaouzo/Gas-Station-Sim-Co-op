@@ -62,7 +62,7 @@ void SessionUi::on_event(const core::SessionEvent& event, bool is_host, double n
             }
             else if constexpr (std::is_same_v<T, core::ev::RemoteLeft>)
             {
-                toast(std::format(e.timed_out ? "{} lost connection" : "{} left", name_of(e.id)), now);
+                toast(name_of(e.id) + (e.timed_out ? " lost connection" : " left"), now);
                 m_names.erase(e.id);
             }
             else if constexpr (std::is_same_v<T, core::ev::DlcMismatch>)

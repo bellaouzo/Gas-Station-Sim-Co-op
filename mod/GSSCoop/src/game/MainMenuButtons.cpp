@@ -4,7 +4,7 @@
 #include "Log.h"
 #include "ReplicaSpawn.h"
 
-#include <Unreal/UClass.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
@@ -106,9 +106,9 @@ MainMenuButtons::Click MainMenuButtons::tick(double now)
 
 void MainMenuButtons::forget()
 {
-    m_overview = {};
-    m_host = {};
-    m_join = {};
+    m_overview = FWeakObjectPtr();
+    m_host = FWeakObjectPtr();
+    m_join = FWeakObjectPtr();
     m_host_down = m_join_down = false;
 }
 
