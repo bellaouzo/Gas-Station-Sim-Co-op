@@ -72,6 +72,7 @@ add_library(${TARGET} SHARED
     src/game/engine/HookRegistry.cpp
     src/game/engine/Log.cpp
     src/game/engine/ReplicaSpawn.cpp
+    src/game/engine/ScriptDump.cpp
 
     src/game/players/LocalPlayer.cpp
     src/game/players/PuppetManager.cpp

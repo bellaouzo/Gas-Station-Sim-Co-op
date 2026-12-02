@@ -62,9 +62,18 @@ void FuelClient::install(HookRegistry& hooks)
             return;
         }
         UObject* user = current_user(pump);
-        log_info(k_fuel, std::format("pump {} clicked: current user {} (host customer {}), queue [{}], nozzle held by {}",
+        log_info(k_fuel, std::format("pump {} clicked: current user {} (host customer {}) with car {}, queue [{}], "
+                                     "nozzle held by {}",
                                      narrow(pump->GetName()), name_of(user), m_customers->replica_id(user),
-                                     queue_text(pump), name_of(nozzle_user(pump))));
+                                     name_of(field_object(user, STR("Vehicle"))), queue_text(pump),
+                                     name_of(nozzle_user(pump))));
+    });
+    hooks.post(k_pump_click, k_fuel, [this](HookCall& call) {
+        if (m_running)
+        {
+            log_info(k_fuel, std::format("pump click returned {}, nozzle held by {}",
+                                         call.get<bool>("ReturnValue").value_or(false), name_of(nozzle_user(call.self()))));
+        }
     });
     hooks.pre(k_cap_click, k_fuel, [this](HookCall& call) {
         if (!m_running)
@@ -197,16 +206,30 @@ bool FuelClient::stage(core::NetId pump, core::NetId customer)
         return false;
     }
     const bool queued = call_with_actor(station, STR("AddToQueue"), "AICharacterBase", replica);
-    // The fuel cap finds its customer through the car's owner.
-    UObject* car = m_customers->replica_car(customer);
-    FunctionCall own(car, STR("SetOwner"));
-    const bool owned = own.set<UObject*>("NewOwner", replica) && own.invoke();
+    UObject* car = bind_car(customer, replica);
     m_staged[pump] = Staged{customer, FWeakObjectPtr(replica)};
-    log_info(k_fuel, std::format("host customer {} is at pump {}{}; its car {}{}", customer,
-                                 narrow(station->GetName()), queued ? "" : " (AddToQueue failed)",
-                                 car ? narrow(car->GetName()) : "is not shown",
-                                 car && !owned ? " (SetOwner failed)" : ""));
+    log_info(k_fuel, std::format("host customer {} is at pump {}{}; its car {}", customer, narrow(station->GetName()),
+                                 queued ? "" : " (AddToQueue failed)", car ? narrow(car->GetName()) : "is not shown"));
     return true;
+}
+
+// The pump reaches the fuel cap through the customer's Vehicle, and the cap reaches the customer
+// through the car's owner. A replica that never sat in its car here has no Vehicle, and a car the game
+// removed is shown again as a new actor.
+UObject* FuelClient::bind_car(core::NetId customer, UObject* replica)
+{
+    UObject* car = m_customers->replica_car(customer);
+    if (!car || field_object(replica, STR("Vehicle")) == car)
+    {
+        return car;
+    }
+    set_object(replica, STR("Vehicle"), car);
+    FunctionCall own(car, STR("SetOwner"));
+    if (!own.set<UObject*>("NewOwner", replica) || !own.invoke())
+    {
+        log_warn(k_fuel, std::format("can't make host customer {} the owner of its car", customer));
+    }
+    return car;
 }
 
 void FuelClient::unstage(core::NetId pump, Staged& staged)
@@ -225,7 +248,12 @@ void FuelClient::keep_at_head(core::NetId pump, Staged& staged)
 {
     UObject* station = m_entities->actor(pump);
     UObject* replica = m_customers->replica(staged.customer);  // a respawned replica is a new actor
-    if (!station || !replica || (queue_head(station) == replica && has_station_task(replica, station)))
+    if (!station || !replica)
+    {
+        return;
+    }
+    bind_car(staged.customer, replica);
+    if (queue_head(station) == replica && has_station_task(replica, station))
     {
         return;
     }
