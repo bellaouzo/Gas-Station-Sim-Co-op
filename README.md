@@ -43,13 +43,14 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
    - Developers can do both with `.\scripts\deploy.ps1 -Mod GSSCoop` instead.
 3. **Configure.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini`. Set your `Name`, and on the client set the host's `JoinAddress`.
 4. **Load the map.** Both players load a save on the same map.
-5. **Connect.** The host presses **F9**, and the client presses **F10**. Press the same key again to leave.
+5. **Connect.** The host presses **F6**, and the client presses **F8**. Press the same key again to leave.
    - The host must allow UDP port 7777 through the firewall.
    - For internet play, the host must also forward UDP 7777 on their router.
 6. **Your own saves are safe as a client.** Joining backs up your saves, and they are put back when you leave and again before the next map loads.
    - Anything the game saves while you're joined, or after you leave but before you return to the menu or load a save, is moved to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` rather than deleted.
    - If the game closes mid-session, the backup is put back the next time you start it with GSSCoop installed.
    - Turn it off with `ProtectClientSaves=0` in `GSSCoop.ini`.
+   - Two instances on one PC share one save folder, so saves the host makes while a local client is joined are set aside too.
 
 **Uninstall:** delete `ue4ss\Mods\GSSCoop\` and its `mods.txt` line. To remove UE4SS too, delete `dwmapi.dll` and `ue4ss\`, or run Steam's *Verify integrity of game files*.
 
@@ -101,10 +102,11 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
   4. **F4** clears the mutes. Filters live in `Mods\GSSTracer\config\GSSTracer.ini`.
   5. To see argument values, add the function to `[Params] Functions`. Functions in `[Baseline] Keep` survive F3. Delete an old INI to get the new sections with comments.
 - **CoopProbe keys:**
-  - F5: log the pawn and net state.
-  - F6: spawn a test cube.
-  - Ctrl+F9: arm listen-hosting on the next save load.
-  - Ctrl+F10: join.
+  - Ctrl+F2: log the pawn and net state.
+  - Ctrl+F3: spawn a test cube.
+  - Ctrl+F4 / Ctrl+F6 / Ctrl+F8: live reads (snapshot, watch changes, time test).
+  - Ctrl+F11: arm listen-hosting on the next save load.
+  - Shift+F11: join.
   - F11: run every UE4SS dumper.
 
   Each instance logs to `Mods\CoopProbe\probe-<role>.log`.

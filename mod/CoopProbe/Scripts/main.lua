@@ -1,6 +1,6 @@
--- CoopProbe research mod. F5 transform log, F6 test marker, Ctrl+F9 arm hosting (next save opens
--- with ?listen), Ctrl+F10 join JOIN_ADDRESS, F11 dump all. Plain F9/F10 belong to GSSCoop.
--- Ctrl+F5/F6/F8 are the live reads in reads.lua.
+-- CoopProbe research mod. Ctrl+F2 transform log, Ctrl+F3 test marker, Ctrl+F11 arm hosting (next
+-- save opens with ?listen), Shift+F11 join JOIN_ADDRESS, F11 dump all. Ctrl+F4/F6/F8 are the live
+-- reads in reads.lua. Avoid F1, F5, F7, F9 (game keys that ignore modifiers) and F10 (Windows menu).
 
 local JOIN_ADDRESS = "127.0.0.1"
 
@@ -155,19 +155,19 @@ end
 local marker = nil
 local function SpawnMarker()
     local pawn, pc = LocalPawn()
-    if not pawn then log("F6: no pawn"); return end
+    if not pawn then log("Ctrl+F3: no pawn"); return end
     local loc = pawn:K2_GetActorLocation()
     local fwd = pawn:GetActorForwardVector()
     local pos = { X = loc.X + fwd.X * 200, Y = loc.Y + fwd.Y * 200, Z = loc.Z }
 
     if valid(marker) then
         marker:K2_SetActorLocation(pos, false, {}, true)
-        log("F6: moved marker to %s", fmtVec(pos))
+        log("Ctrl+F3: moved marker to %s", fmtVec(pos))
         return
     end
 
     local gs, cls = GameplayStatics(), StaticFindObject("/Script/Engine.StaticMeshActor")
-    if not gs or not valid(cls) then log("F6: GameplayStatics/StaticMeshActor not found"); return end
+    if not gs or not valid(cls) then log("Ctrl+F3: GameplayStatics/StaticMeshActor not found"); return end
     local xf = {
         Rotation = { X = 0, Y = 0, Z = 0, W = 1 },
         Translation = pos,
@@ -175,7 +175,7 @@ local function SpawnMarker()
     }
     -- CollisionHandlingOverride 1 = AlwaysSpawn
     local actor = gs:BeginDeferredActorSpawnFromClass(pc:GetWorld(), cls, xf, 1, nil)
-    if not valid(actor) then log("F6: BeginDeferredActorSpawnFromClass returned nothing"); return end
+    if not valid(actor) then log("Ctrl+F3: BeginDeferredActorSpawnFromClass returned nothing"); return end
     gs:FinishSpawningActor(actor, xf)
 
     local comp = actor.StaticMeshComponent
@@ -183,7 +183,7 @@ local function SpawnMarker()
     local mesh, path = FindMarkerMesh()
     if mesh then
         comp:SetStaticMesh(mesh)
-        log("F6: spawned marker %s with mesh %s at %s", actor:GetFullName(), path, fmtVec(pos))
+        log("Ctrl+F3: spawned marker %s with mesh %s at %s", actor:GetFullName(), path, fmtVec(pos))
     else
         log("F6: spawned %s but found no engine mesh (tried %d paths); actor is invisible",
             actor:GetFullName(), #MESH_CANDIDATES)
@@ -198,21 +198,21 @@ local function Console(cmd)
     KismetSystem():ExecuteConsoleCommand(pc:GetWorld(), cmd, pc)
 end
 
--- Travel commands turn the F5 log off first, so a crash during travel can't be blamed on it.
+-- Travel commands turn the transform log off first, so a crash during travel can't be blamed on it.
 local function StopLogForTravel()
     if logging then logging = false; log("transform log OFF for travel") end
 end
 
 -- Reopening the map ourselves (open <map>?listen) skips save loading and starts a new game,
--- so Ctrl+F9 instead adds "listen" to the menu's own OpenLevel call when a save is loaded.
+-- so Ctrl+F11 instead adds "listen" to the menu's own OpenLevel call when a save is loaded.
 local hostArmed = false
 local function HostListen()
     if ROLE == "client" then return end -- key press meant for the host window
     hostArmed = not hostArmed
     if hostArmed then
-        log("Ctrl+F9: HOST ARMED. Go to the main menu and load your save; it will open as a listen server.")
+        log("Ctrl+F11: HOST ARMED. Go to the main menu and load your save; it will open as a listen server.")
     else
-        log("Ctrl+F9: host disarmed")
+        log("Ctrl+F11: host disarmed")
     end
 end
 
@@ -242,7 +242,7 @@ local function Join()
     if ROLE == "host" then return end -- key press meant for the client window
     local pc = LocalPlayerController()
     if pc and NetState(pc:GetWorld()) == "ListenServer" then
-        log("Ctrl+F10 ignored: this instance is hosting (press Ctrl+F10 in the client window)")
+        log("Shift+F11 ignored: this instance is hosting (press Shift+F11 in the client window)")
         return
     end
     StopLogForTravel()
@@ -335,18 +335,18 @@ if RegisterLoadMapPostHook then
     end)
 end
 
-RegisterKeyBind(Key.F5, safe("F5", function()
+RegisterKeyBind(Key.F2, { ModifierKey.CONTROL }, safe("Ctrl+F2", function()
     logging = not logging
     loadingMap = false -- in case a load never fired its post hook
     StartLoop()
     log("transform log %s", logging and "ON" or "OFF")
-    if logging then ReportOnce("F5") end
+    if logging then ReportOnce("Ctrl+F2") end
 end))
-RegisterKeyBind(Key.F6, safe("F6", SpawnMarker))
-RegisterKeyBind(Key.F9, { ModifierKey.CONTROL }, safe("Ctrl+F9", HostListen))
-RegisterKeyBind(Key.F10, { ModifierKey.CONTROL }, safe("Ctrl+F10", Join))
+RegisterKeyBind(Key.F3, { ModifierKey.CONTROL }, safe("Ctrl+F3", SpawnMarker))
+RegisterKeyBind(Key.F11, { ModifierKey.CONTROL }, safe("Ctrl+F11", HostListen))
+RegisterKeyBind(Key.F11, { ModifierKey.SHIFT }, safe("Shift+F11", Join))
 if reads then
-    RegisterKeyBind(Key.F5, { ModifierKey.CONTROL }, safe("Ctrl+F5", function() reads.snapshot(ROLE, log) end))
+    RegisterKeyBind(Key.F4, { ModifierKey.CONTROL }, safe("Ctrl+F4", function() reads.snapshot(ROLE, log) end))
     RegisterKeyBind(Key.F6, { ModifierKey.CONTROL }, safe("Ctrl+F6", function() reads.toggle_watch(log) end))
     RegisterKeyBind(Key.F8, { ModifierKey.CONTROL }, safe("Ctrl+F8", function() reads.time_test(log) end))
 end
@@ -355,5 +355,5 @@ RegisterKeyBind(Key.F11, function()
     if dumps and ROLE ~= "client" then dumps.dump_all(log) end
 end)
 
-log("loaded as role '%s' (log file: %s). F5=log F6=marker Ctrl+F9=arm host Ctrl+F10=join %s F11=dump all, "
-    .. "Ctrl+F5=snapshot Ctrl+F6=watch Ctrl+F8=time test", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)
+log("loaded as role '%s' (log file: %s). Ctrl+F2=log Ctrl+F3=marker Ctrl+F11=arm host Shift+F11=join %s F11=dump all, "
+    .. "Ctrl+F4=snapshot Ctrl+F6=watch Ctrl+F8=time test", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)

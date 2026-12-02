@@ -131,6 +131,20 @@ TEST(saveguard_rearming_keeps_the_first_backup)
     CHECK_EQ(read(d.saves / "AutoSave6_DM.sav"), std::string("mine"));
 }
 
+TEST(saveguard_own_or_dead_owner_backup_is_not_held_elsewhere)
+{
+    Dirs d("owner");
+    write(d.saves / "AutoSave6_DM.sav", "mine");
+    SaveGuard guard(d.saves, d.backup);
+    CHECK(!guard.held_by_other_instance());
+    CHECK(guard.arm().ok);
+    CHECK(!guard.held_by_other_instance());  // armed by this process
+    write(d.backup / "armed", "pid=4294967290\n");  // no such process
+    CHECK(!guard.held_by_other_instance());
+    write(d.backup / "armed", "no pid line\n");
+    CHECK(!guard.held_by_other_instance());
+}
+
 TEST(saveguard_survives_a_restart_and_restore_without_backup_is_a_no_op)
 {
     Dirs d("restart");

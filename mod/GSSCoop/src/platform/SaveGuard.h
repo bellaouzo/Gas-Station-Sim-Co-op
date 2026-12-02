@@ -29,6 +29,9 @@ class SaveGuard
 
     // A backup is waiting to be put back. Lives on disk, so a crash mid-session is recovered later.
     bool armed() const;
+    // The backup belongs to another game instance that is still running (two instances on one PC
+    // share the save folder). Only that instance may put it back.
+    bool held_by_other_instance() const;
     // Backs up the world saves. Does nothing if a backup is already waiting: by then the saves may
     // already hold co-op state.
     SaveGuardResult arm();

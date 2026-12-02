@@ -1,4 +1,4 @@
--- Live reads for the open questions in docs/systems. Ctrl+F5 snapshot (and names-<role>.txt),
+-- Live reads for the open questions in docs/systems. Ctrl+F4 snapshot (and names-<role>.txt),
 -- Ctrl+F6 log changes while you act, Ctrl+F8 move the clock 3 hours and watch what follows.
 -- (Not Ctrl+F7: the game's ReportBug action is F7 and ignores modifiers.)
 

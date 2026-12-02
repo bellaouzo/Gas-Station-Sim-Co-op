@@ -14,7 +14,7 @@ constexpr const char* k_default_ini = R"(; GSSCoop configuration. Delete this fi
 Name=Player
 
 [Network]
-; Address the Join key (F10) connects to. LAN IP of the host, or 127.0.0.1 for two instances on one PC.
+; Address the Join key (F8) connects to. LAN IP of the host, or 127.0.0.1 for two instances on one PC.
 JoinAddress=127.0.0.1
 ; UDP port the host listens on and clients connect to. Forward/allow it in the firewall for internet play.
 Port=7777

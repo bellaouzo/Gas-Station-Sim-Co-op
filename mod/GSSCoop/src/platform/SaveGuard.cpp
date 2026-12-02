@@ -1,9 +1,15 @@
 #include "SaveGuard.h"
 
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+
+#include <charconv>
 #include <chrono>
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <optional>
 #include <system_error>
 #include <vector>
 
@@ -73,6 +79,48 @@ fs::path new_set_aside_dir(const fs::path& root)
     return dir;
 }
 
+std::optional<DWORD> marker_pid(const fs::path& marker)
+{
+    std::ifstream in(marker);
+    std::string line;
+    while (std::getline(in, line))
+    {
+        DWORD pid = 0;
+        if (line.starts_with("pid=") &&
+            std::from_chars(line.data() + 4, line.data() + line.size(), pid).ec == std::errc{})
+        {
+            return pid;
+        }
+    }
+    return std::nullopt;
+}
+
+std::wstring image_name(HANDLE process)
+{
+    wchar_t buffer[MAX_PATH]{};
+    DWORD size = MAX_PATH;
+    if (!QueryFullProcessImageNameW(process, 0, buffer, &size))
+    {
+        return {};
+    }
+    return fs::path(std::wstring(buffer, size)).filename().wstring();
+}
+
+// Running, and the same program as us (a PID can be reused by anything once its owner exits).
+bool same_program_running(DWORD pid)
+{
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process)
+    {
+        return false;
+    }
+    DWORD code = 0;
+    const bool running = GetExitCodeProcess(process, &code) && code == STILL_ACTIVE;
+    const bool same = running && image_name(process) == image_name(GetCurrentProcess());
+    CloseHandle(process);
+    return same;
+}
+
 } // namespace
 
 bool is_world_save(std::string_view name)
@@ -108,6 +156,16 @@ bool SaveGuard::armed() const
     return fs::exists(marker(), ec);
 }
 
+bool SaveGuard::held_by_other_instance() const
+{
+    if (!armed())
+    {
+        return false;
+    }
+    const auto pid = marker_pid(marker());
+    return pid && *pid != GetCurrentProcessId() && same_program_running(*pid);
+}
+
 SaveGuardResult SaveGuard::arm()
 {
     if (armed())
@@ -131,7 +189,8 @@ SaveGuardResult SaveGuard::arm()
         ++result.files;
     }
     // Written last: a half-made backup must never count as armed.
-    std::ofstream(marker()) << "GSSCoop keeps a copy of your saves here while you are joined to a co-op game.\n";
+    std::ofstream(marker()) << "GSSCoop keeps a copy of your saves here while you are joined to a co-op game.\n"
+                            << "pid=" << GetCurrentProcessId() << "\n";
     if (!armed())
     {
         return fail("could not write", marker(), std::make_error_code(std::errc::io_error));

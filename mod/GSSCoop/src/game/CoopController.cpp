@@ -255,7 +255,7 @@ bool CoopController::protect_saves()
 
 void CoopController::restore_saves(std::string_view when)
 {
-    if (!m_saves || !m_saves->armed())
+    if (!m_saves || !m_saves->armed() || m_saves->held_by_other_instance())
     {
         return;
     }

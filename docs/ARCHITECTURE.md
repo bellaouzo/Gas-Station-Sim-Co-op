@@ -12,7 +12,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 ```
  keybind (UE4SS update thread)      EngineTick pre-hook (GAME THREAD)                 ENet thread
  ─────────────────────────────      ──────────────────────────────────                ───────────
- F9/F10 + own-window focus ──flag──▶ CoopController::tick()
+ F6/F8 + own-window focus  ──flag──▶ CoopController::tick()
                                       ├─ handle_requests: start/stop session
                                       ├─ pump_network:  EnetTransport::poll() ◀──queue── enet_host_service
                                       │                 Session::handle() → SessionEvents
