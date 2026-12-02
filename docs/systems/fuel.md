@@ -182,7 +182,7 @@ The PC mode (`FromPC`) is not traced yet.
 ### Implemented: pump lock (protocol 6, `game/StationLocks`)
 
 - Each side watches its registered pumps through the nozzle: `AFuelStation.Pistolet` (child actor component) → `ChildActor` (the `FuelPistol_C`) → `AFuelPistolBase.PistolUser`. Taking the nozzle claims the pump on the host (`LockClaim`); putting it back releases it. `FuelStation_Bp_C.PistolInUse` is no use for this: it stays false while a player holds the nozzle (first two-instance test).
-- The host keeps the lock table (first claim wins) and broadcasts `LockState`.
+- The host keeps the lock table (first claim wins) and broadcasts `LockState`. Tested with two instances: while one player holds a nozzle, the other can't take it from the same pump.
 - `FuelStation_Bp_C:SimpleInteraction` (which leads to `FuelPistol_C:PistolUse`) is skipped (ADR 0002) for anyone else while the pump is held. The skip is logged once; there is no in-game message.
 - **Not yet:** a client fuelling a *host* customer (`FuelingFinished`, the host settling the payout). Customers still spawn on each machine, so each player fuels their own, and the payment reaches the shared wallet through money sync. This part waits for customer replication.
 
