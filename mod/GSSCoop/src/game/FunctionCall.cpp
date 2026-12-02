@@ -42,6 +42,32 @@ void* FunctionCall::slot(std::string_view param, std::size_t size) const
     return m_parms.data() + prop->GetOffset_Internal();
 }
 
+bool FunctionCall::set_string(std::string_view param, std::wstring_view text)
+{
+    struct StringLayout
+    {
+        const wchar_t* data;
+        std::int32_t num;  // characters including the terminator
+        std::int32_t max;
+    };
+    static_assert(sizeof(StringLayout) == 0x10);
+    void* p = slot(param, sizeof(StringLayout));
+    if (!p)
+    {
+        return false;
+    }
+    auto it = m_strings.find(param);
+    if (it == m_strings.end())
+    {
+        it = m_strings.emplace(std::string(param), std::wstring()).first;
+    }
+    it->second.assign(text.begin(), text.end());
+    const auto num = static_cast<std::int32_t>(it->second.size() + 1);
+    const StringLayout value{it->second.c_str(), num, num};
+    std::memcpy(p, &value, sizeof(value));
+    return true;
+}
+
 bool FunctionCall::invoke()
 {
     if (!m_function || !m_self || m_self->IsUnreachable())

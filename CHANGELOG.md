@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- "Co-op" tab in the UE4SS window: status, name, transport, join address, Host / Join / Leave / Invite friends, the player list with Kick for the host, recent messages, versions, and a button that opens the logs folder.
+- HUD overlay: the session status and messages in the top-left corner, the player list with pings while Left Alt is held, and name tags over remote players.
 - Client save protection (`[Features] ProtectClientSaves`, default on): joining backs up your world saves, which are put back when you leave and before the next map loads. Saves written in between go to `Saved/GSSCoop/set-aside/`. A crash mid-session is recovered on the next start.
 - CoopProbe Lua research mod with these keys:
   - Ctrl+F2: pawn log

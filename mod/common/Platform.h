@@ -1,6 +1,8 @@
 #pragma once
 // Keep <windows.h> out of this header.
 #include <chrono>
+#include <string>
+#include <string_view>
 
 namespace gsscoop::platform
 {
@@ -13,5 +15,11 @@ inline double now_seconds()
 
 // UE4SS keybinds fire in every running game instance, so key handlers check this first.
 bool own_window_has_focus();
+
+// Polls the physical key state (a Windows virtual-key code). Callers still check own_window_has_focus.
+bool key_held(int virtual_key);
+
+// Invalid sequences become U+FFFD.
+std::wstring utf8_to_wide(std::string_view text);
 
 } // namespace gsscoop::platform

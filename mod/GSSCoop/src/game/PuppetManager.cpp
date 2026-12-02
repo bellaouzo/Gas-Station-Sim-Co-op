@@ -30,6 +30,8 @@ using RC::Unreal::UClass;
 using RC::Unreal::UObject;
 
 constexpr double k_spawn_retry = 2.0;
+constexpr float k_tag_margin = 30.f;          // cm above the capsule top
+constexpr float k_cube_tag_height = 120.f;    // the cube is 180 cm tall, centred on its location
 
 // Running starts above this share of the player's walk speed and stops below the second one.
 constexpr float k_run_enter = 1.2f;
@@ -134,6 +136,24 @@ void PuppetManager::clear()
         destroy_actor(p.actor);
     }
     m_puppets.clear();
+}
+
+std::vector<NameTag> PuppetManager::name_tags() const
+{
+    std::vector<NameTag> tags;
+    for (const auto& [id, p] : m_puppets)
+    {
+        auto* actor = static_cast<AActor*>(p.actor.Get());
+        if (!actor || p.name.empty())
+        {
+            continue;
+        }
+        const auto loc = actor->K2_GetActorLocation();
+        const float above = p.character && p.half_height > 0.f ? p.half_height + k_tag_margin : k_cube_tag_height;
+        tags.push_back({static_cast<float>(loc.X()), static_cast<float>(loc.Y()), static_cast<float>(loc.Z()) + above,
+                        p.name});
+    }
+    return tags;
 }
 
 void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, double now)

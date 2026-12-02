@@ -85,9 +85,11 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.
 - **`PuppetManager`:** spawns a customer character per remote player (one of four `Customer_NBM_*` classes, picked by player id) through `ReplicaSpawner`, so it has no AI controller. Collision is off, its feet are matched to the player capsule, it turns with yaw only, and its walk animation follows the horizontal velocity written on its movement component, like customer replicas. Above 1.2 times the player's default `MaxWalkSpeed` it switches to the Run ground type (back below 1.1); while walking, the walk cycle's rate is scaled to the speed so the feet don't slide. It falls back to a scaled cube if the class can't be loaded.
 - **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix.
+- **`Overlay`:** text on the game's HUD canvas: the status line, toasts, the player list while Left Alt is held, and name tags over puppets (`PuppetManager::name_tags`). It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` with the HUD's own `DrawText`, `DrawRect`, `GetTextSize` and `Project` (`docs/systems/ui.md`); strings go in through `FunctionCall::set_string`.
+- **`UiBridge`, `CoopPanel`:** the "Co-op" tab in the UE4SS window. The panel renders on the UE4SS GUI thread, so it only reads `UiBridge` snapshots and queues commands that the game thread applies.
 
 ### Other
-- **`dllmain.cpp`:** the UE4SS entry (`start_mod`/`uninstall_mod`), keybinds, and the EngineTick hook registration.
+- **`dllmain.cpp`:** the UE4SS entry (`start_mod`/`uninstall_mod`), keybinds, the EngineTick hook registration, and the Co-op tab. It owns the `UiBridge`, which outlives the panel and the controller.
 - **`mod/tests/`:** one standalone test executable for every mod's pure code (GSSCoop core + net + ENet loopback, GSSTracer `TraceFilter` and `TraceText`), with no UE4SS. Run it with `scripts/build.ps1 -Tests`.
 
 ## Research tooling (not shipped)
@@ -112,6 +114,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **The game thread never blocks on the network.**
   - The ENet thread never calls UE4SS or Unreal.
   - Keybind callbacks only set atomics.
+  - The Co-op tab runs on the UE4SS GUI thread and only goes through `UiBridge`.
 - **Layering:** `core/`, `net/` and `platform/` never include UE4SS headers. Dependencies point `game → net → core`.
 - **Weak references:** UObjects are held via `FWeakObjectPtr` and re-checked every use.
   - A map change silently invalidates puppets, and they respawn.

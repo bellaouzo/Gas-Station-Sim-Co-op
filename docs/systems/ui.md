@@ -51,7 +51,7 @@ Parameter offsets are hex offsets into the ProcessEvent parameter block, from th
 ### Approach
 
 - **Hook:** in C++, a post observer on `GSS_NewHUD_BP_C:ReceiveDrawHUD` through `HookRegistry`, then draw from inside the callback. If the menu also needs text, match `ReceiveDrawHUD` in the ProcessEvent pre-callback instead. The engine calls ProcessEvent for the base `AHUD` event too, even though it has no body, so that path should also cover a plain `AHUD` *(to confirm)*.
-- **FString parameters:** an `FString` is `{TCHAR* Data, int32 Num, int32 Max}`. Point `Data` at a null-terminated `wchar_t` buffer we own, with `Num = Max = length + 1`. The native thunk copies it into its own string, and since `FunctionCall` never destroys the block, the engine never frees our buffer. `FunctionCall` needs a small `set_string` helper for this.
+- **FString parameters:** an `FString` is `{TCHAR* Data, int32 Num, int32 Max}`. Point `Data` at a null-terminated `wchar_t` buffer we own, with `Num = Max = length + 1`. The native thunk copies it into its own string, and since `FunctionCall` never destroys the block, the engine never frees our buffer. `FunctionCall::set_string` does this.
 - **Name tags:** `Project(pawn location + Z offset)`, then `GetTextSize` to centre the text, then `DrawRect` behind it and `DrawText`.
 - **Player list:** draw it while the hold key is down (see section 4).
 
