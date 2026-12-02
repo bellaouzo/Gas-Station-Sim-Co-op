@@ -5,17 +5,21 @@
   Running the exe outside Steam needs steam_appid.txt next to it (created if missing).
   Steam must be running.
   Layout: the primary screen is split into one column per instance (left = host). Each column
-  holds the game on top and its UE4SS Debugging Tools window below it, kept always on top.
+  holds the game on top (16:9) and its UE4SS Debugging Tools window below it, kept always on top.
   The UE4SS text consoles are minimized. Other screens are left alone.
+  Loading a save applies the game's own resolution setting, which resizes and moves the window, so
+  a hidden watcher puts the windows back until every instance has closed.
 .EXAMPLE
-  .\scripts\launch-two.ps1               # start both instances and lay them out
-  .\scripts\launch-two.ps1 -LayoutOnly   # lay out instances that are already running
+  .\scripts\launch-two.ps1               # start both instances, lay them out and keep them there
+  .\scripts\launch-two.ps1 -LayoutOnly   # lay out instances that are already running, once
+  .\scripts\launch-two.ps1 -Watch        # keep running instances laid out until they close
 #>
 param(
     [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
     [int] $Count = 2,
     [int] $WindowWaitSeconds = 90,
-    [switch] $LayoutOnly
+    [switch] $LayoutOnly,
+    [switch] $Watch
 )
 $ErrorActionPreference = 'Stop'
 
@@ -28,30 +32,54 @@ if (-not (Test-Path $exe)) { throw "Game exe not found: $exe" }
 Add-Type -AssemblyName System.Windows.Forms
 $main = ([System.Windows.Forms.Screen]::PrimaryScreen).WorkingArea
 
+function Get-Running {
+    @(Get-Process -Name 'GSS2*' -ErrorAction SilentlyContinue | Sort-Object StartTime)
+}
+
+# Puts every window where it belongs. Returns how many windows had to be moved.
 function Set-Layout([object[]] $Procs) {
+    $moved = 0
     $colW = [math]::Floor($main.Width / $Procs.Count)
     for ($i = 0; $i -lt $Procs.Count; $i++) {
         $w = Get-GameWindows $Procs[$i].Id
         $x = $main.X + $i * $colW
         $gameBottom = $main.Y
         if ($w.Game) {
-            $gameH = (Get-VisibleRect $w.Game).Height
-            Set-VisibleRect $w.Game $x $main.Y $colW $gameH
+            $extra = Get-FrameExtra $w.Game
+            $gameH = [math]::Round(($colW - $extra.Width) * 9 / 16) + $extra.Height
+            if (-not (Test-VisibleRect $w.Game $x $main.Y $colW $gameH)) {
+                Set-VisibleRect $w.Game $x $main.Y $colW $gameH
+                $moved++
+            }
             $gameBottom = $main.Y + $gameH
         }
         if ($w.Gui) {
-            Set-VisibleRect $w.Gui $x $gameBottom $colW ($main.Bottom - $gameBottom) -TopMost
+            $guiH = $main.Bottom - $gameBottom
+            if (-not (Test-VisibleRect $w.Gui $x $gameBottom $colW $guiH)) {
+                Set-VisibleRect $w.Gui $x $gameBottom $colW $guiH -TopMost
+                $moved++
+            }
         }
         if ($w.Console) {
             Set-Minimized $w.Console
         }
     }
+    $moved
+}
+
+if ($Watch) {
+    while ($true) {
+        $running = Get-Running
+        if (-not $running) { return }
+        [void](Set-Layout $running)
+        Start-Sleep -Seconds 1
+    }
 }
 
 if ($LayoutOnly) {
-    $running = @(Get-Process -Name 'GSS2*' -ErrorAction SilentlyContinue | Sort-Object StartTime)
+    $running = Get-Running
     if (-not $running) { throw 'No game instance is running.' }
-    Set-Layout $running
+    [void](Set-Layout $running)
     Write-Host "Laid out $($running.Count) running instances."
     return
 }
@@ -62,7 +90,7 @@ if (-not (Test-Path $appId)) {
     Write-Host "Created $appId"
 }
 
-if (Get-Process -Name 'GSS2*' -ErrorAction SilentlyContinue) {
+if (Get-Running) {
     throw 'A game instance is already running. Close it first so the roles line up (left = host, right = client).'
 }
 
@@ -96,9 +124,8 @@ do {
 } while ($ready -lt $procs.Count -and (Get-Date) -lt $deadline)
 if ($ready -lt $procs.Count) { Write-Warning "Only $ready of $($procs.Count) instances showed their windows; laying out what is there." }
 
-Set-Layout $procs
-# The engine can still resize its window while it finishes starting up, so place everything once more.
-Start-Sleep -Seconds 10
-Set-Layout $procs
-Write-Host "Laid out $($procs.Count) instances on a $($main.Width)x$($main.Height) screen."
+[void](Set-Layout $procs)
+Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @(
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-GameDir', "`"$GameDir`"", '-Watch')
+Write-Host "Laid out $($procs.Count) instances on a $($main.Width)x$($main.Height) screen; a hidden watcher keeps them there until they close."
 Write-Host "Per-instance logs: $win64\ue4ss\Mods\CoopProbe\probe-host.log / probe-client.log"

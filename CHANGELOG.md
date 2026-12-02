@@ -45,7 +45,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - Key findings: the wallet is per player (`GSSPlayerState:AddMoney`), so co-op needs a host-owned shared wallet. All customer income flows through `AIHumanBase_BP_C:Task Result`. Midnight is not an event: the day number just increments.
 
 ### Changed
-- `scripts/launch-two.ps1` lays the instances out in columns on the primary screen, each game with its UE4SS Debugging Tools window below it (always on top). The UE4SS text consoles are minimized and other screens are left alone. `-LayoutOnly` re-applies the layout to running instances. Window helpers are in `scripts/lib/WindowLayout.ps1`.
+- `scripts/launch-two.ps1` lays the instances out in columns on the primary screen, each game with its UE4SS Debugging Tools window below it (always on top). The UE4SS text consoles are minimized and other screens are left alone. A hidden watcher (`-Watch`) puts the windows back when loading a save applies the game's own resolution setting, and exits when the games close. `-LayoutOnly` re-applies the layout once. Window helpers are in `scripts/lib/WindowLayout.ps1`.
 - `scripts/build.ps1` only runs the CMake configure step for a new build dir or with `-Reconfigure`. A no-change build dropped from ~45 s to ~3 s.
 - Shared code moved to `mod/common` (the GSSCommon static lib: clock, focus, INI helpers).
 - Unit tests moved to `mod/tests` and now cover the tracer's filter too (49 tests).

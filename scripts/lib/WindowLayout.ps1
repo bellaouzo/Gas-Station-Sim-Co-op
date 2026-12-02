@@ -20,6 +20,8 @@ public static class GssWin {
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
 
     public static Dictionary<string, IntPtr> WindowsOf(uint pid) {
@@ -63,7 +65,23 @@ function Get-VisibleRect([IntPtr] $Handle) {
 }
 
 function Set-Minimized([IntPtr] $Handle) {
-    [void][GssWin]::ShowWindow($Handle, 6)  # SW_MINIMIZE
+    if (-not [GssWin]::IsIconic($Handle)) {
+        [void][GssWin]::ShowWindow($Handle, 6)  # SW_MINIMIZE
+    }
+}
+
+# Visible frame size minus client size: the title bar and borders this window has.
+function Get-FrameExtra([IntPtr] $Handle) {
+    $vis = Get-VisibleRect $Handle
+    $client = New-Object GssWin+RECT
+    [void][GssWin]::GetClientRect($Handle, [ref]$client)
+    [pscustomobject]@{ Width = $vis.Width - ($client.R - $client.L); Height = $vis.Height - ($client.B - $client.T) }
+}
+
+function Test-VisibleRect([IntPtr] $Handle, [int] $X, [int] $Y, [int] $Width, [int] $Height) {
+    $r = Get-VisibleRect $Handle
+    ([math]::Abs($r.X - $X) -le 2) -and ([math]::Abs($r.Y - $Y) -le 2) -and
+    ([math]::Abs($r.Width - $Width) -le 2) -and ([math]::Abs($r.Height - $Height) -le 2)
 }
 
 # Moves a window so its visible frame covers exactly (X, Y, Width, Height).
