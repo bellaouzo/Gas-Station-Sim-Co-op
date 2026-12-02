@@ -79,7 +79,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Network] Transport`). It also fills the handshake's game identity (Steam build id and installed DLCs).
 - **`SessionUi`:** turns session events into toasts, and feeds `Overlay` and the ImGui panel (through `UiBridge`) every tick, from `core/UiState`.
 - **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a per-tick check). The menu stays the game's own.
-- **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu, detects clicks by polling the inner button, and runs the menu's own Continue to load the latest save.
+- **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu under Load, detects clicks with post hooks on the button's click and `OnPressedSelect` (mouse, Enter and gamepad), and runs the menu's own Continue to load the latest save.
 - **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
   - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
   - The client resolves ids by object path or by class and position, holds weak references, and retries unresolved ones every 2 s.
@@ -105,7 +105,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.
 - **`PuppetManager`:** spawns a customer character per remote player (one of four `Customer_NBM_*` classes, picked by player id) through `ReplicaSpawner`, so it has no AI controller. Collision is off, its feet are matched to the player capsule, it turns with yaw only, and its walk animation follows the horizontal velocity written on its movement component, like customer replicas. Above 1.2 times the player's default `MaxWalkSpeed` it switches to the Run ground type (back below 1.1); while walking, the walk cycle's rate is scaled to the speed so the feet don't slide. It falls back to a scaled cube if the class can't be loaded.
 - **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix.
-- **`Overlay`:** text on the game's HUD canvas: the status line, toasts, the player list while Left Alt is held, and name tags over puppets (`PuppetManager::name_tags`). It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` with the HUD's own `DrawText`, `DrawRect`, `GetTextSize` and `Project` (`docs/systems/ui.md`); strings go in through `FunctionCall::set_string`.
+- **`Overlay`:** text on the game's HUD canvas: the status line, toasts, the player list while Left Alt is held, and name tags over puppets (`PuppetManager::name_tags`). It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` with the HUD's own `DrawText`, `DrawRect`, `GetTextSize` and `Project` (`docs/systems/ui.md`); strings go in through `FunctionCall::set_string`. It hides while F1 or photo mode hides the game's HUD (`GSS_NewHud:ToggleHudWidgets`).
 - **`UiBridge`, `CoopPanel`:** the "Co-op" tab in the UE4SS window. The panel renders on the UE4SS GUI thread, so it only reads `UiBridge` snapshots and queues commands that the game thread applies.
 
 ### Other

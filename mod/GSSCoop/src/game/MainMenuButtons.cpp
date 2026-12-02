@@ -1,6 +1,7 @@
 #include "MainMenuButtons.h"
 
 #include "FunctionCall.h"
+#include "HookRegistry.h"
 #include "Log.h"
 #include "ReplicaSpawn.h"
 
@@ -11,6 +12,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -27,6 +29,12 @@ using RawText = std::array<std::uint8_t, 0x18>;
 
 constexpr double k_search_interval = 1.0;
 constexpr int k_max_attempts = 3;
+// A mouse click runs the inner button's handler; Enter and gamepad A run OnPressedSelect instead.
+constexpr const char* k_click_hooks[] = {
+    "/MenuSystemPro/Blueprints/UI/Widgets/MainButton.MainButton_C:"
+    "BndEvt__Button_0_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature",
+    "/MenuSystemPro/Blueprints/UI/Widgets/MainButton.MainButton_C:OnPressedSelect",
+};
 constexpr const wchar_t* k_continue_handler =
     STR("BndEvt__ContinueButton_K2Node_ComponentBoundEvent_1_OnClicked__DelegateSignature");
 
@@ -52,6 +60,106 @@ void remove_from_parent(UObject* widget)
 {
     FunctionCall remove(widget, STR("RemoveFromParent"));
     remove.invoke();
+}
+
+// A VerticalBoxSlot's layout. The slot object itself dies when its widget is removed.
+struct SlotLayout
+{
+    std::array<std::uint8_t, 8> size{};  // FSlateChildSize
+    std::array<float, 4> padding{};  // FMargin
+    std::uint8_t h_align{};
+    std::uint8_t v_align{};
+};
+
+template <class T> void read_field(UObject* obj, const wchar_t* name, T& out)
+{
+    if (const T* p = obj->GetValuePtrByPropertyNameInChain<T>(name))
+    {
+        out = *p;
+    }
+}
+
+template <class T> void call_setter(UObject* slot, const wchar_t* fn, std::string_view param, T value)
+{
+    FunctionCall set(slot, fn);
+    set.set(param, value);
+    set.invoke();
+}
+
+std::optional<SlotLayout> read_layout(UObject* widget)
+{
+    UObject* slot = field_object(widget, STR("Slot"));
+    if (!slot)
+    {
+        return std::nullopt;
+    }
+    SlotLayout layout;
+    read_field(slot, STR("Size"), layout.size);
+    read_field(slot, STR("Padding"), layout.padding);
+    read_field(slot, STR("HorizontalAlignment"), layout.h_align);
+    read_field(slot, STR("VerticalAlignment"), layout.v_align);
+    return layout;
+}
+
+void apply_layout(UObject* slot, const SlotLayout& layout)
+{
+    call_setter(slot, STR("SetSize"), "InSize", layout.size);
+    call_setter(slot, STR("SetPadding"), "InPadding", layout.padding);
+    call_setter(slot, STR("SetHorizontalAlignment"), "InHorizontalAlignment", layout.h_align);
+    call_setter(slot, STR("SetVerticalAlignment"), "InVerticalAlignment", layout.v_align);
+}
+
+std::vector<UObject*> children_after(UObject* box, UObject* anchor)
+{
+    FunctionCall index(box, STR("GetChildIndex"));
+    index.set("Content", anchor);
+    FunctionCall count(box, STR("GetChildrenCount"));
+    std::vector<UObject*> out;
+    if (!index.invoke() || !count.invoke())
+    {
+        return out;
+    }
+    const int first = index.get<int>("ReturnValue").value_or(-1) + 1;
+    const int total = count.get<int>("ReturnValue").value_or(0);
+    for (int i = first; first > 0 && i < total; ++i)
+    {
+        FunctionCall at(box, STR("GetChildAt"));
+        at.set("Index", i);
+        if (UObject* child = at.invoke() ? at.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr)
+        {
+            out.push_back(child);
+        }
+    }
+    return out;
+}
+
+// UMG has no InsertChildAt for scripts, and new buttons land at the end, so everything else after `anchor`
+// is taken out and put back after them in the same order and with the same layout.
+void place_after(UObject* box, UObject* anchor, UObject* first, UObject* second)
+{
+    if (!box || !anchor)
+    {
+        return;
+    }
+    for (UObject* child : children_after(box, anchor))
+    {
+        const auto layout = child == first || child == second ? std::nullopt : read_layout(child);
+        if (!layout)
+        {
+            continue;
+        }
+        FunctionCall remove(box, STR("RemoveChild"));
+        remove.set("Content", child);
+        FunctionCall add(box, STR("AddChildToVerticalBox"));
+        add.set("Content", child);
+        if (remove.invoke() && add.invoke())
+        {
+            if (UObject* slot = add.get<UObject*>("ReturnValue").value_or(nullptr))
+            {
+                apply_layout(slot, *layout);
+            }
+        }
+    }
 }
 
 std::optional<RawText> make_text(const wchar_t* text)
@@ -88,6 +196,30 @@ void set_label(UObject* button, const wchar_t* label)
 
 } // namespace
 
+void MainMenuButtons::install(HookRegistry& hooks)
+{
+    for (const char* path : k_click_hooks)
+    {
+        hooks.post(path, "menu", [this](HookCall& call) { on_button_event(call.self()); });
+    }
+}
+
+void MainMenuButtons::on_button_event(UObject* button)
+{
+    if (!button)
+    {
+        return;
+    }
+    if (button == m_host.Get())
+    {
+        m_click = Click::Host;
+    }
+    else if (button == m_join.Get())
+    {
+        m_click = Click::Join;
+    }
+}
+
 MainMenuButtons::Click MainMenuButtons::tick(double now)
 {
     UObject* overview = m_overview.Get();
@@ -104,15 +236,7 @@ MainMenuButtons::Click MainMenuButtons::tick(double now)
             return Click::None;
         }
     }
-    if (released(m_host, m_host_down))
-    {
-        return Click::Host;
-    }
-    if (released(m_join, m_join_down))
-    {
-        return Click::Join;
-    }
-    return Click::None;
+    return std::exchange(m_click, Click::None);
 }
 
 void MainMenuButtons::forget()
@@ -120,7 +244,7 @@ void MainMenuButtons::forget()
     m_overview = FWeakObjectPtr();
     m_host = FWeakObjectPtr();
     m_join = FWeakObjectPtr();
-    m_host_down = m_join_down = false;
+    m_click = Click::None;
     m_failed = false;
     m_attempts = 0;
 }
@@ -142,19 +266,8 @@ bool MainMenuButtons::attach(UObject* overview)
         }
         return false;
     }
-    // New buttons land after Quit; move Quit back to the bottom.
-    UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
-    if (UObject* quit = field_object(overview, STR("QuitButton")); quit && box)
-    {
-        FunctionCall remove(box, STR("RemoveChild"));
-        remove.set("Content", quit);
-        FunctionCall add(box, STR("AddChildToVerticalBox"));
-        add.set("Content", quit);
-        if (remove.invoke())
-        {
-            add.invoke();
-        }
-    }
+    place_after(field_object(overview, STR("MainButtonsVerticalBox")), field_object(overview, STR("LoadGameButton")),
+                host, join);
     FunctionCall nav(overview, STR("RebuildNavigation"));
     nav.set("IsEnabled", true);
     nav.invoke();
@@ -211,25 +324,6 @@ UObject* MainMenuButtons::add_button(UObject* overview, const wchar_t* label)
         }
     }
     return button;
-}
-
-bool MainMenuButtons::released(FWeakObjectPtr& button, bool& was_down)
-{
-    UObject* outer = button.Get();
-    UObject* inner = outer && !outer->IsUnreachable() ? field_object(outer, STR("MainButton")) : nullptr;
-    if (!inner)
-    {
-        return false;
-    }
-    FunctionCall pressed(inner, STR("IsPressed"));
-    if (!pressed.invoke())
-    {
-        return false;
-    }
-    const bool down = pressed.get<bool>("ReturnValue").value_or(false);
-    const bool released_now = was_down && !down;
-    was_down = down;
-    return released_now;
 }
 
 bool MainMenuButtons::continue_latest_save()

@@ -1,6 +1,6 @@
 # In-game UI
 
-> **Status:** draft (static only; nothing here has been run in game yet).
+> **Status:** checked in game on 2026-12-02 with `uispike.lua` (one instance, solo and hosting). The runtime checks below have their results; the static tables are unchanged.
 > **Sources:** dump build `research/dumps/build-22000268` (`CXXHeaderDump/GSS2.hpp`, `Engine.hpp`, `UMG.hpp`, `GSS_NewHUD_BP.hpp`, `MainMenuOverviewWidgetBP.hpp`, `MainMenuContainerWidgetBP.hpp`, `MainButton.hpp`, `InteractableUserWidget.hpp`, `InteractableMenuWidgetBP.hpp`, `IngameMenu*.hpp`, `WBP_SaveSlot.hpp`, `WBP_SaveScreen.hpp`, `BPC_PhotoMode.hpp`; parameter offsets from `UE4SS_ObjectDump.txt`), the player's `Input.ini`, `time.md`.
 
 ## Summary
@@ -65,10 +65,10 @@ Parameter offsets are hex offsets into the ProcessEvent parameter block, from th
 
 ### Runtime checks
 
-- [ ] Does the BP `ReceiveDrawHUD` hook fire every frame, and does `DrawText` from inside it show?
-- [ ] Does F1 (`HideUI`) clear `bShowHUD`, which would hide our text too, or only hide the widgets (`ToggleHudWidgets`)?
-- [ ] Canvas drawing happens before Slate, so UMG widgets cover our text. Check that the corners we use are free.
-- [ ] Does the base `/Script/Engine.HUD:ReceiveDrawHUD` fire through ProcessEvent on the menu map?
+- [x] The BP `ReceiveDrawHUD` hook fires every frame (about 60 a second) with the window size (1280x720 windowed), and `DrawText`, `DrawRect` and `GetTextSize` from inside it show. `bShowHUD` stays true.
+- [x] F1 only hides the widgets: it calls `GSS_NewHud:ToggleHudWidgets(Collapsed)`, then `(SelfHitTestInvisible)` to show them again. `bShowHUD` stays set, so canvas text stays unless we follow that call. Photo mode makes the same two calls on entry and exit. `Overlay` hides while the HUD's widgets are collapsed or hidden.
+- [x] The pause menu, the options and load screens draw over our text (blurred), which is fine. The top centre is free in game.
+- [ ] The menu map has a plain engine `HUD` actor. Whether the base `/Script/Engine.HUD:ReceiveDrawHUD` fires there wasn't tested (the spike only hooks it on the game map, where the BP override runs instead and the base hook never fires). Nothing needs menu text yet.
 
 ## 2. Pause
 
@@ -105,11 +105,11 @@ Hooks the probe logs, with the pause state after each call: `GSS_NewHud:OnEscape
 
 ### Runtime checks
 
-- [ ] Is the ESC pause `SetGamePaused` (pauser set, dilation 1) or time dilation 0?
-- [ ] Does `SetGamePaused` fire as a UFunction during `SetPauseMenu`, or is it a direct C++ call?
-- [ ] Does photo mode pause, and by which method?
-- [ ] With the world unpaused under the menu, do Save, Load and Options still work, and does Resume still close the menu cleanly?
-- [ ] Is `bPauseOnLossOfFocus` off? Two windows side by side would otherwise pause the unfocused one.
+- [x] ESC is `SetGamePaused(true)`: the pauser becomes the local `GSSPlayerState`, dilation stays 1. Order: `GSS_NewHud:OnEscapeDown`, `SetGamePaused(true)`, `IngameMenuOverviewWidgetBP_C:Construct`, `SetPauseMenu(menu)`, `PlayerCharacter_BP_C:OnEscapeClicked` returns.
+- [x] `SetGamePaused` is a UFunction call from the BP `OnEscapeClicked`, before `SetPauseMenu`, so the post hook on `SetPauseMenu` runs after the pause and undoes it in the same frame. Resume runs `SetGamePaused(false)`, `SetPauseMenu(null)`, then `ResumeGame`.
+- [x] Photo mode pauses the same way: `SetIsInPhotoMode(true)`, then `SetGamePaused(true)` with the photo mode component as world context (`TogglePauseGame` isn't involved). There's no pause menu, so only `PauseGuard`'s tick undoes it during a session, also within the frame.
+- [x] With the world running under the menu, Options and Load open and back out normally and Resume closes the menu. Save wasn't pressed, to leave the test saves alone.
+- [x] `bPauseOnLossOfFocus` is false and `bPauseable` true.
 
 ## 3. Main menu
 
@@ -219,16 +219,18 @@ Game instance side (`/Script/GSS2.GSSGameInstance`, all native):
 3. **Label:** write `Text` (0x698) before the widget is added, so `PreConstruct` applies it. Or call `SetupButtonText()`, or `ButtonText.SetText(FText)` (see section 1 for building an FText).
 4. **Add:** `UVerticalBox::AddChildToVerticalBox` (`Content` 0x00, `ReturnValue` UVerticalBoxSlot* 0x08).
    - Copy the template slot's `Size` 0x38, `Padding` 0x40, `HorizontalAlignment` 0x58 and `VerticalAlignment` 0x59 with `SetSize`, `SetPadding`, `SetHorizontalAlignment` and `SetVerticalAlignment`.
-   - There is no `InsertChildAt` UFunction, so new buttons land after Quit. To put them above Quit, call `RemoveChild(QuitButton)`, add ours, re-add Quit and restore its padding.
+   - There is no `InsertChildAt` UFunction, so new buttons land at the end, after the social links row. To put them after Load, `RemoveChild` each widget after Load, `AddChildToVerticalBox` it again and restore its slot's size, padding and alignment.
 5. **Navigation:** mouse clicks work without it. For keyboard and gamepad, call `RebuildNavigation(true)` on the overview, which rebuilds `InteractableUserWidgets` *(the probe checks this)*.
-6. **Clicks:** add a post observer on `MainButton_C:BndEvt__Button_0_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature` and on `OnPressedSelect`, and compare `self` with our two widgets. Fallback: poll `IsPressed` on `button.MainButton` each tick and act on the release edge.
+6. **Clicks:** add a post observer on `MainButton_C:BndEvt__Button_0_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature` and on `OnPressedSelect`, and compare `self` with our two widgets. Both are needed (see the runtime checks). Polling `IsPressed` on `button.MainButton` only sees the mouse.
 
 ### Runtime checks
 
-- [ ] What do Continue and `LoadSlot` call, in order? Does `InitLoadGame` get the slot `uID`?
-- [ ] Is `NewVar_0` the Continue target?
-- [ ] Do `Create` and `AddChildToVerticalBox` give a styled button with our label? Does `RebuildNavigation` keep keyboard navigation working?
-- [ ] Does the hook on the inner click fire for our buttons, and only for them?
+- [x] Continue: the inner click, `BndEvt__ContinueButton_..._1`, `GetLastSaveGame`, `InitLoadGame("AutoSave12_DM")`, then `OpenLevel(DemoMapka)`. `InitLoadGame` gets the save's file name (`GameMapName`), not the `uID` (every slot's `uID` reads `0`). `LoadSlot` wasn't run.
+- [x] `NewVar_0` stays empty after `UpdateContinueButton`, so it isn't the Continue target; Continue reads `GetLastSaveGame` itself. The menu runs `UpdateContinueButton` and enables Continue only once the intro screen ("press any key") is dismissed.
+- [x] `Create` and `AddChildToVerticalBox` give a button styled like the others with our label. After `RebuildNavigation` the arrow keys reach our buttons in box order.
+- [x] A mouse click runs only the inner `BndEvt__Button_0_..._OnButtonClickedEvent` (self is the `MainButton_C`); Enter and gamepad A run only `OnPressedSelect`. Neither runs for the other input, so `MainMenuButtons` hooks both and compares `self`. Polling the inner button's `IsPressed` missed Enter.
+- The game's box order is Continue, New Game, Load, `SeparatorBorder` (a hidden spacer), Options, DLC, Quit, then `Border_45` (the social links row). `MainMenuButtons` puts ours after Load by taking out everything after it and adding it back with the same slot size, padding and alignment.
+- `FindFirstOf("MainMenuOverviewWidgetBP_C")` can return the menu blueprint's template (`MainMenuContainerWidgetBP_C:WidgetTree.MainMenuOverviewWidgetBP`), which has no buttons. Pick the instance whose `LoadGameButton` is set.
 
 ## 4. Free keys
 
@@ -249,7 +251,8 @@ The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists 
 
 `mod/CoopProbe/Scripts/uispike.lua`. It is off by default: set `UI_SPIKE = true` at the top of `main.lua`, or start the game with the environment variable `COOPPROBE_UISPIKE=1`. Lines are tagged `ui` in `probe-<role>.log`.
 
-- **At start:** hooks the native pause functions and the game instance load functions (pre and post, each with the pause state).
+- **At start:** hooks the native pause and HUD visibility functions and the game instance load functions (pre and post, each with the pause state and the first parameter).
+- UE4SS hot reload is off in this install (`EnableHotReloadSystem = 0`), so edits to the spike need a game restart.
 - **Any map load:** hooks the Blueprint pause, resume, Continue and `LoadSlot` functions.
 - **Menu map:** logs the HUD actors, the overview, the button class, the whole widget tree (class, name, slot class, visibility) and every save slot.
 - **Game map:** hooks the HUD draw, draws a test line and a "tag" in front of the player, logs `bPauseOnLossOfFocus` and `bPauseable`, and logs every change of the pause state (200 ms poll).

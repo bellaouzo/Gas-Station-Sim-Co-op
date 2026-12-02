@@ -51,6 +51,7 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
         m_checkout.install(m_hooks);
     }
     m_ui.install(m_hooks, m_config.show_overlay, m_config.name_tags);
+    m_menu.install(m_hooks);
     m_save_share.install(m_hooks);
     if (m_config.no_pause_in_session)
     {

@@ -24,6 +24,10 @@ using RC::Unreal::UObject;
 // The game's HUD Blueprint implements the event. The /Script/Engine.HUD declaration has no body, so the
 // registry can't hook it.
 constexpr const char* k_draw_hook = "/Game/NewUI/GSS_NewHUD_BP.GSS_NewHUD_BP_C:ReceiveDrawHUD";
+// F1 and photo mode both hide the game's HUD widgets through this; the overlay follows it.
+constexpr const char* k_hud_toggle_hook = "/Script/GSS2.GSS_NewHud:ToggleHudWidgets";
+constexpr std::uint8_t k_collapsed = 1;  // ESlateVisibility
+constexpr std::uint8_t k_hidden = 2;
 constexpr const RC::CharType* k_font_path = STR("/Engine/EngineFonts/Roboto.Roboto");
 constexpr int k_list_key = 0xA4;  // VK_LMENU
 constexpr double k_no_draw_warning = 15.0;
@@ -222,6 +226,11 @@ void Overlay::install(HookRegistry& hooks)
     {
         log_error("ui", "can't declare the HUD draw hook; the co-op overlay is off");
     }
+    hooks.post(k_hud_toggle_hook, "ui", [this](HookCall& call) {
+        const auto visibility = call.get<std::uint8_t>("Visibility");
+        const bool hide = visibility && (*visibility == k_collapsed || *visibility == k_hidden);
+        m_hidden_by = hide ? RC::Unreal::FWeakObjectPtr(call.self()) : RC::Unreal::FWeakObjectPtr();
+    });
 }
 
 void Overlay::set_frame(OverlayFrame frame)
@@ -283,7 +292,7 @@ UObject* Overlay::font()
 
 void Overlay::draw(HookCall& call)
 {
-    if (!m_show || m_broken)
+    if (!m_show || m_broken || (call.self() && m_hidden_by.Get() == call.self()))
     {
         return;
     }

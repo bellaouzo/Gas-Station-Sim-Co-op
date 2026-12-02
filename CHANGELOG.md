@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- **Main menu buttons:** Enter and gamepad A now work on Host co-op and Join co-op, not only the mouse. The buttons sit under Load instead of below the social links.
+- **Overlay:** the co-op text hides with the game's HUD (F1) and in photo mode, so it stays out of photos.
+- CoopProbe `uispike.lua` finds the live main menu instead of the menu blueprint's empty template.
+
 ### Added
 - **Join loads the host's world (protocol 20):** a joining client first downloads the host's save, writes it over its own (backed up), loads it through the main menu's Continue and then joins, so the building, upgrades, trash and progress match the host's (`[Features] LoadHostWorld`, default on). The host sends its newest autosave since loading, otherwise the save it loaded.
 - **No save, no join:** joining without a save of your own now says so instead of waiting on a Continue button that never enables.

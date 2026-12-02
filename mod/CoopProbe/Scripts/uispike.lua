@@ -17,6 +17,8 @@ local NATIVE_PAUSE_HOOKS = {
     "/Script/GSS2.GSSPlayerCharacter:SetPauseMenu",
     "/Script/GSS2.GSSPlayerCharacter:SetIsInPhotoMode",
     "/Script/GSS2.GSSPlayerCharacter:CustomOpenPhotoMode",
+    "/Script/GSS2.GSSPlayerCharacter:SetHudVisibilityWithOptions",
+    "/Script/GSS2.GSS_NewHud:ToggleHudWidgets",
     "/Script/Engine.GameplayStatics:SetGamePaused",
     "/Script/Engine.GameplayStatics:SetGlobalTimeDilation",
     "/Script/Engine.PlayerController:Pause",
@@ -116,6 +118,14 @@ local function first_param(_, p)
     return "arg=" .. (type(v) == "userdata" and (try(function() return v:ToString() end) or short(v)) or tostring(v))
 end
 
+-- The menu blueprint's WidgetTree holds a template overview with no buttons; only the live one has them.
+local function live_overview()
+    for _, ov in ipairs(FindAllOf("MainMenuOverviewWidgetBP_C") or {}) do
+        if valid(ov) and valid(try(function() return ov.LoadGameButton end)) then return ov end
+    end
+    return nil
+end
+
 local function slot_struct(s)
     return string.format("uID=%s slot=%s map=%s level=%s name=%s", try(function() return s.uID:ToString() end),
         tostring(try(function() return s.IndexSlot end)), try(function() return s.GameMapName:ToString() end),
@@ -123,7 +133,7 @@ local function slot_struct(s)
 end
 
 function M.log_saves()
-    local ov = FindFirstOf("MainMenuOverviewWidgetBP_C")
+    local ov = live_overview()
     if valid(ov) then
         log("ui continue target (NewVar_0): %s canLoad=%s", slot_struct(ov.NewVar_0), tostring(ov.bCanBeLoaded))
     end
@@ -155,7 +165,7 @@ end
 
 function M.dump_menu()
     for _, hud in ipairs(FindAllOf("HUD") or {}) do log("ui HUD on this map: %s", hud:GetFullName()) end
-    local ov = FindFirstOf("MainMenuOverviewWidgetBP_C")
+    local ov = live_overview()
     if not valid(ov) then log("ui no MainMenuOverviewWidgetBP_C"); return end
     log("ui overview %s, button class %s, box %s", ov:GetFullName(), class_of(ov.LoadGameButton),
         class_of(ov.MainButtonsVerticalBox))
@@ -232,7 +242,7 @@ local function make_button(ov, label, pc)
 end
 
 function M.add_menu_buttons()
-    local ov = FindFirstOf("MainMenuOverviewWidgetBP_C")
+    local ov = live_overview()
     if not valid(ov) then log("ui Shift+F3: not on the main menu"); return end
     local pc = local_pc()
     injected = {}
@@ -270,7 +280,7 @@ end
 
 function M.start(logger)
     log = logger
-    for _, path in ipairs(NATIVE_PAUSE_HOOKS) do hook(path) end
+    for _, path in ipairs(NATIVE_PAUSE_HOOKS) do hook(path, first_param) end
     for _, path in ipairs(LOAD_HOOKS) do hook(path, first_param) end
     log("ui spike on. Shift+F3 adds two main menu buttons, Shift+F8 dumps the menu and pause state")
 end
