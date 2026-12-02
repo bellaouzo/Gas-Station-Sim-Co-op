@@ -29,12 +29,15 @@ const char* reject_text(core::RejectReason r)
     return "rejected";
 }
 
+constexpr double k_action_timeout = 10.0;
+
 // station actors every later sync system refers to; native class names, subclasses included
 constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf", L"FuelStation", L"CashShop", L"TrashBin"};
 
 } // namespace
 
-CoopController::CoopController(platform::Config config) : m_config(std::move(config))
+CoopController::CoopController(platform::Config config)
+    : m_config(std::move(config)), m_client_saves(m_config.protect_client_saves)
 {
     set_verbose(m_config.verbose_log);
     if (m_config.hook_probe)
@@ -49,15 +52,6 @@ CoopController::CoopController(platform::Config config) : m_config(std::move(con
     if (m_config.lock_stations)
     {
         m_locks.install(m_hooks);
-    }
-    const auto save_dir = platform::default_save_dir();
-    if (!save_dir.empty())
-    {
-        m_saves.emplace(save_dir, save_dir.parent_path() / "GSSCoop");
-        if (m_saves->armed())
-        {
-            log_info("saves", "your saves from an earlier co-op session are backed up; they go back before the next map loads");
-        }
     }
 }
 
@@ -108,6 +102,22 @@ void CoopController::sync_entities(double now)
     m_shelves.tick(*m_session, m_entities, now);
     m_warehouse.tick(*m_session, now);
     m_locks.tick(*m_session, m_entities, now);
+    m_action_client.expire(now, k_action_timeout);
+}
+
+void CoopController::request_action(core::ActionId action, core::NetId entity, core::Bytes args,
+                                    core::ActionDone done)
+{
+    if (!m_session || m_session->role() != core::Role::Client || !m_session->active())
+    {
+        if (done)
+        {
+            done(core::ActionOutcome{0, action, entity, core::ActionStatus::TimedOut, {}});
+        }
+        return;
+    }
+    m_session->send_to_host(
+        m_action_client.request(action, entity, std::move(args), platform::now_seconds(), std::move(done)));
 }
 
 void CoopController::handle_requests(double now)
@@ -135,7 +145,7 @@ void CoopController::start(core::Role role, double now)
         return;
     }
 
-    if (role == core::Role::Client && !protect_saves())
+    if (role == core::Role::Client && !m_client_saves.before_join())
     {
         return;
     }
@@ -206,16 +216,12 @@ void CoopController::stop(std::string_view reason)
     m_shelves.stop();
     m_warehouse.stop();
     m_locks.stop();
+    m_action_client.fail_all();
     m_session_map.clear();
     log_info("session", std::format("session ended ({})", reason));
-    if (was_client && m_saves && m_saves->armed())
+    if (was_client)
     {
-        restore_saves("on leaving");
-        // This world still holds co-op state, so keep guarding until the next map load.
-        if (m_saves->arm().ok)
-        {
-            log_info("saves", "anything the game saves before you return to the menu or load a save is set aside");
-        }
+        m_client_saves.after_leave();
     }
 }
 
@@ -225,53 +231,7 @@ void CoopController::on_load_map()
     {
         stop("loading a map");
     }
-    restore_saves("before the map loads");
-}
-
-bool CoopController::protect_saves()
-{
-    if (!m_config.protect_client_saves)
-    {
-        return true;
-    }
-    if (!m_saves)
-    {
-        log_error("saves", "can't find your save folder (LOCALAPPDATA is not set), so not joining. "
-                           "Set ProtectClientSaves=0 in GSSCoop.ini to join anyway.");
-        return false;
-    }
-    const auto result = m_saves->arm();
-    if (!result.ok)
-    {
-        log_error("saves", "could not back up your saves, so not joining: " + result.error);
-        return false;
-    }
-    if (result.files > 0)
-    {
-        log_info("saves", std::format("backed up {} save files; they go back when you leave", result.files));
-    }
-    return true;
-}
-
-void CoopController::restore_saves(std::string_view when)
-{
-    if (!m_saves || !m_saves->armed() || m_saves->held_by_other_instance())
-    {
-        return;
-    }
-    const auto result = m_saves->restore();
-    if (!result.ok)
-    {
-        log_error("saves", std::format("could not put your saves back {} ({}); trying again at the next map load",
-                                       when, result.error));
-        return;
-    }
-    log_info("saves", std::format("your own saves are back {} ({} files put back)", when, result.files));
-    if (result.set_aside > 0)
-    {
-        log_info("saves", std::format("{} saves written during co-op were moved to {}", result.set_aside,
-                                      m_saves->set_aside_root().string()));
-    }
+    m_client_saves.before_map_load();
 }
 
 void CoopController::pump_network(double now)
@@ -389,6 +349,23 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                 {
                     m_puppets.push(e.transform, now);
                 }
+            }
+            else if constexpr (std::is_same_v<T, core::ev::ActionRequest>)
+            {
+                auto out = m_action_host.handle(e.from, e.request);
+                m_session->send_to_player(e.from, out.result);
+                if (out.applied)
+                {
+                    m_session->broadcast(*out.applied);
+                }
+            }
+            else if constexpr (std::is_same_v<T, core::ev::ActionResult>)
+            {
+                m_action_client.on_result(e.result);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::ActionApplied>)
+            {
+                m_action_client.on_applied(e.applied);
             }
             else if constexpr (std::is_same_v<T, core::ev::Ended>)
             {

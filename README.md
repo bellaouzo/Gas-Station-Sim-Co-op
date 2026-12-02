@@ -6,7 +6,7 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 7. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
+Current as of protocol 8. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
 
 | What | How it works | Flag |
 |---|---|---|
@@ -24,13 +24,13 @@ Current as of protocol 7. Every feature can be turned off under `[Features]` in 
 - **Fuel tank levels and fuel prices.**
 - **Employees, popularity, upgrades and building.**
 - **Pausing.** The host's ESC menu stops the host's clock, and clients get pulled back to it.
-- **Saves.** Each game saves its own copy.
+- **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see Playing).
 
 ## Compatibility
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 7 |
+| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 8 |
 
 Both players need the **same GSSCoop version**; the host rejects a different protocol.
 

@@ -28,6 +28,13 @@ void ByteWriter::str(std::string_view s)
     raw(s.data(), len);
 }
 
+void ByteWriter::blob(std::span<const std::uint8_t> b)
+{
+    const auto len = static_cast<std::uint16_t>(std::min<std::size_t>(b.size(), 0xFFFF));
+    u16(len);
+    raw(b.data(), len);
+}
+
 void ByteWriter::vec3(const Vec3& v)
 {
     f32(v.x);
@@ -99,6 +106,17 @@ std::string ByteReader::str()
         return {};
     }
     return s;
+}
+
+Bytes ByteReader::blob()
+{
+    const std::uint16_t len = u16();
+    Bytes b(len);
+    if (len > 0 && !raw(b.data(), len))
+    {
+        return {};
+    }
+    return b;
 }
 
 Vec3 ByteReader::vec3()

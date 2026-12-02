@@ -34,6 +34,9 @@ enum class MsgType : std::uint8_t
     LockClaim = 60,
     LockRelease = 61,
     LockState = 62,
+    ActionRequest = 70,
+    ActionResult = 71,
+    ActionApplied = 72,
 };
 
 enum class EntityKind : std::uint8_t
@@ -186,10 +189,50 @@ struct LockStateMsg
     PlayerId holder{k_no_player};  // k_no_player = free
 };
 
+// A player action the host decides (docs/protocol.md, "Actions"). Each action encodes its own args
+// and reply data with ByteWriter.
+using ActionId = std::uint16_t;
+using RequestId = std::uint32_t;
+
+enum class ActionStatus : std::uint8_t
+{
+    Accepted = 0,
+    Denied = 1,         // the host's game said no (busy, out of stock, ...)
+    UnknownAction = 2,  // the host has no handler for it
+    BadArgs = 3,
+    TimedOut = 255,     // local only: no answer arrived; never sent
+};
+
+struct ActionRequestMsg
+{
+    RequestId request{};  // never 0, chosen by the client
+    ActionId action{};    // never 0
+    NetId entity{k_no_entity};
+    Bytes args;
+};
+
+// Sent back to the requester only.
+struct ActionResultMsg
+{
+    RequestId request{};
+    ActionStatus status{ActionStatus::Accepted};
+    Bytes data;
+};
+
+// Sent to every client after an accepted action that changed shared state.
+struct ActionAppliedMsg
+{
+    ActionId action{};
+    NetId entity{k_no_entity};
+    PlayerId by{k_no_player};
+    Bytes data;
+};
+
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
                              EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg,
                              ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg,
-                             LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg>;
+                             LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg,
+                             ActionRequestMsg, ActionResultMsg, ActionAppliedMsg>;
 
 Bytes encode(const Message& msg);
 

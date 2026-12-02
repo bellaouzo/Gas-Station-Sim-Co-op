@@ -19,6 +19,7 @@ class ByteWriter
     void f32(float v);
     void f64(double v);
     void str(std::string_view s);  // u8 length + UTF-8 bytes, truncated to 255
+    void blob(std::span<const std::uint8_t> b);  // u16 length + raw bytes, truncated to 65535
     void vec3(const Vec3& v);
     void rot3(const Rot3& r);
 
@@ -41,6 +42,7 @@ class ByteReader
     float f32();
     double f64();
     std::string str();
+    Bytes blob();
     Vec3 vec3();
     Rot3 rot3();
 

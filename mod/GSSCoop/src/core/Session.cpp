@@ -113,6 +113,10 @@ void Session::host_receive(PeerId peer, const Message& msg)
     {
         m_events.emplace_back(ev::WarehouseDelta{from->id, *wd});
     }
+    else if (const auto* ar = std::get_if<ActionRequestMsg>(&msg))
+    {
+        m_events.emplace_back(ev::ActionRequest{from->id, *ar});
+    }
 }
 
 void Session::host_hello(PeerId peer, const HelloMsg& hello)
@@ -269,6 +273,20 @@ void Session::client_receive(const Message& msg)
         if (active())
         {
             m_events.emplace_back(ev::WarehouseStock{*ws});
+        }
+    }
+    else if (const auto* res = std::get_if<ActionResultMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::ActionResult{*res});
+        }
+    }
+    else if (const auto* app = std::get_if<ActionAppliedMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::ActionApplied{*app});
         }
     }
 }

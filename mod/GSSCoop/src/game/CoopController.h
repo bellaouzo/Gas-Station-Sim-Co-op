@@ -1,6 +1,7 @@
 #pragma once
 // runs one co-op session from the game thread tick
 #include "ClientAuthority.h"
+#include "ClientSaves.h"
 #include "ClockShare.h"
 #include "EntityRegistry.h"
 #include "HookRegistry.h"
@@ -10,15 +11,14 @@
 #include "StationLocks.h"
 #include "PuppetManager.h"
 #include "WarehouseShare.h"
+#include "core/Actions.h"
 #include "core/Authority.h"
 #include "core/Session.h"
 #include "net/EnetTransport.h"
 #include "platform/Config.h"
-#include "platform/SaveGuard.h"
 
 #include <atomic>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 
@@ -43,6 +43,9 @@ class CoopController
     // hooks stay attached with or without a session
     HookRegistry& hooks() { return m_hooks; }
     EntityRegistry& entities() { return m_entities; }
+    // Host: register what a client may ask for. Client: ask; `done` always runs (TimedOut without a session).
+    core::ActionHost& action_host() { return m_action_host; }
+    void request_action(core::ActionId action, core::NetId entity, core::Bytes args, core::ActionDone done);
 
   private:
     void handle_requests(double now);
@@ -52,8 +55,6 @@ class CoopController
     void apply(const core::SessionEvent& event, double now);
     void send_local_pose(double now);
     void sync_entities(double now);
-    bool protect_saves();
-    void restore_saves(std::string_view when);
 
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
@@ -69,7 +70,9 @@ class CoopController
     ClockShare m_clock;
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;
-    std::optional<platform::SaveGuard> m_saves;  // set when the save folder is known
+    core::ActionHost m_action_host;
+    core::ActionClient m_action_client;
+    ClientSaves m_client_saves;
     std::string m_session_map;
     double m_next_send{};
     std::atomic<bool> m_host_requested{false};

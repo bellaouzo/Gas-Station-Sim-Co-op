@@ -28,6 +28,8 @@ add_executable(GSSCoopTests
     test_stock.cpp
     test_locks.cpp
     test_saveguard.cpp
+    test_actions.cpp
+    "${COOP_SRC}/core/Actions.cpp"
     "${COOP_SRC}/core/Authority.cpp"
     "${COOP_SRC}/core/LockTable.cpp"
     "${COOP_SRC}/platform/SaveGuard.cpp"

@@ -27,15 +27,28 @@
 | 60 | LockClaim | C→H | reliable | `u32 stationNetId` (the client started using a register or pump) |
 | 61 | LockRelease | C→H | reliable | `u32 stationNetId` |
 | 62 | LockState | H→C | reliable | `u32 stationNetId`, `u8 holder` (0 = free) |
+| 70 | ActionRequest | C→H | reliable | `u32 requestId` (≠ 0), `u16 action` (≠ 0), `u32 entityNetId` (0 = none), `blob args` |
+| 71 | ActionResult | H→C | reliable | `u32 requestId`, `u8 status` (0 = accepted, 1 = denied, 2 = unknown action, 3 = bad args), `blob data` |
+| 72 | ActionApplied | H→C | reliable | `u16 action` (≠ 0), `u32 entityNetId`, `u8 byPlayer`, `blob data` |
 
 - **Strings:** `u8 length` followed by UTF-8 bytes (max 255).
+- **Blobs:** `u16 length` followed by raw bytes (max 65535).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.
-- **Protocol version:** 7. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`.
+- **Protocol version:** 8. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`; version 8 added `ActionRequest`, `ActionResult` and `ActionApplied`.
 - **Station locks:** the first claim wins. A losing claim gets a `LockState` naming the holder, joining players get every held lock, and a leaving player's locks are freed.
 - **Shelves:** products are named by class path (for example `/Game/Blueprints/Items/Food/Food_1.Food_1_C`). See `docs/systems/shop.md`, "Implemented: shared shelf contents".
 - **Time:** the host sends `TimeSync` once per game minute (1 real second) and to each joining player. The fields are copied raw from `AGSSGameState.TimeStruct` and the sky's `Time of Day` / `Internal Time of Day`. Clients only apply it when their clock is 2 or more game minutes off. See `docs/systems/time.md`.
 - **Money:** one wallet per session, owned by the host. See `docs/systems/money.md`, "Implemented: shared wallet".
+
+## Actions
+
+A generic way for a client to ask the host to do something that only the host may decide (serve a host customer, take the last item, ...). New features add an action id and a handler instead of new message types.
+- **Request:** the client picks a `requestId` (never 0, unique while pending) and sends `ActionRequest`. `args` is encoded by the action itself with the usual field types.
+- **Result:** the host runs the handler registered for `action` and answers the requester with `ActionResult` (same `requestId`). `data` is the action's reply. Without a handler the status is "unknown action"; a handler that fails counts as "denied".
+- **Applied:** if the host accepted the action and it changed shared state, it also broadcasts `ActionApplied` to every client (the requester included), naming the player who did it.
+- **Timeout:** a client gives up on a request after 10 s, or when the session ends, and treats it as timed out. A late `ActionResult` is ignored.
+- **Action ids** are listed here as features add them. None are defined yet.
 
 ## Entities
 

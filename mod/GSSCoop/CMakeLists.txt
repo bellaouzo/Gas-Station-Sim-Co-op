@@ -5,6 +5,7 @@ set(TARGET GSSCoop)
 add_library(${TARGET} SHARED
     src/dllmain.cpp
 
+    src/core/Actions.cpp
     src/core/Authority.cpp
     src/core/Bytes.cpp
     src/core/ClockSync.cpp
@@ -23,6 +24,7 @@ add_library(${TARGET} SHARED
     src/platform/SaveGuard.cpp
 
     src/game/ClientAuthority.cpp
+    src/game/ClientSaves.cpp
     src/game/ClockShare.cpp
     src/game/CoopController.cpp
     src/game/EntityRegistry.cpp

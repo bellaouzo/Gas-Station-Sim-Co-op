@@ -214,6 +214,32 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         m.holder = r.u8();
         return m.station != k_no_entity ? std::optional<Message>(m) : std::nullopt;
     }
+    case MsgType::ActionRequest: {
+        ActionRequestMsg m;
+        m.request = r.u32();
+        m.action = r.u16();
+        m.entity = r.u32();
+        m.args = r.blob();
+        const bool ok = m.request != 0 && m.action != 0;
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::ActionResult: {
+        ActionResultMsg m;
+        m.request = r.u32();
+        const std::uint8_t status = r.u8();
+        m.data = r.blob();
+        m.status = static_cast<ActionStatus>(status);
+        const bool ok = m.request != 0 && status <= static_cast<std::uint8_t>(ActionStatus::BadArgs);
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::ActionApplied: {
+        ActionAppliedMsg m;
+        m.action = r.u16();
+        m.entity = r.u32();
+        m.by = r.u8();
+        m.data = r.blob();
+        return m.action != 0 ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
     }
     return std::nullopt;
 }
@@ -327,6 +353,26 @@ Bytes encode(const Message& msg)
                        w.u8(static_cast<std::uint8_t>(MsgType::LockState));
                        w.u32(m.station);
                        w.u8(m.holder);
+                   },
+                   [&](const ActionRequestMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::ActionRequest));
+                       w.u32(m.request);
+                       w.u16(m.action);
+                       w.u32(m.entity);
+                       w.blob(m.args);
+                   },
+                   [&](const ActionResultMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::ActionResult));
+                       w.u32(m.request);
+                       w.u8(static_cast<std::uint8_t>(m.status));
+                       w.blob(m.data);
+                   },
+                   [&](const ActionAppliedMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::ActionApplied));
+                       w.u16(m.action);
+                       w.u32(m.entity);
+                       w.u8(m.by);
+                       w.blob(m.data);
                    },
                },
                msg);

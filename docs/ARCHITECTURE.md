@@ -37,6 +37,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`MoneySync`:** spots wallet changes by comparing readings with the last known balance; `plausible_money_delta` rejects garbage deltas.
 - **`StockSync`:** per-shelf, per-product counts; spots changes between readings (a missing product counts as 0).
 - **`LockTable`:** who holds which station; first claim wins, a leaving player's locks are freed.
+- **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `CoopController` routes the messages and exposes `action_host()` / `request_action()`.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
@@ -104,7 +105,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **Weak references:** UObjects are held via `FWeakObjectPtr` and re-checked every use.
   - A map change silently invalidates puppets, and they respawn.
   - A map change during a session ends the session.
-- **A client never keeps co-op saves.** `CoopController` arms `SaveGuard` before a client connects (and refuses to join if the backup fails), restores and re-arms on leave, and restores for good in the LoadMap pre-hook, before the next world can read a save.
+- **A client never keeps co-op saves.** `ClientSaves` (driven by `CoopController`) arms `SaveGuard` before a client connects (and refuses to join if the backup fails), restores and re-arms on leave, and restores for good in the LoadMap pre-hook, before the next world can read a save.
 - **Fail soft:** a missing class, function or mesh logs once and disables that one feature. Nothing asserts on game state.
 - **Pinned ABI:** `external/RE-UE4SS` is pinned to the UE4SS release that is installed (v4.0.0). Never ship our own `UE4SS.dll`.
 

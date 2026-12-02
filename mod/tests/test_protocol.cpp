@@ -52,6 +52,10 @@ std::vector<Message> every_message()
         PlayerJoinedMsg{PlayerInfo{4, "Alice"}},
         PlayerLeftMsg{2},
         TransformMsg{sample_transform()},
+        ActionRequestMsg{7, 3, 12, Bytes{1, 2, 3}},
+        ActionRequestMsg{8, 3, k_no_entity, {}},
+        ActionResultMsg{7, ActionStatus::BadArgs, Bytes{9}},
+        ActionAppliedMsg{3, 12, 2, Bytes{4, 5}},
     };
 }
 
