@@ -78,21 +78,19 @@ function M.install(context)
     end)
 end
 
--- The game instance BP may not be loaded at startup, so this waits for the first map load.
--- Both the native event and the BP override are tried; whichever exists fires.
+-- Hooked on the first map load, once the game instance exists. GSSGameInstance_BP doesn't override
+-- these, so the engine's events are the ones that fire.
 function M.on_map_loaded()
     if failureHooksDone then return end
     failureHooksDone = true
-    for _, owner in ipairs({ "/Script/Engine.GameInstance",
-                             "/Game/Blueprints/GSSGameInstance_BP.GSSGameInstance_BP_C" }) do
-        try_hook(owner .. ":HandleNetworkError", function(self, failureType, isServer)
-            log("NETWORK ERROR: %s isServer=%s", enum_name(NET_FAILURE, failureType),
-                tostring(select(2, pcall(function() return isServer:get() end))))
-        end)
-        try_hook(owner .. ":HandleTravelError", function(self, failureType)
-            log("TRAVEL ERROR: %s", enum_name(TRAVEL_FAILURE, failureType))
-        end)
-    end
+    local owner = "/Script/Engine.GameInstance"
+    try_hook(owner .. ":HandleNetworkError", function(self, failureType, isServer)
+        log("NETWORK ERROR: %s isServer=%s", enum_name(NET_FAILURE, failureType),
+            tostring(select(2, pcall(function() return isServer:get() end))))
+    end)
+    try_hook(owner .. ":HandleTravelError", function(self, failureType)
+        log("TRAVEL ERROR: %s", enum_name(TRAVEL_FAILURE, failureType))
+    end)
 end
 
 function M.toggle_host()
