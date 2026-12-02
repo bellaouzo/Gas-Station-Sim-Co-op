@@ -8,6 +8,12 @@
 
 namespace gsscoop::game
 {
+namespace
+{
+
+constexpr double k_sweep_interval = 1.0;
+
+} // namespace
 
 void CustomerReplicas::add(const core::CustomerSpawnMsg& spawn)
 {
@@ -28,7 +34,8 @@ void CustomerReplicas::clear()
 {
     m_cars.clear();
     m_walkers.clear();
-    m_cleared = false;
+    m_next_sweep = 0.0;
+    m_removed = 0;
 }
 
 void CustomerReplicas::push(const core::AiTransformsMsg& msg, double now)
@@ -54,14 +61,17 @@ void CustomerReplicas::play_montage(const core::CustomerMontageMsg& montage)
 
 void CustomerReplicas::update(RC::Unreal::UWorld* world, double now)
 {
-    if (!m_cleared)
+    // Both games load the same save, so this game's customers would sit exactly under the host's
+    // replicas. Replicas have no AI controller, so they are never among them.
+    if (now >= m_next_sweep)
     {
-        // Both games load the same save, so this game's customers would sit exactly under the
-        // host's replicas. New ones are already skipped by ClientAuthority.
-        m_cleared = true;
-        const int removed = remove_local_customers();
-        log_info("customers",
-                 std::format("removed {} of this game's own customers; the host's are shown instead", removed));
+        m_next_sweep = now + k_sweep_interval;
+        if (const int removed = remove_local_customers(); removed > 0)
+        {
+            m_removed += removed;
+            log_info("customers", std::format("removed {} of this game's own customers ({} so far); the host's "
+                                              "are shown instead", removed, m_removed));
+        }
     }
     m_cars.update(world, now);
     m_walkers.update(world, now, m_cars);

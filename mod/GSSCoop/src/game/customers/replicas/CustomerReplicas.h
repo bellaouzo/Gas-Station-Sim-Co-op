@@ -23,7 +23,8 @@ class CustomerReplicas
     void push(const core::AiTransformsMsg& msg, double now);
     void play(const core::CustomerAnimMsg& anim);
     void play_montage(const core::CustomerMontageMsg& montage);
-    // The first call also removes this game's own customers, which would stand under the replicas.
+    // Also removes this game's own customers, which would stand under the replicas, every second: a
+    // client that joins as its world finishes loading gets the save's customers only after that.
     void update(RC::Unreal::UWorld* world, double now);
 
     RC::Unreal::UObject* actor(core::NetId id) const { return m_walkers.actor(id); }
@@ -32,7 +33,8 @@ class CustomerReplicas
   private:
     CarReplicas m_cars;
     WalkerReplicas m_walkers;
-    bool m_cleared{};
+    double m_next_sweep{};
+    int m_removed{};
 };
 
 } // namespace gsscoop::game
