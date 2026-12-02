@@ -62,6 +62,9 @@ class HookCall
 };
 
 using HookFn = std::function<void(HookCall&)>;
+// Return true to skip the original function. Its out params and return value are left as the caller
+// initialised them, and pre/post observers don't run for a skipped call.
+using BlockFn = std::function<bool(HookCall&)>;
 
 struct HookEntry
 {
@@ -76,6 +79,7 @@ struct HookEntry
     std::string system;
     HookFn pre;
     HookFn post;
+    BlockFn block;
     RC::Unreal::UFunction* function{};
     RC::Unreal::FWeakObjectPtr weak;
     bool native{};
@@ -101,25 +105,39 @@ class HookRegistry
     {
         return on(path, system, {}, std::move(fn));
     }
+    // Natives can only be blocked when they are called through ProcessEvent (C++, timers, delegates).
+    // A native called straight from Blueprint bytecode can't be skipped: block its Blueprint caller.
+    std::optional<core::HookId> block(std::string_view path, std::string_view system, BlockFn fn);
 
     void tick(double now);
 
     std::size_t active_count() const { return m_table.count(core::HookState::Active); }
 
-    void on_script_call(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack, bool post);
+    bool script_pre(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack);
+    void script_post(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack, bool skipped);
+    bool event_pre(RC::Unreal::UObject* self, RC::Unreal::UFunction* function, void* parms);
 
   private:
+    std::optional<core::HookId> add(std::string_view path, std::string_view system, HookFn pre, HookFn post,
+                                    BlockFn block);
     void resolve(core::HookId id, double now);
     bool attach_native(HookEntry& entry);
     bool attach_script(HookEntry& entry);
+    void attach_event(HookEntry& entry);
     void detach(HookEntry& entry);
     void validate(double now);
     void ensure_script_callbacks();
+    void ensure_event_callbacks();
+
+    using FunctionMap = std::unordered_map<RC::Unreal::UFunction*, std::vector<HookEntry*>>;
 
     core::HookTable m_table;
     std::vector<std::unique_ptr<HookEntry>> m_entries;  // UE4SS keeps raw HookEntry pointers
-    std::unordered_map<RC::Unreal::UFunction*, std::vector<HookEntry*>> m_script;
-    std::vector<std::uint64_t> m_script_callback_ids;
+    FunctionMap m_script;
+    FunctionMap m_event;
+    std::vector<std::uint64_t> m_global_callback_ids;
+    bool m_script_callbacks{};
+    bool m_event_callbacks{};
     double m_next_validate{};
 };
 

@@ -1,8 +1,10 @@
 #pragma once
 // runs one co-op session from the game thread tick
+#include "ClientAuthority.h"
 #include "HookRegistry.h"
 #include "LocalPlayer.h"
 #include "PuppetManager.h"
+#include "core/Authority.h"
 #include "core/Session.h"
 #include "net/EnetTransport.h"
 #include "platform/Config.h"
@@ -40,6 +42,8 @@ class CoopController
     void send_local_pose(double now);
 
     platform::Config m_config;
+    core::SuppressMode m_suppress_mode{core::SuppressMode::Client};
+    ClientAuthority m_authority;  // before m_hooks: its block callbacks must outlive the hooks
     HookRegistry m_hooks;
     net::EnetTransport m_transport;
     std::unique_ptr<core::Session> m_session;

@@ -20,6 +20,8 @@ add_executable(GSSCoopTests
     test_enet.cpp
     test_tracefilter.cpp
     test_hooktable.cpp
+    test_authority.cpp
+    "${COOP_SRC}/core/Authority.cpp"
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/Protocol.cpp"

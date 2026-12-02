@@ -104,6 +104,40 @@ void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_
     }
 }
 
+bool run_block(HookEntry& entry, UObject* self, std::uint8_t* locals)
+{
+    if (!entry.block)
+    {
+        return false;
+    }
+    try
+    {
+        HookCall call(entry, self, locals, false);
+        return entry.block(call);
+    }
+    catch (...)
+    {
+        if (!std::exchange(entry.threw_logged, true))
+        {
+            log_error("hooks", std::format("{}: block check for '{}' threw; letting the call run", entry.system,
+                                           entry.path));
+        }
+        return false;
+    }
+}
+
+bool any_blocks(const std::vector<HookEntry*>& entries, UObject* self, std::uint8_t* locals)
+{
+    for (HookEntry* entry : entries)
+    {
+        if (run_block(*entry, self, locals))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void native_pre(UnrealScriptFunctionCallableContext& ctx, void* data)
 {
     auto& entry = *static_cast<HookEntry*>(data);
@@ -132,15 +166,27 @@ HookRegistry::~HookRegistry()
             UObjectGlobals::UnregisterHook(entry->function, entry->native_ids);
         }
     }
-    for (const auto id : m_script_callback_ids)
+    for (const auto id : m_global_callback_ids)
     {
         Hook::UnregisterCallback(id);
     }
     m_script.clear();
+    m_event.clear();
     g_registry = nullptr;
 }
 
 std::optional<core::HookId> HookRegistry::on(std::string_view path, std::string_view system, HookFn pre, HookFn post)
+{
+    return add(path, system, std::move(pre), std::move(post), {});
+}
+
+std::optional<core::HookId> HookRegistry::block(std::string_view path, std::string_view system, BlockFn fn)
+{
+    return add(path, system, {}, {}, std::move(fn));
+}
+
+std::optional<core::HookId> HookRegistry::add(std::string_view path, std::string_view system, HookFn pre, HookFn post,
+                                              BlockFn block)
 {
     if (!core::parse_hook_path(path))
     {
@@ -154,6 +200,7 @@ std::optional<core::HookId> HookRegistry::on(std::string_view path, std::string_
     entry->system = system;
     entry->pre = std::move(pre);
     entry->post = std::move(post);
+    entry->block = std::move(block);
     m_entries.push_back(std::move(entry));
     return id;
 }
@@ -189,12 +236,29 @@ void HookRegistry::resolve(core::HookId id, double now)
     entry.weak = FWeakObjectPtr(fn);
     entry.params.clear();
     entry.native = fn->HasAnyFunctionFlags(FUNC_Native);
-    const bool ok = entry.native ? attach_native(entry) : attach_script(entry);
+    bool ok = true;
+    if (!entry.native)
+    {
+        ok = attach_script(entry);
+    }
+    else
+    {
+        if (entry.pre || entry.post)
+        {
+            ok = attach_native(entry);
+        }
+        if (ok && entry.block)
+        {
+            attach_event(entry);
+        }
+    }
     if (ok)
     {
         m_table.resolved(id);
-        log_info("hooks", std::format("{}: hooked '{}' ({})", entry.system, entry.path,
-                                      entry.native ? "native" : "Blueprint"));
+        const char* kind = !entry.native ? "Blueprint"
+                           : entry.block ? "native, blockable only through ProcessEvent"
+                                         : "native";
+        log_info("hooks", std::format("{}: hooked '{}' ({})", entry.system, entry.path, kind));
     }
     else
     {
@@ -240,17 +304,21 @@ bool HookRegistry::attach_script(HookEntry& entry)
     return true;
 }
 
+void HookRegistry::attach_event(HookEntry& entry)
+{
+    ensure_event_callbacks();
+    m_event[entry.function].push_back(&entry);
+}
+
 void HookRegistry::detach(HookEntry& entry)
 {
-    if (!entry.native)
+    auto& map = entry.native ? m_event : m_script;
+    if (auto it = map.find(entry.function); it != map.end())
     {
-        if (auto it = m_script.find(entry.function); it != m_script.end())
+        std::erase(it->second, &entry);
+        if (it->second.empty())
         {
-            std::erase(it->second, &entry);
-            if (it->second.empty())
-            {
-                m_script.erase(it);
-            }
+            map.erase(it);
         }
     }
     // UE4SS stores native hooks on the UFunction itself, so a dead native has nothing left to unregister.
@@ -273,44 +341,93 @@ void HookRegistry::validate(double now)
 
 void HookRegistry::ensure_script_callbacks()
 {
-    if (!m_script_callback_ids.empty())
+    if (std::exchange(m_script_callbacks, true))
     {
         return;
     }
-    m_script_callback_ids.push_back(Hook::RegisterProcessLocalScriptFunctionPreCallback(
-        [](auto&, UObject* self, FFrame& stack, void*) {
-            if (g_registry)
+    // Skipping ProcessLocalScriptFunction skips the Blueprint body only. The caller still copies out
+    // params and destroys the frame, so the engine stays consistent.
+    m_global_callback_ids.push_back(Hook::RegisterProcessLocalScriptFunctionPreCallback(
+        [](Hook::TCallbackIterationData<void>& info, UObject* self, FFrame& stack, void*) {
+            if (g_registry && g_registry->script_pre(self, stack))
             {
-                g_registry->on_script_call(self, stack, false);
+                info.PreventOriginalFunctionCall();
             }
         },
         k_options));
-    m_script_callback_ids.push_back(Hook::RegisterProcessLocalScriptFunctionPostCallback(
-        [](auto&, UObject* self, FFrame& stack, void*) {
+    m_global_callback_ids.push_back(Hook::RegisterProcessLocalScriptFunctionPostCallback(
+        [](Hook::TCallbackIterationData<void>& info, UObject* self, FFrame& stack, void*) {
             if (g_registry)
             {
-                g_registry->on_script_call(self, stack, true);
+                g_registry->script_post(self, stack, info.OriginalFunctionCallPrevented());
             }
         },
         k_options));
 }
 
-void HookRegistry::on_script_call(UObject* self, FFrame& stack, bool post)
+void HookRegistry::ensure_event_callbacks()
+{
+    if (std::exchange(m_event_callbacks, true))
+    {
+        return;
+    }
+    m_global_callback_ids.push_back(Hook::RegisterProcessEventPreCallback(
+        [](Hook::TCallbackIterationData<void>& info, UObject* self, UFunction* fn, void* parms) {
+            if (g_registry && g_registry->event_pre(self, fn, parms))
+            {
+                info.PreventOriginalFunctionCall();
+            }
+        },
+        k_options));
+}
+
+// Safe to iterate the maps below: a callback can declare hooks, but only tick() changes the maps.
+
+bool HookRegistry::script_pre(UObject* self, FFrame& stack)
 {
     if (m_script.empty())
     {
-        return;
+        return false;
     }
     auto it = m_script.find(stack.Node());
     if (it == m_script.end())
     {
-        return;
+        return false;
     }
-    // Safe to iterate: a callback can declare hooks, but only tick() touches m_script.
+    if (any_blocks(it->second, self, stack.Locals()))
+    {
+        return true;
+    }
     for (HookEntry* entry : it->second)
     {
-        run_callback(*entry, post ? entry->post : entry->pre, self, stack.Locals(), post);
+        run_callback(*entry, entry->pre, self, stack.Locals(), false);
     }
+    return false;
+}
+
+void HookRegistry::script_post(UObject* self, FFrame& stack, bool skipped)
+{
+    if (skipped || m_script.empty())
+    {
+        return;
+    }
+    if (auto it = m_script.find(stack.Node()); it != m_script.end())
+    {
+        for (HookEntry* entry : it->second)
+        {
+            run_callback(*entry, entry->post, self, stack.Locals(), true);
+        }
+    }
+}
+
+bool HookRegistry::event_pre(UObject* self, UFunction* function, void* parms)
+{
+    if (m_event.empty())
+    {
+        return false;
+    }
+    auto it = m_event.find(function);
+    return it != m_event.end() && any_blocks(it->second, self, static_cast<std::uint8_t*>(parms));
 }
 
 } // namespace gsscoop::game

@@ -5,6 +5,7 @@ set(TARGET GSSCoop)
 add_library(${TARGET} SHARED
     src/dllmain.cpp
 
+    src/core/Authority.cpp
     src/core/Bytes.cpp
     src/core/HookTable.cpp
     src/core/Interpolator.cpp
@@ -15,6 +16,7 @@ add_library(${TARGET} SHARED
 
     src/platform/Config.cpp
 
+    src/game/ClientAuthority.cpp
     src/game/CoopController.cpp
     src/game/HookProbe.cpp
     src/game/HookRegistry.cpp

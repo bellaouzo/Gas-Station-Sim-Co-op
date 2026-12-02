@@ -1,0 +1,42 @@
+# 2. Skipping host-only game logic on clients
+
+- **Date:** 2026-12-01
+- **Status:** Accepted
+
+## Context
+
+Under ADR 0001 every player runs a full single-player game. A client's game would still spawn its own customers, pay into its own wallet, roll its own random events and advance its own timers. The RNG is global and unseeded, so nothing can be kept in step by seeding. Host-only logic has to be **skipped** on clients, and the host's results applied instead.
+
+UE4SS offers three ways in, and they differ in whether they can skip the original call:
+- **`UObjectGlobals::RegisterHook`** on a UFunction (what Lua `RegisterHook` uses). It swaps the native `Func` pointer or listens to Blueprint calls. It gives pre and post callbacks, but **always calls the original**.
+- **`Hook::RegisterProcessLocalScriptFunctionPreCallback`**. It runs before every Blueprint function body. Its callback data has `PreventOriginalFunctionCall()`, and the detour honours it (`DetourInstance.hpp`).
+- **`Hook::RegisterProcessEventPreCallback`**. It runs before every `ProcessEvent` and has the same skip.
+
+A native called directly from Blueprint bytecode goes through neither detour. Its `Func` thunk is invoked straight from the bytecode interpreter, and skipping it would mean replacing the thunk and stepping its parameters by hand.
+
+## Decision
+
+- **`HookRegistry::block(path, system, fn)`** declares a skip. `fn` returns true to skip that call.
+  - **Blueprint functions** are skipped in the shared `ProcessLocalScriptFunction` pre-callback. The caller (`ProcessScriptFunction`) still copies out params and frees the frame. Out params and the return value keep their initial values.
+  - **Native functions** are skipped in a `ProcessEvent` pre-callback. That covers calls from C++, timers, delegates, and Blueprint native events without a Blueprint override.
+  - Observers (`pre`/`post`) don't run for a skipped call. The post callback learns this from `OriginalFunctionCallPrevented()`.
+- **Natives reached from bytecode are not skipped.** We skip their Blueprint caller instead. For example, `AIManager_BP_C:TrySpawnVehicle` is skipped, which also covers the native `AIManager:TrySpawnVehicle` that the Blueprint calls. We don't patch `Func` thunks.
+- **`ClientAuthority`** owns the rule list and turns skipping on with `[Features] SuppressClientLogic`:
+  - `1` (default): only while joined as a client.
+  - `2`: always, for testing on one instance.
+  - `0`: never.
+- **A system's rules are added only once the host replicates that system.** Skipping without a replacement just removes a feature from the client.
+  - The first rules cover customer spawning (`customers.md`): the Blueprint `TrySpawnVehicle` and six native spawn entries on `UAIManager`.
+  - Money, time, orders and fuel rules come with their sync work. The candidate lists are in the Hook points tables of `docs/systems/*.md`.
+
+## Consequences
+
+**Good:**
+- One mechanism covers every Blueprint function, and Blueprint functions are where most of the game's logic lives.
+- Skips are data: a path and a reason. Each one logs the first time it fires.
+- Nothing is patched in memory beyond what UE4SS already detours.
+
+**Bad:**
+- A native that is only ever called from bytecode can't be skipped directly. If its Blueprint caller does more than we want to skip, we need a narrower lever (a game setting such as `SetMaxVehiclesOnMap(0)`, or writing back state after the call).
+- Skipping a Blueprint function leaves its return value at whatever the caller initialised. That is fine for the void functions skipped so far, but it must be checked for each rule.
+- The `ProcessEvent` callback runs on every `ProcessEvent` call. It costs one hash lookup when any native block exists.

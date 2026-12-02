@@ -2,6 +2,7 @@
 
 #include "HookProbe.h"
 #include "Log.h"
+#include "core/Authority.h"
 #include "core/Version.h"
 #include "common/Platform.h"
 
@@ -37,6 +38,11 @@ CoopController::CoopController(platform::Config config) : m_config(std::move(con
     {
         add_hook_probe(m_hooks);
     }
+    m_suppress_mode = core::suppress_mode_from_int(m_config.suppress_client_logic);
+    if (m_suppress_mode != core::SuppressMode::Off)
+    {
+        m_authority.install(m_hooks);
+    }
 }
 
 CoopController::~CoopController()
@@ -49,6 +55,8 @@ void CoopController::tick()
     const double now = platform::now_seconds();
     m_hooks.tick(now);
     handle_requests(now);
+    m_authority.set_active(core::suppression_active(m_suppress_mode, m_session != nullptr,
+                                                    m_session ? m_session->role() : core::Role::Host));
     if (!m_session)
     {
         return;

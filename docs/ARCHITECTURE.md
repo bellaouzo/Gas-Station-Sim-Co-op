@@ -31,6 +31,7 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 - **`Transport`:** the abstract send/disconnect interface, plus `TransportEvent`.
 - **`Session`:** the host/client handshake and relay state machine. It emits `SessionEvent`s.
   - The host assigns player ids, checks the protocol version and map, relays transforms, and overwrites spoofed ids.
+- **`Authority`:** whether client suppression is on for a given mode, session and role.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
@@ -53,7 +54,8 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 - **`HookRegistry`:** pre/post hooks on game UFunctions by path (`/Package.Class:Function`), with parameters read by name.
   - Natives use UE4SS's per-function `RegisterHook`. Blueprint functions share one `ProcessLocalScriptFunction` callback, looked up by `UFunction*`.
   - Functions that aren't loaded yet (Blueprints load with the map) are retried every 2 s; unloaded ones are looked for again. Each problem logs once.
-  - Observe only: a pre hook can't skip the original function yet.
+  - `block()` skips the original call: Blueprint functions in the `ProcessLocalScriptFunction` pre-callback, natives in a `ProcessEvent` pre-callback. A native called straight from Blueprint bytecode can't be skipped (ADR 0002).
+- **`ClientAuthority`:** the list of host-only functions that clients skip (customer spawning so far). Active per `[Features] SuppressClientLogic` and the session role, decided by `core/Authority`.
 - **`HookProbe`:** with `[Features] HookProbe=1`, logs every wallet change and customer payout with its values.
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.
 - **`PuppetManager`:** spawns a scaled `StaticMeshActor` cube per remote player and moves it each frame.
