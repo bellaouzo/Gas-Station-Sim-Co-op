@@ -179,7 +179,14 @@ The PC mode (`FromPC`) is not traced yet.
 
 ## Sync design (draft)
 
-Pump ids: placed pumps may share object names across machines (`FuelStation_Bp_2`) *(hypothesis)*. Built pumps need the shared entity-id scheme from `interaction.md`.
+### Implemented: pump lock (protocol 6, `game/StationLocks`)
+
+- Each side watches its registered pumps through the nozzle: `AFuelStation.Pistolet` (child actor component) → `ChildActor` (the `FuelPistol_C`) → `AFuelPistolBase.PistolUser`. Taking the nozzle claims the pump on the host (`LockClaim`); putting it back releases it. `FuelStation_Bp_C.PistolInUse` is no use for this: it stays false while a player holds the nozzle (first two-instance test).
+- The host keeps the lock table (first claim wins) and broadcasts `LockState`.
+- `FuelStation_Bp_C:SimpleInteraction` (which leads to `FuelPistol_C:PistolUse`) is skipped (ADR 0002) for anyone else while the pump is held. The skip is logged once; there is no in-game message.
+- **Not yet:** a client fuelling a *host* customer (`FuelingFinished`, the host settling the payout). Customers still spawn on each machine, so each player fuels their own, and the payment reaches the shared wallet through money sync. This part waits for customer replication.
+
+Pump ids: level pumps keep their object path on every machine (`FuelStation_Bp_2`, confirmed by the entity registry test). Built pumps need the shared entity-id scheme from `interaction.md`.
 
 | Message | Dir | Channel | Fields |
 |---|---|---|---|

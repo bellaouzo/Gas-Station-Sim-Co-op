@@ -39,11 +39,15 @@ struct TimeSync { TimeSyncMsg time; };             // client only
 struct ShelfContents { ShelfContentsMsg contents; }; // client only
 struct ShelfStock { ShelfStockMsg stock; };        // client only
 struct ShelfDelta { PlayerId from; ShelfDeltaMsg delta; }; // host only
+struct LockClaim { PlayerId from; NetId station; };   // host only
+struct LockRelease { PlayerId from; NetId station; }; // host only
+struct LockState { LockStateMsg state; };             // client only
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
                                   ev::Ended, ev::EntityBound, ev::EntityGone, ev::MoneyState, ev::MoneyDelta,
-                                  ev::TimeSync, ev::ShelfContents, ev::ShelfStock, ev::ShelfDelta>;
+                                  ev::TimeSync, ev::ShelfContents, ev::ShelfStock, ev::ShelfDelta, ev::LockClaim,
+                                  ev::LockRelease, ev::LockState>;
 
 class Session
 {

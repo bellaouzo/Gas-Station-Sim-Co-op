@@ -46,10 +46,15 @@ CoopController::CoopController(platform::Config config) : m_config(std::move(con
     {
         m_authority.install(m_hooks);
     }
+    if (m_config.lock_stations)
+    {
+        m_locks.install(m_hooks);
+    }
 }
 
 CoopController::~CoopController()
 {
+    m_locks.stop();  // its block callback reads m_entities, which is destroyed before the hooks
     m_transport.stop();
 }
 
@@ -92,6 +97,7 @@ void CoopController::sync_entities(double now)
     m_money.tick(*m_session, now);
     m_clock.tick(*m_session, now);
     m_shelves.tick(*m_session, m_entities, now);
+    m_locks.tick(*m_session, m_entities, now);
 }
 
 void CoopController::handle_requests(double now)
@@ -143,6 +149,10 @@ void CoopController::start(core::Role role, double now)
     {
         m_shelves.start(role);
     }
+    if (m_config.lock_stations)
+    {
+        m_locks.start(role);
+    }
     if (role == core::Role::Host)
     {
         for (const auto* cls : k_shared_actor_classes)
@@ -174,6 +184,7 @@ void CoopController::stop(std::string_view reason)
     m_money.stop();
     m_clock.stop();
     m_shelves.stop();
+    m_locks.stop();
     m_session_map.clear();
     log_info("session", std::format("session ended ({})", reason));
 }
@@ -219,6 +230,7 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                     m_money.on_join(*m_session, e.player.id, now);
                     m_clock.on_join(*m_session, e.player.id, now);
                     m_shelves.on_join(*m_session, m_entities, e.player.id);
+                    m_locks.on_join(*m_session, e.player.id);
                 }
             }
             else if constexpr (std::is_same_v<T, core::ev::ShelfDelta>)
@@ -256,6 +268,22 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             else if constexpr (std::is_same_v<T, core::ev::RemoteLeft>)
             {
                 m_puppets.remove(e.id);
+                if (m_session->role() == core::Role::Host)
+                {
+                    m_locks.on_left(*m_session, e.id);
+                }
+            }
+            else if constexpr (std::is_same_v<T, core::ev::LockClaim>)
+            {
+                m_locks.on_claim(*m_session, e.from, e.station);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::LockRelease>)
+            {
+                m_locks.on_release(*m_session, e.from, e.station);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::LockState>)
+            {
+                m_locks.on_state(e.state);
             }
             else if constexpr (std::is_same_v<T, core::ev::RemoteTransform>)
             {

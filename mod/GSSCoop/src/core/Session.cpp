@@ -101,6 +101,14 @@ void Session::host_receive(PeerId peer, const Message& msg)
     {
         m_events.emplace_back(ev::ShelfDelta{from->id, *sd});
     }
+    else if (const auto* lc = std::get_if<LockClaimMsg>(&msg))
+    {
+        m_events.emplace_back(ev::LockClaim{from->id, lc->station});
+    }
+    else if (const auto* lr = std::get_if<LockReleaseMsg>(&msg))
+    {
+        m_events.emplace_back(ev::LockRelease{from->id, lr->station});
+    }
 }
 
 void Session::host_hello(PeerId peer, const HelloMsg& hello)
@@ -236,6 +244,13 @@ void Session::client_receive(const Message& msg)
         if (active())
         {
             m_events.emplace_back(ev::ShelfStock{*ss});
+        }
+    }
+    else if (const auto* ls = std::get_if<LockStateMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::LockState{*ls});
         }
     }
 }

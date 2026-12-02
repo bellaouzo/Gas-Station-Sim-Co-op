@@ -36,6 +36,7 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 - **`ClockSync`:** game-clock arithmetic: once-per-minute detection for the host, the 2-minute snap rule for clients, and repeated-snap detection.
 - **`MoneySync`:** spots wallet changes by comparing readings with the last known balance; `plausible_money_delta` rejects garbage deltas.
 - **`StockSync`:** per-shelf, per-product counts; spots changes between readings (a missing product counts as 0).
+- **`LockTable`:** who holds which station; first claim wins, a leaving player's locks are freed.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
@@ -61,6 +62,7 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 - **`ClockShare`:** the host's game clock drives the session (`docs/systems/time.md`). The host broadcasts `TimeStruct` and the sky clock each game minute; clients snap to it when 2 or more minutes off.
 - **`MoneyShare`:** the shared wallet (`docs/systems/money.md`). Clients send local wallet changes as deltas; the host applies them and broadcasts the balance. Uses `Wallet`, which reads and changes the local `GSSPlayerState` through `FunctionCall`, a `ProcessEvent` helper with named parameters.
 - **`ShelfShare`:** shared shelf contents (`docs/systems/shop.md`). Polls registered shelves twice a second; clients send changes as deltas, and the host applies them with `AddProduct` / `RemoveProduct` and broadcasts the counts. Joining clients get every shelf's full contents.
+- **`StationLocks`:** one player per register and pump. Watches the register's `bMinigameActive` and the pump nozzle's `PistolUser` on registered stations, claims and releases them on the host, and blocks the stations' `SimpleInteraction` for other players.
 - **`HookRegistry`:** pre/post hooks on game UFunctions by path (`/Package.Class:Function`), with parameters read by name.
   - Natives use UE4SS's per-function `RegisterHook`. Blueprint functions share one `ProcessLocalScriptFunction` callback, looked up by `UFunction*`.
   - Functions that aren't loaded yet (Blueprints load with the map) are retried every 2 s; unloaded ones are looked for again. Each problem logs once.

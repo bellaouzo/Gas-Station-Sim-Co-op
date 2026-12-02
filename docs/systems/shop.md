@@ -165,6 +165,14 @@ Not covered yet:
 - **The warehouse stays per player.** A client restocking from the toolbar takes from its own warehouse, so shelves match but warehouses don't. Shared warehouse stock is its own piece of work (the warehouse `ItemInventory` and deliveries, `orders.md`).
 - Shelves built during a session aren't registered as entities yet.
 
+### Implemented: register lock (protocol 6, `game/StationLocks`)
+
+- Each side watches its registered registers (`ACashShop.bMinigameActive`). When the local player starts the checkout minigame, the register is claimed on the host (`LockClaim`). When it ends, the register is released.
+- The host keeps the lock table (first claim wins) and broadcasts `LockState`.
+- `CashShop_BP_C:SimpleInteraction` is skipped (ADR 0002) for anyone else while the register is held. The skip is logged once ("... is in use by player N"); there is no in-game message.
+- `[Features] LockStations` (default 1) turns it off.
+- **Not yet:** a client serving a *host* customer (`CheckoutResult`, blocking `Task Result`). Customers still spawn on each machine, so each player only serves their own, and the payment reaches the shared wallet through money sync. This part waits for customer replication.
+
 ### Full design
 
 Shelf ids: shelves are spawned at runtime (`SmallStandFood_lvl1_C_2147480486`), so they need the shared entity-id scheme (host-assigned id, sent in the join snapshot, matched by class and transform). The register is `CashShop_BP_2` in this save; use the same scheme (there may be more than one register after upgrades). `customerId` is the `netId` from `customers.md`.

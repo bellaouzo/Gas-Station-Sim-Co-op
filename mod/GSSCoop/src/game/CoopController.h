@@ -7,6 +7,7 @@
 #include "LocalPlayer.h"
 #include "MoneyShare.h"
 #include "ShelfShare.h"
+#include "StationLocks.h"
 #include "PuppetManager.h"
 #include "core/Authority.h"
 #include "core/Session.h"
@@ -50,6 +51,7 @@ class CoopController
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
     ClientAuthority m_authority;  // before m_hooks: its block callbacks must outlive the hooks
+    StationLocks m_locks;         // same
     HookRegistry m_hooks;
     net::EnetTransport m_transport;
     std::unique_ptr<core::Session> m_session;

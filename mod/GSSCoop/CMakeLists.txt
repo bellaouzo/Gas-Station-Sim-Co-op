@@ -11,6 +11,7 @@ add_library(${TARGET} SHARED
     src/core/EntityTable.cpp
     src/core/HookTable.cpp
     src/core/Interpolator.cpp
+    src/core/LockTable.cpp
     src/core/MoneySync.cpp
     src/core/Protocol.cpp
     src/core/Session.cpp
@@ -32,6 +33,7 @@ add_library(${TARGET} SHARED
     src/game/MoneyShare.cpp
     src/game/PuppetManager.cpp
     src/game/ShelfShare.cpp
+    src/game/StationLocks.cpp
     src/game/Wallet.cpp
 )
 

@@ -28,6 +28,9 @@ enum class MsgType : std::uint8_t
     ShelfContents = 50,
     ShelfStock = 51,
     ShelfDelta = 52,
+    LockClaim = 60,
+    LockRelease = 61,
+    LockState = 62,
 };
 
 enum class EntityKind : std::uint8_t
@@ -145,9 +148,27 @@ struct ShelfDeltaMsg
     std::int32_t delta{};
 };
 
+// A station (register, pump) one player uses at a time.
+struct LockClaimMsg
+{
+    NetId station{k_no_entity};
+};
+
+struct LockReleaseMsg
+{
+    NetId station{k_no_entity};
+};
+
+struct LockStateMsg
+{
+    NetId station{k_no_entity};
+    PlayerId holder{k_no_player};  // k_no_player = free
+};
+
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
                              EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg,
-                             ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg>;
+                             ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg,
+                             LockStateMsg>;
 
 Bytes encode(const Message& msg);
 

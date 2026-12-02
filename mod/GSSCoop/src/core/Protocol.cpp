@@ -158,6 +158,20 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         const bool ok = m.shelf != k_no_entity && !m.item.empty() && m.delta != 0;
         return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
     }
+    case MsgType::LockClaim: {
+        const NetId station = r.u32();
+        return station != k_no_entity ? std::optional<Message>(LockClaimMsg{station}) : std::nullopt;
+    }
+    case MsgType::LockRelease: {
+        const NetId station = r.u32();
+        return station != k_no_entity ? std::optional<Message>(LockReleaseMsg{station}) : std::nullopt;
+    }
+    case MsgType::LockState: {
+        LockStateMsg m;
+        m.station = r.u32();
+        m.holder = r.u8();
+        return m.station != k_no_entity ? std::optional<Message>(m) : std::nullopt;
+    }
     }
     return std::nullopt;
 }
@@ -250,6 +264,19 @@ Bytes encode(const Message& msg)
                        w.u32(m.shelf);
                        w.str(m.item);
                        w.u32(static_cast<std::uint32_t>(m.delta));
+                   },
+                   [&](const LockClaimMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::LockClaim));
+                       w.u32(m.station);
+                   },
+                   [&](const LockReleaseMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::LockRelease));
+                       w.u32(m.station);
+                   },
+                   [&](const LockStateMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::LockState));
+                       w.u32(m.station);
+                       w.u8(m.holder);
                    },
                },
                msg);
