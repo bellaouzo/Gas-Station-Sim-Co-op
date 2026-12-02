@@ -211,6 +211,33 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         m.rot = r.rot3();
         m.vehicle_pos = r.vec3();
         m.vehicle_rot = r.rot3();
+        const std::uint8_t colors = r.u8();
+        for (std::uint8_t i = 0; i < colors && r.ok(); ++i)
+        {
+            PaintColor c;
+            c.name = r.str();
+            c.r = r.f32();
+            c.g = r.f32();
+            c.b = r.f32();
+            c.a = r.f32();
+            if (c.name.empty())
+            {
+                return std::nullopt;
+            }
+            m.paint_colors.push_back(std::move(c));
+        }
+        const std::uint8_t scalars = r.u8();
+        for (std::uint8_t i = 0; i < scalars && r.ok(); ++i)
+        {
+            PaintScalar s;
+            s.name = r.str();
+            s.value = r.f32();
+            if (s.name.empty())
+            {
+                return std::nullopt;
+            }
+            m.paint_scalars.push_back(std::move(s));
+        }
         const bool ok = m.id != k_no_entity && m.id != m.vehicle && !m.character_class.empty() &&
                         (m.vehicle == k_no_entity) == m.vehicle_class.empty();
         return ok ? std::optional<Message>(std::move(m)) : std::nullopt;

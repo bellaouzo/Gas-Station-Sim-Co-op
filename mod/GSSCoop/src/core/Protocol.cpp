@@ -175,6 +175,24 @@ Bytes encode(const Message& msg)
                        w.rot3(m.rot);
                        w.vec3(m.vehicle_pos);
                        w.rot3(m.vehicle_rot);
+                       const auto colors = static_cast<std::uint8_t>(std::min<std::size_t>(m.paint_colors.size(), 255));
+                       w.u8(colors);
+                       for (std::size_t i = 0; i < colors; ++i)
+                       {
+                           const auto& c = m.paint_colors[i];
+                           w.str(c.name);
+                           w.f32(c.r);
+                           w.f32(c.g);
+                           w.f32(c.b);
+                           w.f32(c.a);
+                       }
+                       const auto scalars = static_cast<std::uint8_t>(std::min<std::size_t>(m.paint_scalars.size(), 255));
+                       w.u8(scalars);
+                       for (std::size_t i = 0; i < scalars; ++i)
+                       {
+                           w.str(m.paint_scalars[i].name);
+                           w.f32(m.paint_scalars[i].value);
+                       }
                    },
                    [&](const CustomerGoneMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::CustomerGone));

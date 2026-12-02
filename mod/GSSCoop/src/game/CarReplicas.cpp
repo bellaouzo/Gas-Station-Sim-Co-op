@@ -1,5 +1,6 @@
 #include "CarReplicas.h"
 
+#include "CarPaint.h"
 #include "FunctionCall.h"
 #include "Log.h"
 #include "RawTypes.h"
@@ -86,16 +87,18 @@ std::string short_name(const std::string& path)
 
 } // namespace
 
-void CarReplicas::add(core::NetId id, const std::string& vehicle_class, const core::Vec3& pos, const core::Rot3& rot)
+void CarReplicas::add(const core::CustomerSpawnMsg& spawn)
 {
-    if (id == core::k_no_entity || vehicle_class.empty() || m_cars.contains(id))
+    if (spawn.vehicle == core::k_no_entity || spawn.vehicle_class.empty() || m_cars.contains(spawn.vehicle))
     {
         return;  // a second passenger names a car we already have
     }
-    Car& car = m_cars[id];
-    car.vehicle_class = vehicle_class;
-    car.start.pos = pos;
-    car.start.rot = rot;
+    Car& car = m_cars[spawn.vehicle];
+    car.vehicle_class = spawn.vehicle_class;
+    car.paint_colors = spawn.paint_colors;
+    car.paint_scalars = spawn.paint_scalars;
+    car.start.pos = spawn.vehicle_pos;
+    car.start.rot = spawn.vehicle_rot;
 }
 
 void CarReplicas::remove(core::NetId id)
@@ -236,7 +239,11 @@ UObject* CarReplicas::spawn(UWorld* world, core::NetId id, const Car& car, const
         finish.invoke();
     }
     make_inert(actor);
-    log_info(k_system, std::format("car {} ({}) shown", id, short_name(car.vehicle_class)));
+    // BeginPlay already gave the replica its own random colour; paint it like the host's car.
+    const std::size_t painted = apply_paint(actor, car.paint_colors, car.paint_scalars);
+    log_info(k_system, std::format("car {} ({}) shown, {} of {} paint values applied", id,
+                                   short_name(car.vehicle_class), painted,
+                                   car.paint_colors.size() + car.paint_scalars.size()));
     return actor;
 }
 

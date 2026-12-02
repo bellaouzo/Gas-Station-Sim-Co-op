@@ -231,6 +231,19 @@ struct ActionAppliedMsg
     Bytes data;
 };
 
+// One overridden parameter of the car's paint material (the game picks a random colour per car).
+struct PaintColor
+{
+    std::string name;
+    float r{}, g{}, b{}, a{};
+};
+
+struct PaintScalar
+{
+    std::string name;
+    float value{};
+};
+
 // A customer the host spawned, with its car if it came in one. Classes are class paths, e.g.
 // "/Game/.../Customer_NBM_FE_16.Customer_NBM_FE_16_C".
 struct CustomerSpawnMsg
@@ -243,6 +256,8 @@ struct CustomerSpawnMsg
     Rot3 rot;
     Vec3 vehicle_pos;
     Rot3 vehicle_rot;
+    std::vector<PaintColor> paint_colors;  // empty when there is no car
+    std::vector<PaintScalar> paint_scalars;
 };
 
 // A customer or a customer's car no longer exists on the host.

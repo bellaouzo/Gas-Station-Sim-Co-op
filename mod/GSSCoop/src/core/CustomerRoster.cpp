@@ -24,6 +24,8 @@ std::optional<CustomerSpawnMsg> CustomerRoster::add(EntityHandle pawn, EntityHan
     else
     {
         spawn.vehicle_class.clear();
+        spawn.paint_colors.clear();
+        spawn.paint_scalars.clear();
     }
     m_customers[spawn.id] = spawn;
     return spawn;
@@ -105,6 +107,8 @@ void CustomerRoster::forget(NetId id)
         {
             spawn.vehicle = k_no_entity;
             spawn.vehicle_class.clear();
+            spawn.paint_colors.clear();
+            spawn.paint_scalars.clear();
         }
     }
 }

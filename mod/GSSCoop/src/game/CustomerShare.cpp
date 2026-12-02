@@ -1,5 +1,6 @@
 #include "CustomerShare.h"
 
+#include "CarPaint.h"
 #include "EntityRegistry.h"
 #include "HookRegistry.h"
 #include "Log.h"
@@ -143,7 +144,7 @@ void CustomerShare::on_spawn(const core::CustomerSpawnMsg& spawn)
     m_roster.on_spawn(spawn);
     if (m_show_cars && spawn.vehicle != core::k_no_entity)
     {
-        m_cars.add(spawn.vehicle, spawn.vehicle_class, spawn.vehicle_pos, spawn.vehicle_rot);
+        m_cars.add(spawn);
     }
     log_info(k_system, std::format("host customer {} ({}), {} live", spawn.id, short_name(spawn.character_class),
                                       m_roster.customers()));
@@ -203,6 +204,7 @@ void CustomerShare::track(UObject* controller)
     {
         spawn.vehicle_class = class_path(vehicle);
         read_pose(vehicle, spawn.vehicle_pos, spawn.vehicle_rot);
+        read_paint(vehicle, spawn);
     }
     const auto msg =
         m_roster.add(handle_of(pawn), handle_of(vehicle), spawn, [this] { return m_entities->allocate_id(); });
@@ -217,7 +219,8 @@ void CustomerShare::track(UObject* controller)
     }
     m_outgoing.push_back(*msg);
     log_info(k_system, std::format("customer {} spawned: {}{}", msg->id, short_name(msg->character_class),
-                                   vehicle ? std::format(" in car {} ({})", msg->vehicle, short_name(msg->vehicle_class))
+                                   vehicle ? std::format(" in car {} ({}, {} paint values)", msg->vehicle, short_name(msg->vehicle_class),
+                                                         msg->paint_colors.size() + msg->paint_scalars.size())
                                            : std::string(" on foot")));
 }
 

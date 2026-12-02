@@ -9,6 +9,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -23,7 +24,8 @@ namespace gsscoop::game
 class CarReplicas
 {
   public:
-    void add(core::NetId id, const std::string& vehicle_class, const core::Vec3& pos, const core::Rot3& rot);
+    // The car of a host customer; does nothing for a customer on foot or a car already shown.
+    void add(const core::CustomerSpawnMsg& spawn);
     void remove(core::NetId id);
     void push(const core::AiTransformsMsg& msg, double now);
     void update(RC::Unreal::UWorld* world, double now);
@@ -35,6 +37,8 @@ class CarReplicas
     struct Car
     {
         std::string vehicle_class;
+        std::vector<core::PaintColor> paint_colors;
+        std::vector<core::PaintScalar> paint_scalars;
         core::Pose start;
         core::Interpolator interp;
         RC::Unreal::FWeakObjectPtr actor;
