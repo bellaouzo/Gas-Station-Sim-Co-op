@@ -60,10 +60,11 @@ LoadHostWorld=1
 VerboseLog=0
 ; Debug: log every money change and customer payout with its values (1 = on).
 HookProbe=0
-; Skip host-only game logic (customer spawning so far) so only the host decides it.
-; With 1, a client shows the host's customers and cars instead of its own, and serves them at the register.
+; Skip host-only game logic (customer spawning and hourly events) so only the host decides it.
+; With 1, a client shows the host's customers and cars instead of its own, and serves them at registers
+; and pumps. With 0, each player gets their own customers.
 ; 0 = never, 1 = while joined as a client, 2 = always (to test on one instance without a session).
-SuppressClientLogic=0
+SuppressClientLogic=1
 )";
 
 } // namespace
@@ -95,7 +96,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.load_host_world = ini_int(path, L"Features", L"LoadHostWorld", 1) != 0;
     c.verbose_log = ini_int(path, L"Features", L"VerboseLog", 0) != 0;
     c.hook_probe = ini_int(path, L"Features", L"HookProbe", 0) != 0;
-    c.suppress_client_logic = ini_int(path, L"Features", L"SuppressClientLogic", 0);
+    c.suppress_client_logic = ini_int(path, L"Features", L"SuppressClientLogic", 1);
     return c;
 }
 

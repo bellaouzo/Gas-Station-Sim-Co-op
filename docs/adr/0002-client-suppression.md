@@ -1,7 +1,7 @@
 # 2. Skipping host-only game logic on clients
 
 - **Date:** 2026-12-01
-- **Status:** Accepted
+- **Status:** Accepted. The default changed to `1` on 2026-12-02, once customers replicated (see the end).
 
 ## Context
 
@@ -41,3 +41,7 @@ A native called directly from Blueprint bytecode goes through neither detour. It
 - A native that is only ever called from bytecode can't be skipped directly. If its Blueprint caller does more than we want to skip, we need a narrower lever (a game setting such as `SetMaxVehiclesOnMap(0)`, or writing back state after the call).
 - Skipping a Blueprint function leaves its return value at whatever the caller initialised. That is fine for the void functions skipped so far, but it must be checked for each rule.
 - The `ProcessEvent` callback runs on every `ProcessEvent` call. It costs one hash lookup when any native block exists.
+
+## Update, 2026-12-02
+
+Customers and their cars now replicate from the host (protocols 10 to 22), and clients can serve them at registers and pumps. The default is now `1`, as planned above. An existing `GSSCoop.ini` keeps its value.

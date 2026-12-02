@@ -2,7 +2,7 @@
 
 A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27), built on [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS).
 
-**Status: alpha (0.1.0-alpha).** The base works: players can host and join over Steam (invite or room code) or a direct address, load the host's station, and share money, time, shelves and the warehouse. It has only been tested with two players so far (up to four can connect), and not everything syncs yet (see [What syncs](#what-syncs)). Back up your saves and expect bugs. See `docs/ARCHITECTURE.md` for how it works and `docs/CONVENTIONS.md` for how the repo is organized.
+**Status: alpha (0.1.0-alpha).** The base works: players can host and join over Steam (invite or room code) or a direct address, load the host's station, and share customers, money, time, shelves and the warehouse. It has only been tested with two players so far (up to four can connect), and not everything syncs yet (see [What syncs](#what-syncs)). Back up your saves and expect bugs. See `docs/ARCHITECTURE.md` for how it works and `docs/CONVENTIONS.md` for how the repo is organized.
 
 ## What syncs
 
@@ -12,6 +12,7 @@ Current as of protocol 23. Every feature can be turned off under `[Features]` in
 |---|---|---|
 | The station itself | Joining loads the host's save first, so the building, repairs, upgrades, decorations, trash, stock and quest or tutorial progress start out as the host's. Your own saves are backed up and put back when you leave. Changes made after that aren't synced yet (see below). | `LoadHostWorld` |
 | Player positions | Remote players show up as customer characters that walk where they walk. Each player gets a fixed look by player id. | `SyncPlayers` |
+| Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. The price of a client's fuel fill still comes from the client's game. With `SuppressClientLogic=0` each player gets their own customers instead. | `SuppressClientLogic`, `ShareCustomers`, `ServeHostCustomers` |
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `SyncTime` |
 | Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |
@@ -20,7 +21,6 @@ Current as of protocol 23. Every feature can be turned off under `[Features]` in
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `NoPauseInSession` |
 
 **Not synced yet:**
-- **Customers.** Each game spawns its own, so each player serves different customers. With `SuppressClientLogic=1` a client shows the host's customers and cars instead (walk-in customers included), moving and animating like the host's. Clients also know what each one is doing (shopping, queueing at the register, fueling) and in what order they reached each station. A client can check out the host's customers at its register (`ServeHostCustomers`, on by default); the host pays and the customer reacts and leaves on both screens. Fueling them at a pump works the same way, with the host customer's fuel amount; the price of the fill still comes from the client's game.
 - **Orders.** Each player orders from their own PC. The cost comes out of the shared wallet and the goods land in the shared warehouse, but only the player who ordered sees the delivery truck.
 - **Items in hand, thrown items and trash.**
 - **Fuel tank levels and fuel prices.**

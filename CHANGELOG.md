@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- **Shared customers by default:** `[Features] SuppressClientLogic` now defaults to 1, so a joined client shows and serves the host's customers instead of spawning its own. A `GSSCoop.ini` created by an earlier version keeps its old value: set it to 1, or delete the file to get the new defaults.
+
 ## [0.1.0-alpha] - 2026-12-02
 
 First alpha. The base works: hosting and joining over Steam (invite or room code) or a direct address, loading the host's station on join, shared money, time, shelves, warehouse and station locks, and the in-game HUD. It hasn't been tested widely, and customers, orders, held items, fuel, employees and building aren't fully synced yet (see the README).

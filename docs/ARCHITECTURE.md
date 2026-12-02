@@ -115,7 +115,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 #### `game/customers/`
 - **`CustomerShare`:** customer announcements (`docs/systems/customers.md`). The host hooks `AI_Human_C:StartAI` after it runs, reads the pawn, its car, their classes and transforms, and broadcasts `CustomerSpawn`; it scans existing customers at session start, sends them to joining players, polls weak references twice a second for `CustomerGone`, streams `AiTransforms` at 20 Hz, and polls each customer's task five times a second (`CustomerTaskRead`) to send `CustomerTask` on changes. Employees (`Employee_Base_C`) are never treated as customers. Clients keep the roster and hand the replicas to `CustomerReplicas`.
 - **`CustomerActors`:** finds the customer behind an AI controller (never an employee) and removes this game's own customers and their cars.
-- **`ClientAuthority`:** the list of host-only functions that clients skip (customer spawning and hour-tick events so far). Active per `[Features] SuppressClientLogic` (off by default until customers replicate) and the session role, decided by `core/sync/Authority`.
+- **`ClientAuthority`:** the list of host-only functions that clients skip (customer spawning and hour-tick events so far). Active per `[Features] SuppressClientLogic` (default 1: while joined as a client) and the session role, decided by `core/sync/Authority`.
 - **`QueueNotifications`:** on a client while it shows the host's customers, and on the host while clients may serve its customers (`ServeHostCustomers`). Every half second it sets the HUD's "Customer at [CASH REGISTER] / [FUEL] xN" side notifications (`GSS_NotificationManager_WBP_C.Notifications`, `USideNotification:UpdateNotification`, which sets the amount and redraws it) to the number of host customers paying or fueling, creating or removing the line as needed. The game's own lines count only the local queues, which hold just the customer being served here, and the host's never drop for a customer a client checked out.
 
 #### `game/customers/replicas/`
@@ -192,5 +192,5 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 ## Known limits (0.1.0-alpha)
 
 - Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.
-- Customers and their cars are per player unless `SuppressClientLogic=1`, which makes clients show and serve the host's. Held items, fuel tanks and prices, and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
+- Customers are the host's: clients show the host's customers and cars and serve them, but the price of a client's fuel fill still comes from the client's game. Held items, fuel tanks and prices, and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
 - Puppets don't show held items or interactions.
