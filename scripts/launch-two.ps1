@@ -5,7 +5,8 @@
   Running the exe outside Steam needs steam_appid.txt next to it (created if missing).
   Steam must be running.
   Layout: the primary screen is split into one column per instance (left = host). Each column
-  holds the game on top (16:9) and its UE4SS Debugging Tools window below it, kept always on top.
+  holds the game on top (16:9) and its UE4SS Debugging Tools window below it (once opened with
+  Ctrl+O), kept always on top.
   The UE4SS text consoles are minimized. Other screens are left alone.
   Loading a save applies the game's own resolution setting, which resizes and moves the window, so
   a hidden watcher puts the windows back until every instance has closed.
@@ -120,7 +121,8 @@ finally {
 $deadline = (Get-Date).AddSeconds($WindowWaitSeconds)
 do {
     Start-Sleep -Seconds 2
-    $ready = @($procs | Where-Object { $w = Get-GameWindows $_.Id; $w.Game -and $w.Gui }).Count
+    # With GuiConsoleVisible = 0 the UE4SS window only exists after Ctrl+O; the watcher places it then.
+    $ready = @($procs | Where-Object { (Get-GameWindows $_.Id).Game }).Count
 } while ($ready -lt $procs.Count -and (Get-Date) -lt $deadline)
 if ($ready -lt $procs.Count) { Write-Warning "Only $ready of $($procs.Count) instances showed their windows; laying out what is there." }
 

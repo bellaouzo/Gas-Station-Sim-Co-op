@@ -37,7 +37,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
 
 ## Playing (milestone 1)
 
-1. **Install UE4SS v4.0.0.** Download the `UE4SS_v4.0.0.zip` release and extract it into `...\Gas Station Simulator\GSS2\Binaries\Win64\`, next to `GSS2-Win64-Shipping.exe`.
+1. **Install UE4SS v4.0.0.** Download the `UE4SS_v4.0.0.zip` release and extract it into `...\Gas Station Simulator\GSS2\Binaries\Win64\`, next to `GSS2-Win64-Shipping.exe`. In `ue4ss\UE4SS-settings.ini`, set `GuiConsoleVisible = 0`. Otherwise the UE4SS window opens before the game's and the Steam overlay (Shift+Tab, invites) shows up on it instead of the game. Ctrl+O still opens it when you need it.
 2. **Install GSSCoop:**
    - Copy `main.dll` into `Win64\ue4ss\Mods\GSSCoop\dlls\`.
    - Add the line `GSSCoop : 1` to `ue4ss\Mods\mods.txt`, above the `Keybinds` line.
