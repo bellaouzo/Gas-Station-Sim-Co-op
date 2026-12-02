@@ -1,0 +1,137 @@
+#pragma once
+// Customer messages (docs/protocol.md, "Customers"); part of the Message variant in Protocol.h.
+#include "core/Types.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace gsscoop::core
+{
+
+// One overridden parameter of the car's paint material (the game picks a random colour per car).
+struct PaintColor
+{
+    std::string name;
+    float r{}, g{}, b{}, a{};
+};
+
+struct PaintScalar
+{
+    std::string name;
+    float value{};
+};
+
+// A customer the host spawned, with its car if it came in one. Classes are class paths, e.g.
+// "/Game/.../Customer_NBM_FE_16.Customer_NBM_FE_16_C".
+struct CustomerSpawnMsg
+{
+    NetId id{k_no_entity};
+    NetId vehicle{k_no_entity};  // k_no_entity = walked in, or the car is already gone
+    std::string character_class;
+    std::string vehicle_class;
+    Vec3 pos;
+    Rot3 rot;
+    Vec3 vehicle_pos;
+    Rot3 vehicle_rot;
+    std::vector<PaintColor> paint_colors;  // empty when there is no car
+    std::vector<PaintScalar> paint_scalars;
+};
+
+// A customer or a customer's car no longer exists on the host.
+struct CustomerGoneMsg
+{
+    NetId id{k_no_entity};
+};
+
+inline constexpr std::uint8_t k_pose_hidden = 1;      // the host hides the actor
+inline constexpr std::uint8_t k_pose_in_vehicle = 2;  // the customer is attached to its car (seated)
+// The body animation Blueprint's car state, set when the car-entry montage starts and held while driving.
+inline constexpr std::uint8_t k_pose_anim_vehicle = 4;
+inline constexpr std::uint8_t k_pose_anim_ground = 8;
+inline constexpr std::uint8_t k_pose_anim_entered = 16;
+inline constexpr std::uint8_t k_pose_anim_flags = k_pose_anim_vehicle | k_pose_anim_ground | k_pose_anim_entered;
+// AAICharacterBase.MovementType (EMovementType: 0 walking, 1 vehicle, 2 flying) in bits 5-6. The body
+// animation copies it from the pawn every update, so it decides between standing and sitting.
+inline constexpr std::uint8_t k_pose_movement_shift = 5;
+inline constexpr std::uint8_t k_pose_movement_mask = 0x60;
+
+struct AiPose
+{
+    NetId id{k_no_entity};
+    Vec3 pos;
+    Rot3 rot;
+    std::uint8_t flags{};
+};
+
+enum class CustomerAnimKind : std::uint8_t
+{
+    Action = 1,  // OnStartActionAnim: paying, thanking, angry, ...
+    Dialog = 2,  // OnStartDialogAnim: talking head
+};
+
+// A one-off animation the host's customer started; the client plays the same on its replica.
+struct CustomerAnimMsg
+{
+    NetId id{k_no_entity};
+    CustomerAnimKind kind{CustomerAnimKind::Action};
+    std::int32_t anim{};
+};
+
+// Where the host's customers and their cars are, sent with the player transforms.
+// A montage the host's customer started (getting in or out of a car, paying, ...).
+struct CustomerMontageMsg
+{
+    NetId id{k_no_entity};
+    std::string mesh;     // the skeletal mesh component's object name on the customer
+    std::string montage;  // object path of the UAnimMontage
+    float rate{1.f};
+    float start{};
+};
+
+// What a host customer is doing: its current task, the station it targets and who serves it.
+// Sent when any of these change and to joining players.
+inline constexpr std::uint8_t k_task_result_max = 2;
+
+struct CustomerTaskMsg
+{
+    NetId id{k_no_entity};
+    std::string task;                 // task class name, e.g. "GoToCash_C"
+    NetId target{k_no_entity};        // the register, pump or shelf it targets, if that is an entity
+    PlayerId assistant{k_no_player};  // the player serving it
+    std::uint8_t result{};            // ETaskResult of the task: 0 success, 1 failed, 2 ignore
+};
+
+struct BasketItem
+{
+    std::string item_class;  // class path of the product
+    std::int32_t amount{};   // > 0
+};
+
+// Host: what a customer put on a register's counter, for a client that may serve it.
+struct CheckoutBasketMsg
+{
+    NetId station{k_no_entity};
+    NetId customer{k_no_entity};
+    std::vector<BasketItem> items;
+};
+
+inline constexpr float k_max_checkout_money = 100000.f;
+
+// Client: how its checkout of a host customer ended. The host pays and finishes the customer.
+struct CheckoutResultMsg
+{
+    NetId station{k_no_entity};
+    NetId customer{k_no_entity};
+    std::uint8_t result{};  // ETaskResult
+    float money{};          // what the game would have paid, tip included
+};
+
+struct AiTransformsMsg
+{
+    std::uint32_t seq{};
+    double time{};  // host clock, seconds
+    std::vector<AiPose> poses;
+};
+
+} // namespace gsscoop::core

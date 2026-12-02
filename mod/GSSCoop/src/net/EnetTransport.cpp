@@ -1,4 +1,4 @@
-#include "net/EnetTransport.h"
+#include "EnetTransport.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX

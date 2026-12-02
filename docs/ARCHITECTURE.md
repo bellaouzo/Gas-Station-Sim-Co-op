@@ -19,10 +19,11 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
                                       ├─ pump_network:  Transport::poll() ◀──queue── enet_host_service
                                       │                 (SteamTransport polls Steam sockets right here)
                                       │                 Session::handle() → SessionEvents
-                                      │                 apply(): PuppetManager add/remove/push
+                                      │                 SyncSystems::apply(): puppets, money, ...
                                       ├─ send_local_pose (20 Hz): LocalPlayer::sample()
                                       │                 Session::send_local_pose() ──queue──▶ enet send
-                                      └─ PuppetManager::update(): Interpolator → spawn/move actors
+                                      └─ SyncSystems::update / tick: Interpolator → move puppets and
+                                                        replicas; poll and send shared state
 ```
 
 ## Codemap (`mod/GSSCoop/src`)
@@ -30,12 +31,22 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 ### `core/`: pure logic, no UE4SS, unit-tested
 - **`Types`:** `Pose`, `PlayerTransform`, ids.
 - **`Version`:** the mod version, `k_protocol_version`, and tuning constants.
-- **`Bytes`, `Protocol`:** the binary wire format from `docs/protocol.md`. `decode` rejects anything malformed.
+- **`Bytes`:** `ByteWriter` and `ByteReader`, the little-endian primitives the wire format is built from.
 - **`Transport`:** the abstract send/disconnect interface, plus `TransportEvent`.
+- **`UiState`:** the status line, the toast queue and the player rows that the overlay and the panel show.
+- **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
+
+#### `core/protocol/`
+- **`Protocol`, `CustomerMessages`, `WorldMessages`:** the binary wire format from `docs/protocol.md`: the message structs, `encode`, and `decode` (in `ProtocolRead.cpp`), which rejects anything malformed.
+
+#### `core/session/`
 - **`Session`:** the host/client handshake and relay state machine. It emits `SessionEvent`s.
   - The host assigns player ids, checks the protocol version, game build, mod version and map, relays transforms, and overwrites spoofed ids. A differing DLC set only raises `DlcMismatch`.
   - `players()` lists everyone with ping; `kick()` rejects and drops a client.
-- **`UiState`:** the status line, the toast queue and the player rows that the overlay and the panel show.
+- **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `SyncSystems` routes the messages; `CoopController` exposes `action_host()` / `request_action()`.
+- **`WorldTransfer`:** CRC-32, `WorldSender` (the host's chunks, with a bounded unacknowledged window) and `WorldReceiver` (in-order assembly and the CRC check). `Session` uses them in fetch mode (`SessionWorld.cpp`): a client with `fetch_world` only downloads the host's save, and the host answers `WorldRequested` with `serve_world` or `refuse_world`.
+
+#### `core/sync/`
 - **`Authority`:** whether client suppression is on for a given mode, session and role.
 - **`EntityTable`:** net ids to opaque local handles and back, host id allocation, and `match_placed` (nearest candidate within a tolerance).
 - **`ClockSync`:** game-clock arithmetic: once-per-minute detection for the host, the 2-minute snap rule for clients, and repeated-snap detection.
@@ -44,9 +55,6 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`LockTable`:** who holds which station; first claim wins, a leaving player's locks are freed.
 - **`CustomerTasks`:** what each host customer is doing. `stage_of` maps a task class to a stage (travelling, waiting, shopping, paying, fueling, service). The host side reports only changes; the client side mirrors `CustomerTask` and lists the customers at a station in arrival order.
 - **`CustomerRoster`:** the host's live customers and their cars by net id. The host side dedupes spawns, reuses a car's id for a second passenger and reports gone actors; the client side mirrors `CustomerSpawn` / `CustomerGone`.
-- **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `CoopController` routes the messages and exposes `action_host()` / `request_action()`.
-- **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
-- **`WorldTransfer`:** CRC-32, `WorldSender` (the host's chunks, with a bounded unacknowledged window) and `WorldReceiver` (in-order assembly and the CRC check). `Session` uses them in fetch mode (`SessionWorld.cpp`): a client with `fetch_world` only downloads the host's save, and the host answers `WorldRequested` with `serve_world` or `refuse_world`.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
   - Extrapolates briefly when snapshots stop arriving.
@@ -62,50 +70,69 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **Shutdown:** UE4SS skips mod cleanup when the process exits, so `dllmain` watches for actors ending play with `Quit` and calls `CoopController::on_game_quit()`. That closes the network (peers get a goodbye, the ENet thread is joined) and leaves the world, which is being torn down, alone.
 
 ### `platform/`: no UE4SS
-- **`SteamApi`, `SteamNetworking`, `SteamCallbacks`:** the Steamworks flat API resolved at run time from the `steam_api64.dll` the game already loaded (SDK v155), with our own minimal declarations in `SteamTypes.h`. Nothing works until the game has a Steam user, and then only from the game thread. Steam runs callbacks on the engine's thread; `SteamCallbacks` copies them into a queue that `drain()` dispatches on the game thread.
 - **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`).
 - **`WorldSave`:** save file helpers for joining: picking the host's save (newest since its world loaded, else the slot it loaded), the "has a save Continue can load" check, and writing the host's save over a client's saves for the same level.
 - **`SaveGuard`:** backs up a client's world saves (`AutoSave*`, `GameSave_*`, `SaveSlots.sav`) to `Saved/GSSCoop/` on join and puts them back later. It works on the files because the game saves from native code that no hook sees. The "armed" marker lives on disk, so a crash mid-session is recovered on the next start. Unit-tested.
+
+#### `platform/steam/`
+- **`SteamApi`, `SteamNetworking`, `SteamCallbacks`:** the Steamworks flat API resolved at run time from the `steam_api64.dll` the game already loaded (SDK v155), with our own minimal declarations in `SteamTypes.h`. Nothing works until the game has a Steam user, and then only from the game thread. Steam runs callbacks on the engine's thread; `SteamCallbacks` copies them into a queue that `drain()` dispatches on the game thread.
 
 ### `mod/common/` (static lib `GSSCommon`, shared by all C++ mods, no UE4SS)
 - **`Platform`:** a monotonic clock, `own_window_has_focus` and `open_folder`.
 - **`Ini`:** `ensure_ini`, `ini_string`, `ini_int` and `ini_write`.
 
 ### `game/`: the only layer that includes UE4SS/Unreal headers
-- **`CoopController`:** owns the hook registry, network stack, session, local player and puppets. It's driven by `tick()`, and also runs the panel's commands, lobby events and the main menu flow.
+- **`CoopController`:** owns the hook registry, network stack, session, local player and `SyncSystems`. It's driven by `tick()`: starts and stops sessions, pumps the network, handles the session-level events (welcome, refusal, world requests, the end) and runs the panel's commands, lobby events and the main menu flow.
+- **`SyncSystems`:** every synced game system. Installs their hooks once, starts and stops them with each session (per `[Features]` flag), ticks them, and takes the session events meant for them (one `on()` overload per event; the rest go back to `CoopController`). It also routes action requests and results.
 - **`CoopJoin.cpp`:** the part of `CoopController` that starts sessions and gets a client to a host: menu buttons, Steam invites and lobbies, the no-save check.
-- **`WorldJoin`:** a client's way into the host's world: a fetch-only session downloads the host's save, then it opens the main menu if needed, has `ClientSaves` write the save, runs the menu's Continue and, once the world is loaded, hands the host back for a normal join (`[Features] LoadHostWorld`).
-- **`SaveShare`:** the host side: remembers the slot `GSSGameInstance:InitLoadGame` loads and when the world loaded, and reads the save to send.
-- **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Network] Transport`). It also fills the handshake's game identity (Steam build id and installed DLCs).
-- **`SessionUi`:** turns session events into toasts, and feeds `Overlay` and the ImGui panel (through `UiBridge`) every tick, from `core/UiState`.
-- **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a per-tick check). The menu stays the game's own.
-- **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu under Load, detects clicks with post hooks on the button's click and `OnPressedSelect` (mouse, Enter and gamepad), and runs the menu's own Continue to load the latest save.
-- **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
-  - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
-  - The client resolves ids by object path or by class and position, holds weak references, and retries unresolved ones every 2 s.
-- **`ClockShare`:** the host's game clock drives the session (`docs/systems/time.md`). The host broadcasts `TimeStruct` and the sky clock each game minute; clients snap to it when 2 or more minutes off.
-- **`MoneyShare`:** the shared wallet (`docs/systems/money.md`). Clients send local wallet changes as deltas; the host applies them and broadcasts the balance. Uses `Wallet`, which reads and changes the local `GSSPlayerState` through `FunctionCall`, a `ProcessEvent` helper with named parameters.
-- **`ShelfShare`:** shared shelf contents (`docs/systems/shop.md`). Polls registered shelves twice a second; clients send changes as deltas, and the host applies them with `AddProduct` / `RemoveProduct` and broadcasts the counts. Joining clients get every shelf's full contents.
-- **`WarehouseShare`:** the shared warehouse (`docs/systems/orders.md`). Finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`), polls its slots twice a second, and syncs changes like `ShelfShare` (deltas to the host, counts back). `RawTypes.h` holds the in-place engine layouts it and `ShelfShare` read (`TArray`, soft pointers).
-- **`RemoteCheckout`:** a client serving the host's customers at its register. The host polls each register's `GetCurrentUser` and sends `CheckoutBasket` with that customer's products (its `ItemInventory`, else the register's `CashBasket` or `ProductsToScan`). On joining, the client clears its registers' queues, which its own removed customers left behind. The client gives the replica a `GoToCash_C` task (`GameplayStatics:SpawnObject`), puts the basket in its `ItemInventory`, and calls `AddToQueue` and `PutProductByCustomer` on its own register, so the game's click and checkout run unchanged. It blocks `AIHumanBase_BP_C:Task Result` on replicas and sends `CheckoutResult`; the host calls `OnFinishedTask` (payout and popularity) and `FinishBeginTask` on the real customer. When the host's task moves on, the client takes the replica out of the queue again.
-- **`QueueNotifications`:** client only, while it shows the host's customers. Every half second it sets the HUD's "Customer at [CASH REGISTER] / [FUEL] xN" side notifications (`GSS_NotificationManager_WBP_C.Notifications`, `USideNotification:UpdateNotification`, which sets the amount and redraws it) to the number of host customers paying or fueling, creating or removing the line as needed. The game's own lines count only the local queues, which hold just the customer being served here.
-- **`CashRegister`:** in-place reads and writes on a register (`ACashShop`) and a customer's inventory, shared by `RemoteCheckout`: basket arrays, counters, the current user and a one-line state dump for logs.
-- **`StationLocks`:** one player per register and pump. Watches the register's `bMinigameActive` and the pump nozzle's `PistolUser` on registered stations, claims and releases them on the host, and blocks the stations' `SimpleInteraction` for other players.
-- **`CustomerShare`:** customer announcements (`docs/systems/customers.md`). The host hooks `AI_Human_C:StartAI` after it runs, reads the pawn, its car, their classes and transforms, and broadcasts `CustomerSpawn`; it scans existing customers at session start, sends them to joining players, polls weak references twice a second for `CustomerGone`, streams `AiTransforms` at 20 Hz, and polls each customer's task five times a second (`CustomerTaskRead`) to send `CustomerTask` on changes. Employees (`Employee_Base_C`) are never treated as customers. Clients keep the roster and, when showing replicas, first remove their own customers.
-- **`ReplicaSpawn`:** shared by the replica classes: loads a class on demand (`LoadClassAsset_Blocking`), spawns it deferred with `AutoPossessAI` disabled, and teleports actors.
-- **`CarReplicas`:** client copies of the host's customer cars, used only while the client's own spawning is skipped. Turns off physics and `VehicleMovement`, paints it like the host's car (`CarPaint`), and teleports it to an interpolated host pose each frame.
-- **`CustomerAnimState`:** the customer state the host copies for animation: whether it is attached to its car (the client seats the replica in the replica car), and montages (described on the host, played on the replica's same mesh).
-- **`WalkerReplicas`:** client copies of the host's customers. Character movement tick off; the frame velocity is written into `CharacterMovement.Velocity` so the animation Blueprint walks and idles; hidden while the host hides the customer; plays the host's one-off animations.
+
+#### `game/engine/`
 - **`HookRegistry`:** pre/post hooks on game UFunctions by path (`/Package.Class:Function`), with parameters read by name.
   - Natives use UE4SS's per-function `RegisterHook`. Blueprint functions share one `ProcessLocalScriptFunction` callback, looked up by `UFunction*`.
   - Functions that aren't loaded yet (Blueprints load with the map) are retried every 2 s; unloaded ones are looked for again. Each problem logs once.
   - `block()` skips the original call: Blueprint functions in the `ProcessLocalScriptFunction` pre-callback, natives in a `ProcessEvent` pre-callback. A native called straight from Blueprint bytecode can't be skipped (ADR 0002).
-- **`ClientAuthority`:** the list of host-only functions that clients skip (customer spawning and hour-tick events so far). Active per `[Features] SuppressClientLogic` (off by default until customers replicate) and the session role, decided by `core/Authority`.
 - **`HookProbe`:** with `[Features] HookProbe=1`, logs every wallet change and customer payout with its values.
+- **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix.
+- **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
+  - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
+  - The client resolves ids by object path or by class and position, holds weak references, and retries unresolved ones every 2 s.
+- **`ReplicaSpawn`:** shared by the replica classes: loads a class on demand (`LoadClassAsset_Blocking`), spawns it deferred with `AutoPossessAI` disabled, and teleports actors.
+
+#### `game/session/`
+- **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Network] Transport`). It also fills the handshake's game identity (Steam build id and installed DLCs).
+- **`WorldJoin`:** a client's way into the host's world: a fetch-only session downloads the host's save, then it opens the main menu if needed, has `ClientSaves` write the save, runs the menu's Continue and, once the world is loaded, hands the host back for a normal join (`[Features] LoadHostWorld`).
+- **`SaveShare`:** the host side: remembers the slot `GSSGameInstance:InitLoadGame` loads and when the world loaded, and reads the save to send.
+
+#### `game/players/`
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.
 - **`PuppetManager`:** spawns a customer character per remote player (one of four `Customer_NBM_*` classes, picked by player id) through `ReplicaSpawner`, so it has no AI controller. Collision is off, its feet are matched to the player capsule, it turns with yaw only, and its walk animation follows the horizontal velocity written on its movement component, like customer replicas. Above 1.2 times the player's default `MaxWalkSpeed` it switches to the Run ground type (back below 1.1); while walking, the walk cycle's rate is scaled to the speed so the feet don't slide. It falls back to a scaled cube if the class can't be loaded.
-- **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix.
+
+#### `game/customers/`
+- **`CustomerShare`:** customer announcements (`docs/systems/customers.md`). The host hooks `AI_Human_C:StartAI` after it runs, reads the pawn, its car, their classes and transforms, and broadcasts `CustomerSpawn`; it scans existing customers at session start, sends them to joining players, polls weak references twice a second for `CustomerGone`, streams `AiTransforms` at 20 Hz, and polls each customer's task five times a second (`CustomerTaskRead`) to send `CustomerTask` on changes. Employees (`Employee_Base_C`) are never treated as customers. Clients keep the roster and, when showing replicas, first remove their own customers.
+- **`ClientAuthority`:** the list of host-only functions that clients skip (customer spawning and hour-tick events so far). Active per `[Features] SuppressClientLogic` (off by default until customers replicate) and the session role, decided by `core/sync/Authority`.
+- **`QueueNotifications`:** client only, while it shows the host's customers. Every half second it sets the HUD's "Customer at [CASH REGISTER] / [FUEL] xN" side notifications (`GSS_NotificationManager_WBP_C.Notifications`, `USideNotification:UpdateNotification`, which sets the amount and redraws it) to the number of host customers paying or fueling, creating or removing the line as needed. The game's own lines count only the local queues, which hold just the customer being served here.
+
+#### `game/customers/replicas/`
+- **`CarReplicas`:** client copies of the host's customer cars, used only while the client's own spawning is skipped. Turns off physics and `VehicleMovement`, paints it like the host's car (`CarPaint`), and teleports it to an interpolated host pose each frame.
+- **`WalkerReplicas`:** client copies of the host's customers. Character movement tick off; the frame velocity is written into `CharacterMovement.Velocity` so the animation Blueprint walks and idles; hidden while the host hides the customer; plays the host's one-off animations.
+- **`CustomerAnimState`:** the customer state the host copies for animation: whether it is attached to its car (the client seats the replica in the replica car), and montages (described on the host, played on the replica's same mesh).
+
+#### `game/economy/`
+- **`ClockShare`:** the host's game clock drives the session (`docs/systems/time.md`). The host broadcasts `TimeStruct` and the sky clock each game minute; clients snap to it when 2 or more minutes off.
+- **`MoneyShare`:** the shared wallet (`docs/systems/money.md`). Clients send local wallet changes as deltas; the host applies them and broadcasts the balance. Uses `Wallet`, which reads and changes the local `GSSPlayerState` through `FunctionCall`, a `ProcessEvent` helper with named parameters.
+
+#### `game/shop/`
+- **`ShelfShare`:** shared shelf contents (`docs/systems/shop.md`). Polls registered shelves twice a second; clients send changes as deltas, and the host applies them with `AddProduct` / `RemoveProduct` and broadcasts the counts. Joining clients get every shelf's full contents.
+- **`WarehouseShare`:** the shared warehouse (`docs/systems/orders.md`). Finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`), polls its slots twice a second, and syncs changes like `ShelfShare` (deltas to the host, counts back). `RawTypes.h` holds the in-place engine layouts it and `ShelfShare` read (`TArray`, soft pointers).
+- **`StationLocks`:** one player per register and pump. Watches the register's `bMinigameActive` and the pump nozzle's `PistolUser` on registered stations, claims and releases them on the host, and blocks the stations' `SimpleInteraction` for other players.
+- **`RemoteCheckout`:** a client serving the host's customers at its register. The host polls each register's `GetCurrentUser` and sends `CheckoutBasket` with that customer's products (its `ItemInventory`, else the register's `CashBasket` or `ProductsToScan`). On joining, the client clears its registers' queues, which its own removed customers left behind. The client gives the replica a `GoToCash_C` task (`GameplayStatics:SpawnObject`), puts the basket in its `ItemInventory`, and calls `AddToQueue` and `PutProductByCustomer` on its own register, so the game's click and checkout run unchanged. It blocks `AIHumanBase_BP_C:Task Result` on replicas and sends `CheckoutResult`; the host calls `OnFinishedTask` (payout and popularity) and `FinishBeginTask` on the real customer. When the host's task moves on, the client takes the replica out of the queue again.
+- **`CashRegister`:** in-place reads and writes on a register (`ACashShop`) and a customer's inventory, shared by `RemoteCheckout`: basket arrays, counters, the current user and a one-line state dump for logs.
+
+#### `game/ui/`
+- **`SessionUi`:** turns session events into toasts, and feeds `Overlay` and the ImGui panel (through `UiBridge`) every tick, from `core/UiState`.
 - **`Overlay`:** text on the game's HUD canvas: the status line, toasts, the player list while Left Alt is held, and name tags over puppets (`PuppetManager::name_tags`). It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` with the HUD's own `DrawText`, `DrawRect`, `GetTextSize` and `Project` (`docs/systems/ui.md`); strings go in through `FunctionCall::set_string`. It hides while F1 or photo mode hides the game's HUD (`GSS_NewHud:ToggleHudWidgets`).
+- **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a per-tick check). The menu stays the game's own.
+- **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu under Load, detects clicks with post hooks on the button's click and `OnPressedSelect` (mouse, Enter and gamepad), and runs the menu's own Continue to load the latest save.
 - **`UiBridge`, `CoopPanel`:** the "Co-op" tab in the UE4SS window. The panel renders on the UE4SS GUI thread, so it only reads `UiBridge` snapshots and queues commands that the game thread applies.
 
 ### Other

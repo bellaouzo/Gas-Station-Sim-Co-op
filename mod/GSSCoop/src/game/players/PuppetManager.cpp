@@ -1,0 +1,354 @@
+#include "PuppetManager.h"
+
+#include "game/customers/replicas/CustomerAnimState.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/Log.h"
+#include "core/protocol/CustomerMessages.h"
+
+#include <Unreal/AActor.hpp>
+#include <Unreal/FHitResult.hpp>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UFunction.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+#include <Unreal/World.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <iterator>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using RC::Unreal::AActor;
+using RC::Unreal::FRotator;
+using RC::Unreal::FVector;
+using RC::Unreal::UClass;
+using RC::Unreal::UObject;
+
+constexpr double k_spawn_retry = 2.0;
+constexpr float k_tag_margin = 30.f;          // cm above the capsule top
+constexpr float k_cube_tag_height = 120.f;    // the cube is 180 cm tall, centred on its location
+
+// Running starts above this share of the player's walk speed and stops below the second one.
+constexpr float k_run_enter = 1.2f;
+constexpr float k_run_exit = 1.1f;
+constexpr float k_speed_smoothing = 0.15f;  // seconds
+constexpr float k_moving = 10.f;            // cm/s
+constexpr float k_min_walk_rate = 0.5f;
+constexpr float k_max_walk_rate = 2.f;
+// EMovementGroundType
+constexpr std::uint8_t k_ground_walk = 0;
+constexpr std::uint8_t k_ground_run = 2;
+
+// Customers with the newer base mesh, the same kind the client's replicas already show.
+// Picked by player id, so everyone sees a given player as the same person.
+constexpr const char* k_character_classes[] = {
+    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_30.Customer_NBM_Ma_30_C",
+    "/Game/Blueprints/AICharacters/Customer_NBM_FE_12.Customer_NBM_FE_12_C",
+    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_49.Customer_NBM_Ma_49_C",
+    "/Game/Blueprints/AICharacters/Customer_NBM_FE_34.Customer_NBM_FE_34_C",
+};
+
+// Engine meshes that are usually cooked into shipping games; first one found wins.
+constexpr const RC::CharType* k_cube_meshes[] = {
+    STR("/Engine/BasicShapes/Cube.Cube"),
+    STR("/Engine/BasicShapes/Cylinder.Cylinder"),
+    STR("/Engine/EngineMeshes/Sphere.Sphere"),
+};
+
+const char* character_class(core::PlayerId id)
+{
+    const auto count = std::size(k_character_classes);
+    return k_character_classes[(id + count - 1) % count];
+}
+
+float float_field(UObject* obj, const wchar_t* name)
+{
+    const auto* value = obj ? obj->GetValuePtrByPropertyNameInChain<float>(name) : nullptr;
+    return value ? *value : 0.f;
+}
+
+void set_ground_type(UObject* actor, std::uint8_t type)
+{
+    FunctionCall call(actor, STR("SetMovementGroundType"));
+    if (call.set<std::uint8_t>("NewMovementGroundType", type))
+    {
+        call.invoke();
+    }
+}
+
+// The character keeps it and its body animation copies it; set both so the walk cycle matches at once.
+void set_walk_rate(UObject* actor, float rate)
+{
+    if (auto* field = actor->GetValuePtrByPropertyNameInChain<float>(STR("AnimationWalkSpeedMultiplier")))
+    {
+        *field = rate;
+    }
+    UObject* instance = anim_instance(field_object(actor, STR("Mesh")));
+    if (auto* field = instance ? instance->GetValuePtrByPropertyNameInChain<float>(STR("Animation Walk Speed Multiplier"))
+                               : nullptr)
+    {
+        *field = rate;
+    }
+}
+
+float capsule_half_height(UObject* actor)
+{
+    FunctionCall get(field_object(actor, STR("CapsuleComponent")), STR("GetScaledCapsuleHalfHeight"));
+    return get.invoke() ? get.get<float>("ReturnValue").value_or(0.f) : 0.f;
+}
+
+} // namespace
+
+void PuppetManager::add(const core::PlayerInfo& player)
+{
+    auto& p = m_puppets[player.id];
+    p.name = player.name;
+    log_info("game", std::format("player {} '{}' joined", player.id, player.name));
+}
+
+void PuppetManager::remove(core::PlayerId id)
+{
+    const auto it = m_puppets.find(id);
+    if (it == m_puppets.end())
+    {
+        return;
+    }
+    destroy_actor(it->second.actor);
+    log_info("game", std::format("player {} '{}' left", id, it->second.name));
+    m_puppets.erase(it);
+}
+
+void PuppetManager::push(const core::PlayerTransform& transform, double now)
+{
+    // A transform can arrive before PlayerJoined on a lossy start; create the entry anyway.
+    m_puppets[transform.id].interp.push(transform, now);
+}
+
+void PuppetManager::clear()
+{
+    for (auto& [id, p] : m_puppets)
+    {
+        destroy_actor(p.actor);
+    }
+    m_puppets.clear();
+}
+
+std::vector<NameTag> PuppetManager::name_tags() const
+{
+    std::vector<NameTag> tags;
+    for (const auto& [id, p] : m_puppets)
+    {
+        auto* actor = static_cast<AActor*>(p.actor.Get());
+        if (!actor || p.name.empty())
+        {
+            continue;
+        }
+        const auto loc = actor->K2_GetActorLocation();
+        const float above = p.character && p.half_height > 0.f ? p.half_height + k_tag_margin : k_cube_tag_height;
+        tags.push_back({static_cast<float>(loc.X()), static_cast<float>(loc.Y()), static_cast<float>(loc.Z()) + above,
+                        p.name});
+    }
+    return tags;
+}
+
+void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, double now)
+{
+    if (!world)
+    {
+        return;
+    }
+    // Every player has the same pawn class, so the local capsule says how high a remote one's centre is.
+    const float player_half = local_pawn ? capsule_half_height(local_pawn) : 0.f;
+    for (auto& [id, p] : m_puppets)
+    {
+        auto pose = p.interp.sample(now);
+        if (!pose)
+        {
+            continue;  // no transform yet
+        }
+        UObject* actor = p.actor.Get();
+        if (!actor)
+        {
+            if (now < p.next_spawn_attempt)
+            {
+                continue;
+            }
+            p.next_spawn_attempt = now + k_spawn_retry;
+            actor = spawn(world, id, p, *pose);
+            if (!actor)
+            {
+                continue;
+            }
+        }
+        pose->rot.pitch = 0.f;  // the pawn turns with yaw only; pitch is the camera
+        pose->rot.roll = 0.f;
+        if (p.character && player_half > 0.f && p.half_height > 0.f)
+        {
+            pose->pos.z += p.half_height - player_half;  // same feet height
+        }
+        place_actor(actor, *pose);
+        if (p.character)
+        {
+            animate(actor, p, *pose, now);
+        }
+    }
+}
+
+UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose)
+{
+    UObject* actor = spawn_character(world, id, p, pose);
+    if (!actor)
+    {
+        actor = spawn_cube(world, pose);
+        p.character = false;
+        p.half_height = 0.f;
+    }
+    if (!actor)
+    {
+        log_warn("game", std::format("could not spawn puppet for '{}'", p.name));
+        return nullptr;
+    }
+    p.actor = RC::Unreal::FWeakObjectPtr(actor);
+    p.last_time = -1.0;
+    log_info("game", std::format("spawned puppet for '{}' ({})", p.name,
+                                 p.character ? short_class_name(character_class(id)) : "cube"));
+    return actor;
+}
+
+UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p,
+                                        const core::Pose& pose)
+{
+    UObject* actor = m_spawner.spawn(world, character_class(id), pose);
+    if (!actor)
+    {
+        return nullptr;
+    }
+    // Players walk through it, and nothing in the world (trash, bins, traces) reacts to it.
+    static_cast<AActor*>(actor)->SetActorEnableCollision(false);
+    // Without a controller the movement component would zero the velocity the animation reads.
+    if (UObject* movement = field_object(actor, STR("CharacterMovement")))
+    {
+        set_component_tick(movement, false);
+    }
+    p.character = true;
+    p.half_height = capsule_half_height(actor);
+    p.anim_base_speed = float_field(actor, STR("BaseWalkAnimationMovementSpeed"));
+    p.speed = 0.f;
+    p.running = false;
+    log_info("game", std::format("puppet walk cycle {:.0f} cm/s, player walks at {:.0f} cm/s",
+                                    p.anim_base_speed, player_walk_speed()));
+    return actor;
+}
+
+float PuppetManager::player_walk_speed()
+{
+    if (m_walk_speed < 0.f)
+    {
+        UObject* cdo = RC::Unreal::UObjectGlobals::StaticFindObject<UObject*>(
+            nullptr, nullptr, STR("/Game/Blueprints/PlayerCharacter_BP.Default__PlayerCharacter_BP_C"));
+        m_walk_speed = float_field(field_object(cdo, STR("CharacterMovement")), STR("MaxWalkSpeed"));
+        if (m_walk_speed <= 0.f)
+        {
+            log_warn("game", "can't read the player's walk speed; puppets won't run");
+        }
+    }
+    return m_walk_speed;
+}
+
+void PuppetManager::animate(UObject* actor, Puppet& p, const core::Pose& pose, double now)
+{
+    write_anim_flags(actor, core::k_pose_anim_ground);
+    write_movement_type(actor, 0);  // walking
+    const double dt = now - p.last_time;
+    const bool have_last = p.last_time >= 0.0 && dt > 0.0;
+    const core::Vec3 last = p.last_pos;
+    p.last_pos = pose.pos;
+    p.last_time = now;
+    if (!have_last)
+    {
+        return;
+    }
+    // Horizontal only: the customer animation has no jump or fall, so a jump in place stays idle.
+    const auto inv = static_cast<float>(1.0 / dt);
+    const core::Vec3 vel{(pose.pos.x - last.x) * inv, (pose.pos.y - last.y) * inv, 0.f};
+    UObject* movement = field_object(actor, STR("CharacterMovement"));
+    if (auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr)
+    {
+        *velocity = vel;
+    }
+
+    const float alpha = std::min(1.f, static_cast<float>(dt) / k_speed_smoothing);
+    p.speed += (std::sqrt(vel.x * vel.x + vel.y * vel.y) - p.speed) * alpha;
+    const float walk = player_walk_speed();
+    const bool running = walk > 0.f && p.speed > walk * (p.running ? k_run_exit : k_run_enter);
+    if (running != p.running)
+    {
+        p.running = running;
+        set_ground_type(actor, running ? k_ground_run : k_ground_walk);
+    }
+    // Play the walk cycle as fast as the player moves so the feet don't slide. The run keeps its own rate.
+    if (!running && p.speed > k_moving && p.anim_base_speed > 0.f)
+    {
+        set_walk_rate(actor, std::clamp(p.speed / p.anim_base_speed, k_min_walk_rate, k_max_walk_rate));
+    }
+    else if (running)
+    {
+        set_walk_rate(actor, 1.f);
+    }
+}
+
+UObject* PuppetManager::spawn_cube(RC::Unreal::UWorld* world, const core::Pose& pose)
+{
+    if (!m_cube_resolved)
+    {
+        m_cube_resolved = true;
+        m_cube_class = RC::Unreal::UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr,
+                                                                             STR("/Script/Engine.StaticMeshActor"));
+        for (const auto* path : k_cube_meshes)
+        {
+            m_cube_mesh = RC::Unreal::UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, path);
+            if (m_cube_mesh)
+            {
+                break;
+            }
+        }
+        if (!m_cube_class || !m_cube_mesh)
+        {
+            log_error("game", "no puppet character and no engine mesh to fall back on; puppets disabled");
+        }
+    }
+    if (!m_cube_class || !m_cube_mesh)
+    {
+        return nullptr;
+    }
+    const FVector loc(pose.pos.x, pose.pos.y, pose.pos.z);
+    const FRotator rot(0.f, pose.rot.yaw, 0.f);
+    AActor* actor = world->SpawnActor(static_cast<UClass*>(m_cube_class), &loc, &rot);
+    if (!actor)
+    {
+        return nullptr;
+    }
+    actor->SetActorEnableCollision(false);
+    actor->SetActorScale3D(FVector(0.5, 0.5, 1.8));  // roughly person-sized, centred on the capsule
+    if (UObject* comp = field_object(actor, STR("StaticMeshComponent")))
+    {
+        FunctionCall mobility(comp, STR("SetMobility"));
+        if (mobility.set<std::uint8_t>("NewMobility", 2))  // EComponentMobility::Movable
+        {
+            mobility.invoke();
+        }
+        FunctionCall mesh(comp, STR("SetStaticMesh"));
+        if (mesh.set<UObject*>("NewMesh", m_cube_mesh))
+        {
+            mesh.invoke();
+        }
+    }
+    return actor;
+}
+
+} // namespace gsscoop::game

@@ -1,8 +1,8 @@
 #include "Check.h"
 
-#include "core/CustomerRoster.h"
-#include "core/CustomerTasks.h"
-#include "core/Protocol.h"
+#include "core/sync/CustomerRoster.h"
+#include "core/sync/CustomerTasks.h"
+#include "core/protocol/Protocol.h"
 
 #include <string>
 #include <variant>

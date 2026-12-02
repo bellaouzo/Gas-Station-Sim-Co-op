@@ -1,0 +1,231 @@
+#include "WalkerReplicas.h"
+
+#include "CustomerAnimState.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/Log.h"
+
+#include <Unreal/AActor.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/World.hpp>
+
+#include <format>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "customers";
+constexpr double k_spawn_retry = 2.0;
+
+// Meshes whose animation Blueprints handle the customer's one-off animations: the body
+// (NPC_NBM_*_AnimBp, action) and the head (NBM_Head_ABP, dialog).
+constexpr const wchar_t* k_anim_meshes[] = {STR("Mesh"), STR("Head_SMC")};
+
+void set_hidden(UObject* actor, bool hidden)
+{
+    FunctionCall call(actor, STR("SetActorHiddenInGame"));
+    if (call.set<bool>("bNewHidden", hidden))
+    {
+        call.invoke();
+    }
+    static_cast<AActor*>(actor)->SetActorEnableCollision(!hidden);
+}
+
+} // namespace
+
+void WalkerReplicas::add(const core::CustomerSpawnMsg& spawn)
+{
+    if (spawn.id == core::k_no_entity || m_walkers.contains(spawn.id))
+    {
+        return;
+    }
+    Walker& w = m_walkers[spawn.id];
+    w.character_class = spawn.character_class;
+    w.start.pos = spawn.pos;
+    w.start.rot = spawn.rot;
+    w.vehicle = spawn.vehicle;
+}
+
+void WalkerReplicas::remove(core::NetId id)
+{
+    const auto it = m_walkers.find(id);
+    if (it != m_walkers.end())
+    {
+        destroy_actor(it->second.actor);
+        m_walkers.erase(it);
+    }
+}
+
+void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
+{
+    for (const auto& p : msg.poses)
+    {
+        const auto it = m_walkers.find(p.id);
+        if (it == m_walkers.end())
+        {
+            continue;
+        }
+        core::PlayerTransform t;
+        t.seq = msg.seq;
+        t.time = msg.time;
+        t.pose.pos = p.pos;
+        t.pose.rot = p.rot;
+        it->second.interp.push(t, now);
+        it->second.hidden = (p.flags & core::k_pose_hidden) != 0;
+        it->second.in_car = (p.flags & core::k_pose_in_vehicle) != 0;
+        it->second.anim_flags = p.flags & core::k_pose_anim_flags;
+        it->second.movement_type = static_cast<std::uint8_t>((p.flags & core::k_pose_movement_mask) >> core::k_pose_movement_shift);
+    }
+}
+
+void WalkerReplicas::update(UWorld* world, double now, const CarReplicas& cars)
+{
+    if (!world)
+    {
+        return;
+    }
+    for (auto& [id, w] : m_walkers)
+    {
+        const core::Pose pose = w.interp.sample(now).value_or(w.start);
+        UObject* actor = w.actor.Get();
+        if (!actor)
+        {
+            if (now < w.next_spawn)
+            {
+                continue;
+            }
+            w.next_spawn = now + k_spawn_retry;
+            actor = spawn(world, id, w, pose);
+            if (!actor)
+            {
+                continue;
+            }
+        }
+        move(actor, w, pose, now, w.in_car ? cars.actor(w.vehicle) : nullptr);
+    }
+}
+
+void WalkerReplicas::play(const core::CustomerAnimMsg& anim)
+{
+    const auto it = m_walkers.find(anim.id);
+    UObject* actor = it != m_walkers.end() ? it->second.actor.Get() : nullptr;
+    if (!actor)
+    {
+        return;
+    }
+    const bool action = anim.kind == core::CustomerAnimKind::Action;
+    const wchar_t* handler = action ? STR("OnStartActionAnim_Event_0") : STR("OnStartDialogAnim_Event_0");
+    for (const wchar_t* mesh_name : k_anim_meshes)
+    {
+        FunctionCall get(field_object(actor, mesh_name), STR("GetAnimInstance"));
+        UObject* instance = get.invoke() ? get.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+        FunctionCall call(instance, handler);
+        if (call.valid() && call.set<std::int32_t>(action ? "ActionID" : "DialogID", anim.anim) &&
+            call.set<UObject*>("AICharacterBase", actor))
+        {
+            call.invoke();
+        }
+    }
+}
+
+void WalkerReplicas::play_montage(const core::CustomerMontageMsg& msg)
+{
+    const auto it = m_walkers.find(msg.id);
+    UObject* actor = it != m_walkers.end() ? it->second.actor.Get() : nullptr;
+    if (actor && !game::play_montage(actor, msg) && m_missing_montages.insert(msg.montage).second)
+    {
+        log_warn(k_system, std::format("can't play montage {} on {}", msg.montage, msg.mesh));
+    }
+}
+
+UObject* WalkerReplicas::actor(core::NetId id) const
+{
+    const auto it = m_walkers.find(id);
+    return it == m_walkers.end() ? nullptr : it->second.actor.Get();
+}
+
+core::NetId WalkerReplicas::id_of(UObject* actor) const
+{
+    for (const auto& [id, w] : m_walkers)
+    {
+        if (actor && w.actor.Get() == actor)
+        {
+            return id;
+        }
+    }
+    return core::k_no_entity;
+}
+
+void WalkerReplicas::clear()
+{
+    for (auto& [id, w] : m_walkers)
+    {
+        destroy_actor(w.actor);
+    }
+    m_walkers.clear();
+}
+
+UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const core::Pose& pose)
+{
+    UObject* actor = m_spawner.spawn(world, w.character_class, pose);
+    if (!actor)
+    {
+        return nullptr;
+    }
+    // Without a controller the movement component would zero the velocity the animation reads.
+    if (UObject* movement = field_object(actor, STR("CharacterMovement")))
+    {
+        set_component_tick(movement, false);
+    }
+    w.actor = FWeakObjectPtr(actor);
+    w.hidden_shown = false;
+    w.seated = FWeakObjectPtr();
+    w.last_time = -1.0;
+    log_verbose(k_system, std::format("customer {} ({}) shown", id, short_class_name(w.character_class)));
+    return actor;
+}
+
+void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, double now, UObject* car)
+{
+    write_anim_flags(actor, w.anim_flags);
+    write_movement_type(actor, w.movement_type);
+    if (w.hidden != w.hidden_shown)
+    {
+        w.hidden_shown = w.hidden;
+        set_hidden(actor, w.hidden);
+    }
+    UObject* seated = w.seated.Get();
+    if (car && car != seated)
+    {
+        place_actor(actor, pose);
+        seat_in_car(actor, car);  // from here the car carries it, like the host's customer
+        w.seated = FWeakObjectPtr(car);
+        return;
+    }
+    if (!car && seated)
+    {
+        leave_car(actor);
+        w.seated = FWeakObjectPtr();
+        w.last_time = -1.0;
+    }
+    place_actor(actor, pose);  // also while seated: the host's pose is the seat, nothing else may move it
+    if (car)
+    {
+        return;
+    }
+    UObject* movement = field_object(actor, STR("CharacterMovement"));
+    auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
+    if (velocity && w.last_time >= 0.0 && now > w.last_time)
+    {
+        const auto inv = static_cast<float>(1.0 / (now - w.last_time));
+        *velocity = {(pose.pos.x - w.last_pos.x) * inv, (pose.pos.y - w.last_pos.y) * inv,
+                     (pose.pos.z - w.last_pos.z) * inv};
+    }
+    w.last_pos = pose.pos;
+    w.last_time = now;
+}
+
+} // namespace gsscoop::game

@@ -39,7 +39,7 @@ Key findings: **stocking doesn't use boxes in this version.** Products move betw
 |---|---|---|---|
 | `AShelf.ItemInventory` / `AShelf.Products` | inventory, `TArray<FProductsStruct>` | What is on a shelf and how much | `AddProduct`, `RemoveProduct` (customers taking, see `customers.md`), hand placement |
 | `AShelf.RestockThreshold`, `bAutoRestock`, `RestockingData`, `bUnderRestocking` | float, bool, array | Employee restock settings | settings UI, employee restock |
-| `AGSSPlayerState.ItemInventory` (confirmed at runtime) | `Slots` (`FSlotStruct`), `CurrentCapacity` | **Warehouse stock.** Per player, like the wallet, so co-op keeps one shared copy on the host (`game/WarehouseShare`) | `RemoveSoftItem`, `AddSoftItem` (deliveries) |
+| `AGSSPlayerState.ItemInventory` (confirmed at runtime) | `Slots` (`FSlotStruct`), `CurrentCapacity` | **Warehouse stock.** Per player, like the wallet, so co-op keeps one shared copy on the host (`game/shop/WarehouseShare`) | `RemoveSoftItem`, `AddSoftItem` (deliveries) |
 | `AGSSGameState.ProductsInventory` | inventory | Another stock inventory *(role unknown; maybe the station total)* | ? |
 | `AGSSPlayerState.ItemInventory` (0x320) `.money` (0x134) | float | **The player's wallet** *(hypothesis: `AddMoney` writes here)*. On a client this is that client's own player state | `AddMoney`, `SubtractMoney` |
 | `AGSSGameState.CashMoney` (0xA44) | float | Total earned at the register (stat, like `FuelEarnedMoney`) *(hypothesis)* | `AddCashMoney` |
@@ -150,7 +150,7 @@ Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `Mini
 
 ## Sync design (draft)
 
-### Implemented: shared shelf contents (protocol 5, `game/ShelfShare`)
+### Implemented: shared shelf contents (protocol 5, `game/shop/ShelfShare`)
 
 Customers still run on every machine, so shelves are shared the same way as the wallet: by watching them, not by blocking the restock UI.
 - **Which shelves:** every shelf the entity registry knows. The host registers all `AShelf` actors at session start (`docs/protocol.md`, "Entities").
@@ -162,10 +162,10 @@ Customers still run on every machine, so shelves are shared the same way as the 
 - `[Features] ShareShelves` (default 1) turns it off.
 
 Not covered yet:
-- **The warehouse** is shared separately, by `game/WarehouseShare` (protocol 7, see `orders.md`). Restocking from the toolbar changes both the shelf and the warehouse, and each syncs on its own.
+- **The warehouse** is shared separately, by `game/shop/WarehouseShare` (protocol 7, see `orders.md`). Restocking from the toolbar changes both the shelf and the warehouse, and each syncs on its own.
 - Shelves built during a session aren't registered as entities yet.
 
-### Implemented: remote checkout (protocol 18, `game/RemoteCheckout`)
+### Implemented: remote checkout (protocol 18, `game/shop/RemoteCheckout`)
 
 - **Host:** polls each register's `GetCurrentUser` twice a second. When the customer it serves next changes, it sends `CheckoutBasket {register, customer, items}`, plus one per register to joining players. The products come from the customer's `ItemInventory` (filled while shopping); if that is empty, from the register's `CashBasket` inventory or `ProductsToScan`. A first test read `ProductsToScan` right after `PutProductByCustomer` and found it empty, and hooking that call missed customers already at the counter when the session started.
 - **Client registers after joining:** the client's own customers are removed when it joins, but a register whose customer was removed kept `bCustomerWaitingToBeServed` with an empty queue. The client calls `ResetQueue` and clears the flag on its registers once they are matched to the host's.
@@ -186,7 +186,7 @@ Not covered yet:
 - **Cleanup:** when the host customer's task moves on (after the checkout, if one is running), or it despawns, or the session ends, the client calls `LeaveQueue` on its register, empties the replica's inventory and clears its task.
 - **Not yet:** pumps. Untested in game: whether the native minigame accepts a replica with a spawned task, and what the game does with the replica after its fake task ends.
 
-### Implemented: register lock (protocol 6, `game/StationLocks`)
+### Implemented: register lock (protocol 6, `game/shop/StationLocks`)
 
 - Each side watches its registered registers (`ACashShop.bMinigameActive`). When the local player starts the checkout minigame, the register is claimed on the host (`LockClaim`). When it ends, the register is released.
 - The host keeps the lock table (first claim wins) and broadcasts `LockState`.

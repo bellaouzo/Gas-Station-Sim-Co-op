@@ -1,9 +1,9 @@
 #include "Check.h"
 #include "StubTransport.h"
 
-#include "core/LockTable.h"
-#include "core/Protocol.h"
-#include "core/Session.h"
+#include "core/sync/LockTable.h"
+#include "core/protocol/Protocol.h"
+#include "core/session/Session.h"
 #include "core/Version.h"
 
 #include <vector>

@@ -1,8 +1,8 @@
 #include "Check.h"
 
 #include "net/SteamTransport.h"
-#include "platform/SteamCallbacks.h"
-#include "platform/SteamNetworking.h"
+#include "platform/steam/SteamCallbacks.h"
+#include "platform/steam/SteamNetworking.h"
 
 #include <chrono>
 #include <cstring>

@@ -3,7 +3,7 @@
 #include "Check.h"
 #include "StubTransport.h"
 
-#include "core/Session.h"
+#include "core/session/Session.h"
 
 #include <algorithm>
 #include <memory>

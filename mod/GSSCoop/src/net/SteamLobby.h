@@ -1,7 +1,7 @@
 #pragma once
 // A friends-only Steam lobby that carries the host's Steam ID, so friends can join through invites and
 // "Join game" instead of typing an address. Game thread only.
-#include "platform/SteamTypes.h"
+#include "platform/steam/SteamTypes.h"
 
 #include <cstdint>
 #include <optional>

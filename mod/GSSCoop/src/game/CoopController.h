@@ -1,29 +1,19 @@
 #pragma once
 // runs one co-op session from the game thread tick
-#include "ClientAuthority.h"
-#include "ClientSaves.h"
-#include "ClockShare.h"
-#include "CustomerShare.h"
-#include "EntityRegistry.h"
-#include "HookRegistry.h"
-#include "LocalPlayer.h"
-#include "MainMenuButtons.h"
-#include "NetStack.h"
-#include "PauseGuard.h"
-#include "MoneyShare.h"
-#include "ShelfShare.h"
-#include "StationLocks.h"
-#include "PuppetManager.h"
-#include "QueueNotifications.h"
-#include "RemoteCheckout.h"
-#include "SaveShare.h"
-#include "SessionUi.h"
-#include "UiBridge.h"
-#include "WarehouseShare.h"
-#include "WorldJoin.h"
-#include "core/Actions.h"
-#include "core/Authority.h"
-#include "core/Session.h"
+#include "SyncSystems.h"
+#include "core/session/Actions.h"
+#include "core/session/Session.h"
+#include "core/sync/Authority.h"
+#include "game/engine/HookRegistry.h"
+#include "game/players/LocalPlayer.h"
+#include "game/session/ClientSaves.h"
+#include "game/session/NetStack.h"
+#include "game/session/SaveShare.h"
+#include "game/session/WorldJoin.h"
+#include "game/ui/MainMenuButtons.h"
+#include "game/ui/PauseGuard.h"
+#include "game/ui/SessionUi.h"
+#include "game/ui/UiBridge.h"
 #include "platform/Config.h"
 
 #include <atomic>
@@ -56,9 +46,9 @@ class CoopController
 
     // hooks stay attached with or without a session
     HookRegistry& hooks() { return m_hooks; }
-    EntityRegistry& entities() { return m_entities; }
+    EntityRegistry& entities() { return m_sync.entities(); }
     // Host: register what a client may ask for. Client: ask; `done` always runs (TimedOut without a session).
-    core::ActionHost& action_host() { return m_action_host; }
+    core::ActionHost& action_host() { return m_sync.action_host(); }
     void request_action(core::ActionId action, core::NetId entity, core::Bytes args, core::ActionDone done);
 
   private:
@@ -86,32 +76,19 @@ class CoopController
     void apply(const core::SessionEvent& event, double now);
     void serve_world(core::PeerId peer, const std::string& name, double now);
     void send_local_pose(double now);
-    void sync_entities(double now);
     void check_join_deadline(double now);
     std::string host_address() const;
 
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
-    ClientAuthority m_authority;  // before m_hooks: its block callbacks must outlive the hooks
-    StationLocks m_locks;         // same
-    RemoteCheckout m_checkout;    // same
-    PauseGuard m_pause;           // same
-    SessionUi m_ui;               // same, for the overlay's draw hook
+    SyncSystems m_sync{m_config};  // before m_hooks, like the next two: hook callbacks must outlive the hooks
+    PauseGuard m_pause;
+    SessionUi m_ui;  // for the overlay's draw hook
     HookRegistry m_hooks;
     NetStack m_net;  // before m_session, which holds a reference to its transport
     core::Transport* m_transport{};
     std::unique_ptr<core::Session> m_session;
     LocalPlayer m_local;
-    PuppetManager m_puppets;
-    EntityRegistry m_entities;
-    MoneyShare m_money;
-    ClockShare m_clock;
-    ShelfShare m_shelves;
-    WarehouseShare m_warehouse;
-    CustomerShare m_customers;
-    QueueNotifications m_notifications;  // client
-    core::ActionHost m_action_host;
-    core::ActionClient m_action_client;
     ClientSaves m_client_saves;
     std::string m_session_map;
     std::string m_join_label;                      // shown while joining: an address or "over Steam"

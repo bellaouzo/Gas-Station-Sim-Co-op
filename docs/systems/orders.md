@@ -152,7 +152,7 @@ So one carry unloads the whole order. **No `AddSoftItem` is involved.** Every `A
 
 So the host can't place an order without its PC screen open. Driving the real order widget is still possible in principle (load `PC_OrderList_WBP_C` first), but it is fragile.
 
-### Implemented instead: shared warehouse (protocol 7, `game/WarehouseShare`)
+### Implemented instead: shared warehouse (protocol 7, `game/shop/WarehouseShare`)
 
 Each player orders and unloads in their own game, as in solo play. Money is already one shared wallet (`money.md`). What becomes shared is the **warehouse**, so unloaded goods end up with everyone:
 - Each side finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`) and reads its `Slots` (`FSlotStruct`, 0x78 bytes: soft item class at 0, quantity at 0x28) twice a second. It logs the inventory's owner once.

@@ -1,8 +1,8 @@
-#include "net/SteamLobby.h"
+#include "SteamLobby.h"
 
 #include "core/Version.h"
-#include "platform/SteamApi.h"
-#include "platform/SteamCallbacks.h"
+#include "platform/steam/SteamApi.h"
+#include "platform/steam/SteamCallbacks.h"
 
 #include <cstring>
 #include <format>

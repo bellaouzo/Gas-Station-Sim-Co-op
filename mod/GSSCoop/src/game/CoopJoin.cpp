@@ -1,7 +1,7 @@
 // CoopController: starting sessions, and the ways a client gets to a host (menu, invites, the Co-op tab).
 #include "CoopController.h"
 
-#include "Log.h"
+#include "game/engine/Log.h"
 
 #include <Unreal/World.hpp>
 

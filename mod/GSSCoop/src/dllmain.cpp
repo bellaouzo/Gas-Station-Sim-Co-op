@@ -1,9 +1,9 @@
 // UE4SS entry point, the mod itself lives in game/CoopController
 #include "core/Version.h"
 #include "game/CoopController.h"
-#include "game/CoopPanel.h"
-#include "game/Log.h"
-#include "game/UiBridge.h"
+#include "game/ui/CoopPanel.h"
+#include "game/engine/Log.h"
+#include "game/ui/UiBridge.h"
 #include "platform/Config.h"
 #include "common/Platform.h"
 

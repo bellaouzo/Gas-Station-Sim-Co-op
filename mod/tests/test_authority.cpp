@@ -1,6 +1,6 @@
 #include "Check.h"
 
-#include "core/Authority.h"
+#include "core/sync/Authority.h"
 
 using gsscoop::core::Role;
 using gsscoop::core::suppress_mode_from_int;

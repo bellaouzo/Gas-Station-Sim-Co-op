@@ -5,24 +5,27 @@ set(TARGET GSSCoop)
 add_library(${TARGET} SHARED
     src/dllmain.cpp
 
-    src/core/Actions.cpp
-    src/core/Authority.cpp
-    src/core/CustomerRoster.cpp
-    src/core/CustomerTasks.cpp
     src/core/Bytes.cpp
-    src/core/ClockSync.cpp
-    src/core/EntityTable.cpp
     src/core/HookTable.cpp
-    src/core/Interpolator.cpp
-    src/core/LockTable.cpp
-    src/core/MoneySync.cpp
-    src/core/Protocol.cpp
-    src/core/ProtocolRead.cpp
-    src/core/Session.cpp
-    src/core/SessionWorld.cpp
-    src/core/StockSync.cpp
     src/core/UiState.cpp
-    src/core/WorldTransfer.cpp
+
+    src/core/protocol/Protocol.cpp
+    src/core/protocol/ProtocolRead.cpp
+
+    src/core/session/Actions.cpp
+    src/core/session/Session.cpp
+    src/core/session/SessionWorld.cpp
+    src/core/session/WorldTransfer.cpp
+
+    src/core/sync/Authority.cpp
+    src/core/sync/ClockSync.cpp
+    src/core/sync/CustomerRoster.cpp
+    src/core/sync/CustomerTasks.cpp
+    src/core/sync/EntityTable.cpp
+    src/core/sync/Interpolator.cpp
+    src/core/sync/LockTable.cpp
+    src/core/sync/MoneySync.cpp
+    src/core/sync/StockSync.cpp
 
     src/net/EnetTransport.cpp
     src/net/MultiTransport.cpp
@@ -31,46 +34,56 @@ add_library(${TARGET} SHARED
 
     src/platform/Config.cpp
     src/platform/SaveGuard.cpp
-    src/platform/SteamApi.cpp
-    src/platform/SteamCallbacks.cpp
-    src/platform/SteamNetworking.cpp
     src/platform/WorldSave.cpp
 
-    src/game/ClientAuthority.cpp
-    src/game/ClientSaves.cpp
-    src/game/CarPaint.cpp
-    src/game/CashRegister.cpp
-    src/game/CarReplicas.cpp
-    src/game/CustomerAnimState.cpp
-    src/game/ReplicaSpawn.cpp
-    src/game/WalkerReplicas.cpp
-    src/game/ClockShare.cpp
-    src/game/CustomerShare.cpp
-    src/game/CustomerTaskRead.cpp
+    src/platform/steam/SteamApi.cpp
+    src/platform/steam/SteamCallbacks.cpp
+    src/platform/steam/SteamNetworking.cpp
+
     src/game/CoopController.cpp
     src/game/CoopJoin.cpp
-    src/game/CoopPanel.cpp
-    src/game/EntityRegistry.cpp
-    src/game/FunctionCall.cpp
-    src/game/HookProbe.cpp
-    src/game/HookRegistry.cpp
-    src/game/LocalPlayer.cpp
-    src/game/MainMenuButtons.cpp
-    src/game/Log.cpp
-    src/game/MoneyShare.cpp
-    src/game/NetStack.cpp
-    src/game/PauseGuard.cpp
-    src/game/Overlay.cpp
-    src/game/PuppetManager.cpp
-    src/game/QueueNotifications.cpp
-    src/game/RemoteCheckout.cpp
-    src/game/SaveShare.cpp
-    src/game/SessionUi.cpp
-    src/game/ShelfShare.cpp
-    src/game/StationLocks.cpp
-    src/game/WarehouseShare.cpp
-    src/game/Wallet.cpp
-    src/game/WorldJoin.cpp
+    src/game/SyncSystems.cpp
+
+    src/game/customers/ClientAuthority.cpp
+    src/game/customers/CustomerShare.cpp
+    src/game/customers/CustomerTaskRead.cpp
+    src/game/customers/QueueNotifications.cpp
+
+    src/game/customers/replicas/CarPaint.cpp
+    src/game/customers/replicas/CarReplicas.cpp
+    src/game/customers/replicas/CustomerAnimState.cpp
+    src/game/customers/replicas/WalkerReplicas.cpp
+
+    src/game/economy/ClockShare.cpp
+    src/game/economy/MoneyShare.cpp
+    src/game/economy/Wallet.cpp
+
+    src/game/engine/EntityRegistry.cpp
+    src/game/engine/FunctionCall.cpp
+    src/game/engine/HookProbe.cpp
+    src/game/engine/HookRegistry.cpp
+    src/game/engine/Log.cpp
+    src/game/engine/ReplicaSpawn.cpp
+
+    src/game/players/LocalPlayer.cpp
+    src/game/players/PuppetManager.cpp
+
+    src/game/session/ClientSaves.cpp
+    src/game/session/NetStack.cpp
+    src/game/session/SaveShare.cpp
+    src/game/session/WorldJoin.cpp
+
+    src/game/shop/CashRegister.cpp
+    src/game/shop/RemoteCheckout.cpp
+    src/game/shop/ShelfShare.cpp
+    src/game/shop/StationLocks.cpp
+    src/game/shop/WarehouseShare.cpp
+
+    src/game/ui/CoopPanel.cpp
+    src/game/ui/MainMenuButtons.cpp
+    src/game/ui/Overlay.cpp
+    src/game/ui/PauseGuard.cpp
+    src/game/ui/SessionUi.cpp
 )
 
 target_include_directories(${TARGET} PRIVATE

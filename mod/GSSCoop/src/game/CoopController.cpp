@@ -1,8 +1,8 @@
 #include "CoopController.h"
 
-#include "HookProbe.h"
-#include "Log.h"
-#include "core/Authority.h"
+#include "game/engine/HookProbe.h"
+#include "game/engine/Log.h"
+#include "core/sync/Authority.h"
 #include "core/Version.h"
 #include "common/Ini.h"
 #include "common/Platform.h"
@@ -16,12 +16,8 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr double k_action_timeout = 10.0;
 // Added to the transport's connect timeout: the host answered but never sent Welcome or Reject.
 constexpr double k_handshake_grace = 5.0;
-
-// station actors every later sync system refers to; native class names, subclasses included
-constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf", L"FuelStation", L"CashShop", L"TrashBin"};
 
 } // namespace
 
@@ -34,22 +30,7 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
         add_hook_probe(m_hooks);
     }
     m_suppress_mode = core::suppress_mode_from_int(m_config.suppress_client_logic);
-    if (m_suppress_mode != core::SuppressMode::Off)
-    {
-        m_authority.install(m_hooks);
-    }
-    if (m_config.lock_stations)
-    {
-        m_locks.install(m_hooks);
-    }
-    if (m_config.share_customers)
-    {
-        m_customers.install(m_hooks);
-    }
-    if (m_config.share_customers && m_config.serve_host_customers)
-    {
-        m_checkout.install(m_hooks);
-    }
+    m_sync.install(m_hooks, m_suppress_mode != core::SuppressMode::Off);
     m_ui.install(m_hooks, m_config.show_overlay, m_config.name_tags);
     m_menu.install(m_hooks);
     m_save_share.install(m_hooks);
@@ -61,8 +42,7 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
 
 CoopController::~CoopController()
 {
-    m_locks.stop();  // its block callback reads m_entities, which is destroyed before the hooks
-    m_checkout.detach();  // same, and the world may be gone, so it leaves the replicas alone
+    m_sync.detach();
     m_session.reset();
     m_net.shutdown();
 }
@@ -81,8 +61,8 @@ void CoopController::tick()
     handle_lobby(now);
     handle_menu(now);
     tick_world_join(now);
-    m_authority.set_active(core::suppression_active(m_suppress_mode, m_session != nullptr,
-                                                    m_session ? m_session->role() : core::Role::Host));
+    m_sync.set_suppressing(core::suppression_active(m_suppress_mode, m_session != nullptr,
+                                                   m_session ? m_session->role() : core::Role::Host));
     update_ui(now);
     if (!m_session)
     {
@@ -104,9 +84,8 @@ void CoopController::tick()
         send_local_pose(now);
         m_pause.set_active(m_config.no_pause_in_session);
         m_pause.tick(m_local.world(now), m_local.pawn(now));
-        m_puppets.update(m_local.world(now), m_local.pawn(now), now);
-        m_customers.update(m_local.world(now), now);
-        sync_entities(now);
+        m_sync.update(m_local.world(now), m_local.pawn(now), now);
+        m_sync.tick(*m_session, now);
     }
 }
 
@@ -126,40 +105,10 @@ std::string CoopController::host_address() const
     return m_net.using_steam() ? std::string("the host over Steam") : std::format("{}:{}", m_config.join_address, m_config.port);
 }
 
-void CoopController::sync_entities(double now)
-{
-    m_entities.tick(now);
-    for (const auto& msg : m_entities.take_outgoing())
-    {
-        m_session->broadcast(msg);
-    }
-    m_money.tick(*m_session, now);
-    m_clock.tick(*m_session, now);
-    m_shelves.tick(*m_session, m_entities, now);
-    m_warehouse.tick(*m_session, now);
-    m_locks.tick(*m_session, m_entities, now);
-    m_customers.tick(*m_session, now);
-    if (m_session->role() == core::Role::Client && m_customers.showing_replicas())
-    {
-        m_notifications.tick(m_customers.tasks(), now);
-    }
-    m_checkout.tick(*m_session, now);
-    m_action_client.expire(now, k_action_timeout);
-}
-
 void CoopController::request_action(core::ActionId action, core::NetId entity, core::Bytes args,
                                     core::ActionDone done)
 {
-    if (!m_session || m_session->role() != core::Role::Client || !m_session->active())
-    {
-        if (done)
-        {
-            done(core::ActionOutcome{0, action, entity, core::ActionStatus::TimedOut, {}});
-        }
-        return;
-    }
-    m_session->send_to_host(
-        m_action_client.request(action, entity, std::move(args), platform::now_seconds(), std::move(done)));
+    m_sync.request_action(m_session.get(), action, entity, std::move(args), std::move(done), platform::now_seconds());
 }
 
 void CoopController::handle_requests(double now)
@@ -196,44 +145,7 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     m_transport = transport;
     m_session = std::make_unique<core::Session>(
         *m_transport, core::SessionConfig{role, m_config.player_name, m_net.identity()});
-    m_entities.start(role);
-    if (m_config.share_money)
-    {
-        m_money.start(role);
-    }
-    if (m_config.sync_time)
-    {
-        m_clock.start(role);
-    }
-    if (m_config.share_shelves)
-    {
-        m_shelves.start(role);
-    }
-    if (m_config.share_warehouse)
-    {
-        m_warehouse.start(role);
-    }
-    if (m_config.lock_stations)
-    {
-        m_locks.start(role);
-    }
-    if (m_config.share_customers)
-    {
-        // Replicas only replace customers the client no longer spawns itself.
-        m_customers.start(role, m_entities, core::suppression_active(m_suppress_mode, true, role));
-        if (m_config.serve_host_customers)
-        {
-            m_checkout.start(role, m_entities, m_customers);
-        }
-    }
-    if (role == core::Role::Host)
-    {
-        for (const auto* cls : k_shared_actor_classes)
-        {
-            m_entities.add_all_of(cls);
-        }
-        m_entities.take_outgoing();  // nobody has joined yet; joiners get the snapshot
-    }
+    m_sync.start(role, core::suppression_active(m_suppress_mode, true, role));
     m_session->set_map(map);
     m_session_map = map;
     m_next_send = now;
@@ -262,17 +174,7 @@ void CoopController::stop(std::string_view reason)
     m_session.reset();
     m_transport = nullptr;
     m_pause.set_active(false);
-    m_checkout.stop();  // first: it takes the replicas out of the register queue
-    m_notifications.stop();
-    m_puppets.clear();
-    m_entities.stop();
-    m_money.stop();
-    m_clock.stop();
-    m_shelves.stop();
-    m_warehouse.stop();
-    m_locks.stop();
-    m_customers.stop();
-    m_action_client.fail_all();
+    m_sync.stop();
     m_session_map.clear();
     log_info("session", std::format("session ended ({})", reason));
     if (was_client)
@@ -319,7 +221,10 @@ void CoopController::pump_network(double now)
     for (const auto& event : m_session->take_events())
     {
         m_ui.on_event(event, m_session->role() == core::Role::Host, now);
-        apply(event, now);
+        if (!m_sync.apply(*m_session, event, now))
+        {
+            apply(event, now);
+        }
         if (!m_session)
         {
             return;  // apply() ended the session
@@ -341,151 +246,6 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                 log_error("session",
                           std::format("host refused: {} ({})", core::reject_reason_text(e.reason), e.message));
                 stop("refused by the host");
-            }
-            else if constexpr (std::is_same_v<T, core::ev::RemoteJoined>)
-            {
-                m_puppets.add(e.player);
-                if (m_session->role() == core::Role::Host)
-                {
-                    for (const auto& msg : m_entities.snapshot())
-                    {
-                        m_session->send_to_player(e.player.id, msg);
-                    }
-                    m_money.on_join(*m_session, e.player.id, now);
-                    m_clock.on_join(*m_session, e.player.id, now);
-                    m_shelves.on_join(*m_session, m_entities, e.player.id);
-                    m_warehouse.on_join(*m_session, e.player.id, now);
-                    m_locks.on_join(*m_session, e.player.id);
-                    m_customers.on_join(*m_session, e.player.id);
-                    m_checkout.on_join(*m_session, e.player.id);
-                }
-            }
-            else if constexpr (std::is_same_v<T, core::ev::WarehouseDelta>)
-            {
-                m_warehouse.on_delta(*m_session, e.delta, now);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::WarehouseContents>)
-            {
-                m_warehouse.on_contents(e.contents);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::WarehouseStock>)
-            {
-                m_warehouse.on_stock(e.stock);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::ShelfDelta>)
-            {
-                m_shelves.on_delta(*m_session, m_entities, e.delta);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::ShelfContents>)
-            {
-                m_shelves.on_contents(e.contents);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::ShelfStock>)
-            {
-                m_shelves.on_stock(e.stock);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::TimeSync>)
-            {
-                m_clock.on_sync(e.time, now);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::MoneyDelta>)
-            {
-                m_money.on_delta(*m_session, e.from, e.delta, now);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::MoneyState>)
-            {
-                m_money.on_state(*m_session, e.balance, now);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::EntityBound>)
-            {
-                m_entities.on_bind(e.bind);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::EntityGone>)
-            {
-                m_entities.on_gone(e.id);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::RemoteLeft>)
-            {
-                m_puppets.remove(e.id);
-                if (m_session->role() == core::Role::Host)
-                {
-                    if (e.timed_out)
-                    {
-                        log_warn("session", std::format("player {} stopped responding (game crashed or connection lost)",
-                                                        e.id));
-                    }
-                    m_locks.on_left(*m_session, e.id);
-                }
-            }
-            else if constexpr (std::is_same_v<T, core::ev::LockClaim>)
-            {
-                m_locks.on_claim(*m_session, e.from, e.station);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::LockRelease>)
-            {
-                m_locks.on_release(*m_session, e.from, e.station);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::LockState>)
-            {
-                m_locks.on_state(e.state);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::RemoteTransform>)
-            {
-                if (m_config.sync_players)
-                {
-                    m_puppets.push(e.transform, now);
-                }
-            }
-            else if constexpr (std::is_same_v<T, core::ev::ActionRequest>)
-            {
-                auto out = m_action_host.handle(e.from, e.request);
-                m_session->send_to_player(e.from, out.result);
-                if (out.applied)
-                {
-                    m_session->broadcast(*out.applied);
-                }
-            }
-            else if constexpr (std::is_same_v<T, core::ev::CustomerSpawn>)
-            {
-                m_customers.on_spawn(e.spawn);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::CustomerGone>)
-            {
-                m_checkout.on_customer_gone(e.id);
-                m_customers.on_gone(e.id);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::AiTransforms>)
-            {
-                m_customers.on_transforms(e.transforms, now);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::CustomerAnim>)
-            {
-                m_customers.on_anim(e.anim);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::CustomerMontage>)
-            {
-                m_customers.on_montage(e.montage);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::CustomerTask>)
-            {
-                m_customers.on_task(e.task);
-                m_checkout.on_task(e.task);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::CheckoutBasket>)
-            {
-                m_checkout.on_basket(e.basket);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::CheckoutResult>)
-            {
-                m_checkout.on_result(e.from, e.result);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::ActionResult>)
-            {
-                m_action_client.on_result(e.result);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::ActionApplied>)
-            {
-                m_action_client.on_applied(e.applied);
             }
             else if constexpr (std::is_same_v<T, core::ev::WorldRequested>)
             {
@@ -608,7 +368,7 @@ void CoopController::update_ui(double now)
                          : (m_session->active() ? core::UiState::Mode::Connected : core::UiState::Mode::Joining);
         view.detail = view.mode == core::UiState::Mode::Joining ? m_join_label : std::string{};
         view.players = m_session->players();
-        view.name_tags = m_puppets.name_tags();
+        view.name_tags = m_sync.name_tags();
     }
     if (m_world_join.busy())
     {

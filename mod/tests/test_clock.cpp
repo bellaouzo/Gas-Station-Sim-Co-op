@@ -1,7 +1,7 @@
 #include "Check.h"
 
-#include "core/ClockSync.h"
-#include "core/Protocol.h"
+#include "core/sync/ClockSync.h"
+#include "core/protocol/Protocol.h"
 
 using namespace gsscoop::core;
 

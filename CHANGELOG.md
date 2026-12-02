@@ -83,6 +83,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Faster join failure. A client gives up after 5 s when the host doesn't answer and logs the address with likely causes. A host that answers but never accepts the join is dropped after 10 s, and a refused join ends the session at once.
 
 ### Changed
+- The GSSCoop source is grouped into subfolders by system (`game/customers/replicas/`, `core/sync/`, `platform/steam/` and so on), and the synced systems moved out of `CoopController` into `SyncSystems`. No behaviour change. `docs/CONVENTIONS.md` says when to add a subfolder.
 - `scripts/launch-two.ps1` lays the instances out in columns on the primary screen, each game with its UE4SS Debugging Tools window below it (always on top). The UE4SS text consoles are minimized and other screens are left alone. A hidden watcher (`-Watch`) puts the windows back when loading a save applies the game's own resolution setting, and exits when the games close. `-LayoutOnly` re-applies the layout once. Window helpers are in `scripts/lib/WindowLayout.ps1`.
 - `scripts/build.ps1` only runs the CMake configure step for a new build dir or with `-Reconfigure`. A no-change build dropped from ~45 s to ~3 s.
 - Shared code moved to `mod/common` (the GSSCommon static lib: clock, focus, INI helpers).

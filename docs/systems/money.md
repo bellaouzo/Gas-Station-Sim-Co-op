@@ -130,7 +130,7 @@ Wages (`UEmployeeShift:TryToPaySalary`), loans (`UPC_BankTab:RequestLoan` / `Pay
 
 ## Sync design (draft)
 
-### Implemented: shared wallet (protocol 3, `game/MoneyShare`)
+### Implemented: shared wallet (protocol 3, `game/economy/MoneyShare`)
 
 Customers still run on every machine, so the first version shares the **wallet** by watching it rather than by blocking clients:
 - Every tick, each side reads `GSSPlayerState:GetMoney` (`FloatProperty ReturnValue`). `core::MoneySync` compares it with the last known balance, so native purchases with no UFunction call are caught too.

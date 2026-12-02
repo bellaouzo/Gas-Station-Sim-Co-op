@@ -1,0 +1,148 @@
+#include "CarReplicas.h"
+
+#include "CarPaint.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/Log.h"
+
+#include <Unreal/UObject.hpp>
+#include <Unreal/World.hpp>
+
+#include <format>
+#include <utility>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "customers";
+constexpr double k_spawn_retry = 2.0;
+
+// The replica only follows the host: no physics, no driving logic of its own.
+void make_inert(UObject* actor)
+{
+    if (UObject* root = field_object(actor, STR("RootComponent")))
+    {
+        FunctionCall physics(root, STR("SetSimulatePhysics"));
+        if (physics.set<bool>("bSimulate", false))
+        {
+            physics.invoke();
+        }
+    }
+    if (UObject* movement = field_object(actor, STR("VehicleMovement")))
+    {
+        FunctionCall(movement, STR("Deactivate")).invoke();
+        set_component_tick(movement, false);
+    }
+}
+
+} // namespace
+
+void CarReplicas::add(const core::CustomerSpawnMsg& spawn)
+{
+    if (spawn.vehicle == core::k_no_entity || spawn.vehicle_class.empty() || m_cars.contains(spawn.vehicle))
+    {
+        return;  // a second passenger names a car we already have
+    }
+    Car& car = m_cars[spawn.vehicle];
+    car.vehicle_class = spawn.vehicle_class;
+    car.paint_colors = spawn.paint_colors;
+    car.paint_scalars = spawn.paint_scalars;
+    car.start.pos = spawn.vehicle_pos;
+    car.start.rot = spawn.vehicle_rot;
+}
+
+void CarReplicas::remove(core::NetId id)
+{
+    const auto it = m_cars.find(id);
+    if (it != m_cars.end())
+    {
+        destroy_actor(it->second.actor);
+        m_cars.erase(it);
+    }
+}
+
+void CarReplicas::push(const core::AiTransformsMsg& msg, double now)
+{
+    for (const auto& p : msg.poses)
+    {
+        const auto it = m_cars.find(p.id);
+        if (it != m_cars.end())
+        {
+            core::PlayerTransform t;
+            t.seq = msg.seq;
+            t.time = msg.time;
+            t.pose.pos = p.pos;
+            t.pose.rot = p.rot;
+            it->second.interp.push(t, now);
+        }
+    }
+}
+
+void CarReplicas::update(UWorld* world, double now)
+{
+    if (!world)
+    {
+        return;
+    }
+    for (auto& [id, car] : m_cars)
+    {
+        const core::Pose pose = car.interp.sample(now).value_or(car.start);
+        UObject* actor = car.actor.Get();
+        if (!actor)
+        {
+            if (now < car.next_spawn)
+            {
+                continue;
+            }
+            car.next_spawn = now + k_spawn_retry;
+            if (car.shown && !std::exchange(car.lost_logged, true))
+            {
+                log_warn(k_system, std::format("car {} was removed by this game; showing it again", id));
+            }
+            actor = spawn(world, id, car, pose);
+            car.actor = FWeakObjectPtr(actor);
+            if (!actor)
+            {
+                continue;
+            }
+            car.shown = true;
+        }
+        place_actor(actor, pose);
+    }
+}
+
+UObject* CarReplicas::actor(core::NetId id) const
+{
+    const auto it = m_cars.find(id);
+    return it != m_cars.end() ? it->second.actor.Get() : nullptr;
+}
+
+void CarReplicas::clear()
+{
+    for (auto& [id, car] : m_cars)
+    {
+        destroy_actor(car.actor);
+    }
+    m_cars.clear();
+}
+
+UObject* CarReplicas::spawn(UWorld* world, core::NetId id, const Car& car, const core::Pose& pose)
+{
+    UObject* actor = m_spawner.spawn(world, car.vehicle_class, pose);
+    if (!actor)
+    {
+        return nullptr;
+    }
+    make_inert(actor);
+    // BeginPlay already gave the replica its own random colour; paint it like the host's car.
+    const std::size_t painted = apply_paint(actor, car.paint_colors, car.paint_scalars);
+    log_info(k_system, std::format("car {} ({}) shown, {} of {} paint values applied", id,
+                                   short_class_name(car.vehicle_class), painted,
+                                   car.paint_colors.size() + car.paint_scalars.size()));
+    return actor;
+}
+
+} // namespace gsscoop::game

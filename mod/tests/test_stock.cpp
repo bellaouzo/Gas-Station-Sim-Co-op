@@ -1,7 +1,7 @@
 #include "Check.h"
 
-#include "core/Protocol.h"
-#include "core/StockSync.h"
+#include "core/protocol/Protocol.h"
+#include "core/sync/StockSync.h"
 
 using namespace gsscoop::core;
 

@@ -1,0 +1,76 @@
+#pragma once
+// game thread only. puppets are held weakly so a map change just respawns them.
+// A puppet is a customer character spawned without AI, animated from its speed. If that class can't
+// be loaded it falls back to a cube.
+#include "game/ui/Overlay.h"
+#include "game/engine/ReplicaSpawn.h"
+#include "core/sync/Interpolator.h"
+#include "core/protocol/Protocol.h"
+#include "core/Types.h"
+
+#include <Unreal/FWeakObjectPtr.hpp>
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace RC::Unreal
+{
+class UObject;
+class UWorld;
+} // namespace RC::Unreal
+
+namespace gsscoop::game
+{
+
+class PuppetManager
+{
+  public:
+    void add(const core::PlayerInfo& player);
+    void remove(core::PlayerId id);
+    void push(const core::PlayerTransform& transform, double now);
+
+    // Spawns missing puppets, then moves each one to its interpolated pose. local_pawn is only used
+    // to put the puppet's feet where the remote player's capsule stands.
+    void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* local_pawn, double now);
+
+    // destroys the actors too
+    void clear();
+
+    std::size_t size() const { return m_puppets.size(); }
+
+    // Above each spawned puppet's head.
+    std::vector<NameTag> name_tags() const;
+
+  private:
+    struct Puppet
+    {
+        std::string name;
+        core::Interpolator interp;
+        RC::Unreal::FWeakObjectPtr actor;
+        double next_spawn_attempt{};
+        bool character{};      // false for the cube
+        float half_height{};   // the puppet's capsule, 0 for the cube
+        float anim_base_speed{};  // BaseWalkAnimationMovementSpeed, the speed the walk cycle is made for
+        core::Vec3 last_pos;
+        double last_time{-1.0};
+        float speed{};             // smoothed, horizontal
+        bool running{};
+    };
+
+    RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose);
+    RC::Unreal::UObject* spawn_character(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p,
+                                         const core::Pose& pose);
+    RC::Unreal::UObject* spawn_cube(RC::Unreal::UWorld* world, const core::Pose& pose);
+    void animate(RC::Unreal::UObject* actor, Puppet& p, const core::Pose& pose, double now);
+    float player_walk_speed();
+
+    std::map<core::PlayerId, Puppet> m_puppets;
+    ReplicaSpawner m_spawner;
+    RC::Unreal::UObject* m_cube_class{};
+    RC::Unreal::UObject* m_cube_mesh{};
+    bool m_cube_resolved{};
+    float m_walk_speed{-1.f};  // the player pawn's default MaxWalkSpeed, 0 if unknown
+};
+
+} // namespace gsscoop::game

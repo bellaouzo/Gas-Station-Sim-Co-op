@@ -1,7 +1,7 @@
 #include "Check.h"
 #include "SessionLoopback.h"
 
-#include "core/Session.h"
+#include "core/session/Session.h"
 #include "core/Version.h"
 
 #include <algorithm>

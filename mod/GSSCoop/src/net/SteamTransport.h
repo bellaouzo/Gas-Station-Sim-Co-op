@@ -3,7 +3,7 @@
 // send() and disconnect() included, belongs to the game thread.
 #include "core/Transport.h"
 #include "core/Types.h"
-#include "platform/SteamTypes.h"
+#include "platform/steam/SteamTypes.h"
 
 #include <chrono>
 #include <cstdint>

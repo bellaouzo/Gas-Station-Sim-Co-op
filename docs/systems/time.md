@@ -123,7 +123,7 @@ Nothing else follows: no economy, save, price, mail or quest call in the remaini
 
 ## Sync design (draft)
 
-### Implemented (protocol 4, `game/ClockShare`)
+### Implemented (protocol 4, `game/economy/ClockShare`)
 
 - **Host:** reads `AGSSGameState.TimeStruct` every tick. When the minute changes, it broadcasts `TimeSync`: the four `TimeStruct` fields, plus the sky's `Time of Day` and `Internal Time of Day`, copied raw so the `TimeOfDay` scale doesn't matter. It also sends `TimeSync` to every player that joins.
 - **Client:** keeps its own clock running. It only writes the host values (`TimeStruct` and both sky fields) when its clock is 2 or more game minutes off, so small drift never repeats or skips an hour tick. If a snap is needed again within 10 s, it logs once that something else keeps driving the clock.

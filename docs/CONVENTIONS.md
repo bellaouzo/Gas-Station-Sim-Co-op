@@ -16,9 +16,21 @@ mod/GSSCoop/         UE4SS C++ mod (shipped)
   src/dllmain.cpp    entry point only (start_mod / uninstall_mod, CppUserModBase subclass)
   src/core/          pure logic: protocol encode/decode, interpolation, session state.
                      Plain structs in, plain structs out. NO UE4SS / Unreal includes.
-  src/net/           ENet transport and network thread. No UE4SS includes.
-  src/platform/      GSSCoop config (GSSCoop.ini). No UE4SS includes.
-  src/game/          everything that touches UObjects: hooks, pawn sampling, puppets.
+    protocol/        wire format: messages, encode/decode
+    session/         handshake, relay, actions, world transfer
+    sync/            per-system bookkeeping (money, stock, locks, customers, entities)
+  src/net/           ENet and Steam transports, the network thread. No UE4SS includes.
+  src/platform/      config (GSSCoop.ini), save files. No UE4SS includes.
+    steam/           the Steamworks flat API, resolved at run time
+  src/game/          everything that touches UObjects. CoopController and SyncSystems sit at the top.
+    engine/          UE4SS helpers every system uses: hooks, ProcessEvent calls, logging, entities, spawning
+    session/         network stack, joining, save transfer
+    players/         the local player and remote puppets
+    customers/       customer sync
+      replicas/      client copies of the host's customers and cars
+    economy/         money and the clock
+    shop/            shelves, warehouse, registers, station locks
+    ui/              overlay, pause guard, main menu buttons, Co-op tab
 mod/GSSTracer/       UE4SS C++ research mod: function-call tracer (not shipped)
 mod/tests/           one off-game test executable for every mod's pure code (no UE4SS)
 mod/CoopProbe/       Lua research mod (spike tooling, dumps; not shipped)
@@ -28,6 +40,14 @@ research/            local-only dumps/notes from the game (git-ignored)
 ```
 
 **Dependency direction:** `game -> net -> core`, and `game -> platform -> common`. `core` depends on nothing. Code needed by more than one mod goes in `mod/common`; never copy it between mods. Only `game/` may include UE4SS headers. This keeps most logic unit-testable without launching the game ("functional core, imperative shell").
+
+**Subfolders:** the top-level folders above are layers. Inside a layer, folders may nest as deep as the code needs (`game/customers/replicas/`).
+- **When to split:** split a folder once it passes about 20 files, or sooner when a group clearly belongs together. Group by game system (matching the Trello lists where one fits) or by role (`engine/`), never by kind of file.
+- **Earn the folder:** a subfolder should hold at least 3 files. Code used by several subfolders moves up to their common parent or into `engine/`.
+- **Same layer rules:** a subfolder follows its layer's include rule (`core/sync/` still includes no UE4SS).
+- **Namespaces don't follow subfolders.** Everything in a layer stays in that layer's namespace (`gsscoop::game`), so moving a file never changes code.
+- **Not split:** `mod/tests/` stays flat, one `test_<unit>.cpp` per unit, and the research mods are small enough to stay flat.
+- When files move, update the CMake lists (grouped by folder), `docs/ARCHITECTURE.md` and any doc that names the old path in the same commit.
 
 ## 2. Size limits
 
@@ -58,6 +78,8 @@ Count non-blank lines. **warn** means look at it in review. **fail** means split
   - One main class per file, as a matching `Foo.h` / `Foo.cpp` pair.
   - File names in `PascalCase`, without Unreal's `F`/`U`/`A` prefixes (Unreal rule).
   - Use `#pragma once`.
+  - A class may spread over more than one `.cpp` when its file passes the warn line, named for the part (`CoopJoin.cpp` holds `CoopController`'s joining). Prefer moving a part into its own class first.
+- **Includes:** project headers are included by their path from the mod's `src/` (`"game/engine/Log.h"`). The exceptions are the file's own header and headers in the same folder, which use the bare name.
 - **Naming:**
   - Types are `PascalCase`.
   - Functions and methods are `snake_case`, matching the UE4SS API we call all day.

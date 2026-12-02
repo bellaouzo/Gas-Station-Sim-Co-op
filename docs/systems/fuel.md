@@ -179,7 +179,7 @@ The PC mode (`FromPC`) is not traced yet.
 
 ## Sync design (draft)
 
-### Implemented: pump lock (protocol 6, `game/StationLocks`)
+### Implemented: pump lock (protocol 6, `game/shop/StationLocks`)
 
 - Each side watches its registered pumps through the nozzle: `AFuelStation.Pistolet` (child actor component) → `ChildActor` (the `FuelPistol_C`) → `AFuelPistolBase.PistolUser`. Taking the nozzle claims the pump on the host (`LockClaim`); putting it back releases it. `FuelStation_Bp_C.PistolInUse` is no use for this: it stays false while a player holds the nozzle (first two-instance test).
 - The host keeps the lock table (first claim wins) and broadcasts `LockState`. Tested with two instances: while one player holds a nozzle, the other can't take it from the same pump.

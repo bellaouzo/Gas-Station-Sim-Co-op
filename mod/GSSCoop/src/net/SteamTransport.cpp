@@ -1,7 +1,7 @@
-#include "net/SteamTransport.h"
+#include "SteamTransport.h"
 
-#include "platform/SteamCallbacks.h"
-#include "platform/SteamNetworking.h"
+#include "platform/steam/SteamCallbacks.h"
+#include "platform/steam/SteamNetworking.h"
 
 #include <cstring>
 #include <format>

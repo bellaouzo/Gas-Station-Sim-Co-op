@@ -1,6 +1,6 @@
 #include "Check.h"
 
-#include "core/Interpolator.h"
+#include "core/sync/Interpolator.h"
 
 #include <cmath>
 #include <cstdint>

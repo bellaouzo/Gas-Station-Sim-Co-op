@@ -1,10 +1,10 @@
 #include "Check.h"
 #include "StubTransport.h"
 
-#include "core/Actions.h"
+#include "core/session/Actions.h"
 #include "core/Bytes.h"
-#include "core/Protocol.h"
-#include "core/Session.h"
+#include "core/protocol/Protocol.h"
+#include "core/session/Session.h"
 
 #include <optional>
 #include <stdexcept>

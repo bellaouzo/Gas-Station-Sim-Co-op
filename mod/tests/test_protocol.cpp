@@ -1,7 +1,7 @@
 #include "Check.h"
 
 #include "core/Bytes.h"
-#include "core/Protocol.h"
+#include "core/protocol/Protocol.h"
 #include "core/Version.h"
 
 #include <initializer_list>

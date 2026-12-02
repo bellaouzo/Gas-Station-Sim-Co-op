@@ -1,8 +1,8 @@
 #include "Check.h"
 #include "SessionLoopback.h"
 
-#include "core/Session.h"
-#include "core/WorldTransfer.h"
+#include "core/session/Session.h"
+#include "core/session/WorldTransfer.h"
 #include "platform/WorldSave.h"
 
 #include <chrono>

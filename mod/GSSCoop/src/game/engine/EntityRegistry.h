@@ -1,0 +1,65 @@
+#pragma once
+// game thread only
+#include "core/sync/EntityTable.h"
+#include "core/protocol/Protocol.h"
+#include "core/session/Session.h"
+
+#include <Unreal/FWeakObjectPtr.hpp>
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace RC::Unreal
+{
+class UObject;
+}
+
+namespace gsscoop::game
+{
+
+class EntityRegistry
+{
+  public:
+    void start(core::Role role);
+    void stop();
+
+    // host
+    core::NetId add(RC::Unreal::UObject* actor);
+    std::size_t add_all_of(std::wstring_view class_name);
+    std::vector<core::Message> snapshot() const;
+    std::vector<core::Message> take_outgoing();
+    // An id from the same space, for systems that announce their own actors (customers).
+    core::NetId allocate_id() { return m_table.allocate(); }
+
+    // client
+    void on_bind(const core::EntityBindMsg& bind);
+    void on_gone(core::NetId id);
+    void bind_local(core::NetId id, RC::Unreal::UObject* actor);
+
+    std::vector<core::NetId> ids() const { return m_table.ids(); }
+    RC::Unreal::UObject* actor(core::NetId id) const;
+    core::NetId id_of(RC::Unreal::UObject* actor) const;
+
+    void tick(double now);
+
+  private:
+    bool resolve(core::NetId id);
+    void resolve_placed(const std::string& key, const std::vector<core::NetId>& ids);
+    void attach(core::NetId id, RC::Unreal::UObject* actor);
+    void drop_dead();
+    void log_progress();
+
+    core::EntityTable m_table;
+    std::unordered_map<core::NetId, RC::Unreal::FWeakObjectPtr> m_actors;
+    std::vector<core::Message> m_outgoing;
+    core::Role m_role{core::Role::Host};
+    bool m_running{};
+    double m_next_check{};
+    std::size_t m_logged_bound{static_cast<std::size_t>(-1)};
+    std::size_t m_logged_total{};
+};
+
+} // namespace gsscoop::game
