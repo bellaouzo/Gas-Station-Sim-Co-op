@@ -215,6 +215,25 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
                         (m.vehicle == k_no_entity) == m.vehicle_class.empty();
         return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
     }
+    case MsgType::AiTransforms: {
+        AiTransformsMsg m;
+        m.seq = r.u32();
+        m.time = r.f64();
+        const std::uint8_t count = r.u8();
+        for (std::uint8_t i = 0; i < count && r.ok(); ++i)
+        {
+            AiPose p;
+            p.id = r.u32();
+            p.pos = r.vec3();
+            p.rot = r.rot3();
+            if (p.id == k_no_entity)
+            {
+                return std::nullopt;
+            }
+            m.poses.push_back(p);
+        }
+        return m;
+    }
     case MsgType::CustomerGone: {
         const NetId id = r.u32();
         return id != k_no_entity ? std::optional<Message>(CustomerGoneMsg{id}) : std::nullopt;

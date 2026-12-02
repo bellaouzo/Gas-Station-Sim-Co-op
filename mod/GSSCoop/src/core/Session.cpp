@@ -296,6 +296,13 @@ void Session::client_receive(const Message& msg)
             m_events.emplace_back(ev::CustomerSpawn{*cs});
         }
     }
+    else if (const auto* at = std::get_if<AiTransformsMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::AiTransforms{*at});
+        }
+    }
     else if (const auto* cg = std::get_if<CustomerGoneMsg>(&msg))
     {
         if (active())
@@ -318,6 +325,14 @@ void Session::broadcast(const Message& msg)
     if (m_config.role == Role::Host)
     {
         send_to_clients(msg, Channel::Reliable, PeerId{});
+    }
+}
+
+void Session::broadcast_unreliable(const Message& msg)
+{
+    if (m_config.role == Role::Host)
+    {
+        send_to_clients(msg, Channel::Unreliable, PeerId{});
     }
 }
 

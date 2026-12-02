@@ -90,6 +90,7 @@ void CoopController::tick()
     {
         send_local_pose(now);
         m_puppets.update(m_local.world(now), now);
+        m_customers.update(m_local.world(now), now);
         sync_entities(now);
     }
 }
@@ -189,7 +190,8 @@ void CoopController::start(core::Role role, double now)
     }
     if (m_config.share_customers)
     {
-        m_customers.start(role, m_entities);
+        // Replicas only replace customers the client no longer spawns itself.
+        m_customers.start(role, m_entities, core::suppression_active(m_suppress_mode, true, role));
     }
     if (role == core::Role::Host)
     {
@@ -377,6 +379,10 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             else if constexpr (std::is_same_v<T, core::ev::CustomerGone>)
             {
                 m_customers.on_gone(e.id);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::AiTransforms>)
+            {
+                m_customers.on_transforms(e.transforms, now);
             }
             else if constexpr (std::is_same_v<T, core::ev::ActionResult>)
             {

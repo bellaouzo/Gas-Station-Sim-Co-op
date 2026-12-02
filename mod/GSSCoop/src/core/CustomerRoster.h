@@ -25,6 +25,7 @@ class CustomerRoster
     // Host: an actor that no longer exists. Returns its id, or k_no_entity if it wasn't tracked.
     NetId remove(EntityHandle handle);
     std::vector<EntityHandle> handles() const;
+    NetId id_of(EntityHandle handle) const;
     // Host: every live customer, for a joining player.
     std::vector<CustomerSpawnMsg> snapshot() const;
 

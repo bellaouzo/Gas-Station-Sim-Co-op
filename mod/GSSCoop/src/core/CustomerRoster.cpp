@@ -53,6 +53,12 @@ std::vector<EntityHandle> CustomerRoster::handles() const
     return out;
 }
 
+NetId CustomerRoster::id_of(EntityHandle handle) const
+{
+    const auto it = m_by_handle.find(handle);
+    return it != m_by_handle.end() ? it->second : k_no_entity;
+}
+
 std::vector<CustomerSpawnMsg> CustomerRoster::snapshot() const
 {
     std::vector<CustomerSpawnMsg> out;

@@ -100,6 +100,8 @@ TEST(customers_host_reports_gone_actors_and_snapshots_the_rest)
     CHECK(snap.size() == 1 && snap[0].id == 50);
     CHECK(decode(encode(snap[0])).has_value());  // a carless snapshot entry is still a valid message
     CHECK_EQ(roster.handles().size(), std::size_t{1});
+    CHECK_EQ(roster.id_of(0x1000), NetId{50});
+    CHECK_EQ(roster.id_of(0x3000), k_no_entity);
 }
 
 TEST(customers_client_mirrors_spawns_and_gone)
@@ -115,4 +117,19 @@ TEST(customers_client_mirrors_spawns_and_gone)
     roster.on_gone(7);
     CHECK_EQ(roster.customers(), std::size_t{0});
     roster.on_gone(99);  // unknown ids are ignored
+}
+
+TEST(customers_transforms_round_trip_and_reject_id_zero)
+{
+    AiTransformsMsg m{42, 100.25, {AiPose{7, {1.f, 2.f, 3.f}, {0.f, 45.f, 0.f}}}};
+    const auto back = decode(encode(m));
+    CHECK(back.has_value());
+    if (back)
+    {
+        const auto& t = std::get<AiTransformsMsg>(*back);
+        CHECK(t.seq == 42 && t.time == 100.25 && t.poses.size() == 1);
+        CHECK(t.poses[0].id == 7 && t.poses[0].pos.z == 3.f && t.poses[0].rot.yaw == 45.f);
+    }
+    m.poses.push_back(AiPose{k_no_entity, {}, {}});
+    CHECK(!decode(encode(m)).has_value());
 }

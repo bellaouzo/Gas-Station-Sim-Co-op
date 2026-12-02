@@ -3,6 +3,7 @@
 #include "EntityRegistry.h"
 #include "HookRegistry.h"
 #include "Log.h"
+#include "core/Version.h"
 
 #include <Unreal/AActor.hpp>
 #include <Unreal/UClass.hpp>
@@ -73,11 +74,12 @@ void CustomerShare::install(HookRegistry& hooks)
     });
 }
 
-void CustomerShare::start(core::Role role, EntityRegistry& entities)
+void CustomerShare::start(core::Role role, EntityRegistry& entities, bool show_cars)
 {
     stop();
     m_role = role;
     m_entities = &entities;
+    m_show_cars = role == core::Role::Client && show_cars;
     m_running = true;
 }
 
@@ -85,9 +87,11 @@ void CustomerShare::stop()
 {
     m_running = false;
     m_scanned = false;
+    m_show_cars = false;
     m_roster.clear();
     m_actors.clear();
     m_outgoing.clear();
+    m_cars.clear();
 }
 
 void CustomerShare::tick(core::Session& session, double now)
@@ -111,6 +115,11 @@ void CustomerShare::tick(core::Session& session, double now)
         m_next_check = now + k_check_interval;
         drop_dead(session);
     }
+    if (now >= m_next_send)
+    {
+        m_next_send = now + core::k_send_interval;
+        send_transforms(session, now);
+    }
 }
 
 void CustomerShare::on_join(core::Session& session, core::PlayerId id)
@@ -132,6 +141,10 @@ void CustomerShare::on_spawn(const core::CustomerSpawnMsg& spawn)
         return;
     }
     m_roster.on_spawn(spawn);
+    if (m_show_cars && spawn.vehicle != core::k_no_entity)
+    {
+        m_cars.add(spawn.vehicle, spawn.vehicle_class, spawn.vehicle_pos, spawn.vehicle_rot);
+    }
     log_info(k_system, std::format("host customer {} ({}), {} live", spawn.id, short_name(spawn.character_class),
                                       m_roster.customers()));
 }
@@ -141,6 +154,23 @@ void CustomerShare::on_gone(core::NetId id)
     if (m_running)
     {
         m_roster.on_gone(id);
+        m_cars.remove(id);
+    }
+}
+
+void CustomerShare::on_transforms(const core::AiTransformsMsg& msg, double now)
+{
+    if (m_show_cars)
+    {
+        m_cars.push(msg, now);
+    }
+}
+
+void CustomerShare::update(UWorld* world, double now)
+{
+    if (m_show_cars)
+    {
+        m_cars.update(world, now);
     }
 }
 
@@ -223,6 +253,28 @@ void CustomerShare::drop_dead(core::Session& session)
             session.broadcast(core::CustomerGoneMsg{id});
             log_verbose(k_system, std::format("{} gone, {} customers left", id, m_roster.customers()));
         }
+    }
+}
+
+void CustomerShare::send_transforms(core::Session& session, double now)
+{
+    core::AiTransformsMsg msg;
+    msg.seq = ++m_seq;
+    msg.time = now;
+    for (const auto& [handle, weak] : m_actors)
+    {
+        UObject* actor = weak.Get();
+        const core::NetId id = m_roster.id_of(handle);
+        if (actor && id != core::k_no_entity && msg.poses.size() < 255)
+        {
+            core::AiPose pose{id, {}, {}};
+            read_pose(actor, pose.pos, pose.rot);
+            msg.poses.push_back(pose);
+        }
+    }
+    if (!msg.poses.empty())
+    {
+        session.broadcast_unreliable(msg);
     }
 }
 

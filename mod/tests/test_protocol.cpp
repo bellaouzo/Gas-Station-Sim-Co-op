@@ -59,6 +59,8 @@ std::vector<Message> every_message()
         CustomerSpawnMsg{5, 6, "/Game/C.C_C", "/Game/V.V_C", {1, 2, 3}, {0, 90, 0}, {4, 5, 6}, {0, 180, 0}},
         CustomerSpawnMsg{7, k_no_entity, "/Game/C.C_C", "", {}, {}, {}, {}},
         CustomerGoneMsg{6},
+        AiTransformsMsg{9, 12.5, {AiPose{5, {1, 2, 3}, {0, 90, 0}}, AiPose{6, {4, 5, 6}, {0, 180, 0}}}},
+        AiTransformsMsg{10, 13.0, {}},
     };
 }
 

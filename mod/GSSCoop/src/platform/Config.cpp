@@ -42,7 +42,7 @@ VerboseLog=0
 ; Debug: log every money change and customer payout with its values (1 = on).
 HookProbe=0
 ; Skip host-only game logic (customer spawning so far) so only the host decides it.
-; Leave at 0 until the host sends customers to clients, or a client's station stays empty.
+; With 1, a client shows the host's customer cars instead of its own (customers on foot aren't shown yet).
 ; 0 = never, 1 = while joined as a client, 2 = always (to test on one instance without a session).
 SuppressClientLogic=0
 )";

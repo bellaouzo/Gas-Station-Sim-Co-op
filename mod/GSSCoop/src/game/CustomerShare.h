@@ -1,6 +1,8 @@
 #pragma once
 // Host: announces every customer it spawns and every customer or car that goes away. Client: keeps
-// the host's roster for the replicas (docs/systems/customers.md). Game thread only.
+// the host's roster and, while its own spawning is skipped, shows the host's cars (docs/systems/customers.md).
+// Game thread only.
+#include "CarReplicas.h"
 #include "core/CustomerRoster.h"
 #include "core/Session.h"
 
@@ -12,7 +14,8 @@
 namespace RC::Unreal
 {
 class UObject;
-}
+class UWorld;
+} // namespace RC::Unreal
 
 namespace gsscoop::game
 {
@@ -24,13 +27,16 @@ class CustomerShare
 {
   public:
     void install(HookRegistry& hooks);
-    void start(core::Role role, EntityRegistry& entities);
+    // show_cars: a client whose own customer spawning is skipped shows the host's cars instead.
+    void start(core::Role role, EntityRegistry& entities, bool show_cars);
     void stop();
 
     void tick(core::Session& session, double now);
     void on_join(core::Session& session, core::PlayerId id);  // host
     void on_spawn(const core::CustomerSpawnMsg& spawn);       // client
     void on_gone(core::NetId id);                             // client
+    void on_transforms(const core::AiTransformsMsg& msg, double now);  // client
+    void update(RC::Unreal::UWorld* world, double now);               // client: move the replicas
 
     const core::CustomerRoster& roster() const { return m_roster; }
 
@@ -38,15 +44,20 @@ class CustomerShare
     void track(RC::Unreal::UObject* controller);
     void scan_existing();
     void drop_dead(core::Session& session);
+    void send_transforms(core::Session& session, double now);
 
     core::CustomerRoster m_roster;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;  // host only
     std::vector<core::Message> m_outgoing;
+    CarReplicas m_cars;  // client only
     EntityRegistry* m_entities{};
     core::Role m_role{core::Role::Host};
     bool m_running{};
     bool m_scanned{};
+    bool m_show_cars{};
     double m_next_check{};
+    double m_next_send{};
+    std::uint32_t m_seq{};
 };
 
 } // namespace gsscoop::game

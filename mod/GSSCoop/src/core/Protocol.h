@@ -39,6 +39,7 @@ enum class MsgType : std::uint8_t
     ActionApplied = 72,
     CustomerSpawn = 80,
     CustomerGone = 81,
+    AiTransforms = 82,
 };
 
 enum class EntityKind : std::uint8_t
@@ -250,12 +251,27 @@ struct CustomerGoneMsg
     NetId id{k_no_entity};
 };
 
+struct AiPose
+{
+    NetId id{k_no_entity};
+    Vec3 pos;
+    Rot3 rot;
+};
+
+// Where the host's customers and their cars are, sent with the player transforms.
+struct AiTransformsMsg
+{
+    std::uint32_t seq{};
+    double time{};  // host clock, seconds
+    std::vector<AiPose> poses;
+};
+
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
                              EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg,
                              ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg,
                              LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg,
                              ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg,
-                             CustomerGoneMsg>;
+                             CustomerGoneMsg, AiTransformsMsg>;
 
 Bytes encode(const Message& msg);
 

@@ -180,6 +180,19 @@ Bytes encode(const Message& msg)
                        w.u8(static_cast<std::uint8_t>(MsgType::CustomerGone));
                        w.u32(m.id);
                    },
+                   [&](const AiTransformsMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::AiTransforms));
+                       w.u32(m.seq);
+                       w.f64(m.time);
+                       const auto count = static_cast<std::uint8_t>(std::min<std::size_t>(m.poses.size(), 255));
+                       w.u8(count);
+                       for (std::size_t i = 0; i < count; ++i)
+                       {
+                           w.u32(m.poses[i].id);
+                           w.vec3(m.poses[i].pos);
+                           w.rot3(m.poses[i].rot);
+                       }
+                   },
                    [&](const ActionAppliedMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::ActionApplied));
                        w.u16(m.action);
