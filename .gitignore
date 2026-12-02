@@ -25,3 +25,4 @@ tools/
 Thumbs.db
 .DS_Store
 research/traces/
+research/probe/
