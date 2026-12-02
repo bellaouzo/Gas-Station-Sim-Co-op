@@ -1,6 +1,7 @@
 #pragma once
 // runs one co-op session from the game thread tick
 #include "ClientAuthority.h"
+#include "ClockShare.h"
 #include "EntityRegistry.h"
 #include "HookRegistry.h"
 #include "LocalPlayer.h"
@@ -55,6 +56,7 @@ class CoopController
     PuppetManager m_puppets;
     EntityRegistry m_entities;
     MoneyShare m_money;
+    ClockShare m_clock;
     std::string m_session_map;
     double m_next_send{};
     std::atomic<bool> m_host_requested{false};

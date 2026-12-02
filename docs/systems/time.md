@@ -123,6 +123,18 @@ Nothing else follows: no economy, save, price, mail or quest call in the remaini
 
 ## Sync design (draft)
 
+### Implemented (protocol 4, `game/ClockShare`)
+
+- **Host:** reads `AGSSGameState.TimeStruct` every tick. When the minute changes, it broadcasts `TimeSync`: the four `TimeStruct` fields, plus the sky's `Time of Day` and `Internal Time of Day`, copied raw so the `TimeOfDay` scale doesn't matter. It also sends `TimeSync` to every player that joins.
+- **Client:** keeps its own clock running. It only writes the host values (`TimeStruct` and both sky fields) when its clock is 2 or more game minutes off, so small drift never repeats or skips an hour tick. If a snap is needed again within 10 s, it logs once that something else keeps driving the clock.
+- **Hour-tick work** (`ShiftsManager:NextShiftStartsCheck`, `Event_NewEmployee_C:CustomEvent_0`, `Event_Thief_C:CustomEvent`) is in the client suppression rules, so it only runs on the host when `SuppressClientLogic` is 1. The default is still 0 (ADR 0002).
+- `[Features] SyncTime` (default 1) turns it off.
+- **The host's pause menu** stops its clock but not the client's. The client gets snapped back as soon as the host resumes and is 2 minutes behind. Not pausing the world in co-op is still to do.
+
+From the player (2026-12-01): the clock keeps running on the PC screen, the map and other menus; only the ESC pause menu stops it. There is no sleep or time skip, and nights run at the same speed as days.
+
+### Message
+
 | Message | Dir | Channel | Fields |
 |---|---|---|---|
 | TimeSync | H→all | unreliable-sequenced, once per game minute (1 Hz), plus reliable on join | `u32 days`, `u8 hours`, `u8 minutes`, `f32 timeOfDay`, `f64 hostTime` (the `PlayerTransform` clock, to age the sample) |
@@ -132,13 +144,14 @@ No separate hour or midnight message is needed: the client clock crosses the hou
 ## Open questions / next traces
 
 - [ ] **Who advances `TimeStruct`?** Candidates: native `AGSSGameState` tick, `GSSGameState_BP_C:ReceiveTick`, `Ultra_Dynamic_Sky_BP_C:ReceiveTick` (has `Animate Time of Day` and `Day Length`). Re-trace one minute with the baseline mute off for these, or watch `TimeStruct` and the sky's `Time of Day` every frame with CoopProbe. If the sky drives the clock, a client could freeze it with `Animate Time of Day = false` and just apply host values.
+- [x] **Does a write to `TimeStruct` stick?** Yes. In the first two-instance test the client snapped once (day 9 00:54 to 00:51) and stayed in step with no repeat snap, so whatever advances the clock counts on from the stored value.
 - [ ] **Does writing `TimeStruct` fire `OnGameTimeUpdated` / `OnGameTimeHoursUpdated`, and does the sky follow?** Test with CoopProbe: set `Hours` to 23 and watch `Time_Widget_C` and the sky.
 - [ ] What scale does `TimeOfDay` use (0-24, 0-2400 like the sky, 0-1)? Does `Days` change in the midnight frame?
-- [ ] Is the rate constant at night, and is there any sleep or skip? Record a full day (about 24 min) or several hours at night.
+- [x] Is the rate constant at night, and is there any sleep or skip? Per the player: same speed at night, and no skip of any kind.
 - [ ] Which per-hour handlers were muted in the midnight trace? Re-trace midnight with a smaller baseline, and log parameters for `RandomEmployees` and `Event_Thief_C:CustomEvent`.
 - [ ] What calls `AISpawnPoint:OnTrafficImpactUpdated` on the hour (traffic curve per hour)?
 - [ ] Is `RandomEmployees` daily (only at midnight) or hourly with a random chance?
-- [ ] What is the real pause call behind `SetPauseMenu`, and can the menu open without it? Do other menus (PC, map) pause too?
+- [ ] What is the real pause call behind `SetPauseMenu`, and can the menu open without it? (Other menus such as the PC and map don't pause, per the player.)
 - [ ] When are wages paid (`UEmployeeShift:TryToPaySalary`): each hour, each shift or each day? (money doc)
 - [ ] Does anything run at day start that wasn't traced (mail, quests, trading boosts, autosave)? The rollover trace shows none, but it ended 5 s after midnight.
 

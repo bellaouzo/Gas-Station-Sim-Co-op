@@ -35,10 +35,12 @@ struct EntityBound { EntityBindMsg bind; };        // client only
 struct EntityGone { NetId id; };                   // client only
 struct MoneyState { float balance; };              // client only
 struct MoneyDelta { PlayerId from; float delta; }; // host only
+struct TimeSync { TimeSyncMsg time; };             // client only
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
-                                  ev::Ended, ev::EntityBound, ev::EntityGone, ev::MoneyState, ev::MoneyDelta>;
+                                  ev::Ended, ev::EntityBound, ev::EntityGone, ev::MoneyState, ev::MoneyDelta,
+                                  ev::TimeSync>;
 
 class Session
 {

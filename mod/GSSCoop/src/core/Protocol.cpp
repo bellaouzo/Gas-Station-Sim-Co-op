@@ -112,6 +112,18 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         const float delta = r.f32();
         return std::isfinite(delta) ? std::optional<Message>(MoneyDeltaMsg{delta}) : std::nullopt;
     }
+    case MsgType::TimeSync: {
+        TimeSyncMsg m;
+        m.days = r.u32();
+        m.hours = r.u8();
+        m.minutes = r.u8();
+        m.time_of_day = r.f32();
+        m.sky_time = r.f32();
+        m.sky_internal_time = r.f32();
+        const bool ok = m.hours < 24 && m.minutes < 60 && std::isfinite(m.time_of_day) && std::isfinite(m.sky_time) &&
+                        std::isfinite(m.sky_internal_time);
+        return ok ? std::optional<Message>(m) : std::nullopt;
+    }
     }
     return std::nullopt;
 }
@@ -172,6 +184,15 @@ Bytes encode(const Message& msg)
                    [&](const MoneyDeltaMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::MoneyDelta));
                        w.f32(m.delta);
+                   },
+                   [&](const TimeSyncMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::TimeSync));
+                       w.u32(m.days);
+                       w.u8(m.hours);
+                       w.u8(m.minutes);
+                       w.f32(m.time_of_day);
+                       w.f32(m.sky_time);
+                       w.f32(m.sky_internal_time);
                    },
                },
                msg);

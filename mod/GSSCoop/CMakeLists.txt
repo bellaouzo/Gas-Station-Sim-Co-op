@@ -7,6 +7,7 @@ add_library(${TARGET} SHARED
 
     src/core/Authority.cpp
     src/core/Bytes.cpp
+    src/core/ClockSync.cpp
     src/core/EntityTable.cpp
     src/core/HookTable.cpp
     src/core/Interpolator.cpp
@@ -19,6 +20,7 @@ add_library(${TARGET} SHARED
     src/platform/Config.cpp
 
     src/game/ClientAuthority.cpp
+    src/game/ClockShare.cpp
     src/game/CoopController.cpp
     src/game/EntityRegistry.cpp
     src/game/FunctionCall.cpp

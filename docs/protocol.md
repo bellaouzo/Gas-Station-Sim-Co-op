@@ -17,11 +17,13 @@
 | 21 | EntityGone | H→C | reliable | `u32 netId` |
 | 30 | MoneyState | H→C | reliable | `f32 balance` (the shared wallet; must be finite) |
 | 31 | MoneyDelta | C→H | reliable | `f32 delta` (a change in the client's own wallet; must be finite) |
+| 40 | TimeSync | H→C | reliable | `u32 days`, `u8 hours` (<24), `u8 minutes` (<60), `f32 timeOfDay`, `f32 skyTime`, `f32 skyInternalTime` |
 
 - **Strings:** `u8 length` followed by UTF-8 bytes (max 255).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.
-- **Protocol version:** 3. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`.
+- **Protocol version:** 4. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`.
+- **Time:** the host sends `TimeSync` once per game minute (1 real second) and to each joining player. The fields are copied raw from `AGSSGameState.TimeStruct` and the sky's `Time of Day` / `Internal Time of Day`. Clients only apply it when their clock is 2 or more game minutes off. See `docs/systems/time.md`.
 - **Money:** one wallet per session, owned by the host. See `docs/systems/money.md`, "Implemented: shared wallet".
 
 ## Entities

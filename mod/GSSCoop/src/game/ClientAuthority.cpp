@@ -29,6 +29,10 @@ constexpr RuleDef k_rules[] = {
     {"/Script/GSS2.AIManager:SpawnVIPCustomer", "VIP customer spawn"},
     {"/Script/GSS2.AIManager:SpawnTaskCustomer", "task customer spawn"},
     {"/Script/GSS2.AIManager:SpawnPanickingCustomer", "panicking customer spawn"},
+    // hour-tick work that rolls dice or changes shared state (docs/systems/time.md)
+    {"/Script/GSS2.ShiftsManager:NextShiftStartsCheck", "employee shift check"},
+    {"/Game/Blueprints/Events/Events/Event_NewEmployee.Event_NewEmployee_C:CustomEvent_0", "new employee offers"},
+    {"/Game/Blueprints/Events/Events/Event_Thief.Event_Thief_C:CustomEvent", "thief event"},
 };
 
 } // namespace

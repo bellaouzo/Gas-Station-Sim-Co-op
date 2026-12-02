@@ -34,6 +34,7 @@ All notable changes to this project are documented here. The format follows [Kee
     - Include/exclude filters are set in `GSSTracer.ini`.
   - **Output:** an indented trace with a summary.
 - GSSCoop hook layer (`HookRegistry`): pre/post hooks on native and Blueprint UFunctions declared in one line by path, with parameters read by name and size-checked. Missing functions are retried and logged once. `[Features] HookProbe=1` logs wallet changes and customer payouts through it.
+- Time of day sync, protocol 4: the host sends its game clock and sky time every game minute (`TimeSync`), and clients snap to it when 2 or more minutes off. With `SuppressClientLogic` on, hour-tick events (shift check, new employee offers, thief event) only run on the host. `[Features] SyncTime` (default on).
 - Shared money, protocol 3: one wallet per session, owned by the host. Clients send their wallet changes (`MoneyDelta`), and the host applies them and broadcasts the balance (`MoneyState`), so either player's sales and purchases show on both screens. `[Features] ShareMoney` (default on).
 - Network entity registry, protocol 2: the host gives shared world actors a `netId` (`EntityBind`, `EntityGone`), and clients map each id to their own actor by level path or by class and position. Shelves, pumps, registers and bins are shared at session start.
 - Client suppression (ADR 0002): `HookRegistry::block()` skips Blueprint functions and natives called through ProcessEvent. It can stop a joined client from spawning its own customers (`[Features] SuppressClientLogic`: 1 = as a client, 2 = always). Off by default until customers replicate from the host, otherwise the client's station stays empty.
@@ -43,6 +44,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - Key findings: the wallet is per player (`GSSPlayerState:AddMoney`), so co-op needs a host-owned shared wallet. All customer income flows through `AIHumanBase_BP_C:Task Result`. Midnight is not an event: the day number just increments.
 
 ### Changed
+- `scripts/launch-two.ps1` lays the instances out in columns on the primary screen, each game with its UE4SS Debugging Tools window below it (always on top). The UE4SS text consoles are minimized and other screens are left alone. `-LayoutOnly` re-applies the layout to running instances. Window helpers are in `scripts/lib/WindowLayout.ps1`.
 - `scripts/build.ps1` only runs the CMake configure step for a new build dir or with `-Reconfigure`. A no-change build dropped from ~45 s to ~3 s.
 - Shared code moved to `mod/common` (the GSSCommon static lib: clock, focus, INI helpers).
 - Unit tests moved to `mod/tests` and now cover the tracer's filter too (49 tests).

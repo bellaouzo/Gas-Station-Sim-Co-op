@@ -213,6 +213,13 @@ void Session::client_receive(const Message& msg)
             m_events.emplace_back(ev::MoneyState{m->balance});
         }
     }
+    else if (const auto* ts = std::get_if<TimeSyncMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::TimeSync{*ts});
+        }
+    }
 }
 
 void Session::send_to_host(const Message& msg)

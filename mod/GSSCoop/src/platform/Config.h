@@ -17,6 +17,7 @@ struct Config
     // [Features]
     bool sync_players{true};
     bool share_money{true};
+    bool sync_time{true};
     bool verbose_log{false};
     bool hook_probe{false};
     int suppress_client_logic{0};

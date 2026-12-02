@@ -24,6 +24,7 @@ enum class MsgType : std::uint8_t
     EntityGone = 21,
     MoneyState = 30,
     MoneyDelta = 31,
+    TimeSync = 40,
 };
 
 enum class EntityKind : std::uint8_t
@@ -102,8 +103,19 @@ struct MoneyDeltaMsg
     float delta{};
 };
 
+// The game clock as AGSSGameState.TimeStruct holds it, plus the sky's own clock, copied as-is.
+struct TimeSyncMsg
+{
+    std::uint32_t days{};
+    std::uint8_t hours{};
+    std::uint8_t minutes{};
+    float time_of_day{};
+    float sky_time{};
+    float sky_internal_time{};
+};
+
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
-                             EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg>;
+                             EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg>;
 
 Bytes encode(const Message& msg);
 
