@@ -29,6 +29,7 @@ add_library(${TARGET} SHARED
     src/game/ClientSaves.cpp
     src/game/CarPaint.cpp
     src/game/CarReplicas.cpp
+    src/game/CustomerAnimState.cpp
     src/game/ReplicaSpawn.cpp
     src/game/WalkerReplicas.cpp
     src/game/ClockShare.cpp

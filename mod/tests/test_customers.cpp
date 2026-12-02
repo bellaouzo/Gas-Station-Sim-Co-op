@@ -156,3 +156,19 @@ TEST(customers_pose_flags_and_anims_round_trip)
     CHECK(!decode(encode(CustomerAnimMsg{k_no_entity, CustomerAnimKind::Action, 1})).has_value());
     CHECK(!decode(encode(CustomerAnimMsg{9, static_cast<CustomerAnimKind>(3), 1})).has_value());
 }
+
+TEST(customers_montages_round_trip_and_reject_missing_names)
+{
+    const CustomerMontageMsg m{4, "CharacterMesh0", "/Game/Anims/CarEnter.CarEnter", 1.25f, 0.5f};
+    const auto back = decode(encode(m));
+    CHECK(back.has_value());
+    if (back)
+    {
+        const auto& b = std::get<CustomerMontageMsg>(*back);
+        CHECK(b.id == 4 && b.mesh == m.mesh && b.montage == m.montage && b.rate == 1.25f && b.start == 0.5f);
+    }
+    CHECK(!decode(encode(CustomerMontageMsg{4, "", m.montage, 1.f, 0.f})).has_value());
+    CHECK(!decode(encode(CustomerMontageMsg{4, m.mesh, "", 1.f, 0.f})).has_value());
+    const auto flags = decode(encode(AiTransformsMsg{1, 0.0, {AiPose{4, {}, {}, k_pose_in_vehicle | k_pose_car_entered}}}));
+    CHECK(flags && std::get<AiTransformsMsg>(*flags).poses[0].flags == (k_pose_in_vehicle | k_pose_car_entered));
+}

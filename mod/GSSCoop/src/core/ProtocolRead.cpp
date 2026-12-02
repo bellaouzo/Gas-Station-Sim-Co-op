@@ -262,6 +262,16 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         }
         return m;
     }
+    case MsgType::CustomerMontage: {
+        CustomerMontageMsg m;
+        m.id = r.u32();
+        m.mesh = r.str();
+        m.montage = r.str();
+        m.rate = r.f32();
+        m.start = r.f32();
+        const bool ok = m.id != k_no_entity && !m.mesh.empty() && !m.montage.empty();
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
     case MsgType::CustomerAnim: {
         CustomerAnimMsg m;
         m.id = r.u32();

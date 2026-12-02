@@ -212,6 +212,14 @@ Bytes encode(const Message& msg)
                            w.u8(m.poses[i].flags);
                        }
                    },
+                   [&](const CustomerMontageMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::CustomerMontage));
+                       w.u32(m.id);
+                       w.str(m.mesh);
+                       w.str(m.montage);
+                       w.f32(m.rate);
+                       w.f32(m.start);
+                   },
                    [&](const CustomerAnimMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::CustomerAnim));
                        w.u32(m.id);

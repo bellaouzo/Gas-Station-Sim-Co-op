@@ -1,5 +1,6 @@
 #include "WalkerReplicas.h"
 
+#include "CustomerAnimState.h"
 #include "FunctionCall.h"
 #include "Log.h"
 
@@ -73,6 +74,7 @@ void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
         t.pose.rot = p.rot;
         it->second.interp.push(t, now);
         it->second.hidden = (p.flags & core::k_pose_hidden) != 0;
+        it->second.car_flags = p.flags & (core::k_pose_in_vehicle | core::k_pose_car_entered);
     }
 }
 
@@ -126,6 +128,16 @@ void WalkerReplicas::play(const core::CustomerAnimMsg& anim)
     }
 }
 
+void WalkerReplicas::play_montage(const core::CustomerMontageMsg& msg)
+{
+    const auto it = m_walkers.find(msg.id);
+    UObject* actor = it != m_walkers.end() ? it->second.actor.Get() : nullptr;
+    if (actor && !game::play_montage(actor, msg) && m_missing_montages.insert(msg.montage).second)
+    {
+        log_warn(k_system, std::format("can't play montage {} on {}", msg.montage, msg.mesh));
+    }
+}
+
 void WalkerReplicas::clear()
 {
     for (auto& [id, w] : m_walkers)
@@ -162,6 +174,7 @@ void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, dou
         w.hidden_shown = w.hidden;
         set_hidden(actor, w.hidden);
     }
+    write_car_flags(actor, w.car_flags);
     UObject* movement = field_object(actor, STR("CharacterMovement"));
     auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
     if (velocity && w.last_time >= 0.0 && now > w.last_time)

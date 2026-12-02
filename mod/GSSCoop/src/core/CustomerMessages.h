@@ -44,7 +44,10 @@ struct CustomerGoneMsg
     NetId id{k_no_entity};
 };
 
-inline constexpr std::uint8_t k_pose_hidden = 1;  // the host hides the actor (a customer inside a car)
+inline constexpr std::uint8_t k_pose_hidden = 1;  // the host hides the actor
+// Copied from the customer's body animation Blueprint: sitting in a car, and the car entry done.
+inline constexpr std::uint8_t k_pose_in_vehicle = 2;
+inline constexpr std::uint8_t k_pose_car_entered = 4;
 
 struct AiPose
 {
@@ -69,6 +72,16 @@ struct CustomerAnimMsg
 };
 
 // Where the host's customers and their cars are, sent with the player transforms.
+// A montage the host's customer started (getting in or out of a car, paying, ...).
+struct CustomerMontageMsg
+{
+    NetId id{k_no_entity};
+    std::string mesh;     // the skeletal mesh component's object name on the customer
+    std::string montage;  // object path of the UAnimMontage
+    float rate{1.f};
+    float start{};
+};
+
 struct AiTransformsMsg
 {
     std::uint32_t seq{};

@@ -303,6 +303,13 @@ void Session::client_receive(const Message& msg)
             m_events.emplace_back(ev::AiTransforms{*at});
         }
     }
+    else if (const auto* cm = std::get_if<CustomerMontageMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::CustomerMontage{*cm});
+        }
+    }
     else if (const auto* ca = std::get_if<CustomerAnimMsg>(&msg))
     {
         if (active())

@@ -8,7 +8,9 @@
 
 #include <Unreal/FWeakObjectPtr.hpp>
 
+#include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 
 namespace RC::Unreal
@@ -28,6 +30,7 @@ class WalkerReplicas
     void push(const core::AiTransformsMsg& msg, double now);
     void update(RC::Unreal::UWorld* world, double now);
     void play(const core::CustomerAnimMsg& anim);
+    void play_montage(const core::CustomerMontageMsg& msg);
     void clear();
 
   private:
@@ -40,6 +43,7 @@ class WalkerReplicas
         double next_spawn{};
         bool hidden{};          // what the host says
         bool hidden_shown{};    // what the replica shows
+        std::uint8_t car_flags{};
         core::Vec3 last_pos;
         double last_time{-1.0};
     };
@@ -49,6 +53,7 @@ class WalkerReplicas
 
     std::map<core::NetId, Walker> m_walkers;
     ReplicaSpawner m_spawner;
+    std::set<std::string> m_missing_montages;
 };
 
 } // namespace gsscoop::game

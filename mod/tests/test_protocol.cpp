@@ -65,6 +65,7 @@ std::vector<Message> every_message()
         AiTransformsMsg{11, 13.5, {AiPose{7, {1, 2, 3}, {0, 0, 0}, k_pose_hidden}}},
         CustomerAnimMsg{7, CustomerAnimKind::Action, 3},
         CustomerAnimMsg{7, CustomerAnimKind::Dialog, -1},
+        CustomerMontageMsg{7, "CharacterMesh0", "/Game/Anims/Enter.Enter", 1.f, 0.25f},
     };
 }
 

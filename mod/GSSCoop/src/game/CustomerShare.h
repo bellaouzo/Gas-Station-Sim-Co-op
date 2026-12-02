@@ -9,6 +9,8 @@
 
 #include <Unreal/FWeakObjectPtr.hpp>
 
+#include <set>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -38,6 +40,7 @@ class CustomerShare
     void on_gone(core::NetId id);                             // client
     void on_transforms(const core::AiTransformsMsg& msg, double now);  // client
     void on_anim(const core::CustomerAnimMsg& anim);                   // client
+    void on_montage(const core::CustomerMontageMsg& montage);          // client
     void update(RC::Unreal::UWorld* world, double now);               // client: move the replicas
 
     const core::CustomerRoster& roster() const { return m_roster; }
@@ -48,10 +51,12 @@ class CustomerShare
     void drop_dead(core::Session& session);
     void send_transforms(core::Session& session, double now);
     void remove_local_customers();
+    void on_montage_started(RC::Unreal::UObject* mesh, RC::Unreal::UObject* montage, float rate, float start);
 
     core::CustomerRoster m_roster;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;  // host only
     std::vector<core::Message> m_outgoing;
+    std::set<std::string> m_montages_seen;  // host, for the first-time log line
     CarReplicas m_cars;        // client only
     WalkerReplicas m_walkers;  // client only
     EntityRegistry* m_entities{};

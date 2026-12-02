@@ -1,6 +1,7 @@
 #include "CustomerShare.h"
 
 #include "CarPaint.h"
+#include "CustomerAnimState.h"
 #include "EntityRegistry.h"
 #include "FunctionCall.h"
 #include "HookRegistry.h"
@@ -45,6 +46,11 @@ constexpr AnimHook k_anim_hooks[] = {
     {"/Game/Assets/Characters/NewBaseMesh/NBM_Head_ABP.NBM_Head_ABP_C:OnStartDialogAnim_Event_0",
      core::CustomerAnimKind::Dialog, "DialogID"},
 };
+
+// Both ways a Blueprint starts a montage: the "Play Montage" node and a direct Montage_Play.
+constexpr const char* k_play_montage_node =
+    "/Script/AnimGraphRuntime.PlayMontageCallbackProxy:CreateProxyObjectForPlayMontage";
+constexpr const char* k_montage_play = "/Script/Engine.AnimInstance:Montage_Play";
 
 bool actor_hidden(UObject* actor)
 {
@@ -126,6 +132,18 @@ void CustomerShare::install(HookRegistry& hooks)
         {
             track(call.self());
         }
+    });
+    hooks.post(k_play_montage_node, k_system, [this](HookCall& call) {
+        on_montage_started(call.get<UObject*>("InSkeletalMeshComponent").value_or(nullptr),
+                           call.get<UObject*>("MontageToPlay").value_or(nullptr),
+                           call.get<float>("PlayRate").value_or(1.f), call.get<float>("StartingPosition").value_or(0.f));
+    });
+    hooks.post(k_montage_play, k_system, [this](HookCall& call) {
+        UObject* instance = call.self();
+        on_montage_started(instance ? instance->GetOuterPrivate() : nullptr,
+                           call.get<UObject*>("MontageToPlay").value_or(nullptr),
+                           call.get<float>("InPlayRate").value_or(1.f),
+                           call.get<float>("InTimeToStartMontageAt").value_or(0.f));
     });
     for (const auto& hook : k_anim_hooks)
     {
@@ -230,6 +248,33 @@ void CustomerShare::on_gone(core::NetId id)
         m_roster.on_gone(id);
         m_cars.remove(id);
         m_walkers.remove(id);
+    }
+}
+
+void CustomerShare::on_montage_started(UObject* mesh, UObject* montage, float rate, float start)
+{
+    if (!m_running || m_role != core::Role::Host || !mesh || !montage)
+    {
+        return;
+    }
+    UObject* owner = mesh->GetOuterPrivate();
+    const core::NetId id = owner ? m_roster.id_of(handle_of(owner)) : core::k_no_entity;
+    if (id != core::k_no_entity && m_roster.find(id))
+    {
+        auto msg = describe_montage(id, mesh, montage, rate, start);
+        if (m_montages_seen.insert(msg.montage).second)
+        {
+            log_info(k_system, std::format("customer montage {} on {} sent to clients", msg.montage, msg.mesh));
+        }
+        m_outgoing.push_back(std::move(msg));
+    }
+}
+
+void CustomerShare::on_montage(const core::CustomerMontageMsg& montage)
+{
+    if (m_show_cars)
+    {
+        m_walkers.play_montage(montage);
     }
 }
 
@@ -386,7 +431,12 @@ void CustomerShare::send_transforms(core::Session& session, double now)
         const core::NetId id = m_roster.id_of(handle);
         if (actor && id != core::k_no_entity && msg.poses.size() < 255)
         {
-            core::AiPose pose{id, {}, {}, actor_hidden(actor) ? core::k_pose_hidden : std::uint8_t{0}};
+            std::uint8_t flags = actor_hidden(actor) ? core::k_pose_hidden : 0;
+            if (m_roster.find(id))
+            {
+                flags |= read_car_flags(actor);  // customers only, not cars
+            }
+            core::AiPose pose{id, {}, {}, flags};
             read_pose(actor, pose.pos, pose.rot);
             msg.poses.push_back(pose);
         }
