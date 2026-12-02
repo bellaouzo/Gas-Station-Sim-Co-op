@@ -5,7 +5,13 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Changed
-- **Shared customers by default:** `[Features] SuppressClientLogic` now defaults to 1, so a joined client shows and serves the host's customers instead of spawning its own. A `GSSCoop.ini` created by an earlier version keeps its old value: set it to 1, or delete the file to get the new defaults.
+- **Shared customers by default:** a joined client now shows and serves the host's customers instead of spawning its own, with no setting to change.
+- **Readable settings:** `GSSCoop.ini` now uses plain names grouped under `[Player]`, `[Connection]`, `[Sharing]`, `[Game]`, `[Screen]` and `[Debug]`, with `on`/`off` switches and a line explaining each one. A file from an earlier version is moved to the new layout on the next start with its values kept, and the old file stays as `GSSCoop.old.ini`.
+  - `Transport=ENet` is now `Method=Direct`, and `JoinAddress` is `HostAddress`.
+  - `SuppressClientLogic` is gone: `ShareCustomers` now decides whether clients show the host's customers. The old `2` becomes `[Debug] AlwaysHideOwnCustomers=on`.
+
+### Added
+- `scripts\package.ps1` builds the mod and zips a ready-to-install `Win64` folder (UE4SS, its stock mods and GSSCoop, without game files, dumps, logs or your settings) to `GSSCoop.zip` on the Desktop, to send to other players.
 
 ## [0.1.0-alpha] - 2026-12-02
 

@@ -1,6 +1,7 @@
 #pragma once
 // Thin wrappers over the Win32 profile API. None of these throw.
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -18,5 +19,11 @@ bool ini_write(const std::filesystem::path& path, const wchar_t* section, const 
                const std::string& value);
 
 int ini_int(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, int fallback);
+
+// on/off, yes/no, true/false or 1/0, any case; nothing for anything else
+std::optional<bool> parse_switch(std::string_view text);
+
+// ASCII case-insensitive
+bool same_text(std::string_view a, std::string_view b);
 
 } // namespace gsscoop::platform

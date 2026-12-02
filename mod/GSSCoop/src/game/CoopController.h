@@ -57,9 +57,9 @@ class CoopController
     void handle_lobby(double now);
     // by_code: host with a room code (RoomCode, or a new random one) that finds this game through Steam
     void start(core::Role role, double now, bool by_code = false);
-    // looks the code up over Steam and joins that game; without Steam, joins JoinAddress with the code
+    // looks the code up over Steam and joins that game; without Steam, joins HostAddress with the code
     void join_by_code(const std::string& code, double now);
-    // host_steam_id 0 joins JoinAddress over ENet, unless JoinAddress is steam:<id>. With LoadHostWorld
+    // host_steam_id 0 joins HostAddress over ENet, unless HostAddress is steam:<id>. With LoadHostStation
     // the host's save is loaded first (WorldJoin), then join_host runs. lobby_room is the room code a Steam
     // lobby carried; without one the configured RoomCode is sent.
     void start_client(std::uint64_t host_steam_id, double now, std::optional<std::string> lobby_room = std::nullopt);
@@ -98,7 +98,7 @@ class CoopController
     std::string m_session_map;
     std::string m_join_label;                      // shown while joining: the host's name or address
     std::string m_join_name;                       // the friend picked to join, until the join starts
-    std::optional<std::uint64_t> m_pending_lobby;  // an invite waiting for Steam (or, without LoadHostWorld, a world)
+    std::optional<std::uint64_t> m_pending_lobby;  // an invite waiting for Steam (or, without LoadHostStation, a world)
     MainMenuButtons m_menu;
     SaveShare m_save_share;  // host
     WorldJoin m_world_join{m_net, m_client_saves, m_menu, m_ui};

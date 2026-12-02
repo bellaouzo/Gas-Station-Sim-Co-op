@@ -4,7 +4,9 @@
 #define NOMINMAX
 #include <Windows.h>
 
+#include <algorithm>
 #include <fstream>
+#include <initializer_list>
 #include <system_error>
 
 namespace gsscoop::platform
@@ -52,6 +54,39 @@ bool ini_write(const std::filesystem::path& path, const wchar_t* section, const 
 int ini_int(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, int fallback)
 {
     return static_cast<int>(GetPrivateProfileIntW(section, key, fallback, path.wstring().c_str()));
+}
+
+bool same_text(std::string_view a, std::string_view b)
+{
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(), [&](char x, char y) { return lower(x) == lower(y); });
+}
+
+std::optional<bool> parse_switch(std::string_view text)
+{
+    while (!text.empty() && (text.front() == ' ' || text.front() == '\t'))
+    {
+        text.remove_prefix(1);
+    }
+    while (!text.empty() && (text.back() == ' ' || text.back() == '\t'))
+    {
+        text.remove_suffix(1);
+    }
+    for (const char* on : {"on", "yes", "true", "1"})
+    {
+        if (same_text(text, on))
+        {
+            return true;
+        }
+    }
+    for (const char* off : {"off", "no", "false", "0"})
+    {
+        if (same_text(text, off))
+        {
+            return false;
+        }
+    }
+    return std::nullopt;
 }
 
 } // namespace gsscoop::platform

@@ -26,11 +26,17 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
     : m_config(std::move(config)), m_ui(bridge), m_net(m_config), m_client_saves(m_config.protect_client_saves)
 {
     set_verbose(m_config.verbose_log);
+    if (m_config.migrated)
+    {
+        log_info("config", "GSSCoop.ini moved to the new layout with your settings; the old file is GSSCoop.old.ini");
+    }
     if (m_config.hook_probe)
     {
         add_hook_probe(m_hooks);
     }
-    m_suppress_mode = core::suppress_mode_from_int(m_config.suppress_client_logic);
+    m_suppress_mode = m_config.always_hide_own_customers ? core::SuppressMode::Always
+                      : m_config.share_customers         ? core::SuppressMode::Client
+                                                         : core::SuppressMode::Off;
     m_sync.install(m_hooks, m_suppress_mode != core::SuppressMode::Off);
     m_ui.install(m_hooks, m_config.show_overlay, m_config.name_tags, m_config.path.parent_path().parent_path() / "ui");
     m_menu.install(m_hooks);
@@ -353,18 +359,18 @@ void CoopController::handle_commands(double now)
                 else if constexpr (std::is_same_v<T, cmd::SetJoinAddress>)
                 {
                     m_config.join_address = c.address;
-                    save(L"Network", L"JoinAddress", c.address);
+                    save(L"Connection", L"HostAddress", c.address);
                 }
                 else if constexpr (std::is_same_v<T, cmd::SetRoomCode>)
                 {
                     m_config.room_code = c.code;
-                    save(L"Network", L"RoomCode", c.code);
+                    save(L"Connection", L"RoomCode", c.code);
                 }
                 else if constexpr (std::is_same_v<T, cmd::SetTransport>)
                 {
                     m_config.transport = c.kind;
                     m_net.set_pref(transport_pref(c.kind));
-                    save(L"Network", L"Transport", c.kind);
+                    save(L"Connection", L"Method", c.kind);
                 }
                 else if constexpr (std::is_same_v<T, cmd::OpenLogs>)
                 {

@@ -26,7 +26,7 @@ struct UiSnapshot
     std::string player_name;
     std::string join_address;
     std::string room_code;
-    std::string transport;  // Auto, Steam or ENet, as in the ini
+    std::string transport;  // Auto, Steam or Direct, as in the ini
     std::string versions;
 };
 

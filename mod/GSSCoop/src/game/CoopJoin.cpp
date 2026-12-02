@@ -262,7 +262,7 @@ void CoopController::handle_menu(double now)
     {
         return;  // the menu stays attached for its Continue; clicks wait
     }
-    // Without LoadHostWorld an invite accepted here loads the latest save, then handle_lobby joins.
+    // Without LoadHostStation an invite accepted here loads the latest save, then handle_lobby joins.
     // If the save never starts loading (still on the menu), Continue runs again after a while.
     constexpr double k_continue_retry = 10.0;
     const bool may_continue = m_invite_continue_at == 0 || now - m_invite_continue_at > k_continue_retry;
@@ -312,7 +312,7 @@ void CoopController::handle_join_click(double now)
     }
     if (m_config.load_host_world)
     {
-        start_client(0, now);  // ENet to JoinAddress: fetch the host's world from here
+        start_client(0, now);  // ENet to HostAddress: fetch the host's world from here
         return;
     }
     m_pending_join = true;

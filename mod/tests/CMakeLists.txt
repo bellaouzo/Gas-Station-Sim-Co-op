@@ -36,6 +36,7 @@ add_executable(GSSCoopTests
     test_steam_lobby.cpp
     test_multitransport.cpp
     test_world.cpp
+    test_config.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -64,6 +65,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/net/MultiTransport.cpp"
     "${COOP_SRC}/net/SteamLobby.cpp"
     "${COOP_SRC}/net/SteamTransport.cpp"
+    "${COOP_SRC}/platform/Config.cpp"
     "${COOP_SRC}/platform/SaveGuard.cpp"
     "${COOP_SRC}/platform/WorldSave.cpp"
     "${COOP_SRC}/platform/steam/SteamApi.cpp"
@@ -71,8 +73,9 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/platform/steam/SteamNetworking.cpp"
     "${TRACER_SRC}/TraceFilter.cpp"
     "${TRACER_SRC}/TraceText.cpp"
+    "${REPO_ROOT}/mod/common/Ini.cpp"
 )
-target_include_directories(GSSCoopTests PRIVATE "${COOP_SRC}" "${TRACER_SRC}" "${REPO_ROOT}/external/enet/include")
+target_include_directories(GSSCoopTests PRIVATE "${COOP_SRC}" "${REPO_ROOT}/mod" "${TRACER_SRC}" "${REPO_ROOT}/external/enet/include")
 target_link_libraries(GSSCoopTests PRIVATE enet)
 if(MSVC)
     target_compile_options(GSSCoopTests PRIVATE /W4 /permissive- /utf-8)

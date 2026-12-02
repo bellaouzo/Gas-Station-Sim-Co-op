@@ -1,7 +1,7 @@
 # 2. Skipping host-only game logic on clients
 
 - **Date:** 2026-12-01
-- **Status:** Accepted. The default changed to `1` on 2026-12-02, once customers replicated (see the end).
+- **Status:** Accepted. The default changed to `1` on 2026-12-02, once customers replicated, and the setting was then folded into `ShareCustomers` (see the end).
 
 ## Context
 
@@ -44,4 +44,9 @@ A native called directly from Blueprint bytecode goes through neither detour. It
 
 ## Update, 2026-12-02
 
-Customers and their cars now replicate from the host (protocols 10 to 22), and clients can serve them at registers and pumps. The default is now `1`, as planned above. An existing `GSSCoop.ini` keeps its value.
+Customers and their cars now replicate from the host (protocols 10 to 22), and clients can serve them at registers and pumps. The default is now `1`, as planned above.
+
+The settings were renamed the same day and `SuppressClientLogic` was removed:
+- `[Sharing] ShareCustomers=on` (the default) skips the rules while joined as a client, as `1` did. `off` never skips them.
+- `[Debug] AlwaysHideOwnCustomers=on` skips them always, as `2` did.
+- An old `GSSCoop.ini` is moved over on the next start: `2` becomes `AlwaysHideOwnCustomers=on`, and `0` or `1` follow `ShareCustomers`.

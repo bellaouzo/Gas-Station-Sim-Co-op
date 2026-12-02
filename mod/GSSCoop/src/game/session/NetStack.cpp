@@ -1,5 +1,6 @@
 #include "NetStack.h"
 
+#include "common/Ini.h"
 #include "game/engine/Log.h"
 #include "core/Version.h"
 #include "platform/steam/SteamApi.h"
@@ -22,11 +23,7 @@ namespace
 constexpr double k_steam_retry = 2.0;
 constexpr platform::steam::AppId k_app_id = 1149620;
 
-bool same_text(std::string_view a, std::string_view b)
-{
-    return std::equal(a.begin(), a.end(), b.begin(), b.end(),
-                      [](char x, char y) { return std::tolower(x) == std::tolower(y); });
-}
+using platform::same_text;
 
 } // namespace
 
@@ -36,7 +33,7 @@ TransportPref transport_pref(std::string_view text)
     {
         return TransportPref::Steam;
     }
-    if (same_text(text, "enet"))
+    if (same_text(text, "direct") || same_text(text, "enet"))
     {
         return TransportPref::Enet;
     }

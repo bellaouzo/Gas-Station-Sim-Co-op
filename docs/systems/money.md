@@ -139,7 +139,7 @@ Customers still run on every machine, so the first version shares the **wallet**
 - **Client:** on `MoneyState`, it first reports any change since the last tick, then moves its wallet to the host balance.
 - **Applying a balance:** this goes through `AddMoney` / `SubtractMoney` with `bTrackEconomy = false`, `NOT_RELEVANT` yield types and `MoneyType Normal`. The HUD animates as usual, and the PC economy charts don't count it a second time.
 - A failed `SubtractMoney` (not enough money) is answered with the real balance, so a client never stays ahead of the host.
-- `[Features] ShareMoney` (default 1) turns it off. Both sides must agree.
+- `[Sharing] ShareMoney` (default on) turns it off. Both sides must agree.
 
 Known limits:
 - A client's earlier balance is replaced by the host's when it joins. When it leaves, it keeps the shared balance, and its own save will store that.
@@ -171,7 +171,7 @@ Join-in-progress needs `MoneyState` (with `delta` 0), `PopularityState`, `Econom
 - [ ] Where is `UAddMoneyGameAction` used (which objectives or upgrades)?
 - [ ] Economy charts on a client's PC: mirror the daily economy data on demand, or show "host only"?
 - [ ] Product sell prices: where are they set (`GetProductSellPrice`), and is changing them a player action that needs a request message (shop doc)?
-- [x] Client's own saved money: kept untouched. `SaveGuard` backs up the client's world saves on join and puts them back on leave and before the next map loads (`ProtectClientSaves`).
+- [x] Client's own saved money: kept untouched. `SaveGuard` backs up the client's world saves on join and puts them back on leave and before the next map loads (`ProtectMySaves`).
 
 ## Sources
 

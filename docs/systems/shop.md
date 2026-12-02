@@ -159,7 +159,7 @@ Customers still run on every machine, so shelves are shared the same way as the 
 - **Host:** applies each delta with `Shelf:AddProduct` / `RemoveProduct`, then broadcasts the real count as `ShelfStock` (type 51). The shelf clamps at capacity and zero, so the broadcast count corrects the client. The host's own changes go out as `ShelfStock` too.
 - **Join:** the host sends each shelf's full contents as `ShelfContents` (type 50). The client sets its shelf to exactly that, removing anything not listed.
 - **Client receiving:** it first reports any change of its own since the last poll, then sets counts with `AddProduct` / `RemoveProduct`. Updates wait while the shelf's entity isn't resolved yet or a product class isn't loaded on the client (logged once per class).
-- `[Features] ShareShelves` (default 1) turns it off.
+- `[Sharing] ShareShelves` (default on) turns it off.
 
 Not covered yet:
 - **The warehouse** is shared separately, by `game/shop/WarehouseShare` (protocol 7, see `orders.md`). Restocking from the toolbar changes both the shelf and the warehouse, and each syncs on its own.
@@ -191,7 +191,7 @@ Not covered yet:
 - Each side watches its registered registers (`ACashShop.bMinigameActive`). When the local player starts the checkout minigame, the register is claimed on the host (`LockClaim`). When it ends, the register is released.
 - The host keeps the lock table (first claim wins) and broadcasts `LockState`.
 - `CashShop_BP_C:SimpleInteraction` is skipped (ADR 0002) for anyone else while the register is held. The skip is logged once ("... is in use by player N"); there is no in-game message.
-- `[Features] LockStations` (default 1) turns it off.
+- `[Sharing] OnePlayerPerStation` (default on) turns it off.
 - **Not yet:** a client serving a *host* customer (`CheckoutResult`, blocking `Task Result`). Customers still spawn on each machine, so each player only serves their own, and the payment reaches the shared wallet through money sync. This part waits for customer replication.
 
 ### Full design

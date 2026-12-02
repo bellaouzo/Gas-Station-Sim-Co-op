@@ -6,19 +6,19 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 23. Every feature can be turned off under `[Features]` in `GSSCoop.ini`.
+Current as of protocol 23. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
 
-| What | How it works | Flag |
+| What | How it works | Setting |
 |---|---|---|
-| The station itself | Joining loads the host's save first, so the building, repairs, upgrades, decorations, trash, stock and quest or tutorial progress start out as the host's. Your own saves are backed up and put back when you leave. Changes made after that aren't synced yet (see below). | `LoadHostWorld` |
-| Player positions | Remote players show up as customer characters that walk where they walk. Each player gets a fixed look by player id. | `SyncPlayers` |
-| Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. The price of a client's fuel fill still comes from the client's game. With `SuppressClientLogic=0` each player gets their own customers instead. | `SuppressClientLogic`, `ShareCustomers`, `ServeHostCustomers` |
+| The station itself | Joining loads the host's save first, so the building, repairs, upgrades, decorations, trash, stock and quest or tutorial progress start out as the host's. Your own saves are backed up and put back when you leave. Changes made after that aren't synced yet (see below). | `LoadHostStation` |
+| Player positions | Remote players show up as customer characters that walk where they walk. Each player gets a fixed look by player id. | `ShowOtherPlayers` |
+| Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. The price of a client's fuel fill still comes from the client's game. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers` |
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
-| Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `SyncTime` |
+| Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `ShareTime` |
 | Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |
 | Warehouse | Unloading a delivery or taking stock out changes one shared warehouse. | `ShareWarehouse` |
-| Registers and pumps | One player at a time per register and per pump. | `LockStations` |
-| Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `NoPauseInSession` |
+| Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
+| Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 
 **Not synced yet:**
 - **Orders.** Each player orders from their own PC. The cost comes out of the shared wallet and the goods land in the shared warehouse, but only the player who ordered sees the delivery truck.
@@ -43,6 +43,8 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
    - Add the line `GSSCoop : 1` to `ue4ss\Mods\mods.txt`, above the `Keybinds` line.
    - Developers can do both with `.\scripts\deploy.ps1 -Mod GSSCoop` instead.
 3. **Set your name.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini` and set `Name`, or set it in the **Co-op** tab of the UE4SS window (Ctrl+O).
+   - Every setting in the file has a line explaining it, and switches take `on` or `off`.
+   - A file from 0.1.0-alpha is moved to the current names on the next start, with your values kept. The old one stays beside it as `GSSCoop.old.ini`.
 4. **Host.** Press **Host co-op** in the main menu, then pick how others get in. Both load your latest save and start hosting.
    - **Host: invite Steam friends** opens Steam's invite dialog. In game, **F6** does the same.
    - **Host: room code** shows a 6-character code at the top of the screen and copies it to the clipboard. Anyone with the code can join over Steam, friend or not, with no ports to open.
@@ -52,7 +54,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
    - The Co-op tab of the UE4SS window (Ctrl+O) has the same choices.
    - **You need a save of your own** (any save on the same map; a new game that has saved once is enough). Joining downloads the host's save, puts it in place of yours, goes to the main menu if you're in game, and loads it with Continue, so you see the host's station. Without a save you get a message saying so.
    - Steam connects you through Valve's relay, so nobody needs to open ports.
-   - **Without Steam (LAN, or two instances on one PC):** set the host's IP in `JoinAddress`, and press **F8** in game. The host must allow UDP 7777 through the firewall, and forward it on their router for internet play. `Transport=ENet` turns Steam off.
+   - **Without Steam (LAN, or two instances on one PC):** set the host's IP as `HostAddress` under `[Connection]`, and press **F8** in game. The host must allow UDP 7777 through the firewall, and forward it on their router for internet play. `Method=Direct` turns Steam off.
    - **Room code:** a host whose port is open to the internet should set `RoomCode` in `GSSCoop.ini` (or **Room code** in the Co-op tab); then only players who enter the same code can join or download the save. Friends joining through Steam get it automatically. Letter case doesn't matter.
    - Press F6 or F8 again, or **Leave** in the Co-op tab, to end the session.
    - If the host can't be reached, you get a message after about 5 s (ENet) or 15 s (Steam). If a game closes, the others see it right away; a crash or a dropped connection takes 5 to 10 s.
@@ -60,7 +62,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
 6. **Your own saves are safe as a client.** Joining backs up your saves before the host's save is written over them, and they are put back when you leave and again before the next map loads.
    - Anything the game saves while you're joined, or after you leave but before you return to the menu or load a save, is moved to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` rather than deleted.
    - If the game closes mid-session, the backup is put back the next time you start it with GSSCoop installed.
-   - Turn it off with `ProtectClientSaves=0` in `GSSCoop.ini`.
+   - Turn it off with `ProtectMySaves=off` in `GSSCoop.ini`.
    - Two instances on one PC share one save folder, so saves the host makes while a local client is joined are set aside too.
 7. **Reporting a problem.** Right-click `ue4ss\Mods\GSSCoop\collect-logs.ps1` and choose *Run with PowerShell*. It zips the UE4SS, GSSCoop and game logs (and the newest crash report) into `gsscoop-logs-<date>.zip` on your Desktop.
 
@@ -76,7 +78,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
 | `mod/tests/` | Off-game unit tests for every mod's pure code. |
 | `mod/CoopProbe/` | The UE4SS **Lua** research mod used for the feasibility spike and the dumps (see `docs/findings.md`). |
 | `external/` | Pinned submodules: RE-UE4SS v4.0.0 and ENet v1.3.18. Never edit these. |
-| `scripts/` | `build`, `deploy`, `launch-two`, `check-size`, `net-override`, `collect-logs`, `dump-game` |
+| `scripts/` | `build`, `deploy`, `package`, `launch-two`, `check-size`, `net-override`, `collect-logs`, `dump-game` |
 | `docs/` | Architecture, conventions, protocol, findings, ADRs |
 
 ## Developer setup
@@ -97,6 +99,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
    .\scripts\deploy.ps1 -Mod GSSCoop
    .\scripts\launch-two.ps1            # two windows: left = host, right = client
    .\scripts\check-size.ps1            # after large changes (see CONVENTIONS.md)
+   .\scripts\package.ps1               # Desktop\GSSCoop.zip: a Win64 folder with UE4SS and this build, to extract into GSS2\Binaries
    ```
 
 ### Research tools

@@ -161,7 +161,7 @@ Each player orders and unloads in their own game, as in solo play. Money is alre
 - **Join:** the host sends `WarehouseContents` (type 53), and the client sets its warehouse to exactly that.
 - This covers deliveries, restocking shelves from the warehouse, and anything else that moves stock.
 - Items are addressed by soft class path, so a client applies them even when it hasn't loaded that product class.
-- `[Features] ShareWarehouse` (default 1) turns it off.
+- `[Sharing] ShareWarehouse` (default on) turns it off.
 
 Still per player: the delivery truck itself (only the ordering player sees it, until vehicle replication), and the pending order and PC delivery status.
 

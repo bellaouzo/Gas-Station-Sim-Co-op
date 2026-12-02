@@ -1,9 +1,10 @@
 #include "CoopPanel.h"
 
+#include "common/Ini.h"
+
 #include <imgui.h>
 
 #include <algorithm>
-#include <cctype>
 #include <cstring>
 #include <iterator>
 #include <string_view>
@@ -13,7 +14,7 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr const char* k_transports[] = {"Auto", "Steam", "ENet"};
+constexpr const char* k_transports[] = {"Auto", "Steam", "Direct"};
 
 template <std::size_t N> void copy_into(std::array<char, N>& field, const std::string& text)
 {
@@ -26,14 +27,12 @@ int transport_index(std::string_view kind)
 {
     for (int i = 0; i < static_cast<int>(std::size(k_transports)); ++i)
     {
-        if (std::string_view(k_transports[i]).size() == kind.size() &&
-            std::equal(kind.begin(), kind.end(), k_transports[i],
-                       [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }))
+        if (platform::same_text(kind, k_transports[i]))
         {
             return i;
         }
     }
-    return 0;
+    return platform::same_text(kind, "enet") ? 2 : 0;  // the old name for Direct
 }
 
 const char* marks(const core::PlayerView& player)
@@ -103,7 +102,7 @@ void CoopPanel::render_settings(const UiSnapshot& snap)
 
     const int current = transport_index(snap.transport);
     ImGui::BeginDisabled(snap.in_session);
-    if (ImGui::BeginCombo("Transport", k_transports[current]))
+    if (ImGui::BeginCombo("Connect by", k_transports[current]))
     {
         for (int i = 0; i < static_cast<int>(std::size(k_transports)); ++i)
         {
@@ -121,7 +120,7 @@ void CoopPanel::render_settings(const UiSnapshot& snap)
         ImGui::TextDisabled("Steam not available");
     }
 
-    ImGui::InputTextWithHint("Join address", "IP for ENet, or steam:<id64>", m_address.data(), m_address.size());
+    ImGui::InputTextWithHint("Host address", "IP address, or steam:<id64>", m_address.data(), m_address.size());
     m_editing_address = ImGui::IsItemActive();
     if (ImGui::IsItemDeactivatedAfterEdit())
     {

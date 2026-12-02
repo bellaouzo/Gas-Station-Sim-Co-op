@@ -35,7 +35,7 @@ bool ClientSaves::arm(bool forced)
         log_error("saves", forced ? std::string("can't find your save folder (LOCALAPPDATA is not set), so "
                                                 "the host's world can't be loaded")
                                   : std::string("can't find your save folder (LOCALAPPDATA is not set), so not "
-                                                "joining. Set ProtectClientSaves=0 in GSSCoop.ini to join anyway."));
+                                                "joining. Set ProtectMySaves=off in GSSCoop.ini to join anyway."));
         return false;
     }
     const auto result = m_guard->arm();

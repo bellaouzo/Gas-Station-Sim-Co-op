@@ -104,7 +104,8 @@ Count non-blank lines. **warn** means look at it in review. **fail** means split
 - **Compatibility:** README keeps a table of mod version, game build ID, UE4SS version or commit, and protocol version.
 - **Config:**
   - One INI file, `Mods/GSSCoop/config/GSSCoop.ini`, generated with defaults and comments on first run.
-  - Feature flags go in a `[Features]` section, never `#ifdef`.
+  - Settings are for players: plain names grouped by what they affect (`[Connection]`, `[Sharing]`, `[Game]`, `[Screen]`, `[Debug]`), `on`/`off` switches, and a one-line comment each. Never `#ifdef`.
+  - Renaming a key needs an entry in `Config.cpp`'s rename table, so existing files keep their values.
 - **Logging:**
   - The C++ prefix is `[GSSCoop/<subsystem>]`, for example `[GSSCoop/net]` or `[GSSCoop/game]`.
   - The Lua prefix is `[CoopProbe:<role>]`.

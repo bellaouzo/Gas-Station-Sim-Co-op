@@ -2,101 +2,213 @@
 
 #include "common/Ini.h"
 
+#include <system_error>
+#include <utility>
+#include <vector>
+
 namespace gsscoop::platform
 {
 namespace
 {
 
-constexpr const char* k_default_ini = R"(; GSSCoop configuration. Delete this file to regenerate defaults.
+constexpr const char* k_default_ini = R"(; GSSCoop settings. Delete this file to get the defaults back.
+; Settings that switch something take on or off.
 
 [Player]
-; Name shown to other players.
+; Your name, shown to the other players.
 Name=Player
 
-[Network]
-; Auto: host over Steam and ENet at once, join over Steam for invites and ENet for an IP address.
-; Steam: Steam only. ENet: direct UDP only (no Steam lobby or invites).
-Transport=Auto
-; Address the Join key (F8) connects to when you were not invited through Steam: the host's LAN IP,
-; 127.0.0.1 for two instances on one PC, or steam:<the host's 64-bit Steam ID>.
-JoinAddress=127.0.0.1
-; UDP port the host listens on and clients connect to. Forward/allow it in the firewall for internet play.
+[Connection]
+; How to connect: Auto (Steam and direct), Steam (Steam only), or Direct (IP address only, no Steam).
+Method=Auto
+; The host to join without Steam (F8 in game): an IP address, 127.0.0.1 for two copies of the game on
+; one PC, or steam: followed by the host's 64-bit Steam ID.
+HostAddress=127.0.0.1
+; The UDP port to host on and connect to. To host over the internet without Steam, allow it in your
+; firewall and forward it on your router.
 Port=7777
-; Hosting: players must send this code to join (empty = anyone who reaches you can join; set one when
-; you forward the port for internet play). Joining: the code you send. Friends invited through Steam
-; get it from the lobby, so only players joining by address need to type it. Case doesn't matter.
+; Hosting: only players who enter this code can join. Leave it empty to let anyone in.
+; Joining: the host's code. Capital letters don't matter. Steam invites and room codes fill it in for you.
 RoomCode=
 
-[Features]
-; Show other players as puppets and send your position (1 = on, 0 = off).
-SyncPlayers=1
-; One shared wallet, owned by the host. Must match on both sides (1 = on).
-ShareMoney=1
-; The host's clock (day and time, sun position) drives every player's game (1 = on).
-SyncTime=1
-; Shelf contents are shared: restocking and sales on any machine change everyone's shelves (1 = on).
-ShareShelves=1
-; One shared warehouse: deliveries and restocking on any machine change everyone's stock (1 = on).
-ShareWarehouse=1
-; One player per register and per fuel pump; others can't start one that is in use (1 = on).
-LockStations=1
-; The host announces its customers and their cars to clients (needed for shared customers) (1 = on).
-ShareCustomers=1
-; A client showing the host's customers can check them out at its register; the host pays (1 = on).
-ServeHostCustomers=1
-; The pause menu (Esc) keeps the shared world running while you are in a session (1 = on).
-NoPauseInSession=1
-; Draw the co-op status bar, messages and the player list (hold Left Alt) on screen (1 = on).
-ShowOverlay=1
-; Draw other players' names above their heads (1 = on).
-NameTags=1
-; While joined as a client, keep your own saves out of the co-op game: they are backed up when you join
-; and put back before the next map loads (main menu or load game) (1 = on).
-ProtectClientSaves=1
-; Joining loads the host's save first, so the building, upgrades, trash and progress are the host's.
-; Your own saves are backed up and put back when you leave. Needs a save of your own to start from (1 = on).
-LoadHostWorld=1
-; Extra log lines in UE4SS.log (1 = on).
-VerboseLog=0
-; Debug: log every money change and customer payout with its values (1 = on).
-HookProbe=0
-; Skip host-only game logic (customer spawning and hourly events) so only the host decides it.
-; With 1, a client shows the host's customers and cars instead of its own, and serves them at registers
-; and pumps. With 0, each player gets their own customers.
-; 0 = never, 1 = while joined as a client, 2 = always (to test on one instance without a session).
-SuppressClientLogic=1
+[Sharing]
+; See the other players walking around your station.
+ShowOtherPlayers=on
+; One wallet for everyone, kept by the host.
+ShareMoney=on
+; Everyone follows the host's clock and day.
+ShareTime=on
+; Everyone stocks and sells from the same shelves.
+ShareShelves=on
+; Everyone uses the same warehouse.
+ShareWarehouse=on
+; Everyone sees the host's customers. With off, each player gets their own.
+ShareCustomers=on
+; Other players can check out and fuel the host's customers.
+ServeSharedCustomers=on
+; Only one player at a time can use each register and fuel pump.
+OnePlayerPerStation=on
+; Joining loads the host's station first, so you see their building and progress.
+; You need a save of your own on the same map to join this way.
+LoadHostStation=on
+
+[Game]
+; The pause menu (Esc) doesn't stop the game while you play together.
+KeepPlayingWhenPaused=on
+; Your own saves are backed up when you join someone and put back when you leave.
+ProtectMySaves=on
+
+[Screen]
+; The co-op status bar, messages and player list (hold Left Alt).
+ShowHud=on
+; Names above the other players.
+ShowNameTags=on
+
+[Debug]
+; More detail in UE4SS.log.
+ExtraLogging=off
+; Log every money change and customer payout.
+LogMoney=off
+; Never spawn this game's own customers, even when not playing together (to test with one game).
+AlwaysHideOwnCustomers=off
 )";
+
+constexpr const char* k_missing = "\x01";
+
+std::string read(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key)
+{
+    return ini_string(path, section, key, k_missing);
+}
+
+// Files from 0.1.0-alpha and earlier used [Network] and [Features] with other key names.
+enum class Kind
+{
+    Text,
+    Switch,
+    Method,
+};
+
+struct Rename
+{
+    const wchar_t* old_section;
+    const wchar_t* old_key;
+    const wchar_t* section;
+    const wchar_t* key;
+    Kind kind;
+};
+
+constexpr Rename k_renames[] = {
+    {L"Player", L"Name", L"Player", L"Name", Kind::Text},
+    {L"Network", L"Transport", L"Connection", L"Method", Kind::Method},
+    {L"Network", L"JoinAddress", L"Connection", L"HostAddress", Kind::Text},
+    {L"Network", L"Port", L"Connection", L"Port", Kind::Text},
+    {L"Network", L"RoomCode", L"Connection", L"RoomCode", Kind::Text},
+    {L"Features", L"SyncPlayers", L"Sharing", L"ShowOtherPlayers", Kind::Switch},
+    {L"Features", L"ShareMoney", L"Sharing", L"ShareMoney", Kind::Switch},
+    {L"Features", L"SyncTime", L"Sharing", L"ShareTime", Kind::Switch},
+    {L"Features", L"ShareShelves", L"Sharing", L"ShareShelves", Kind::Switch},
+    {L"Features", L"ShareWarehouse", L"Sharing", L"ShareWarehouse", Kind::Switch},
+    {L"Features", L"ShareCustomers", L"Sharing", L"ShareCustomers", Kind::Switch},
+    {L"Features", L"ServeHostCustomers", L"Sharing", L"ServeSharedCustomers", Kind::Switch},
+    {L"Features", L"LockStations", L"Sharing", L"OnePlayerPerStation", Kind::Switch},
+    {L"Features", L"LoadHostWorld", L"Sharing", L"LoadHostStation", Kind::Switch},
+    {L"Features", L"NoPauseInSession", L"Game", L"KeepPlayingWhenPaused", Kind::Switch},
+    {L"Features", L"ProtectClientSaves", L"Game", L"ProtectMySaves", Kind::Switch},
+    {L"Features", L"ShowOverlay", L"Screen", L"ShowHud", Kind::Switch},
+    {L"Features", L"NameTags", L"Screen", L"ShowNameTags", Kind::Switch},
+    {L"Features", L"VerboseLog", L"Debug", L"ExtraLogging", Kind::Switch},
+    {L"Features", L"HookProbe", L"Debug", L"LogMoney", Kind::Switch},
+};
+
+std::string converted(const std::string& value, Kind kind)
+{
+    switch (kind)
+    {
+    case Kind::Switch:
+        return parse_switch(value).value_or(true) ? "on" : "off";
+    case Kind::Method:
+        return same_text(value, "enet") ? "Direct" : value;
+    default:
+        return value;
+    }
+}
+
+// Rewrites an old file in the current layout with the same values, keeping the old one beside it.
+bool migrate(const std::filesystem::path& path)
+{
+    if (read(path, L"Features", L"SyncPlayers") == k_missing && read(path, L"Network", L"Transport") == k_missing)
+    {
+        return false;
+    }
+    std::vector<std::pair<const Rename*, std::string>> values;
+    for (const auto& rename : k_renames)
+    {
+        if (std::string value = read(path, rename.old_section, rename.old_key); value != k_missing)
+        {
+            values.emplace_back(&rename, converted(value, rename.kind));
+        }
+    }
+    // SuppressClientLogic=2 forced hiding the game's own customers; 0 was the old default, and sharing
+    // customers is now on by default.
+    const bool always_hide = read(path, L"Features", L"SuppressClientLogic") == "2";
+
+    std::error_code ec;
+    auto old_copy = path;
+    old_copy.replace_extension(".old.ini");
+    std::filesystem::rename(path, old_copy, ec);
+    if (ec)
+    {
+        return false;
+    }
+    ensure_ini(path, k_default_ini);
+    for (const auto& [rename, value] : values)
+    {
+        ini_write(path, rename->section, rename->key, value);
+    }
+    if (always_hide)
+    {
+        ini_write(path, L"Debug", L"AlwaysHideOwnCustomers", "on");
+    }
+    return true;
+}
+
+bool switch_on(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, bool fallback)
+{
+    return parse_switch(ini_string(path, section, key, "")).value_or(fallback);
+}
 
 } // namespace
 
 Config load_or_create_config(const std::filesystem::path& path)
 {
+    Config c;
+    c.migrated = migrate(path);
     ensure_ini(path, k_default_ini);
 
-    Config c;
     c.path = path;
     c.player_name = ini_string(path, L"Player", L"Name", c.player_name);
-    c.transport = ini_string(path, L"Network", L"Transport", c.transport);
-    c.join_address = ini_string(path, L"Network", L"JoinAddress", c.join_address);
-    const int port = ini_int(path, L"Network", L"Port", c.port);
+    c.transport = ini_string(path, L"Connection", L"Method", c.transport);
+    c.join_address = ini_string(path, L"Connection", L"HostAddress", c.join_address);
+    const int port = ini_int(path, L"Connection", L"Port", c.port);
     c.port = (port > 0 && port < 65536) ? static_cast<std::uint16_t>(port) : std::uint16_t{7777};
-    c.room_code = ini_string(path, L"Network", L"RoomCode", c.room_code);
-    c.sync_players = ini_int(path, L"Features", L"SyncPlayers", 1) != 0;
-    c.share_money = ini_int(path, L"Features", L"ShareMoney", 1) != 0;
-    c.sync_time = ini_int(path, L"Features", L"SyncTime", 1) != 0;
-    c.share_shelves = ini_int(path, L"Features", L"ShareShelves", 1) != 0;
-    c.share_warehouse = ini_int(path, L"Features", L"ShareWarehouse", 1) != 0;
-    c.lock_stations = ini_int(path, L"Features", L"LockStations", 1) != 0;
-    c.share_customers = ini_int(path, L"Features", L"ShareCustomers", 1) != 0;
-    c.serve_host_customers = ini_int(path, L"Features", L"ServeHostCustomers", 1) != 0;
-    c.no_pause_in_session = ini_int(path, L"Features", L"NoPauseInSession", 1) != 0;
-    c.show_overlay = ini_int(path, L"Features", L"ShowOverlay", 1) != 0;
-    c.name_tags = ini_int(path, L"Features", L"NameTags", 1) != 0;
-    c.protect_client_saves =ini_int(path, L"Features", L"ProtectClientSaves", 1) != 0;
-    c.load_host_world = ini_int(path, L"Features", L"LoadHostWorld", 1) != 0;
-    c.verbose_log = ini_int(path, L"Features", L"VerboseLog", 0) != 0;
-    c.hook_probe = ini_int(path, L"Features", L"HookProbe", 0) != 0;
-    c.suppress_client_logic = ini_int(path, L"Features", L"SuppressClientLogic", 1);
+    c.room_code = ini_string(path, L"Connection", L"RoomCode", c.room_code);
+
+    c.sync_players = switch_on(path, L"Sharing", L"ShowOtherPlayers", c.sync_players);
+    c.share_money = switch_on(path, L"Sharing", L"ShareMoney", c.share_money);
+    c.sync_time = switch_on(path, L"Sharing", L"ShareTime", c.sync_time);
+    c.share_shelves = switch_on(path, L"Sharing", L"ShareShelves", c.share_shelves);
+    c.share_warehouse = switch_on(path, L"Sharing", L"ShareWarehouse", c.share_warehouse);
+    c.share_customers = switch_on(path, L"Sharing", L"ShareCustomers", c.share_customers);
+    c.serve_host_customers = switch_on(path, L"Sharing", L"ServeSharedCustomers", c.serve_host_customers);
+    c.lock_stations = switch_on(path, L"Sharing", L"OnePlayerPerStation", c.lock_stations);
+    c.load_host_world = switch_on(path, L"Sharing", L"LoadHostStation", c.load_host_world);
+    c.no_pause_in_session = switch_on(path, L"Game", L"KeepPlayingWhenPaused", c.no_pause_in_session);
+    c.protect_client_saves = switch_on(path, L"Game", L"ProtectMySaves", c.protect_client_saves);
+    c.show_overlay = switch_on(path, L"Screen", L"ShowHud", c.show_overlay);
+    c.name_tags = switch_on(path, L"Screen", L"ShowNameTags", c.name_tags);
+    c.verbose_log = switch_on(path, L"Debug", L"ExtraLogging", c.verbose_log);
+    c.hook_probe = switch_on(path, L"Debug", L"LogMoney", c.hook_probe);
+    c.always_hide_own_customers = switch_on(path, L"Debug", L"AlwaysHideOwnCustomers", c.always_hide_own_customers);
     return c;
 }
 

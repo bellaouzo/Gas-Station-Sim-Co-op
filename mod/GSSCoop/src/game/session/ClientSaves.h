@@ -25,7 +25,7 @@ class ClientSaves
 
     // What the menu's Continue needs. True when the save folder is unknown, so it never blocks a join.
     bool has_save_to_join() const;
-    // Backs up the saves (even with ProtectClientSaves=0, as they are about to be overwritten), then writes
+    // Backs up the saves (even with ProtectMySaves=off, as they are about to be overwritten), then writes
     // the host's save over them for Continue to load.
     bool write_host_world(std::span<const std::uint8_t> data, std::string_view host_file);
     // The host's world was written but won't be loaded after all.
