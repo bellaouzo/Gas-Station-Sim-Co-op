@@ -230,6 +230,7 @@ Type numbers are left out to avoid clashes with `fuel.md` / `interaction.md`. As
 
 ## Open questions / next traces
 
+- [ ] **Replica cars removed by the client's game.** In the first replica test the client's game destroyed 4 of 20 replica cars within 25 s (about one every 5 s), and `CarReplicas` showed them again until `CustomerGone`. Probably cars leaving through the road-end despawn (hypothesis). Log the pose when it happens; if it is the road end, stop re-showing a car the client's game removed.
 - [ ] **Puppet vs. local AI (biggest).** Can a client spawn the replica through `SpawnAICharacterSynchronously` / `SpawnAICharacter` with host classes and tasks, keep `AI_Human_C` from running, and still play the car-entry warp and task montages? Or do replicas need pure transform puppets plus replicated montage events?
 - [x] **Full customer visit trace:** Trace 2 shows leaving the car, `GetNextTask`, shopping, queueing, a checkout and the walk home (see Flow). Still missing: `TakeFuel_C` without player help, a successful payment, and the visitor's own exit/car departure.
 - [x] **Checkout / paying trace:** `register-checkout-params.log` (15.932) has a paid checkout: `CashShop_BP_C:UI_EndOfMinigameNotification` → `OnFinishedTask` → `Task Result` → `AddMoney`, then `GoToCash_C:FinishBeginTask` → `CashShop:OnBeginFinishTaskAICharacter` and `GoToCash_C:OnTaskSuccess`. `UpdateHappyAngry` is +1 on success. `UAddMoneyGameAction` is not involved. Amounts are in `money.md`.
