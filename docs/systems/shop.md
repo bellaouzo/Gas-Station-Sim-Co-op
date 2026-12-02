@@ -1,0 +1,192 @@
+# Shop: shelves, stock & checkout
+
+> **Status:** draft.
+> **Sources:** `research/traces/2026-12-01_shelf-restock_warehouse-and-hand.log`, `research/traces/2026-12-01_register-checkout.log` (both level 2 save), dump build `research/dumps/build-22000268`.
+
+## Summary
+
+Covers the warehouse stock, the sales shelves ("stands") in the shop, how products move between them, and the register checkout minigame where a customer pays for shop items.
+In co-op, every player must see the same shelf contents and the same warehouse stock, and a product must never be duplicated or lost when two players stock at once. Only one player may run the register at a time, and a customer must pay exactly once.
+Key findings: **stocking doesn't use boxes in this version.** Products move between abstract inventories (`UInventoryComponent`). A physical product actor exists only while a player carries one, or while it sits on the register belt during checkout. **Checkout touches no shelf or inventory.** It spawns throwaway product actors on the belt, and pays through `GSSPlayerState:AddMoney` on the *local* player state.
+
+## Classes
+
+| Class | Kind | Role |
+|---|---|---|
+| `AShelf : AInteractableBuilding` (`/Script/GSS2.Shelf`) | native | A sales shelf. Owns `ItemInventory`, `Products`, `ProductsLines`, `CompatibileItemClasses`, and the restock settings (`RestockThreshold`, `bAutoRestock`, `RestockingData`). `AddProduct(ItemClass, Amount)`, `RemoveProduct(ItemClass, Amount)`, `GetItemAmount`, `GetShelfCapacity`, `GetProductCapacity`, `HasProductSpace`, `ReFillShelfes`. Delegates: `OnShelfCapacityChanged`, `OnShelfRestocked` |
+| `00_Stand_C : AShelf` → `SmallStandFood_lvl1_C`, `BigStand*_lvl1_C`, ... (`/Game/Blueprints/Buildings/Shelf/`) | BP | Concrete shelves. `SimpleInteraction` either takes the held product or opens the restock toolbar |
+| `ShelveToolBar_C` (`/Game/Blueprints/Widgets/Items/ShelveToolBar`) | BP widget | The restock UI opened at a shelf: `SetupRestocking`, `FindAvailableItems`, `CreateItemSlots`, `UpdateCurrentStock` |
+| `InventorySlot_C` (`.../Widgets/Items/InventorySlot`) | BP widget | One product row in the toolbar: `Place5` / `PlaceAll` buttons → `TryToPutItems` → `CalculateItemsToPut` → `PutItems` |
+| `UInventoryComponent` (`ItemInventory`) | native | **Warehouse stock** (and every other inventory). `Slots`, `CurrentCapacity`, `MaxCapacity`, `money`; `AddSoftItem`, `RemoveSoftItem`, `RemoveFromInventorySoft`, `GetCapacityCondition`, `AddMoneyInventory`. Delegates `OnInventoryUpdated`, `OnMoneyStatuedUpdated` |
+| `AMagazineShelf_C` (`/Game/Blueprints/Buildings/MagazineShelf`) | BP | The warehouse racks. Visual only: `OnInventoryUpdated_Event_0` → `RefreshShelvs` redraws them from the warehouse inventory |
+| `Inventory_Rework_C`, `Empty_InventoryItem_WBP_C`, `InventoryItem_WBP_C` (`/Game/UI/Inventory_Rework/`) | BP widgets | The player's inventory screen, opened from the tool radial menu. Clicking a product calls `SpawnDroppedItem` |
+| `UGSSFunctionLibrary:RemoveFromSpecifiedPlayerInventory(WorldContext, Item, Amount, EStorageType)` | native | Removes stock from the warehouse (`WARE_HOUSE_STORAGE`) or airport (`AIRPORT_STORAGE`) storage |
+| `Food_N_C`, `SoftDrink_N_C` etc. (`/Game/Blueprints/Items/Food/`, `.../Items/SoftDrinks/`) : `AProduct : AItem` | BP | A product actor. Spawned only to be carried, or as a belt item during checkout (`CashShopScale`, `CashShopHoldZOffset`, `HandleLanding`) |
+| `ACashShop : AInteractableBuilding` (`/Script/GSS2.CashShop`) → `CashShop_BP_C` (`/Game/Blueprints/Buildings/CashShop_BP`, object `CashShop_BP_2`) | native → BP | **The register.** Native code owns the minigame: `MiniGameStart/Finish(AICharacter)`, `PutProductByCustomer`, `ShowProducts`, `SpawnItemOnBelt(ProductClass, CharOwner)`, `ScanProduct`, `OnProductHandled(bSuccess)`, `CancelMinigame`, `FinishCashGame`, `VerifyEndOfMinigame`, the sponge/durability logic and the queue points. The BP adds the mesh, the `Top/Mid/Bottom..Bottom3` belt spawn points, `StartedMiniGameCharacter` and every `UI_*` event |
+| `UConveyorBeltComponent : UBoxComponent` (`ConveyorBeltComponent`) | native | The belt. `SetConveyorActivity(bNewActive)`, `IsConveyorActive`, `PushForce`. Spawn points are `UConveyorBeltSpawnLocComp` |
+| `Cashing_Minigame_C` (`/Game/UI/Throw_Minigame/`) | BP widget | Checkout HUD (`MinigameWidgetRef`): counters, strike combo, `PlayProductFailX`, average time |
+| `UGoToCash_C : UTaskCash : UIteractableActorTask : UGSSTask : UTaskBase` (`/Game/Blueprints/AI/Humans/Task/GoToCash`) | BP AI task | The customer's "queue and pay at the register" task. `StartTask`, `FinishBeginTask`, `OnTaskSuccess`, `OnTaskFailure`, `OnAnimEnd` |
+| `UTaskBase` | native | `StartAssistant(Instigator)` / `StopAssistant` store the serving player in `Assistant`. `FinishBeginTask(ETaskResult, Reason)`, `FinishEndTask` |
+| `AIHumanBase_BP_C` (`/Game/Blueprints/AICharacters/AIHumanBase_BP`) | BP | Customer base. `OnFinishedTask(TaskClass, RenownReason, TaskResult, TotalMoney, Instigator)` → `Task Result(TaskClass, RenownReason, TaskResult, money, Instigator)` **pays the money and changes popularity** |
+| `AGSSPlayerState` (`GSSPlayerState_BP_C`) | native | `AddMoney(DetailedYieldType, Quantity, money, bTrackEconomy, EMoneyType, ForcedYieldType)`, `SubtractMoney`, `GetMoney`, delegate `OnCharacterMoneyDelegate`. Has no money field of its own: the balance is probably `ItemInventory.money` *(hypothesis)* |
+| `AGSSGameState` (`GSSGameState_BP_AiManger_C`) | native | `AddCashMoney(Count)` (register earnings stat), `UpdateHappyAngry(Count, Instigator, ERenown_Reasons, Reason)` (popularity), `CashShopRef` |
+| `UEmployee_Cash_C : UEmployeeTask` (`/Game/Blueprints/AI/Humans/Employees/Employee_Cash`) | BP | The cashier employee (not in this trace) |
+| `UVIPSubsystem:IsVIPBonusActive`, `UStatKeeper:AddValue(EGSS_Stat, Value)`, `AQuestChallengeManager:StatUpdated` | native | Pay-out bonus check, stats and achievements touched at payment |
+
+## State
+
+| Where (`Class.Field`) | Type | Meaning | Changes when |
+|---|---|---|---|
+| `AShelf.ItemInventory` / `AShelf.Products` | inventory, `TArray<FProductsStruct>` | What is on a shelf and how much | `AddProduct`, `RemoveProduct` (customers taking, see `customers.md`), hand placement |
+| `AShelf.RestockThreshold`, `bAutoRestock`, `RestockingData`, `bUnderRestocking` | float, bool, array | Employee restock settings | settings UI, employee restock |
+| Warehouse `UInventoryComponent` named `ItemInventory` (owner unconfirmed) | `Slots` (`FSlotStruct`), `CurrentCapacity` | **Warehouse stock.** *Hypothesis:* it's `AGSSPlayerState.ItemInventory` (`bIsPlayerStateInventory`, the same component that seems to hold the money) or `AGSSCharacterBase.ItemInventory`. **Either way it's per player**, so co-op must make one shared copy on the host | `RemoveSoftItem`, `AddSoftItem` (deliveries) |
+| `AGSSGameState.ProductsInventory` | inventory | Another stock inventory *(role unknown; maybe the station total)* | ? |
+| `AGSSPlayerState.ItemInventory` (0x320) `.money` (0x134) | float | **The player's wallet** *(hypothesis: `AddMoney` writes here)*. On a client this is that client's own player state | `AddMoney`, `SubtractMoney` |
+| `AGSSGameState.CashMoney` (0xA44) | float | Total earned at the register (stat, like `FuelEarnedMoney`) *(hypothesis)* | `AddCashMoney` |
+| `AGSSGameState.HappyAmount` (0xB30), `PopularityLevel` (0xB34) | int32 | Station popularity (happy/angry) | `UpdateHappyAngry` |
+| `ACashShop.bMinigameActive` (0x5F8), `CashTaskState` (0x5F0, `ETaskResult`), `MinigameTime` (0x5F4) | bool, enum, float | Minigame running, its result, its time | start / `OnProductHandled` / end |
+| `CashShop_BP_C.StartedMiniGameCharacter` (0x970) | `AAICharacterBase*` | The customer being served | minigame start |
+| `UTaskBase.Assistant` (0x40) on the customer's `GoToCash_C` | `ACharacter*` | **The player serving this customer**: the game's own register lock | `StartAssistant` / `StopAssistant` |
+| `ACashShop.ProductsToScan` (0x670) / `ProductsOnBelt` (0x680) / `ProductsAlreadyScanned` (0x690) | `TArray<FCashShopProduct{ProductClass, ItemAmount, ItemsScannedSuccessfully}>` | **The basket**, split by `EProductCashShopState` (`TO_SCAN`, `ON_BELT`, `SCANNED`) | `PutProductByCustomer`, belt spawn, scan (`AddItemToGroup` / `RemoveItemFromGroup`) |
+| `ACashShop.SpawnedActors` (0x818), `ItemsToScan` (0x828), `ProductsInBag` (0x808), `ItemBeingHeld` (0x720), `bHoldingItem` (0x709) | actor arrays / ptr / bool | The belt product actors and the one in the player's hand | spawn, grab, end of minigame |
+| `ACashShop.CurrentMinigameProducts` (0x798), `CurrentMinigameScannedProducts` (0x7A4), `CurrentMinigameFailedProducts` (0x7A8), `StrikeCounter` (0x780), `AverageTimes` (0x7B8) | int32, array | Per-checkout counters. A fail resets the strike *(hypothesis)* | `OnProductHandled` |
+| `ACashShop.TotalMinigame{Products,ScannedProducts,FailedProducts}` (0x7AC-0x7B4) | int32 | Lifetime counters | end of minigame |
+| `ACashShop.CurrentDurability` (0x79C), `MaxDurability` (0x7A0), `BlockCashWhenReachThisDurability` (0x728) | float | Register dirt. Drops while scanning and is cleaned with the sponge (RMB). Too dirty blocks the register *(hypothesis)* | `DurabilityUpdate`, `EnableSponge` |
+| `ACashShop.CurBeltTimeToSpawnNextItem` (0x668), `Min/MaxBeltTimeToSpawnNextItem` (0x618/0x61C) | float | Belt spawn timer. **Probably random** in [min, max] | tick while the belt runs |
+| `ACashShop.bCustomerWaitingToBeServed` (0x6C8), `QueuePoints` (0x6D0) | bool, array | Queue state (see `customers.md`) | `AddToQueue`, `SetCustomerWaitingToBeServed` |
+
+## Flow
+
+Trace `2026-12-01_shelf-restock_warehouse-and-hand.log`. The shelf is `SmallStandFood_lvl1_C_2147480486`. That's a **runtime object name**: shelves are spawned from the save, so their names won't match across machines.
+
+**A. Taking a product out of the warehouse by hand (0.75-3.75 s)**
+1. (0.750) Tool radial menu: `PlayerCharacter_BP:HandleOpeningOfToolMenu` → `GSS_NewHud:ToggleRadialMenu`.
+2. (1.184) `SpawnTool` → `Inventory_Rework_C` opens, showing the warehouse (`Storage_button_WAREHOUSE`).
+3. (3.750) Clicking a product: `Empty_InventoryItem_WBP_C:EventOnClicked` → `SpawnDroppedItem` →
+   - `Food_1_C:ReceiveBeginPlay` (a **new product actor is spawned**)
+   - `Product:PickUpProduct(Pawn)` (N) → `UpdateHandleActor` / `OnHandleActorUpdated` (now held)
+   - `GSSFunctionLibrary:RemoveFromSpecifiedPlayerInventory` (N) → the warehouse `OnInventoryUpdated` → `MagazineShelf_C:RefreshShelvs` on both racks.
+
+**B. Putting the held product on a shelf (5.817 s)**
+1. `Action_LPM_Pressed` → `Item:UseItem` (on the held `Food_1`) → `ForceTraceLine` → `00_Stand_C:SimpleInteraction` → `Item:SimpleInteraction` (N).
+2. → `OnHandleActorUpdated` (hands empty) → `Food_1_C:ReceiveDestroyed`. **The actor is destroyed.**
+3. **No `Shelf:AddProduct` call is visible.** The shelf count must change inside native `SimpleInteraction` without going through a UFunction. To detect it: post-hook `Item:SimpleInteraction` on an `AShelf`, then diff `GetItemAmount` or `Products`.
+
+**C. Restocking from the warehouse via the toolbar (8.351-11.55 s)**
+1. (8.351) Empty-handed `00_Stand_C:SimpleInteraction` → `ShelveToolBar_C:Construct` → `SetupRestocking` → `UnlockRestockTab` (`QuestSubsystem:HasQuestBeenCompleted`) → `Refresh` → `FindAvailableItems` / `CreateItemSlots` (`GSSFunctionLibrary:SortItemsByQuantity`, `Shelf:GetItemAmount` / `GetShelfCapacity` / `GetProductCapacity`). `SetPreventCharacterMovement` locks the player in place.
+2. (10.784) `Place5` → `InventorySlot_C:TryToPutItems` → `CalculateItemsToPut` → `PutItems` →
+   - **`Shelf:AddProduct(ItemClass, Amount)`** (N)
+   - **`InventoryComponent:RemoveSoftItem(ItemSoftClass, Quantity)`** (N, on the warehouse) → `MagazineShelf_C:RefreshShelvs`.
+3. (11.550) `PlaceAll`: the same pair, then `ShelveToolBar_C:Escape` closes the UI.
+
+The trace also shows a customer `GoToCash_C:StartTask` + `InteractableActor:AddToQueue` (5.583) and one customer leaving (7.300). These are covered in `customers.md`.
+
+**D. Register checkout** (trace `2026-12-01_register-checkout.log`, register `CashShop_BP_2`, three customers)
+
+Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `MiniGameFinish`) don't show in the trace. Only UFunctions invoked through the script VM appear.
+
+1. **Customer arrives** (25.835, customer `Customer_NBM_FE_32`). `BTT_MoveTo` succeeds → `GoToCash_C:StartTask` → `InteractableActor:AddToQueue` → **`CashShop:PutProductByCustomer(AICharacter)`** → `CashShop:ShowProducts`. Products are not dropped by the customer as actors. This call fills the basket arrays (`ProductsToScan`) *(hypothesis)*. Queued customers re-run `GoToCash_C:StartTask` → `AddToQueue` every ~8 s (0.850, 8.851, 16.851, ...).
+2. **Player uses the register** (0.817, 26.035, 46.052). `Action_LPM_Pressed` → `ForceTraceLine` → `CashShop_BP_C:SimpleInteraction` → `InteractableActor:GetCurrentUser` ×2 → **`TaskBase:StartAssistant`** on that customer's `GoToCash_C` → `Item:SimpleInteraction` (N, starts the minigame) → `UI_UpdateProductCounters`, `UI_UpdateStrike`, `UI_UpdateAverageTime`, `UI_ShowTutorial`, `PlayerCharacter_BP:K2_OnEndViewTarget` (the camera moves to `MinigameCamera`). Starting the next customer also runs `TaskBase:FinishEndTask` on the previous one.
+   - Clicking with no customer at the counter (23.768-25.401): `SimpleInteraction` → `ShowInteractionAlertMessage` (`AllertMessage_C`) only.
+3. **Belt on/off** (2.733, 5.869, 7.767, ... 11 times). The `Minigame_SpecialAction_01` key → `ConveyorBeltComponent:SetConveyorActivity` → `CashShop:ConveyorActivated` → `OnCashSpeedChanged`.
+4. **Products spawn on the belt** while it runs, one every ~0.92-1.17 s (customer 2: 27.785, 28.768, 29.934, 31.102, ...). `Food_N_C:ReceiveBeginPlay` / `SoftDrink_N_C:ReceiveBeginPlay` with **new actor names** → `Product:HandleLanding` as they fall onto the belt. This is native `SpawnItemOnBelt` on the belt timer *(hypothesis)*. One actor per unit: customer 1 had 5, customer 2 had 11, customer 3 had 6.
+5. **Scanning one product** (e.g. 8.918-9.984). LMB press → `CashShop:SetHoldingItem` → `CashShop_BP_C:OnHandleItem` + `DurabilityUpdate` (grab). LMB release → `SetHoldingItem` → `CashShop:ResetScanner`. When the product lands, **`CashShop:OnProductHandled(bSuccess)`** → `UI_UpdateStrike`, `UI_ScanSuccess`, `UI_UpdateProductCounters` (`GetMinigameScannedProductCount`, `CountProductsRemaining`).
+6. **Failed product** (34.785, 35.818, 37.685, 40.002, 40.869). The same `OnProductHandled`, plus `UI_UpdateStrike` → `UI_ProductFail(WorldLocation)` → `Cashing_Minigame_C:PlayProductFailX`. The product still counts as handled ("items left" goes down). Judging by the `FailBoxArea*` / `SuccessBoxArea` boxes, a fail means it landed outside the bagging area (dropped or thrown off) *(hypothesis)*. The failed `Food_5_C_2147468466` was destroyed at once (40.869).
+7. RMB (17.951-21.468): `CashShop:CameraControl` + `CashShop_BP_C:OnSpongeEnabled` (sponge cleaning, `DurabilityUpdate` every frame). On release: `Item:AlternativeInteraction`. Local only.
+8. **End and payment.** The minigame ends either natively after the last product (41.885, 59.319) or when the player presses F (21.534: `CashShop:CancelMinigame`). Order inside the same frame:
+   1. `ShowTabHolder`, `OnCashSpeedChanged`, `UI_UpdateAverageTime`, `PlayerCharacter_BP:K2_OnBecomeViewTarget` (camera back).
+   2. **All remaining belt product actors are destroyed** (`Food_N_C:ReceiveDestroyed` ×4-5). `SoftDrink_N_C` destroys aren't logged because those BPs have no `ReceiveDestroyed`.
+   3. `UI_EndOfMinigameNotification(MoneyEarned, bIsStrike, TotalProducts, SuccessProducts, AverageTimePerProduct, TipMoney)`.
+   4. On a perfect run only (59.319): `GSSFunctionLibrary:GetStatKeeper` → `StatKeeper:AddValue` → `QuestChallengeManager:StatUpdated` → `AchievementManager_BP_C:WriteAchievementToOnlineSubsystem`.
+   5. **`AIHumanBase_BP_C:OnFinishedTask`** (on the customer) → **`Task Result(TaskClass, RenownReason, TaskResult, money, Instigator)`** → `GSSFunctionLibrary:GetGSSPlayerState` → **`GSSPlayerState:AddMoney`** (→ `Money_Widget_WBP_C:MoneyUpdate`, `QuestChallengeManager:StatUpdated`) → `VIPSubsystem:IsVIPBonusActive` ×2 → `NPC_MONEY_WIDGET_C` (the floating "+$") → **`GSSGameState:AddCashMoney`** → (success only: `StatKeeper:AddValue`) → **`GSSGameState:UpdateHappyAngry`** → `Happy_Widget_C:OnHappyAngryUpdated` (Plus or Minus animation).
+   6. `GoToCash_C:FinishBeginTask` → `TaskBase:FinishBeginTask` → `CashShop:OnBeginFinishTaskAICharacter(Task, TaskResult, Reason)` → `TaskBase:SetShouldFinishOnGameLoad` → `GoToCash_C:OnTaskSuccess` or `OnTaskFailure` (customer dialogue).
+   7. ~2.5 s later: `GoToCash_C:OnAnimEnd` → `TaskBase:FinishEndTask` → the next customer's `GoToCash_C:StartTask` → `AddToQueue`. The served customer gets a `GoToHome_C` task.
+9. **Outcomes seen:**
+
+| Customer (task) | Products | Fails | End | Result | Popularity |
+|---|---|---|---|---|---|
+| `Customer_ma_Jacket01_v01` (`GoToCash_C_2147476457`) | 5 (3 scanned) | 0 | F / `CancelMinigame` at 21.534 | `OnTaskFailure` | Minus |
+| `Customer_NBM_FE_32` (`..._2147475993`) | 11 | 5 | last product, 41.885 | `OnTaskFailure` | Minus |
+| `Customer_NBM_Ma_12` (`..._2147475162`) | 6 | 0 | last product, 59.319 | `OnTaskSuccess` + stats | Plus |
+
+**Money was paid in all three cases**, even on failure or cancel (`AddMoney` + `AddCashMoney` ran every time; the amounts aren't in the trace). The task result only sets the popularity direction *(hypothesis: a fail or cancel → `TaskFalse` → angry)*. No shelf, warehouse or `UAddMoneyGameAction` call appears during checkout.
+
+## Hook points
+
+| Function | Pre/Post | Use |
+|---|---|---|
+| `InventorySlot_C:PutItems` (S) | pre | **Client:** block it and send `RestockRequest(shelfId, itemClass, amount)`. The host runs the same `AddProduct` + `RemoveSoftItem` pair, clamped to the real stock and space |
+| `Shelf:AddProduct` / `Shelf:RemoveProduct` (N) | post | **Host:** broadcast `ShelfStock(shelfId, itemClass, amount)`. Clients apply it with the same function |
+| `InventoryComponent:RemoveSoftItem` / `AddSoftItem` on the warehouse (N) | post | **Host:** broadcast `WarehouseStock(itemClass, amount)`. Clients apply it to their local warehouse inventory |
+| `GSSFunctionLibrary:RemoveFromSpecifiedPlayerInventory` (N) | pre | **Client:** taking a product by hand must ask the host first (`TakeFromWarehouseRequest`). The local spawn only happens after a grant |
+| `Item:SimpleInteraction` on an `AShelf` while holding a product | pre + post | The hand-placement path (B). Client: send `PlaceOnShelfRequest(shelfId, itemClass)`. Host: after the native call, diff the shelf and broadcast `ShelfStock` |
+| `ShelveToolBar_C:Construct` / `Escape` | n/a | Local UI only. A per-shelf lock (one player in the toolbar at a time) may be worth it *(open)* |
+| `CashShop_BP_C:SimpleInteraction` (S) | pre | **Register lock.** Client: block it and send `RegisterUseRequest`; re-run it locally after a grant. Host: deny local use while a remote player holds the register |
+| `TaskBase:StartAssistant` on `GoToCash_C` (N) | post | **Host:** record who serves which customer → `RegisterState` (and `CustomerTaskChanged assistOn` in `customers.md`) |
+| `CashShop:PutProductByCustomer` (N) | post | **Host:** read `ProductsToScan` and send `CheckoutBasket` so the serving client gets the same basket |
+| `CashShop:OnProductHandled(bSuccess)` (N) | post | Serving machine: count scanned and failed items; optionally mirror to watchers |
+| `CashShop:CancelMinigame` (N) | post | Serving machine: release the lock (`RegisterRelease`) |
+| `AIHumanBase_BP_C:Task Result` (S) | pre | **Main payment hook.** It carries `TaskResult` and `money`. Host: let it run, then broadcast `MoneyState` / `HappyAngry`. Client serving a host customer: block it and send `CheckoutResult` instead |
+| `GSSPlayerState:AddMoney` / `SubtractMoney` (N) | post | **Host:** broadcast the new wallet balance (`MoneyState`). Client: block every local call that isn't a host apply |
+| `GSSGameState:AddCashMoney`, `UpdateHappyAngry` (N) | post | **Host:** broadcast stats and popularity. Client: block local calls |
+| `ConveyorBeltComponent:SetConveyorActivity`, `CashShop:SetHoldingItem`, `CameraControl`, `OnSpongeEnabled` | n/a | Local minigame input. Not synced (v1) |
+
+## Authority plan
+
+| Decision / change | Who decides | Clients do |
+|---|---|---|
+| Shelf contents | **host** | Send requests; apply `ShelfStock` |
+| Warehouse stock (shared by all players) | **host** | Never change it locally; apply `WarehouseStock` |
+| Carried product actor | the carrying player (see `interaction.md`) | The host grants the stock removal first. Other players see a puppet-held item |
+| Restock amounts (`Place5`, `PlaceAll`) | client proposes, **host clamps** to stock and space | Send `RestockRequest`; UI refreshes from the host result |
+| Who operates the register (one at a time) | **host** grants | Send `RegisterUseRequest`; start the minigame only after the grant |
+| Which customer is served and their basket | **host** (customer AI is host-only) | Fill the local basket from `CheckoutBasket` |
+| Belt spawn timing, product physics, scan success or fail | **the serving player's machine** (local minigame) | Run the minigame locally. Watchers see the operator only (belt not mirrored in v1) |
+| Checkout result (`TaskResult`, money, tip) | serving machine proposes, **host clamps** (money ≤ basket value + max tip) and applies | Send `CheckoutResult`; never call `AddMoney` / `UpdateHappyAngry` locally |
+| Wallet balance (shared station money) | **host** | Apply `MoneyState` to the local `AGSSPlayerState` |
+| Popularity (`HappyAmount`, `PopularityLevel`) | **host** | Apply `HappyAngry` (see `customers.md`) |
+| Register durability or dirt | **host** *(P2)* | Apply `RegisterDurability` |
+| Cashier employee (`UEmployee_Cash_C`) | **host** | Nothing |
+
+## Sync design (draft)
+
+Shelf ids: shelves are spawned at runtime (`SmallStandFood_lvl1_C_2147480486`), so they need the shared entity-id scheme (host-assigned id, sent in the join snapshot, matched by class and transform). The register is `CashShop_BP_2` in this save; use the same scheme (there may be more than one register after upgrades). `customerId` is the `netId` from `customers.md`.
+
+| Message | Dir | Channel | Fields |
+|---|---|---|---|
+| RestockRequest | C→H | reliable | `u32 shelfId`, `u16 itemId`, `u16 amount` |
+| PlaceOnShelfRequest | C→H | reliable | `u32 shelfId`, `u32 heldItemId` |
+| TakeFromWarehouseRequest / Granted | C→H / H→C | reliable | `u16 itemId`, `u8 storageType` |
+| ShelfStock | H→all | reliable | `u32 shelfId`, `u16 itemId`, `u16 amount` |
+| WarehouseStock | H→all | reliable | `u8 storageType`, `u16 itemId`, `u16 amount` |
+| RegisterUseRequest / RegisterRelease | C→H | reliable | `u32 registerId` |
+| RegisterState | H→all | reliable | `u32 registerId`, `u8 operatorPlayerId` (0xFF = free), `u32 customerId`, `u8 minigameActive` |
+| CheckoutBasket | H→C (operator) | reliable | `u32 registerId`, `u32 customerId`, `u8 n`, `n × {u16 itemId, u16 amount}` |
+| CheckoutResult | C→H | reliable | `u32 registerId`, `u32 customerId`, `u8 taskResult`, `u8 cancelled`, `u16 total`, `u16 scanned`, `u16 failed`, `f32 money`, `f32 tip` |
+| MoneyState | H→all | reliable | `f32 balance`, `f32 delta`, `u8 moneyType` (`EMoneyType`), `u8 yieldType` (move to a future money doc) |
+| HappyAngry | H→all | reliable | `i32 happyAmount`, `i32 popularityLevel`, `u8 renownReason`, `u8 isHappy` (owned by `customers.md`) |
+| RegisterDurability *(P2)* | H→all | reliable | `u32 registerId`, `f32 current` |
+
+`itemId` is an index into a table of item soft-class paths, built at startup in the same order on every machine.
+
+## Open questions / next traces
+
+- [ ] **Which object owns the warehouse `ItemInventory`?** Character, player state or game state? Check with CoopProbe at runtime (the tracer doesn't log the outer object). The money balance probably sits in `AGSSPlayerState.ItemInventory.money`, which would make it the same component.
+- [ ] **Hand placement (B):** where does the shelf count change? Diff `AShelf.Products` around `SimpleInteraction` with CoopProbe.
+- [x] **Register checkout trace:** done (flow D).
+- [ ] **Money amounts:** read `Task Result.money`, `UI_EndOfMinigameNotification` (`MoneyEarned`, `TipMoney`) and the wallet before and after, with CoopProbe. Is the pay-out the full basket, only scanned items, or reduced by fails? Is the tip random? What does `IsVIPBonusActive` add?
+- [ ] **Where is the wallet?** Confirm `AddMoney` writes `AGSSPlayerState.ItemInventory.money` and what `GetGSSPlayerState` returns on a client (its own state). Plan: one shared wallet on the host.
+- [ ] **Success vs failure rule:** what fail count or cancel makes `TaskFalse`? Read `CashTaskState` and `CurrentMinigameFailedProducts` at the end.
+- [ ] **Basket origin:** where does `PutProductByCustomer` read the basket from (the customer's inventory filled by shelf `RemoveProduct` while shopping)? Needs the shopping trace (`customers.md`).
+- [ ] **RNG in the minigame:** belt spawn interval (`Min/MaxBeltTimeToSpawnNextItem`), spawn point choice (`FindSpawnTransformForItem`), tip. Only matters if watchers mirror the belt.
+- [ ] **Client-run minigame on a puppet customer:** can a client call `MiniGameStart` / `SimpleInteraction` when the customer's `GoToCash_C` task is not running on its side? It may need `StartedMiniGameCharacter` and the basket arrays written directly.
+- [ ] **What blocks the register:** `BlockCashWhenReachThisDurability` and the sponge; does durability persist in the save?
+- [ ] **Cashier employee** (`UEmployee_Cash_C`) trace: how it serves customers and whether it pays through the same `Task Result`.
+- [ ] Customers taking products: `RemoveProduct` from AI shopping tasks (`customers.md`).
+- [ ] Employee auto-restock (`bAutoRestock`, `ReFillShelfes`, `ChangeProductRestockValue`).
+- [ ] Do item boxes still exist (`AItemBox`)? Deliveries may add stock straight to the warehouse (orders trace). `ACashShop.CashBasket` is an `AItemBox`.
+
+## Sources
+
+- Traces: `research/traces/2026-12-01_shelf-restock_warehouse-and-hand.log`; `research/traces/2026-12-01_register-checkout.log` (use at 0.817 / 26.035 / 46.052 s, payments at 21.534 / 41.885 / 59.319 s).
+- Headers (`research/dumps/build-22000268/CXXHeaderDump/`): `GSS2.hpp` (`AShelf`, `UInventoryComponent`, `UGSSFunctionLibrary`, `AGSSCharacterBase`, `AGSSPlayerState`, `AGSSGameState`, `ACashShop`, `FCashShopProduct`, `UConveyorBeltComponent`, `AInteractableActor`, `UTaskBase`, `UTaskCash`, `UIteractableActorTask`, `AAICharacterBase`, `AProduct`), `GSS2_enums.hpp` (`EStorageType`, `EProductCashShopState`, `ETaskResult`, `EMoneyType`, `ERenown_Reasons`), `00_Stand.hpp`, `MagazineShelf.hpp`, `CashShop_BP.hpp`, `GoToCash.hpp`, `AIHumanBase_BP.hpp`, `Employee_Cash.hpp`

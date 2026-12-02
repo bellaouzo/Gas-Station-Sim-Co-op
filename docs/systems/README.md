@@ -12,11 +12,11 @@ The sync cards on the Trello roadmap point at these files. A system is "mapped" 
 | Customers & AI spawning (incl. trunk loot RNG) | `customers.md` | draft | 🚗 Customers & AI |
 | Fuel pumps | `fuel.md` | draft | ⛽ Fuel, Pumps & Car Services |
 | Interaction & held items | `interaction.md` | draft | 🛒 Shop / 🧍 Player Presence |
-| Money & economy | (todo) | n/a | 💰 Time, Money & Economy |
-| Time of day | (todo) | n/a | 💰 Time, Money & Economy |
-| Shop: shelves & checkout | (todo: needs a checkout trace) | n/a | 🛒 Shop, Stock & Checkout |
+| Money & economy | `money.md` | draft (income and one spend traced) | 💰 Time, Money & Economy |
+| Time of day | `time.md` | draft (tick rate measured; clock driver unknown) | 💰 Time, Money & Economy |
+| Shop: shelves, stock & checkout | `shop.md` | draft (stocking and checkout traced) | 🛒 Shop, Stock & Checkout |
 | Save system | (todo) | n/a | 💾 Save, Load & Join-in-Progress |
-| Orders & deliveries | (todo: needs an ordering trace) | n/a | 🚚 Vehicles, Deliveries & Orders |
+| Orders & deliveries | `orders.md` | draft (product order + truck + unload traced) | 🚚 Vehicles, Deliveries & Orders |
 | Building & upgrades | (todo) | n/a | 🏗️ Station Building & Upgrades |
 | Employees | (todo) | n/a | 🚗 Customers & AI |
 | Quests & events | (todo) | n/a | 🏆 Quests, Progression & Achievements |

@@ -33,6 +33,10 @@ All notable changes to this project are documented here. The format follows [Kee
     - Bursts of calls within a single frame are kept.
     - Include/exclude filters are set in `GSSTracer.ini`.
   - **Output:** an indented trace with a summary.
+- System map (`docs/systems/`) built from GSSTracer traces recorded on a level 2 save:
+  - New: `shop.md` (shelf stocking, register checkout), `orders.md` (PC product orders, delivery truck, unloading), `money.md`, `time.md`.
+  - Updated: `fuel.md` (price change, full fill-up with payment), `interaction.md` (trash into bins, trash bag), `customers.md` (visit ending in a cancelled checkout).
+  - Key findings: the wallet is per player (`GSSPlayerState:AddMoney`), so co-op needs a host-owned shared wallet. All customer income flows through `AIHumanBase_BP_C:Task Result`. Midnight is not an event: the day number just increments.
 
 ### Changed
 - Shared code moved to `mod/common` (the GSSCommon static lib: clock, focus, INI helpers).

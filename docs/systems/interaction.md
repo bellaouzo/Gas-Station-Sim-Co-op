@@ -1,7 +1,7 @@
 # Interaction & held items
 
 > **Status:** draft.
-> **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (GSSTracer), dump build `research/dumps/build-22000268`.
+> **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log` (GSSTracer), dump build `research/dumps/build-22000268`.
 
 ## Summary
 
@@ -108,6 +108,33 @@ There are no `ATrashBin` / `TrashBin_Base_BP` / `UpdateTrashBinCapacity` / `Time
 
 So `SetHandleActor` is visible when a BP calls it (pistol), but invisible on the native trash path.
 
+**G. Trash into a container (trace `2026-12-01_trash-throw-into-container.log`)**
+
+The player holds `TrashItem37` (`TrashItem_PrologueTrash_C`) next to the big `Container_BP_2` (a `TrashBin_Base_BP_C`), aims with RMB (1.817 s) and releases (2.950 s).
+1. (2.700-2.767, **while still held**) `TrashBin_Base_BP:Box` begin-overlap → `Container_BP:OnComponentBeginOverlap` (S), and `Product:BeginOverlapOnTrash` (N) on the item. Then `00_TrashItem:ReceiveHit` bounces (2.817-2.867). The held item already touches the bin before release.
+2. (2.950) `Action_RPM_Released` → `SD Try To Use Item On Human Base` → `00_TrashItem:UseItem` (S) → `Item:UseItem` (N) →
+   - `GSS_PlayerOverlay:UpdateHandleActor` + `GSS_InteractionManager:OnHandleActorUpdated` (the handle clears; again no `SetHandleActor`)
+   - `ObjectiveMarker_BP:ReceiveDestroyed` ×6 (the bin markers go away)
+   - **`TrashBin_Base_BP:OnOnverlapedActor` (S) → `TrashBin:UpdateTrashBinCapacity` (N) → `Container_BP:OnTrashBinCapacityUpdated` (S)**, then `TrashBin:UpdateThrowDistance` (N) → `ThrowMiniGame_Score_WBP:Construct` / `AchievementCheck` (the throw score popup).
+   So the bin is credited **synchronously inside `UseItem`**, from an overlap that already exists at release, not from a later landing.
+3. (3.217) `Container_BP:OnComponentEndOverlap`; (4.284) `Product:DeactivatePhysicsOnTimer`: the item comes to rest.
+4. **No destroy call follows** (`TimedDestroyTrash`, `DestroySelfYolo`, `FlyToBag`, `K2_DestroyActor` are all absent). At 5.167 the same `TrashItem37` is picked up again (`Product:GetAllowInteraction` → `00_TrashItem:SimpleInteraction` → `OnHandleActorUpdated` → `ObjectiveMarker_BP:ReceiveBeginPlay` ×6).
+
+**Reading:** for prologue trash, the bin counts the throw (capacity and score) but the item survives *(hypothesis: prologue trash is quest-scripted; normal trash may be destroyed on a timer)*. The bin capacity change is the authoritative event to sync.
+
+**H. Trash bag: empty a small bin, throw the bag into the container (trace `2026-12-01_trash-bag-empty-bin-throw-container.log`, level 2 save)**
+1. (3.267) Tool radial menu → `PlayerCharacter_BP:SpawnTool` → **`GSSPlayerCharacter:SpawnPlayerItem`** (N) → `BigTrashBag_BP_C:ReceiveBeginPlay` / `BigTrashBag:RefreshMesh`, then `OnHandleActorUpdated` and `KeyItem:BeginPlayDelayed`. Tools are **actors spawned on demand** and held as the handle actor.
+2. (3.701) LMB with the bag on `Trashcan_BP2` (a `TrashBinSmall_BP_C`): `BigTrashBag_BP_C:InpActEvt_LPM` → `TrashBinSmall_BP_C:SimpleInteraction` → **`TrashBin:EmptyTrash`** (N) →
+   - `TrashBinSmall_BP_C:OnTrashBinCapacityUpdated` (the small bin is now empty)
+   - **spawns a `Trash_FinalProduct_C`** (the full bag; `00_TrashItem_C` subclass) → `Product:ActivatePhysicsOnObjectForFewSeconds` → `Dirty_Widget:OnDirtyLevelUpdated`.
+   The same press also runs `Item:UseItem` on the bag tool.
+3. (4.434) The empty bag tool is put away: `HandleOpeningOfToolMenu` → `BigTrashBag_BP_C:ReceiveDestroyed` / `ClearPointers` → **`GSSCharacterBase:SetHandleActor`** (N) → `OnHandleActorUpdated`.
+4. (6.096) Pick up the full bag: `Product:GetAllowInteraction` → `00_TrashItem_C:SimpleInteraction` → `Item:SimpleInteraction` → `OnHandleActorUpdated`.
+5. (8.663) RMB release next to `Container_BP_2`: `00_TrashItem_C:UseItem` → `Item:UseItem` → `OnHandleActorUpdated` → `TrashBin_Base_BP:OnOnverlapedActor` → **`TrashBin:UpdateTrashBinCapacity`** → `Container_BP:OnTrashBinCapacityUpdated` → `UpdateThrowDistance` (score popup). The bag's `Box` begin-overlap in the same frame **runs `UpdateTrashBinCapacity` a second time** *(hypothesis: double credit, or the second call is idempotent)*.
+6. (8.713-9.196) `Product:DeactivatePhysicsOnTimer`, bounces (`ReceiveHit`), then `Container_BP:OnComponentEndOverlap`: the bag left the container's box. The recording ends at 9.33 s with the bag **still not destroyed**.
+
+**Reading:** disposal is credited at release, the same as Flow G. Emptying a bin spawns a new trash actor, which co-op must treat as a host-spawned entity.
+
 ## Hook points
 
 | Function | Pre/Post | Use |
@@ -120,7 +147,8 @@ So `SetHandleActor` is visible when a BP calls it (pistol), but invisible on the
 | `GSSCharacterBase:SetHandleActor` | pre | Catches BP-driven handle changes (pistol) with the new actor as a param. Not enough alone, because the native trash path skips it |
 | `Product:BeginOverlapOnTrash` | post | Candidate bin contact. Ignore while held (it fires then too); only a released item may raise `DisposeClaim` |
 | `Product:HandleLanding` | post | Item at rest: send the final `ItemRest` and stop the stream |
-| `ATrashBin:UpdateTrashBinCapacity` / `TrashBin_Base_BP:OnOnverlapedActor` / `ATrashItemBase:TimedDestroyTrash` | post | Real disposal signals (hypothesis, **not yet traced**). The host turns them into `TrashDisposed`; clients suppress |
+| `TrashBin_Base_BP:OnOnverlapedActor` → `ATrashBin:UpdateTrashBinCapacity` | post | **Traced** (inside `Item:UseItem`, for an item already overlapping the bin at release). Host: broadcast `TrashBinCapacity(binId, capacity, full)` and `TrashDisposed`. Clients: suppress, apply the host value |
+| `ATrashItemBase:TimedDestroyTrash` / `Product:DestroySelfYolo` | post | Item removal after disposal: **not seen** for prologue trash (the item survived). Still to confirm for normal trash |
 | `InteractableActor:GetCurrentUser` | post | Polled every frame, so don't hook it for sync. Its return value could be overridden to report a remote user as busy (hypothesis) |
 | `PlayerCharacter_BP:Action_RPM_Pressed` / `ThrowMiniGameOverlay:*` | n/a | Local UI only; never synced |
 
@@ -167,7 +195,11 @@ When a player disconnects, the host releases their locks (`LockChanged`) and dro
 
 ## Open questions / next traces
 
-- [ ] **Trash into a bin.** Trace a throw that actually lands in `TrashBinSmall_BP`, to find the real disposal call chain: `Box` overlap → `OnOnverlapedActor` → `UpdateTrashBinCapacity` → `TimedDestroyTrash` / `DestroySelfYolo` / `FlyToBag`.
+- [x] **Trash into a bin.** Traced into `Container_BP_2`: `Item:UseItem` → `OnOnverlapedActor` → `UpdateTrashBinCapacity` → `UpdateThrowDistance` (see Flow G). The prologue item was not destroyed.
+- [x] **Normal trash into a bin.** The trash bag flow (Flow H) is credited at release, the same as prologue trash. `TrashBin:EmptyTrash` spawns a `Trash_FinalProduct_C` bag.
+- [ ] **When does a binned item disappear?** Neither trace saw a destroy: G kept the item, and H ended 0.7 s after the throw. Record 20+ s after a throw into the container (`TimedDestroyTrash` / `DestroySelfYolo` / `FlyToBag`).
+- [ ] **Is `UpdateTrashBinCapacity` double-counted** when release and box overlap fire in the same frame (H step 5)? Read `ATrashBin.CurrentCapacity` before and after with CoopProbe.
+- [ ] Does a long arc throw that only reaches the bin in flight get credited (from `HandleLanding` or an overlap) instead of from `UseItem`?
 - [ ] **Native handle change.** Where does the trash path set `HandleActor` (no `SetHandleActor` in the trace)? Does the `OnHandleActorUpdated` delegate fire on *every* path (shelf, box, tools)?
 - [ ] **Plain drop vs throw.** Which input drops without throwing (`ReleaseHeldItem`? `ClearHandleActor`?), and what did the LMB `UseItem` at 2.867 s do?
 - [ ] **Placing a product on a shelf** (`AShelf`): how the handle clears and how the product joins the shelf's state.

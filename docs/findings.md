@@ -117,6 +117,23 @@ Starting points per system (native unless marked *BP*):
 | Fuel pump | `FuelStation_Bp:SimpleInteraction`, `FuelPistol:PistolUse` / `PutDownPistol`, `FuelStation_Bp:PistolUserChanged`, `FuelEnter:GetVehicleInventory`, `InteractableActor:GetCurrentUser` | Lock the pump per user; `GetCurrentUser` / `GetCurrentEmployee` already model "who uses this" |
 | **Trunk loot roll** | `BackMask:RandomAwards` → `AwardMoney` / `AwardProduct` / `AwardDecoration`, `InventoryComponent:AddMoneyInventory`, `BackMask:SetLockDifficulty` | **Host-only RNG** |
 
+## Traces 2-9 (GSSTracer, 2026-12-01, level 2 save)
+
+All files are in `research/traces/` (git-ignored). The detailed analysis lives in the system docs.
+
+| Trace | Doc | Headline |
+|---|---|---|
+| `fuel-price-change_board` | `fuel.md` | The price applies immediately; accepting closes and reopens the pumps, which sends queued customers home |
+| `trash-throw-into-container`, `trash-bag-empty-bin-throw-container` | `interaction.md` | A bin is credited inside `Item:UseItem` at release; `TrashBin:EmptyTrash` spawns a bag actor |
+| `shelf-restock_warehouse-and-hand` | `shop.md` | No boxes: `Shelf:AddProduct` + warehouse `RemoveSoftItem` |
+| `register-checkout` | `shop.md` | The customer pays even on cancel or fail |
+| `fuel-up-with-payment` | `fuel.md` | Payment is immediate at `FinishFuelMiniGame`, with no register |
+| `customer-visit-angry` | `customers.md` | Anger came from a cancelled checkout; no patience timeout was seen |
+| `pc-order-and-delivery` | `orders.md` | `TryOrderProducts`; goods move as whole inventories (truck → pallet → warehouse) |
+| `close-station-sign`, `midnight-day-rollover` | `time.md` | Midnight has no end-of-day flow, only the sky event and hourly checks |
+
+**Cross-cutting:** money lives on `AGSSPlayerState` (per player), and all customer income goes through `AIHumanBase_BP_C:Task Result` → `GSSPlayerState:AddMoney` (`money.md`).
+
 ## Architecture decision: **B (custom sync layer)**
 
 Native replication connects but crashes both host and client within 4 s, inside the game's own logic. There's no PDB, and every gameplay BP would need patching.
