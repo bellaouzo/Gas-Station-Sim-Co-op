@@ -144,6 +144,27 @@ So one carry unloads the whole order. **No `AddSoftItem` is involved.** Every `A
 
 ## Sync design (draft)
 
+### Placing a client's order on the host: three probes (2026-12-01, level 2 save)
+
+1. **Goods put straight into `AGSSGameState.ProductsInventory`** (`AddSoftItem`, soft class built in place) land there (slots 0 → 1), but **no truck comes**. The pending inventory doesn't summon a delivery.
+2. **A real PC order, watched before and after `PC_OrderList:TryOrderProducts`:** `ProductsInventory` is still empty right after the call returns, and is filled **1.15 s later**, together with `AIManager:SetupDeliveryCars`. `UAIManager.VehiclesToSpawn` (19 customer car classes) and `ComingVehicles` (empty) don't change. So the order button starts an async load of the truck class; when the load finishes, native code spawns the truck and fills the pending order from the basket. None of that is visible as a UFunction.
+3. **`OrderProducts(ProductsTruck, PlayerState, Player)` on an off-screen order widget** (created with `WidgetBlueprintLibrary::Create`; the Blueprint class wasn't loaded, so the native `PC_OrderList` was used) **crashed the game** (null read inside native code).
+
+So the host can't place an order without its PC screen open. Driving the real order widget is still possible in principle (load `PC_OrderList_WBP_C` first), but it is fragile.
+
+### Implemented instead: shared warehouse (protocol 7, `game/WarehouseShare`)
+
+Each player orders and unloads in their own game, as in solo play. Money is already one shared wallet (`money.md`). What becomes shared is the **warehouse**, so unloaded goods end up with everyone:
+- Each side finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`) and reads its `Slots` (`FSlotStruct`, 0x78 bytes: soft item class at 0, quantity at 0x28) twice a second. It logs the inventory's owner once.
+- **Client:** sends each change as `WarehouseDelta` (type 55: item class path, `i32 delta`).
+- **Host:** applies it with `AddSoftItem` / `RemoveSoftItem` and broadcasts `WarehouseStock` (type 54). Its own changes go out the same way.
+- **Join:** the host sends `WarehouseContents` (type 53), and the client sets its warehouse to exactly that.
+- This covers deliveries, restocking shelves from the warehouse, and anything else that moves stock.
+- Items are addressed by soft class path, so a client applies them even when it hasn't loaded that product class.
+- `[Features] ShareWarehouse` (default 1) turns it off.
+
+Still per player: the delivery truck itself (only the ordering player sees it, until vehicle replication), and the pending order and PC delivery status.
+
 `itemId` is the shared item soft-class table from `shop.md`. `truckId` / `palletId` are host-assigned entity ids (`interaction.md`).
 
 | Message | Dir | Channel | Fields |
@@ -164,11 +185,12 @@ Join-in-progress needs `MoneyState`, `DeliveryState`, the truck replica with `De
 ## Open questions / next traces
 
 - [ ] **Money ownership.** Money lives on `AGSSPlayerState` (`GetMoney`, `SubtractMoney`). That means one wallet per player. Co-op needs one shared wallet: the host's `PlayerState`, mirrored on clients. Decide this once for all systems (`protocol.md`). `OrderProducts(Vehicle, PlayerState, Player)` takes the payer explicitly.
-- [ ] **What does `TryOrderProducts` do natively?** Confirm with CoopProbe: read `GetMoney` and `AGSSGameState.ProductsInventory.Slots` before and after an order. Is the fee `EEconomyDetailedYieldType::DELIVERY` and the goods `PRODUCTS`? Does it call `UEconomyTracker:ProductBought`?
-- [ ] **How should the host execute a client's order?** Options: fill a host-side `UPC_OrderList.OrderBasket` and call `TryOrderProducts`, or call `OrderProducts(VehicleToSpawn, HostPlayerState, HostCharacter)` directly. The second option may skip the money and capacity checks.
+- [x] **When is the pending order filled?** 1.15 s after `TryOrderProducts` returns, together with the truck spawn (probe 2 above).
+- [ ] **What does `TryOrderProducts` do natively?** Is the fee `EEconomyDetailedYieldType::DELIVERY` and the goods `PRODUCTS`? Does it call `UEconomyTracker:ProductBought`?
+- [x] **How should the host execute a client's order?** It can't, without its PC screen: filling `ProductsInventory` brings no truck, and `OrderProducts` on an off-screen native widget crashes. Orders stay local, and the warehouse is shared instead (see above).
 - [ ] Why does the truck spawn 2.7 s later? Is it an async load of `VehicleToSpawn`, `UAIManager.VehiclesToSpawn`, or a spawn-point tick? What happens with a second order while the truck is on the road (merged into `ProductsInventory`, or a second truck)?
 - [ ] Which inventory is the truck's: `AGSSWheeledVehicle.ItemInventory` or the `SupBox` one? (The tracer doesn't log outers.)
-- [ ] **Which object owns the warehouse `ItemInventory`?** (Shared with `shop.md`.) The `AirplaneItemInventory` read points to `AGSSCharacterBase`, which would make it per player.
+- [x] **Which object owns the warehouse `ItemInventory`?** `AGSSPlayerState.ItemInventory` (logged by `WarehouseShare` on both instances), so it is per player, like the wallet. `WarehouseShare` makes it one shared warehouse; tested with two instances (a client's unloaded delivery reached the host's warehouse).
 - [ ] Is `ExportInventoryItems` a move (source emptied) or a copy? `CleanInventory` runs on the pallet first, so it is probably a move.
 - [ ] Where can the pallet be dropped (`LiftBoxShelvFind`, `CanPlace`, `Shelf`)? What happens if it is thrown (`GSS_ThrowMiniGame_WBP_C`) or the game saves while it is carried (`OnGameSaveStarted`)?
 - [ ] Is `GetProductBuyPrice(Curve, DayOffset)` deterministic per day, or is there a random daily factor? It doesn't matter if the host prices every order.

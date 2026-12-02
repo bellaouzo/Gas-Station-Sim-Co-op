@@ -39,7 +39,7 @@ Key findings: **stocking doesn't use boxes in this version.** Products move betw
 |---|---|---|---|
 | `AShelf.ItemInventory` / `AShelf.Products` | inventory, `TArray<FProductsStruct>` | What is on a shelf and how much | `AddProduct`, `RemoveProduct` (customers taking, see `customers.md`), hand placement |
 | `AShelf.RestockThreshold`, `bAutoRestock`, `RestockingData`, `bUnderRestocking` | float, bool, array | Employee restock settings | settings UI, employee restock |
-| Warehouse `UInventoryComponent` named `ItemInventory` (owner unconfirmed) | `Slots` (`FSlotStruct`), `CurrentCapacity` | **Warehouse stock.** *Hypothesis:* it's `AGSSPlayerState.ItemInventory` (`bIsPlayerStateInventory`, the same component that seems to hold the money) or `AGSSCharacterBase.ItemInventory`. **Either way it's per player**, so co-op must make one shared copy on the host | `RemoveSoftItem`, `AddSoftItem` (deliveries) |
+| `AGSSPlayerState.ItemInventory` (confirmed at runtime) | `Slots` (`FSlotStruct`), `CurrentCapacity` | **Warehouse stock.** Per player, like the wallet, so co-op keeps one shared copy on the host (`game/WarehouseShare`) | `RemoveSoftItem`, `AddSoftItem` (deliveries) |
 | `AGSSGameState.ProductsInventory` | inventory | Another stock inventory *(role unknown; maybe the station total)* | ? |
 | `AGSSPlayerState.ItemInventory` (0x320) `.money` (0x134) | float | **The player's wallet** *(hypothesis: `AddMoney` writes here)*. On a client this is that client's own player state | `AddMoney`, `SubtractMoney` |
 | `AGSSGameState.CashMoney` (0xA44) | float | Total earned at the register (stat, like `FuelEarnedMoney`) *(hypothesis)* | `AddCashMoney` |
@@ -162,7 +162,7 @@ Customers still run on every machine, so shelves are shared the same way as the 
 - `[Features] ShareShelves` (default 1) turns it off.
 
 Not covered yet:
-- **The warehouse stays per player.** A client restocking from the toolbar takes from its own warehouse, so shelves match but warehouses don't. Shared warehouse stock is its own piece of work (the warehouse `ItemInventory` and deliveries, `orders.md`).
+- **The warehouse** is shared separately, by `game/WarehouseShare` (protocol 7, see `orders.md`). Restocking from the toolbar changes both the shelf and the warehouse, and each syncs on its own.
 - Shelves built during a session aren't registered as entities yet.
 
 ### Implemented: register lock (protocol 6, `game/StationLocks`)
@@ -196,7 +196,7 @@ Shelf ids: shelves are spawned at runtime (`SmallStandFood_lvl1_C_2147480486`), 
 
 ## Open questions / next traces
 
-- [ ] **Which object owns the warehouse `ItemInventory`?** Character, player state or game state? Check with CoopProbe at runtime (the tracer doesn't log the outer object). The money balance probably sits in `AGSSPlayerState.ItemInventory.money`, which would make it the same component.
+- [x] **Which object owns the warehouse `ItemInventory`?** `AGSSPlayerState.ItemInventory` (logged at runtime by `WarehouseShare`). Per player, so the mod shares it.
 - [ ] **Hand placement (B):** where does the shelf count change? Diff `AShelf.Products` around `SimpleInteraction` with CoopProbe.
 - [x] **Register checkout trace:** done (flow D).
 - [ ] **Money amounts:** read `Task Result.money`, `UI_EndOfMinigameNotification` (`MoneyEarned`, `TipMoney`) and the wallet before and after, with CoopProbe. Is the pay-out the full basket, only scanned items, or reduced by fails? Is the tip random? What does `IsVIPBonusActive` add?

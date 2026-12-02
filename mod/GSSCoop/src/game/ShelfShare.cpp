@@ -3,6 +3,7 @@
 #include "EntityRegistry.h"
 #include "FunctionCall.h"
 #include "Log.h"
+#include "RawTypes.h"
 
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
@@ -22,12 +23,6 @@ using namespace RC::Unreal;
 constexpr double k_poll_interval = 0.5;
 
 // AShelf.Products is TArray<FProductsStruct>; each 0x10-byte entry starts with the product's UClass*.
-struct RawArray
-{
-    std::uint8_t* data;
-    std::int32_t num;
-    std::int32_t max;
-};
 constexpr std::size_t k_product_stride = 0x10;
 
 std::string path_of(UClass* cls)

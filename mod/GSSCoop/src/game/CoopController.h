@@ -9,6 +9,7 @@
 #include "ShelfShare.h"
 #include "StationLocks.h"
 #include "PuppetManager.h"
+#include "WarehouseShare.h"
 #include "core/Authority.h"
 #include "core/Session.h"
 #include "net/EnetTransport.h"
@@ -61,6 +62,7 @@ class CoopController
     MoneyShare m_money;
     ClockShare m_clock;
     ShelfShare m_shelves;
+    WarehouseShare m_warehouse;
     std::string m_session_map;
     double m_next_send{};
     std::atomic<bool> m_host_requested{false};

@@ -21,6 +21,9 @@
 | 50 | ShelfContents | H→C | reliable | `u32 shelfNetId`, `u8 count`, then `count × {str itemClass, i32 amount}` (everything on the shelf) |
 | 51 | ShelfStock | H→C | reliable | `u32 shelfNetId`, `str itemClass`, `i32 amount` (≥ 0) |
 | 52 | ShelfDelta | C→H | reliable | `u32 shelfNetId`, `str itemClass`, `i32 delta` (≠ 0) |
+| 53 | WarehouseContents | H→C | reliable | `u8 count`, then `count × {str itemClass, i32 amount}` (the whole warehouse) |
+| 54 | WarehouseStock | H→C | reliable | `str itemClass`, `i32 amount` (≥ 0) |
+| 55 | WarehouseDelta | C→H | reliable | `str itemClass`, `i32 delta` (≠ 0) |
 | 60 | LockClaim | C→H | reliable | `u32 stationNetId` (the client started using a register or pump) |
 | 61 | LockRelease | C→H | reliable | `u32 stationNetId` |
 | 62 | LockState | H→C | reliable | `u32 stationNetId`, `u8 holder` (0 = free) |
@@ -28,7 +31,7 @@
 - **Strings:** `u8 length` followed by UTF-8 bytes (max 255).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.
-- **Protocol version:** 6. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`.
+- **Protocol version:** 7. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`; version 4 added `TimeSync`; version 5 added `ShelfContents`, `ShelfStock` and `ShelfDelta`; version 6 added `LockClaim`, `LockRelease` and `LockState`; version 7 added `WarehouseContents`, `WarehouseStock` and `WarehouseDelta`.
 - **Station locks:** the first claim wins. A losing claim gets a `LockState` naming the holder, joining players get every held lock, and a leaving player's locks are freed.
 - **Shelves:** products are named by class path (for example `/Game/Blueprints/Items/Food/Food_1.Food_1_C`). See `docs/systems/shop.md`, "Implemented: shared shelf contents".
 - **Time:** the host sends `TimeSync` once per game minute (1 real second) and to each joining player. The fields are copied raw from `AGSSGameState.TimeStruct` and the sky's `Time of Day` / `Internal Time of Day`. Clients only apply it when their clock is 2 or more game minutes off. See `docs/systems/time.md`.

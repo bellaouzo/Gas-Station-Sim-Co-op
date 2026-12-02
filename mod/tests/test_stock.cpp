@@ -54,6 +54,22 @@ TEST(stock_mod_writes_are_not_reported)
     CHECK(!s.has_baseline(7));
 }
 
+TEST(stock_warehouse_messages_roundtrip_and_reject_bad_values)
+{
+    const auto contents = decode(encode(WarehouseContentsMsg{{{k_food, 40}, {k_soda, 12}}}));
+    CHECK(contents.has_value());
+    const auto& c = std::get<WarehouseContentsMsg>(*contents);
+    CHECK(c.items.size() == 2 && c.items[1].item == k_soda && c.items[1].amount == 12);
+    CHECK(decode(encode(WarehouseContentsMsg{})).has_value());  // an empty warehouse is valid
+
+    const auto stock = decode(encode(WarehouseStockMsg{k_food, 7}));
+    CHECK(stock && std::get<WarehouseStockMsg>(*stock).amount == 7);
+    const auto delta = decode(encode(WarehouseDeltaMsg{k_food, -5}));
+    CHECK(delta && std::get<WarehouseDeltaMsg>(*delta).delta == -5);
+    CHECK(!decode(encode(WarehouseDeltaMsg{k_food, 0})).has_value());
+    CHECK(!decode(encode(WarehouseStockMsg{"", 3})).has_value());
+}
+
 TEST(stock_messages_roundtrip_and_reject_bad_values)
 {
     const ShelfContentsMsg contents{12, {{k_food, 4}, {k_soda, 0}}};

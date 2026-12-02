@@ -109,6 +109,10 @@ void Session::host_receive(PeerId peer, const Message& msg)
     {
         m_events.emplace_back(ev::LockRelease{from->id, lr->station});
     }
+    else if (const auto* wd = std::get_if<WarehouseDeltaMsg>(&msg))
+    {
+        m_events.emplace_back(ev::WarehouseDelta{from->id, *wd});
+    }
 }
 
 void Session::host_hello(PeerId peer, const HelloMsg& hello)
@@ -251,6 +255,20 @@ void Session::client_receive(const Message& msg)
         if (active())
         {
             m_events.emplace_back(ev::LockState{*ls});
+        }
+    }
+    else if (const auto* wc = std::get_if<WarehouseContentsMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::WarehouseContents{*wc});
+        }
+    }
+    else if (const auto* ws = std::get_if<WarehouseStockMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::WarehouseStock{*ws});
         }
     }
 }

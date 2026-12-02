@@ -19,6 +19,7 @@ struct Config
     bool share_money{true};
     bool sync_time{true};
     bool share_shelves{true};
+    bool share_warehouse{true};
     bool lock_stations{true};
     bool verbose_log{false};
     bool hook_probe{false};

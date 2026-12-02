@@ -51,6 +51,34 @@ PlayerTransform read_transform(ByteReader& r)
     return t;
 }
 
+void write_items(ByteWriter& w, const std::vector<ShelfItem>& items)
+{
+    const auto count = static_cast<std::uint8_t>(std::min<std::size_t>(items.size(), 255));
+    w.u8(count);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        w.str(items[i].item);
+        w.u32(static_cast<std::uint32_t>(items[i].amount));
+    }
+}
+
+bool read_items(ByteReader& r, std::vector<ShelfItem>& items)
+{
+    const std::uint8_t count = r.u8();
+    for (std::uint8_t i = 0; i < count && r.ok(); ++i)
+    {
+        ShelfItem it;
+        it.item = r.str();
+        it.amount = static_cast<std::int32_t>(r.u32());
+        if (it.item.empty() || it.amount < 0)
+        {
+            return false;
+        }
+        items.push_back(std::move(it));
+    }
+    return true;
+}
+
 std::optional<Message> read_body(MsgType type, ByteReader& r)
 {
     switch (type)
@@ -128,17 +156,9 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
     case MsgType::ShelfContents: {
         ShelfContentsMsg m;
         m.shelf = r.u32();
-        const std::uint8_t count = r.u8();
-        for (std::uint8_t i = 0; i < count && r.ok(); ++i)
+        if (!read_items(r, m.items))
         {
-            ShelfItem it;
-            it.item = r.str();
-            it.amount = static_cast<std::int32_t>(r.u32());
-            if (it.item.empty() || it.amount < 0)
-            {
-                return std::nullopt;
-            }
-            m.items.push_back(std::move(it));
+            return std::nullopt;
         }
         return m.shelf != k_no_entity ? std::optional<Message>(std::move(m)) : std::nullopt;
     }
@@ -156,6 +176,28 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         m.item = r.str();
         m.delta = static_cast<std::int32_t>(r.u32());
         const bool ok = m.shelf != k_no_entity && !m.item.empty() && m.delta != 0;
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::WarehouseContents: {
+        WarehouseContentsMsg m;
+        if (!read_items(r, m.items))
+        {
+            return std::nullopt;
+        }
+        return m;
+    }
+    case MsgType::WarehouseStock: {
+        WarehouseStockMsg m;
+        m.item = r.str();
+        m.amount = static_cast<std::int32_t>(r.u32());
+        const bool ok = !m.item.empty() && m.amount >= 0;
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
+    case MsgType::WarehouseDelta: {
+        WarehouseDeltaMsg m;
+        m.item = r.str();
+        m.delta = static_cast<std::int32_t>(r.u32());
+        const bool ok = !m.item.empty() && m.delta != 0;
         return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
     }
     case MsgType::LockClaim: {
@@ -245,13 +287,21 @@ Bytes encode(const Message& msg)
                    [&](const ShelfContentsMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::ShelfContents));
                        w.u32(m.shelf);
-                       const auto count = static_cast<std::uint8_t>(std::min<std::size_t>(m.items.size(), 255));
-                       w.u8(count);
-                       for (std::size_t i = 0; i < count; ++i)
-                       {
-                           w.str(m.items[i].item);
-                           w.u32(static_cast<std::uint32_t>(m.items[i].amount));
-                       }
+                       write_items(w, m.items);
+                   },
+                   [&](const WarehouseContentsMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::WarehouseContents));
+                       write_items(w, m.items);
+                   },
+                   [&](const WarehouseStockMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::WarehouseStock));
+                       w.str(m.item);
+                       w.u32(static_cast<std::uint32_t>(m.amount));
+                   },
+                   [&](const WarehouseDeltaMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::WarehouseDelta));
+                       w.str(m.item);
+                       w.u32(static_cast<std::uint32_t>(m.delta));
                    },
                    [&](const ShelfStockMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::ShelfStock));

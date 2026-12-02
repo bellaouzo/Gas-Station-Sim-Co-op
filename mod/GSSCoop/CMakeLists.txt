@@ -34,6 +34,7 @@ add_library(${TARGET} SHARED
     src/game/PuppetManager.cpp
     src/game/ShelfShare.cpp
     src/game/StationLocks.cpp
+    src/game/WarehouseShare.cpp
     src/game/Wallet.cpp
 )
 

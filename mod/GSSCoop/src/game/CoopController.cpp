@@ -97,6 +97,7 @@ void CoopController::sync_entities(double now)
     m_money.tick(*m_session, now);
     m_clock.tick(*m_session, now);
     m_shelves.tick(*m_session, m_entities, now);
+    m_warehouse.tick(*m_session, now);
     m_locks.tick(*m_session, m_entities, now);
 }
 
@@ -149,6 +150,10 @@ void CoopController::start(core::Role role, double now)
     {
         m_shelves.start(role);
     }
+    if (m_config.share_warehouse)
+    {
+        m_warehouse.start(role);
+    }
     if (m_config.lock_stations)
     {
         m_locks.start(role);
@@ -184,6 +189,7 @@ void CoopController::stop(std::string_view reason)
     m_money.stop();
     m_clock.stop();
     m_shelves.stop();
+    m_warehouse.stop();
     m_locks.stop();
     m_session_map.clear();
     log_info("session", std::format("session ended ({})", reason));
@@ -230,8 +236,21 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                     m_money.on_join(*m_session, e.player.id, now);
                     m_clock.on_join(*m_session, e.player.id, now);
                     m_shelves.on_join(*m_session, m_entities, e.player.id);
+                    m_warehouse.on_join(*m_session, e.player.id, now);
                     m_locks.on_join(*m_session, e.player.id);
                 }
+            }
+            else if constexpr (std::is_same_v<T, core::ev::WarehouseDelta>)
+            {
+                m_warehouse.on_delta(*m_session, e.delta, now);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::WarehouseContents>)
+            {
+                m_warehouse.on_contents(e.contents);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::WarehouseStock>)
+            {
+                m_warehouse.on_stock(e.stock);
             }
             else if constexpr (std::is_same_v<T, core::ev::ShelfDelta>)
             {

@@ -28,6 +28,9 @@ enum class MsgType : std::uint8_t
     ShelfContents = 50,
     ShelfStock = 51,
     ShelfDelta = 52,
+    WarehouseContents = 53,
+    WarehouseStock = 54,
+    WarehouseDelta = 55,
     LockClaim = 60,
     LockRelease = 61,
     LockState = 62,
@@ -148,6 +151,24 @@ struct ShelfDeltaMsg
     std::int32_t delta{};
 };
 
+// The warehouse stock (the store every restock and delivery goes through); same shapes as the shelf messages.
+struct WarehouseContentsMsg
+{
+    std::vector<ShelfItem> items;
+};
+
+struct WarehouseStockMsg
+{
+    std::string item;
+    std::int32_t amount{};
+};
+
+struct WarehouseDeltaMsg
+{
+    std::string item;
+    std::int32_t delta{};
+};
+
 // A station (register, pump) one player uses at a time.
 struct LockClaimMsg
 {
@@ -168,7 +189,7 @@ struct LockStateMsg
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
                              EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg,
                              ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg,
-                             LockStateMsg>;
+                             LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg>;
 
 Bytes encode(const Message& msg);
 
