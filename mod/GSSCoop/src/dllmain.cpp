@@ -1,6 +1,7 @@
 // UE4SS entry point, the mod itself lives in game/CoopController
 #include "core/Version.h"
 #include "game/CoopController.h"
+#include "game/CoopPanel.h"
 #include "game/Log.h"
 #include "game/UiBridge.h"
 #include "platform/Config.h"
@@ -11,9 +12,11 @@
 #include <Unreal/AActor.hpp>
 #include <Unreal/Hooks/Hooks.hpp>
 
+#include <exception>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -35,6 +38,7 @@ class GSSCoopMod final : public RC::CppUserModBase
             std::filesystem::path(RC::UE4SSProgram::get_program().get_mods_directory()) / "GSSCoop" / "config" /
             "GSSCoop.ini";
         m_controller = std::make_unique<game::CoopController>(platform::load_or_create_config(config_path), m_bridge);
+        register_tab(STR("Co-op"), &GSSCoopMod::render_coop_tab);
 
         // keybinds fire on the UE4SS update thread, so just set request flags.
         // The game owns F1, F5 (quick save), F7 (bug report) and F9 (quick load), and Windows owns F10.
@@ -86,7 +90,28 @@ class GSSCoopMod final : public RC::CppUserModBase
     }
 
   private:
-    game::UiBridge m_bridge;  // before the controller, which keeps a reference
+    // GUI thread
+    static void render_coop_tab(RC::CppUserModBase* mod)
+    {
+        UE4SS_ENABLE_IMGUI()
+        auto* self = static_cast<GSSCoopMod*>(mod);
+        try
+        {
+            self->m_panel.render();
+        }
+        catch (const std::exception& e)
+        {
+            if (!std::exchange(self->m_panel_threw, true))
+            {
+                game::log_error("ui", std::string("co-op tab failed: ") + e.what());
+            }
+        }
+    }
+
+    // Declared before the controller and the panel so it outlives both.
+    game::UiBridge m_bridge;
+    game::CoopPanel m_panel{m_bridge};
+    bool m_panel_threw{};
     std::unique_ptr<game::CoopController> m_controller;
     RC::Unreal::Hook::GlobalCallbackId m_tick_id{RC::Unreal::Hook::ERROR_ID};
     RC::Unreal::Hook::GlobalCallbackId m_load_map_id{RC::Unreal::Hook::ERROR_ID};

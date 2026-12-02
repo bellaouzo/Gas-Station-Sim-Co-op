@@ -44,6 +44,7 @@ add_library(${TARGET} SHARED
     src/game/CustomerShare.cpp
     src/game/CustomerTaskRead.cpp
     src/game/CoopController.cpp
+    src/game/CoopPanel.cpp
     src/game/EntityRegistry.cpp
     src/game/FunctionCall.cpp
     src/game/HookProbe.cpp
@@ -54,6 +55,7 @@ add_library(${TARGET} SHARED
     src/game/MoneyShare.cpp
     src/game/NetStack.cpp
     src/game/PauseGuard.cpp
+    src/game/Overlay.cpp
     src/game/PuppetManager.cpp
     src/game/RemoteCheckout.cpp
     src/game/SessionUi.cpp

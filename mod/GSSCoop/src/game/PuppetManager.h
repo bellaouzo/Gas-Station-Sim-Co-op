@@ -2,6 +2,7 @@
 // game thread only. puppets are held weakly so a map change just respawns them.
 // A puppet is a customer character spawned without AI, animated from its speed. If that class can't
 // be loaded it falls back to a cube.
+#include "Overlay.h"
 #include "ReplicaSpawn.h"
 #include "core/Interpolator.h"
 #include "core/Protocol.h"
@@ -11,6 +12,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -36,6 +38,9 @@ class PuppetManager
     void clear();
 
     std::size_t size() const { return m_puppets.size(); }
+
+    // Above each spawned puppet's head.
+    std::vector<NameTag> name_tags() const;
 
   private:
     struct Puppet

@@ -2,6 +2,8 @@
 // Keep <windows.h> out of this header.
 #include <chrono>
 #include <filesystem>
+#include <string>
+#include <string_view>
 
 namespace gsscoop::platform
 {
@@ -17,5 +19,11 @@ bool own_window_has_focus();
 
 // opens the folder in Explorer; false if the shell refused
 bool open_folder(const std::filesystem::path& folder);
+
+// Polls the physical key state (a Windows virtual-key code). Callers still check own_window_has_focus.
+bool key_held(int virtual_key);
+
+// Invalid sequences become U+FFFD.
+std::wstring utf8_to_wide(std::string_view text);
 
 } // namespace gsscoop::platform

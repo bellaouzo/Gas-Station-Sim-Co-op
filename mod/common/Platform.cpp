@@ -25,4 +25,22 @@ bool open_folder(const std::filesystem::path& folder)
     return reinterpret_cast<INT_PTR>(result) > 32;
 }
 
+bool key_held(int virtual_key)
+{
+    return (GetAsyncKeyState(virtual_key) & 0x8000) != 0;
+}
+
+std::wstring utf8_to_wide(std::string_view text)
+{
+    if (text.empty())
+    {
+        return {};
+    }
+    const int size = static_cast<int>(text.size());
+    const int count = MultiByteToWideChar(CP_UTF8, 0, text.data(), size, nullptr, 0);
+    std::wstring wide(static_cast<std::size_t>(count), wchar_t{});
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), size, wide.data(), count);
+    return wide;
+}
+
 } // namespace gsscoop::platform
