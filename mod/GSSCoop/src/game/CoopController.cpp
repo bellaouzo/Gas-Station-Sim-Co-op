@@ -1,5 +1,6 @@
 #include "CoopController.h"
 
+#include "HookProbe.h"
 #include "Log.h"
 #include "core/Version.h"
 #include "common/Platform.h"
@@ -32,6 +33,10 @@ const char* reject_text(core::RejectReason r)
 CoopController::CoopController(platform::Config config) : m_config(std::move(config))
 {
     set_verbose(m_config.verbose_log);
+    if (m_config.hook_probe)
+    {
+        add_hook_probe(m_hooks);
+    }
 }
 
 CoopController::~CoopController()
@@ -42,6 +47,7 @@ CoopController::~CoopController()
 void CoopController::tick()
 {
     const double now = platform::now_seconds();
+    m_hooks.tick(now);
     handle_requests(now);
     if (!m_session)
     {

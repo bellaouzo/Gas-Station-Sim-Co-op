@@ -30,17 +30,6 @@ bool is_local_controller(UObject* pc)
     return player && *player;
 }
 
-std::string narrow(const RC::StringType& s)
-{
-    std::string out;
-    out.reserve(s.size());
-    for (const auto ch : s)
-    {
-        out.push_back(ch < 128 ? static_cast<char>(ch) : '?');
-    }
-    return out;
-}
-
 } // namespace
 
 UObject* LocalPlayer::controller(double now)

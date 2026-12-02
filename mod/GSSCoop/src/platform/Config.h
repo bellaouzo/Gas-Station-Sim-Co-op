@@ -17,6 +17,7 @@ struct Config
     // [Features]
     bool sync_players{true};
     bool verbose_log{false};
+    bool hook_probe{false};
 };
 
 // Reads path; writes a commented default file first if it does not exist. Never throws.

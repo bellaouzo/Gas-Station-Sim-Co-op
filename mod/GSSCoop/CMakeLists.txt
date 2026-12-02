@@ -6,6 +6,7 @@ add_library(${TARGET} SHARED
     src/dllmain.cpp
 
     src/core/Bytes.cpp
+    src/core/HookTable.cpp
     src/core/Interpolator.cpp
     src/core/Protocol.cpp
     src/core/Session.cpp
@@ -15,6 +16,8 @@ add_library(${TARGET} SHARED
     src/platform/Config.cpp
 
     src/game/CoopController.cpp
+    src/game/HookProbe.cpp
+    src/game/HookRegistry.cpp
     src/game/LocalPlayer.cpp
     src/game/Log.cpp
     src/game/PuppetManager.cpp

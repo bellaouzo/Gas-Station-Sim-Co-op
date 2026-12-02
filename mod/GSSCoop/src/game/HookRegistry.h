@@ -1,0 +1,126 @@
+#pragma once
+// Game thread only: declaring, tick() and every callback.
+#include "core/HookTable.h"
+
+#include <Unreal/FWeakObjectPtr.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace RC::Unreal
+{
+class UObject;
+class UFunction;
+struct FFrame;
+} // namespace RC::Unreal
+
+namespace gsscoop::game
+{
+
+struct HookEntry;
+
+class HookCall
+{
+  public:
+    HookCall(HookEntry& entry, RC::Unreal::UObject* self, std::uint8_t* locals, bool post)
+        : m_entry(entry), m_self(self), m_locals(locals), m_post(post)
+    {
+    }
+
+    RC::Unreal::UObject* self() const { return m_self; }
+    RC::Unreal::UFunction* function() const;
+    bool is_post() const { return m_post; }
+    const std::string& path() const;
+
+    // Points into the engine's parameter block, so it is only valid during the callback.
+    template <class T> T* param(std::string_view name) const
+    {
+        return static_cast<T*>(param_ptr(name, sizeof(T)));
+    }
+    template <class T> std::optional<T> get(std::string_view name) const
+    {
+        const T* p = param<T>(name);
+        return p ? std::optional<T>(*p) : std::nullopt;
+    }
+
+  private:
+    void* param_ptr(std::string_view name, std::size_t size) const;
+
+    HookEntry& m_entry;
+    RC::Unreal::UObject* m_self;
+    std::uint8_t* m_locals;
+    bool m_post;
+};
+
+using HookFn = std::function<void(HookCall&)>;
+
+struct HookEntry
+{
+    struct ParamSlot
+    {
+        int offset{-1};
+        int size{};
+    };
+
+    core::HookId id{};
+    std::string path;
+    std::string system;
+    HookFn pre;
+    HookFn post;
+    RC::Unreal::UFunction* function{};
+    RC::Unreal::FWeakObjectPtr weak;
+    bool native{};
+    std::pair<int, int> native_ids{};
+    std::map<std::string, ParamSlot, std::less<>> params;
+    bool threw_logged{};
+};
+
+class HookRegistry
+{
+  public:
+    HookRegistry();
+    ~HookRegistry();
+    HookRegistry(const HookRegistry&) = delete;
+    HookRegistry& operator=(const HookRegistry&) = delete;
+
+    std::optional<core::HookId> on(std::string_view path, std::string_view system, HookFn pre, HookFn post);
+    std::optional<core::HookId> pre(std::string_view path, std::string_view system, HookFn fn)
+    {
+        return on(path, system, std::move(fn), {});
+    }
+    std::optional<core::HookId> post(std::string_view path, std::string_view system, HookFn fn)
+    {
+        return on(path, system, {}, std::move(fn));
+    }
+
+    void tick(double now);
+
+    std::size_t active_count() const { return m_table.count(core::HookState::Active); }
+
+    void on_script_call(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack, bool post);
+
+  private:
+    void resolve(core::HookId id, double now);
+    bool attach_native(HookEntry& entry);
+    bool attach_script(HookEntry& entry);
+    void detach(HookEntry& entry);
+    void validate(double now);
+    void ensure_script_callbacks();
+
+    core::HookTable m_table;
+    std::vector<std::unique_ptr<HookEntry>> m_entries;  // UE4SS keeps raw HookEntry pointers
+    std::unordered_map<RC::Unreal::UFunction*, std::vector<HookEntry*>> m_script;
+    std::vector<std::uint64_t> m_script_callback_ids;
+    double m_next_validate{};
+};
+
+} // namespace gsscoop::game

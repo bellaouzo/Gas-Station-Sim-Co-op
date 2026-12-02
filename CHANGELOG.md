@@ -33,12 +33,14 @@ All notable changes to this project are documented here. The format follows [Kee
     - Bursts of calls within a single frame are kept.
     - Include/exclude filters are set in `GSSTracer.ini`.
   - **Output:** an indented trace with a summary.
+- GSSCoop hook layer (`HookRegistry`): pre/post hooks on native and Blueprint UFunctions declared in one line by path, with parameters read by name and size-checked. Missing functions are retried and logged once. `[Features] HookProbe=1` logs wallet changes and customer payouts through it.
 - System map (`docs/systems/`) built from GSSTracer traces recorded on a level 2 save:
   - New: `shop.md` (shelf stocking, register checkout), `orders.md` (PC product orders, delivery truck, unloading), `money.md`, `time.md`.
   - Updated: `fuel.md` (price change, full fill-up with payment), `interaction.md` (trash into bins, trash bag), `customers.md` (visit ending in a cancelled checkout).
   - Key findings: the wallet is per player (`GSSPlayerState:AddMoney`), so co-op needs a host-owned shared wallet. All customer income flows through `AIHumanBase_BP_C:Task Result`. Midnight is not an event: the day number just increments.
 
 ### Changed
+- `scripts/build.ps1` only runs the CMake configure step for a new build dir or with `-Reconfigure`. A no-change build dropped from ~45 s to ~3 s.
 - Shared code moved to `mod/common` (the GSSCommon static lib: clock, focus, INI helpers).
 - Unit tests moved to `mod/tests` and now cover the tracer's filter too (49 tests).
 - `scripts/build.ps1` builds the mod and runs the off-game unit tests (43 tests: core and ENet loopback).

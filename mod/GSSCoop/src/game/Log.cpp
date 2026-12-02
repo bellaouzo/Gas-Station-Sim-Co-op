@@ -12,13 +12,24 @@ namespace
 
 std::atomic<bool> g_verbose{false};
 
+} // namespace
+
 std::wstring widen(std::string_view s)
 {
     // Log text is ASCII/UTF-8; a byte-wise widen is enough for ASCII and harmless otherwise.
     return std::wstring(s.begin(), s.end());
 }
 
-} // namespace
+std::string narrow(std::wstring_view s)
+{
+    std::string out;
+    out.reserve(s.size());
+    for (const auto ch : s)
+    {
+        out.push_back(ch < 128 ? static_cast<char>(ch) : '?');
+    }
+    return out;
+}
 
 void set_verbose(bool enabled) { g_verbose = enabled; }
 

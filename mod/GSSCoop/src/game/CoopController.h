@@ -1,5 +1,6 @@
 #pragma once
 // runs one co-op session from the game thread tick
+#include "HookRegistry.h"
 #include "LocalPlayer.h"
 #include "PuppetManager.h"
 #include "core/Session.h"
@@ -27,6 +28,9 @@ class CoopController
     // game thread only
     void tick();
 
+    // hooks stay attached with or without a session
+    HookRegistry& hooks() { return m_hooks; }
+
   private:
     void handle_requests(double now);
     void start(core::Role role, double now);
@@ -36,6 +40,7 @@ class CoopController
     void send_local_pose(double now);
 
     platform::Config m_config;
+    HookRegistry m_hooks;
     net::EnetTransport m_transport;
     std::unique_ptr<core::Session> m_session;
     LocalPlayer m_local;

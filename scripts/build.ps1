@@ -5,11 +5,13 @@
   .\scripts\build.ps1                  # build GSSCoop.dll (Game__Shipping__Win64)
   .\scripts\build.ps1 -Target UE4SS    # build only UE4SS (toolchain smoke test)
   .\scripts\build.ps1 -Tests           # build + run core unit tests (no UE4SS needed)
+  .\scripts\build.ps1 -Reconfigure     # force the CMake configure step
 #>
 param(
     [string] $Target = 'GSSCoop',
     [string] $Config = 'Game__Shipping__Win64',
-    [switch] $Tests
+    [switch] $Tests,
+    [switch] $Reconfigure
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -27,16 +29,24 @@ function Invoke-Checked([string[]] $cmdArgs) {
     if ($LASTEXITCODE -ne 0) { throw "cmake $($cmdArgs -join ' ') failed ($LASTEXITCODE)" }
 }
 
+# Configuring the UE4SS tree takes ~40 s. Once a build dir exists, the VS generator's ZERO_CHECK
+# project re-runs CMake by itself when a CMakeLists.txt changes, so only configure a fresh dir.
+function Initialize-BuildDir([string] $src, [string] $bin) {
+    if ($Reconfigure -or -not (Test-Path (Join-Path $bin 'CMakeCache.txt'))) {
+        Invoke-Checked @('-S', $src, '-B', $bin, '-G', $generator, '-A', 'x64')
+    }
+}
+
 if ($Tests) {
     $src = Join-Path $root 'mod\tests'
     $bin = Join-Path $root 'build\tests'
-    Invoke-Checked @('-S', $src, '-B', $bin, '-G', $generator, '-A', 'x64')
+    Initialize-BuildDir $src $bin
     Invoke-Checked @('--build', $bin, '--config', 'Debug')
     & (Join-Path $bin 'Debug\GSSCoopTests.exe')
     exit $LASTEXITCODE
 }
 
 $bin = Join-Path $root 'build\mod'
-Invoke-Checked @('-S', $root, '-B', $bin, '-G', $generator, '-A', 'x64')
+Initialize-BuildDir $root $bin
 Invoke-Checked @('--build', $bin, '--config', $Config, '--target', $Target, '--', '/m', '/v:minimal')
 Write-Host "Built $Target ($Config). Output under $bin"

@@ -31,6 +31,7 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 - **`Transport`:** the abstract send/disconnect interface, plus `TransportEvent`.
 - **`Session`:** the host/client handshake and relay state machine. It emits `SessionEvent`s.
   - The host assigns player ids, checks the protocol version and map, relays transforms, and overwrites spoofed ids.
+- **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
   - Extrapolates briefly when snapshots stop arriving.
@@ -48,7 +49,12 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 - **`Ini`:** `ensure_ini`, `ini_string` and `ini_int`.
 
 ### `game/`: the only layer that includes UE4SS/Unreal headers
-- **`CoopController`:** owns the transport, session, local player and puppets. It's driven by `tick()`.
+- **`CoopController`:** owns the hook registry, transport, session, local player and puppets. It's driven by `tick()`.
+- **`HookRegistry`:** pre/post hooks on game UFunctions by path (`/Package.Class:Function`), with parameters read by name.
+  - Natives use UE4SS's per-function `RegisterHook`. Blueprint functions share one `ProcessLocalScriptFunction` callback, looked up by `UFunction*`.
+  - Functions that aren't loaded yet (Blueprints load with the map) are retried every 2 s; unloaded ones are looked for again. Each problem logs once.
+  - Observe only: a pre hook can't skip the original function yet.
+- **`HookProbe`:** with `[Features] HookProbe=1`, logs every wallet change and customer payout with its values.
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.
 - **`PuppetManager`:** spawns a scaled `StaticMeshActor` cube per remote player and moves it each frame.
 - **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix.
@@ -73,7 +79,7 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 
 ## Invariants
 
-- **UObjects are touched only on the game thread.** In practice that means inside the EngineTick hook, through `CoopController::tick()`.
+- **UObjects are touched only on the game thread.** In practice that means inside the EngineTick hook (`CoopController::tick()`) or inside a `HookRegistry` callback, which runs within the game's own call.
 - **The game thread never blocks on the network.**
   - The ENet thread never calls UE4SS or Unreal.
   - Keybind callbacks only set atomics.
