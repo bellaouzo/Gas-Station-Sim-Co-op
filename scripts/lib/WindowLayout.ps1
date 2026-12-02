@@ -2,14 +2,13 @@
 # Positions use the visible frame (DWM extended frame bounds): Windows 10/11 windows carry an
 # invisible resize border, so plain GetWindowRect coordinates leave gaps between windows.
 
-if (-not ('GssWin' -as [type])) {
-    Add-Type @"
+$source = @"
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
-public static class GssWin {
+public static class __NAME__ {
     public delegate bool EnumProc(IntPtr h, IntPtr l);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
 
@@ -47,11 +46,21 @@ public static class GssWin {
     }
 }
 "@
+
+# A PowerShell session can't replace a type it already compiled, so an older copy of these helpers from
+# an earlier run in the same window would stay loaded. Naming the type after its source avoids that.
+$sha = [System.Security.Cryptography.SHA256]::Create()
+$hash = -join ($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($source))[0..5] | ForEach-Object { $_.ToString('x2') })
+$typeName = "GssWin_$hash"
+if (-not ($typeName -as [type])) {
+    Add-Type ($source -replace '__NAME__', $typeName)
 }
+$script:GssWin = [type]$typeName
+$script:GssRect = [type]"$typeName+RECT"
 
 # Game window, UE4SS text console and UE4SS Debugging Tools window of one game process.
 function Get-GameWindows([int] $ProcessId) {
-    $w = [GssWin]::WindowsOf([uint32]$ProcessId)
+    $w = $GssWin::WindowsOf([uint32]$ProcessId)
     [pscustomobject]@{
         Game    = $w['UnrealWindow']
         Console = $w['ConsoleWindowClass']
@@ -60,21 +69,21 @@ function Get-GameWindows([int] $ProcessId) {
 }
 
 function Get-VisibleRect([IntPtr] $Handle) {
-    $r = [GssWin]::Visible($Handle)
+    $r = $GssWin::Visible($Handle)
     [pscustomobject]@{ X = $r.L; Y = $r.T; Width = $r.R - $r.L; Height = $r.B - $r.T }
 }
 
 function Set-Minimized([IntPtr] $Handle) {
-    if (-not [GssWin]::IsIconic($Handle)) {
-        [void][GssWin]::ShowWindow($Handle, 6)  # SW_MINIMIZE
+    if (-not $GssWin::IsIconic($Handle)) {
+        [void]$GssWin::ShowWindow($Handle, 6)  # SW_MINIMIZE
     }
 }
 
 # Visible frame size minus client size: the title bar and borders this window has.
 function Get-FrameExtra([IntPtr] $Handle) {
     $vis = Get-VisibleRect $Handle
-    $client = New-Object GssWin+RECT
-    [void][GssWin]::GetClientRect($Handle, [ref]$client)
+    $client = [Activator]::CreateInstance($GssRect)
+    [void]$GssWin::GetClientRect($Handle, [ref]$client)
     [pscustomobject]@{ Width = $vis.Width - ($client.R - $client.L); Height = $vis.Height - ($client.B - $client.T) }
 }
 
@@ -88,13 +97,13 @@ function Test-VisibleRect([IntPtr] $Handle, [int] $X, [int] $Y, [int] $Width, [i
 function Set-VisibleRect([IntPtr] $Handle, [int] $X, [int] $Y, [int] $Width, [int] $Height, [switch] $TopMost) {
     $insertAfter = if ($TopMost) { [IntPtr](-1) } else { [IntPtr]::Zero }  # HWND_TOPMOST / HWND_TOP
     $flags = if ($TopMost) { 0x0040 } else { 0x0040 -bor 0x0004 }          # SWP_SHOWWINDOW, + SWP_NOZORDER
-    [void][GssWin]::SetWindowPos($Handle, $insertAfter, $X, $Y, $Width, $Height, $flags)
+    [void]$GssWin::SetWindowPos($Handle, $insertAfter, $X, $Y, $Width, $Height, $flags)
     # Grow the outer rect by the invisible border the window turned out to have.
-    $outer = New-Object GssWin+RECT
-    [void][GssWin]::GetWindowRect($Handle, [ref]$outer)
-    $vis = [GssWin]::Visible($Handle)
+    $outer = [Activator]::CreateInstance($GssRect)
+    [void]$GssWin::GetWindowRect($Handle, [ref]$outer)
+    $vis = $GssWin::Visible($Handle)
     $left = $vis.L - $outer.L; $top = $vis.T - $outer.T
     $right = $outer.R - $vis.R; $bottom = $outer.B - $vis.B
-    [void][GssWin]::SetWindowPos($Handle, $insertAfter, $X - $left, $Y - $top, $Width + $left + $right,
+    [void]$GssWin::SetWindowPos($Handle, $insertAfter, $X - $left, $Y - $top, $Width + $left + $right,
         $Height + $top + $bottom, $flags)
 }
