@@ -239,6 +239,14 @@ bool MainMenuButtons::continue_latest_save()
     {
         return false;
     }
+    // The menu fills in the Continue target about 2 s after it opens (UpdateContinueButton), and only then
+    // enables the button. Running the handler before that does nothing.
+    UObject* button = field_object(overview, STR("ContinueButton"));
+    const auto* enabled = button ? button->GetValuePtrByPropertyNameInChain<bool>(STR("bIsWidgetEnabled")) : nullptr;
+    if (!enabled || !*enabled)
+    {
+        return false;
+    }
     FunctionCall run(overview, k_continue_handler);
     if (!run.valid())
     {

@@ -24,7 +24,8 @@ class MainMenuButtons
     // call only while the menu map is loaded; returns a click released this tick
     Click tick(double now);
     void forget();
-    // runs the menu's own Continue, which loads the latest save with its loading screen and DLC check
+    // Runs the menu's own Continue, which loads the latest save with its loading screen and DLC check.
+    // False until the menu has a save to continue; callers try again on a later tick.
     bool continue_latest_save();
 
   private:
