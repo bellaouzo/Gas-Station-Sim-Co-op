@@ -81,16 +81,22 @@ void Session::host_receive(PeerId peer, const Message& msg)
         host_hello(peer, *hello);
         return;
     }
-    const auto* t = std::get_if<TransformMsg>(&msg);
     Remote* from = find_by_peer(peer);
-    if (!t || !from || from->id == k_no_player)
+    if (!from || from->id == k_no_player)
     {
-        return;  // clients may only send transforms after the handshake
+        return;  // nothing but Hello before the handshake
     }
-    TransformMsg relayed = *t;
-    relayed.transform.id = from->id;  // never trust the sender's claimed id
-    m_events.emplace_back(ev::RemoteTransform{relayed.transform});
-    send_to_clients(relayed, Channel::Unreliable, peer);
+    if (const auto* t = std::get_if<TransformMsg>(&msg))
+    {
+        TransformMsg relayed = *t;
+        relayed.transform.id = from->id;  // never trust the sender's claimed id
+        m_events.emplace_back(ev::RemoteTransform{relayed.transform});
+        send_to_clients(relayed, Channel::Unreliable, peer);
+    }
+    else if (const auto* d = std::get_if<MoneyDeltaMsg>(&msg))
+    {
+        m_events.emplace_back(ev::MoneyDelta{from->id, d->delta});
+    }
 }
 
 void Session::host_hello(PeerId peer, const HelloMsg& hello)
@@ -199,6 +205,21 @@ void Session::client_receive(const Message& msg)
         {
             m_events.emplace_back(ev::EntityGone{g->id});
         }
+    }
+    else if (const auto* m = std::get_if<MoneyStateMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::MoneyState{m->balance});
+        }
+    }
+}
+
+void Session::send_to_host(const Message& msg)
+{
+    if (m_config.role == Role::Client && active())
+    {
+        m_transport.send(m_host_peer, encode(msg), Channel::Reliable);
     }
 }
 

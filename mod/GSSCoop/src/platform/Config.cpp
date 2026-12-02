@@ -22,6 +22,8 @@ Port=7777
 [Features]
 ; Show other players as puppets and send your position (1 = on, 0 = off).
 SyncPlayers=1
+; One shared wallet, owned by the host. Must match on both sides (1 = on).
+ShareMoney=1
 ; Extra log lines in UE4SS.log (1 = on).
 VerboseLog=0
 ; Debug: log every money change and customer payout with its values (1 = on).
@@ -44,6 +46,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     const int port = ini_int(path, L"Network", L"Port", c.port);
     c.port = (port > 0 && port < 65536) ? static_cast<std::uint16_t>(port) : std::uint16_t{7777};
     c.sync_players = ini_int(path, L"Features", L"SyncPlayers", 1) != 0;
+    c.share_money = ini_int(path, L"Features", L"ShareMoney", 1) != 0;
     c.verbose_log = ini_int(path, L"Features", L"VerboseLog", 0) != 0;
     c.hook_probe = ini_int(path, L"Features", L"HookProbe", 0) != 0;
     c.suppress_client_logic = ini_int(path, L"Features", L"SuppressClientLogic", 0);

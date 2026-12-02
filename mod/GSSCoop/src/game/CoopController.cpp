@@ -89,6 +89,7 @@ void CoopController::sync_entities(double now)
     {
         m_session->broadcast(msg);
     }
+    m_money.tick(*m_session, now);
 }
 
 void CoopController::handle_requests(double now)
@@ -128,6 +129,10 @@ void CoopController::start(core::Role role, double now)
 
     m_session = std::make_unique<core::Session>(m_transport, core::SessionConfig{role, m_config.player_name});
     m_entities.start(role);
+    if (m_config.share_money)
+    {
+        m_money.start(role);
+    }
     if (role == core::Role::Host)
     {
         for (const auto* cls : k_shared_actor_classes)
@@ -156,6 +161,7 @@ void CoopController::stop(std::string_view reason)
     m_session.reset();
     m_puppets.clear();
     m_entities.stop();
+    m_money.stop();
     m_session_map.clear();
     log_info("session", std::format("session ended ({})", reason));
 }
@@ -198,7 +204,16 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                     {
                         m_session->send_to_player(e.player.id, msg);
                     }
+                    m_money.on_join(*m_session, e.player.id, now);
                 }
+            }
+            else if constexpr (std::is_same_v<T, core::ev::MoneyDelta>)
+            {
+                m_money.on_delta(*m_session, e.from, e.delta, now);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::MoneyState>)
+            {
+                m_money.on_state(*m_session, e.balance, now);
             }
             else if constexpr (std::is_same_v<T, core::ev::EntityBound>)
             {

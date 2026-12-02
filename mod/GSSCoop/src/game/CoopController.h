@@ -4,6 +4,7 @@
 #include "EntityRegistry.h"
 #include "HookRegistry.h"
 #include "LocalPlayer.h"
+#include "MoneyShare.h"
 #include "PuppetManager.h"
 #include "core/Authority.h"
 #include "core/Session.h"
@@ -53,6 +54,7 @@ class CoopController
     LocalPlayer m_local;
     PuppetManager m_puppets;
     EntityRegistry m_entities;
+    MoneyShare m_money;
     std::string m_session_map;
     double m_next_send{};
     std::atomic<bool> m_host_requested{false};

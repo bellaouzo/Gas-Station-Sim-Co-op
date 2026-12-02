@@ -33,10 +33,12 @@ struct RemoteTransform { PlayerTransform transform; };
 struct Ended { std::string reason; };              // client lost its connection to the host
 struct EntityBound { EntityBindMsg bind; };        // client only
 struct EntityGone { NetId id; };                   // client only
+struct MoneyState { float balance; };              // client only
+struct MoneyDelta { PlayerId from; float delta; }; // host only
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
-                                  ev::Ended, ev::EntityBound, ev::EntityGone>;
+                                  ev::Ended, ev::EntityBound, ev::EntityGone, ev::MoneyState, ev::MoneyDelta>;
 
 class Session
 {
@@ -52,6 +54,8 @@ class Session
     // host only, reliable; ignored on a client
     void broadcast(const Message& msg);
     void send_to_player(PlayerId id, const Message& msg);
+    // client only, reliable, after Welcome
+    void send_to_host(const Message& msg);
     std::vector<SessionEvent> take_events();
 
     Role role() const { return m_config.role; }

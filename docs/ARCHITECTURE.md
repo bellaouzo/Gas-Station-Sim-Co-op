@@ -33,6 +33,7 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
   - The host assigns player ids, checks the protocol version and map, relays transforms, and overwrites spoofed ids.
 - **`Authority`:** whether client suppression is on for a given mode, session and role.
 - **`EntityTable`:** net ids to opaque local handles and back, host id allocation, and `match_placed` (nearest candidate within a tolerance).
+- **`MoneySync`:** spots wallet changes by comparing readings with the last known balance; `plausible_money_delta` rejects garbage deltas.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
@@ -55,6 +56,7 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 - **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
   - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
   - The client resolves ids by object path or by class and position, holds weak references, and retries unresolved ones every 2 s.
+- **`MoneyShare`:** the shared wallet (`docs/systems/money.md`). Clients send local wallet changes as deltas; the host applies them and broadcasts the balance. Uses `Wallet`, which reads and changes the local `GSSPlayerState` through `FunctionCall`, a `ProcessEvent` helper with named parameters.
 - **`HookRegistry`:** pre/post hooks on game UFunctions by path (`/Package.Class:Function`), with parameters read by name.
   - Natives use UE4SS's per-function `RegisterHook`. Blueprint functions share one `ProcessLocalScriptFunction` callback, looked up by `UFunction*`.
   - Functions that aren't loaded yet (Blueprints load with the map) are retried every 2 s; unloaded ones are looked for again. Each problem logs once.

@@ -1,0 +1,32 @@
+#pragma once
+#include <Unreal/FWeakObjectPtr.hpp>
+
+#include <optional>
+
+namespace RC::Unreal
+{
+class UObject;
+}
+
+namespace gsscoop::game
+{
+
+// The local player's money, which the game keeps on its GSSPlayerState.
+class Wallet
+{
+  public:
+    std::optional<float> read(double now);
+    // Through AddMoney / SubtractMoney so the HUD updates, with economy tracking off so the PC charts
+    // don't count money that was already counted on another machine.
+    bool add(float delta, double now);
+
+  private:
+    RC::Unreal::UObject* player_state(double now);
+
+    RC::Unreal::FWeakObjectPtr m_state;
+    double m_next_search{};
+    bool m_read_warned{};
+    bool m_write_warned{};
+};
+
+} // namespace gsscoop::game

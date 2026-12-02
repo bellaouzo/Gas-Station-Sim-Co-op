@@ -15,11 +15,14 @@
 | 10 | PlayerTransform | any | unreliable-sequenced | `u8 id`, `u32 seq`, `f64 time`, `f32×3 pos`, `f32×3 rot (P,Y,R)`, `f32×3 vel` |
 | 20 | EntityBind | H→C | reliable | `u32 netId` (never 0), `u8 kind` (1 = path, 2 = placed), `str key`, `f32×3 pos` |
 | 21 | EntityGone | H→C | reliable | `u32 netId` |
+| 30 | MoneyState | H→C | reliable | `f32 balance` (the shared wallet; must be finite) |
+| 31 | MoneyDelta | C→H | reliable | `f32 delta` (a change in the client's own wallet; must be finite) |
 
 - **Strings:** `u8 length` followed by UTF-8 bytes (max 255).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.
-- **Protocol version:** 2. Version 2 added `EntityBind` and `EntityGone`.
+- **Protocol version:** 3. Version 2 added `EntityBind` and `EntityGone`; version 3 added `MoneyState` and `MoneyDelta`.
+- **Money:** one wallet per session, owned by the host. See `docs/systems/money.md`, "Implemented: shared wallet".
 
 ## Entities
 

@@ -8,7 +8,7 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 2 |
+| 0.1.0 (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 3 |
 
 Both players need the **same GSSCoop version**; the host rejects a different protocol.
 

@@ -119,6 +119,23 @@ Wages (`UEmployeeShift:TryToPaySalary`), loans (`UPC_BankTab:RequestLoan` / `Pay
 
 ## Sync design (draft)
 
+### Implemented: shared wallet (protocol 3, `game/MoneyShare`)
+
+Customers still run on every machine, so the first version shares the **wallet** by watching it rather than by blocking clients:
+- Every tick, each side reads `GSSPlayerState:GetMoney` (`FloatProperty ReturnValue`). `core::MoneySync` compares it with the last known balance, so native purchases with no UFunction call are caught too.
+- **Client:** any change it didn't make itself goes to the host as `MoneyDelta` (type 31, `f32 delta`).
+- **Host:** adds each delta to its own wallet, then broadcasts the real balance as `MoneyState` (type 30, `f32 balance`). It does the same whenever its own wallet changes, and sends it to each player that joins.
+- **Client:** on `MoneyState`, it first reports any change since the last tick, then moves its wallet to the host balance.
+- **Applying a balance:** this goes through `AddMoney` / `SubtractMoney` with `bTrackEconomy = false`, `NOT_RELEVANT` yield types and `MoneyType Normal`. The HUD animates as usual, and the PC economy charts don't count it a second time.
+- A failed `SubtractMoney` (not enough money) is answered with the real balance, so a client never stays ahead of the host.
+- `[Features] ShareMoney` (default 1) turns it off. Both sides must agree.
+
+Known limits:
+- A client's earlier balance is replaced by the host's when it joins. When it leaves, it keeps the shared balance, and its own save will store that.
+- Quest and stat side effects of the mod's own `AddMoney` calls are untested (`OnCharacterMoneyDelegate` listeners).
+
+### Full design
+
 This doc owns the money messages. `shop.md` and `orders.md` sketched `MoneyState` differently; this version replaces both. Purchases use each system's own request and result messages; there is no generic "spend" message, because every purchase has its own checks.
 
 | Message | Dir | Channel | Fields |

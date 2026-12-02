@@ -34,6 +34,7 @@ All notable changes to this project are documented here. The format follows [Kee
     - Include/exclude filters are set in `GSSTracer.ini`.
   - **Output:** an indented trace with a summary.
 - GSSCoop hook layer (`HookRegistry`): pre/post hooks on native and Blueprint UFunctions declared in one line by path, with parameters read by name and size-checked. Missing functions are retried and logged once. `[Features] HookProbe=1` logs wallet changes and customer payouts through it.
+- Shared money, protocol 3: one wallet per session, owned by the host. Clients send their wallet changes (`MoneyDelta`), and the host applies them and broadcasts the balance (`MoneyState`), so either player's sales and purchases show on both screens. `[Features] ShareMoney` (default on).
 - Network entity registry, protocol 2: the host gives shared world actors a `netId` (`EntityBind`, `EntityGone`), and clients map each id to their own actor by level path or by class and position. Shelves, pumps, registers and bins are shared at session start.
 - Client suppression (ADR 0002): `HookRegistry::block()` skips Blueprint functions and natives called through ProcessEvent. It can stop a joined client from spawning its own customers (`[Features] SuppressClientLogic`: 1 = as a client, 2 = always). Off by default until customers replicate from the host, otherwise the client's station stays empty.
 - System map (`docs/systems/`) built from GSSTracer traces recorded on a level 2 save:

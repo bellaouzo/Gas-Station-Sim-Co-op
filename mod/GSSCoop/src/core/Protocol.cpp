@@ -2,6 +2,8 @@
 
 #include "Bytes.h"
 
+#include <cmath>
+
 namespace gsscoop::core
 {
 namespace
@@ -102,6 +104,14 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         }
         return m;
     }
+    case MsgType::MoneyState: {
+        const float balance = r.f32();
+        return std::isfinite(balance) ? std::optional<Message>(MoneyStateMsg{balance}) : std::nullopt;
+    }
+    case MsgType::MoneyDelta: {
+        const float delta = r.f32();
+        return std::isfinite(delta) ? std::optional<Message>(MoneyDeltaMsg{delta}) : std::nullopt;
+    }
     }
     return std::nullopt;
 }
@@ -154,6 +164,14 @@ Bytes encode(const Message& msg)
                    [&](const EntityGoneMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::EntityGone));
                        w.u32(m.id);
+                   },
+                   [&](const MoneyStateMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::MoneyState));
+                       w.f32(m.balance);
+                   },
+                   [&](const MoneyDeltaMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::MoneyDelta));
+                       w.f32(m.delta);
                    },
                },
                msg);

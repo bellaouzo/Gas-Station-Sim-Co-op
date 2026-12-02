@@ -22,6 +22,8 @@ enum class MsgType : std::uint8_t
     PlayerTransform = 10,
     EntityBind = 20,
     EntityGone = 21,
+    MoneyState = 30,
+    MoneyDelta = 31,
 };
 
 enum class EntityKind : std::uint8_t
@@ -90,8 +92,18 @@ struct EntityGoneMsg
     NetId id{k_no_entity};
 };
 
+struct MoneyStateMsg
+{
+    float balance{};
+};
+
+struct MoneyDeltaMsg
+{
+    float delta{};
+};
+
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
-                             EntityBindMsg, EntityGoneMsg>;
+                             EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg>;
 
 Bytes encode(const Message& msg);
 

@@ -22,7 +22,9 @@ add_executable(GSSCoopTests
     test_hooktable.cpp
     test_authority.cpp
     test_entity.cpp
+    test_money.cpp
     "${COOP_SRC}/core/Authority.cpp"
+    "${COOP_SRC}/core/MoneySync.cpp"
     "${COOP_SRC}/core/EntityTable.cpp"
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"

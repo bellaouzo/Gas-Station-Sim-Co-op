@@ -10,6 +10,7 @@ add_library(${TARGET} SHARED
     src/core/EntityTable.cpp
     src/core/HookTable.cpp
     src/core/Interpolator.cpp
+    src/core/MoneySync.cpp
     src/core/Protocol.cpp
     src/core/Session.cpp
 
@@ -20,11 +21,14 @@ add_library(${TARGET} SHARED
     src/game/ClientAuthority.cpp
     src/game/CoopController.cpp
     src/game/EntityRegistry.cpp
+    src/game/FunctionCall.cpp
     src/game/HookProbe.cpp
     src/game/HookRegistry.cpp
     src/game/LocalPlayer.cpp
     src/game/Log.cpp
+    src/game/MoneyShare.cpp
     src/game/PuppetManager.cpp
+    src/game/Wallet.cpp
 )
 
 target_include_directories(${TARGET} PRIVATE
