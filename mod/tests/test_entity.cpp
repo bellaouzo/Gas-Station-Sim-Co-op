@@ -1,0 +1,149 @@
+#include "Check.h"
+
+#include "core/EntityTable.h"
+#include "core/Protocol.h"
+#include "core/Session.h"
+#include "core/Version.h"
+
+#include <utility>
+#include <vector>
+
+using namespace gsscoop::core;
+
+namespace
+{
+
+class RecordingTransport final : public Transport
+{
+  public:
+    void send(PeerId peer, Bytes data, Channel channel) override { sent.push_back({peer, std::move(data), channel}); }
+    void disconnect(PeerId) override {}
+
+    struct Sent
+    {
+        PeerId peer;
+        Bytes data;
+        Channel channel;
+    };
+    std::vector<Sent> sent;
+};
+
+TransportEvent connected(PeerId peer)
+{
+    return TransportEvent{TransportEvent::Kind::Connected, peer, {}};
+}
+
+TransportEvent received(PeerId peer, const Message& msg)
+{
+    return TransportEvent{TransportEvent::Kind::Received, peer, encode(msg)};
+}
+
+} // namespace
+
+TEST(entity_table_allocates_from_one_and_binds_both_ways)
+{
+    EntityTable t;
+    const NetId a = t.allocate();
+    const NetId b = t.allocate();
+    CHECK_EQ(a, NetId{1});
+    CHECK_EQ(b, NetId{2});
+    t.put(a, EntityDesc{EntityKind::Path, "/Game/Map.Map:PersistentLevel.FuelStation_Bp_2", {}});
+    CHECK(t.bind(a, 0x1000));
+    CHECK_EQ(t.id_of(0x1000), a);
+    CHECK_EQ(*t.handle(a), EntityHandle{0x1000});
+    CHECK(!t.bind(b, 0x2000));  // b has no descriptor yet
+    CHECK_EQ(t.id_of(0x2000), k_no_entity);
+}
+
+TEST(entity_table_rebinding_a_handle_moves_it)
+{
+    EntityTable t;
+    t.put(1, {});
+    t.put(2, {});
+    CHECK(t.bind(1, 0xA));
+    CHECK(t.bind(2, 0xA));
+    CHECK_EQ(t.id_of(0xA), NetId{2});
+    CHECK(!t.handle(1).has_value());
+    CHECK(t.bind(2, 0xB));
+    CHECK_EQ(t.id_of(0xA), k_no_entity);
+    CHECK_EQ(t.bound_count(), std::size_t{1});
+}
+
+TEST(entity_table_unbound_remove_and_clear)
+{
+    EntityTable t;
+    t.put(5, {});
+    t.put(9, {});
+    t.bind(9, 0x9);
+    CHECK_EQ(t.unbound(), std::vector<NetId>{5});
+    t.unbind(9);
+    CHECK_EQ(t.unbound().size(), std::size_t{2});
+    t.remove(5);
+    CHECK_EQ(t.ids(), std::vector<NetId>{9});
+    CHECK_EQ(t.allocate(), NetId{10});  // put() keeps allocation above known ids
+    t.clear();
+    CHECK_EQ(t.size(), std::size_t{0});
+    CHECK_EQ(t.allocate(), NetId{1});
+}
+
+TEST(entity_match_picks_nearest_within_tolerance)
+{
+    const std::vector<Vec3> c{{0, 0, 0}, {100, 0, 0}, {3, 4, 0}};
+    CHECK_EQ(*match_placed({2, 3, 0}, c, 10.f), std::size_t{2});
+    CHECK_EQ(*match_placed({101, 0, 0}, c, 10.f), std::size_t{1});
+    CHECK(!match_placed({50, 0, 0}, c, 10.f).has_value());
+    CHECK(!match_placed({0, 0, 0}, std::vector<Vec3>{}, 10.f).has_value());
+}
+
+TEST(entity_messages_roundtrip_and_reject_bad_values)
+{
+    const EntityBindMsg bind{42, EntityKind::Placed, "/Game/Shelf/SmallStandFood_lvl1.SmallStandFood_lvl1_C",
+                             {1.5f, -2.f, 300.f}};
+    const auto back = decode(encode(bind));
+    CHECK(back.has_value());
+    const auto* b = std::get_if<EntityBindMsg>(&*back);
+    CHECK(b && b->id == 42 && b->kind == EntityKind::Placed && b->key == bind.key && b->pos.z == 300.f);
+
+    const auto gone = decode(encode(EntityGoneMsg{7}));
+    CHECK(gone && std::get_if<EntityGoneMsg>(&*gone) && std::get<EntityGoneMsg>(*gone).id == 7);
+
+    CHECK(!decode(encode(EntityGoneMsg{k_no_entity})).has_value());
+    Bytes bad = encode(bind);
+    bad[5] = 9;  // kind byte after the u8 type and u32 id
+    CHECK(!decode(bad).has_value());
+}
+
+TEST(entity_session_host_targets_one_player_and_client_emits_events)
+{
+    RecordingTransport host_net;
+    Session host(host_net, SessionConfig{Role::Host, "Host"});
+    host.set_map("DemoMapka");
+    host.handle(connected(11));
+    host.handle(received(11, HelloMsg{k_protocol_version, "Bob", "DemoMapka"}));
+    host.handle(connected(12));
+    host.handle(received(12, HelloMsg{k_protocol_version, "Amy", "DemoMapka"}));
+    host_net.sent.clear();
+
+    host.send_to_player(2, EntityGoneMsg{3});
+    CHECK_EQ(host_net.sent.size(), std::size_t{1});
+    CHECK_EQ(host_net.sent[0].peer, PeerId{11});
+    CHECK(host_net.sent[0].channel == Channel::Reliable);
+    host_net.sent.clear();
+    host.broadcast(EntityGoneMsg{3});
+    CHECK_EQ(host_net.sent.size(), std::size_t{2});
+
+    RecordingTransport client_net;
+    Session client(client_net, SessionConfig{Role::Client, "Bob"});
+    client.handle(connected(1));
+    client.handle(received(1, EntityGoneMsg{5}));  // before Welcome: ignored
+    client.handle(received(1, WelcomeMsg{2, {PlayerInfo{1, "Host"}}}));
+    client.take_events();
+    client.handle(received(1, EntityBindMsg{5, EntityKind::Path, "/Game/X.X:PersistentLevel.A", {}}));
+    client.handle(received(1, EntityGoneMsg{5}));
+    const auto events = client.take_events();
+    CHECK_EQ(events.size(), std::size_t{2});
+    CHECK(std::holds_alternative<ev::EntityBound>(events[0]));
+    CHECK(std::holds_alternative<ev::EntityGone>(events[1]));
+    client.broadcast(EntityGoneMsg{1});  // clients can't broadcast
+    CHECK(client_net.sent.size() == 1);   // only the Hello
+}

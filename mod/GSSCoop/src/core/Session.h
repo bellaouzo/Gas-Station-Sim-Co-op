@@ -31,10 +31,12 @@ struct RemoteJoined { PlayerInfo player; };
 struct RemoteLeft { PlayerId id; };
 struct RemoteTransform { PlayerTransform transform; };
 struct Ended { std::string reason; };              // client lost its connection to the host
+struct EntityBound { EntityBindMsg bind; };        // client only
+struct EntityGone { NetId id; };                   // client only
 } // namespace ev
 
-using SessionEvent =
-    std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform, ev::Ended>;
+using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
+                                  ev::Ended, ev::EntityBound, ev::EntityGone>;
 
 class Session
 {
@@ -46,6 +48,10 @@ class Session
 
     void handle(const TransportEvent& event);
     void send_local_pose(const Pose& pose, double time);
+
+    // host only, reliable; ignored on a client
+    void broadcast(const Message& msg);
+    void send_to_player(PlayerId id, const Message& msg);
     std::vector<SessionEvent> take_events();
 
     Role role() const { return m_config.role; }

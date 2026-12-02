@@ -7,6 +7,7 @@ add_library(${TARGET} SHARED
 
     src/core/Authority.cpp
     src/core/Bytes.cpp
+    src/core/EntityTable.cpp
     src/core/HookTable.cpp
     src/core/Interpolator.cpp
     src/core/Protocol.cpp
@@ -18,6 +19,7 @@ add_library(${TARGET} SHARED
 
     src/game/ClientAuthority.cpp
     src/game/CoopController.cpp
+    src/game/EntityRegistry.cpp
     src/game/HookProbe.cpp
     src/game/HookRegistry.cpp
     src/game/LocalPlayer.cpp

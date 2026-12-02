@@ -81,6 +81,27 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         return PlayerLeftMsg{r.u8()};
     case MsgType::PlayerTransform:
         return TransformMsg{read_transform(r)};
+    case MsgType::EntityBind: {
+        EntityBindMsg m;
+        m.id = r.u32();
+        const std::uint8_t kind = r.u8();
+        m.key = r.str();
+        m.pos = r.vec3();
+        if (m.id == k_no_entity || (kind != 1 && kind != 2))
+        {
+            return std::nullopt;
+        }
+        m.kind = static_cast<EntityKind>(kind);
+        return m;
+    }
+    case MsgType::EntityGone: {
+        EntityGoneMsg m{r.u32()};
+        if (m.id == k_no_entity)
+        {
+            return std::nullopt;
+        }
+        return m;
+    }
     }
     return std::nullopt;
 }
@@ -122,6 +143,17 @@ Bytes encode(const Message& msg)
                    [&](const TransformMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::PlayerTransform));
                        write_transform(w, m.transform);
+                   },
+                   [&](const EntityBindMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::EntityBind));
+                       w.u32(m.id);
+                       w.u8(static_cast<std::uint8_t>(m.kind));
+                       w.str(m.key);
+                       w.vec3(m.pos);
+                   },
+                   [&](const EntityGoneMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::EntityGone));
+                       w.u32(m.id);
                    },
                },
                msg);

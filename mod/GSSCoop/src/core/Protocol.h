@@ -20,6 +20,14 @@ enum class MsgType : std::uint8_t
     PlayerJoined = 4,
     PlayerLeft = 5,
     PlayerTransform = 10,
+    EntityBind = 20,
+    EntityGone = 21,
+};
+
+enum class EntityKind : std::uint8_t
+{
+    Path = 1,    // level actor: key is its object path, identical on every machine
+    Placed = 2,  // spawned by the save on every machine: key is the class path, matched by position
 };
 
 enum class RejectReason : std::uint8_t
@@ -69,7 +77,21 @@ struct TransformMsg
     PlayerTransform transform;
 };
 
-using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg>;
+struct EntityBindMsg
+{
+    NetId id{k_no_entity};
+    EntityKind kind{EntityKind::Path};
+    std::string key;
+    Vec3 pos;
+};
+
+struct EntityGoneMsg
+{
+    NetId id{k_no_entity};
+};
+
+using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
+                             EntityBindMsg, EntityGoneMsg>;
 
 Bytes encode(const Message& msg);
 

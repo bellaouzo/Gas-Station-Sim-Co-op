@@ -32,6 +32,7 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 - **`Session`:** the host/client handshake and relay state machine. It emits `SessionEvent`s.
   - The host assigns player ids, checks the protocol version and map, relays transforms, and overwrites spoofed ids.
 - **`Authority`:** whether client suppression is on for a given mode, session and role.
+- **`EntityTable`:** net ids to opaque local handles and back, host id allocation, and `match_placed` (nearest candidate within a tolerance).
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
@@ -51,6 +52,9 @@ Milestone 1 (current) syncs player positions only. Remote players appear as pupp
 
 ### `game/`: the only layer that includes UE4SS/Unreal headers
 - **`CoopController`:** owns the hook registry, transport, session, local player and puppets. It's driven by `tick()`.
+- **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
+  - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
+  - The client resolves ids by object path or by class and position, holds weak references, and retries unresolved ones every 2 s.
 - **`HookRegistry`:** pre/post hooks on game UFunctions by path (`/Package.Class:Function`), with parameters read by name.
   - Natives use UE4SS's per-function `RegisterHook`. Blueprint functions share one `ProcessLocalScriptFunction` callback, looked up by `UFunction*`.
   - Functions that aren't loaded yet (Blueprints load with the map) are retried every 2 s; unloaded ones are looked for again. Each problem logs once.

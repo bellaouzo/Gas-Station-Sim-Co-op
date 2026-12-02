@@ -186,6 +186,44 @@ void Session::client_receive(const Message& msg)
             m_events.emplace_back(ev::RemoteTransform{t->transform});
         }
     }
+    else if (const auto* b = std::get_if<EntityBindMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::EntityBound{*b});
+        }
+    }
+    else if (const auto* g = std::get_if<EntityGoneMsg>(&msg))
+    {
+        if (active())
+        {
+            m_events.emplace_back(ev::EntityGone{g->id});
+        }
+    }
+}
+
+void Session::broadcast(const Message& msg)
+{
+    if (m_config.role == Role::Host)
+    {
+        send_to_clients(msg, Channel::Reliable, PeerId{});
+    }
+}
+
+void Session::send_to_player(PlayerId id, const Message& msg)
+{
+    if (m_config.role != Role::Host || id == k_no_player)
+    {
+        return;
+    }
+    for (const auto& r : m_remotes)
+    {
+        if (r.id == id)
+        {
+            m_transport.send(r.peer, encode(msg), Channel::Reliable);
+            return;
+        }
+    }
 }
 
 void Session::send_local_pose(const Pose& pose, double time)

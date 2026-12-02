@@ -29,6 +29,9 @@ const char* reject_text(core::RejectReason r)
     return "rejected";
 }
 
+// station actors every later sync system refers to; native class names, subclasses included
+constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf", L"FuelStation", L"CashShop", L"TrashBin"};
+
 } // namespace
 
 CoopController::CoopController(platform::Config config) : m_config(std::move(config))
@@ -75,6 +78,16 @@ void CoopController::tick()
     {
         send_local_pose(now);
         m_puppets.update(m_local.world(now), now);
+        sync_entities(now);
+    }
+}
+
+void CoopController::sync_entities(double now)
+{
+    m_entities.tick(now);
+    for (const auto& msg : m_entities.take_outgoing())
+    {
+        m_session->broadcast(msg);
     }
 }
 
@@ -114,6 +127,15 @@ void CoopController::start(core::Role role, double now)
     }
 
     m_session = std::make_unique<core::Session>(m_transport, core::SessionConfig{role, m_config.player_name});
+    m_entities.start(role);
+    if (role == core::Role::Host)
+    {
+        for (const auto* cls : k_shared_actor_classes)
+        {
+            m_entities.add_all_of(cls);
+        }
+        m_entities.take_outgoing();  // nobody has joined yet; joiners get the snapshot
+    }
     m_session->set_map(map);
     m_session_map = map;
     m_next_send = now;
@@ -133,6 +155,7 @@ void CoopController::stop(std::string_view reason)
     m_transport.stop();
     m_session.reset();
     m_puppets.clear();
+    m_entities.stop();
     m_session_map.clear();
     log_info("session", std::format("session ended ({})", reason));
 }
@@ -169,6 +192,21 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             else if constexpr (std::is_same_v<T, core::ev::RemoteJoined>)
             {
                 m_puppets.add(e.player);
+                if (m_session->role() == core::Role::Host)
+                {
+                    for (const auto& msg : m_entities.snapshot())
+                    {
+                        m_session->send_to_player(e.player.id, msg);
+                    }
+                }
+            }
+            else if constexpr (std::is_same_v<T, core::ev::EntityBound>)
+            {
+                m_entities.on_bind(e.bind);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::EntityGone>)
+            {
+                m_entities.on_gone(e.id);
             }
             else if constexpr (std::is_same_v<T, core::ev::RemoteLeft>)
             {

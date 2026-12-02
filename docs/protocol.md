@@ -13,7 +13,20 @@
 | 4 | PlayerJoined | H→all | reliable | `u8 id`, `str name` |
 | 5 | PlayerLeft | H→all | reliable | `u8 id` |
 | 10 | PlayerTransform | any | unreliable-sequenced | `u8 id`, `u32 seq`, `f64 time`, `f32×3 pos`, `f32×3 rot (P,Y,R)`, `f32×3 vel` |
+| 20 | EntityBind | H→C | reliable | `u32 netId` (never 0), `u8 kind` (1 = path, 2 = placed), `str key`, `f32×3 pos` |
+| 21 | EntityGone | H→C | reliable | `u32 netId` |
 
 - **Strings:** `u8 length` followed by UTF-8 bytes (max 255).
 - **Transform relay:** clients send their own `PlayerTransform` at 20 Hz, and the host relays it to the other clients.
 - **Interpolation:** receivers buffer 100 ms and interpolate.
+- **Protocol version:** 2. Version 2 added `EntityBind` and `EntityGone`.
+
+## Entities
+
+Later messages name world objects by `u32 netId`. The host assigns the ids, and the `EntityBind` message tells clients which local actor each id means.
+- **Kind 1, path:** an actor loaded with the level (`RF_WasLoaded`). `key` is its object path, for example `/Game/DriveableCar_basic/Maps/DemoMapka.DemoMapka:PersistentLevel.FuelStation_Bp_2`. The client looks it up with `StaticFindObject`.
+- **Kind 2, placed:** an actor spawned at runtime on every machine, for example a shelf the save recreates. Its object name differs per machine. `key` is its class path. The client picks the nearest unbound actor of exactly that class within 10 cm of `pos`.
+- **Snapshot:** right after `Welcome`, the host sends one `EntityBind` per known entity to the new client. Later additions are broadcast.
+- **Removal:** when the host's actor is destroyed, it sends `EntityGone`.
+- **Unresolved ids:** the client retries them every 2 s, because the actor may not have loaded yet. A system that spawns its own replica can bind it directly.
+- **Lifetime:** ids only live for one session. Leaving the session or changing map clears them.

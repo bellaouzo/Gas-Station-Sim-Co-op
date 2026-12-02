@@ -1,6 +1,7 @@
 #pragma once
 // runs one co-op session from the game thread tick
 #include "ClientAuthority.h"
+#include "EntityRegistry.h"
 #include "HookRegistry.h"
 #include "LocalPlayer.h"
 #include "PuppetManager.h"
@@ -32,6 +33,7 @@ class CoopController
 
     // hooks stay attached with or without a session
     HookRegistry& hooks() { return m_hooks; }
+    EntityRegistry& entities() { return m_entities; }
 
   private:
     void handle_requests(double now);
@@ -40,6 +42,7 @@ class CoopController
     void pump_network(double now);
     void apply(const core::SessionEvent& event, double now);
     void send_local_pose(double now);
+    void sync_entities(double now);
 
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Client};
@@ -49,6 +52,7 @@ class CoopController
     std::unique_ptr<core::Session> m_session;
     LocalPlayer m_local;
     PuppetManager m_puppets;
+    EntityRegistry m_entities;
     std::string m_session_map;
     double m_next_send{};
     std::atomic<bool> m_host_requested{false};

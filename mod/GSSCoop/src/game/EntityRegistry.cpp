@@ -1,0 +1,319 @@
+#include "EntityRegistry.h"
+
+#include "Log.h"
+
+#include <Unreal/AActor.hpp>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+
+#include <cstdint>
+#include <format>
+#include <map>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr double k_check_interval = 2.0;
+// Save-spawned actors land on identical positions on every machine; this only absorbs float noise.
+constexpr float k_match_tolerance_cm = 10.f;
+
+bool usable(UObject* obj)
+{
+    return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) &&
+           !obj->HasAnyFlags(RF_ArchetypeObject) && obj->IsA<AActor>();
+}
+
+core::EntityHandle handle_of(UObject* obj)
+{
+    return reinterpret_cast<std::uintptr_t>(obj);
+}
+
+core::Vec3 location(UObject* obj)
+{
+    const auto l = static_cast<AActor*>(obj)->K2_GetActorLocation();
+    return {static_cast<float>(l.X()), static_cast<float>(l.Y()), static_cast<float>(l.Z())};
+}
+
+std::string class_path(UObject* obj)
+{
+    auto* cls = obj->GetClassPrivate();
+    return cls ? narrow(cls->GetPathName()) : std::string{};
+}
+
+std::wstring short_class_name(std::string_view path)
+{
+    const auto dot = path.rfind('.');
+    return widen(dot == std::string_view::npos ? path : path.substr(dot + 1));
+}
+
+core::EntityBindMsg bind_msg(core::NetId id, const core::EntityDesc& d)
+{
+    return core::EntityBindMsg{id, d.kind, d.key, d.pos};
+}
+
+} // namespace
+
+void EntityRegistry::start(core::Role role)
+{
+    stop();
+    m_role = role;
+    m_running = true;
+}
+
+void EntityRegistry::stop()
+{
+    m_table.clear();
+    m_actors.clear();
+    m_outgoing.clear();
+    m_running = false;
+    m_next_check = 0.0;
+    m_logged_bound = static_cast<std::size_t>(-1);
+    m_logged_total = 0;
+}
+
+core::NetId EntityRegistry::add(UObject* actor)
+{
+    if (!m_running || m_role != core::Role::Host || !usable(actor))
+    {
+        return core::k_no_entity;
+    }
+    if (const core::NetId known = id_of(actor); known != core::k_no_entity)
+    {
+        return known;
+    }
+    core::EntityDesc desc;
+    desc.pos = location(actor);
+    if (actor->HasAnyFlags(RF_WasLoaded))
+    {
+        desc.kind = core::EntityKind::Path;
+        desc.key = narrow(actor->GetPathName());
+    }
+    else
+    {
+        desc.kind = core::EntityKind::Placed;
+        desc.key = class_path(actor);
+    }
+    const core::NetId id = m_table.allocate();
+    m_outgoing.push_back(bind_msg(id, desc));
+    m_table.put(id, std::move(desc));
+    attach(id, actor);
+    return id;
+}
+
+std::size_t EntityRegistry::add_all_of(std::wstring_view class_name)
+{
+    std::vector<UObject*> found;
+    UObjectGlobals::FindAllOf(std::wstring(class_name), found);
+    std::size_t added = 0;
+    for (UObject* obj : found)
+    {
+        if (add(obj) != core::k_no_entity)
+        {
+            ++added;
+        }
+    }
+    return added;
+}
+
+std::vector<core::Message> EntityRegistry::snapshot() const
+{
+    std::vector<core::Message> out;
+    for (const core::NetId id : m_table.ids())
+    {
+        if (const auto* d = m_table.desc(id))
+        {
+            out.emplace_back(bind_msg(id, *d));
+        }
+    }
+    return out;
+}
+
+std::vector<core::Message> EntityRegistry::take_outgoing()
+{
+    return std::exchange(m_outgoing, {});
+}
+
+void EntityRegistry::on_bind(const core::EntityBindMsg& bind)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    m_table.unbind(bind.id);
+    m_actors.erase(bind.id);
+    m_table.put(bind.id, core::EntityDesc{bind.kind, bind.key, bind.pos});
+    m_next_check = 0.0;  // resolve on the next tick, batched with the rest of the snapshot
+}
+
+void EntityRegistry::on_gone(core::NetId id)
+{
+    m_table.remove(id);
+    m_actors.erase(id);
+}
+
+void EntityRegistry::bind_local(core::NetId id, UObject* actor)
+{
+    if (m_table.desc(id) && usable(actor))
+    {
+        attach(id, actor);
+    }
+}
+
+UObject* EntityRegistry::actor(core::NetId id) const
+{
+    auto it = m_actors.find(id);
+    if (it == m_actors.end())
+    {
+        return nullptr;
+    }
+    UObject* obj = it->second.Get();
+    return obj && !obj->IsUnreachable() ? obj : nullptr;
+}
+
+core::NetId EntityRegistry::id_of(UObject* actor) const
+{
+    const core::NetId id = m_table.id_of(handle_of(actor));
+    // the address may have been reused by a new object since the bound actor died
+    return id != core::k_no_entity && this->actor(id) == actor ? id : core::k_no_entity;
+}
+
+void EntityRegistry::attach(core::NetId id, UObject* actor)
+{
+    if (const core::NetId previous = m_table.id_of(handle_of(actor)); previous != core::k_no_entity && previous != id)
+    {
+        m_actors.erase(previous);
+    }
+    m_table.bind(id, handle_of(actor));
+    m_actors[id] = FWeakObjectPtr(actor);
+    log_verbose("entities", std::format("{} = {}", id, narrow(actor->GetName())));
+}
+
+void EntityRegistry::tick(double now)
+{
+    if (!m_running || now < m_next_check)
+    {
+        return;
+    }
+    m_next_check = now + k_check_interval;
+    drop_dead();
+    if (m_role == core::Role::Client)
+    {
+        std::map<std::string, std::vector<core::NetId>> placed;
+        for (const core::NetId id : m_table.unbound())
+        {
+            const auto* d = m_table.desc(id);
+            if (d && d->kind == core::EntityKind::Placed)
+            {
+                placed[d->key].push_back(id);
+            }
+            else
+            {
+                resolve(id);
+            }
+        }
+        for (const auto& [key, ids] : placed)
+        {
+            resolve_placed(key, ids);
+        }
+    }
+    log_progress();
+}
+
+void EntityRegistry::drop_dead()
+{
+    std::vector<core::NetId> dead;
+    for (const auto& [id, weak] : m_actors)
+    {
+        if (!actor(id))
+        {
+            dead.push_back(id);
+        }
+    }
+    for (const core::NetId id : dead)
+    {
+        m_actors.erase(id);
+        if (m_role == core::Role::Host)
+        {
+            m_table.remove(id);
+            m_outgoing.emplace_back(core::EntityGoneMsg{id});
+        }
+        else
+        {
+            m_table.unbind(id);
+        }
+    }
+}
+
+bool EntityRegistry::resolve(core::NetId id)
+{
+    const auto* d = m_table.desc(id);
+    if (!d || d->kind != core::EntityKind::Path)
+    {
+        return false;
+    }
+    UObject* obj = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, widen(d->key));
+    if (!usable(obj))
+    {
+        return false;
+    }
+    attach(id, obj);
+    return true;
+}
+
+void EntityRegistry::resolve_placed(const std::string& key, const std::vector<core::NetId>& ids)
+{
+    std::vector<UObject*> found;
+    UObjectGlobals::FindAllOf(short_class_name(key), found);
+    std::vector<UObject*> objs;
+    std::vector<core::Vec3> positions;
+    for (UObject* obj : found)
+    {
+        if (usable(obj) && m_table.id_of(handle_of(obj)) == core::k_no_entity && class_path(obj) == key)
+        {
+            objs.push_back(obj);
+            positions.push_back(location(obj));
+        }
+    }
+    for (const core::NetId id : ids)
+    {
+        const auto* d = m_table.desc(id);
+        const auto hit = d ? core::match_placed(d->pos, positions, k_match_tolerance_cm) : std::nullopt;
+        if (!hit)
+        {
+            continue;
+        }
+        attach(id, objs[*hit]);
+        objs.erase(objs.begin() + static_cast<std::ptrdiff_t>(*hit));
+        positions.erase(positions.begin() + static_cast<std::ptrdiff_t>(*hit));
+    }
+}
+
+void EntityRegistry::log_progress()
+{
+    const std::size_t total = m_table.size();
+    const std::size_t bound = m_table.bound_count();
+    if (bound == m_logged_bound && total == m_logged_total)
+    {
+        return;
+    }
+    m_logged_bound = bound;
+    m_logged_total = total;
+    if (m_role == core::Role::Host)
+    {
+        log_info("entities", std::format("sharing {} entities", total));
+        return;
+    }
+    std::string waiting;
+    if (const auto unbound = m_table.unbound(); !unbound.empty())
+    {
+        waiting = std::format("; {} not found locally yet, e.g. '{}'", unbound.size(), m_table.desc(unbound[0])->key);
+    }
+    log_info("entities", std::format("{} of {} host entities matched to local actors{}", bound, total, waiting));
+}
+
+} // namespace gsscoop::game
