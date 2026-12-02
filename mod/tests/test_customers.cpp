@@ -1,9 +1,12 @@
 #include "Check.h"
 
 #include "core/CustomerRoster.h"
+#include "core/CustomerTasks.h"
 #include "core/Protocol.h"
 
 #include <string>
+#include <variant>
+#include <vector>
 
 using namespace gsscoop::core;
 
@@ -185,4 +188,55 @@ TEST(customers_pose_flags_carry_the_movement_type)
         CHECK_EQ((got & k_pose_movement_mask) >> k_pose_movement_shift, 1);
         CHECK((got & k_pose_anim_flags) == 0);
     }
+}
+
+TEST(customers_task_message_round_trips_and_rejects_bad_ones)
+{
+    const CustomerTaskMsg task{51, "GoToCash_C", 7, k_host_player, 1};
+    const auto decoded = decode(encode(task));
+    CHECK(decoded.has_value());
+    const auto* t = decoded ? std::get_if<CustomerTaskMsg>(&*decoded) : nullptr;
+    CHECK(t != nullptr);
+    if (t)
+    {
+        CHECK(t->id == 51 && t->task == "GoToCash_C" && t->target == 7);
+        CHECK(t->assistant == k_host_player && t->result == 1);
+    }
+    CHECK(!decode(encode(CustomerTaskMsg{0, "GoToCash_C", 7, 0, 0})).has_value());
+    CHECK(!decode(encode(CustomerTaskMsg{51, "", 7, 0, 0})).has_value());
+    CHECK(!decode(encode(CustomerTaskMsg{51, "GoToCash_C", 7, 0, 3})).has_value());
+}
+
+TEST(customers_task_stages_follow_the_task_class)
+{
+    CHECK(stage_of("GoToCash_C") == CustomerStage::Paying);
+    CHECK(stage_of("TakeFuel_C") == CustomerStage::Fueling);
+    CHECK(stage_of("GoToHome_C") == CustomerStage::Travelling);
+    CHECK(stage_of("TakeSoftDrink_C") == CustomerStage::Shopping);
+    CHECK(stage_of("DLC_Airstrip_TakeHat_R2_C") == CustomerStage::Shopping);
+    CHECK(stage_of("GoRelaxCustomer_C") == CustomerStage::Waiting);
+    CHECK(stage_of("TakeToilet_C") == CustomerStage::Other);
+    CHECK(stage_of("None") == CustomerStage::Other);
+}
+
+TEST(customers_tasks_report_changes_once_and_order_each_station)
+{
+    CustomerTasks tasks;
+    CHECK(tasks.observe({51, "TakeFood_C", 3, 0, 2}));
+    CHECK(!tasks.observe({51, "TakeFood_C", 3, 0, 2}));  // unchanged
+    CHECK(tasks.observe({52, "GoToCash_C", 7, 0, 2}));
+    CHECK(tasks.observe({51, "GoToCash_C", 7, 0, 2}));   // queues behind 52
+    CHECK(tasks.observe({53, "GoToCash_C", 7, 0, 2}));
+    const std::vector<NetId> queue{52, 51, 53};
+    CHECK(tasks.at(7) == queue);
+
+    CHECK(tasks.observe({52, "GoToCash_C", 7, k_host_player, 2}));  // served; keeps its place
+    CHECK(tasks.at(7) == queue);
+    CHECK(tasks.find(52) && tasks.find(52)->assistant == k_host_player);
+
+    tasks.forget(52);
+    const std::vector<NetId> rest{51, 53};
+    CHECK(tasks.at(7) == rest);
+    CHECK(tasks.at(0).empty());
+    CHECK_EQ(tasks.snapshot().size(), std::size_t{2});
 }

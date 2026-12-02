@@ -43,6 +43,7 @@ enum class MsgType : std::uint8_t
     AiTransforms = 82,
     CustomerAnim = 83,
     CustomerMontage = 84,
+    CustomerTask = 85,
 };
 
 enum class EntityKind : std::uint8_t
@@ -240,7 +241,7 @@ using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, P
                              LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg,
                              ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg,
                              CustomerGoneMsg, AiTransformsMsg, CustomerAnimMsg,
-                             CustomerMontageMsg>;
+                             CustomerMontageMsg, CustomerTaskMsg>;
 
 Bytes encode(const Message& msg);
 

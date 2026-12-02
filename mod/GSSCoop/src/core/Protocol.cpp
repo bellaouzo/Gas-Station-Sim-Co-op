@@ -220,6 +220,14 @@ Bytes encode(const Message& msg)
                        w.f32(m.rate);
                        w.f32(m.start);
                    },
+                   [&](const CustomerTaskMsg& m) {
+                       w.u8(static_cast<std::uint8_t>(MsgType::CustomerTask));
+                       w.u32(m.id);
+                       w.str(m.task);
+                       w.u32(m.target);
+                       w.u8(m.assistant);
+                       w.u8(m.result);
+                   },
                    [&](const CustomerAnimMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::CustomerAnim));
                        w.u32(m.id);

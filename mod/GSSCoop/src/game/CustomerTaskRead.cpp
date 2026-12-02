@@ -1,0 +1,50 @@
+#include "CustomerTaskRead.h"
+
+#include "EntityRegistry.h"
+#include "Log.h"
+#include "ReplicaSpawn.h"
+
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+
+namespace gsscoop::game
+{
+
+using RC::Unreal::UObject;
+
+core::CustomerTaskMsg read_task(UObject* pawn, core::NetId id, const EntityRegistry& entities)
+{
+    core::CustomerTaskMsg msg;
+    msg.id = id;
+    msg.task = "None";
+    if (!pawn)
+    {
+        return msg;
+    }
+    if (UObject* task = field_object(pawn, STR("CurrentActiveTask")))
+    {
+        if (auto* cls = task->GetClassPrivate())
+        {
+            msg.task = narrow(cls->GetName());
+        }
+        // Only the host's own pawn can serve a host customer for now.
+        msg.assistant = field_object(task, STR("Assistant")) ? core::k_host_player : core::k_no_player;
+        if (const auto* result = task->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("TaskResult")))
+        {
+            msg.result = *result <= core::k_task_result_max ? *result : core::k_task_result_max;
+        }
+    }
+    if (UObject* target = field_object(pawn, STR("TargetActor")))
+    {
+        msg.target = entities.id_of(target);
+    }
+    return msg;
+}
+
+std::string target_name(UObject* pawn)
+{
+    UObject* target = pawn ? field_object(pawn, STR("TargetActor")) : nullptr;
+    return target ? narrow(target->GetName()) : std::string("none");
+}
+
+} // namespace gsscoop::game

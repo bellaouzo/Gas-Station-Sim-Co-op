@@ -281,6 +281,16 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         const bool ok = m.id != k_no_entity && (kind == 1 || kind == 2);
         return ok ? std::optional<Message>(m) : std::nullopt;
     }
+    case MsgType::CustomerTask: {
+        CustomerTaskMsg m;
+        m.id = r.u32();
+        m.task = r.str();
+        m.target = r.u32();
+        m.assistant = r.u8();
+        m.result = r.u8();
+        const bool ok = m.id != k_no_entity && !m.task.empty() && m.result <= k_task_result_max;
+        return ok ? std::optional<Message>(std::move(m)) : std::nullopt;
+    }
     case MsgType::CustomerGone: {
         const NetId id = r.u32();
         return id != k_no_entity ? std::optional<Message>(CustomerGoneMsg{id}) : std::nullopt;

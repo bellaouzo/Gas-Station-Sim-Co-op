@@ -8,6 +8,7 @@ add_library(${TARGET} SHARED
     src/core/Actions.cpp
     src/core/Authority.cpp
     src/core/CustomerRoster.cpp
+    src/core/CustomerTasks.cpp
     src/core/Bytes.cpp
     src/core/ClockSync.cpp
     src/core/EntityTable.cpp
@@ -34,6 +35,7 @@ add_library(${TARGET} SHARED
     src/game/WalkerReplicas.cpp
     src/game/ClockShare.cpp
     src/game/CustomerShare.cpp
+    src/game/CustomerTaskRead.cpp
     src/game/CoopController.cpp
     src/game/EntityRegistry.cpp
     src/game/FunctionCall.cpp

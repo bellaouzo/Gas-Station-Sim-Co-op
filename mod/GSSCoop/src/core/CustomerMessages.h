@@ -89,6 +89,19 @@ struct CustomerMontageMsg
     float start{};
 };
 
+// What a host customer is doing: its current task, the station it targets and who serves it.
+// Sent when any of these change and to joining players.
+inline constexpr std::uint8_t k_task_result_max = 2;
+
+struct CustomerTaskMsg
+{
+    NetId id{k_no_entity};
+    std::string task;                 // task class name, e.g. "GoToCash_C"
+    NetId target{k_no_entity};        // the register, pump or shelf it targets, if that is an entity
+    PlayerId assistant{k_no_player};  // the player serving it
+    std::uint8_t result{};            // ETaskResult of the task: 0 success, 1 failed, 2 ignore
+};
+
 struct AiTransformsMsg
 {
     std::uint32_t seq{};

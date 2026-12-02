@@ -5,6 +5,7 @@
 #include "CarReplicas.h"
 #include "WalkerReplicas.h"
 #include "core/CustomerRoster.h"
+#include "core/CustomerTasks.h"
 #include "core/Session.h"
 
 #include <Unreal/FWeakObjectPtr.hpp>
@@ -41,19 +42,24 @@ class CustomerShare
     void on_transforms(const core::AiTransformsMsg& msg, double now);  // client
     void on_anim(const core::CustomerAnimMsg& anim);                   // client
     void on_montage(const core::CustomerMontageMsg& montage);          // client
+    void on_task(const core::CustomerTaskMsg& task);                   // client
     void update(RC::Unreal::UWorld* world, double now);               // client: move the replicas
 
     const core::CustomerRoster& roster() const { return m_roster; }
+    // What each customer is doing, and who is at which station.
+    const core::CustomerTasks& tasks() const { return m_tasks; }
 
   private:
     void track(RC::Unreal::UObject* controller);
     void scan_existing();
     void drop_dead(core::Session& session);
     void send_transforms(core::Session& session, double now);
+    void poll_tasks(core::Session& session);
     void remove_local_customers();
     void on_montage_started(RC::Unreal::UObject* mesh, RC::Unreal::UObject* montage, float rate, float start);
 
     core::CustomerRoster m_roster;
+    core::CustomerTasks m_tasks;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;  // host only
     std::vector<core::Message> m_outgoing;
     std::set<std::string> m_montages_seen;  // host, for the first-time log line
@@ -67,6 +73,7 @@ class CustomerShare
     bool m_cleared{};
     double m_next_check{};
     double m_next_send{};
+    double m_next_task_poll{};
     std::uint32_t m_seq{};
 };
 

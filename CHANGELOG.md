@@ -55,6 +55,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - Updated: `fuel.md` (price change, full fill-up with payment), `interaction.md` (trash into bins, trash bag), `customers.md` (visit ending in a cancelled checkout).
   - Key findings: the wallet is per player (`GSSPlayerState:AddMoney`), so co-op needs a host-owned shared wallet. All customer income flows through `AIHumanBase_BP_C:Task Result`. Midnight is not an event: the day number just increments.
 
+- Customer tasks (protocol 17): clients now know what each host customer is doing (shopping, queueing, fueling, leaving), which station it is at, in what order customers reached it, and whether a player is serving it.
 - Clean session ends. Closing the game says goodbye to the other players, and the ENet thread is joined before the game exits. A crashed game or dropped connection is noticed after 5 to 10 s instead of 30, and the log says whether a player left or stopped responding.
 - Remote players are customer characters instead of cubes, with a walk animation that follows their speed. A sprinting player runs, and jumping doesn't play the walk cycle. The cube is kept as a fallback.
 - Faster join failure. A client gives up after 5 s when the host doesn't answer and logs the address with likely causes. A host that answers but never accepts the join is dropped after 10 s, and a refused join ends the session at once.

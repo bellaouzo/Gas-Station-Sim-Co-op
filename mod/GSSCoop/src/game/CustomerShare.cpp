@@ -2,6 +2,7 @@
 
 #include "CarPaint.h"
 #include "CustomerAnimState.h"
+#include "CustomerTaskRead.h"
 #include "EntityRegistry.h"
 #include "FunctionCall.h"
 #include "HookRegistry.h"
@@ -26,6 +27,7 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "customers";
 constexpr double k_check_interval = 0.5;
+constexpr double k_task_poll_interval = 0.2;
 // Fires twice per customer, once the pawn, its car and its first task exist (customers.md, Spawn).
 constexpr const char* k_start_ai = "/Game/Blueprints/AI/Humans/AI_Human.AI_Human_C:StartAI";
 
@@ -192,6 +194,7 @@ void CustomerShare::stop()
     m_show_cars = false;
     m_cleared = false;
     m_roster.clear();
+    m_tasks.clear();
     m_actors.clear();
     m_outgoing.clear();
     m_cars.clear();
@@ -219,6 +222,11 @@ void CustomerShare::tick(core::Session& session, double now)
         m_next_check = now + k_check_interval;
         drop_dead(session);
     }
+    if (now >= m_next_task_poll)
+    {
+        m_next_task_poll = now + k_task_poll_interval;
+        poll_tasks(session);
+    }
     if (now >= m_next_send)
     {
         m_next_send = now + core::k_send_interval;
@@ -235,6 +243,10 @@ void CustomerShare::on_join(core::Session& session, core::PlayerId id)
     for (const auto& spawn : m_roster.snapshot())
     {
         session.send_to_player(id, spawn);
+    }
+    for (const auto& task : m_tasks.snapshot())
+    {
+        session.send_to_player(id, task);
     }
 }
 
@@ -259,6 +271,7 @@ void CustomerShare::on_gone(core::NetId id)
     if (m_running)
     {
         m_roster.on_gone(id);
+        m_tasks.forget(id);
         m_cars.remove(id);
         m_walkers.remove(id);
     }
@@ -295,6 +308,17 @@ void CustomerShare::on_montage(const core::CustomerMontageMsg& montage)
         return;
     }
     m_walkers.play_montage(montage);
+}
+
+void CustomerShare::on_task(const core::CustomerTaskMsg& task)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    m_tasks.apply(task);
+    log_verbose(k_system, std::format("customer {}: {} ({}), station {}, served by player {}", task.id, task.task,
+                                      core::stage_name(core::stage_of(task.task)), task.target, task.assistant));
 }
 
 void CustomerShare::on_anim(const core::CustomerAnimMsg& anim)
@@ -433,6 +457,7 @@ void CustomerShare::drop_dead(core::Session& session)
         m_actors.erase(handle);
         if (const core::NetId id = m_roster.remove(handle); id != core::k_no_entity)
         {
+            m_tasks.forget(id);
             session.broadcast(core::CustomerGoneMsg{id});
             log_verbose(k_system, std::format("{} gone, {} customers left", id, m_roster.customers()));
         }
@@ -466,6 +491,29 @@ void CustomerShare::send_transforms(core::Session& session, double now)
     if (!msg.poses.empty())
     {
         session.broadcast_unreliable(msg);
+    }
+}
+
+// Polled rather than hooked: the task functions are natives the game also calls from C++.
+void CustomerShare::poll_tasks(core::Session& session)
+{
+    for (const auto& [handle, weak] : m_actors)
+    {
+        const core::NetId id = m_roster.id_of(handle);
+        UObject* pawn = weak.Get();
+        if (!pawn || !m_roster.find(id))
+        {
+            continue;  // gone, or a car
+        }
+        const auto task = read_task(pawn, id, *m_entities);
+        if (!m_tasks.observe(task))
+        {
+            continue;
+        }
+        session.broadcast(task);
+        log_verbose(k_system, std::format("customer {}: {} ({}), target {} (station {}), served by player {}", id,
+                                          task.task, core::stage_name(core::stage_of(task.task)), target_name(pawn),
+                                          task.target, task.assistant));
     }
 }
 
