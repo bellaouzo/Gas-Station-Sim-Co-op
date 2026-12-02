@@ -77,6 +77,7 @@ void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
         it->second.hidden = (p.flags & core::k_pose_hidden) != 0;
         it->second.in_car = (p.flags & core::k_pose_in_vehicle) != 0;
         it->second.anim_flags = p.flags & core::k_pose_anim_flags;
+        it->second.movement_type = static_cast<std::uint8_t>((p.flags & core::k_pose_movement_mask) >> core::k_pose_movement_shift);
     }
 }
 
@@ -172,6 +173,7 @@ UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const c
 void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, double now, UObject* car)
 {
     write_anim_flags(actor, w.anim_flags);
+    write_movement_type(actor, w.movement_type);
     if (w.hidden != w.hidden_shown)
     {
         w.hidden_shown = w.hidden;

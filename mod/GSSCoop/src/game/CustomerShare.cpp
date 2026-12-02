@@ -455,6 +455,8 @@ void CustomerShare::send_transforms(core::Session& session, double now)
             {
                 // customers only, not cars
                 flags |= (attached_to_car(actor) ? core::k_pose_in_vehicle : 0) | read_anim_flags(actor);
+                flags |= static_cast<std::uint8_t>((read_movement_type(actor) << core::k_pose_movement_shift) &
+                                                   core::k_pose_movement_mask);
             }
             core::AiPose pose{id, {}, {}, flags};
             read_pose(actor, pose.pos, pose.rot);

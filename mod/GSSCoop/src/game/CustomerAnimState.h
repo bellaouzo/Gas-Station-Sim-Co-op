@@ -21,6 +21,10 @@ RC::Unreal::UObject* anim_instance(RC::Unreal::UObject* mesh);
 std::uint8_t read_anim_flags(RC::Unreal::UObject* pawn);
 void write_anim_flags(RC::Unreal::UObject* pawn, std::uint8_t flags);
 
+// AAICharacterBase.MovementType (walking, vehicle, flying). The body animation copies it every update.
+std::uint8_t read_movement_type(RC::Unreal::UObject* pawn);
+void write_movement_type(RC::Unreal::UObject* pawn, std::uint8_t type);
+
 // Host: the customer sits in a car (the game attaches it there while seated).
 bool attached_to_car(RC::Unreal::UObject* pawn);
 // Client: seat the replica in the replica car the way the host's customer sits, or get it out again.

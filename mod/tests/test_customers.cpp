@@ -172,3 +172,17 @@ TEST(customers_montages_round_trip_and_reject_missing_names)
     const auto flags = decode(encode(AiTransformsMsg{1, 0.0, {AiPose{4, {}, {}, k_pose_hidden | k_pose_in_vehicle | k_pose_anim_ground}}}));
     CHECK(flags && std::get<AiTransformsMsg>(*flags).poses[0].flags == (k_pose_hidden | k_pose_in_vehicle | k_pose_anim_ground));
 }
+
+TEST(customers_pose_flags_carry_the_movement_type)
+{
+    const std::uint8_t vehicle = 1;
+    const auto flags = static_cast<std::uint8_t>(k_pose_in_vehicle | (vehicle << k_pose_movement_shift));
+    const auto t = decode(encode(AiTransformsMsg{1, 0.0, {AiPose{4, {}, {}, flags}}}));
+    CHECK(t.has_value());
+    if (t)
+    {
+        const auto got = std::get<AiTransformsMsg>(*t).poses[0].flags;
+        CHECK_EQ((got & k_pose_movement_mask) >> k_pose_movement_shift, 1);
+        CHECK((got & k_pose_anim_flags) == 0);
+    }
+}

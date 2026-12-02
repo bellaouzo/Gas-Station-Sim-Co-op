@@ -78,6 +78,20 @@ void write_anim_flags(UObject* pawn, std::uint8_t flags)
     }
 }
 
+std::uint8_t read_movement_type(UObject* pawn)
+{
+    const auto* type = pawn->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("MovementType"));
+    return type ? *type : 0;
+}
+
+void write_movement_type(UObject* pawn, std::uint8_t type)
+{
+    if (auto* field = pawn->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("MovementType")))
+    {
+        *field = type;
+    }
+}
+
 bool attached_to_car(UObject* pawn)
 {
     FunctionCall get(pawn, STR("GetAttachParentActor"));

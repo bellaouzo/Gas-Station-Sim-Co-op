@@ -51,6 +51,10 @@ inline constexpr std::uint8_t k_pose_anim_vehicle = 4;
 inline constexpr std::uint8_t k_pose_anim_ground = 8;
 inline constexpr std::uint8_t k_pose_anim_entered = 16;
 inline constexpr std::uint8_t k_pose_anim_flags = k_pose_anim_vehicle | k_pose_anim_ground | k_pose_anim_entered;
+// AAICharacterBase.MovementType (EMovementType: 0 walking, 1 vehicle, 2 flying) in bits 5-6. The body
+// animation copies it from the pawn every update, so it decides between standing and sitting.
+inline constexpr std::uint8_t k_pose_movement_shift = 5;
+inline constexpr std::uint8_t k_pose_movement_mask = 0x60;
 
 struct AiPose
 {
