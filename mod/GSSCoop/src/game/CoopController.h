@@ -70,6 +70,8 @@ class CoopController
     void stop(std::string_view reason);
     void update_ui(double now);
     void handle_menu(double now);
+    // queues the lobby of a Steam friend who is hosting; false if none is
+    bool find_hosting_friend(double now);
     // a save is loaded and the player exists: not the main menu and not mid-load
     bool in_game_world(double now);
     void pump_network(double now);

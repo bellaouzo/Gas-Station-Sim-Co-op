@@ -20,6 +20,7 @@ namespace
 {
 
 constexpr double k_steam_retry = 2.0;
+constexpr platform::steam::AppId k_app_id = 1149620;
 
 bool same_text(std::string_view a, std::string_view b)
 {
@@ -228,6 +229,15 @@ void NetStack::invite()
 bool NetStack::join_lobby(std::uint64_t lobby_id)
 {
     return m_lobby && m_lobby->join(lobby_id);
+}
+
+std::vector<platform::steam::FriendInLobby> NetStack::friends_in_lobbies() const
+{
+    if (!steam_available() || m_pref == TransportPref::Enet)
+    {
+        return {};
+    }
+    return platform::steam::friends_in_lobbies(k_app_id);
 }
 
 std::vector<net::LobbyEvent> NetStack::take_lobby_events()

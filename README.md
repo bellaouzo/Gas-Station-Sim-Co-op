@@ -43,7 +43,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
    - Developers can do both with `.\scripts\deploy.ps1 -Mod GSSCoop` instead.
 3. **Set your name.** Start the game once to generate `ue4ss\Mods\GSSCoop\config\GSSCoop.ini` and set `Name`, or set it in the **Co-op** tab of the UE4SS window (Ctrl+O).
 4. **Host.** Press **Host co-op** in the main menu. It loads your latest save, starts hosting and opens Steam's invite dialog. In game, **F6** does the same.
-5. **Join a friend.** Accept their Steam invite, or right-click them in the Steam friends list and choose **Join game**. If you're at the main menu, your latest save loads first and then you join. **Join co-op** in the main menu opens the friends list.
+5. **Join a friend.** Accept their Steam invite, or right-click them in the Steam friends list and choose **Join game**. If you're at the main menu, your latest save loads first and then you join. **Join co-op** in the main menu (or Join in the Co-op tab) needs no invite: it finds a Steam friend who is hosting, loads your latest save and joins them.
    - Steam connects you through Valve's relay, so nobody needs to open ports.
    - **Without Steam (LAN, or two instances on one PC):** set the host's IP in `JoinAddress`, and press **F8** in game. The host must allow UDP 7777 through the firewall, and forward it on their router for internet play. `Transport=ENet` turns Steam off.
    - Press F6 or F8 again, or **Leave** in the Co-op tab, to end the session.

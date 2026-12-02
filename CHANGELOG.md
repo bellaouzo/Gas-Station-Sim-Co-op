@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Handshake (protocol 19):** the host turns away a different game build or mod version with a clear reason. Different DLCs only warn both players.
 - **On-screen co-op UI:** a status line, messages for joins, leaves and errors, name tags above other players, and a player list with ping while Left Alt is held (`[Features] ShowOverlay`, `NameTags`).
 - **Co-op tab** in the UE4SS window: name, transport, join address, host, join, leave, invite friends, players with ping, kick, versions and a button that opens the log folder.
-- **Main menu buttons:** Host co-op loads the latest save, hosts and opens the invite dialog; Join co-op opens the friends list, or loads the latest save when an invite is waiting.
+- **Main menu buttons:** Host co-op loads the latest save, hosts and opens the invite dialog. Join co-op finds a Steam friend who is hosting (no invite needed), loads the latest save and joins; an invite accepted at the main menu does the same.
 - **No pause in co-op** (`[Features] NoPauseInSession`, default on): the ESC menu keeps the shared world running during a session.
 - **Kick:** the host can remove a player, who sees "kicked by host".
 - Client save protection (`[Features] ProtectClientSaves`, default on): joining backs up your world saves, which are put back when you leave and before the next map loads. Saves written in between go to `Saved/GSSCoop/set-aside/`. A crash mid-session is recovered on the next start.

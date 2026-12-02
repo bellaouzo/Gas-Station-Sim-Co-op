@@ -31,6 +31,10 @@ struct Fns
     void (*clear_rich_presence)(void* self){};
     void (*activate_overlay)(void* self, const char* dialog){};
     void (*activate_invite_dialog)(void* self, std::uint64_t lobby_id){};
+    int (*friend_count)(void* self, int flags){};
+    std::uint64_t (*friend_by_index)(void* self, int index, int flags){};
+    bool (*friend_game_played)(void* self, std::uint64_t friend_id, FriendGameInfo* out){};
+    const char* (*friend_name)(void* self, std::uint64_t friend_id){};
     int (*app_build_id)(void* self){};
     int (*dlc_count)(void* self){};
     bool (*dlc_by_index)(void* self, int index, AppId* app, bool* available, char* name, int name_size){};

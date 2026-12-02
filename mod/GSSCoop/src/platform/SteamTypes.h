@@ -141,6 +141,15 @@ struct GameLobbyJoinRequested
     std::uint64_t friend_id;
 };
 
+struct FriendGameInfo
+{
+    std::uint64_t game_id;  // CGameID: the app id is the low 24 bits
+    std::uint32_t game_ip;
+    std::uint16_t game_port;
+    std::uint16_t query_port;
+    std::uint64_t lobby_id;  // 0 unless the friend is in a lobby we may see
+};
+
 struct GameRichPresenceJoinRequested
 {
     static constexpr int k_callback_id = 337;
@@ -168,6 +177,7 @@ static_assert(offsetof(LobbyCreated, lobby_id) == 8 && sizeof(LobbyCreated) == 1
 static_assert(offsetof(LobbyEnter, locked) == 12 && offsetof(LobbyEnter, response) == 16);
 static_assert(sizeof(LobbyEnter) == 24);
 static_assert(sizeof(GameLobbyJoinRequested) == 16);
+static_assert(offsetof(FriendGameInfo, lobby_id) == 16 && sizeof(FriendGameInfo) == 24);
 static_assert(sizeof(GameRichPresenceJoinRequested) == 264);
 
 } // namespace gsscoop::platform::steam

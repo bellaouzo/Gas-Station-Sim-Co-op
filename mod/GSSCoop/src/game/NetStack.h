@@ -8,6 +8,7 @@
 #include "net/SteamLobby.h"
 #include "net/SteamTransport.h"
 #include "platform/Config.h"
+#include "platform/SteamApi.h"
 #include "platform/SteamCallbacks.h"
 
 #include <cstdint>
@@ -58,6 +59,8 @@ class NetStack
     bool can_invite() const;
     void invite();
     bool join_lobby(std::uint64_t lobby_id);
+    // Steam friends in a lobby of this game, so Join can find a host without an invite
+    std::vector<platform::steam::FriendInLobby> friends_in_lobbies() const;
     std::vector<net::LobbyEvent> take_lobby_events();
     // the lobby Steam passed on the command line when it launched us from an invite, once
     std::optional<std::uint64_t> take_launch_lobby();

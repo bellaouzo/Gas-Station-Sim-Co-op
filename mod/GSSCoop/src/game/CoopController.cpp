@@ -552,11 +552,18 @@ void CoopController::handle_commands(double now)
         std::visit(
             [&](auto& c) {
                 using T = std::decay_t<decltype(c)>;
-                if constexpr (std::is_same_v<T, cmd::Host> || std::is_same_v<T, cmd::Join>)
+                if constexpr (std::is_same_v<T, cmd::Host>)
                 {
                     if (!m_session)
                     {
-                        start(std::is_same_v<T, cmd::Host> ? core::Role::Host : core::Role::Client, now);
+                        start(core::Role::Host, now);
+                    }
+                }
+                else if constexpr (std::is_same_v<T, cmd::Join>)
+                {
+                    if (!m_session && !find_hosting_friend(now))
+                    {
+                        start(core::Role::Client, now);
                     }
                 }
                 else if constexpr (std::is_same_v<T, cmd::Leave>)
@@ -658,6 +665,21 @@ void CoopController::handle_lobby(double now)
     }
 }
 
+bool CoopController::find_hosting_friend(double now)
+{
+    const auto friends = m_net.friends_in_lobbies();
+    if (friends.empty())
+    {
+        return false;
+    }
+    const auto& host = friends.front();
+    log_info("steam", std::format("{} friend(s) in a lobby; joining {} (lobby {})", friends.size(), host.name,
+                                  host.lobby_id));
+    m_ui.toast("Joining " + host.name + "...", now);
+    m_pending_lobby = host.lobby_id;
+    return true;
+}
+
 bool CoopController::in_game_world(double now)
 {
     const std::string map = m_local.map_name(now);
@@ -701,16 +723,18 @@ void CoopController::handle_menu(double now)
     }
     else if (click == MainMenuButtons::Click::Join)
     {
-        if (m_pending_lobby || !m_net.steam_available())
+        if (m_pending_lobby || find_hosting_friend(now))
         {
-            m_pending_join = !m_pending_lobby;
-            m_menu.continue_latest_save();
+            return;  // the pending invite loads the latest save on the next tick
         }
-        else
+        if (m_net.steam_available())
         {
+            log_info("steam", "no friend is hosting a co-op game; opening the friends list");
             m_net.invite();  // no lobby yet, so this opens the friends list
-            m_ui.toast("Pick a friend who is hosting and choose Join game", now);
+            return;
         }
+        m_pending_join = true;
+        m_menu.continue_latest_save();
     }
 }
 

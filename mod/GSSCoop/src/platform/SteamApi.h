@@ -23,6 +23,15 @@ int app_build_id();
 std::vector<AppId> installed_dlcs();
 
 void open_friends_overlay();
+
+struct FriendInLobby
+{
+    std::uint64_t steam_id{};
+    std::uint64_t lobby_id{};
+    std::string name;
+};
+// friends playing this app who are in a lobby we can see; whether it is a GSSCoop lobby is checked on join
+std::vector<FriendInLobby> friends_in_lobbies(AppId app);
 void open_invite_dialog(std::uint64_t lobby_id);
 bool set_rich_presence(const std::string& key, const std::string& value);
 void clear_rich_presence();

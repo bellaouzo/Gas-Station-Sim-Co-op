@@ -67,6 +67,10 @@ void resolve_core(Resolver& r, Fns& f)
     r(f.clear_rich_presence, "SteamAPI_ISteamFriends_ClearRichPresence");
     r(f.activate_overlay, "SteamAPI_ISteamFriends_ActivateGameOverlay");
     r(f.activate_invite_dialog, "SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog");
+    r(f.friend_count, "SteamAPI_ISteamFriends_GetFriendCount");
+    r(f.friend_by_index, "SteamAPI_ISteamFriends_GetFriendByIndex");
+    r(f.friend_game_played, "SteamAPI_ISteamFriends_GetFriendGamePlayed");
+    r(f.friend_name, "SteamAPI_ISteamFriends_GetFriendPersonaName");
     r(f.app_build_id, "SteamAPI_ISteamApps_GetAppBuildId");
     r(f.dlc_count, "SteamAPI_ISteamApps_GetDLCCount");
     r(f.dlc_by_index, "SteamAPI_ISteamApps_BGetDLCDataByIndex");
@@ -219,6 +223,30 @@ void open_friends_overlay()
     {
         g_fns.activate_overlay(g_interfaces.friends, "Friends");
     }
+}
+
+std::vector<FriendInLobby> friends_in_lobbies(AppId app)
+{
+    constexpr int k_immediate_friends = 0x04;
+    std::vector<FriendInLobby> out;
+    if (!g_available)
+    {
+        return out;
+    }
+    const int count = g_fns.friend_count(g_interfaces.friends, k_immediate_friends);
+    for (int i = 0; i < count; ++i)
+    {
+        const std::uint64_t id = g_fns.friend_by_index(g_interfaces.friends, i, k_immediate_friends);
+        FriendGameInfo game{};
+        if (!g_fns.friend_game_played(g_interfaces.friends, id, &game) || (game.game_id & 0xFFFFFF) != app ||
+            game.lobby_id == 0)
+        {
+            continue;
+        }
+        const char* name = g_fns.friend_name(g_interfaces.friends, id);
+        out.push_back({id, game.lobby_id, name ? name : ""});
+    }
+    return out;
 }
 
 void open_invite_dialog(std::uint64_t lobby_id)
