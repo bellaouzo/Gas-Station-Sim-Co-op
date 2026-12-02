@@ -136,7 +136,11 @@ void CoopController::sync_entities(double now)
     m_warehouse.tick(*m_session, now);
     m_locks.tick(*m_session, m_entities, now);
     m_customers.tick(*m_session, now);
-    m_checkout.tick(*m_session);
+    if (m_session->role() == core::Role::Client && m_customers.showing_replicas())
+    {
+        m_notifications.tick(m_customers.tasks(), now);
+    }
+    m_checkout.tick(*m_session, now);
     m_action_client.expire(now, k_action_timeout);
 }
 
@@ -291,6 +295,7 @@ void CoopController::stop(std::string_view reason)
     m_transport = nullptr;
     m_pause.set_active(false);
     m_checkout.stop();  // first: it takes the replicas out of the register queue
+    m_notifications.stop();
     m_puppets.clear();
     m_entities.stop();
     m_money.stop();

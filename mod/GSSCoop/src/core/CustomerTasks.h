@@ -3,6 +3,7 @@
 // it read and learns which changes to send; a client mirrors the messages and answers who is where.
 #include "CustomerMessages.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string_view>
@@ -42,6 +43,8 @@ class CustomerTasks
     std::vector<CustomerTaskMsg> snapshot() const;
     // Customers whose task targets this station, the one that got there first first.
     std::vector<NetId> at(NetId station) const;
+    // Customers whose current task is in this stage.
+    std::size_t count(CustomerStage stage) const;
 
   private:
     struct Entry

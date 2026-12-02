@@ -239,6 +239,10 @@ TEST(customers_tasks_report_changes_once_and_order_each_station)
     CHECK(tasks.at(7) == rest);
     CHECK(tasks.at(0).empty());
     CHECK_EQ(tasks.snapshot().size(), std::size_t{2});
+    CHECK_EQ(tasks.count(CustomerStage::Paying), std::size_t{2});
+    CHECK(tasks.observe({60, "TakeFuel_C", 9, 0, 2}));
+    CHECK_EQ(tasks.count(CustomerStage::Fueling), std::size_t{1});
+    CHECK_EQ(tasks.count(CustomerStage::Shopping), std::size_t{0});
 }
 
 TEST(customers_checkout_messages_round_trip_and_reject_bad_ones)

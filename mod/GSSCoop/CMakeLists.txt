@@ -36,6 +36,7 @@ add_library(${TARGET} SHARED
     src/game/ClientAuthority.cpp
     src/game/ClientSaves.cpp
     src/game/CarPaint.cpp
+    src/game/CashRegister.cpp
     src/game/CarReplicas.cpp
     src/game/CustomerAnimState.cpp
     src/game/ReplicaSpawn.cpp
@@ -57,6 +58,7 @@ add_library(${TARGET} SHARED
     src/game/PauseGuard.cpp
     src/game/Overlay.cpp
     src/game/PuppetManager.cpp
+    src/game/QueueNotifications.cpp
     src/game/RemoteCheckout.cpp
     src/game/SessionUi.cpp
     src/game/ShelfShare.cpp

@@ -31,8 +31,8 @@ struct HookEntry;
 class HookCall
 {
   public:
-    HookCall(HookEntry& entry, RC::Unreal::UObject* self, std::uint8_t* locals, bool post)
-        : m_entry(entry), m_self(self), m_locals(locals), m_post(post)
+    HookCall(HookEntry& entry, RC::Unreal::UObject* self, std::uint8_t* locals, bool post, void* result = nullptr)
+        : m_entry(entry), m_self(self), m_locals(locals), m_post(post), m_result(result)
     {
     }
 
@@ -52,6 +52,17 @@ class HookCall
         return p ? std::optional<T>(*p) : std::nullopt;
     }
 
+    // Native post hooks only: replaces what the function returns to its caller. False elsewhere.
+    template <class T> bool set_return(T value)
+    {
+        if (!m_result)
+        {
+            return false;
+        }
+        *static_cast<T*>(m_result) = value;
+        return true;
+    }
+
   private:
     void* param_ptr(std::string_view name, std::size_t size) const;
 
@@ -59,6 +70,7 @@ class HookCall
     RC::Unreal::UObject* m_self;
     std::uint8_t* m_locals;
     bool m_post;
+    void* m_result;
 };
 
 using HookFn = std::function<void(HookCall&)>;

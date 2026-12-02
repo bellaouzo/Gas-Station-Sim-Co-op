@@ -34,9 +34,9 @@ class GSSCoopMod final : public RC::CppUserModBase
         ModDescription = STR("Co-op for Gas Station Simulator: see other players in your station.");
         ModAuthors = STR("GSSCoop contributors");
 
-        const auto config_path =
-            std::filesystem::path(RC::UE4SSProgram::get_program().get_mods_directory()) / "GSSCoop" / "config" /
-            "GSSCoop.ini";
+        const auto mod_dir = std::filesystem::path(RC::UE4SSProgram::get_program().get_mods_directory()) / "GSSCoop";
+        game::open_log_file(mod_dir);
+        const auto config_path = mod_dir / "config" / "GSSCoop.ini";
         m_controller = std::make_unique<game::CoopController>(platform::load_or_create_config(config_path), m_bridge);
         register_tab(STR("Co-op"), &GSSCoopMod::render_coop_tab);
 

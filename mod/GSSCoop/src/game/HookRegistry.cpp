@@ -29,7 +29,8 @@ const Hook::FCallbackOptions k_options{false, false, STR("GSSCoop"), STR("HookRe
 // The script callbacks are captureless, so they reach the registry through this.
 HookRegistry* g_registry = nullptr;
 
-void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post);
+void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post,
+                  void* result = nullptr);
 
 } // namespace
 
@@ -77,7 +78,7 @@ void* HookCall::param_ptr(std::string_view name, std::size_t size) const
 namespace
 {
 
-void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post)
+void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post, void* result)
 {
     if (!fn)
     {
@@ -85,7 +86,7 @@ void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_
     }
     try
     {
-        HookCall call(entry, self, locals, post);
+        HookCall call(entry, self, locals, post, result);
         fn(call);
     }
     catch (const std::exception& e)
@@ -147,7 +148,7 @@ void native_pre(UnrealScriptFunctionCallableContext& ctx, void* data)
 void native_post(UnrealScriptFunctionCallableContext& ctx, void* data)
 {
     auto& entry = *static_cast<HookEntry*>(data);
-    run_callback(entry, entry.post, ctx.Context, ctx.TheStack.Locals(), true);
+    run_callback(entry, entry.post, ctx.Context, ctx.TheStack.Locals(), true, ctx.RESULT_DECL);
 }
 
 } // namespace
