@@ -126,6 +126,20 @@ Findings:
 - Walking customers also kick trash (`00_TrashItem_C:OnAiCharacterOverlap`), hit `TrashBin_Base_BP_C` overlaps and spawn dirt decals (`Dirty_Feet_C:ReceiveBeginPlay` at 76.769 / 77.053, via `SpawnDirtyActorByCustomer`, hypothesis). These are host-side world changes too.
 - Every 60 s (44.884, 104.887): `ShiftsManager:NextShiftStartsCheck`, `Event_Thief_C:CustomEvent`, `Event_NewEmployee_C:CustomEvent_0` (game-hour random-event checks, hypothesis; belongs in a time doc).
 
+### Patience (measured, `patience-unserved` run)
+
+Read live with CoopProbe (`patience.lua`, every 2 s for 4 min 45 s) while nobody was served, with a GSSTracer trace of the same run. Defaults are the task classes' default objects; all fields are on `UTaskBase`.
+
+| Task | `WaitTime` | `LeftTime` default | `TimeToAutoFInishTask` | `AcceptableRadious` | What `LeftTime` did |
+|---|---|---|---|---|---|
+| `GoToCash_C` (register queue) | 60 | 5 | 7 | 30 | Counts down 1/s from 60, but **every 8.000 s `GoToCash_C:StartTask` runs again for every queued customer in the same frame and resets it to 60**. It never went below ~52, so the three queued customers waited the full run |
+| `TakeFuel_C` (pump) | 300 | 5 | 7 | 50 | At the pump: counted down 1/s from 300 with no reset, **passed 0 and reached -19 with nothing happening**. Second in line (`InLine`): stayed at 300 |
+| `GoToHome_C` | 5 | 5 | 7 | 100 | Not a wait; 27 `FinishBeginTask(TaskIgnore)` as cars reached home |
+
+**No customer gave up.** The trace has no `AutoFinishTask`, `LeaveQueue`, `LeaveFuelStation`, `AddReasonToStopTask`, `OnTaskFailure` or `UpdateHappyAngry` in the whole run; every `FinishBeginTask` was `TaskIgnore` from `GoToHome_C`. So on this build and save, waiting doesn't anger or remove customers: anger comes from a cancelled or failed checkout (Trace 2), not from a timeout. Why `TakeFuel_C` ignores its expired `LeftTime` is unknown (a setting, or a check that only runs on some event) *(hypothesis)*.
+
+For co-op: there is no patience timer to sync. The host's queue refresh keeps resetting register patience, and replicas don't need `LeftTime`.
+
 ### Despawn (2.584 s `Customer_NBM_FE_12_C`; also 9.601 s and 10.034 s)
 
 1. `ExitPoint_BP_C:BndEvt__StaticMesh_…_ComponentBeginOverlapSignature…` (S): the customer reaches the exit.
@@ -235,10 +249,11 @@ Type numbers are left out to avoid clashes with `fuel.md` / `interaction.md`. As
 - [x] **Full customer visit trace:** Trace 2 shows leaving the car, `GetNextTask`, shopping, queueing, a checkout and the walk home (see Flow). Still missing: `TakeFuel_C` without player help, a successful payment, and the visitor's own exit/car departure.
 - [x] **Checkout / paying trace:** `register-checkout-params.log` (15.932) has a paid checkout: `CashShop_BP_C:UI_EndOfMinigameNotification` → `OnFinishedTask` → `Task Result` → `AddMoney`, then `GoToCash_C:FinishBeginTask` → `CashShop:OnBeginFinishTaskAICharacter` and `GoToCash_C:OnTaskSuccess`. `UpdateHappyAngry` is +1 on success. `UAddMoneyGameAction` is not involved. Amounts are in `money.md`.
 - [x] **Shopping in the store trace:** Trace 2 shows `GenerateShoppingList`, `TakeProduct`, `Shelf:RemoveProduct`, `CustomerProductNotFound`. `UDA_SpecificShoppingAITask` and `FindAndAddAsCustomer` were not seen.
-- [ ] **Angry customer leaving trace (partly answered):** Trace 2 caught anger from a cancelled checkout (`TaskFalse` via `GoToCash_C:OnTaskFailure`, then `UpdateHappyAngry`). A **patience timeout** is still untraced: queue a customer for 2+ min with `TaskBase:TickObject`, `AutoFinishTask`, `LeaveQueue`, `CalculateHappyAngry`, `GoToHome` unmuted, and log `LeftTime` / `WaitTime`.
+- [x] **Angry customer leaving trace:** no patience timeout exists in practice (see Patience). Earlier note: Trace 2 caught anger from a cancelled checkout (`TaskFalse` via `GoToCash_C:OnTaskFailure`, then `UpdateHappyAngry`). A **patience timeout** is still untraced: queue a customer for 2+ min with `TaskBase:TickObject`, `AutoFinishTask`, `LeaveQueue`, `CalculateHappyAngry`, `GoToHome` unmuted, and log `LeftTime` / `WaitTime`.
 - [ ] **`UpdateHappyAngry` arguments (success answered):** a served customer sends `Count=1`, `SourceOfRenown=SHOP_CUSTOMER_SERVED`, `HappyReason=None`, with the customer as `Instaginator`. The HUD then shows `CurrentHappy=46`, `MinHappy=15`, `HappyMax=50`, `HappyLevel=2` (`Happy_Widget_C:UpdateHappyAngry`). Still open: the values for a cancelled checkout (`WAITED_TOO_LONG`, or `SHOP_CUSTOMER_SERVED` with a negative count?).
 - [ ] **`AddCashMoney` on a failed checkout:** amount (0, or the partly scanned total?). Economy doc.
-- [ ] **8 s queue refresh:** which timer re-runs `GoToCash_C:StartTask` (`ResetQueue`? `IsBlockingTaskResetByResetQueue`) and whether replicas need it.
+- [ ] **8 s queue refresh (partly answered):** `GoToCash_C:StartTask` re-runs for every queued customer every 8.000 s and resets `LeftTime`, which is why register customers never time out. The caller is still unseen (`ResetQueue`? `IsBlockingTaskResetByResetQueue`). Replicas don't need it.
+- [ ] **Pump patience:** why does `TakeFuel_C` let `LeftTime` go below 0 without leaving? Watch `TickObject` / `LeaveFuelStation` unmuted with a pump customer left for 6+ minutes.
 - [ ] **Failure skips the plan?** Does a failed `GoToCash` drop remaining `TaskList` entries (no `GetNextTask` seen before `GoToHome_C`)?
 - [ ] **Assistant after cancel:** `StopAssistant` never fired; is `UTaskBase.Assistant` left set?
 - [x] **Tracer baseline mute** hid `TrySpawnVehicle`, `StartAI`, `TaskBase:StartTask` / `InitializeTask` in Trace 2. GSSTracer's `[Baseline] Keep` list now keeps them, and `register-checkout-params.log` shows two full spawns after a baseline (6.649 and 7.582: `TrySpawnVehicle` → `GenerateRandomTasks` → `RandomCustomerVehicleAndCharacter` → `ReceivePossess` → `StartAI` → `GoToHome_C:InitializeTask` / `StartTask`), matching the Spawn flow above.
@@ -255,6 +270,7 @@ Type numbers are left out to avoid clashes with `fuel.md` / `interaction.md`. As
 
 - Trace 1: `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (spawns at 9.367 s and 12.451 s, despawns at 2.584 / 9.601 / 10.034 s, trunk roll at 12.484 s).
 - Trace 2: `research/traces/2026-12-01_customer-visit-angry.log` (~120 s, level-2 save; `Customer_NBM_Ma_20_C` leaves car 31.801, shops 48.967-76.519, queues 76.519, at counter 82.153, register used 102.137, checkout cancelled and task failed 105.054, `GoToHome` 107.820; 14 car spawns, 13 exits, product not found 91.553).
+- Patience run: `research/probe/2026-12-01_patience-unserved_probe-solo.log` (CoopProbe `patience.lua`) and `research/traces/2026-12-01_patience-unserved.log` (GSSTracer, nobody served for 4 min 45 s).
 - Trace with argument values: `research/traces/2026-12-01_register-checkout-params.log` (spawns at 6.649 and 7.582 s with the baseline keeping spawn and task functions; paid checkout at 15.932 s).
 - Headers: `research/dumps/build-22000268/CXXHeaderDump/GSS2.hpp` (`UAIManager`, `AAICharacterBase`, `ACharacterController`, `UTaskBase`, `UIteractableActorTask`, `AGSSWheeledVehicle`, `AAIVehicleController`, `UNewVehicleMovementComponent`, `APathfindingManager`, `APathPoint`, `AGSSWayPoint`, `AAISpawnPoint`, `ANoCarAISpawnPoint`, `AAIExitPoint`, `ABackMask`, `AVehiclePart`, `UInventoryComponent`, `UTrafficManagerSubsystem`, `URushHourEvent`, `UDA_SpecificShoppingAITask`, `AGSSNPAICharacterBase`, `AGSSNPAIManager`; structs `FTaskStruct`, `FAICharacterStruct`, `FCustomerShopTask`, `FSpecificShoppingTypeTask`).
 - Headers (Trace 2 additions): `GSS2.hpp` (`AGSSGameState` happy/angry and cash fields, `ACashShop`, `AInteractableActor` queue, `UTaskCash`), BP `GoToCash.hpp`, `TakeProduct_Base.hpp`.
