@@ -1,0 +1,44 @@
+#pragma once
+// The game initialises Steam and runs its callbacks itself. We only borrow the steam_api64.dll it loaded.
+// Call everything here from the game thread. Each call is a harmless no-op while available() is false.
+#include "platform/SteamTypes.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace gsscoop::platform::steam
+{
+
+// Succeeds once the dll is loaded, every export we need resolves and the game has a Steam user.
+// Safe to call again later if it failed because the game had not set Steam up yet.
+bool init(std::string& why);
+bool available();
+// forgets the function table; Steam itself stays up because the game owns it
+void shutdown();
+
+std::uint64_t local_steam_id();
+std::string persona_name();
+int app_build_id();
+std::vector<AppId> installed_dlcs();
+
+void open_friends_overlay();
+void open_invite_dialog(std::uint64_t lobby_id);
+bool set_rich_presence(const std::string& key, const std::string& value);
+void clear_rich_presence();
+void init_relay_network_access();
+
+SteamApiCall create_friends_lobby(int max_members);
+SteamApiCall join_lobby(std::uint64_t lobby_id);
+void leave_lobby(std::uint64_t lobby_id);
+bool set_lobby_data(std::uint64_t lobby_id, const std::string& key, const std::string& value);
+std::string lobby_data(std::uint64_t lobby_id, const std::string& key);
+std::uint64_t lobby_owner(std::uint64_t lobby_id);
+
+// callback must point at a CCallbackBase-compatible object (see SteamCallbacks.cpp)
+bool register_callback(void* callback, int callback_id);
+void unregister_callback(void* callback);
+bool register_call_result(void* callback, SteamApiCall call);
+void unregister_call_result(void* callback, SteamApiCall call);
+
+} // namespace gsscoop::platform::steam

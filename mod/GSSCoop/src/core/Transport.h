@@ -3,6 +3,8 @@
 #include "Types.h"
 
 #include <cstdint>
+#include <optional>
+#include <vector>
 
 namespace gsscoop::core
 {
@@ -36,6 +38,10 @@ class Transport
     virtual void send(PeerId peer, Bytes data, Channel channel) = 0;
     // queued packets (e.g. a Reject) are flushed before the peer is dropped
     virtual void disconnect(PeerId peer) = 0;
+    virtual std::vector<TransportEvent> poll() = 0;
+    virtual void stop() = 0;
+    virtual bool running() const = 0;
+    virtual std::optional<int> round_trip_ms(PeerId peer) const = 0;
 };
 
 } // namespace gsscoop::core

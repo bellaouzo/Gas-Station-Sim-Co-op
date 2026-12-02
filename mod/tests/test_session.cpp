@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,6 +29,10 @@ class FakeTransport final : public Transport
   public:
     void send(PeerId peer, Bytes data, Channel channel) override { sent.push_back({peer, std::move(data), channel}); }
     void disconnect(PeerId peer) override { disconnects.push_back(peer); }
+    std::vector<TransportEvent> poll() override { return {}; }
+    void stop() override {}
+    bool running() const override { return true; }
+    std::optional<int> round_trip_ms(PeerId) const override { return std::nullopt; }
 
     std::vector<Sent> sent;
     std::vector<PeerId> disconnects;

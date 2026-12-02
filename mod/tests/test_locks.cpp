@@ -17,6 +17,10 @@ class NullTransport final : public Transport
   public:
     void send(PeerId, Bytes, Channel) override {}
     void disconnect(PeerId) override {}
+    std::vector<TransportEvent> poll() override { return {}; }
+    void stop() override {}
+    bool running() const override { return true; }
+    std::optional<int> round_trip_ms(PeerId) const override { return std::nullopt; }
 };
 
 TransportEvent received(PeerId peer, const Message& msg)

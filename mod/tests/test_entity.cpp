@@ -18,6 +18,10 @@ class RecordingTransport final : public Transport
   public:
     void send(PeerId peer, Bytes data, Channel channel) override { sent.push_back({peer, std::move(data), channel}); }
     void disconnect(PeerId) override {}
+    std::vector<TransportEvent> poll() override { return {}; }
+    void stop() override {}
+    bool running() const override { return true; }
+    std::optional<int> round_trip_ms(PeerId) const override { return std::nullopt; }
 
     struct Sent
     {

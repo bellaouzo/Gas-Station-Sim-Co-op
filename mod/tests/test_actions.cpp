@@ -47,6 +47,10 @@ class Capture final : public Transport
   public:
     void send(PeerId peer, Bytes data, Channel) override { out.emplace_back(peer, std::move(data)); }
     void disconnect(PeerId) override {}
+    std::vector<TransportEvent> poll() override { return {}; }
+    void stop() override {}
+    bool running() const override { return true; }
+    std::optional<int> round_trip_ms(PeerId) const override { return std::nullopt; }
     std::vector<std::pair<PeerId, Bytes>> out;
 };
 
