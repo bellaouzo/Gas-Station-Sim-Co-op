@@ -1,7 +1,7 @@
 #pragma once
-// Client: the HUD's "Customer at [CASH REGISTER] xN" / "Customer at [FUEL] xN" lines count the host's
-// customers instead of this game's own queues, which only hold the customer being served here.
-// Game thread only.
+// The HUD's "Customer at [CASH REGISTER] xN" / "Customer at [FUEL] xN" lines count the host's customers
+// on every machine. A client's own queues only hold the customer being served there, and the host's count
+// misses customers a client checked out. Game thread only.
 #include "core/sync/CustomerTasks.h"
 
 #include <Unreal/FWeakObjectPtr.hpp>

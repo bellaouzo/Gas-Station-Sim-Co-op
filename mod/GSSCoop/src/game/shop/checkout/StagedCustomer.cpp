@@ -111,8 +111,8 @@ void StagedCustomer::unstage()
 
 // The click only starts a checkout for the current user (the first queue slot), belt products are
 // spawned for it and only scan if they still belong to it, and ending the checkout needs its task. Tests
-// showed the slot emptied within 20 s of staging and right after the click, so it is put back each frame,
-// and the first time per loss the log says what was found.
+// showed the game empties the queue every 8 s while it waits and every frame during the checkout, so it is
+// put back each frame. The first loss while waiting and the first during the checkout are logged.
 void StagedCustomer::keep_at_head()
 {
     UObject* station = this->station();
@@ -130,15 +130,12 @@ void StagedCustomer::keep_at_head()
     }
     if (replica && head == replica)
     {
-        if (!checkout)
-        {
-            m_repaired = false;  // during a checkout the game empties the slot every frame; log that once
-        }
         return;
     }
+    bool& logged = checkout ? m_logged_checkout : m_logged_wait;
     if (!replica)
     {
-        if (!std::exchange(m_repaired, true))
+        if (!std::exchange(logged, true))
         {
             log_warn(k_system, std::format("register {} lost host customer {} {}, and its replica is gone",
                                            narrow(station->GetName()), m_basket.customer,
@@ -146,7 +143,7 @@ void StagedCustomer::keep_at_head()
         }
         return;
     }
-    if (!std::exchange(m_repaired, true))
+    if (!std::exchange(logged, true))
     {
         report_lost_head(station, replica, checkout);
     }

@@ -103,7 +103,7 @@ class SyncSystems
     StationLocks m_locks;
     CustomerShare m_customers;
     RemoteCheckout m_checkout;
-    QueueNotifications m_notifications;  // client
+    QueueNotifications m_notifications;
     core::ActionHost m_action_host;
     core::ActionClient m_action_client;
 };

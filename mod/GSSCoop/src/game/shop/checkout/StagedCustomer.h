@@ -56,7 +56,8 @@ class StagedCustomer
     bool m_queued{};
     bool m_failed{};
     bool m_leaving{};     // the host customer moved on during a checkout here
-    bool m_repaired{};    // the queue head was put back during this checkout
+    bool m_logged_wait{};      // a lost queue head was logged while it waited
+    bool m_logged_checkout{};  // and during the checkout
     std::string m_watched;  // last checkout state logged
 };
 

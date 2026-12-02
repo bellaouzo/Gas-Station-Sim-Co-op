@@ -119,7 +119,10 @@ void SyncSystems::tick(core::Session& session, double now)
     m_warehouse.tick(session, now);
     m_locks.tick(session, m_entities, now);
     m_customers.tick(session, now);
-    if (session.role() == core::Role::Client && m_customers.showing_replicas())
+    // A client's checkout of a host customer never reaches the host's own count, so the host's lines are set too.
+    const bool host_counts = session.role() == core::Role::Host && m_config.share_customers &&
+                             m_config.serve_host_customers;
+    if (host_counts || (session.role() == core::Role::Client && m_customers.showing_replicas()))
     {
         m_notifications.tick(m_customers.tasks(), now);
     }
