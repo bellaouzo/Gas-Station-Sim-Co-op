@@ -164,7 +164,8 @@ bool read(ByteReader& r, TransformMsg& m)
     t.pose.pos = r.vec3();
     t.pose.rot = r.rot3();
     t.pose.vel = r.vec3();
-    return true;
+    return plausible_time(t.time) && plausible_pos(t.pose.pos) && finite_rot(t.pose.rot) &&
+           plausible_pos(t.pose.vel);
 }
 
 void write(ByteWriter& w, const EntityBindMsg& m)

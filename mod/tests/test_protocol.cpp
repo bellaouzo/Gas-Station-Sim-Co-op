@@ -5,6 +5,7 @@
 #include "core/Version.h"
 
 #include <initializer_list>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -258,6 +259,43 @@ TEST(protocol_transform_round_trip)
     {
         CHECK(same_transform(back->transform, t));
     }
+}
+
+TEST(protocol_implausible_transforms_rejected)
+{
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    auto rejected = [](const PlayerTransform& t) { return !decode(encode(TransformMsg{t})).has_value(); };
+
+    PlayerTransform t = sample_transform();
+    t.time = std::numeric_limits<double>::quiet_NaN();
+    CHECK(rejected(t));
+    t.time = -1.0;
+    CHECK(rejected(t));
+    t = sample_transform();
+    t.pose.pos.y = nan;
+    CHECK(rejected(t));
+    t = sample_transform();
+    t.pose.pos.x = 1e9f;
+    CHECK(rejected(t));
+    t = sample_transform();
+    t.pose.rot.yaw = inf;
+    CHECK(rejected(t));
+    t = sample_transform();
+    t.pose.vel.z = nan;
+    CHECK(rejected(t));
+    CHECK(!rejected(sample_transform()));
+
+    AiTransformsMsg ai{1, 2.0, {AiPose{5, {nan, 0.f, 0.f}, {}}}};
+    CHECK(!decode(encode(ai)).has_value());
+    ai.poses[0].pos = {};
+    ai.time = std::numeric_limits<double>::infinity();
+    CHECK(!decode(encode(ai)).has_value());
+
+    CustomerSpawnMsg spawn{7, k_no_entity, "/Game/A.A_C", ""};
+    CHECK(decode(encode(spawn)).has_value());
+    spawn.rot.pitch = nan;
+    CHECK(!decode(encode(spawn)).has_value());
 }
 
 TEST(protocol_every_message_reencodes_identically)

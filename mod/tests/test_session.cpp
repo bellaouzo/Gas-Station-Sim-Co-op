@@ -260,6 +260,25 @@ TEST(session_transforms_before_welcome_ignored)
     CHECK(events_of<ev::RemoteTransform>(lb.host().events).empty());
 }
 
+TEST(session_client_drops_transforms_of_players_that_left)
+{
+    Loopback lb;
+    lb.connect("A");
+    lb.connect("B");
+    lb.drop(1);  // B (id 3) leaves; its last relayed pose arrives after the PlayerLeft
+    clear_all(lb, 2);
+
+    const PlayerTransform from_b{3, 9, 1.0, pose_at(3.0f)};
+    lb.client(0).session.handle({Kind::Received, k_host_peer, encode(TransformMsg{from_b})});
+    lb.client(0).collect();
+    CHECK(events_of<ev::RemoteTransform>(lb.client(0).events).empty());
+
+    const PlayerTransform from_host{k_host_player, 9, 1.0, pose_at(1.0f)};
+    lb.client(0).session.handle({Kind::Received, k_host_peer, encode(TransformMsg{from_host})});
+    lb.client(0).collect();
+    CHECK_EQ(events_of<ev::RemoteTransform>(lb.client(0).events).size(), std::size_t{1});
+}
+
 TEST(session_malformed_packet_ignored)
 {
     Loopback lb;

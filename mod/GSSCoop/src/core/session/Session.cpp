@@ -161,7 +161,10 @@ void Session::client_receive(const Message& msg)
     }
     else if (const auto* t = std::get_if<TransformMsg>(&msg))
     {
-        if (active() && t->transform.id != m_local_id)
+        // Unreliable packets can land after the PlayerLeft for their sender; a puppet made from one never goes away.
+        const bool known = std::any_of(m_remotes.begin(), m_remotes.end(),
+                                       [&](const Remote& r) { return r.id == t->transform.id; });
+        if (active() && known && t->transform.id != m_local_id)
         {
             m_events.emplace_back(ev::RemoteTransform{t->transform});
         }

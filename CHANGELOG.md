@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 - **Customer movement at a busy station:** the host now sends customer and car positions in packets of at most 40, so a large crowd no longer turns them into reliable fragments that can stall player movement, and customers past the 255th are no longer left frozen.
+- **Ghost players:** a position that arrived after its player left no longer leaves a frozen copy of that player behind.
+- **Bad positions:** player and customer positions that are not finite or lie far outside the world are dropped on arrival instead of being shown and relayed.
 - **Remote checkout:** a client could not start the checkout of a host customer that had waited at its register for more than a few seconds, because the game empties the register's queue. The client now keeps the customer at the head of the queue until its result goes to the host.
 - **Doubled customers after joining:** a client that loaded the host's world kept its own customers from the save, under the host's, and they queued at its register with the host's. It now removes them as they appear.
 - **Queue notifications:** the host's "Customer at [CASH REGISTER] xN" line now drops when a client serves one of its customers, and both players see the same counts.

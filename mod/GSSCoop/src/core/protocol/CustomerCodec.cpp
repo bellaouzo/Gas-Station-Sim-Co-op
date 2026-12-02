@@ -87,6 +87,10 @@ bool read(ByteReader& r, CustomerSpawnMsg& m)
         m.paint_scalars.push_back(std::move(s));
     }
     m.vehicle_setup = r.u8();
+    if (!plausible_pos(m.pos) || !finite_rot(m.rot) || !plausible_pos(m.vehicle_pos) || !finite_rot(m.vehicle_rot))
+    {
+        return false;
+    }
     return m.id != k_no_entity && m.id != m.vehicle && !m.character_class.empty() &&
            (m.vehicle == k_no_entity) == m.vehicle_class.empty() && m.vehicle_setup <= k_max_vehicle_setup;
 }
@@ -129,13 +133,13 @@ bool read(ByteReader& r, AiTransformsMsg& m)
         p.pos = r.vec3();
         p.rot = r.rot3();
         p.flags = r.u8();
-        if (p.id == k_no_entity)
+        if (p.id == k_no_entity || !plausible_pos(p.pos) || !finite_rot(p.rot))
         {
             return false;
         }
         m.poses.push_back(p);
     }
-    return true;
+    return plausible_time(m.time);
 }
 
 void write(ByteWriter& w, const CustomerAnimMsg& m)
