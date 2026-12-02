@@ -20,8 +20,8 @@ void CustomerReplicas::add(const core::CustomerSpawnMsg& spawn)
     if (spawn.vehicle != core::k_no_entity)
     {
         m_cars.add(spawn);
-        m_walkers.add(spawn);
     }
+    m_walkers.add(spawn);  // walk-ins too: the client's own walk-in spawning is skipped
 }
 
 void CustomerReplicas::remove(core::NetId id)
