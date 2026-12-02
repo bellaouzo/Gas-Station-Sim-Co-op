@@ -54,4 +54,7 @@ class WarehouseShare
     std::optional<Pending> m_pending;
 };
 
+// Item class path to quantity, summed over a UInventoryComponent's slots.
+core::StockCounts inventory_counts(RC::Unreal::UObject* inventory);
+
 } // namespace gsscoop::game

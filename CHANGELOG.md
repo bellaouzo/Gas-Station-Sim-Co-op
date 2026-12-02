@@ -56,6 +56,8 @@ All notable changes to this project are documented here. The format follows [Kee
   - Key findings: the wallet is per player (`GSSPlayerState:AddMoney`), so co-op needs a host-owned shared wallet. All customer income flows through `AIHumanBase_BP_C:Task Result`. Midnight is not an event: the day number just increments.
 
 - Remote checkout (protocol 18, `ServeHostCustomers`): a client can check out the host's customers at its register. The client runs the game's own checkout on the customer's replica, and the host pays and finishes the real customer.
+  - The replica stays in the register queue until the checkout ends, even if the host customer moves on; leaving mid-checkout made every scan fail. If the register's queue loses the customer during the checkout anyway, the client puts it back. The basket is no longer counted twice.
+- HUD queue lines on a client: "Customer at [CASH REGISTER] xN" and "[FUEL] xN" count the host's waiting customers instead of showing x1.
 - Customer tasks (protocol 17): clients now know what each host customer is doing (shopping, queueing, fueling, leaving), which station it is at, in what order customers reached it, and whether a player is serving it.
 - Clean session ends. Closing the game says goodbye to the other players, and the ENet thread is joined before the game exits. A crashed game or dropped connection is noticed after 5 to 10 s instead of 30, and the log says whether a player left or stopped responding.
 - Remote players are customer characters instead of cubes, with a walk animation that follows their speed. A sprinting player runs, and jumping doesn't play the walk cycle. The cube is kept as a fallback.

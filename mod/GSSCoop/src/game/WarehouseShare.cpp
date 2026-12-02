@@ -92,8 +92,13 @@ UObject* WarehouseShare::inventory(double now)
 
 core::StockCounts WarehouseShare::read(UObject* inv)
 {
+    return inventory_counts(inv);
+}
+
+core::StockCounts inventory_counts(UObject* inv)
+{
     core::StockCounts counts;
-    const auto* slots = inv->GetValuePtrByPropertyNameInChain<RawArray>(STR("Slots"));
+    const auto* slots = inv ? inv->GetValuePtrByPropertyNameInChain<RawArray>(STR("Slots")) : nullptr;
     if (!slots || !slots->data || slots->num <= 0 || slots->num > 10000)
     {
         return counts;

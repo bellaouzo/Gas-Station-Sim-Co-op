@@ -11,6 +11,7 @@
 #include "ShelfShare.h"
 #include "StationLocks.h"
 #include "PuppetManager.h"
+#include "QueueNotifications.h"
 #include "RemoteCheckout.h"
 #include "WarehouseShare.h"
 #include "core/Actions.h"
@@ -78,6 +79,7 @@ class CoopController
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;
     CustomerShare m_customers;
+    QueueNotifications m_notifications;  // client
     core::ActionHost m_action_host;
     core::ActionClient m_action_client;
     ClientSaves m_client_saves;
