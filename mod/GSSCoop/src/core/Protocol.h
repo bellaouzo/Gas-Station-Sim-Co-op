@@ -3,6 +3,7 @@
 #include "CustomerMessages.h"
 #include "Types.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -59,7 +60,36 @@ enum class RejectReason : std::uint8_t
     Version = 1,
     MapMismatch = 2,
     Full = 3,
+    GameBuild = 4,   // only when both builds are known
+    ModVersion = 5,
+    Kicked = 6,
 };
+
+// short text for the game's messages; unknown reasons get a generic one
+const char* reject_reason_text(RejectReason reason);
+
+inline constexpr std::size_t k_max_dlcs = 64;
+
+struct GameIdentity
+{
+    std::string mod_version;
+    std::uint32_t game_build{};       // 0 = unknown
+    std::vector<std::uint32_t> dlcs;  // sorted, no duplicates, at most k_max_dlcs
+};
+
+// sorts, drops duplicates and trims to k_max_dlcs
+std::vector<std::uint32_t> normalize_dlcs(std::vector<std::uint32_t> dlcs);
+
+struct DlcDiff
+{
+    std::vector<std::uint32_t> only_host;
+    std::vector<std::uint32_t> only_client;
+
+    bool empty() const { return only_host.empty() && only_client.empty(); }
+};
+
+// both lists sorted
+DlcDiff diff_dlcs(const std::vector<std::uint32_t>& host, const std::vector<std::uint32_t>& client);
 
 struct PlayerInfo
 {
@@ -67,17 +97,20 @@ struct PlayerInfo
     std::string name;
 };
 
+// A Hello from another protocol version decodes to the version alone, whatever its shape.
 struct HelloMsg
 {
     std::uint16_t protocol_version{};
     std::string name;
     std::string map;
+    GameIdentity identity;
 };
 
 struct WelcomeMsg
 {
     PlayerId your_id{k_no_player};
     std::vector<PlayerInfo> players;  // everyone already in the session, host included
+    GameIdentity host;
 };
 
 struct RejectMsg

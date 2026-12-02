@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -34,14 +35,17 @@ class EnetTransport final : public core::Transport
     static constexpr std::chrono::milliseconds k_connect_timeout{5000};
 
     // disconnects peers with a bounded wait, then joins the thread. safe to call twice
-    void stop();
+    void stop() override;
 
-    bool running() const { return m_running.load(); }
+    bool running() const override { return m_running.load(); }
 
     void send(core::PeerId peer, core::Bytes data, core::Channel channel) override;
     void disconnect(core::PeerId peer) override;
 
-    std::vector<core::TransportEvent> poll();
+    std::vector<core::TransportEvent> poll() override;
+
+    // last value the network thread copied, so it can lag by one service loop
+    std::optional<int> round_trip_ms(core::PeerId peer) const override;
 
   private:
     struct Impl;

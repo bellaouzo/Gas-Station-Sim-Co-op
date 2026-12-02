@@ -1,5 +1,6 @@
 #include "Check.h"
 
+#include "core/Bytes.h"
 #include "core/Protocol.h"
 #include "core/Version.h"
 
@@ -46,7 +47,9 @@ std::vector<Message> every_message()
 {
     return {
         HelloMsg{k_protocol_version, "Joel", "Station_01"},
+        HelloMsg{k_protocol_version, "Joel", "Station_01", GameIdentity{"0.1.0", 1234567, {10, 20, 4000000000u}}},
         WelcomeMsg{2, {PlayerInfo{1, "Host"}, PlayerInfo{3, "Bob"}}},
+        WelcomeMsg{2, {PlayerInfo{1, "Host"}}, GameIdentity{"0.1.0", 7, {5}}},
         WelcomeMsg{2, {}},
         RejectMsg{RejectReason::Full, "session is full"},
         PlayerJoinedMsg{PlayerInfo{4, "Alice"}},
@@ -82,6 +85,108 @@ TEST(protocol_hello_round_trip)
         CHECK_EQ(hello->name, std::string("Joel"));
         CHECK_EQ(hello->map, std::string("Station_01"));
     }
+}
+
+TEST(protocol_hello_identity_round_trip)
+{
+    std::optional<Message> m;
+    const GameIdentity id{"0.2.0", 987654, {1, 2, 300}};
+    const auto* hello = decode_as<HelloMsg>(encode(HelloMsg{k_protocol_version, "Joel", "Station_01", id}), m);
+    CHECK(hello != nullptr);
+    if (hello)
+    {
+        CHECK_EQ(hello->identity.mod_version, std::string("0.2.0"));
+        CHECK_EQ(hello->identity.game_build, 987654u);
+        CHECK_EQ(hello->identity.dlcs, (std::vector<std::uint32_t>{1, 2, 300}));
+    }
+}
+
+TEST(protocol_welcome_identity_round_trip)
+{
+    std::optional<Message> m;
+    const GameIdentity id{"0.2.0", 42, {9}};
+    const auto* w = decode_as<WelcomeMsg>(encode(WelcomeMsg{3, {PlayerInfo{1, "Host"}}, id}), m);
+    CHECK(w != nullptr);
+    if (w)
+    {
+        CHECK_EQ(w->your_id, 3);
+        CHECK_EQ(w->players.size(), std::size_t{1});
+        CHECK_EQ(w->host.mod_version, std::string("0.2.0"));
+        CHECK_EQ(w->host.game_build, 42u);
+        CHECK_EQ(w->host.dlcs, std::vector<std::uint32_t>{9});
+    }
+}
+
+namespace
+{
+
+Bytes hello_with_dlcs(const std::vector<std::uint32_t>& dlcs, std::size_t count)
+{
+    ByteWriter w;
+    w.u8(static_cast<std::uint8_t>(MsgType::Hello));
+    w.u16(k_protocol_version);
+    w.str("Joel");
+    w.str("Station_01");
+    w.str("0.1.0");
+    w.u32(1);
+    w.u8(static_cast<std::uint8_t>(count));
+    for (const auto d : dlcs)
+    {
+        w.u32(d);
+    }
+    return w.take();
+}
+
+} // namespace
+
+TEST(protocol_bad_dlc_lists_rejected)
+{
+    std::vector<std::uint32_t> many(k_max_dlcs + 1);
+    for (std::size_t i = 0; i < many.size(); ++i)
+    {
+        many[i] = static_cast<std::uint32_t>(i + 1);
+    }
+    CHECK(!decode(hello_with_dlcs(many, many.size())).has_value());
+    many.pop_back();
+    CHECK(decode(hello_with_dlcs(many, many.size())).has_value());
+    CHECK(!decode(hello_with_dlcs({1, 2, 3}, 4)).has_value());  // count says more than is there
+    CHECK(!decode(hello_with_dlcs({1, 2}, 1)).has_value());     // count says less
+    CHECK(!decode(hello_with_dlcs({2, 1}, 2)).has_value());     // unsorted
+    CHECK(!decode(hello_with_dlcs({2, 2}, 2)).has_value());     // duplicate
+}
+
+TEST(protocol_encode_caps_dlc_list)
+{
+    std::vector<std::uint32_t> many(k_max_dlcs + 10);
+    for (std::size_t i = 0; i < many.size(); ++i)
+    {
+        many[i] = static_cast<std::uint32_t>(i + 1);
+    }
+    std::optional<Message> m;
+    const auto* hello =
+        decode_as<HelloMsg>(encode(HelloMsg{k_protocol_version, "J", "M", GameIdentity{"0.1.0", 1, many}}), m);
+    CHECK(hello != nullptr && hello->identity.dlcs.size() == k_max_dlcs);
+}
+
+TEST(protocol_foreign_version_hello_keeps_only_the_version)
+{
+    Bytes bytes = encode(HelloMsg{static_cast<std::uint16_t>(k_protocol_version + 3), "Joel", "Station_01"});
+    bytes.push_back(0xAB);
+    std::optional<Message> m;
+    const auto* hello = decode_as<HelloMsg>(bytes, m);
+    CHECK(hello != nullptr);
+    CHECK(hello != nullptr && hello->protocol_version == k_protocol_version + 3 && hello->name.empty());
+    CHECK(!decode(Bytes{static_cast<std::uint8_t>(MsgType::Hello), 18}).has_value());
+}
+
+TEST(protocol_dlc_helpers)
+{
+    using Dlcs = std::vector<std::uint32_t>;
+    CHECK_EQ(normalize_dlcs({5, 1, 5, 3}), (Dlcs{1, 3, 5}));
+    const DlcDiff diff = diff_dlcs({1, 2, 3}, {2, 4});
+    CHECK_EQ(diff.only_host, (Dlcs{1, 3}));
+    CHECK_EQ(diff.only_client, (Dlcs{4}));
+    CHECK(diff_dlcs({1, 2}, {1, 2}).empty());
 }
 
 TEST(protocol_welcome_round_trip)

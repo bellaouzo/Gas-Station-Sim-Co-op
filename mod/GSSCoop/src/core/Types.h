@@ -1,6 +1,8 @@
 #pragma once
 // plain data shared by every layer, so no UE4SS or Unreal includes
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace gsscoop::core
@@ -40,6 +42,14 @@ struct PlayerTransform
     std::uint32_t seq{};
     double time{};  // sender clock, seconds
     Pose pose;
+};
+
+struct PlayerView
+{
+    PlayerId id{k_no_player};
+    std::string name;
+    std::optional<int> ping_ms;  // round trip; none for ourselves
+    bool is_local{};
 };
 
 } // namespace gsscoop::core

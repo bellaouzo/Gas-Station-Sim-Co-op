@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "StubTransport.h"
 
 #include "core/MoneySync.h"
 #include "core/Protocol.h"
@@ -14,7 +15,7 @@ using namespace gsscoop::core;
 namespace
 {
 
-class SinkTransport final : public Transport
+class SinkTransport final : public gsscoop::test::StubTransport
 {
   public:
     void send(PeerId peer, Bytes data, Channel) override { sent.push_back({peer, std::move(data)}); }
@@ -92,7 +93,7 @@ TEST(money_session_routes_delta_to_host_and_state_to_client)
     host.handle(connected(11));
     host.handle(received(11, MoneyDeltaMsg{5.f}));  // before Hello: dropped
     CHECK(host.take_events().empty());
-    host.handle(received(11, HelloMsg{k_protocol_version, "Bob", "DemoMapka"}));
+    host.handle(received(11, HelloMsg{k_protocol_version, "Bob", "DemoMapka", SessionConfig{}.identity}));
     host.take_events();
     host.handle(received(11, MoneyDeltaMsg{33.74f}));
     const auto host_events = host.take_events();

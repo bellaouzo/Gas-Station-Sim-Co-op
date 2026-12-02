@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "StubTransport.h"
 
 #include "core/EntityTable.h"
 #include "core/Protocol.h"
@@ -13,7 +14,7 @@ using namespace gsscoop::core;
 namespace
 {
 
-class RecordingTransport final : public Transport
+class RecordingTransport final : public gsscoop::test::StubTransport
 {
   public:
     void send(PeerId peer, Bytes data, Channel channel) override { sent.push_back({peer, std::move(data), channel}); }
@@ -119,9 +120,9 @@ TEST(entity_session_host_targets_one_player_and_client_emits_events)
     Session host(host_net, SessionConfig{Role::Host, "Host"});
     host.set_map("DemoMapka");
     host.handle(connected(11));
-    host.handle(received(11, HelloMsg{k_protocol_version, "Bob", "DemoMapka"}));
+    host.handle(received(11, HelloMsg{k_protocol_version, "Bob", "DemoMapka", SessionConfig{}.identity}));
     host.handle(connected(12));
-    host.handle(received(12, HelloMsg{k_protocol_version, "Amy", "DemoMapka"}));
+    host.handle(received(12, HelloMsg{k_protocol_version, "Amy", "DemoMapka", SessionConfig{}.identity}));
     host_net.sent.clear();
 
     host.send_to_player(2, EntityGoneMsg{3});

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace gsscoop::core
 {
@@ -42,7 +43,58 @@ void write_items(ByteWriter& w, const std::vector<ShelfItem>& items)
     }
 }
 
+void write_identity(ByteWriter& w, const GameIdentity& id)
+{
+    w.str(id.mod_version);
+    w.u32(id.game_build);
+    const auto count = static_cast<std::uint8_t>(std::min(id.dlcs.size(), k_max_dlcs));
+    w.u8(count);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        w.u32(id.dlcs[i]);
+    }
+}
+
 } // namespace
+
+const char* reject_reason_text(RejectReason reason)
+{
+    switch (reason)
+    {
+    case RejectReason::Version:
+        return "different protocol version";
+    case RejectReason::MapMismatch:
+        return "different map or save";
+    case RejectReason::Full:
+        return "session is full";
+    case RejectReason::GameBuild:
+        return "different game version";
+    case RejectReason::ModVersion:
+        return "different mod version";
+    case RejectReason::Kicked:
+        return "kicked by host";
+    }
+    return "rejected by host";
+}
+
+std::vector<std::uint32_t> normalize_dlcs(std::vector<std::uint32_t> dlcs)
+{
+    std::sort(dlcs.begin(), dlcs.end());
+    dlcs.erase(std::unique(dlcs.begin(), dlcs.end()), dlcs.end());
+    if (dlcs.size() > k_max_dlcs)
+    {
+        dlcs.resize(k_max_dlcs);
+    }
+    return dlcs;
+}
+
+DlcDiff diff_dlcs(const std::vector<std::uint32_t>& host, const std::vector<std::uint32_t>& client)
+{
+    DlcDiff diff;
+    std::set_difference(host.begin(), host.end(), client.begin(), client.end(), std::back_inserter(diff.only_host));
+    std::set_difference(client.begin(), client.end(), host.begin(), host.end(), std::back_inserter(diff.only_client));
+    return diff;
+}
 
 Bytes encode(const Message& msg)
 {
@@ -53,6 +105,7 @@ Bytes encode(const Message& msg)
                        w.u16(m.protocol_version);
                        w.str(m.name);
                        w.str(m.map);
+                       write_identity(w, m.identity);
                    },
                    [&](const WelcomeMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::Welcome));
@@ -62,6 +115,7 @@ Bytes encode(const Message& msg)
                        {
                            write_player(w, p);
                        }
+                       write_identity(w, m.host);
                    },
                    [&](const RejectMsg& m) {
                        w.u8(static_cast<std::uint8_t>(MsgType::Reject));

@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "StubTransport.h"
 
 #include "core/Actions.h"
 #include "core/Bytes.h"
@@ -42,7 +43,7 @@ ActionReply add_one(PlayerId, NetId, std::span<const std::uint8_t> args)
     return ActionReply{ActionStatus::Accepted, u32_bytes(v + 1), u32_bytes(v + 1)};
 }
 
-class Capture final : public Transport
+class Capture final : public gsscoop::test::StubTransport
 {
   public:
     void send(PeerId peer, Bytes data, Channel) override { out.emplace_back(peer, std::move(data)); }

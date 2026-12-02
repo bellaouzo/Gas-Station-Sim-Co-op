@@ -46,6 +46,8 @@ class ByteReader
     Vec3 vec3();
     Rot3 rot3();
 
+    void skip_rest() { m_pos = m_data.size(); }
+
     bool ok() const { return m_ok; }
     bool at_end() const { return m_pos == m_data.size(); }
 

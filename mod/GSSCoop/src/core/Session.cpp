@@ -10,6 +10,7 @@ namespace gsscoop::core
 
 Session::Session(Transport& transport, SessionConfig config) : m_transport(transport), m_config(std::move(config))
 {
+    m_config.identity.dlcs = normalize_dlcs(std::move(m_config.identity.dlcs));
     if (m_config.role == Role::Host)
     {
         m_local_id = k_host_player;
@@ -35,7 +36,7 @@ void Session::handle(const TransportEvent& event)
         }
         m_connected = true;
         m_host_peer = event.peer;
-        m_transport.send(event.peer, encode(HelloMsg{k_protocol_version, m_config.player_name, m_map}),
+        m_transport.send(event.peer, encode(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity}),
                          Channel::Reliable);
         return;
     }
@@ -138,17 +139,8 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     {
         return;  // unknown peer or duplicate Hello
     }
-    if (hello.protocol_version != k_protocol_version)
+    if (host_refuses(peer, hello))
     {
-        reject(peer, RejectReason::Version,
-               std::format("protocol {} != host protocol {}; install the same GSSCoop version",
-                           hello.protocol_version, k_protocol_version));
-        return;
-    }
-    if (hello.map != m_map)
-    {
-        reject(peer, RejectReason::MapMismatch,
-               std::format("you are on '{}' but the host is on '{}'; load the same save first", hello.map, m_map));
         return;
     }
     const PlayerId id = next_free_id();
@@ -158,7 +150,7 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
         return;
     }
 
-    WelcomeMsg welcome{id, {PlayerInfo{m_local_id, m_config.player_name}}};
+    WelcomeMsg welcome{id, {PlayerInfo{m_local_id, m_config.player_name}}, m_config.identity};
     for (const auto& r : m_remotes)
     {
         if (r.id != k_no_player)
@@ -173,6 +165,48 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     const PlayerInfo info{id, hello.name};
     send_to_clients(PlayerJoinedMsg{info}, Channel::Reliable, peer);
     m_events.emplace_back(ev::RemoteJoined{info});
+
+    DlcDiff dlcs = diff_dlcs(m_config.identity.dlcs, hello.identity.dlcs);
+    if (!dlcs.empty())
+    {
+        m_events.emplace_back(
+            ev::DlcMismatch{id, hello.name, std::move(dlcs.only_host), std::move(dlcs.only_client)});
+    }
+}
+
+bool Session::host_refuses(PeerId peer, const HelloMsg& hello)
+{
+    const GameIdentity& ours = m_config.identity;
+    const GameIdentity& theirs = hello.identity;
+    // version first: a Hello from another protocol carries nothing else we can trust
+    if (hello.protocol_version != k_protocol_version)
+    {
+        reject(peer, RejectReason::Version,
+               std::format("protocol {} != host protocol {}; install the same GSSCoop version",
+                           hello.protocol_version, k_protocol_version));
+        return true;
+    }
+    if (ours.game_build != 0 && theirs.game_build != 0 && ours.game_build != theirs.game_build)
+    {
+        reject(peer, RejectReason::GameBuild,
+               std::format("game build {} != host game build {}; update the game on both PCs", theirs.game_build,
+                           ours.game_build));
+        return true;
+    }
+    if (theirs.mod_version != ours.mod_version)
+    {
+        reject(peer, RejectReason::ModVersion,
+               std::format("GSSCoop {} != host GSSCoop {}; install the same version", theirs.mod_version,
+                           ours.mod_version));
+        return true;
+    }
+    if (hello.map != m_map)
+    {
+        reject(peer, RejectReason::MapMismatch,
+               std::format("you are on '{}' but the host is on '{}'; load the same save first", hello.map, m_map));
+        return true;
+    }
+    return false;
 }
 
 void Session::host_disconnected(PeerId peer, bool lost)
@@ -195,13 +229,7 @@ void Session::client_receive(const Message& msg)
 {
     if (const auto* w = std::get_if<WelcomeMsg>(&msg))
     {
-        m_local_id = w->your_id;
-        m_events.emplace_back(ev::Welcomed{w->your_id});
-        for (const auto& p : w->players)
-        {
-            m_remotes.push_back(Remote{m_host_peer, p.id, p.name});
-            m_events.emplace_back(ev::RemoteJoined{p});
-        }
+        client_welcome(*w);
     }
     else if (const auto* r = std::get_if<RejectMsg>(&msg))
     {
@@ -350,6 +378,77 @@ void Session::client_receive(const Message& msg)
             m_events.emplace_back(ev::CustomerGone{cg->id});
         }
     }
+}
+
+void Session::client_welcome(const WelcomeMsg& welcome)
+{
+    if (active())
+    {
+        return;
+    }
+    m_local_id = welcome.your_id;
+    m_events.emplace_back(ev::Welcomed{welcome.your_id});
+    std::string host_name;
+    for (const auto& p : welcome.players)
+    {
+        m_remotes.push_back(Remote{m_host_peer, p.id, p.name});
+        m_events.emplace_back(ev::RemoteJoined{p});
+        if (p.id == k_host_player)
+        {
+            host_name = p.name;
+        }
+    }
+    DlcDiff dlcs = diff_dlcs(welcome.host.dlcs, m_config.identity.dlcs);
+    if (!dlcs.empty())
+    {
+        m_events.emplace_back(ev::DlcMismatch{k_host_player, std::move(host_name), std::move(dlcs.only_host),
+                                              std::move(dlcs.only_client)});
+    }
+}
+
+std::vector<PlayerView> Session::players() const
+{
+    std::vector<PlayerView> out;
+    if (!active())
+    {
+        return out;
+    }
+    const bool host = m_config.role == Role::Host;
+    out.push_back(PlayerView{m_local_id, m_config.player_name, std::nullopt, true});
+    for (const auto& r : m_remotes)
+    {
+        if (r.id == k_no_player)
+        {
+            continue;
+        }
+        std::optional<int> ping;
+        if (host || r.id == k_host_player)
+        {
+            ping = m_transport.round_trip_ms(host ? r.peer : m_host_peer);
+        }
+        out.push_back(PlayerView{r.id, r.name, ping, false});
+    }
+    std::sort(out.begin(), out.end(), [](const PlayerView& a, const PlayerView& b) { return a.id < b.id; });
+    return out;
+}
+
+bool Session::kick(PlayerId id)
+{
+    if (m_config.role != Role::Host || id == k_no_player || id == m_local_id)
+    {
+        return false;
+    }
+    const auto it = std::find_if(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; });
+    if (it == m_remotes.end())
+    {
+        return false;
+    }
+    const PeerId peer = it->peer;
+    m_remotes.erase(it);
+    reject(peer, RejectReason::Kicked, reject_reason_text(RejectReason::Kicked));
+    m_events.emplace_back(ev::RemoteLeft{id, false});
+    send_to_clients(PlayerLeftMsg{id}, Channel::Reliable, peer);
+    return true;
 }
 
 void Session::send_to_host(const Message& msg)

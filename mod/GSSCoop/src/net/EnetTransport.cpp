@@ -105,6 +105,8 @@ struct EnetTransport::Impl
     std::mutex in_mutex;
     std::vector<TransportEvent> incoming;
     std::atomic<bool> quit{false};
+    mutable std::mutex rtt_mutex;
+    std::unordered_map<PeerId, int> rtt;  // connected peers only
 
     // network thread only, set up before it starts
     ENetHost* host{};
@@ -122,6 +124,7 @@ struct EnetTransport::Impl
     void run();
     void check_connect_deadline();
     void drain_outgoing();
+    void publish_rtt();
     void execute(const Command& cmd);
     void handle(const ENetEvent& event);
     void shutdown();
@@ -162,8 +165,22 @@ void EnetTransport::Impl::run()
             result = enet_host_check_events(host, &event);
         }
         check_connect_deadline();
+        publish_rtt();
     }
     shutdown();
+}
+
+void EnetTransport::Impl::publish_rtt()
+{
+    std::lock_guard lock(rtt_mutex);
+    rtt.clear();
+    for (const auto& [id, peer] : peers)
+    {
+        if (peer->state == ENET_PEER_STATE_CONNECTED)
+        {
+            rtt[id] = static_cast<int>(peer->roundTripTime);
+        }
+    }
 }
 
 void EnetTransport::Impl::check_connect_deadline()
@@ -312,6 +329,10 @@ void EnetTransport::Impl::clear_queues()
     {
         std::lock_guard lock(out_mutex);
         outgoing.clear();
+    }
+    {
+        std::lock_guard lock(rtt_mutex);
+        rtt.clear();
     }
     std::lock_guard lock(in_mutex);
     incoming.clear();
@@ -470,6 +491,17 @@ std::vector<core::TransportEvent> EnetTransport::poll()
     std::lock_guard lock(m_impl->in_mutex);
     events.swap(m_impl->incoming);
     return events;
+}
+
+std::optional<int> EnetTransport::round_trip_ms(core::PeerId peer) const
+{
+    std::lock_guard lock(m_impl->rtt_mutex);
+    const auto it = m_impl->rtt.find(peer);
+    if (it == m_impl->rtt.end())
+    {
+        return std::nullopt;
+    }
+    return it->second;
 }
 
 } // namespace gsscoop::net

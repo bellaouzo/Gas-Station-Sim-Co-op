@@ -17,6 +17,8 @@ add_executable(GSSCoopTests
     test_protocol.cpp
     test_interpolator.cpp
     test_session.cpp
+    test_handshake.cpp
+    test_uistate.cpp
     test_enet.cpp
     test_tracefilter.cpp
     test_tracetext.cpp
@@ -45,6 +47,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/Protocol.cpp"
     "${COOP_SRC}/core/ProtocolRead.cpp"
     "${COOP_SRC}/core/Session.cpp"
+    "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/Interpolator.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"
     "${TRACER_SRC}/TraceFilter.cpp"

@@ -3,6 +3,7 @@
 #include "Protocol.h"
 #include "Transport.h"
 #include "Types.h"
+#include "Version.h"
 
 #include <string>
 #include <variant>
@@ -21,6 +22,7 @@ struct SessionConfig
 {
     Role role{Role::Host};
     std::string player_name{"Player"};
+    GameIdentity identity{k_mod_version, 0, {}};
 };
 
 namespace ev
@@ -31,6 +33,14 @@ struct RemoteJoined { PlayerInfo player; };
 struct RemoteLeft { PlayerId id; bool timed_out{}; };
 struct RemoteTransform { PlayerTransform transform; };
 struct Ended { std::string reason; bool reached_host{true}; };  // client lost its connection to the host
+// Never a reject. On the host: per joining player. On the client: after Welcome, player is the host.
+struct DlcMismatch
+{
+    PlayerId player;
+    std::string name;
+    std::vector<std::uint32_t> only_host;
+    std::vector<std::uint32_t> only_client;
+};
 struct EntityBound { EntityBindMsg bind; };        // client only
 struct EntityGone { NetId id; };                   // client only
 struct MoneyState { float balance; };              // client only
@@ -65,7 +75,7 @@ using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, 
                                   ev::WarehouseDelta, ev::ActionRequest, ev::ActionResult, ev::ActionApplied,
                                   ev::CustomerSpawn, ev::CustomerGone, ev::AiTransforms,
                                   ev::CustomerAnim, ev::CustomerMontage, ev::CustomerTask,
-                                  ev::CheckoutBasket, ev::CheckoutResult>;
+                                  ev::CheckoutBasket, ev::CheckoutResult, ev::DlcMismatch>;
 
 class Session
 {
@@ -86,6 +96,11 @@ class Session
     void send_to_host(const Message& msg);
     std::vector<SessionEvent> take_events();
 
+    // sorted by id, ourselves included; empty on a client before Welcome
+    std::vector<PlayerView> players() const;
+    // host only: Reject{Kicked}, drop the peer and tell everyone it left
+    bool kick(PlayerId id);
+
     Role role() const { return m_config.role; }
     PlayerId local_id() const { return m_local_id; }
     bool active() const { return m_local_id != k_no_player; }
@@ -101,6 +116,8 @@ class Session
 
     void host_receive(PeerId peer, const Message& msg);
     void host_hello(PeerId peer, const HelloMsg& hello);
+    bool host_refuses(PeerId peer, const HelloMsg& hello);
+    void client_welcome(const WelcomeMsg& welcome);
     void host_disconnected(PeerId peer, bool lost);
     void client_receive(const Message& msg);
     void reject(PeerId peer, RejectReason reason, std::string message);

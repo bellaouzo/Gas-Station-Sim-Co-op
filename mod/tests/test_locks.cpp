@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "StubTransport.h"
 
 #include "core/LockTable.h"
 #include "core/Protocol.h"
@@ -12,7 +13,7 @@ using namespace gsscoop::core;
 namespace
 {
 
-class NullTransport final : public Transport
+class NullTransport final : public gsscoop::test::StubTransport
 {
   public:
     void send(PeerId, Bytes, Channel) override {}
@@ -71,7 +72,7 @@ TEST(locks_messages_roundtrip_and_route)
     Session host(net, SessionConfig{Role::Host, "Host"});
     host.set_map("DemoMapka");
     host.handle(TransportEvent{TransportEvent::Kind::Connected, 11, {}});
-    host.handle(received(11, HelloMsg{k_protocol_version, "Bob", "DemoMapka"}));
+    host.handle(received(11, HelloMsg{k_protocol_version, "Bob", "DemoMapka", SessionConfig{}.identity}));
     host.take_events();
     host.handle(received(11, LockClaimMsg{9}));
     host.handle(received(11, LockReleaseMsg{9}));

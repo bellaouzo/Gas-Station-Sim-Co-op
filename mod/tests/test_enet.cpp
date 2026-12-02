@@ -165,6 +165,31 @@ TEST(enet_host_disconnect_flushes_queued_packet)
     CHECK(has(client.log, Kind::Received, host_id, reject));
 }
 
+TEST(enet_round_trip_known_after_connect)
+{
+    Side host;
+    Side client;
+    PeerId client_id{};
+    PeerId host_id{};
+    if (!connect_pair(host, client, client_id, host_id))
+    {
+        return;
+    }
+    CHECK(pump_until(host, client, [&] {
+        return host.transport.round_trip_ms(client_id).has_value() &&
+               client.transport.round_trip_ms(host_id).has_value();
+    }));
+    const auto rtt = host.transport.round_trip_ms(client_id);
+    CHECK(rtt.has_value() && *rtt >= 0 && *rtt < 500);
+    CHECK(!host.transport.round_trip_ms(client_id + 1000).has_value());
+
+    client.transport.disconnect(host_id);
+    CHECK(pump_until(host, client, [&] { return has(host.log, Kind::Disconnected, client_id); }));
+    CHECK(pump_until(host, client, [&] { return !host.transport.round_trip_ms(client_id).has_value(); }));
+    client.transport.stop();
+    CHECK(!client.transport.round_trip_ms(host_id).has_value());
+}
+
 TEST(enet_stop_disconnects_peers_gracefully)
 {
     Side host;

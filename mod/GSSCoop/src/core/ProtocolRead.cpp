@@ -1,6 +1,7 @@
 #include "Protocol.h"
 
 #include "Bytes.h"
+#include "Version.h"
 
 #include <algorithm>
 #include <cmath>
@@ -48,6 +49,27 @@ bool read_items(ByteReader& r, std::vector<ShelfItem>& items)
     return true;
 }
 
+bool read_identity(ByteReader& r, GameIdentity& id)
+{
+    id.mod_version = r.str();
+    id.game_build = r.u32();
+    const std::uint8_t count = r.u8();
+    if (count > k_max_dlcs)
+    {
+        return false;
+    }
+    for (std::uint8_t i = 0; i < count && r.ok(); ++i)
+    {
+        const std::uint32_t dlc = r.u32();
+        if (!id.dlcs.empty() && dlc <= id.dlcs.back())
+        {
+            return false;
+        }
+        id.dlcs.push_back(dlc);
+    }
+    return true;
+}
+
 std::optional<Message> read_body(MsgType type, ByteReader& r)
 {
     switch (type)
@@ -55,8 +77,17 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
     case MsgType::Hello: {
         HelloMsg m;
         m.protocol_version = r.u16();
+        if (m.protocol_version != k_protocol_version)
+        {
+            r.skip_rest();  // the host only needs the version to reject it
+            return m;
+        }
         m.name = r.str();
         m.map = r.str();
+        if (!read_identity(r, m.identity))
+        {
+            return std::nullopt;
+        }
         return m;
     }
     case MsgType::Welcome: {
@@ -66,6 +97,10 @@ std::optional<Message> read_body(MsgType type, ByteReader& r)
         for (std::uint8_t i = 0; i < count && r.ok(); ++i)
         {
             m.players.push_back(read_player(r));
+        }
+        if (!read_identity(r, m.host))
+        {
+            return std::nullopt;
         }
         return m;
     }
