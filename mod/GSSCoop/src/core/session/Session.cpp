@@ -39,7 +39,8 @@ void Session::handle(const TransportEvent& event)
         m_host_peer = event.peer;
         const auto purpose = m_config.fetch_world ? HelloPurpose::World : HelloPurpose::Play;
         m_transport.send(event.peer,
-                         encode_checked(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity, purpose}),
+                         encode_checked(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity,
+                                                 purpose, m_config.room}),
                          Channel::Reliable);
         return;
     }
@@ -83,6 +84,39 @@ void Session::handle(const TransportEvent& event)
     else
     {
         client_receive(*msg);
+    }
+}
+
+void Session::tick(double now)
+{
+    if (m_config.role != Role::Host)
+    {
+        return;
+    }
+    // A connection that never says Hello, or a save transfer that stops, would hold a slot forever.
+    std::vector<PeerId> stale;
+    for (auto& r : m_remotes)
+    {
+        if (r.id != k_no_player)
+        {
+            continue;
+        }
+        const std::uint32_t acked = r.sender ? r.sender->acked() : 0;
+        if (!r.waiting_since || acked != r.last_acked)
+        {
+            r.waiting_since = now;
+            r.last_acked = acked;
+        }
+        const double limit = r.fetching ? k_world_stall_timeout : k_hello_timeout;
+        if (now - *r.waiting_since > limit)
+        {
+            stale.push_back(r.peer);
+        }
+    }
+    for (const PeerId peer : stale)
+    {
+        std::erase_if(m_remotes, [&](const Remote& r) { return r.peer == peer; });
+        m_transport.disconnect(peer);
     }
 }
 

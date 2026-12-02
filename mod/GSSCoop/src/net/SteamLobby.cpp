@@ -136,9 +136,10 @@ SteamLobby::~SteamLobby()
     m_callbacks.unlisten(m_presence_handle);
 }
 
-bool SteamLobby::create(int max_members)
+bool SteamLobby::create(int max_members, std::string room)
 {
     leave();
+    m_room = std::move(room);
     const steam::SteamApiCall call = steam::create_friends_lobby(max_members);
     const bool started = m_callbacks.await_result<steam::LobbyCreated>(
         call, [this](const steam::LobbyCreated& created, bool io_failure) { on_lobby_created(created, io_failure); });
@@ -205,7 +206,7 @@ std::optional<std::uint64_t> SteamLobby::lobby_from_connect_string(std::string_v
 }
 
 LobbyEvent SteamLobby::judge_join(std::uint64_t lobby_id, std::uint32_t response, std::string_view proto,
-                                  std::string_view host, std::uint64_t owner)
+                                  std::string_view host, std::uint64_t owner, std::string_view room)
 {
     if (response != steam::k_chat_room_enter_success)
     {
@@ -225,7 +226,7 @@ LobbyEvent SteamLobby::judge_join(std::uint64_t lobby_id, std::uint32_t response
     {
         return lobby_ev::JoinFailed{"the lobby does not say who is hosting"};
     }
-    return lobby_ev::JoinReady{host_id, lobby_id};
+    return lobby_ev::JoinReady{host_id, lobby_id, std::string(room)};
 }
 
 void SteamLobby::on_lobby_created(const steam::LobbyCreated& created, bool io_failure)
@@ -253,6 +254,7 @@ void SteamLobby::publish(std::uint64_t lobby_id)
     steam::set_lobby_data(lobby_id, k_proto_key, std::to_string(core::k_protocol_version));
     steam::set_lobby_data(lobby_id, k_mod_key, core::k_mod_version);
     steam::set_lobby_data(lobby_id, k_host_key, std::to_string(steam::local_steam_id()));
+    steam::set_lobby_data(lobby_id, k_room_key, m_room);
     steam::set_rich_presence("status", "Hosting co-op");
     steam::set_rich_presence("connect", std::format("{} {}", k_connect_arg, lobby_id));
 }
@@ -272,7 +274,8 @@ void SteamLobby::on_lobby_entered(const steam::LobbyEnter& enter, bool io_failur
         return;
     }
     LobbyEvent event = judge_join(lobby_id, enter.response, steam::lobby_data(lobby_id, k_proto_key),
-                                  steam::lobby_data(lobby_id, k_host_key), steam::lobby_owner(lobby_id));
+                                  steam::lobby_data(lobby_id, k_host_key), steam::lobby_owner(lobby_id),
+                                  steam::lobby_data(lobby_id, k_room_key));
     if (std::holds_alternative<lobby_ev::JoinReady>(event))
     {
         m_lobby = lobby_id;

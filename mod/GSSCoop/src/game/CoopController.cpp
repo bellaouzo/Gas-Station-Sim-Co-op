@@ -79,6 +79,10 @@ void CoopController::tick()
     }
 
     pump_network(now);
+    if (m_session)
+    {
+        m_session->tick(now);
+    }
     check_join_deadline(now);
     if (m_session)
     {
@@ -134,7 +138,7 @@ void CoopController::handle_requests(double now)
 }
 
 bool CoopController::begin_session(core::Role role, core::Transport* transport, const std::string& error,
-                                   double now)
+                                   const std::string& room, double now)
 {
     if (!transport)
     {
@@ -144,8 +148,9 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     }
     const std::string map = m_local.map_name(now);
     m_transport = transport;
-    m_session = std::make_unique<core::Session>(
-        *m_transport, core::SessionConfig{role, m_config.player_name, m_net.identity()});
+    core::SessionConfig config{role, m_config.player_name, m_net.identity()};
+    config.room = room;
+    m_session = std::make_unique<core::Session>(*m_transport, std::move(config));
     m_sync.start(role, core::suppression_active(m_suppress_mode, true, role));
     m_session->set_map(map);
     m_session_map = map;
@@ -342,6 +347,11 @@ void CoopController::handle_commands(double now)
                     m_config.join_address = c.address;
                     save(L"Network", L"JoinAddress", c.address);
                 }
+                else if constexpr (std::is_same_v<T, cmd::SetRoomCode>)
+                {
+                    m_config.room_code = c.code;
+                    save(L"Network", L"RoomCode", c.code);
+                }
                 else if constexpr (std::is_same_v<T, cmd::SetTransport>)
                 {
                     m_config.transport = c.kind;
@@ -381,6 +391,7 @@ void CoopController::update_ui(double now)
     UiSnapshot settings;
     settings.player_name = m_config.player_name;
     settings.join_address = m_config.join_address;
+    settings.room_code = m_config.room_code;
     settings.transport = m_config.transport;
     const auto& id = m_net.identity();
     settings.versions = std::format("mod {}, protocol {}, game build {}", id.mod_version, core::k_protocol_version,

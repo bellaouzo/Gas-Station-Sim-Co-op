@@ -37,8 +37,9 @@ class FakeTransport final : public StubTransport
 
 struct Node
 {
-    Node(Role role, std::string name, std::string map, GameIdentity identity = SessionConfig{}.identity)
-        : session(transport, SessionConfig{role, std::move(name), std::move(identity)})
+    Node(Role role, std::string name, std::string map, GameIdentity identity = SessionConfig{}.identity,
+         std::string room = {})
+        : session(transport, SessionConfig{role, std::move(name), std::move(identity), false, std::move(room)})
     {
         session.set_map(std::move(map));
     }
@@ -63,8 +64,9 @@ inline constexpr PeerId k_first_peer = 100;  // clients are 100, 101, ... on the
 class Loopback
 {
   public:
-    explicit Loopback(std::string map = "Station", GameIdentity host_identity = SessionConfig{}.identity)
-        : m_map(std::move(map)), m_host(Role::Host, "Host", m_map, std::move(host_identity))
+    explicit Loopback(std::string map = "Station", GameIdentity host_identity = SessionConfig{}.identity,
+                      std::string room = {})
+        : m_map(std::move(map)), m_host(Role::Host, "Host", m_map, std::move(host_identity), std::move(room))
     {
     }
 
@@ -72,10 +74,11 @@ class Loopback
     Node& client(std::size_t i) { return *m_clients[i]; }
     static PeerId peer_of(std::size_t i) { return k_first_peer + static_cast<PeerId>(i); }
 
-    std::size_t connect(std::string name, std::string map = {}, GameIdentity identity = SessionConfig{}.identity)
+    std::size_t connect(std::string name, std::string map = {}, GameIdentity identity = SessionConfig{}.identity,
+                        std::string room = {})
     {
-        m_clients.push_back(
-            std::make_unique<Node>(Role::Client, std::move(name), map.empty() ? m_map : map, std::move(identity)));
+        m_clients.push_back(std::make_unique<Node>(Role::Client, std::move(name), map.empty() ? m_map : map,
+                                                   std::move(identity), std::move(room)));
         m_open.push_back(true);
         const std::size_t i = m_clients.size() - 1;
         m_host.session.handle({Kind::Connected, peer_of(i), {}});

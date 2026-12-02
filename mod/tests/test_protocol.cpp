@@ -71,6 +71,7 @@ std::vector<Message> every_message()
         CustomerAnimMsg{7, CustomerAnimKind::Dialog, -1},
         CustomerMontageMsg{7, "CharacterMesh0", "/Game/Anims/Enter.Enter", 1.f, 0.25f},
         HelloMsg{k_protocol_version, "Joel", "Menu_Map4", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::World},
+        HelloMsg{k_protocol_version, "Joel", "Station_01", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::Play, "Pumps42"},
         RejectMsg{RejectReason::NoWorld, "no save"},
         WorldBeginMsg{1300000, 0xCAFEF00Du, "AutoSave12_DM.sav", "DemoMapka"},
         WorldChunkMsg{60000, Bytes{1, 2, 3}},
@@ -141,6 +142,7 @@ Bytes hello_with_dlcs(const std::vector<std::uint32_t>& dlcs, std::size_t count)
         w.u32(d);
     }
     w.u8(0);  // purpose: play
+    w.str("");  // room
     return w.take();
 }
 
@@ -355,8 +357,11 @@ TEST(protocol_world_messages_validated)
     CHECK(!decode(encode(WorldAckMsg{k_max_world_size + 1})).has_value());
     const auto* hello = decode_as<HelloMsg>(
         encode(HelloMsg{k_protocol_version, "J", "M", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::World}), m);
-    CHECK(hello != nullptr && hello->purpose == HelloPurpose::World);
+    CHECK(hello != nullptr && hello->purpose == HelloPurpose::World && hello->room.empty());
+    const auto* with_room = decode_as<HelloMsg>(
+        encode(HelloMsg{k_protocol_version, "J", "M", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::Play, "abc"}), m);
+    CHECK(with_room != nullptr && with_room->room == "abc");
     Bytes bad = encode(HelloMsg{k_protocol_version, "J", "M"});
-    bad.back() = 2;  // no such purpose
+    bad[bad.size() - 2] = 2;  // no such purpose; the last byte is the empty room's length
     CHECK(!decode(bad).has_value());
 }

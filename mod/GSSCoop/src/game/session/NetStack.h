@@ -47,7 +47,8 @@ class NetStack
     void shutdown();
 
     // Both return the transport the Session should use, or null with error set. Anything running is stopped.
-    core::Transport* start_host(std::string& error);
+    // room goes into the Steam lobby, so invited friends join with it
+    core::Transport* start_host(const std::string& room, std::string& error);
     core::Transport* start_client(std::uint64_t host_steam_id, const std::string& address, std::string& error);
     void stop();
 

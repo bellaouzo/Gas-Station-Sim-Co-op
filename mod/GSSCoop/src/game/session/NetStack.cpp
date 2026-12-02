@@ -133,13 +133,14 @@ void NetStack::tick(double now)
     }
 }
 
-core::Transport* NetStack::start_host(std::string& error)
+core::Transport* NetStack::start_host(const std::string& room, std::string& error)
 {
     stop();
     m_multi = net::MultiTransport{};
     const bool steam = m_pref != TransportPref::Enet && steam_available();
     const bool enet = m_pref != TransportPref::Steam || !steam;
-    if (enet && m_enet.start_host(m_port, core::k_max_players - 1, error))
+    // one spare peer, so a full session can still answer an extra player with Reject instead of silence
+    if (enet && m_enet.start_host(m_port, core::k_max_players, error))
     {
         m_multi.add(m_enet);
     }
@@ -148,7 +149,7 @@ core::Transport* NetStack::start_host(std::string& error)
     {
         m_multi.add(*m_steam);
         m_using_steam = true;
-        m_lobby->create(core::k_max_players);
+        m_lobby->create(core::k_max_players, room);
     }
     else if (steam)
     {

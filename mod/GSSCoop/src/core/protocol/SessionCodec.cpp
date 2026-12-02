@@ -66,6 +66,7 @@ void write(ByteWriter& w, const HelloMsg& m)
     w.str(m.map);
     write_identity(w, m.identity);
     w.u8(static_cast<std::uint8_t>(m.purpose));
+    w.str(m.room);
 }
 
 bool read(ByteReader& r, HelloMsg& m)
@@ -84,6 +85,7 @@ bool read(ByteReader& r, HelloMsg& m)
     }
     const std::uint8_t purpose = r.u8();
     m.purpose = static_cast<HelloPurpose>(purpose);
+    m.room = r.str();
     return purpose <= static_cast<std::uint8_t>(HelloPurpose::World);
 }
 

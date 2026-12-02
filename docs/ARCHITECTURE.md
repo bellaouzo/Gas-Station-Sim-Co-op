@@ -41,7 +41,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`Codec`:** each message's `write` and `read`, in `SessionCodec.cpp`, `StateCodec.cpp` and `CustomerCodec.cpp`. `Protocol.cpp` finds the reader by `k_type`.
 
 #### `core/session/`
-- **`Session`:** the host/client handshake and relay state machine. It emits `SessionEvent`s.
+- **`Session`:** the host/client handshake (including the room code check) and relay state machine. It emits `SessionEvent`s. `tick` lets the host drop connections that never send Hello and save transfers that stall.
   - The host assigns player ids, checks the protocol version, game build, mod version and map, relays transforms, and overwrites spoofed ids. A differing DLC set only raises `DlcMismatch`.
   - `players()` lists everyone with ping; `kick()` rejects and drops a client.
   - The hello and welcome checks are in `SessionHandshake.cpp`. `StateEvents` turns the synced-state messages into events.
@@ -63,7 +63,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 ### `net/`: no UE4SS
 - **`SteamTransport`:** implements `core::Transport` over `ISteamNetworkingSockets` (P2P through Valve's relay). Game thread only: `poll()` runs the socket callbacks and reads messages. A client gives up after 15 s; a deliberate close carries end reason 1001 so the other side can tell it from a drop.
-- **`SteamLobby`:** a friends-only lobby that carries the host's Steam ID and protocol version, the invite overlay, rich presence, and the three ways a friend arrives (invite accepted in game, "Join game" in Steam, or `+connect_lobby` when Steam launches the game).
+- **`SteamLobby`:** a friends-only lobby that carries the host's Steam ID, protocol version and room code, the invite overlay, rich presence, and the three ways a friend arrives (invite accepted in game, "Join game" in Steam, or `+connect_lobby` when Steam launches the game).
 - **`MultiTransport`:** lets a host accept players over ENet and Steam at once, with its own peer ids mapped to each inner transport.
 - **`EnetTransport`:** implements `core::Transport`.
   - One ENet thread per session (`EnetThread`), with mutex-guarded in and out queues.

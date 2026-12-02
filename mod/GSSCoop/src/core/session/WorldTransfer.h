@@ -28,6 +28,7 @@ class WorldSender
     std::vector<WorldChunkMsg> on_ack(std::uint32_t received);
 
     bool done() const { return m_acked >= size(); }
+    std::uint32_t acked() const { return m_acked; }
 
   private:
     std::uint32_t size() const { return static_cast<std::uint32_t>(m_data->size()); }

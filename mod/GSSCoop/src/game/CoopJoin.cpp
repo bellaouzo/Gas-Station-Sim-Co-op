@@ -27,17 +27,18 @@ void CoopController::start(core::Role role, double now)
         return;
     }
     std::string error;
-    core::Transport* transport = m_net.start_host(error);
-    begin_session(core::Role::Host, transport, error, now);
+    core::Transport* transport = m_net.start_host(m_config.room_code, error);
+    begin_session(core::Role::Host, transport, error, m_config.room_code, now);
 }
 
-void CoopController::start_client(std::uint64_t host_steam_id, double now)
+void CoopController::start_client(std::uint64_t host_steam_id, double now, std::optional<std::string> lobby_room)
 {
     const std::uint64_t host = host_steam_id ? host_steam_id : steam_id_from_address(m_config.join_address).value_or(0);
     m_join_label = host ? std::string("over Steam") : host_address();
+    const WorldJoin::Host target{host, m_config.join_address, lobby_room.value_or(m_config.room_code)};
     if (!m_config.load_host_world)
     {
-        join_host(WorldJoin::Host{host, m_config.join_address}, now);
+        join_host(target, now);
         return;
     }
     if (m_world_join.busy() || !has_save_to_join(now))
@@ -48,9 +49,9 @@ void CoopController::start_client(std::uint64_t host_steam_id, double now)
     {
         stop("loading the host's world");
     }
-    m_world_join.begin(WorldJoin::Host{host, m_config.join_address},
-                       core::SessionConfig{core::Role::Client, m_config.player_name, m_net.identity()},
-                       m_local.map_name(now), now);
+    core::SessionConfig config{core::Role::Client, m_config.player_name, m_net.identity()};
+    config.room = target.room;
+    m_world_join.begin(target, std::move(config), m_local.map_name(now), now);
 }
 
 void CoopController::join_host(const WorldJoin::Host& host, double now)
@@ -67,7 +68,7 @@ void CoopController::join_host(const WorldJoin::Host& host, double now)
     }
     std::string error;
     core::Transport* transport = m_net.start_client(host.steam_id, host.address, error);
-    if (!begin_session(core::Role::Client, transport, error, now))
+    if (!begin_session(core::Role::Client, transport, error, host.room, now))
     {
         m_client_saves.after_leave();
     }
@@ -137,7 +138,7 @@ void CoopController::handle_lobby(double now)
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::JoinReady>)
                 {
-                    start_client(e.host_steam_id, now);
+                    start_client(e.host_steam_id, now, e.room);
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::JoinFailed>)
                 {

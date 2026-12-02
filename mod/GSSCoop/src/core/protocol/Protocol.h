@@ -11,6 +11,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -32,6 +33,7 @@ enum class RejectReason : std::uint8_t
     ModVersion = 5,
     Kicked = 6,
     NoWorld = 7,  // the host could not read a save to send
+    WrongRoom = 8,
 };
 
 // short text for the game's messages; unknown reasons get a generic one
@@ -81,7 +83,11 @@ struct HelloMsg
     std::string map;
     GameIdentity identity;
     HelloPurpose purpose{HelloPurpose::Play};
+    std::string room;  // checked against the host's room code, if it set one
 };
+
+// Room codes match ignoring ASCII case and surrounding spaces. A host without one accepts any.
+bool room_matches(std::string_view host_room, std::string_view client_room);
 
 struct WelcomeMsg
 {

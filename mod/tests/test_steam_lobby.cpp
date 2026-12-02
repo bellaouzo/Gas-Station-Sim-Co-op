@@ -45,21 +45,21 @@ TEST(lobby_from_rich_presence_connect)
 TEST(lobby_judge_join)
 {
     using platform::steam::k_chat_room_enter_success;
-    auto ready = SteamLobby::judge_join(5, k_chat_room_enter_success, k_proto, "76561198000000001", 77);
+    auto ready = SteamLobby::judge_join(5, k_chat_room_enter_success, k_proto, "76561198000000001", 77, "Pumps42");
     const auto* r = std::get_if<lobby_ev::JoinReady>(&ready);
-    CHECK(r != nullptr && r->host_steam_id == 76561198000000001ull && r->lobby_id == 5);
+    CHECK(r != nullptr && r->host_steam_id == 76561198000000001ull && r->lobby_id == 5 && r->room == "Pumps42");
 
-    auto by_owner = SteamLobby::judge_join(5, k_chat_room_enter_success, k_proto, "", 77);
+    auto by_owner = SteamLobby::judge_join(5, k_chat_room_enter_success, k_proto, "", 77, "");
     const auto* o = std::get_if<lobby_ev::JoinReady>(&by_owner);
-    CHECK(o != nullptr && o->host_steam_id == 77);
+    CHECK(o != nullptr && o->host_steam_id == 77 && o->room.empty());
 
-    auto full = SteamLobby::judge_join(5, 4, k_proto, "1", 1);
+    auto full = SteamLobby::judge_join(5, 4, k_proto, "1", 1, "");
     const auto* f = std::get_if<lobby_ev::JoinFailed>(&full);
     CHECK(f != nullptr && f->reason.find("full") != std::string::npos);
 
-    CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, "", "1", 1)));
-    CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, "1", "1", 1)));
-    CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, k_proto, "", 0)));
+    CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, "", "1", 1, "")));
+    CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, "1", "1", 1, "")));
+    CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, k_proto, "", 0, "")));
 }
 
 TEST(lobby_invites_become_events)
@@ -101,7 +101,7 @@ TEST(lobby_needs_steam)
     }
     platform::SteamCallbacks callbacks;
     SteamLobby lobby(callbacks);
-    CHECK(!lobby.create(4));
+    CHECK(!lobby.create(4, ""));
     CHECK(!lobby.join(123));
     CHECK(!callbacks.await_result(1, 513, 16, [](const void*, bool) {}));
 }

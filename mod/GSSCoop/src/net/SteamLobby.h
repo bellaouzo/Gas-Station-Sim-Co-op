@@ -22,7 +22,7 @@ namespace lobby_ev
 {
 struct Hosting { std::uint64_t lobby_id; };
 struct HostFailed { std::string reason; };
-struct JoinReady { std::uint64_t host_steam_id; std::uint64_t lobby_id; };
+struct JoinReady { std::uint64_t host_steam_id; std::uint64_t lobby_id; std::string room; };
 struct JoinFailed { std::string reason; };
 struct InviteAccepted { std::uint64_t lobby_id; };  // the player accepted an invite or clicked "Join game"
 } // namespace lobby_ev
@@ -42,10 +42,11 @@ class SteamLobby
     static constexpr const char* k_proto_key = "gsscoop_proto";
     static constexpr const char* k_mod_key = "gsscoop_mod";
     static constexpr const char* k_host_key = "host";
+    static constexpr const char* k_room_key = "gsscoop_room";  // friends only, so the room code can ride along
     static constexpr std::string_view k_connect_arg = "+gsscoop_lobby";
 
     // false if Steam could not start the request; otherwise Hosting or HostFailed follows
-    bool create(int max_members);
+    bool create(int max_members, std::string room);
     // false if Steam could not start the request; otherwise JoinReady or JoinFailed follows
     bool join(std::uint64_t lobby_id);
     void invite() const;
@@ -61,7 +62,7 @@ class SteamLobby
     static std::optional<std::uint64_t> lobby_from_connect_string(std::string_view connect);
     // JoinReady or JoinFailed for a lobby Steam answered with response, given its lobby data
     static LobbyEvent judge_join(std::uint64_t lobby_id, std::uint32_t response, std::string_view proto,
-                                 std::string_view host, std::uint64_t owner);
+                                 std::string_view host, std::uint64_t owner, std::string_view room);
 
     void on_lobby_created(const platform::steam::LobbyCreated& created, bool io_failure);
     void on_lobby_entered(const platform::steam::LobbyEnter& enter, bool io_failure);
@@ -76,6 +77,7 @@ class SteamLobby
     int m_presence_handle{};
 
     std::uint64_t m_lobby{};
+    std::string m_room;
     bool m_hosting{};
     bool m_creating{};
     std::uint64_t m_joining{};

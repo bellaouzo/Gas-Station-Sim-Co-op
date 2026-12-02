@@ -22,12 +22,16 @@ enum class Role
     Client,
 };
 
+inline constexpr double k_hello_timeout = 5.0;
+inline constexpr double k_world_stall_timeout = 20.0;
+
 struct SessionConfig
 {
     Role role{Role::Host};
     std::string player_name{"Player"};
     GameIdentity identity{k_mod_version, 0, {}};
     bool fetch_world{};  // client: only download the host's save, never join as a player
+    std::string room;    // host: required of every Hello unless empty; client: sent in its Hello
 };
 
 namespace ev
@@ -96,6 +100,8 @@ class Session
     void set_map(std::string map) { m_map = std::move(map); }
 
     void handle(const TransportEvent& event);
+    // host: drops connections that never sent Hello and save transfers that stopped moving
+    void tick(double now);
     void send_local_pose(const Pose& pose, double time);
 
     // host only, reliable; ignored on a client
@@ -131,6 +137,8 @@ class Session
         std::string name;
         bool fetching{};             // host only: asked for the save, not a player
         std::optional<WorldSender> sender;
+        std::optional<double> waiting_since;  // host only: set by tick, reset when a transfer moves on
+        std::uint32_t last_acked{};
     };
 
     void host_receive(PeerId peer, const Message& msg);

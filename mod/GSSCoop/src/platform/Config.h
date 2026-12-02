@@ -16,6 +16,7 @@ struct Config
     std::string transport{"Auto"};  // Auto, Steam or ENet
     std::string join_address{"127.0.0.1"};
     std::uint16_t port{7777};
+    std::string room_code;  // empty: the host accepts anyone who reaches it
     // [Features]
     bool sync_players{true};
     bool share_money{true};

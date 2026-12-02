@@ -57,14 +57,16 @@ class CoopController
     void handle_lobby(double now);
     void start(core::Role role, double now);
     // host_steam_id 0 joins JoinAddress over ENet, unless JoinAddress is steam:<id>. With LoadHostWorld
-    // the host's save is loaded first (WorldJoin), then join_host runs.
-    void start_client(std::uint64_t host_steam_id, double now);
+    // the host's save is loaded first (WorldJoin), then join_host runs. lobby_room is the room code a Steam
+    // lobby carried; without one the configured RoomCode is sent.
+    void start_client(std::uint64_t host_steam_id, double now, std::optional<std::string> lobby_room = std::nullopt);
     void join_host(const WorldJoin::Host& host, double now);
     // warns when there is none: Continue, which loads the host's world, needs a save
     bool has_save_to_join(double now);
     void tick_world_join(double now);
     void handle_join_click(double now);
-    bool begin_session(core::Role role, core::Transport* transport, const std::string& error, double now);
+    bool begin_session(core::Role role, core::Transport* transport, const std::string& error, const std::string& room,
+                       double now);
     void stop(std::string_view reason);
     void update_ui(double now);
     void handle_menu(double now);

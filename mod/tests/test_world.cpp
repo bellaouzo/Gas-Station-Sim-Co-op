@@ -34,8 +34,9 @@ Bytes pattern(std::size_t size)
 // A host and one client asking for the world, wired by hand: the Loopback only makes players.
 struct Fetch
 {
-    explicit Fetch(std::string host_map = "DemoMapka")
-        : host(Role::Host, "Host", std::move(host_map)), client_session(client_transport, client_config())
+    explicit Fetch(std::string host_map = "DemoMapka", std::string host_room = {}, std::string client_room = {})
+        : host(Role::Host, "Host", std::move(host_map), SessionConfig{}.identity, std::move(host_room)),
+          client_session(client_transport, client_config(std::move(client_room)))
     {
         client_session.set_map("Menu_Map4");
         host.session.handle({Kind::Connected, k_first_peer, {}});
@@ -43,10 +44,11 @@ struct Fetch
         pump();
     }
 
-    static SessionConfig client_config()
+    static SessionConfig client_config(std::string room = {})
     {
         SessionConfig c{Role::Client, "Friend"};
         c.fetch_world = true;
+        c.room = std::move(room);
         return c;
     }
 
@@ -186,6 +188,31 @@ TEST(world_fetch_skips_the_map_check_but_not_the_version_checks)
     host.collect();
     CHECK(events_of<ev::WorldRequested>(host.events).empty());
     CHECK_EQ(host.transport.disconnects.size(), std::size_t{1});
+}
+
+TEST(world_fetch_needs_the_room_code)
+{
+    Fetch wrong("DemoMapka", "Pumps42", "nope");
+    CHECK(events_of<ev::WorldRequested>(wrong.host.events).empty());
+    const auto rejected = events_of<ev::Rejected>(wrong.client_events);
+    CHECK(rejected.size() == 1 && rejected[0].reason == RejectReason::WrongRoom);
+
+    Fetch right("DemoMapka", "Pumps42", "PUMPS42");
+    CHECK_EQ(events_of<ev::WorldRequested>(right.host.events).size(), std::size_t{1});
+}
+
+TEST(world_stalled_fetch_is_dropped)
+{
+    Fetch f;
+    const auto requests = take_of<ev::WorldRequested>(f.host);
+    f.host.session.serve_world(requests.at(0).peer, std::make_shared<const Bytes>(Bytes(300000, 7)), "a.sav");
+    f.host.transport.sent.clear();  // the client never acknowledges
+    f.host.session.tick(10.0);
+    f.host.session.tick(10.0 + k_world_stall_timeout - 1.0);
+    CHECK(f.host.transport.disconnects.empty());
+    f.host.session.tick(10.0 + k_world_stall_timeout + 1.0);
+    CHECK_EQ(f.host.transport.disconnects.size(), std::size_t{1});
+    CHECK_EQ(f.host.session.remote_count(), std::size_t{0});
 }
 
 TEST(world_refused_when_the_host_has_no_save)

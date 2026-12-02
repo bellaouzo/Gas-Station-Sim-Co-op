@@ -27,11 +27,14 @@ class CoopPanel
     UiBridge& m_bridge;
     std::array<char, 64> m_name{};
     std::array<char, 128> m_address{};
+    std::array<char, 64> m_room{};
     // Last values seen in a snapshot; a field is only overwritten when these change and it isn't being edited.
     std::string m_seen_name;
     std::string m_seen_address;
+    std::string m_seen_room;
     bool m_editing_name{};
     bool m_editing_address{};
+    bool m_editing_room{};
 };
 
 } // namespace gsscoop::game

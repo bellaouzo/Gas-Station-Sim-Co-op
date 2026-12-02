@@ -67,6 +67,52 @@ TEST(handshake_old_shaped_hello_still_gets_version_reject)
     }
 }
 
+TEST(handshake_room_code)
+{
+    Loopback lb("Station", SessionConfig{}.identity, "Pumps42");
+    const auto wrong = lb.connect("Mallory", {}, SessionConfig{}.identity, "guess");
+    CHECK_EQ(rejected_for(lb.client(wrong)), RejectReason::WrongRoom);
+    const auto none = lb.connect("Nobody");
+    CHECK_EQ(rejected_for(lb.client(none)), RejectReason::WrongRoom);
+    const auto right = lb.connect("Alice", {}, SessionConfig{}.identity, "  pumps42 ");
+    CHECK(lb.client(right).session.active());
+    CHECK_EQ(events_of<ev::RemoteJoined>(lb.host().events).size(), std::size_t{1});
+    CHECK(std::string(reject_reason_text(RejectReason::WrongRoom)) == "wrong room code");
+
+    Loopback open;
+    const auto any = open.connect("Bob", {}, SessionConfig{}.identity, "whatever");
+    CHECK(open.client(any).session.active());
+}
+
+TEST(handshake_room_matches)
+{
+    CHECK(room_matches("", ""));
+    CHECK(room_matches(" ", "anything"));
+    CHECK(room_matches("AbC", "abc"));
+    CHECK(room_matches("abc", "\tABC "));
+    CHECK(!room_matches("abc", ""));
+    CHECK(!room_matches("abc", "abcd"));
+}
+
+TEST(handshake_drops_connections_that_never_say_hello)
+{
+    Node host(Role::Host, "Host", "Station");
+    host.session.handle({Kind::Connected, 50, {}});
+    host.session.tick(100.0);
+    host.session.tick(100.0 + k_hello_timeout - 0.5);
+    CHECK(host.transport.disconnects.empty());
+    host.session.tick(100.0 + k_hello_timeout + 0.5);
+    CHECK_EQ(host.transport.disconnects, std::vector<PeerId>{50});
+    CHECK_EQ(host.session.remote_count(), std::size_t{0});
+
+    Loopback lb;
+    lb.connect("Alice");
+    lb.host().session.tick(0.0);
+    lb.host().session.tick(1000.0);
+    CHECK(lb.host().transport.disconnects.empty());  // players are never dropped this way
+    CHECK_EQ(lb.host().session.remote_count(), std::size_t{1});
+}
+
 TEST(handshake_game_build_mismatch_rejects)
 {
     Loopback lb("Station", identity(100));

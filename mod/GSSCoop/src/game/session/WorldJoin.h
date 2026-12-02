@@ -29,6 +29,7 @@ class WorldJoin
     {
         std::uint64_t steam_id{};  // 0 = ENet to address
         std::string address;
+        std::string room;  // sent in Hello
     };
 
     WorldJoin(NetStack& net, ClientSaves& saves, MainMenuButtons& menu, SessionUi& ui)

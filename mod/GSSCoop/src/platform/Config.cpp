@@ -22,6 +22,10 @@ Transport=Auto
 JoinAddress=127.0.0.1
 ; UDP port the host listens on and clients connect to. Forward/allow it in the firewall for internet play.
 Port=7777
+; Hosting: players must send this code to join (empty = anyone who reaches you can join; set one when
+; you forward the port for internet play). Joining: the code you send. Friends invited through Steam
+; get it from the lobby, so only players joining by address need to type it. Case doesn't matter.
+RoomCode=
 
 [Features]
 ; Show other players as puppets and send your position (1 = on, 0 = off).
@@ -75,6 +79,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.join_address = ini_string(path, L"Network", L"JoinAddress", c.join_address);
     const int port = ini_int(path, L"Network", L"Port", c.port);
     c.port = (port > 0 && port < 65536) ? static_cast<std::uint16_t>(port) : std::uint16_t{7777};
+    c.room_code = ini_string(path, L"Network", L"RoomCode", c.room_code);
     c.sync_players = ini_int(path, L"Features", L"SyncPlayers", 1) != 0;
     c.share_money = ini_int(path, L"Features", L"ShareMoney", 1) != 0;
     c.sync_time = ini_int(path, L"Features", L"SyncTime", 1) != 0;

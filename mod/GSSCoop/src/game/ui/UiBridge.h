@@ -25,6 +25,7 @@ struct UiSnapshot
     std::vector<std::string> toasts;
     std::string player_name;
     std::string join_address;
+    std::string room_code;
     std::string transport;  // Auto, Steam or ENet, as in the ini
     std::string versions;
 };
@@ -55,6 +56,10 @@ struct SetJoinAddress
 {
     std::string address;
 };
+struct SetRoomCode
+{
+    std::string code;
+};
 struct SetTransport
 {
     std::string kind;
@@ -65,7 +70,7 @@ struct OpenLogs
 } // namespace cmd
 
 using UiCommand = std::variant<cmd::Host, cmd::Join, cmd::Leave, cmd::Invite, cmd::Kick, cmd::SetName,
-                               cmd::SetJoinAddress, cmd::SetTransport, cmd::OpenLogs>;
+                               cmd::SetJoinAddress, cmd::SetRoomCode, cmd::SetTransport, cmd::OpenLogs>;
 
 class UiBridge
 {

@@ -81,6 +81,14 @@ void CoopPanel::sync_fields(const UiSnapshot& snap)
             copy_into(m_address, snap.join_address);
         }
     }
+    if (snap.room_code != m_seen_room)
+    {
+        m_seen_room = snap.room_code;
+        if (!m_editing_room)
+        {
+            copy_into(m_room, snap.room_code);
+        }
+    }
 }
 
 void CoopPanel::render_settings(const UiSnapshot& snap)
@@ -119,6 +127,15 @@ void CoopPanel::render_settings(const UiSnapshot& snap)
     {
         m_bridge.push(cmd::SetJoinAddress{m_address.data()});
     }
+
+    ImGui::BeginDisabled(snap.in_session);
+    ImGui::InputTextWithHint("Room code", "empty = anyone can join", m_room.data(), m_room.size());
+    m_editing_room = ImGui::IsItemActive();
+    if (ImGui::IsItemDeactivatedAfterEdit())
+    {
+        m_bridge.push(cmd::SetRoomCode{m_room.data()});
+    }
+    ImGui::EndDisabled();
 }
 
 void CoopPanel::render_actions(const UiSnapshot& snap)
@@ -126,6 +143,10 @@ void CoopPanel::render_actions(const UiSnapshot& snap)
     ImGui::BeginDisabled(snap.in_session);
     if (ImGui::Button("Host"))
     {
+        if (snap.room_code != m_room.data())
+        {
+            m_bridge.push(cmd::SetRoomCode{m_room.data()});
+        }
         m_bridge.push(cmd::Host{});
     }
     ImGui::SameLine();
@@ -134,6 +155,10 @@ void CoopPanel::render_actions(const UiSnapshot& snap)
         if (snap.join_address != m_address.data())
         {
             m_bridge.push(cmd::SetJoinAddress{m_address.data()});
+        }
+        if (snap.room_code != m_room.data())
+        {
+            m_bridge.push(cmd::SetRoomCode{m_room.data()});
         }
         m_bridge.push(cmd::Join{});
     }

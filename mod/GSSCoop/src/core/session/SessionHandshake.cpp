@@ -81,6 +81,11 @@ bool Session::host_refuses(PeerId peer, const HelloMsg& hello, bool check_map)
                            ours.mod_version));
         return true;
     }
+    if (!room_matches(m_config.room, hello.room))
+    {
+        reject(peer, RejectReason::WrongRoom, "wrong room code; ask the host for it");
+        return true;
+    }
     if (check_map && hello.map != m_map)
     {
         reject(peer, RejectReason::MapMismatch,
