@@ -20,7 +20,8 @@ enum class LogLevel
     Error,
 };
 
-void log(LogLevel level, std::string_view subsystem, std::string_view message);
+// Never throws: a line that can't be written is dropped.
+void log(LogLevel level, std::string_view subsystem, std::string_view message) noexcept;
 void set_verbose(bool enabled);
 // Two instances on one PC share UE4SS.log and overwrite each other's lines, so each also writes
 // <dir>/gsscoop-<GSSCOOP_ROLE>.log (gsscoop.log without the variable), truncated at start.

@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 - **Customer movement at a busy station:** the host now sends customer and car positions in packets of at most 40, so a large crowd no longer turns them into reliable fragments that can stall player movement, and customers past the 255th are no longer left frozen.
+- **Crash safety:** an error in the mod's per-frame work, map loading or quit handling is now logged once and the game keeps running, instead of the error reaching the engine. Writing a log line can no longer fail in a way that escapes.
 - **Joining while others play:** the host now handles each network event fully before the next, so a joining player can no longer get a shelf or stock change before its own copy of the station's state.
 - **Ghost players:** a position that arrived after its player left no longer leaves a frozen copy of that player behind.
 - **Bad positions:** player and customer positions that are not finite or lie far outside the world are dropped on arrival instead of being shown and relayed.

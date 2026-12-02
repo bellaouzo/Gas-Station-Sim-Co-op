@@ -5,8 +5,9 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
-#include <format>
+#include <ctime>
 #include <fstream>
 #include <mutex>
 #include <string>
@@ -36,6 +37,24 @@ const char* level_tag(LogLevel level)
     return "";
 }
 
+// HH:MM:SS.mmm in local time. localtime_s, not current_zone(): that one reads the time zone database
+// and can throw.
+std::string clock_text()
+{
+    const auto now = std::chrono::system_clock::now();
+    const std::time_t secs = std::chrono::system_clock::to_time_t(now);
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000;
+    std::tm local{};
+    if (localtime_s(&local, &secs) != 0)
+    {
+        return "--:--:--.---";
+    }
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "%02d:%02d:%02d.%03d", local.tm_hour, local.tm_min, local.tm_sec,
+                  static_cast<int>(ms));
+    return buf;
+}
+
 void write_file(LogLevel level, std::string_view subsystem, std::string_view message)
 {
     std::lock_guard lock(g_file_mutex);
@@ -43,9 +62,7 @@ void write_file(LogLevel level, std::string_view subsystem, std::string_view mes
     {
         return;
     }
-    const auto now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
-    const std::chrono::zoned_time local{std::chrono::current_zone(), now};
-    g_file << std::format("{:%H:%M:%S} {}[{}] {}\n", local, level_tag(level), subsystem, message);
+    g_file << clock_text() << ' ' << level_tag(level) << '[' << subsystem << "] " << message << '\n';
     g_file.flush();
 }
 
@@ -97,7 +114,7 @@ std::string narrow(std::wstring_view s)
 
 void set_verbose(bool enabled) { g_verbose = enabled; }
 
-void log(LogLevel level, std::string_view subsystem, std::string_view message)
+void log(LogLevel level, std::string_view subsystem, std::string_view message) noexcept
 {
     using RC::LogLevel::Default;
     using RC::LogLevel::Error;
@@ -108,23 +125,30 @@ void log(LogLevel level, std::string_view subsystem, std::string_view message)
     {
         return;
     }
-    write_file(level, subsystem, message);
-    // Pass the text as an argument, never as the format string: messages may contain '{' / '}'.
-    const std::wstring line = L"[GSSCoop/" + widen(subsystem) + L"] " + widen(message) + L"\n";
-    switch (level)
+    // Callers log from catch blocks and hook callbacks, so a failure to log is dropped here.
+    try
     {
-    case LogLevel::Verbose:
-        RC::Output::send<Verbose>(STR("{}"), line);
-        break;
-    case LogLevel::Info:
-        RC::Output::send<Default>(STR("{}"), line);
-        break;
-    case LogLevel::Warning:
-        RC::Output::send<Warning>(STR("{}"), line);
-        break;
-    case LogLevel::Error:
-        RC::Output::send<Error>(STR("{}"), line);
-        break;
+        write_file(level, subsystem, message);
+        // Pass the text as an argument, never as the format string: messages may contain '{' / '}'.
+        const std::wstring line = L"[GSSCoop/" + widen(subsystem) + L"] " + widen(message) + L"\n";
+        switch (level)
+        {
+        case LogLevel::Verbose:
+            RC::Output::send<Verbose>(STR("{}"), line);
+            break;
+        case LogLevel::Info:
+            RC::Output::send<Default>(STR("{}"), line);
+            break;
+        case LogLevel::Warning:
+            RC::Output::send<Warning>(STR("{}"), line);
+            break;
+        case LogLevel::Error:
+            RC::Output::send<Error>(STR("{}"), line);
+            break;
+        }
+    }
+    catch (...)
+    {
     }
 }
 

@@ -71,10 +71,14 @@ class GSSCoopMod final : public RC::CppUserModBase
     auto on_unreal_init() -> void override
     {
         m_tick_id = RC::Unreal::Hook::RegisterEngineTickPreCallback(
-            [this](auto&, RC::Unreal::UEngine*, float, bool) { m_controller->tick(); },
+            [this](auto&, RC::Unreal::UEngine*, float, bool) {
+                guarded("tick", m_tick_threw, [this] { m_controller->tick(); });
+            },
             {false, false, STR("GSSCoop"), STR("GameThreadTick")});
         m_load_map_id = RC::Unreal::Hook::RegisterLoadMapPreCallback(
-            [this](auto&, RC::Unreal::UEngine*, auto&, auto, auto*, auto&) { m_controller->on_load_map(); },
+            [this](auto&, RC::Unreal::UEngine*, auto&, auto, auto*, auto&) {
+                guarded("map load", m_load_map_threw, [this] { m_controller->on_load_map(); });
+            },
             {false, false, STR("GSSCoop"), STR("LoadMap")});
         // UE4SS skips mod cleanup when the process exits, so catch the engine ending every actor's play
         // with Quit on its way out (game thread).
@@ -82,7 +86,7 @@ class GSSCoopMod final : public RC::CppUserModBase
             [this](auto&, RC::Unreal::AActor*, RC::Unreal::EEndPlayReason reason) {
                 if (reason == RC::Unreal::EEndPlayReason::Quit)
                 {
-                    m_controller->on_game_quit();
+                    guarded("game quit", m_quit_threw, [this] { m_controller->on_game_quit(); });
                 }
             },
             {false, false, STR("GSSCoop"), STR("GameQuit")});
@@ -90,6 +94,29 @@ class GSSCoopMod final : public RC::CppUserModBase
     }
 
   private:
+    // An exception must not unwind into the engine. The game keeps running; the failure is logged once.
+    template <class Fn> static void guarded(const char* what, bool& logged, Fn&& fn) noexcept
+    {
+        try
+        {
+            fn();
+        }
+        catch (const std::exception& e)
+        {
+            if (!std::exchange(logged, true))
+            {
+                game::log_error("mod", std::string(what) + " failed: " + e.what());
+            }
+        }
+        catch (...)
+        {
+            if (!std::exchange(logged, true))
+            {
+                game::log_error("mod", std::string(what) + " failed");
+            }
+        }
+    }
+
     // GUI thread
     static void render_coop_tab(RC::CppUserModBase* mod)
     {
@@ -112,6 +139,9 @@ class GSSCoopMod final : public RC::CppUserModBase
     game::UiBridge m_bridge;
     game::CoopPanel m_panel{m_bridge};
     bool m_panel_threw{};
+    bool m_tick_threw{};
+    bool m_load_map_threw{};
+    bool m_quit_threw{};
     std::unique_ptr<game::CoopController> m_controller;
     RC::Unreal::Hook::GlobalCallbackId m_tick_id{RC::Unreal::Hook::ERROR_ID};
     RC::Unreal::Hook::GlobalCallbackId m_load_map_id{RC::Unreal::Hook::ERROR_ID};
