@@ -107,6 +107,7 @@ Both players need the **same GSSCoop version**; the host rejects a different pro
   - Ctrl+F4 / Ctrl+F6 / Ctrl+F8: live reads (snapshot, watch changes, time test).
   - Shift+F2: log every customer's active task and its patience timers every 2 s.
   - Shift+F4: log each customer's in-car state (hidden, attachment, anim flags, montage) whenever it changes.
+  - Shift+F6: dump every bool and number of each seated customer's body animation instance, to diff host and client.
   - Ctrl+F11: arm listen-hosting on the next save load.
   - Shift+F11: join.
   - F11: run every UE4SS dumper.
