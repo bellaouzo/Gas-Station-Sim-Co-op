@@ -79,6 +79,13 @@ function Set-Minimized([IntPtr] $Handle) {
     }
 }
 
+# Un-minimizes a window without taking focus from the game.
+function Set-Restored([IntPtr] $Handle) {
+    if ($GssWin::IsIconic($Handle)) {
+        [void]$GssWin::ShowWindow($Handle, 4)  # SW_SHOWNOACTIVATE
+    }
+}
+
 # Visible frame size minus client size: the title bar and borders this window has.
 function Get-FrameExtra([IntPtr] $Handle) {
     $vis = Get-VisibleRect $Handle
@@ -94,9 +101,11 @@ function Test-VisibleRect([IntPtr] $Handle, [int] $X, [int] $Y, [int] $Width, [i
 }
 
 # Moves a window so its visible frame covers exactly (X, Y, Width, Height).
-function Set-VisibleRect([IntPtr] $Handle, [int] $X, [int] $Y, [int] $Width, [int] $Height, [switch] $TopMost) {
+function Set-VisibleRect([IntPtr] $Handle, [int] $X, [int] $Y, [int] $Width, [int] $Height, [switch] $TopMost,
+    [switch] $NoActivate) {
     $insertAfter = if ($TopMost) { [IntPtr](-1) } else { [IntPtr]::Zero }  # HWND_TOPMOST / HWND_TOP
     $flags = if ($TopMost) { 0x0040 } else { 0x0040 -bor 0x0004 }          # SWP_SHOWWINDOW, + SWP_NOZORDER
+    if ($NoActivate) { $flags = $flags -bor 0x0010 }                        # SWP_NOACTIVATE
     [void]$GssWin::SetWindowPos($Handle, $insertAfter, $X, $Y, $Width, $Height, $flags)
     # Grow the outer rect by the invisible border the window turned out to have.
     $outer = [Activator]::CreateInstance($GssRect)

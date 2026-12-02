@@ -5,9 +5,8 @@
   Running the exe outside Steam needs steam_appid.txt next to it (created if missing).
   Steam must be running.
   Layout: the primary screen is split into one column per instance (left = host). Each column
-  holds the game on top (16:9) and its UE4SS Debugging Tools window below it (once opened with
-  Ctrl+O), kept always on top.
-  The UE4SS text consoles are minimized. Other screens are left alone.
+  holds the game on top (16:9) and its UE4SS text console below it. The UE4SS Debugging Tools window,
+  once opened with Ctrl+O, goes over the console and stays on top. Other screens are left alone.
   Loading a save applies the game's own resolution setting, which resizes and moves the window, so
   a hidden watcher puts the windows back until every instance has closed.
 .EXAMPLE
@@ -54,15 +53,20 @@ function Set-Layout([object[]] $Procs) {
             }
             $gameBottom = $main.Y + $gameH
         }
-        if ($w.Gui) {
-            $guiH = $main.Bottom - $gameBottom
-            if (-not (Test-VisibleRect $w.Gui $x $gameBottom $colW $guiH)) {
-                Set-VisibleRect $w.Gui $x $gameBottom $colW $guiH -TopMost
+        # The text console fills the space under the game; the UE4SS window, once opened, covers it.
+        $belowH = $main.Bottom - $gameBottom
+        if ($w.Console -and $belowH -gt 0) {
+            Set-Restored $w.Console
+            if (-not (Test-VisibleRect $w.Console $x $gameBottom $colW $belowH)) {
+                Set-VisibleRect $w.Console $x $gameBottom $colW $belowH -NoActivate
                 $moved++
             }
         }
-        if ($w.Console) {
-            Set-Minimized $w.Console
+        if ($w.Gui -and $belowH -gt 0) {
+            if (-not (Test-VisibleRect $w.Gui $x $gameBottom $colW $belowH)) {
+                Set-VisibleRect $w.Gui $x $gameBottom $colW $belowH -TopMost
+                $moved++
+            }
         }
     }
     $moved
