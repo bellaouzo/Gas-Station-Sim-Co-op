@@ -109,36 +109,46 @@ void StagedCustomer::unstage()
     m_queued = false;
 }
 
-// Belt products are spawned for the current user (the first queue slot), only scan if they still belong
-// to it, and ending the checkout needs its task. A test showed the slot emptied right after the click,
-// so it is put back each frame, and the first time per checkout the log says what was found.
+// The click only starts a checkout for the current user (the first queue slot), belt products are
+// spawned for it and only scan if they still belong to it, and ending the checkout needs its task. Tests
+// showed the slot emptied within 20 s of staging and right after the click, so it is put back each frame,
+// and the first time per loss the log says what was found.
 void StagedCustomer::keep_at_head()
 {
     UObject* station = this->station();
-    if (!minigame_active(station))
+    if (!station)
     {
-        m_repaired = false;
         return;
     }
+    const bool checkout = minigame_active(station);
     auto* slots = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("Waypoints"));
     UObject* replica = m_customers->replica(m_basket.customer);  // a respawned replica is a new actor
     UObject* head = slots && slots->data && slots->num > 0 ? *reinterpret_cast<UObject**>(slots->data) : nullptr;
-    if (!slots || (replica && head == replica))
+    if (!slots)
     {
+        return;
+    }
+    if (replica && head == replica)
+    {
+        if (!checkout)
+        {
+            m_repaired = false;  // during a checkout the game empties the slot every frame; log that once
+        }
         return;
     }
     if (!replica)
     {
         if (!std::exchange(m_repaired, true))
         {
-            log_warn(k_system, std::format("register {} lost host customer {} during the checkout, and its replica "
-                                           "is gone", narrow(station->GetName()), m_basket.customer));
+            log_warn(k_system, std::format("register {} lost host customer {} {}, and its replica is gone",
+                                           narrow(station->GetName()), m_basket.customer,
+                                           checkout ? "during the checkout" : "while it waited"));
         }
         return;
     }
     if (!std::exchange(m_repaired, true))
     {
-        report_lost_head(station, replica);
+        report_lost_head(station, replica, checkout);
     }
     if (field_object(replica, STR("CurrentActiveTask")) == nullptr || field_object(replica, STR("TargetActor")) != station)
     {
@@ -162,7 +172,7 @@ void StagedCustomer::keep_at_head()
     }
 }
 
-void StagedCustomer::report_lost_head(UObject* station, UObject* replica)
+void StagedCustomer::report_lost_head(UObject* station, UObject* replica, bool checkout)
 {
     const auto* slots = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("Waypoints"));
     std::string queue;
@@ -172,9 +182,10 @@ void StagedCustomer::report_lost_head(UObject* station, UObject* replica)
         queue += std::format("{}{}", i ? ", " : "", c ? narrow(c->GetName()) : "empty");
     }
     UObject* task = field_object(replica, STR("CurrentActiveTask"));
-    log_warn(k_system, std::format("register {} lost host customer {} during the checkout; queue [{}], replica {}, "
+    log_warn(k_system, std::format("register {} lost host customer {} {}; queue [{}], replica {}, "
                                    "its task {}, its target {}; putting it back",
-                                   narrow(station->GetName()), m_basket.customer, queue,
+                                   narrow(station->GetName()), m_basket.customer,
+                                   checkout ? "during the checkout" : "while it waited", queue,
                                    replica == m_replica.Get() ? "unchanged" : "respawned",
                                    task ? class_name(task) : "none",
                                    field_object(replica, STR("TargetActor")) == station ? "this register" : "other"));

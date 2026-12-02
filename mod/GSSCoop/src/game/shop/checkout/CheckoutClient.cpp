@@ -111,7 +111,7 @@ void CheckoutClient::tick(double now, std::vector<core::Message>& out)
             }
             continue;
         }
-        if (s.queued())
+        if (s.queued() && !m_reported.contains(s.basket().customer))  // once paid it must not be served again
         {
             s.keep_at_head();
         }

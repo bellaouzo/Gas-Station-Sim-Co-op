@@ -30,7 +30,7 @@ class StagedCustomer
     // True once it is queued.
     bool stage();
     void unstage();
-    // During a checkout the replica must stay the register's current user.
+    // While staged, the replica must stay the register's current user.
     void keep_at_head();
     // Logs the checkout's state each time it changes.
     void watch();
@@ -46,7 +46,7 @@ class StagedCustomer
     bool give_task(RC::Unreal::UObject* replica, RC::Unreal::UObject* station);
     void give_basket(RC::Unreal::UObject* replica);
     std::int32_t write_basket(RC::Unreal::UObject* station);
-    void report_lost_head(RC::Unreal::UObject* station, RC::Unreal::UObject* replica);
+    void report_lost_head(RC::Unreal::UObject* station, RC::Unreal::UObject* replica, bool checkout);
 
     core::CheckoutBasketMsg m_basket;
     RC::Unreal::FWeakObjectPtr m_replica;

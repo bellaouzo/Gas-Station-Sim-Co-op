@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Fixed
+- **Remote checkout:** a client could not start the checkout of a host customer that had waited at its register for more than a few seconds, because the game empties the register's queue. The client now keeps the customer at the head of the queue until its result goes to the host.
 - **Main menu buttons:** Enter and gamepad A now work on Host co-op and Join co-op, not only the mouse. The buttons sit under Load instead of below the social links.
 - **Overlay:** the co-op text hides with the game's HUD (F1) and in photo mode, so it stays out of photos.
 - CoopProbe `uispike.lua` finds the live main menu instead of the menu blueprint's empty template.
