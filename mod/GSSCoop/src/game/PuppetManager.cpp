@@ -13,6 +13,8 @@
 #include <Unreal/UObjectGlobals.hpp>
 #include <Unreal/World.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <format>
 #include <iterator>
 
@@ -28,6 +30,17 @@ using RC::Unreal::UClass;
 using RC::Unreal::UObject;
 
 constexpr double k_spawn_retry = 2.0;
+
+// Running starts above this share of the player's walk speed and stops below the second one.
+constexpr float k_run_enter = 1.2f;
+constexpr float k_run_exit = 1.1f;
+constexpr float k_speed_smoothing = 0.15f;  // seconds
+constexpr float k_moving = 10.f;            // cm/s
+constexpr float k_min_walk_rate = 0.5f;
+constexpr float k_max_walk_rate = 2.f;
+// EMovementGroundType
+constexpr std::uint8_t k_ground_walk = 0;
+constexpr std::uint8_t k_ground_run = 2;
 
 // Customers with the newer base mesh, the same kind the client's replicas already show.
 // Picked by player id, so everyone sees a given player as the same person.
@@ -49,6 +62,36 @@ const char* character_class(core::PlayerId id)
 {
     const auto count = std::size(k_character_classes);
     return k_character_classes[(id + count - 1) % count];
+}
+
+float float_field(UObject* obj, const wchar_t* name)
+{
+    const auto* value = obj ? obj->GetValuePtrByPropertyNameInChain<float>(name) : nullptr;
+    return value ? *value : 0.f;
+}
+
+void set_ground_type(UObject* actor, std::uint8_t type)
+{
+    FunctionCall call(actor, STR("SetMovementGroundType"));
+    if (call.set<std::uint8_t>("NewMovementGroundType", type))
+    {
+        call.invoke();
+    }
+}
+
+// The character keeps it and its body animation copies it; set both so the walk cycle matches at once.
+void set_walk_rate(UObject* actor, float rate)
+{
+    if (auto* field = actor->GetValuePtrByPropertyNameInChain<float>(STR("AnimationWalkSpeedMultiplier")))
+    {
+        *field = rate;
+    }
+    UObject* instance = anim_instance(field_object(actor, STR("Mesh")));
+    if (auto* field = instance ? instance->GetValuePtrByPropertyNameInChain<float>(STR("Animation Walk Speed Multiplier"))
+                               : nullptr)
+    {
+        *field = rate;
+    }
 }
 
 float capsule_half_height(UObject* actor)
@@ -174,23 +217,69 @@ UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, core::PlayerI
     }
     p.character = true;
     p.half_height = capsule_half_height(actor);
+    p.anim_base_speed = float_field(actor, STR("BaseWalkAnimationMovementSpeed"));
+    p.speed = 0.f;
+    p.running = false;
+    log_info("game", std::format("puppet walk cycle {:.0f} cm/s, player walks at {:.0f} cm/s",
+                                    p.anim_base_speed, player_walk_speed()));
     return actor;
+}
+
+float PuppetManager::player_walk_speed()
+{
+    if (m_walk_speed < 0.f)
+    {
+        UObject* cdo = RC::Unreal::UObjectGlobals::StaticFindObject<UObject*>(
+            nullptr, nullptr, STR("/Game/Blueprints/PlayerCharacter_BP.Default__PlayerCharacter_BP_C"));
+        m_walk_speed = float_field(field_object(cdo, STR("CharacterMovement")), STR("MaxWalkSpeed"));
+        if (m_walk_speed <= 0.f)
+        {
+            log_warn("game", "can't read the player's walk speed; puppets won't run");
+        }
+    }
+    return m_walk_speed;
 }
 
 void PuppetManager::animate(UObject* actor, Puppet& p, const core::Pose& pose, double now)
 {
     write_anim_flags(actor, core::k_pose_anim_ground);
     write_movement_type(actor, 0);  // walking
-    UObject* movement = field_object(actor, STR("CharacterMovement"));
-    auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
-    if (velocity && p.last_time >= 0.0 && now > p.last_time)
-    {
-        const auto inv = static_cast<float>(1.0 / (now - p.last_time));
-        *velocity = {(pose.pos.x - p.last_pos.x) * inv, (pose.pos.y - p.last_pos.y) * inv,
-                     (pose.pos.z - p.last_pos.z) * inv};
-    }
+    const double dt = now - p.last_time;
+    const bool have_last = p.last_time >= 0.0 && dt > 0.0;
+    const core::Vec3 last = p.last_pos;
     p.last_pos = pose.pos;
     p.last_time = now;
+    if (!have_last)
+    {
+        return;
+    }
+    // Horizontal only: the customer animation has no jump or fall, so a jump in place stays idle.
+    const auto inv = static_cast<float>(1.0 / dt);
+    const core::Vec3 vel{(pose.pos.x - last.x) * inv, (pose.pos.y - last.y) * inv, 0.f};
+    UObject* movement = field_object(actor, STR("CharacterMovement"));
+    if (auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr)
+    {
+        *velocity = vel;
+    }
+
+    const float alpha = std::min(1.f, static_cast<float>(dt) / k_speed_smoothing);
+    p.speed += (std::sqrt(vel.x * vel.x + vel.y * vel.y) - p.speed) * alpha;
+    const float walk = player_walk_speed();
+    const bool running = walk > 0.f && p.speed > walk * (p.running ? k_run_exit : k_run_enter);
+    if (running != p.running)
+    {
+        p.running = running;
+        set_ground_type(actor, running ? k_ground_run : k_ground_walk);
+    }
+    // Play the walk cycle as fast as the player moves so the feet don't slide. The run keeps its own rate.
+    if (!running && p.speed > k_moving && p.anim_base_speed > 0.f)
+    {
+        set_walk_rate(actor, std::clamp(p.speed / p.anim_base_speed, k_min_walk_rate, k_max_walk_rate));
+    }
+    else if (running)
+    {
+        set_walk_rate(actor, 1.f);
+    }
 }
 
 UObject* PuppetManager::spawn_cube(RC::Unreal::UWorld* world, const core::Pose& pose)

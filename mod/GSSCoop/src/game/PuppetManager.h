@@ -46,8 +46,11 @@ class PuppetManager
         double next_spawn_attempt{};
         bool character{};      // false for the cube
         float half_height{};   // the puppet's capsule, 0 for the cube
+        float anim_base_speed{};  // BaseWalkAnimationMovementSpeed, the speed the walk cycle is made for
         core::Vec3 last_pos;
         double last_time{-1.0};
+        float speed{};             // smoothed, horizontal
+        bool running{};
     };
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose);
@@ -55,12 +58,14 @@ class PuppetManager
                                          const core::Pose& pose);
     RC::Unreal::UObject* spawn_cube(RC::Unreal::UWorld* world, const core::Pose& pose);
     void animate(RC::Unreal::UObject* actor, Puppet& p, const core::Pose& pose, double now);
+    float player_walk_speed();
 
     std::map<core::PlayerId, Puppet> m_puppets;
     ReplicaSpawner m_spawner;
     RC::Unreal::UObject* m_cube_class{};
     RC::Unreal::UObject* m_cube_mesh{};
     bool m_cube_resolved{};
+    float m_walk_speed{-1.f};  // the player pawn's default MaxWalkSpeed, 0 if unknown
 };
 
 } // namespace gsscoop::game
