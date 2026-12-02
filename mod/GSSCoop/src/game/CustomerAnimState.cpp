@@ -34,6 +34,15 @@ UObject* load_object(const std::string& path)
     return nullptr;
 }
 
+void set_car_entered(UObject* pawn, bool entered)
+{
+    UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
+    if (auto* flag = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("bCarEnterFinished")) : nullptr)
+    {
+        *flag = entered ? 1 : 0;
+    }
+}
+
 } // namespace
 
 UObject* anim_instance(UObject* mesh)
@@ -67,22 +76,15 @@ void seat_in_car(UObject* pawn, UObject* car)
     {
         *velocity = {};
     }
-    // On the host the car-entry task calls this when the montage blends out; it switches the body
-    // animation to sitting. The replica has no such task.
-    FunctionCall seated(anim_instance(field_object(pawn, STR("Mesh"))), STR("VehicleEnteringFinished"));
-    if (seated.set<UObject*>("CurrentVehicle", car))
-    {
-        seated.invoke();
-    }
+    // On the host the car-entry task sets this (VehicleEnteringFinished) when the montage blends out,
+    // which switches the body animation to sitting. Calling that function on a replica moved it to
+    // the world origin, so only the flag is set.
+    set_car_entered(pawn, true);
 }
 
 void leave_car(UObject* pawn)
 {
-    FunctionCall left(anim_instance(field_object(pawn, STR("Mesh"))), STR("CarLeavingMontageEnd"));
-    if (left.valid())
-    {
-        left.invoke();  // no montage, not interrupted: back to the ground animation
-    }
+    set_car_entered(pawn, false);
     FunctionCall detach(pawn, STR("K2_DetachFromActor"));
     if (detach.set<std::uint8_t>("LocationRule", k_keep_world) && detach.set<std::uint8_t>("RotationRule", k_keep_world) &&
         detach.set<std::uint8_t>("ScaleRule", k_keep_world))

@@ -259,7 +259,7 @@ void CustomerShare::on_montage_started(UObject* mesh, UObject* montage, float ra
     }
     UObject* owner = mesh->GetOuterPrivate();
     const core::NetId id = owner ? m_roster.id_of(handle_of(owner)) : core::k_no_entity;
-    if (id != core::k_no_entity && m_roster.find(id))
+    if (id != core::k_no_entity)  // a customer, or its car (the door opening)
     {
         auto msg = describe_montage(id, mesh, montage, rate, start);
         if (m_montages_seen.insert(msg.montage).second)
@@ -272,10 +272,16 @@ void CustomerShare::on_montage_started(UObject* mesh, UObject* montage, float ra
 
 void CustomerShare::on_montage(const core::CustomerMontageMsg& montage)
 {
-    if (m_show_cars)
+    if (!m_show_cars)
     {
-        m_walkers.play_montage(montage);
+        return;
     }
+    if (UObject* car = m_cars.actor(montage.id))
+    {
+        play_montage(car, montage);
+        return;
+    }
+    m_walkers.play_montage(montage);
 }
 
 void CustomerShare::on_anim(const core::CustomerAnimMsg& anim)

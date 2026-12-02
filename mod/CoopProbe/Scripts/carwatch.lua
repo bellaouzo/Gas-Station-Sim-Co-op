@@ -49,11 +49,14 @@ local function scan(log)
         if valid(pawn) then
             local key = pawn:GetAddress()
             local s = state(pawn)
-            if last[key] ~= s then
-                last[key] = s
-                local p = try(function() return pawn:K2_GetActorLocation() end)
-                log("car watch %s: %s pos=%s", short(pawn), s,
-                    p and string.format("(%.0f, %.0f, %.0f)", p.X, p.Y, p.Z) or "?")
+            local p = try(function() return pawn:K2_GetActorLocation() end)
+            local pos = p and string.format("(%.0f, %.0f, %.0f)", p.X, p.Y, p.Z) or "?"
+            -- Seated customers also log moves of 10 cm or more, to catch jumps.
+            local seated = valid(try(function() return pawn:GetAttachParentActor() end))
+            local key_state = seated and p and (s .. string.format(" %d,%d,%d", p.X // 10, p.Y // 10, p.Z // 10)) or s
+            if last[key] ~= key_state then
+                last[key] = key_state
+                log("car watch %s: %s pos=%s", short(pawn), s, pos)
             end
         end
     end

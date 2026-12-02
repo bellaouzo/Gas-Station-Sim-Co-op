@@ -189,11 +189,11 @@ void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, dou
         w.seated = FWeakObjectPtr();
         w.last_time = -1.0;
     }
+    place_actor(actor, pose);  // also while seated: the host's pose is the seat, nothing else may move it
     if (car)
     {
         return;
     }
-    place_actor(actor, pose);
     UObject* movement = field_object(actor, STR("CharacterMovement"));
     auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
     if (velocity && w.last_time >= 0.0 && now > w.last_time)
