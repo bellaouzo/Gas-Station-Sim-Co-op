@@ -3,6 +3,7 @@
 #include "MsgType.h"
 #include "core/Types.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -87,7 +88,6 @@ struct CustomerAnimMsg
     std::int32_t anim{};
 };
 
-// Where the host's customers and their cars are, sent with the player transforms.
 // A montage the host's customer started (getting in or out of a car, paying, ...).
 struct CustomerMontageMsg
 {
@@ -143,6 +143,7 @@ struct CheckoutResultMsg
     float money{};          // what the game would have paid, tip included
 };
 
+// Where the host's customers and their cars are, sent with the player transforms.
 struct AiTransformsMsg
 {
     static constexpr MsgType k_type = MsgType::AiTransforms;
@@ -150,5 +151,12 @@ struct AiTransformsMsg
     double time{};  // host clock, seconds
     std::vector<AiPose> poses;
 };
+
+// Keeps each packet under ENet's fragment size (about 1364 bytes at the default MTU): a larger unreliable
+// packet is sent as reliable fragments, and Steam drops a whole message when one fragment is lost.
+inline constexpr std::size_t k_max_poses_per_packet = 40;
+
+// Splits msg into parts of at most k_max_poses_per_packet poses with the same seq and time.
+std::vector<AiTransformsMsg> split_transforms(const AiTransformsMsg& msg);
 
 } // namespace gsscoop::core

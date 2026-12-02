@@ -145,6 +145,20 @@ void write(ByteWriter& w, const CustomerAnimMsg& m)
     w.u32(static_cast<std::uint32_t>(m.anim));
 }
 
+std::vector<AiTransformsMsg> split_transforms(const AiTransformsMsg& msg)
+{
+    std::vector<AiTransformsMsg> parts;
+    for (std::size_t i = 0; i < msg.poses.size(); i += k_max_poses_per_packet)
+    {
+        const std::size_t end = std::min(msg.poses.size(), i + k_max_poses_per_packet);
+        AiTransformsMsg part{msg.seq, msg.time, {}};
+        part.poses.assign(msg.poses.begin() + static_cast<std::ptrdiff_t>(i),
+                          msg.poses.begin() + static_cast<std::ptrdiff_t>(end));
+        parts.push_back(std::move(part));
+    }
+    return parts;
+}
+
 bool read(ByteReader& r, CustomerAnimMsg& m)
 {
     m.id = r.u32();

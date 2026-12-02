@@ -387,7 +387,7 @@ void CustomerShare::send_transforms(core::Session& session, double now)
     {
         UObject* actor = weak.Get();
         const core::NetId id = m_roster.id_of(handle);
-        if (actor && id != core::k_no_entity && msg.poses.size() < 255)
+        if (actor && id != core::k_no_entity)
         {
             std::uint8_t flags = actor_hidden(actor) ? core::k_pose_hidden : 0;
             if (m_roster.find(id))
@@ -402,9 +402,9 @@ void CustomerShare::send_transforms(core::Session& session, double now)
             msg.poses.push_back(pose);
         }
     }
-    if (!msg.poses.empty())
+    for (const auto& part : core::split_transforms(msg))
     {
-        session.broadcast_unreliable(msg);
+        session.broadcast_unreliable(part);
     }
 }
 

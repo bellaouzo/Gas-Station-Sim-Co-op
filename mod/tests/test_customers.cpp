@@ -149,6 +149,30 @@ TEST(customers_transforms_round_trip_and_reject_id_zero)
     CHECK(!decode(encode(m)).has_value());
 }
 
+TEST(customers_transforms_split_into_packets_below_the_fragment_size)
+{
+    AiTransformsMsg m{9, 3.5, {}};
+    for (NetId id = 1; id <= 100; ++id)
+    {
+        m.poses.push_back(AiPose{id, {1.f, 2.f, 3.f}, {0.f, 90.f, 0.f}, k_pose_hidden});
+    }
+    const auto parts = split_transforms(m);
+    CHECK_EQ(parts.size(), std::size_t{3});
+    NetId next = 1;
+    for (const auto& part : parts)
+    {
+        CHECK(part.seq == 9 && part.time == 3.5);
+        CHECK(part.poses.size() <= k_max_poses_per_packet);
+        CHECK(encode(part).size() < 1364);
+        for (const auto& p : part.poses)
+        {
+            CHECK_EQ(p.id, next++);
+        }
+    }
+    CHECK_EQ(next, NetId{101});
+    CHECK(split_transforms(AiTransformsMsg{}).empty());
+}
+
 TEST(customers_pose_flags_and_anims_round_trip)
 {
     const auto t = decode(encode(AiTransformsMsg{1, 2.0, {AiPose{9, {}, {}, k_pose_hidden}}}));
