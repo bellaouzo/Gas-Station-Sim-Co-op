@@ -7,23 +7,18 @@ namespace gsscoop::game
 namespace
 {
 
-using platform::Config;
-
 // docs/systems/fuel.md: the sell prices live on the traffic subsystem.
 constexpr FieldEntry k_fields[] = {
-    {"fuel sell prices", Target::Singleton, L"TrafficManagerSubsystem", "FuelSellPrices", 1.0, nullptr,
-     &Config::test_mirror_fuel_price},
+    {"fuel sell prices", Target::Singleton, L"TrafficManagerSubsystem", "FuelSellPrices", 1.0, nullptr, nullptr},
     // docs/systems/customers.md: popularity is the host's; clients keep their save's value otherwise.
     // The live value is on the renown object; GSSGameState.HappyAmount is no longer updated.
-    {"popularity", Target::Singleton, L"RenownPopularity", "RenownProgress,RenownLevel", 1.0, nullptr,
-     &Config::test_mirror_popularity},
+    {"popularity", Target::Singleton, L"RenownPopularity", "RenownProgress,RenownLevel", 1.0, nullptr, nullptr},
 };
 
 // docs/systems/fuel.md: clients apply the host's price by calling SetFuelSellPrice themselves. The
 // instigator is an object in the host's world that may not exist on the client.
 constexpr CallEntry k_calls[] = {
-    {"/Script/GSS2.TrafficManagerSubsystem:SetFuelSellPrice", Target::Singleton, false, "ActionInstigator",
-     &Config::test_replay_fuel_price},
+    {"/Script/GSS2.TrafficManagerSubsystem:SetFuelSellPrice", Target::Singleton, false, "ActionInstigator", nullptr},
 };
 
 } // namespace

@@ -1,6 +1,6 @@
 # Money & economy
 
-> **Status:** syncing (the shared wallet ships: protocol 3, `game/economy/MoneyShare`). Station stats and the secondary currencies don't sync yet; popularity has a test row behind `[Debug] TestCopyPopularity`. Fixes for the doubled client wallet on join are in, untested. Trace-pending: wages, loans, trunk loot on replica cars, two players spending at once, quest side effects of the mod's own `AddMoney`.
+> **Status:** syncing (the shared wallet ships: protocol 3, `game/economy/MoneyShare`). Station stats and the secondary currencies don't sync yet; popularity follows the host through the field mirror. Fixes for the doubled client wallet on join are in, untested. Trace-pending: wages, loans, trunk loot on replica cars, two players spending at once, quest side effects of the mod's own `AddMoney`.
 > **Sources:** `research/traces/2026-12-01_fuel-up-with-payment.log`, `2026-12-01_register-checkout.log`, `2026-12-01_register-checkout-params.log`, `2026-12-01_customer-visit-angry.log`, `2026-12-01_pc-order-and-delivery.log`, `research/probe/2026-12-01_reads_probe-*.log`, dump build `research/dumps/build-22000268-full` (headers and Blueprint bytecode). Builds on the money findings in `fuel.md`, `shop.md`, `orders.md`, `customers.md`, `workers.md`, `building.md` and `quests.md`.
 > **Needed by:** "Client wallet showed double the host's after joining", the popularity and station stats cards, wages (`workers.md`), loans.
 

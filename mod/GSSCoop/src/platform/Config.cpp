@@ -79,12 +79,6 @@ ExtraLogging=off
 LogMoney=off
 ; Never spawn this game's own customers, even when not playing together (to test with one game).
 AlwaysHideOwnCustomers=off
-; Test: copy the host's fuel prices to everyone every second (needs CopyHostValues).
-TestCopyFuelPrice=off
-; Test: repeat the host's fuel price changes in everyone's game (needs RepeatHostEvents).
-TestRepeatFuelPrice=off
-; Test: copy the host's popularity to everyone every second (needs CopyHostValues).
-TestCopyPopularity=off
 )";
 
 constexpr const char* k_missing = "\x01";
@@ -227,9 +221,6 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.verbose_log = switch_on(path, L"Debug", L"ExtraLogging", c.verbose_log);
     c.hook_probe = switch_on(path, L"Debug", L"LogMoney", c.hook_probe);
     c.always_hide_own_customers = switch_on(path, L"Debug", L"AlwaysHideOwnCustomers", c.always_hide_own_customers);
-    c.test_mirror_fuel_price = switch_on(path, L"Debug", L"TestCopyFuelPrice", c.test_mirror_fuel_price);
-    c.test_replay_fuel_price = switch_on(path, L"Debug", L"TestRepeatFuelPrice", c.test_replay_fuel_price);
-    c.test_mirror_popularity = switch_on(path, L"Debug", L"TestCopyPopularity", c.test_mirror_popularity);
     return c;
 }
 
