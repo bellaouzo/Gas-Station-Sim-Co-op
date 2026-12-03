@@ -78,6 +78,20 @@ const char* reject_reason_text(RejectReason reason)
     return "rejected by host";
 }
 
+const char* host_leave_text(LeaveReason reason)
+{
+    switch (reason)
+    {
+    case LeaveReason::Stopped:
+        return "the host stopped hosting";
+    case LeaveReason::Quit:
+        return "the host closed the game";
+    case LeaveReason::LeftWorld:
+        break;
+    }
+    return "the host left the game";
+}
+
 std::vector<std::uint32_t> normalize_dlcs(std::vector<std::uint32_t> dlcs)
 {
     std::sort(dlcs.begin(), dlcs.end());

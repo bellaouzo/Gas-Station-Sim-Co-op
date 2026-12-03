@@ -50,24 +50,10 @@ void Session::handle(const TransportEvent& event)
         if (host)
         {
             host_disconnected(event.peer, event.lost);
-            return;
-        }
-        const bool was_connected = m_connected;
-        for (const auto& r : m_remotes)
-        {
-            m_events.emplace_back(ev::RemoteLeft{r.id, event.lost});
-        }
-        m_remotes.clear();
-        m_local_id = k_no_player;
-        m_connected = false;
-        if (!was_connected)
-        {
-            m_events.emplace_back(ev::Ended{"could not reach host", false});
         }
         else
         {
-            m_events.emplace_back(ev::Ended{event.lost ? "lost the connection to the host (timed out)"
-                                                       : "the host closed the session"});
+            client_disconnected(event.lost);
         }
         return;
     }
@@ -127,6 +113,12 @@ void Session::host_receive(PeerId peer, const Message& msg)
         host_hello(peer, *hello);
         return;
     }
+    if (std::holds_alternative<GoodbyeMsg>(msg))
+    {
+        host_disconnected(peer, false);
+        m_transport.disconnect(peer);
+        return;
+    }
     Remote* from = find_by_peer(peer);
     if (from && from->fetching)
     {
@@ -169,8 +161,61 @@ void Session::host_disconnected(PeerId peer, bool lost)
     }
 }
 
+void Session::client_disconnected(bool lost)
+{
+    if (m_ended)
+    {
+        return;  // the host said goodbye before closing
+    }
+    if (!m_connected)
+    {
+        client_end("could not reach host", false, lost);
+        return;
+    }
+    client_end(lost ? "lost the connection to the host (timed out)" : host_leave_text(LeaveReason::LeftWorld), true,
+               lost);
+}
+
+void Session::client_end(std::string reason, bool reached_host, bool timed_out)
+{
+    const bool was_joined = active();
+    for (const auto& r : m_remotes)
+    {
+        m_events.emplace_back(ev::RemoteLeft{r.id, timed_out});
+    }
+    m_remotes.clear();
+    m_local_id = k_no_player;
+    m_connected = false;
+    m_ended = true;
+    m_events.emplace_back(ev::Ended{std::move(reason), reached_host, was_joined});
+}
+
+void Session::say_goodbye(LeaveReason reason)
+{
+    const Bytes bytes = encode_checked(GoodbyeMsg{reason});
+    if (m_config.role == Role::Host)
+    {
+        for (const auto& r : m_remotes)
+        {
+            m_transport.send(r.peer, bytes, Channel::Reliable);
+        }
+    }
+    else if (m_connected && !m_ended)
+    {
+        m_transport.send(m_host_peer, bytes, Channel::Reliable);
+    }
+}
+
 void Session::client_receive(const Message& msg)
 {
+    if (const auto* bye = std::get_if<GoodbyeMsg>(&msg))
+    {
+        if (!m_ended)
+        {
+            client_end(host_leave_text(bye->reason), true, false);
+        }
+        return;
+    }
     if (m_config.fetch_world && client_world(msg))
     {
         return;

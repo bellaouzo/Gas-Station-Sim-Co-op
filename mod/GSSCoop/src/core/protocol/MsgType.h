@@ -12,6 +12,7 @@ enum class MsgType : std::uint8_t
     Reject = 3,
     PlayerJoined = 4,
     PlayerLeft = 5,
+    Goodbye = 6,
     PlayerTransform = 10,
     EntityBind = 20,
     EntityGone = 21,

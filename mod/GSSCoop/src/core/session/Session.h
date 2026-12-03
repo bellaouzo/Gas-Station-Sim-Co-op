@@ -41,7 +41,8 @@ struct Rejected { RejectReason reason; std::string message; };
 struct RemoteJoined { PlayerInfo player; };
 struct RemoteLeft { PlayerId id; bool timed_out{}; };
 struct RemoteTransform { PlayerTransform transform; };
-struct Ended { std::string reason; bool reached_host{true}; };  // client lost its connection to the host
+// Client only: the host left, dropped us or never answered. was_joined: the host had welcomed us.
+struct Ended { std::string reason; bool reached_host{true}; bool was_joined{}; };
 // Never a reject. On the host: per joining player. On the client: after Welcome, player is the host.
 struct DlcMismatch
 {
@@ -133,6 +134,9 @@ class Session
     std::vector<PlayerView> players() const;
     // host only: Reject{Kicked}, drop the peer and tell everyone it left
     bool kick(PlayerId id);
+    // Tells the other side (every client, or the host) we are leaving on purpose. The transport should be
+    // stopped right after, which flushes it.
+    void say_goodbye(LeaveReason reason);
 
     // host: answer a WorldRequested with the save, or refuse it
     void serve_world(PeerId peer, std::shared_ptr<const Bytes> data, std::string file);
@@ -167,6 +171,8 @@ class Session
     bool client_world(const Message& msg);
     void client_welcome(const WelcomeMsg& welcome);
     void host_disconnected(PeerId peer, bool lost);
+    void client_disconnected(bool lost);
+    void client_end(std::string reason, bool reached_host, bool timed_out);
     void client_receive(const Message& msg);
     void reject(PeerId peer, RejectReason reason, std::string message);
     void send_to_clients(const Message& msg, Channel channel, PeerId except);
@@ -180,6 +186,7 @@ class Session
     PlayerId m_local_id{k_no_player};
     PeerId m_host_peer{};  // client only
     bool m_connected{};    // client only, set once the transport reaches the host
+    bool m_ended{};        // client only: Ended was raised, so a later disconnect is not news
     std::uint32_t m_seq{};
     std::vector<Remote> m_remotes;
     WorldReceiver m_world;  // client with fetch_world

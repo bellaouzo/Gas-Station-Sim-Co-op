@@ -18,6 +18,7 @@ add_executable(GSSCoopTests
     test_fields.cpp
     test_interpolator.cpp
     test_session.cpp
+    test_goodbye.cpp
     test_handshake.cpp
     test_uistate.cpp
     test_enet.cpp
