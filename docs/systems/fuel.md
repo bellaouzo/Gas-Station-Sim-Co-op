@@ -118,6 +118,8 @@ Noise: `BackMask:AwardMoney` and `InventoryComponent:AddMoneyInventory` (5.567, 
 
 ### Changing the fuel price (board, world mode)
 
+The board is usable only once `UnlockableGameplayStuff.FuelPriceBoard` (`AFuelPriceBoard.IsPriceBoardUnlockedTag`) is unlocked in `ActionManagerSubsystem.UnlockableGameplayStuffStates`. Until then `FuelPriceBoard:IsInteractable` is false: no outline, and a click does nothing. `MainGame_FuelPriceBoardObjective` unlocks it when it starts, right after the quest step `MainGame_Q_46_O_01_BuyGarage` (`2026-12-02_workshop-restore-upgrade.log` 25.983). A save still on that step can't change the price (CoopProbe Ctrl+F12 shows the checks).
+
 From `fuel-price-change_board.log`. A player edits the price on `FuelPriceBoard_BP_2` and accepts the popup. A customer was queued at `FuelStation_Bp_2`. The parameters come from `2026-12-02_fuel-price-board-apply-reset.log` (price lowered from 2.99 to 2.79 at 10.967 with two customers queued, reset at 20.018).
 
 1. (0.967) `Action_LPM_Pressed`, `FuelPriceBoard_BP_C:CanBeInteractable`, `FuelPriceBoard:IsInteractable` (N), `FuelPriceBoard_BP_C:SimpleInteraction`, `Item:SimpleInteraction`. Then `OnSetMinigameActive`, `SetCloseStationVisiblity`, `K2_OnEndViewTarget` (camera to the board), reads of `DA_FuelData:GetDefaultFuelPrice` / `GSSGameState:GetFuelSellPrice`.
