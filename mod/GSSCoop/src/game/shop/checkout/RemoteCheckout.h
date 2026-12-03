@@ -38,8 +38,16 @@ class RemoteCheckout
         return m_host.on_serve(from, customer, args);
     }
     void on_player_left(core::PlayerId id) { m_host.on_player_left(id); }
-    // Client: Serve requests to send.
-    std::vector<CheckoutClient::ServeChange> take_serve_changes() { return m_client.take_serve_changes(); }
+    // Client: Serve requests to send, from the registers and the pumps.
+    std::vector<core::ServeChange> take_serve_changes()
+    {
+        auto changes = m_client.take_serve_changes();
+        for (const auto& change : m_fuel.take_serve_changes())
+        {
+            changes.push_back(change);
+        }
+        return changes;
+    }
     void on_basket(const core::CheckoutBasketMsg& basket) { m_client.on_basket(basket); }
     void on_task(const core::CustomerTaskMsg& task) { m_client.on_task(task); }
     void on_customer_gone(core::NetId id)  // before the replica goes

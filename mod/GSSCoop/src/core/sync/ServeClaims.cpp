@@ -2,6 +2,8 @@
 
 #include "core/Bytes.h"
 
+#include <utility>
+
 namespace gsscoop::core
 {
 
@@ -71,6 +73,41 @@ const ServeClaims::Claim* ServeClaims::find(NetId customer) const
 {
     const auto it = m_claims.find(customer);
     return it == m_claims.end() ? nullptr : &it->second;
+}
+
+void ServeTracker::update(const std::map<NetId, NetId>& serving, const std::set<NetId>& paid)
+{
+    for (const auto& [customer, station] : serving)
+    {
+        if (!paid.contains(customer) && m_serving.emplace(customer, station).second)
+        {
+            m_changes.push_back({customer, station, true});
+        }
+    }
+    for (auto it = m_serving.begin(); it != m_serving.end();)
+    {
+        if (serving.contains(it->first) && !paid.contains(it->first))
+        {
+            ++it;
+            continue;
+        }
+        if (!paid.contains(it->first))
+        {
+            m_changes.push_back({it->first, it->second, false});
+        }
+        it = m_serving.erase(it);
+    }
+}
+
+std::vector<ServeChange> ServeTracker::take()
+{
+    return std::exchange(m_changes, {});
+}
+
+void ServeTracker::clear()
+{
+    m_serving.clear();
+    m_changes.clear();
 }
 
 } // namespace gsscoop::core

@@ -3,6 +3,7 @@
 // customer at a pump becomes the pump's queued customer, so the nozzle and the fill work as for a real
 // one; the result goes to the host, which pays. Game thread only.
 #include "core/protocol/Protocol.h"
+#include "core/sync/ServeClaims.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/FWeakObjectPtr.hpp>
@@ -38,6 +39,8 @@ class FuelClient
     void on_customer_gone(core::NetId id);  // before the replica goes
     // A replica's task ended here. Reports it if it was fuelled at a pump; true for any replica.
     bool on_task_result(HookCall& call);
+    // For the Serve action: holding this pump's nozzle while a host customer is its queued customer.
+    std::vector<core::ServeChange> take_serve_changes() { return m_serve.take(); }
 
   private:
     struct Staged
@@ -55,6 +58,7 @@ class FuelClient
     void keep_at_head(core::NetId pump, Staged& staged);
     RC::Unreal::UObject* bind_car(Staged& staged, RC::Unreal::UObject* replica);
     void prepare_car(RC::Unreal::UObject* car);
+    void track_serving();
     bool is_replica_task(HookCall& call) const;
     bool staged_replica(RC::Unreal::UObject* actor) const;  // queued at a pump and not reported yet
 
@@ -62,6 +66,7 @@ class FuelClient
     std::set<core::NetId> m_reported;        // customers whose fill went to the host
     std::set<core::NetId> m_failed;          // customers that couldn't be staged
     std::vector<core::Message> m_outgoing;
+    core::ServeTracker m_serve;
     double m_next_refresh{};
     ReplicaSpawner m_classes;
     EntityRegistry* m_entities{};

@@ -16,7 +16,7 @@ constexpr double k_action_timeout = 10.0;
 // station actors every later sync system refers to; native class names, subclasses included
 constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf", L"FuelStation", L"CashShop", L"TrashBin"};
 
-core::ActionDone serve_done(const CheckoutClient::ServeChange& change)
+core::ActionDone serve_done(const core::ServeChange& change)
 {
     if (!change.serving)
     {

@@ -1,11 +1,12 @@
 #pragma once
 // Which client serves which host customer (the Serve action, docs/protocol.md "Actions"). A client
-// asks when its checkout of a host customer starts and says when it stops without a result; the host
-// keeps the record here and marks the customer as served in its own game.
+// asks when its checkout or fill of a host customer starts and says when it stops without a result
+// (ServeTracker); the host keeps the record (ServeClaims) and marks the customer as served in its game.
 #include "core/protocol/Protocol.h"
 
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <vector>
 
@@ -48,6 +49,28 @@ class ServeClaims
 
   private:
     std::map<NetId, Claim> m_claims;
+};
+
+struct ServeChange
+{
+    NetId customer{k_no_entity};
+    NetId station{k_no_entity};
+    bool serving{};
+};
+
+// Client side: turns "which host customers is this player serving right now" into Serve changes.
+class ServeTracker
+{
+  public:
+    // serving: customer -> station, this frame. paid: customers whose result went to the host; they need
+    // no stop, since the result finishes them, and are never started again.
+    void update(const std::map<NetId, NetId>& serving, const std::set<NetId>& paid);
+    std::vector<ServeChange> take();
+    void clear();
+
+  private:
+    std::map<NetId, NetId> m_serving;
+    std::vector<ServeChange> m_changes;
 };
 
 } // namespace gsscoop::core

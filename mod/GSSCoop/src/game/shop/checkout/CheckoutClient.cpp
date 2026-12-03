@@ -78,8 +78,7 @@ void CheckoutClient::detach()
     m_pending.clear();
     m_outgoing.clear();
     m_reported.clear();
-    m_serving.clear();
-    m_serve_changes.clear();
+    m_serve.clear();
     m_allow_logged.clear();
     m_allowing = core::k_no_entity;
     m_registers_reset = false;
@@ -131,40 +130,15 @@ void CheckoutClient::tick(double now, std::vector<core::Message>& out)
 // employees leave it alone. A checkout that paid needs no stop: the host finishes the customer.
 void CheckoutClient::track_serving()
 {
-    std::map<core::NetId, core::NetId> now_serving;
+    std::map<core::NetId, core::NetId> serving;
     for (const auto& [station, s] : m_staged)
     {
-        const core::NetId customer = s.basket().customer;
-        if (s.queued() && !m_reported.contains(customer) && minigame_active(s.station()))
+        if (s.queued() && minigame_active(s.station()))
         {
-            now_serving[customer] = station;
+            serving[s.basket().customer] = station;
         }
     }
-    for (const auto& [customer, station] : now_serving)
-    {
-        if (m_serving.emplace(customer, station).second)
-        {
-            m_serve_changes.push_back({customer, station, true});
-        }
-    }
-    for (auto it = m_serving.begin(); it != m_serving.end();)
-    {
-        if (now_serving.contains(it->first))
-        {
-            ++it;
-            continue;
-        }
-        if (!m_reported.contains(it->first))
-        {
-            m_serve_changes.push_back({it->first, it->second, false});
-        }
-        it = m_serving.erase(it);
-    }
-}
-
-std::vector<CheckoutClient::ServeChange> CheckoutClient::take_serve_changes()
-{
-    return std::exchange(m_serve_changes, {});
+    m_serve.update(serving, m_reported);
 }
 
 // Leaving the queue mid-checkout makes every scan fail, so a replica that should go, or a register

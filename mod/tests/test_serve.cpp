@@ -3,6 +3,8 @@
 #include "core/Bytes.h"
 #include "core/sync/ServeClaims.h"
 
+#include <map>
+#include <set>
 #include <vector>
 
 using namespace gsscoop::core;
@@ -57,4 +59,42 @@ TEST(serve_claims_release_all_frees_one_player)
     CHECK(claims.find(101) != nullptr);
     claims.forget(101);
     CHECK(claims.all().empty());
+}
+
+TEST(serve_tracker_starts_and_stops)
+{
+    ServeTracker t;
+    t.update({{100, 10}}, {});
+    auto changes = t.take();
+    CHECK_EQ(changes.size(), std::size_t{1});
+    CHECK(changes[0].serving && changes[0].customer == 100 && changes[0].station == 10);
+    t.update({{100, 10}}, {});
+    CHECK(t.take().empty());  // still serving: nothing new
+    t.update({}, {});
+    changes = t.take();
+    CHECK_EQ(changes.size(), std::size_t{1});
+    CHECK(!changes[0].serving && changes[0].customer == 100 && changes[0].station == 10);
+}
+
+TEST(serve_tracker_paid_needs_no_stop_and_no_restart)
+{
+    ServeTracker t;
+    t.update({{100, 10}}, {});
+    t.take();
+    t.update({{100, 10}}, {100});  // paid while the minigame still shows
+    CHECK(t.take().empty());
+    t.update({}, {100});
+    CHECK(t.take().empty());
+    t.update({{100, 10}}, {100});
+    CHECK(t.take().empty());
+}
+
+TEST(serve_tracker_clear_forgets_everything)
+{
+    ServeTracker t;
+    t.update({{100, 10}, {101, 11}}, {});
+    t.clear();
+    CHECK(t.take().empty());
+    t.update({}, {});
+    CHECK(t.take().empty());  // no stop for what was forgotten
 }

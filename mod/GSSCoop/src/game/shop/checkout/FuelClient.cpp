@@ -160,6 +160,7 @@ void FuelClient::detach()
     m_reported.clear();
     m_failed.clear();
     m_outgoing.clear();
+    m_serve.clear();
     m_next_refresh = 0.0;
     m_running = false;
 }
@@ -188,6 +189,22 @@ void FuelClient::tick(double now, std::vector<core::Message>& out)
             keep_at_head(pump, s);
         }
     }
+    track_serving();
+}
+
+// Picking up the nozzle is when the game itself calls StartAssistant on the pump's customer, and putting
+// it down is StopAssistant, so the host is told at the same moments.
+void FuelClient::track_serving()
+{
+    std::map<core::NetId, core::NetId> serving;
+    for (const auto& [pump, s] : m_staged)
+    {
+        if (s.replica.Get() && nozzle_user(m_entities->actor(pump)))
+        {
+            serving[s.customer] = pump;
+        }
+    }
+    m_serve.update(serving, m_reported);
 }
 
 // Puts the host customer at each pump into that pump's queue here, and takes out one that moved on.

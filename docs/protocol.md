@@ -78,7 +78,7 @@ A generic way for a client to ask the host to do something that only the host ma
 
 | Id | Name | Entity | Args | Reply | Host does |
 |---|---|---|---|---|---|
-| 1 | Serve | the host customer | `u32 stationNetId` (≠ 0), `u8 serving` (1 = the client's checkout of it started, 0 = it stopped without a result) | none | Start: refuses (denied) if the customer isn't at that station, the host player or an employee serves it, another client claimed it, or the client's puppet isn't spawned; else calls `TaskBase:StartAssistant` with the client's puppet. Stop: `StopAssistant` if the puppet is still the assistant. A `CheckoutResult` ends the claim without a stop, and so does the player leaving (with `StopAssistant`) |
+| 1 | Serve | the host customer | `u32 stationNetId` (≠ 0), `u8 serving` (1 = the client's checkout or fill of it started, 0 = it stopped without a result) | none | Start: refuses (denied) if the customer isn't at that station, the host player or an employee serves it, another client claimed it, or the client's puppet isn't spawned; else calls `TaskBase:StartAssistant` with the client's puppet. Stop: `StopAssistant` if the puppet is still the assistant. A `CheckoutResult` ends the claim without a stop, and so does the player leaving (with `StopAssistant`) |
 
 ## Customers
 
