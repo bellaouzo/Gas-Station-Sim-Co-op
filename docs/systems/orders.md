@@ -1,207 +1,210 @@
 # Product orders & delivery
 
-> **Status:** draft.
-> **Sources:** `research/traces/2026-12-01_pc-order-and-delivery.log` (level 2 save, 0.3-144.6 s), dump build `research/dumps/build-22000268`.
+> **Status:** syncing (shared wallet and shared warehouse ship; the truck, its cargo and the pallet are still per machine; truck spawn path, second orders and pallet edge cases are traced-pending).
+> **Sources:** `research/traces/2026-12-01_pc-order-and-delivery.log` (level 2 save, 0.3-144.6 s), dump build `research/dumps/build-22000268-full` (headers, bytecode).
+> **Needed by:** "Delivery truck arrival and unloading".
 
 ## Summary
 
 Covers ordering shop products on the office PC (Delivery tab), paying for them, the delivery truck that brings them, and unloading the truck into the warehouse.
 In co-op, an order must be paid once from the shared money, one truck must arrive for everyone, and the goods must land once in the shared warehouse.
 Key findings:
-- **The whole order is one pallet.** Goods never exist as product actors. They move between `UInventoryComponent`s with `ExportInventoryItems`: pending order (`AGSSGameState.ProductsInventory`) → truck → carried pallet (`LiftBox_C`) → warehouse.
+- **The whole order is one pallet.** Goods never exist as product actors. They move between `UInventoryComponent`s with `ExportInventoryItems`: pending order (`AGSSGameState.ProductsInventory`), then the truck (`AGSSWheeledVehicle.ItemInventory`), the carried pallet (`LiftBox_C`), and the warehouse (the local player's `ItemInventory`).
 - **There is no delivery countdown.** The truck spawned 2.7 s after the order and drove in for about 83 s. The PC "delivery status" is derived from the live AI truck, not from a stored ETA.
-- **Money is per player (`AGSSPlayerState`).** The payment happens inside native `PC_OrderList:TryOrderProducts`, so no money UFunction shows up in the trace.
+- **Money and warehouse are per player in the game** (`AGSSPlayerState.ItemInventory`). The payment happens inside native `PC_OrderList:TryOrderProducts`. The mod already shares both (`MoneyShare`, `WarehouseShare`), so each player orders from their own PC and the goods reach everyone.
 
-The trace covers the whole flow. The player placed one order, the truck arrived, the player opened both doors, carried the pallet into the warehouse, and the driver left (99.1 s). Fuel ordering (`UPC_FuelOrder`) is **not** touched by this trace.
+The trace covers the whole flow: one order, the truck arrives, both doors opened, the pallet carried into the warehouse, the driver leaves (99.1 s). Fuel ordering (`UPC_FuelOrder`) is in `fuel.md`.
 
 ## Classes
 
 | Class | Kind | Role |
 |---|---|---|
-| `AComputer` → `Computer_C` (`/Game/Blueprints/Buildings/Computer`) | native → BP | The office PC. `SimpleInteraction` opens `WBP_MainPC_C` |
-| `UMainPC` → `WBP_MainPC_C` (`/Game/NewUI/PC/`) | native → BP widget | PC shell: `ChangeTab`, `ChangeTabByCard`, `GetCurrentTab` |
+| `AComputer` / `Computer_C` (`/Game/Blueprints/Buildings/Computer`) | native / BP | The office PC. `SimpleInteraction` opens `WBP_MainPC_C` |
+| `UMainPC` / `WBP_MainPC_C` (`/Game/NewUI/PC/`) | native / BP widget | PC shell: `ChangeTab`, `ChangeTabByCard`, `GetCurrentTab` |
 | `PC_Delivery_C : PC_Selectable_Base_Tab_C` (`/Game/NewUI/PC/PcTabs/`) | BP widget | The Delivery card/tab. Opens the supply screen |
-| `PC_Supply_Base_WBP_C` (instance `PC_Supply_Products_WBP_C`), `PC_SupplyBox_C`, `PC_SupplySlot_C`, `PC_Product_ItemSlot_C : PC_ItemSlotBase_C` (`/Game/NewUI/PC/PcInnerTabs/`) | BP widgets | The catalogue: category boxes (gated by `CheckBuidlingHasProperlevel`), product slots with price and stock (`SetStockAmmount`), the buy button (`BuyButtonProduct` → `OnAddToCart`) |
-| `UPC_OrderList` → `PC_OrderList_WBP_C` | native → BP widget | **The basket and the commit.** `OrderBasket` (`TArray<FBasketItemStruct>`), `OrderCards`, `DeliveryCost`, `DeliveryTreshold`, `VehicleToSpawn`. `AddToShoppingBasket`, `GetBasketCost(bool& WasFeeAdded)`, `GetBasketCapacity`, **`TryOrderProducts`**, `OrderProducts(Vehicle, PlayerState, Player)`, `BuyCards`, presets |
-| `UPC_OrderList_Position` → `PC_OrderList_Position_WBP_C` | native → BP widget | One basket line (`UpdatePosition`, `SetStockAmount` → `GameplayHelper:GetAmountOfItemOnShelf`) |
-| `UPC_OrderPreset` → `PC_OrderPreset_WBP_C` | native → BP widget | Saved basket presets (`GSS_NewHud:GetOrderPresets`, save `FGameStateSave.ProductsPreset`) |
-| `UPC_DeliveryStatus` → `WBP_ShopOrder_Animation_C` (`/Game/UI/`) | native → BP widget | The "truck on the road" animation. `CheckForDeliveryStatus(FTimeStruct)` → `GSSGameState_BP_C:DeliveryStatus` → `StartDeliveryAnimation(IsDeliveryOnTheRoad, bRoadBack)` |
-| `AGSSGameState` → `GSSGameState_BP_C` → `GSSGameState_BP_AiManger_C` | native → BP | `ProductsInventory` (**pending order stock**, *hypothesis, strongly supported*), `MainPlayerOrderM` (`FAllPlayerOrders`), `AddBoughtActor`, `GetProductBuyPrice(Curve, DayOffset)`, `GetProductCurrentPriceToAverageRatio`. BP: `DeliveryStatus(VehicleClass, bDelivery, TaskClass)` → `Delivery Status Old` → `GameManagerLibrary:GetAIManager` |
-| `AGSSPlayerState` → `GSSPlayerState_BP_C` | native → BP | **Money**: `GetMoney`, `HasEnoughMoney`, `SubtractMoney(EEconomyDetailedYieldType, Quantity, money, bTrackEconomy, EMoneyType)`, `AddMoney(...)`, delegate `OnCharacterMoneyDelegate(Money, Difference, YieldType)`. Also has an `ItemInventory` |
-| `UAIManager` → `AIManager_BP_C` (component `AIManager_BP1` on the game state) | native → BP | `SetupDeliveryCars(Character, Vehicle)` gives the driver its task and loads the truck. Fields `ComingVehicles`, `VehiclesToSpawn`, `DeliveryCharactersToSpawn`, `NBM_DeliveryCharactersToSpawn`, `DeliveryBox` |
-| `ProductsTruck_BP_C : 00_Vehicle_C` (`/Game/Blueprints/Vehicles/`) | BP vehicle | The delivery truck. Child actors `SupBox`, `TruckDoor_L_BP`, `TruckDoor_R_BP`. `LoadInventoryTruck(Target)` → `Old Load Inventory Truck(Target)`, `SetTruckDoorsOpen(bool)`, `VehicleInteractMode(bool)`, `IsProductsDeliveryTruck` |
-| `TruckDoor_L_BP_C`, `TruckDoor_R_BP_C` (`.../VehicleParts/`) | BP `AVehiclePart` | Rear doors. `SimpleInteraction` → `OpenDoorR` (timeline) |
-| `ASupBox : AItemBox` → `SupBox_BP_C` (`/Game/Blueprints/Items/`) | native → BP | The crate shown in the truck. `TruckInventory`, `bCanBePickedUp`. `ChangeInventory`, `UpdateItemBox`, `OnInventoryUpdated_CheatCheck`. `SimpleInteraction` spawns the pallet |
-| `AItemBox` → `LiftBox_C` (`/Game/Blueprints/Items/LiftBox`) | native → BP | **The carried pallet.** `InventoryComponent` (from `AItemBox`), `OtherInventory`, `Shelf`, `CanPlace`, `Markers`, `IsAirplane`, `LiftBoxShelvFind`. LMB drops it into storage |
+| `PC_Supply_Base_WBP_C` (instance `PC_Supply_Products_WBP_C`), `PC_SupplyBox_C`, `PC_SupplySlot_C`, `PC_Product_ItemSlot_C : PC_ItemSlotBase_C` (`/Game/NewUI/PC/PcInnerTabs/`) | BP widgets | The catalogue: category boxes (gated by `CheckBuidlingHasProperlevel`), product slots with price and stock (`SetStockAmmount`), the buy button (`OnAddToCart`) |
+| `UPC_OrderList` / `PC_OrderList_WBP_C` | native / BP widget | **The basket and the commit.** `OrderBasket` (`TArray<FBasketItemStruct>`), `OrderCards`, `DeliveryCost`, `DeliveryTreshold`, `VehicleToSpawn`. `AddToShoppingBasket`, `GetBasketCost(bool& WasFeeAdded)`, `GetBasketCapacity`, **`TryOrderProducts`**, `OrderProducts(Vehicle, PlayerState, Player)`, `BuyCards`, presets |
+| `UPC_OrderList_Position` / `PC_OrderList_Position_WBP_C` | native / BP widget | One basket line (`UpdatePosition`, `SetStockAmount`, `GameplayHelper:GetAmountOfItemOnShelf`) |
+| `UPC_OrderPreset` / `PC_OrderPreset_WBP_C` | native / BP widget | Saved basket presets (`GSS_NewHud:GetOrderPresets`, save `FGameStateSave.ProductsPreset`) |
+| `UPC_DeliveryStatus` / `WBP_ShopOrder_Animation_C` (`/Game/UI/`) | native / BP widget | The "truck on the road" animation. `CheckForDeliveryStatus(FTimeStruct)`, `GSSGameState_BP_C:DeliveryStatus`, `StartDeliveryAnimation(IsDeliveryOnTheRoad, bRoadBack)` |
+| `AGSSGameState` / `GSSGameState_BP_C` / `GSSGameState_BP_AiManger_C` | native / BP | `ProductsInventory` (**pending order stock**), `MainPlayerOrderM` (`FAllPlayerOrders`), `AddBoughtActor`, `GetProductBuyPrice(Curve, DayOffset)`, `GetProductCurrentPriceToAverageRatio`. BP: `DeliveryStatus(VehicleClass, bDelivery, TaskClass)`, `Delivery Status Old`, `GameManagerLibrary:GetAIManager` |
+| `AGSSPlayerState` / `GSSPlayerState_BP_C` | native / BP | **Money and warehouse**, both in its `ItemInventory` (`money.md`, `shop.md`). `GetMoney`, `HasEnoughMoney`, `SubtractMoney`, `AddMoney`, delegate `OnCharacterMoneyDelegate` |
+| `UAIManager` / `AIManager_BP_C` (component on the game state) | native / BP | `SetupDeliveryCars(Character, Vehicle)` gives the driver its task and loads the truck. `SpawnAICharacterSynchronously`, `GetCharacterRequiredByVehicle`. Fields `ComingVehicles`, `DeliveryCharactersToSpawn`, `NBM_DeliveryCharactersToSpawn`, `DeliveryBox` |
+| `ProductsTruck_BP_C : 00_Vehicle_C` (`/Game/Blueprints/Vehicles/`) | BP vehicle | The delivery truck. Child actors `SupBox`, `TruckDoor_L_BP`, `TruckDoor_R_BP`. `LoadInventoryTruck(Target)`, `Old Load Inventory Truck`, `SetTruckDoorsOpen(bool)`, `VehicleInteractMode(bool)`, `IsProductsDeliveryTruck` (`vehicles.md`) |
+| `TruckDoor_L_BP_C`, `TruckDoor_R_BP_C` (`.../VehicleParts/`) | BP `AVehiclePart` | Rear doors. `SimpleInteraction` then `OpenDoorR` (timeline), `bOpen` |
+| `ASupBox : AItemBox` / `SupBox_BP_C` (`/Game/Blueprints/Items/`) | native / BP | The crate shown in the truck. `TruckInventory` (set by `ChangeInventory` to the truck's `ItemInventory`), `bCanBePickedUp`, `UpdateItemBox`. `SimpleInteraction` spawns the pallet |
+| `AItemBox` / `LiftBox_C` (`/Game/Blueprints/Items/LiftBox`) | native / BP | **The carried pallet.** `InventoryComponent`, `OtherInventory`, `Shelf`, `CanPlace`, `Markers`, `IsAirplane`, `LiftBoxShelvFind`. LMB drops it into storage; it also has an RMB event and save hooks |
 | `MagazineShelf_C` (`/Game/Blueprints/Buildings/`) | BP | Warehouse rack visuals (`Inventory`, `RefreshShelvs`), same as `shop.md` |
-| `GoToMagazine_C : UIteractableActorTask` (`/Game/Blueprints/AI/Humans/Task/`) | BP AI task | The driver's task. Waits until the truck is unloaded, then `CloseVehicleDoors` and finishes |
-| `DeliveryMarker_BP_C : AObjectiveMarker`, `ObjectiveMarker_BP_C` (`/Game/Blueprints/Events/`) | BP | HUD markers for the truck and for the pallet's drop target (`GSSFunctionLibrary:CreateObjectiveMarker`) |
+| `GoToMagazine_C : UIteractableActorTask` (`/Game/Blueprints/AI/Humans/Task/`) | BP AI task | The driver's task. Waits until the truck's `ItemInventory` is empty, then `CloseVehicleDoors` and finishes |
+| `DeliveryMarker_BP_C : AObjectiveMarker`, `ObjectiveMarker_BP_C` (`/Game/Blueprints/Events/`) | BP | HUD markers for the truck and the pallet's drop target (`GSSFunctionLibrary:CreateObjectiveMarker`) |
 | `OpenMagazine_C : AInteractableBuilding` | BP | The warehouse door lever. Used after the unload (103.3 s); not part of the delivery |
-| `UEconomyTracker` (`ProductBought`, `AddNewDailyEconomyInfoOrder`) | native | Economy stats. Not seen in the trace (called natively, *hypothesis*) |
-| `UQuestChallengeManager:StatUpdated` | native | Quest stat hook that fires on the order |
-| Same pattern, not traced: `UPC_FuelOrder` (`fuel.md`), `UPC_GarbageDeliveryTab`, car-parts and ice-cream orders (`EOrdersType`), airport storage (`LiftBox_C.IsAirplane`, `SupBox_BP_C.IsAirplane`) | native/BP | Other PC orders that use the same delivery-vehicle mechanism *(hypothesis)* |
+| `UEconomyTracker` (`ProductBought`, `AddNewDailyEconomyInfoOrder`), `UQuestChallengeManager:StatUpdated` | native | Economy and quest stats. `StatUpdated` fires on the order |
+| Same pattern, not traced: `UPC_FuelOrder` (`fuel.md`), `UPC_GarbageDeliveryTab`, car-parts and ice-cream orders (`EOrdersType`), airport storage (`IsAirplane`) | native / BP | Other PC orders using the same delivery-vehicle mechanism (`AIManager_BP_C:SetupDeliveryCars` branches on every truck type) |
 
 ## State
 
 | Where (`Class.Field`) | Type | Meaning | Changes when |
 |---|---|---|---|
-| `UPC_OrderList.OrderBasket` (+ `OrderCards`) | `TArray<FBasketItemStruct{ItemToAdd, Quantity, RestockAmount, Price, DataTableItemName, ...}>` | The basket being built. **Local UI.** Note that `Price` is cached in the basket | `AddToShoppingBasket`, position edits, presets |
+| `UPC_OrderList.OrderBasket` (+ `OrderCards`) | `TArray<FBasketItemStruct{ItemToAdd, Quantity, RestockAmount, Price, DataTableItemName, ...}>` | The basket being built. **Local UI.** `Price` is cached in the basket | `AddToShoppingBasket`, position edits, presets |
 | `UPC_OrderList.DeliveryCost`, `DeliveryTreshold` | int32 | Delivery fee, and the basket value above which it is free *(hypothesis)* | data |
-| `AGSSPlayerState` money (no field in the dump; `GetMoney`) | float | **Player money.** Per `PlayerState` | `SubtractMoney` inside `TryOrderProducts` *(hypothesis)* |
-| `AGSSGameState.ProductsInventory` / save `FGameStateSave.ProductsInventory` | `UInventoryComponent` / `TArray<FSlotStruct>` | **Ordered goods not yet delivered** *(hypothesis: it is the source of the truck load)*. Saved, so an order survives a reload | Filled by the order *(not visible)*; emptied into the truck by `ExportInventoryItems` |
+| `AGSSPlayerState.ItemInventory.money` | float | **Money.** Per player in the game; one shared wallet in co-op (`MoneyShare`) | `SubtractMoney` inside `TryOrderProducts` *(hypothesis)* |
+| `AGSSGameState.ProductsInventory` / save `FGameStateSave.ProductsInventory` | `UInventoryComponent` / `TArray<FSlotStruct>` | **Ordered goods not yet delivered.** Saved, so an order survives a reload | Filled natively 1.15 s after the order (probe 2); exported into the truck by `Old Load Inventory Truck` |
 | `AGSSGameState.MainPlayerOrderM` (`FAllPlayerOrders`), save `PreviousOrderProducts` | struct | Order history ("previous order"), per `EOrdersType` | order commit *(hypothesis)* |
-| `AGSSGameState` bought-actor stats | — | `AddBoughtActor(Class, Amount)` | order commit (1 call for 1 basket line) |
-| `UAIManager.ComingVehicles` / `VehiclesToSpawn` | arrays | The delivery vehicle queued for spawning *(hypothesis)* | order commit → truck spawn |
-| Truck cargo: `ProductsTruck_BP_C` inventory, mirrored by `SupBox_BP_C.TruckInventory` | `UInventoryComponent` (`ItemInventory`, *hypothesis*: the `AGSSWheeledVehicle.ItemInventory`) | What the truck carries | `LoadInventoryTruck` at spawn; emptied when the pallet is taken |
-| `TruckDoor_*_BP_C` open state, `ProductsTruck_BP_C:SetTruckDoorsOpen` | bool | Rear doors | player `SimpleInteraction`; driver `CloseVehicleDoors` |
+| `AGSSGameState` bought-actor stats | n/a | `AddBoughtActor(Class, Amount)` | order commit (1 call for 1 basket line) |
+| `UAIManager.ComingVehicles` | `TArray<TSubclassOf<AGSSWheeledVehicle>>` | Special vehicles on the way; read by `Delivery Status Old` | truck event graphs (`vehicles.md`) |
+| `AGSSWheeledVehicle.ItemInventory` on `ProductsTruck_BP_C`, mirrored by `SupBox_BP_C.TruckInventory` | `UInventoryComponent*` | **Truck cargo.** `Old Load Inventory Truck` exports into the truck's `ItemInventory` and hands it to the crate with `ChangeInventory` | `LoadInventoryTruck` at spawn; emptied when the pallet is taken |
+| `TruckDoor_*_BP_C.bOpen` | bool | Rear doors | player `SimpleInteraction`; driver `CloseVehicleDoors` (`SetTruckDoorsOpen`) |
 | `LiftBox_C.InventoryComponent` | `UInventoryComponent` | Goods on the carried pallet | `ExportInventoryItems` from the truck; exported to the warehouse on drop |
-| Who holds the pallet: `AGSSCharacterBase.HandleActor` | `AActor*` | The carrier | `SetHandleActor` / `ReleaseHeldItem` (see `interaction.md`) |
-| `AGSSPlayerState.ItemInventory` | `UInventoryComponent` | Warehouse stock. The same component holds the wallet (`money.md`) | pallet drop |
-| `GoToMagazine_C.Inventory` | `UInventoryComponent*` | The inventory the driver waits on *(hypothesis: the truck's)* | task init |
+| `LiftBox_C.Shelf`, `CanPlace` | ref, bool | The rack under the crosshair and whether the pallet can go there | `LiftBoxShelvFind` (line trace from the player's eyes) every tick |
+| Who holds the pallet: `AGSSCharacterBase.HandleActor` | `AActor*` | The carrier | `SetHandleActor` / `ReleaseHeldItem` (`interaction.md`) |
+| `AGSSPlayerState.ItemInventory` `Slots` | `FSlotStruct[]` | **Warehouse stock.** The pallet drops into the local player character's `ItemInventory` (or `AirplaneItemInventory`), the same component | pallet drop |
 
 ## Flow
 
-Trace `2026-12-01_pc-order-and-delivery.log`. Delivery-status polling, the 0.2 s truck notification ticker, customers and animation are left out unless they matter.
+Trace `pc-order-and-delivery.log`. Delivery-status polling, the 0.2 s truck notification ticker, customers and animation are left out unless they matter.
 
 **A. Opening the PC and the Delivery tab (0.301-4.329)**
-1. (0.301) `Action_LPM_Pressed` → `ForceTraceLine` → `Computer_C:SimpleInteraction` (S) → `GSS_NewHud:TryCreateGSSWidget` (N) → `Money_Widget_WBP_C:Construct` → **`GSSPlayerState:GetMoney`** (N) → `WBP_MainPC_C:Construct` → `MainPC:ChangeTab` → `PC_Home_C:Construct`.
-2. (3.234) `PC_TopMenuButton:CustomOnClicked` → `PC_Delivery_C:Construct`, then `WBP_PC_Card_C:Construct` ×3.
-3. (4.284) Clicking the card: `PC_Selectable_Base_Tab_C:OnClicked` → `MainPC:ChangeTabByCard` → `WBP_ShopOrder_Animation_C:Construct`, `PC_Supply_Base_WBP_C:Construct` → `PC_SupplyBox_C:Initialize` ×5 → `PC_SupplySlot_C:Construct` ×12, `CheckBuidlingHasProperlevel` (`InteractableActor:GetActorLevel` on `Gas_Station_1_BP`).
-4. (4.329) `PC_OrderList_WBP_C:Construct` → `InventoryComponent:CalculateAndGetCurrentCappacity` on **`AirplaneItemInventory`**, `PC_OrderPreset_WBP_C:OnOpen` ×3 → `GSS_NewHud:GetOrderPresets`.
-5. (4.329, then every ~1.0 s until 24.97) `PC_DeliveryStatus:CheckForDeliveryStatus(FTimeStruct)` (N) → `GSSGameState_BP_C:DeliveryStatus` → `Delivery Status Old` → `GameManagerLibrary:GetAIManager` → `WBP_ShopOrder_Animation_C:StartDeliveryAnimation`. It takes an `FTimeStruct`, and the polling has a gap during the pause menu (21.16 → 23.97), so it runs on **game time** (*hypothesis: bound to `AGSSGameState.OnGameTimeUpdated`*). It keeps polling after the PC closes until 24.97 (probably until the widget is garbage-collected, *hypothesis*).
+1. (0.301) `Action_LPM_Pressed`, `ForceTraceLine`, `Computer_C:SimpleInteraction` (S), `GSS_NewHud:TryCreateGSSWidget` (N), `Money_Widget_WBP_C:Construct`, **`GSSPlayerState:GetMoney`** (N), `WBP_MainPC_C:Construct`, `MainPC:ChangeTab`, `PC_Home_C:Construct`.
+2. (3.234) `PC_TopMenuButton:CustomOnClicked`, `PC_Delivery_C:Construct`, then `WBP_PC_Card_C:Construct` x3.
+3. (4.284) Clicking the card: `PC_Selectable_Base_Tab_C:OnClicked`, `MainPC:ChangeTabByCard`, `WBP_ShopOrder_Animation_C:Construct`, `PC_Supply_Base_WBP_C:Construct`, `PC_SupplyBox_C:Initialize` x5, `PC_SupplySlot_C:Construct` x12, `CheckBuidlingHasProperlevel` (`InteractableActor:GetActorLevel` on `Gas_Station_1_BP`).
+4. (4.329) `PC_OrderList_WBP_C:Construct`, `InventoryComponent:CalculateAndGetCurrentCappacity` on **`AirplaneItemInventory`**, `PC_OrderPreset_WBP_C:OnOpen` x3, `GSS_NewHud:GetOrderPresets`.
+5. (4.329, then every ~1.0 s until 24.97) `PC_DeliveryStatus:CheckForDeliveryStatus(FTimeStruct)` (N), `GSSGameState_BP_C:DeliveryStatus`, `Delivery Status Old`, `GameManagerLibrary:GetAIManager`, `WBP_ShopOrder_Animation_C:StartDeliveryAnimation`. It pauses with the pause menu (21.16 to 23.97), so it runs on **game time** *(hypothesis: bound to `AGSSGameState.OnGameTimeUpdated`)*.
 
 **B. Choosing products (5.903-7.103)**
-1. (5.903) `PC_SupplySlot_C:ActionButton` → `PC_SupplyBox_C:OnSlotClicked` → `PC_Supply_Base_WBP_C:OnSupplyClicked` → `OnClicked` → `CreateSlots` → `PC_Product_ItemSlot_C:Construct` ×6 → **`GSSGameState:GetProductBuyPrice`** ×12, `GetProductCurrentPriceToAverageRatio` ×12, `PC_ItemSlotBase_C:SetStockAmmount` → `GameplayHelper:GetAmountOfItemOnShelf`. Prices come from a per-day price curve (`GetProductBuyPrice(ProductPriceCurve, DayOffset)`).
-2. (7.103) Buy button: `PC_ItemSlotBase_C:BuyButtonProduct` → `PC_Supply_Base_WBP_C:OnAddToCart` → **`PC_OrderList:AddToShoppingBasket(FBasketItemStruct)`** (N) → `PC_OrderList_Position_WBP_C:Construct` / `UpdatePosition` / `SetStockAmount`. Purely local UI; no prices are re-read at order time.
+1. (5.903) `PC_SupplySlot_C:BndEvt__PC_SupplySlot_ActionButton_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature`, `PC_SupplyBox_C:OnSlotClicked`, `PC_Supply_Base_WBP_C:OnSupplyClicked`, `OnClicked`, `CreateSlots`, `PC_Product_ItemSlot_C:Construct` x6, **`GSSGameState:GetProductBuyPrice`** x12, `GetProductCurrentPriceToAverageRatio` x12, `PC_ItemSlotBase_C:SetStockAmmount`, `GameplayHelper:GetAmountOfItemOnShelf`. Prices come from a per-day curve.
+2. (7.103) Buy button: `PC_ItemSlotBase_C:BndEvt__PC_ItemSlot_BuyButtonProduct_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature`, `PC_Supply_Base_WBP_C:OnAddToCart`, **`PC_OrderList:AddToShoppingBasket(FBasketItemStruct)`** (N), `PC_OrderList_Position_WBP_C:Construct` / `UpdatePosition` / `SetStockAmount`. Purely local UI.
 
-**C. Placing the order (9.122-9.889)**
-1. (8.220) `PC_OrderList_WBP_C:BuccketButton` (S) clicked (basket focus; no game effect).
-2. (9.122) **`PC_OrderList:TryOrderProducts`** (N), top level (the native `BuyButton`). No UFunction children: the money check, `SubtractMoney`, `OrderProducts(...)` and the `ProductsInventory` fill all run as direct native calls *(hypothesis)*.
-3. (9.139, next frame) In this order: `GSSGameState_BP_C:DeliveryStatus`, then **`Money_Widget_WBP_C:MoneyUpdate`** ×2 → `WBPHud_Money_Anim_C:PlayMinusAnimation` (money went down, so `OnCharacterMoneyDelegate` fired, *hypothesis*), then `QuestChallengeManager:StatUpdated`, then **`GSSGameState:AddBoughtActor`** (N, one call for one basket line), then `PC_OrderList_Position_WBP_C:Destruct` (basket cleared).
-4. (9.889) Escape → `WBP_MainPC_C:CustomEscape` → `GSS_NewHud:DestroyGSSWidget` → `WBP_MainPC_C:Destruct`.
+**C. Placing the order (8.220-9.889)**
+1. (8.220) `PC_OrderList_WBP_C:BndEvt__PC_OrderList_WBP_BuccketButton_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature` (S): basket focus, no game effect.
+2. (9.122) **`PC_OrderList:TryOrderProducts`** (N), top level (the native `BuyButton`). No UFunction children: the money check, `SubtractMoney`, `OrderProducts(...)` and the truck class load run as direct native calls *(hypothesis)*.
+3. (9.139, next frame) `GSSGameState_BP_C:DeliveryStatus`, **`Money_Widget_WBP_C:MoneyUpdate`** x2, `WBPHud_Money_Anim_C:PlayMinusAnimation`, `QuestChallengeManager:StatUpdated`, **`GSSGameState:AddBoughtActor`** (N, one call per basket line), `PC_OrderList_Position_WBP_C:Destruct` (basket cleared).
+4. (9.889) Escape: `WBP_MainPC_C:CustomEscape`, `GSS_NewHud:DestroyGSSWidget`, `WBP_MainPC_C:Destruct`.
 
 **D. Truck spawn (11.806-12.839), 2.7 s after the order**
-1. (11.806) `00_Vehicle_C:IsTouristBus` on `Default__ProductsTruck_BP_C` (spawn checks on the CDO). (11.823) Driver anim BP initialises.
-2. (11.839) `SupBox_BP_C:ReceiveBeginPlay` → `ChangeInventory` → `UpdateItemBox`; `ProductsTruck_BP_C:ReceiveBeginPlay`; `VehiclePart:UpdateVehiclePart` on both doors.
-3. (11.839) **`AIManager_BP_C:SetupDeliveryCars` → `AIManager:SetupDeliveryCars(Character, Vehicle)`** (N) →
+1. (11.806) `00_Vehicle_C:IsTouristBus` on `Default__ProductsTruck_BP_C` (spawn checks on the class default, muted parent). (11.823) Driver anim BP initialises.
+2. (11.839) `SupBox_BP_C:ReceiveBeginPlay`, `ChangeInventory`, `UpdateItemBox`; `ProductsTruck_BP_C:ReceiveBeginPlay`; `VehiclePart:UpdateVehiclePart` on both doors.
+3. (11.839) **`AIManager_BP_C:SetupDeliveryCars`, then `AIManager:SetupDeliveryCars(Character, Vehicle)`** (N):
    - `ProductsTruck_BP_C:IsProductsDeliveryTruck`, `GSSFunctionLibrary:LoadTaskIfNeeded`
-   - **`ProductsTruck_BP_C:LoadInventoryTruck(Target)` → `Old Load Inventory Truck` → `InventoryComponent:ExportInventoryItems` on `ProductsInventory`** (N). This is the game-state pending inventory being copied into the truck. Then `SupBox_BP_C:OnInventoryUpdated_Event_0` → `UpdateItemBox` (the crate appears)
+   - **`ProductsTruck_BP_C:LoadInventoryTruck(Target)`, `Old Load Inventory Truck`, `InventoryComponent:ExportInventoryItems`** from `ProductsInventory` into the truck's `ItemInventory`, then `SupBox_BP_C:ChangeInventory` and `OnInventoryUpdated_Event_0`, `UpdateItemBox` (the crate appears)
    - `GoToMagazine_C:InitializeTask` (the driver's task).
-   The spawn trigger itself isn't visible (no UFunction parent). It is probably an async class load plus the AI spawn path *(hypothesis)*.
-4. (12.006 → end, every 0.2 s) `ProductsTruck_BP_C:IsProductsDeliveryTruck` → `GSS_Notification_Manager:CreateNotification` (side-notification ticker; the caller is muted, probably the truck's `ReceiveTick`).
-5. (12.839) `00_Vehicle_C:OnTimePassed` (truck, 1 s after spawn) → `GSSFunctionLibrary:CreateObjectiveMarker` → `DeliveryMarker_BP_C:ReceiveBeginPlay` → `Find Delivery Marker Class`.
+   The spawn trigger isn't visible (no UFunction parent): an async load of the truck class, then a native spawn (probe 2 below).
+4. (12.006 to the end, every 0.2 s) `ProductsTruck_BP_C:IsProductsDeliveryTruck`, `GSS_Notification_Manager:CreateNotification` (side notification; caller muted, probably `ProductsTruck_BP_C:ReceiveTick`).
+5. (12.839) `00_Vehicle_C:OnTimePassed`, `GSSFunctionLibrary:CreateObjectiveMarker`, `DeliveryMarker_BP_C:ReceiveBeginPlay`, `Find Delivery Marker Class`.
 
 **E. Arrival (94.821), 83 s of driving after the spawn**
-1. (94.821) `BTT_LeaveCar_C:ReceiveExecuteAI` → `ProductsTruck_BP_C:VehicleInteractMode` (the truck parks; the doors become interactable). No other "arrived" event exists.
+1. (94.821) `BTT_LeaveCar_C:ReceiveExecuteAI`, `ProductsTruck_BP_C:VehicleInteractMode` (the truck parks; the doors become interactable). No other "arrived" event exists. The driver stays in the cab (`vehicles.md`).
 
 **F. Unloading (95.189-99.139)**
-1. (95.189) `TruckDoor_L_BP_C:SimpleInteraction` (S) → `OpenDoorR`. (95.722) the same on `TruckDoor_R_BP_C`. Both doors are player-opened, and both checked by `Product:GetAllowInteraction` (N).
-2. (96.455) Empty-handed LMB on the crate: **`SupBox_BP_C:SimpleInteraction`** (S) →
-   - `LiftBox_C:ReceiveBeginPlay` (**a new pallet actor is spawned**) → `CreateObjectiveMarker` ×2 (drop-target markers)
-   - `GSSCharacterBase:SetHandleActor` (N) → `UpdateHandleActor`, `OnHandleActorUpdated`, `GSS_ThrowMiniGame_WBP_C:CustomEvent_0` (the player now holds the pallet)
-   - **`InventoryComponent:CleanInventory`** on the pallet (`InventoryComponent`), then **`ExportInventoryItems`** on the truck inventory (`ItemInventory`) → `SupBox_BP_C:OnInventoryUpdated_Event_0` → `UpdateItemBox` (the crate empties).
-3. (99.122) LMB while carrying: **`LiftBox_C:InpActEvt_LPM`** (S) →
-   - **`InventoryComponent:ExportInventoryItems`** on the pallet → `MagazineShelf_C:OnInventoryUpdated_Event_0` → `RefreshShelvs` on `MagazineShelf2_5` and `MagazineShelf3` (**goods are now in the warehouse**)
-   - `LiftBox_C:ReceiveDestroyed` → `ObjectiveMarker_BP_C:ReceiveDestroyed` ×2 → `GSSPlayerCharacter:ReleaseHeldItem`
+1. (95.189) `TruckDoor_L_BP_C:SimpleInteraction` (S), `OpenDoorR`. (95.722) the same on `TruckDoor_R_BP_C`. Both doors are player-opened, both checked by `Product:GetAllowInteraction` (N).
+2. (96.455) Empty-handed LMB on the crate: **`SupBox_BP_C:SimpleInteraction`** (S):
+   - `GameplayStatics:BeginDeferredActorSpawnFromClass` / `FinishSpawningActor`: `LiftBox_C:ReceiveBeginPlay` (**a new pallet actor**), `CreateObjectiveMarker` x2 (drop-target markers)
+   - `GSSCharacterBase:SetHandleActor` (N), `UpdateHandleActor`, `OnHandleActorUpdated`, `GSS_ThrowMiniGame_WBP_C:CustomEvent_0` (the player now holds the pallet)
+   - **`InventoryComponent:CleanInventory`** on the pallet, then **`ExportInventoryItems`** from `SupBox_BP_C.TruckInventory` into it, `SupBox_BP_C:OnInventoryUpdated_Event_0`, `UpdateItemBox` (the crate empties).
+3. (99.122) LMB while carrying: **`LiftBox_C:InpActEvt_LPM_K2Node_InputActionEvent_1`** (S):
+   - **`InventoryComponent:ExportInventoryItems`** from the pallet into the player's `ItemInventory`, `MagazineShelf_C:OnInventoryUpdated_Event_0`, `RefreshShelvs` on `MagazineShelf2_5` and `MagazineShelf3` (**goods are in the warehouse**)
+   - `LiftBox_C:ReceiveDestroyed`, `ObjectiveMarker_BP_C:ReceiveDestroyed` x2, `GSSPlayerCharacter:ReleaseHeldItem`
    - `SupBox_BP_C:OnInventoryUpdated_Event_0`
-   - **`GoToMagazine_C:FinishBeginTask`** → `TaskBase:FinishBeginTask` → `WBP_3D_Dialog_C:PlayDialogue` (driver line) → `GoToMagazine_C:CloseVehicleDoors` → `ProductsTruck_BP_C:SetTruckDoorsOpen` → `OpenDoorR` on both doors (closing) → `TaskBase:FinishEndTask` → `GoToHome_C:InitializeTask` / `StartTask`.
-4. (99.139) `BTT_DriverToNextTarget_C:ReceiveExecuteAI` → `VehicleInteractMode` (the truck drives off).
+   - **`GoToMagazine_C:FinishBeginTask`**, `TaskBase:FinishBeginTask`, `WBP_3D_Dialog_C:PlayDialogue` (driver line), `GoToMagazine_C:CloseVehicleDoors`, `ProductsTruck_BP_C:SetTruckDoorsOpen`, `OpenDoorR` on both doors (closing), `TaskBase:FinishEndTask`, `GoToHome_C:InitializeTask` / `StartTask`.
+4. (99.139) `BTT_DriverToNextTarget_C:ReceiveExecuteAI`, `VehicleInteractMode` (the truck drives off).
 
-So one carry unloads the whole order. **No `AddSoftItem` is involved.** Every `AddSoftItem` in this trace is a customer car's trunk loot (`BackMask:AwardProduct`, 16.1 s, 49.6 s, 144.6 s) or customer shopping (`TakeProduct_Base_C`, 120.7 s and later). See `customers.md`.
+One carry unloads the whole order. **No `AddSoftItem` is involved.** Every `AddSoftItem` in this trace is trunk loot (`BackMask:AwardProduct`) or customer shopping (`TakeProduct_Base_C`); see `customers.md`.
+`GoToMagazine_C`'s tick reads `InventoryComponent:IsEmpty` on the truck's `ItemInventory` and the local player's `GetHandleActor`, so the driver leaves once the truck is empty and the pallet is no longer in that machine's player's hands *(hypothesis: on the host this checks the host's player only)*.
 
 ## Hook points
 
+Natives called from Blueprint bytecode (`ExportInventoryItems`, `SetupDeliveryCars` from its BP override) can't be skipped (ADR 0002); block their Blueprint callers.
+
 | Function | Pre/Post | Use |
 |---|---|---|
-| `PC_OrderList:TryOrderProducts` (N) | pre | **Client:** block it. Read `UPC_OrderList.OrderBasket` (and `OrderCards`), send `ProductOrderRequest`, and clear the basket only on the host's `ok`. **Host:** let it run for the host's own orders |
-| `GSSGameState:AddBoughtActor` (N) | post (host) | The only visible **commit signal**, with the class and amount per basket line. Use it to confirm a host-local order and broadcast `ProductOrderResult` |
-| `GSSPlayerState` money (`SubtractMoney` / `AddMoney`, or `OnCharacterMoneyDelegate`) | post (host) | Broadcast `MoneyState`. The trace shows no money UFunction, so detect changes by polling `GetMoney`, by binding the delegate, or with `Money_Widget_WBP_C:MoneyUpdate` as a fallback |
-| `AIManager:SetupDeliveryCars` (N) | post (host) | **Delivery spawn detection.** It gives the truck and driver. Send them as an AI replica (`customers.md` `SpawnCustomer`), plus `DeliveryCargo` |
-| `ProductsTruck_BP_C:LoadInventoryTruck` (S) | pre (client) / post (host) | **Client:** skip it (its replica truck must not pull from a local `ProductsInventory`). **Host:** read the truck inventory → `DeliveryCargo` |
-| `InventoryComponent:ExportInventoryItems` (N) | pre/post | **The goods mover** for every delivery step. **Client:** suppress it when the source is `ProductsInventory`, a truck or a `LiftBox_C`. **Host:** after it runs, broadcast the result (`DeliveryCargo`, `WarehouseStock`) |
-| `TruckDoor_L_BP_C` / `TruckDoor_R_BP_C:SimpleInteraction` (S) | post | Broadcast `TruckDoor`. Cosmetic, but other players must be able to see in |
-| `SupBox_BP_C:SimpleInteraction` (S) | pre | **Client:** block it and send `UnloadRequest(truckId)`. The host grants one carrier per truck. Then the client runs it locally, or the host tells it to spawn the pallet |
-| `LiftBox_C:InpActEvt_LPM_K2Node_InputActionEvent_1` (S) | pre | **Client:** block it and send `PalletDropRequest(palletId, storage)`. The host does the export into the shared warehouse and broadcasts `WarehouseStock` + `PalletGone` |
-| `LiftBox_C:ReceiveDestroyed` | post | Remove the remote puppet pallet. Also handle a disconnect while carrying (the host drops the pallet back into the truck) |
-| `GoToMagazine_C:FinishBeginTask` / `CloseVehicleDoors` | skip (client) | Driver AI is host-only. The doors close via `TruckDoor` and the truck leaves via AI replication |
-| `PC_DeliveryStatus:CheckForDeliveryStatus` / `GSSGameState_BP_C:DeliveryStatus` | post (client) | The PC UI asks the AI manager whether a delivery truck exists. A client replica truck may not be registered there, so override `bDelivery` from `DeliveryState` *(open)* |
-| `00_Vehicle_C:OnTimePassed` → `CreateObjectiveMarker` | allow | Local markers. Fine on every machine if the replica truck runs it |
+| `PC_OrderList:TryOrderProducts` (N) | pre | Top level from the native button, so blockable. **Client (target):** block it, read `OrderBasket` / `OrderCards`, send `ProductOrderRequest`, clear the basket on the host's `ok`. Today it runs locally |
+| `GSSGameState:AddBoughtActor` (N) | post (host) | The only visible **commit signal**, with the class and amount per basket line |
+| `GSSPlayerState` money | poll | **Shipped:** `MoneyShare` polls the wallet, which catches the native `SubtractMoney` |
+| `AIManager_BP_C:SetupDeliveryCars` (S) | post (host) | **Delivery spawn detection.** Truck, driver and kind in one call. Hand them to spawn sync (`ADDING.md`) with a kind flag, plus `DeliveryCargo`. **Client:** block it for a replica truck so it doesn't pull from a local `ProductsInventory` |
+| `MagazineShelf_C` `Inventory` slots | poll | **Shipped:** `WarehouseShare` reads the warehouse twice a second and shares every change |
+| `TruckDoor_L_BP_C` / `TruckDoor_R_BP_C:SimpleInteraction` (S) | post | Broadcast `TruckDoor`. Cosmetic, but other players must be able to see in. A client click on a replica door goes to the host (call forwarding) |
+| `SupBox_BP_C:SimpleInteraction` (S) | pre | **Client:** block it and send `UnloadRequest(truckId)`. The host grants one carrier per truck, empties the truck cargo and tells the carrier to spawn its pallet locally |
+| `LiftBox_C:InpActEvt_LPM_K2Node_InputActionEvent_1` (S) | allow | The drop exports into the carrier's own warehouse, which `WarehouseShare` already shares. Broadcast `PalletGone` for the puppet |
+| `LiftBox_C:ReceiveDestroyed` | post | Remove the remote puppet pallet. On a carrier disconnect the host puts the cargo back into the truck |
+| `GoToMagazine_C:FinishBeginTask` / `CloseVehicleDoors` | skip (client) | Driver AI is host-only. The doors close via `TruckDoor` and the truck leaves via replication |
+| `PC_DeliveryStatus:CheckForDeliveryStatus` / `GSSGameState_BP_C:DeliveryStatus` | post (client) | The PC UI asks the AI manager whether a delivery truck exists. A replica truck may not be registered there, so override from `DeliveryState` *(open)* |
+| `00_Vehicle_C:OnTimePassed`, `CreateObjectiveMarker` | allow | Local markers. Fine on every machine if the replica truck runs it |
 
 ## Authority plan
 
 | Decision / change | Who decides | Clients do |
 |---|---|---|
 | Basket contents, browsing, presets | ordering player's UI | Local only |
-| Prices and total cost (incl. `DeliveryCost` / threshold) | **host** recomputes from `GetProductBuyPrice` for the current day. The cached `FBasketItemStruct.Price` from a client isn't trusted | Show the local estimate; apply the host total |
-| Money check and payment | **host** (one shared wallet, see open questions) | Send `ProductOrderRequest`; apply `MoneyState` and `ProductOrderResult` |
-| Pending order (`ProductsInventory`), order history, `AddBoughtActor` stats | **host** | Don't touch; get `DeliveryState` for the UI |
-| Delivery truck spawn, timing, route, driver | **host** (AI) | Replica truck and driver only (`customers.md`); skip `SetupDeliveryCars` / `LoadInventoryTruck` |
+| Prices and total cost (incl. `DeliveryCost` / threshold) | the ordering machine today; the buy curve is a fixed `UCurveFloat` sampled by the synced day, so every machine gets the same price. Target: **host** recomputes | Show the local estimate |
+| Money check and payment | **one shared wallet on the host**. Shipped: the client's game charges its mirrored wallet and `MoneyShare` sends the change | Nothing extra |
+| Pending order (`ProductsInventory`), order history, `AddBoughtActor` stats | today the ordering machine. Target: **host**, which fills its own `ProductsInventory` from a forwarded order (probe 1 shows `AddSoftItem` lands there) | Get `DeliveryState` for the UI |
+| Delivery truck spawn, timing, route, driver | **host** (AI). A client's order has no host truck yet: the host needs its own spawn path, e.g. `AIManager:SpawnAICharacterSynchronously` with `ProductsTruck_BP_C` and `GetCharacterRequiredByVehicle` after filling `ProductsInventory` *(hypothesis, needs a probe)*; then spawn sync replicates it | Replica truck and driver; block `AIManager_BP_C:SetupDeliveryCars` for it; suppress the client's own truck once the host's replicates |
 | Truck cargo | **host** | Apply `DeliveryCargo` to the replica `SupBox` (visual) |
 | Truck doors | any player, relayed by the host | Apply `TruckDoor` |
 | Taking the pallet (one carrier per truck) | **host-arbitrated**, first request wins | Wait for the grant; otherwise "in use" |
-| Pallet drop into the warehouse | **host** (the export into the shared warehouse) | Send `PalletDropRequest`; apply `WarehouseStock` (`shop.md`) |
+| Pallet drop into the warehouse | the carrier's machine, into its own warehouse; `WarehouseShare` makes it shared (shipped) | Nothing extra |
 | Driver leaving | **host** (`GoToMagazine_C`) | Replica follows |
 
 ## Sync design (draft)
 
 ### Placing a client's order on the host: three probes (2026-12-01, level 2 save)
 
-1. **Goods put straight into `AGSSGameState.ProductsInventory`** (`AddSoftItem`, soft class built in place) land there (slots 0 → 1), but **no truck comes**. The pending inventory doesn't summon a delivery.
-2. **A real PC order, watched before and after `PC_OrderList:TryOrderProducts`:** `ProductsInventory` is still empty right after the call returns, and is filled **1.15 s later**, together with `AIManager:SetupDeliveryCars`. `UAIManager.VehiclesToSpawn` (19 customer car classes) and `ComingVehicles` (empty) don't change. So the order button starts an async load of the truck class; when the load finishes, native code spawns the truck and fills the pending order from the basket. None of that is visible as a UFunction.
-3. **`OrderProducts(ProductsTruck, PlayerState, Player)` on an off-screen order widget** (created with `WidgetBlueprintLibrary::Create`; the Blueprint class wasn't loaded, so the native `PC_OrderList` was used) **crashed the game** (null read inside native code).
+1. **Goods put straight into `AGSSGameState.ProductsInventory`** (`AddSoftItem`, soft class built in place) land there (slots 0 to 1), but **no truck comes**. The pending inventory doesn't summon a delivery.
+2. **A real PC order, watched around `PC_OrderList:TryOrderProducts`:** `ProductsInventory` is still empty right after the call returns, and is filled **1.15 s later**, together with `AIManager:SetupDeliveryCars`. `UAIManager.VehiclesToSpawn` and `ComingVehicles` don't change. So the order button starts an async load of the truck class; when the load finishes, native code spawns the truck and fills the pending order. None of that is visible as a UFunction.
+3. **`OrderProducts(ProductsTruck, PlayerState, Player)` on an off-screen order widget** (created with `WidgetBlueprintLibrary::Create`; the native `PC_OrderList` was used because the Blueprint class wasn't loaded) **crashed the game** (null read inside native code).
 
-So the host can't place an order without its PC screen open. Driving the real order widget is still possible in principle (load `PC_OrderList_WBP_C` first), but it is fragile.
+So the host can't place an order without its PC screen open. Driving the real order widget is still possible in principle (load `PC_OrderList_WBP_C` first), but fragile. Spawning the truck directly is the next thing to probe.
 
 ### Implemented instead: shared warehouse (protocol 7, `game/shop/WarehouseShare`)
 
-Each player orders and unloads in their own game, as in solo play. Money is already one shared wallet (`money.md`). What becomes shared is the **warehouse**, so unloaded goods end up with everyone:
-- Each side finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`) and reads its `Slots` (`FSlotStruct`, 0x78 bytes: soft item class at 0, quantity at 0x28) twice a second. It logs the inventory's owner once.
+Each player orders and unloads in their own game, as in solo play. Money is one shared wallet (`money.md`). The **warehouse** is shared too:
+- Each side finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`) and reads its `Slots` (`FSlotStruct`, 0x78 bytes: soft item class at 0, quantity at 0x28) twice a second.
 - **Client:** sends each change as `WarehouseDelta` (type 55: item class path, `i32 delta`).
 - **Host:** applies it with `AddSoftItem` / `RemoveSoftItem` and broadcasts `WarehouseStock` (type 54). Its own changes go out the same way.
 - **Join:** the host sends `WarehouseContents` (type 53), and the client sets its warehouse to exactly that.
-- This covers deliveries, restocking shelves from the warehouse, and anything else that moves stock.
-- Items are addressed by soft class path, so a client applies them even when it hasn't loaded that product class.
-- `[Sharing] ShareWarehouse` (default on) turns it off.
+- Items are addressed by soft class path, so a client applies them even when it hasn't loaded that product class. `[Sharing] ShareWarehouse` (default on) turns it off.
 
-Still per player: the delivery truck itself (only the ordering player sees it, until vehicle replication), and the pending order and PC delivery status.
+Still per player: the delivery truck (only the ordering player sees it), the pending order and the PC delivery status.
 
-`itemId` is the shared item soft-class table from `shop.md`. `truckId` / `palletId` are host-assigned entity ids (`interaction.md`).
+### Next messages
+
+`truckId` / `palletId` are host-assigned entity ids (`EntityRegistry`).
 
 | Message | Dir | Channel | Fields |
 |---|---|---|---|
-| ProductOrderRequest | C→H | reliable | `u8 orderType` (`EOrdersType`), `u8 storageType`, `u16 count`, then `count × {u16 itemId, u16 qty}` |
-| ProductOrderResult | H→all | reliable | `u8 playerId`, `u8 ok` (or reason: money, capacity, building level), `f32 cost`, `f32 fee`, `u16 count`, `count × {u16 itemId, u16 qty}` |
-| MoneyState | H→all | reliable, on change | `f32 money`, `f32 delta`, `u8 yieldType` (shared with other systems; belongs in `protocol.md`) |
-| DeliveryState | H→all | reliable | `u8 orderType`, `u8 state` (none / pending / on road / parked / leaving), `u32 truckId`, pending items `{u16 itemId, u16 qty}[]` (for the PC UI and join) |
-| DeliveryCargo | H→all | reliable | `u32 truckId`, `u16 count`, `count × {u16 itemId, u16 qty}` (empty = crate gone) |
-| TruckDoor | C→H, H→all | reliable | `u32 truckId`, `u8 door` (L/R), `u8 open` |
-| UnloadRequest | C→H | reliable | `u32 truckId` |
-| PalletGranted / PalletDenied | H→C, H→all | reliable | `u32 truckId`, `u32 palletId`, `u8 carrierId` |
-| PalletDropRequest | C→H | reliable | `u32 palletId`, `u8 storageType` |
-| PalletGone | H→all | reliable | `u32 palletId` (then `WarehouseStock` per item, see `shop.md`) |
+| ProductOrderRequest | C to H | reliable | `u8 orderType` (`EOrdersType`), `u8 storageType`, `u16 count`, then `count x {str itemClass, u16 qty}` |
+| ProductOrderResult | H to all | reliable | `u8 playerId`, `u8 ok` (or reason: money, capacity, building level), `f32 cost`, `f32 fee` |
+| DeliveryState | H to all | reliable | `u8 orderType`, `u8 state` (none / pending / on road / parked / leaving), `u32 truckId` (for the PC UI and join) |
+| DeliveryCargo | H to all | reliable | `u32 truckId`, `u16 count`, `count x {str itemClass, i32 qty}` (empty = crate gone) |
+| TruckDoor | C to H, H to all | reliable | `u32 truckId`, `u8 door` (L/R), `u8 open` |
+| UnloadRequest | C to H | reliable | `u32 truckId` |
+| PalletGranted / PalletDenied | H to C, H to all | reliable | `u32 truckId`, `u32 palletId`, `u8 carrierId`, cargo as in `DeliveryCargo` |
+| PalletGone | H to all | reliable | `u32 palletId` |
 
-Join-in-progress needs `MoneyState`, `DeliveryState`, the truck replica with `DeliveryCargo` and door states, and any carried pallet.
+The request/result pairs can use the generic actions in `core/session/Actions.h` instead of new message types. Join-in-progress needs `DeliveryState`, the truck replica with `DeliveryCargo` and door states, and any carried pallet.
 
 ## Open questions / next traces
 
-- [ ] **Money ownership.** Money lives on `AGSSPlayerState` (`GetMoney`, `SubtractMoney`). That means one wallet per player. Co-op needs one shared wallet: the host's `PlayerState`, mirrored on clients. Decide this once for all systems (`protocol.md`). `OrderProducts(Vehicle, PlayerState, Player)` takes the payer explicitly.
-- [x] **When is the pending order filled?** 1.15 s after `TryOrderProducts` returns, together with the truck spawn (probe 2 above).
-- [ ] **What does `TryOrderProducts` do natively?** Is the fee `EEconomyDetailedYieldType::DELIVERY` and the goods `PRODUCTS`? Does it call `UEconomyTracker:ProductBought`?
-- [x] **How should the host execute a client's order?** It can't, without its PC screen: filling `ProductsInventory` brings no truck, and `OrderProducts` on an off-screen native widget crashes. Orders stay local, and the warehouse is shared instead (see above).
-- [ ] Why does the truck spawn 2.7 s later? Is it an async load of `VehicleToSpawn`, `UAIManager.VehiclesToSpawn`, or a spawn-point tick? What happens with a second order while the truck is on the road (merged into `ProductsInventory`, or a second truck)?
-- [ ] Which inventory is the truck's: `AGSSWheeledVehicle.ItemInventory` or the `SupBox` one? (The tracer doesn't log outers.)
-- [x] **Which object owns the warehouse `ItemInventory`?** `AGSSPlayerState.ItemInventory` (logged by `WarehouseShare` on both instances), so it is per player. It is the wallet's own component (CoopProbe). `WarehouseShare` makes it one shared warehouse; tested with two instances (a client's unloaded delivery reached the host's warehouse).
-- [ ] Is `ExportInventoryItems` a move (source emptied) or a copy? `CleanInventory` runs on the pallet first, so it is probably a move.
-- [ ] Where can the pallet be dropped (`LiftBoxShelvFind`, `CanPlace`, `Shelf`)? What happens if it is thrown (`GSS_ThrowMiniGame_WBP_C`) or the game saves while it is carried (`OnGameSaveStarted`)?
-- [ ] Is `GetProductBuyPrice(Curve, DayOffset)` deterministic per day, or is there a random daily factor? It doesn't matter if the host prices every order.
-- [ ] Order limits: capacity (`GetBasketCapacity` against the warehouse), building level (`CheckBuidlingHasProperlevel`), money (`HasEnoughMoney`). Trace a refused order (not enough money or space).
-- [ ] Trace collectible-card orders (`BuyCards`), airport storage orders (`IsAirplane`), and car-part and ice-cream orders.
-- [ ] RNG: none seen in the order path. The driver character is probably picked from `DeliveryCharactersToSpawn` at random *(hypothesis)*; the host decides it either way.
+- [x] **Money ownership.** One shared wallet on the host, shipped (`MoneyShare`, `money.md`).
+- [x] **When is the pending order filled?** 1.15 s after `TryOrderProducts` returns, together with the truck spawn (probe 2).
+- [x] **How should the host execute a client's order?** Not through the order widget: filling `ProductsInventory` brings no truck, and `OrderProducts` on an off-screen widget crashes. Orders stay local and the warehouse is shared; a host-side truck spawn is the next probe.
+- [x] **Which object owns the warehouse `ItemInventory`?** `AGSSPlayerState.ItemInventory`, per player, the wallet's own component. `WarehouseShare` makes it one shared warehouse; tested with two instances.
+- [x] Which inventory is the truck's? `AGSSWheeledVehicle.ItemInventory`. `Old Load Inventory Truck` exports into it and passes it to `SupBox_BP_C:ChangeInventory`, which stores it as `TruckInventory` (bytecode).
+- [x] Is `ExportInventoryItems` a move or a copy? A move: after each export the source broadcasts `OnInventoryUpdated` and the crate empties (trace), and `GoToMagazine_C` waits for the truck's `IsEmpty`.
+- [x] Is `GetProductBuyPrice(Curve, DayOffset)` deterministic per day? Yes *(hypothesis)*: it samples a `UCurveFloat` from the item data at the day, and no random price field exists in the headers. The day is synced (`ClockShare`).
+- [x] RNG: none in the order path. The driver class comes from the AI manager on whichever machine spawns the truck; once the host spawns it, spawn sync sends the class.
+- [x] Where can the pallet be dropped? On a warehouse rack under the crosshair: `LiftBoxShelvFind` line-traces from the player's eyes and sets `Shelf` / `CanPlace`; the drop exports into the local player's `ItemInventory` (`AirplaneItemInventory` for airport pallets).
+- [ ] **Trace: truck spawn path and a second order** (blocks "Delivery truck arrival and unloading"). Unmute `00_Vehicle_C:IsTouristBus` and order one item; while the truck is on the road, order a second item. Watch `PC_OrderList:TryOrderProducts`, `AIManager:SpawnAICharacter`, `AIManager:SpawnAICharacterSynchronously`, `AIManager:GetCharacterRequiredByVehicle`, `AIManager:SetupDeliveryCars`, `ProductsTruck_BP_C:LoadInventoryTruck`, `ProductsTruck_BP_C:ReceiveBeginPlay`. Answers: which native call spawns the truck (so the host can call it for a client's order), and whether a second order merges into `ProductsInventory` or sends a second truck. Then probe: on the host, `AddSoftItem` into `ProductsInventory` and call `SpawnAICharacterSynchronously` with `ProductsTruck_BP_C`.
+- [ ] **Trace: pallet edge cases** (blocks "Delivery truck arrival and unloading"). Take the pallet, press RMB, then pick it up again and quick-save (F5) while carrying it. Watch `LiftBox_C:InpActEvt_RPM_K2Node_InputActionEvent_0`, `LiftBox_C:OnGameSaveStarted`, `LiftBox_C:OnGameSaveCompleted`, `InventoryComponent:ExportInventoryItems`, `GSSPlayerCharacter:ReleaseHeldItem`, `LiftBox_C:ReceiveDestroyed`. Answers: can a pallet be put down or thrown, and what the save does with its goods.
+
+### Deferred
+
+- What `TryOrderProducts` does natively (fee as `EEconomyDetailedYieldType::DELIVERY`, `UEconomyTracker:ProductBought`): economy stats only; the wallet poll already catches the payment.
+- Order limits (`GetBasketCapacity`, `CheckBuidlingHasProperlevel`, `HasEnoughMoney`): each client checks against its mirrored wallet and warehouse, so a refused order needs no sync.
+- Collectible-card orders (`BuyCards`), airport storage (`IsAirplane`, DLC), car-part and ice-cream orders: same mechanism, after products.
 
 ## Sources
 
 - Trace: `research/traces/2026-12-01_pc-order-and-delivery.log` (PC 0.3-9.9 s, truck spawn 11.8-12.8 s, arrival 94.8 s, unload 95.2-99.1 s, summary block)
-- Headers (`research/dumps/build-22000268/CXXHeaderDump/`):
-  - `GSS2.hpp`: `UPC_OrderList`, `UPC_OrderList_Position`, `UPC_OrderPreset`, `UPC_DeliveryStatus`, `UPC_FuelOrder`, `UMainPC`, `AGSSGameState`, `AGSSPlayerState`, `AGSSCharacterBase`, `UAIManager`, `UInventoryComponent`, `AItemBox`, `ASupBox`, `UEconomyTracker`, structs `FBasketItemStruct`, `FAllPlayerOrders`, `FPlayerListOfOrdersM`, `FPreviousOrderM`, `FOrderPreset`, `FTimeStruct`, `FSlotStruct`, `FGameStateSave`
-  - `GSS2_enums.hpp`: `EOrdersType`, `EEconomyDetailedYieldType`, `EMoneyType`, `EStorageType`
-  - BP headers: `Computer.hpp`, `PC_Delivery.hpp`, `GSSGameState_BP.hpp`, `GSSGameState_BP_AiManger.hpp`, `ProductsTruck_BP.hpp`, `SupBox_BP.hpp`, `LiftBox.hpp`, `GoToMagazine.hpp`, `DeliveryMarker_BP.hpp`, `MagazineShelf.hpp`, `OpenMagazine.hpp`
+- Headers (`research/dumps/build-22000268-full/CXXHeaderDump/`): `GSS2.hpp` (`UPC_OrderList`, `UPC_OrderList_Position`, `UPC_OrderPreset`, `UPC_DeliveryStatus`, `UMainPC`, `AGSSGameState`, `AGSSPlayerState`, `AGSSCharacterBase`, `UAIManager`, `UInventoryComponent`, `AItemBox`, `ASupBox`, `UEconomyTracker`, structs `FBasketItemStruct`, `FAllPlayerOrders`, `FTimeStruct`, `FSlotStruct`, `FGameStateSave`), `GSS2_enums.hpp` (`EOrdersType`, `EEconomyDetailedYieldType`, `EStorageType`)
+- Bytecode (`research/dumps/build-22000268-full/bytecode/`): `AIManager_BP_C`, `ProductsTruck_BP_C`, `SupBox_BP_C`, `LiftBox_C`, `GoToMagazine_C`, `TruckDoor_L_BP_C`, `TruckDoor_R_BP_C`, `GSSGameState_BP_C`
+- Mod: `mod/GSSCoop/src/game/shop/WarehouseShare.cpp`, `game/economy/MoneyShare.cpp`
