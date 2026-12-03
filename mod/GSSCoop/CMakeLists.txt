@@ -27,6 +27,8 @@ add_library(${TARGET} SHARED
     src/core/sync/EntityTable.cpp
     src/core/sync/FieldSync.cpp
     src/core/sync/Interpolator.cpp
+    src/core/sync/ItemMotion.cpp
+    src/core/sync/ItemTable.cpp
     src/core/sync/LockTable.cpp
     src/core/sync/MoneySync.cpp
     src/core/sync/ServeClaims.cpp

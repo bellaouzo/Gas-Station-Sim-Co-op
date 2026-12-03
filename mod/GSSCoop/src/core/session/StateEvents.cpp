@@ -27,6 +27,10 @@ std::optional<SessionEvent> event_from_client(PlayerId from, const Message& msg)
             [&](const LockReleaseMsg& m) -> MaybeEvent { return ev::LockRelease{from, m.station}; },
             [&](const CheckoutResultMsg& m) -> MaybeEvent { return ev::CheckoutResult{from, m}; },
             [&](const ActionRequestMsg& m) -> MaybeEvent { return ev::ActionRequest{from, m}; },
+            [&](const ItemAnnounceMsg& m) -> MaybeEvent { return ev::ItemAnnounce{from, m}; },
+            [&](const ItemUpdateMsg& m) -> MaybeEvent { return ev::ItemUpdate{from, m}; },
+            [&](const ItemTransformsMsg& m) -> MaybeEvent { return ev::ItemTransforms{from, m}; },
+            [&](const ItemGoneMsg& m) -> MaybeEvent { return ev::ItemGone{from, m.id}; },
             [](const auto&) -> MaybeEvent { return std::nullopt; },
         },
         msg);
@@ -56,6 +60,10 @@ std::optional<SessionEvent> event_from_host(const Message& msg)
             [](const CheckoutBasketMsg& m) -> MaybeEvent { return ev::CheckoutBasket{m}; },
             [](const FieldValuesMsg& m) -> MaybeEvent { return ev::FieldValues{m}; },
             [](const ForwardedCallMsg& m) -> MaybeEvent { return ev::ForwardedCall{m}; },
+            [](const ItemSpawnMsg& m) -> MaybeEvent { return ev::ItemSpawn{m}; },
+            [](const ItemStateMsg& m) -> MaybeEvent { return ev::ItemState{m}; },
+            [](const ItemTransformsMsg& m) -> MaybeEvent { return ev::ItemTransforms{m.sender, m}; },
+            [](const ItemGoneMsg& m) -> MaybeEvent { return ev::ItemGone{k_host_player, m.id}; },
             [](const auto&) -> MaybeEvent { return std::nullopt; },
         },
         msg);

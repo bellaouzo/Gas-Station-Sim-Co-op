@@ -265,6 +265,14 @@ void Session::send_to_host(const Message& msg)
     }
 }
 
+void Session::send_to_host_unreliable(const Message& msg)
+{
+    if (m_config.role == Role::Client && active())
+    {
+        m_transport.send(m_host_peer, encode_checked(msg), Channel::Unreliable);
+    }
+}
+
 void Session::broadcast(const Message& msg)
 {
     if (m_config.role == Role::Host)

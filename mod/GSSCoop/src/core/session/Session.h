@@ -77,6 +77,13 @@ struct CheckoutBasket { CheckoutBasketMsg basket; };                // client on
 struct CheckoutResult { PlayerId from; CheckoutResultMsg result; }; // host only
 struct FieldValues { FieldValuesMsg values; };                      // client only
 struct ForwardedCall { ForwardedCallMsg call; };                    // client only
+struct ItemSpawn { ItemSpawnMsg spawn; };                           // client only
+struct ItemAnnounce { PlayerId from; ItemAnnounceMsg announce; };   // host only
+struct ItemUpdate { PlayerId from; ItemUpdateMsg update; };         // host only
+struct ItemState { ItemStateMsg state; };                           // client only
+// On a client, from is the player the host relayed it for.
+struct ItemTransforms { PlayerId from; ItemTransformsMsg transforms; };
+struct ItemGone { PlayerId from; NetId id; };  // from a client on the host, from the host on a client
 struct WorldRequested { PeerId peer; std::string name; };          // host only; answer with serve_world
 struct WorldReceived { Bytes data; std::string file; std::string map; }; // client with fetch_world
 // A message of this type was sent with a string or list cut short. Raised once per type and session.
@@ -92,7 +99,9 @@ using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, 
                                   ev::CustomerAnim, ev::CustomerMontage, ev::CustomerTask,
                                   ev::CheckoutBasket, ev::CheckoutResult, ev::FieldValues,
                                   ev::ForwardedCall, ev::DlcMismatch,
-                                  ev::WorldRequested, ev::WorldReceived, ev::Truncated>;
+                                  ev::WorldRequested, ev::WorldReceived, ev::Truncated, ev::ItemSpawn,
+                                  ev::ItemAnnounce, ev::ItemUpdate, ev::ItemState, ev::ItemTransforms,
+                                  ev::ItemGone>;
 
 class Session
 {
@@ -111,8 +120,9 @@ class Session
     void broadcast(const Message& msg);
     void broadcast_unreliable(const Message& msg);
     void send_to_player(PlayerId id, const Message& msg);
-    // client only, reliable, after Welcome
+    // client only, after Welcome
     void send_to_host(const Message& msg);
+    void send_to_host_unreliable(const Message& msg);
     std::vector<SessionEvent> take_events();
 
     // sorted by id, ourselves included; empty on a client before Welcome

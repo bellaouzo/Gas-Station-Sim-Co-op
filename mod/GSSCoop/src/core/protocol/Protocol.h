@@ -2,6 +2,7 @@
 // Wire messages. Keep in sync with docs/protocol.md and bump k_protocol_version on any change.
 #include "Checks.h"
 #include "CustomerMessages.h"
+#include "ItemMessages.h"
 #include "MirrorMessages.h"
 #include "MsgType.h"
 #include "StockMessages.h"
@@ -259,7 +260,9 @@ using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, P
                              ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg,
                              CustomerGoneMsg, AiTransformsMsg, CustomerAnimMsg,
                              CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg,
-                             WorldBeginMsg, WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg>;
+                             WorldBeginMsg, WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg,
+                             ItemSpawnMsg, ItemAnnounceMsg, ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg,
+                             ItemGoneMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

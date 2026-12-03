@@ -43,6 +43,12 @@ enum class MsgType : std::uint8_t
     WorldAck = 92,
     FieldValues = 100,
     ForwardedCall = 101,
+    ItemSpawn = 110,
+    ItemAnnounce = 111,
+    ItemUpdate = 112,
+    ItemState = 113,
+    ItemTransforms = 114,
+    ItemGone = 115,
 };
 
 } // namespace gsscoop::core
