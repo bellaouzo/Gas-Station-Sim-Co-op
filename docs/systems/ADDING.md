@@ -1,0 +1,98 @@
+# Adding a synced system
+
+A checklist for wiring a new game system into co-op. Every existing system follows the same shape, and the shared wallet is the smallest complete example: `core/sync/MoneySync`, `game/economy/MoneyShare` and `game/economy/Wallet`. Paths below are under `mod/GSSCoop/src/` unless they start with `mod/`, `docs/` or `scripts/`.
+
+## Before you start
+
+- Read `docs/systems/<system>.md`. It has the hook paths, the state that has to match and the authority plan (who decides each change). If the doc doesn't exist or has no authority plan yet, map the system first (see `README.md` in this folder).
+- Decide what the host owns. The usual answer is everything: clients report what they did, the host applies it and sends the result back. Anything random is rolled on the host only.
+- Check the Trello card for the sync work and move it to In Progress.
+
+## 1. Pure logic in `core/sync/`
+
+- Put the bookkeeping in `core/sync/<X>Sync.h` and `.cpp`: change detection, validation, tables keyed by net id. Plain structs in and out, no UE4SS or Unreal headers (`core/` never includes them).
+- Add the `.cpp` to both `mod/GSSCoop/CMakeLists.txt` (the `src/core/sync/` group) and `mod/tests/CMakeLists.txt`.
+- Write `mod/tests/test_<x>.cpp` and add it to the `add_executable(GSSCoopTests ...)` list in `mod/tests/CMakeLists.txt`. Tests register themselves with `TEST(name)` from `mod/tests/Check.h`; there is no other registration. `test_money.cpp` is a good template, including a session test that routes messages through `StubTransport`.
+- Run them with `.\scripts\build.ps1 -Tests`.
+
+## 2. Wire messages
+
+- Pick free ids in `core/protocol/MsgType.h`. Systems use blocks of ten (30 money, 50 stock, 60 locks, 80 customers).
+- Add a struct per message with `static constexpr MsgType k_type`. Small ones go in `core/protocol/Protocol.h`; a system with several gets its own header like `StockMessages.h` or `CustomerMessages.h`.
+- Add every struct to the `Message` variant in `Protocol.h`. `Protocol.cpp` fails to compile if two messages share a type, and decodes through the variant, so nothing else needs a switch.
+- Declare `write`/`read` in `core/protocol/Codec.h` and implement them in a codec file (`StateCodec.cpp`, `CustomerCodec.cpp`, or a new `<X>Codec.cpp` added to both CMake lists). `read` returns false for anything out of range: non-finite floats, zero ids, bad enums. `Codec.h` has `plausible_pos` and friends.
+- Add a round-trip test, and one for rejected garbage, to `test_protocol.cpp` or your own test file.
+- Add an event struct in `namespace ev` in `core/session/Session.h`, with a `// host only` or `// client only` comment, and add it to the `SessionEvent` variant.
+- Map the message to the event in `core/session/StateEvents.cpp`: `event_from_client` for client to host messages, `event_from_host` for host to client ones. A message that isn't listed there is dropped on arrival.
+- Bump `k_protocol_version` in `core/Version.h`.
+- Update `docs/protocol.md`: a row in the message table (type, name, direction, channel, fields with their limits), the version history sentence under "Protocol version", and a short paragraph if the system has rules a reader needs.
+
+## 3. The game module
+
+Create `game/<system>/<X>Share.h` and `.cpp` (or add to an existing folder such as `game/shop/`). Model it on `MoneyShare`:
+
+- `start(core::Role role)` and `stop()`: reset state and set `m_running`. Every other method returns early when not running.
+- `tick(core::Session& session, double now)`: read the local game state, ask the core class what changed, then
+  - host: `session.broadcast(...)` the new state,
+  - client: `session.send_to_host(...)` the change.
+- `on_join(core::Session& session, core::PlayerId id, ...)`: host sends the joiner a full snapshot with `session.send_to_player(id, ...)`.
+- `on_<event>(...)` handlers:
+  - host, for client reports: validate, apply to its own game, broadcast the result (`MoneyShare::on_delta`);
+  - client, for host state: report any local change made since the last tick first so it isn't lost, then apply the host's value (`MoneyShare::on_state`).
+- Touch the game only through helpers in `game/engine/`: `FunctionCall` to call a UFunction through ProcessEvent with named parameters (plain-data parameters only, see its header), `ActorRead` for common reads. Keep the game calls in their own small class when there are several (`Wallet` for money).
+- Use `broadcast_unreliable` only for high-rate streams where a lost packet is replaced by the next one (`AiTransforms`).
+- Log through `game/engine/Log.h` with a short subsystem name (`log_info("money", ...)`). Log a failure once, then disable the feature and keep the game running.
+- Never keep a `UObject*` across frames without a weak pointer that is checked on every use.
+
+## 4. Wire it into `game/SyncSystems`
+
+In `game/SyncSystems.h` and `.cpp`:
+
+- Add the include and the member (`MoneyShare m_money;`).
+- Add one `bool on(core::Session&, const core::ev::<Event>&, double now)` overload per new event that forwards to your handler and returns true. Events without an overload fall through to the template and go back to `CoopController`.
+- `install()`: register hooks behind the config flag. Hooks are installed once when the mod loads, not per session, so their callbacks must check that the system is running.
+- `start()`: start the module behind the config flag.
+- `stop()`: stop it unconditionally.
+- `tick()`: call its `tick`.
+- `on(RemoteJoined)`: after the `role != Host` check, call its `on_join` so joiners get the snapshot.
+- `update()` is the per-frame hook for work that needs the world or local pawn (moving replicas); most systems don't need it.
+
+## 5. Config flag
+
+- Add a `bool` under `// [Sharing]` in `platform/Config.h`, default on.
+- In `platform/Config.cpp`, add the key with a one-line player-facing comment to the `[Sharing]` block of the default INI text, and read it with `switch_on(path, L"Sharing", L"<Key>", ...)` next to the others.
+- Keys are plain player words (`ShareWarehouse`, `OnePlayerPerStation`). Renaming an existing key needs an entry in the rename table in the same file.
+- `mod/tests/test_config.cpp` covers loading; extend it if the key needs anything special.
+
+## 6. Hooks
+
+`game/engine/HookRegistry.h` hooks a UFunction by path string (`/Script/GSS2.Class:Function` for natives, `/Game/.../Asset.Asset_C:Function` for Blueprints):
+
+- `pre`, `post` or `on` to observe a call, with parameters read by name (`call.get<float>("PlayRate")` in `CustomerShare.cpp`).
+- `block` to skip it. Blueprint functions are skipped in the `ProcessLocalScriptFunction` pre-callback, natives in a `ProcessEvent` pre-callback. A native called straight from Blueprint bytecode can't be skipped; block its Blueprint caller instead (ADR 0002).
+- Natives use UE4SS `RegisterHook`; Blueprint functions share one `ProcessLocalScriptFunction` callback. Functions that aren't loaded yet are retried every 2 s, so a hook can be declared before the map loads.
+- Polling state from `tick()` is often simpler and safer than a hook. Most systems poll twice a second and use hooks only for events that a poll would miss.
+
+## 7. Stopping the client's own logic
+
+If the client's game would make the same decision itself (spawning, rolling dice, timers), skip it there once the host's result replicates:
+
+- Add the function to `k_rules` in `game/customers/ClientAuthority.cpp` with a short description. Rules apply only while joined as a client with suppression on.
+- Only add a rule once the host's side replicates. Skipping without a replacement just removes the feature from the client.
+- If the rule needs a new reason or changes the approach, note it in `docs/adr/0002-client-suppression.md`.
+
+## 8. Shared actors and player actions
+
+- **Actors both sides refer to** go through `game/engine/EntityRegistry`. Station actors by native class are listed in `k_shared_actor_classes` in `SyncSystems.cpp`; the host registers them at session start and sends joiners a snapshot. Systems that spawn their own actors take ids with `allocate_id()`. On the wire, refer to these actors by `NetId`, never by path.
+- **Actions the host must approve** (buying, claiming, anything that can fail) use the request and result pattern in `core/session/Actions.h`. Register a handler with `SyncSystems::action_host().on(action, ...)` on the host; the client calls `SyncSystems::request_action(...)` and gets the outcome, or `TimedOut` after 10 s. An accepted action can broadcast `ActionApplied` to everyone. This needs no new message types.
+
+## 9. Docs and finish
+
+- `README.md`: a row in "What syncs" with its setting, the "Current as of protocol N" line, and the "Not synced yet" list.
+- `CHANGELOG.md`: a line under Unreleased with the protocol version and the setting.
+- `docs/protocol.md`: as in step 2.
+- `docs/ARCHITECTURE.md`: a codemap entry for a new module or folder.
+- `docs/systems/<system>.md`: an `### Implemented: <what> (protocol N, game/<path>)` subsection under the sync design, and the status line moved to `syncing`.
+- Run `.\scripts\check-size.ps1` and fix any FAIL.
+- Run `.\scripts\build.ps1 -Tests`, then a two-player test in game.
+- Move the Trello card along and add cards for anything left over.

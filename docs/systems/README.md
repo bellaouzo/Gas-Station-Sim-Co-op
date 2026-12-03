@@ -1,27 +1,33 @@
 # System map
 
-This folder has one file per game system that co-op has to replicate. Each file starts from `_TEMPLATE.md` and draws on:
+This folder has one file per game system that co-op has to replicate. To wire a mapped system into the mod, follow `ADDING.md`.
+
+Each file starts from `_TEMPLATE.md` and draws on:
 - traces recorded with GSSTracer (`research/traces/`),
+- Blueprint bytecode dumps: with `scripts/dump-game.ps1 -Full`, GSSTracer writes one file per Blueprint class listing the functions each of its functions calls and the properties it touches (`research/dumps/<build>-full/bytecode/`; Insert in game writes them on demand),
 - UE4SS header dumps (`research/dumps/`),
 - FModel.
 
-The sync cards on the Trello roadmap point at these files. A system is "mapped" once it has classes, state, flow, hook points and an authority plan.
+The sync cards on the Trello roadmap point at these files. A doc moves through draft (being researched), mapped (classes, state, flow, hook points and an authority plan are all written), syncing (some of it is implemented) and done (everything in it syncs).
 
 | System | File | Status | Trello list |
 |---|---|---|---|
-| Customers & AI spawning (incl. trunk loot RNG) | `customers.md` | draft | 🚗 Customers & AI |
-| Fuel pumps | `fuel.md` | draft | ⛽ Fuel, Pumps & Car Services |
-| Interaction & held items | `interaction.md` | draft | 🛒 Shop / 🧍 Player Presence |
-| Money & economy | `money.md` | draft (income and one spend traced) | 💰 Time, Money & Economy |
-| Time of day | `time.md` | draft (tick rate measured; clock driver unknown) | 💰 Time, Money & Economy |
-| Shop: shelves, stock & checkout | `shop.md` | draft (stocking and checkout traced) | 🛒 Shop, Stock & Checkout |
-| Save system | (todo) | n/a | 💾 Save, Load & Join-in-Progress |
-| Orders & deliveries | `orders.md` | draft (product order + truck + unload traced) | 🚚 Vehicles, Deliveries & Orders |
-| Building & upgrades | (todo) | n/a | 🏗️ Station Building & Upgrades |
-| Employees | (todo) | n/a | 🚗 Customers & AI |
-| Quests & events | (todo) | n/a | 🏆 Quests, Progression & Achievements |
-| In-game UI: HUD text, pause, main menu buttons | `ui.md` | draft (static only) | Player Presence |
-| Randomness audit | (todo; collects every RNG site from the files above) | n/a | 🔍 Research |
+| Customers & AI spawning (incl. trunk loot RNG) | `customers.md` | draft | Customers & AI |
+| Fuel pumps | `fuel.md` | draft | Fuel, Pumps & Car Services |
+| Interaction & held items | `interaction.md` | draft | Shop, Stock & Checkout / Player Presence |
+| Money & economy | `money.md` | draft (income and one spend traced) | Time, Money & Economy |
+| Time of day | `time.md` | draft (tick rate measured; clock driver unknown) | Time, Money & Economy |
+| Shop: shelves, stock & checkout | `shop.md` | draft (stocking and checkout traced) | Shop, Stock & Checkout |
+| Orders & deliveries | `orders.md` | draft (product order + truck + unload traced) | Vehicles, Deliveries & Orders |
+| In-game UI: HUD text, pause, main menu buttons | `ui.md` | draft (static only) | Player Presence / UX, Lobby & Steam |
+| Save system | `save.md` (todo) | n/a | Save, Load & Join-in-Progress |
+| Building, expansion and the tech tree | `building.md` (todo) | n/a | Station Building & Upgrades |
+| World: map layout, streaming and actor path stability | `world.md` (todo) | n/a | Core Sync Framework |
+| Vehicles | `vehicles.md` (todo) | n/a | Vehicles, Deliveries & Orders |
+| Workers | `workers.md` (todo) | n/a | Customers & AI |
+| Quests, events and the tutorial | `quests.md` (todo) | n/a | Quests, Progression & Achievements |
+| Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` (todo) | n/a | Shop, Stock & Checkout / Station Building & Upgrades |
+| Randomness audit (collects every RNG site from the files above) | `rng.md` (todo) | n/a | Research & Reverse Engineering |
 
 ## Cross-cutting patterns found so far
 

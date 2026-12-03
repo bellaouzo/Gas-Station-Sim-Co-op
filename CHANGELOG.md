@@ -12,6 +12,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 - `scripts\package.ps1` builds the mod and zips a ready-to-install `Win64` folder (UE4SS, its stock mods and GSSCoop, without game files, dumps, logs or your settings) to `GSSCoop.zip` on the Desktop, to send to other players.
+- Research tooling:
+  - `scripts\dump-game.ps1 -Full` also writes the UHT headers and the Blueprint call lists, tries to load every asset first, and puts the UE4SS settings back afterwards.
+  - GSSTracer writes one file per loaded Blueprint class listing the functions each of its functions calls and the properties it touches (Insert in game, or armed by `-Full`).
+  - `scripts\check-hooks.ps1` checks every game path in the mod and every `Class:Function` in `docs/systems/` against the dumps and traces.
+- `docs/systems/ADDING.md`: the steps for adding a synced system.
 
 ## [0.1.0-alpha] - 2026-12-02
 

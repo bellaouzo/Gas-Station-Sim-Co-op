@@ -2,6 +2,7 @@
 
 > **Status:** draft | mapped | syncing | done.
 > **Sources:** trace file(s) in `research/traces/`, dump build (e.g. `research/dumps/build-22000268`).
+> **Needed by:** sync cards this doc unblocks.
 
 ## Summary
 

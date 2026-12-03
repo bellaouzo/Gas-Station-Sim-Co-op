@@ -87,6 +87,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 ### `game/`: the only layer that includes UE4SS/Unreal headers
 - **`CoopController`:** owns the hook registry, network stack, session, local player and `SyncSystems`. It's driven by `tick()`: starts and stops sessions, pumps the network, handles the session-level events (welcome, refusal, world requests, the end) and runs the panel's commands, lobby events and the main menu flow.
 - **`SyncSystems`:** every synced game system. Installs their hooks once, starts and stops them with each session (per `[Sharing]` setting), ticks them, and takes the session events meant for them (one `on()` overload per event; the rest go back to `CoopController`). It also routes action requests and results.
+  - Adding a system: `docs/systems/ADDING.md`.
 - **`CoopJoin.cpp`:** the part of `CoopController` that starts sessions and gets a client to a host: menu buttons, Steam invites and lobbies, the no-save check.
 
 #### `game/engine/`
@@ -167,6 +168,10 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **Filtering:** `TraceFilter` (pure, unit-tested) applies the include/exclude path filters, mutes functions above a calls-per-second limit, and mutes everything that fires during a baseline window except the `[Baseline] Keep` list.
 - **Arguments:** for functions in `[Params] Functions`, `ParamText` prints each input parameter with `FProperty::ExportTextItem`. It reads the function's own frame: `Locals` for Blueprint bodies (by-ref values come from `OutParms`), the ProcessEvent parms for natives. If a native hook sees the caller's frame instead (`Node()` is not the function), it logs `(?)` rather than guess. Natives called from Blueprint scripts have been readable in practice.
 - **Output:** an indented call tree plus a summary, written to `Mods/GSSTracer/traces/trace-<time>.log`.
+- **Blueprint call lists:** `BytecodeDump` (Insert, or armed by `scripts/dump-game.ps1 -Full`) writes `Mods/GSSTracer/bytecode/<Class>.txt` for every loaded `/Game/` class. It finds the functions and properties each function refers to by matching pointers in its bytecode against every loaded `UFunction` and `FProperty`, plus the names after virtual-call opcodes.
+
+### `scripts/check-hooks.ps1`
+- Checks every game path in `mod/GSSCoop/src` and every `Class:Function` in `docs/systems/` against the object dumps and traces of the current build. Code misses fail; doc misses warn unless `-Strict`.
 
 ### `mod/CoopProbe` (Lua)
 - Pawn logging and test spawns. The listen-server spike (Ctrl+F11, Shift+F11) is in `listen.lua`.

@@ -28,6 +28,7 @@ function M.dump_all(log)
     local steps = {
         { "object dump", DumpAllObjects },
         { "CXX headers", GenerateSDK },
+        { "UHT headers", GenerateUHTCompatibleHeaders },
         { "USMAP", DumpUSMAP },
         { "Lua types", GenerateLuaTypes },
         { "actor dump", DumpAllActors },
