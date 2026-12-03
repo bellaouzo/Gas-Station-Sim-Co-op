@@ -88,7 +88,7 @@ void SyncSystems::start(core::Role role, bool suppressed)
     {
         for (const auto* cls : k_shared_actor_classes)
         {
-            m_entities.add_all_of(cls);
+            m_entities.track_all_of(cls);
         }
         m_entities.take_outgoing();  // nobody has joined yet; joiners get the snapshot
     }

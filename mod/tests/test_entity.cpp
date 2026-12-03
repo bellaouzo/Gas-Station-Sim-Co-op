@@ -87,6 +87,27 @@ TEST(entity_table_unbound_remove_and_clear)
     CHECK_EQ(t.allocate(), NetId{1});
 }
 
+TEST(entity_table_restreamed_actor_gets_a_fresh_id)
+{
+    // a sublevel's shelf is dropped when the level unloads; its replacement may reuse the address
+    EntityTable t;
+    const std::string key = "/Game/Maps/Sublevels/Garage_Levels/Garage_lvl1.Garage_lvl1:PersistentLevel.StandMirror_2";
+    const NetId first = t.allocate();
+    t.put(first, EntityDesc{EntityKind::Path, key, {}});
+    CHECK(t.bind(first, 0x40));
+    t.allocate();  // something else registered meanwhile
+    t.remove(first);
+    CHECK_EQ(t.id_of(0x40), k_no_entity);
+    CHECK(!t.desc(first));
+
+    const NetId again = t.allocate();
+    CHECK(again != first);
+    t.put(again, EntityDesc{EntityKind::Path, key, {}});
+    CHECK(t.bind(again, 0x40));
+    CHECK_EQ(t.id_of(0x40), again);
+    CHECK_EQ(t.ids(), std::vector<NetId>{again});
+}
+
 TEST(entity_match_picks_nearest_within_tolerance)
 {
     const std::vector<Vec3> c{{0, 0, 0}, {100, 0, 0}, {3, 4, 0}};

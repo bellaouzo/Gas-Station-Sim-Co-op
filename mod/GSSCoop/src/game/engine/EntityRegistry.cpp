@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <format>
 #include <map>
+#include <variant>
 
 namespace gsscoop::game
 {
@@ -25,8 +26,8 @@ constexpr float k_match_tolerance_cm = 10.f;
 
 bool usable(UObject* obj)
 {
-    return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) &&
-           !obj->HasAnyFlags(RF_ArchetypeObject) && obj->IsA<AActor>();
+    return obj && !obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) &&
+           !obj->HasAnyFlags(RF_ClassDefaultObject) && !obj->HasAnyFlags(RF_ArchetypeObject) && obj->IsA<AActor>();
 }
 
 std::wstring short_class_name(std::string_view path)
@@ -54,6 +55,7 @@ void EntityRegistry::stop()
     m_table.clear();
     m_actors.clear();
     m_outgoing.clear();
+    m_tracked.clear();
     m_running = false;
     m_next_check = 0.0;
     m_logged_bound = static_cast<std::size_t>(-1);
@@ -93,15 +95,39 @@ std::size_t EntityRegistry::add_all_of(std::wstring_view class_name)
 {
     std::vector<UObject*> found;
     UObjectGlobals::FindAllOf(std::wstring(class_name), found);
-    std::size_t added = 0;
+    const std::size_t before = m_table.size();
     for (UObject* obj : found)
     {
-        if (add(obj) != core::k_no_entity)
-        {
-            ++added;
-        }
+        add(obj);
     }
-    return added;
+    return m_table.size() - before;
+}
+
+std::size_t EntityRegistry::track_all_of(std::wstring_view class_name)
+{
+    if (!m_running || m_role != core::Role::Host)
+    {
+        return 0;
+    }
+    m_tracked.emplace_back(class_name);
+    return add_all_of(class_name);
+}
+
+void EntityRegistry::rescan()
+{
+    const std::size_t first = m_outgoing.size();
+    std::size_t added = 0;
+    for (const auto& cls : m_tracked)
+    {
+        added += add_all_of(cls);
+    }
+    if (added == 0)
+    {
+        return;
+    }
+    const auto* bind = std::get_if<core::EntityBindMsg>(&m_outgoing[first]);
+    log_info("entities", std::format("{} shared actor(s) appeared mid-session, e.g. '{}'", added,
+                                     bind ? bind->key : std::string()));
 }
 
 std::vector<core::Message> EntityRegistry::snapshot() const
@@ -185,7 +211,12 @@ void EntityRegistry::tick(double now)
     }
     m_next_check = now + k_check_interval;
     drop_dead();
-    if (m_role == core::Role::Client)
+    if (m_role == core::Role::Host)
+    {
+        // after drop_dead, so an actor whose level streamed out and back gets a fresh id
+        rescan();
+    }
+    else
     {
         std::map<std::string, std::vector<core::NetId>> placed;
         for (const core::NetId id : m_table.unbound())
@@ -217,6 +248,10 @@ void EntityRegistry::drop_dead()
         {
             dead.push_back(id);
         }
+    }
+    if (!dead.empty() && m_role == core::Role::Host)
+    {
+        log_info("entities", std::format("{} shared actor(s) destroyed or unloaded", dead.size()));
     }
     for (const core::NetId id : dead)
     {

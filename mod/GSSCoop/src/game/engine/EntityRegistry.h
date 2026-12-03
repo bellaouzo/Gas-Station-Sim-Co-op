@@ -28,7 +28,10 @@ class EntityRegistry
 
     // host
     core::NetId add(RC::Unreal::UObject* actor);
+    // returns how many were new
     std::size_t add_all_of(std::wstring_view class_name);
+    // add_all_of now and on every check, for actors that stream in or come back later
+    std::size_t track_all_of(std::wstring_view class_name);
     std::vector<core::Message> snapshot() const;
     std::vector<core::Message> take_outgoing();
     // An id from the same space, for systems that announce their own actors (customers).
@@ -50,11 +53,13 @@ class EntityRegistry
     void resolve_placed(const std::string& key, const std::vector<core::NetId>& ids);
     void attach(core::NetId id, RC::Unreal::UObject* actor);
     void drop_dead();
+    void rescan();
     void log_progress();
 
     core::EntityTable m_table;
     std::unordered_map<core::NetId, RC::Unreal::FWeakObjectPtr> m_actors;
     std::vector<core::Message> m_outgoing;
+    std::vector<std::wstring> m_tracked;
     core::Role m_role{core::Role::Host};
     bool m_running{};
     double m_next_check{};
