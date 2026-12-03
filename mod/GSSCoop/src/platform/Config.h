@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 namespace gsscoop::platform
 {
@@ -47,5 +48,9 @@ struct Config
 
 // Reads path; writes a commented default file first if it does not exist. Never throws.
 Config load_or_create_config(const std::filesystem::path& path);
+
+// The name other players see: the configured one, or the Steam name while it is left blank or at the
+// default "Player".
+std::string shown_name(std::string_view configured, std::string_view steam_name);
 
 } // namespace gsscoop::platform

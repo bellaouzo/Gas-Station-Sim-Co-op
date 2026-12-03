@@ -85,3 +85,14 @@ TEST(config_old_file_is_moved_to_the_new_layout)
     const Config again = load_or_create_config(path);  // already new: left alone
     CHECK(!again.migrated && !again.share_money);
 }
+
+TEST(config_shown_name_falls_back_to_steam)
+{
+    CHECK(shown_name("Joel", "SteamJoel") == "Joel");
+    CHECK(shown_name("  Joel ", "") == "Joel");
+    CHECK(shown_name("Player", "SteamJoel") == "SteamJoel");
+    CHECK(shown_name("player", "SteamJoel") == "SteamJoel");
+    CHECK(shown_name("", "SteamJoel") == "SteamJoel");
+    CHECK(shown_name("  ", " ") == "Player");
+    CHECK(shown_name("Player", "") == "Player");
+}

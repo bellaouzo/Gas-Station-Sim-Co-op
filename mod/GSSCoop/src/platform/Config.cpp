@@ -15,7 +15,7 @@ constexpr const char* k_default_ini = R"(; GSSCoop settings. Delete this file to
 ; Settings that switch something take on or off.
 
 [Player]
-; Your name, shown to the other players.
+; Your name, shown to the other players. Leave it as Player to use your Steam name.
 Name=Player
 
 [Connection]
@@ -222,6 +222,22 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.hook_probe = switch_on(path, L"Debug", L"LogMoney", c.hook_probe);
     c.always_hide_own_customers = switch_on(path, L"Debug", L"AlwaysHideOwnCustomers", c.always_hide_own_customers);
     return c;
+}
+
+std::string shown_name(std::string_view configured, std::string_view steam_name)
+{
+    const auto trim = [](std::string_view text) {
+        const auto first = text.find_first_not_of(" 	");
+        return first == std::string_view::npos ? std::string_view{}
+                                               : text.substr(first, text.find_last_not_of(" 	") - first + 1);
+    };
+    const std::string_view name = trim(configured);
+    if (!name.empty() && !same_text(name, "Player"))
+    {
+        return std::string(name);
+    }
+    const std::string_view steam = trim(steam_name);
+    return steam.empty() ? std::string("Player") : std::string(steam);
 }
 
 } // namespace gsscoop::platform
