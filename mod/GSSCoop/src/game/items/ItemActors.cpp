@@ -6,12 +6,14 @@
 #include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/AActor.hpp>
+#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <vector>
 
 namespace gsscoop::game
@@ -22,11 +24,22 @@ namespace
 using namespace RC::Unreal;
 
 constexpr std::uint8_t k_keep_world = 1;  // EDetachmentRule::KeepWorld
+constexpr std::uint8_t k_movable = 2;     // EComponentMobility::Movable
 
 void set_physics(UObject* item, bool on)
 {
     FunctionCall call(item, STR("SetItemPhysic"));
     if (call.set<bool>("bIsSimulatedPhysic", on))
+    {
+        call.invoke();
+    }
+}
+
+void make_movable(UObject* item)
+{
+    auto** mesh = item->GetValuePtrByPropertyNameInChain<UObject*>(STR("MainMesh"));
+    FunctionCall call(mesh ? *mesh : nullptr, STR("SetMobility"));
+    if (call.set<std::uint8_t>("NewMobility", k_movable))
     {
         call.invoke();
     }
@@ -56,7 +69,41 @@ float distance(const core::Vec3& a, const core::Vec3& b)
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+bool bool_field(UObject* obj, const wchar_t* name)
+{
+    auto* prop = obj ? static_cast<FBoolProperty*>(obj->GetPropertyByNameInChain(name)) : nullptr;
+    return prop && prop->GetPropertyValueInContainer(obj);
+}
+
+bool simulating(UObject* comp)
+{
+    FunctionCall call(comp, STR("IsSimulatingPhysics"));
+    return comp && call.invoke() &&
+           call.get<bool>("ReturnValue").value_or(false);
+}
+
+std::string name_of(UObject* obj)
+{
+    return obj ? narrow(obj->GetName()) : "none";
+}
+
 } // namespace
+
+std::string describe_item(UObject* item)
+{
+    const core::Pose pose = item_pose(item);
+    auto** root = item->GetValuePtrByPropertyNameInChain<UObject*>(STR("RootComponent"));
+    auto** mesh = item->GetValuePtrByPropertyNameInChain<UObject*>(STR("MainMesh"));
+    UObject* comp = mesh ? *mesh : nullptr;
+    auto** shown = comp ? comp->GetValuePtrByPropertyNameInChain<UObject*>(STR("StaticMesh")) : nullptr;
+    auto* mobility = comp ? comp->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("Mobility")) : nullptr;
+    return std::format("at ({:.0f}, {:.0f}, {:.0f}), root {}, MainMesh {} showing {}, visible {}, hidden in game {}, "
+                       "actor hidden {}, attached {}, mobility {}, simulating {}",
+                       pose.pos.x, pose.pos.y, pose.pos.z, name_of(root ? *root : nullptr), name_of(comp),
+                       name_of(shown ? *shown : nullptr), bool_field(comp, STR("bVisible")),
+                       bool_field(comp, STR("bHiddenInGame")), actor_hidden(item), attached(item),
+                       mobility ? static_cast<int>(*mobility) : -1, simulating(comp));
+}
 
 bool ItemActors::is_shared(UObject* obj)
 {
@@ -99,6 +146,11 @@ void set_remote_controlled(UObject* item, bool remote)
         detach(item);
     }
     set_physics(item, false);
+    if (remote)
+    {
+        // SetItemPhysic(false) makes the mesh Static, and a Static root ignores every move.
+        make_movable(item);
+    }
     static_cast<AActor*>(item)->SetActorEnableCollision(!remote);
 }
 

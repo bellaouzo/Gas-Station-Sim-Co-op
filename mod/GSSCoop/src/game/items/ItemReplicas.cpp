@@ -83,7 +83,8 @@ UObject* ItemReplicas::spawn_copy(UWorld* world, core::NetId id, const core::Ite
     if (obj)
     {
         bind(id, obj);
-        log_info("items", std::format("spawned item {} ({})", id, short_class_name(record.item_class)));
+        log_info("items", std::format("spawned item {} ({}) {}", id, short_class_name(record.item_class),
+                                      describe_item(obj)));
     }
     return obj;
 }

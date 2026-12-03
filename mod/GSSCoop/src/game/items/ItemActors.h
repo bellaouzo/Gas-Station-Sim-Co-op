@@ -27,6 +27,9 @@ class ItemActors
     bool m_looked_up{};
 };
 
+// Where the copy is and what it shows, for the log: position, root, mesh, visibility, physics.
+std::string describe_item(RC::Unreal::UObject* item);
+
 // Not null, not being destroyed and not hidden. A product put on a shelf is destroyed (hypothesis: or hidden).
 bool item_exists(RC::Unreal::UObject* item);
 core::Pose item_pose(RC::Unreal::UObject* item);

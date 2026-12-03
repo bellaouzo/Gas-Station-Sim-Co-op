@@ -63,6 +63,7 @@ class ItemShare
     void lose(core::NetId id, core::PlayerId to);
     core::ItemSpawnMsg spawn_msg(core::NetId id, std::uint32_t token, bool from_world, const core::Vec3& origin) const;
     core::NetId twin_of(const core::ItemAnnounceMsg& msg) const;
+    void spawn_test(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now);
     void claim_twin(core::Session& session, core::PlayerId from, core::NetId id, const core::ItemAnnounceMsg& msg);
 
     struct Origin
@@ -90,6 +91,9 @@ class ItemShare
     std::map<core::NetId, Origin> m_origins;
     std::set<core::NetId> m_refusal_logged;
     std::set<core::NetId> m_respawned;  // copies already spawned again once after this game destroyed them
+    int m_test_step{};
+    double m_test_at{};
+    RC::Unreal::FWeakObjectPtr m_test_actor;
 };
 
 } // namespace gsscoop::game
