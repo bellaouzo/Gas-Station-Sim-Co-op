@@ -120,6 +120,7 @@ add_library(${TARGET} SHARED
 
     src/game/ui/CoopPanel.cpp
     src/game/ui/MainMenuButtons.cpp
+    src/game/ui/MenuStyle.cpp
     src/game/ui/MenuWidgets.cpp
     src/game/ui/PauseGuard.cpp
     src/game/ui/SessionUi.cpp

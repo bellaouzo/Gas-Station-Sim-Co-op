@@ -1,5 +1,6 @@
 #include "MainMenuButtons.h"
 
+#include "MenuStyle.h"
 #include "MenuWidgets.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
@@ -38,10 +39,10 @@ constexpr const wchar_t* k_continue_handler =
 constexpr const wchar_t* k_labels[] = {
     STR("Host co-op"),         STR("Join co-op"),          STR("Host: invite Steam friends"),
     STR("Host: room code"),    STR("Join a Steam friend"), STR("Join with a room code"),
-    STR("Join"),               STR("Back"),
+    STR("Join"),               STR("Back"),                STR("Cancel"),
 };
 
-static_assert(std::size(k_labels) == 8, "one label per MainMenuButtons::Item");
+static_assert(std::size(k_labels) == 9, "one label per MainMenuButtons::Item");
 
 // The menu blueprint's own WidgetTree also holds a MainMenuOverviewWidgetBP, a template with no buttons.
 // Only the live menu has its button fields filled in.
@@ -126,11 +127,16 @@ MainMenuButtons::Choice MainMenuButtons::tick(double now)
     {
         press(*item);
     }
+    apply_status();
     return std::exchange(m_choice, Choice{});
 }
 
 void MainMenuButtons::press(Item item)
 {
+    if (m_page == Page::Busy && item != CancelJoin)
+    {
+        return;
+    }
     switch (item)
     {
     case HostMenu:
@@ -149,6 +155,10 @@ void MainMenuButtons::press(Item item)
         show(Page::Code);
         break;
     case CodeOk:
+        if (m_page != Page::Code)
+        {
+            break;  // a second press of the same Join, by Enter and the button at once
+        }
         if (std::string code = typed_code(); !code.empty())
         {
             m_choice = Choice{Click::JoinCode, std::move(code)};
@@ -161,6 +171,9 @@ void MainMenuButtons::press(Item item)
         break;
     case Back:
         show(m_page == Page::Code ? Page::Join : Page::Main);
+        break;
+    case CancelJoin:
+        m_choice.click = Click::Cancel;
         break;
     case ItemCount:
         break;
@@ -178,7 +191,8 @@ void MainMenuButtons::show(Page page)
     on(JoinFriend, page == Page::Join);
     on(JoinCode, page == Page::Join);
     on(CodeOk, page == Page::Code);
-    on(Back, page != Page::Main);
+    on(Back, page != Page::Main && page != Page::Busy);
+    on(CancelJoin, page == Page::Busy && m_status.can_cancel);
     set_visible(m_code_box.Get(), page == Page::Code);
     if (UObject* overview = m_overview.Get())
     {
@@ -205,7 +219,28 @@ void MainMenuButtons::focus_page()
     case Page::Code:
         set_keyboard_focus(m_code_box.Get());
         break;
+    case Page::Busy:
+        set_keyboard_focus(m_items[CancelJoin].Get());
+        break;
     }
+}
+
+void MainMenuButtons::apply_status()
+{
+    if (m_status.busy != (m_page == Page::Busy))
+    {
+        show(m_status.busy ? Page::Busy : Page::Main);
+    }
+    else if (m_page == Page::Busy && m_status.can_cancel != m_shown.can_cancel)
+    {
+        set_visible(m_items[CancelJoin].Get(), m_status.can_cancel);
+    }
+    UObject* label = m_status_label.Get();
+    if (label && (m_status.text != m_shown.text || m_status.kind != m_shown.kind))
+    {
+        set_status_text(label, m_status.text, m_status.kind);
+    }
+    m_shown = m_status;
 }
 
 std::string MainMenuButtons::typed_code()
@@ -219,6 +254,8 @@ void MainMenuButtons::forget()
     m_overview = FWeakObjectPtr();
     m_items.fill(FWeakObjectPtr());
     m_code_box = FWeakObjectPtr();
+    m_status_label = FWeakObjectPtr();
+    m_shown = {};
     m_page = Page::Main;
     m_pressed.reset();
     m_focus_pending = false;
@@ -242,6 +279,14 @@ bool MainMenuButtons::attach(UObject* overview)
                 m_code_box = FWeakObjectPtr(box);
             }
         }
+        if (i == CancelJoin)
+        {
+            if (UObject* label = add_status_label(overview))
+            {
+                added.push_back(label);
+                m_status_label = FWeakObjectPtr(label);
+            }
+        }
         items[i] = add_button(overview, k_labels[i]);
         if (!items[i])
         {
@@ -250,6 +295,7 @@ bool MainMenuButtons::attach(UObject* overview)
                 remove_from_parent(widget);
             }
             m_code_box = FWeakObjectPtr();
+            m_status_label = FWeakObjectPtr();
             if (++m_attempts >= k_max_attempts)
             {
                 m_failed = true;
@@ -330,11 +376,30 @@ UObject* MainMenuButtons::add_code_box(UObject* overview)
         *width = k_code_box_width;
     }
     set_hint(text_box, STR("Room code"));
-    if (!add_to_box(box, text_box, field_object(overview, STR("LoadGameButton"))))
+    UObject* templ = field_object(overview, STR("LoadGameButton"));
+    style_code_box(text_box, templ);
+    if (!add_to_box(box, text_box, templ))
     {
         return nullptr;
     }
     return text_box;
+}
+
+UObject* MainMenuButtons::add_status_label(UObject* overview)
+{
+    UObject* tree = field_object(overview, STR("WidgetTree"));
+    UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
+    UObject* templ = field_object(overview, STR("LoadGameButton"));
+    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/UMG.TextBlock"));
+    UObject* label = tree && box && cls ? UObjectGlobals::NewObject<UObject>(tree, cls) : nullptr;
+    if (!label)
+    {
+        log_warn("menu", "no status line on the main menu; join progress shows in the Co-op tab only");
+        return nullptr;
+    }
+    style_status_label(label, templ);
+    set_visible(label, false);
+    return add_to_box(box, label, templ) ? label : nullptr;
 }
 
 bool MainMenuButtons::continue_latest_save()

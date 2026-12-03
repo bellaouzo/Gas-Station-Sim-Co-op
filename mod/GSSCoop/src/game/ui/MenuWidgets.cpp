@@ -178,6 +178,16 @@ void set_label(UObject* button, const wchar_t* label)
     }
 }
 
+void set_text(UObject* text_block, const std::wstring& text)
+{
+    if (const auto value = make_text(text.c_str()))
+    {
+        FunctionCall set(text_block, STR("SetText"));
+        set.set("InText", *value);
+        set.invoke();
+    }
+}
+
 void set_hint(UObject* text_box, const wchar_t* hint)
 {
     if (const auto text = make_text(hint))

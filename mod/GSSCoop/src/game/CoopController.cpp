@@ -452,6 +452,14 @@ void CoopController::update_ui(double now)
         status.mode = Mode::Joining;
         status.stage = progress.stage;
         status.progress = progress.fraction;
+        status.received = progress.received;
+        status.total = progress.total;
+    }
+    else if (m_lobby_wait && !m_session)
+    {
+        status.mode = Mode::Joining;
+        status.stage = core::UiState::JoinStage::FindingRoom;
+        status.target = m_lobby_wait->target;
     }
     view.steam_available = m_net.steam_available();
     view.can_invite = m_net.can_invite();
@@ -465,6 +473,7 @@ void CoopController::update_ui(double now)
     settings.versions = std::format("mod {}, protocol {}, game build {}", id.mod_version, core::k_protocol_version,
                                     id.game_build ? std::to_string(id.game_build) : std::string("unknown"));
     m_ui.update(view, settings, now);
+    m_menu.set_status(m_ui.menu_line(now));
 }
 
 void CoopController::send_local_pose(double now)

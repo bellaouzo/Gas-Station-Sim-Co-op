@@ -3,6 +3,7 @@
 #include "Types.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
@@ -49,6 +50,7 @@ class UiState
 
     enum class JoinStage
     {
+        FindingRoom,  // Steam is looking up the room code or the friend's lobby
         Connecting,
         AskingWorld,
         Downloading,
@@ -63,6 +65,7 @@ class UiState
         std::string target;  // joining: who we join
         JoinStage stage{JoinStage::Connecting};
         std::optional<float> progress;  // downloading, 0 to 1
+        std::uint32_t received{}, total{};  // downloading, in bytes
         std::string reason;  // ended
         std::string room_code;  // hosting with a code
     };
@@ -77,7 +80,17 @@ class UiState
         std::string room_code;
     };
 
+    // One line for the main menu, where the HUD isn't drawn: the join in progress, else the newest message.
+    struct MenuLine
+    {
+        std::string text;
+        ToastKind kind{ToastKind::Info};
+        bool busy{};        // a join is running, so no other may start
+        bool can_cancel{};  // still connecting or downloading
+    };
+
     static constexpr std::size_t k_max_toasts = 4;
+    static constexpr double k_menu_problem_seconds = 20.0;  // warnings and errors stay this long on the menu
     static constexpr double k_fade_out = 0.3;
     static constexpr double k_cut_fade = 0.15;  // an overflowing toast fades out this fast
     static double toast_seconds(ToastKind kind);
@@ -85,6 +98,7 @@ class UiState
     void set_status(Status status) { m_status = std::move(status); }
     std::string status_line() const;
     StatusView status_view() const;
+    MenuLine menu_line(double now) const;
     Mode mode() const { return m_status.mode; }
 
     void toast(std::string text, double now, ToastKind kind = ToastKind::Info);

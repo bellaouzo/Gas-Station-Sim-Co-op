@@ -256,10 +256,13 @@ WorldJoin::Progress WorldJoin::progress() const
     case Stage::Fetching:
         if (m_session && m_session->world_size())
         {
-            const auto fraction = static_cast<double>(m_session->world_received()) / m_session->world_size();
-            return {UiState::JoinStage::Downloading, static_cast<float>(fraction)};
+            const std::uint32_t received = m_session->world_received();
+            const std::uint32_t total = m_session->world_size();
+            const auto fraction = static_cast<double>(received) / total;
+            return {UiState::JoinStage::Downloading, static_cast<float>(fraction), received, total};
         }
-        return {UiState::JoinStage::AskingWorld};
+        return {m_session && m_session->connected() ? UiState::JoinStage::AskingWorld
+                                                    : UiState::JoinStage::Connecting};
     case Stage::ToMenu:
     case Stage::Continue:
     case Stage::Loading:
