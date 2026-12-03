@@ -195,7 +195,8 @@ TEST(session_client_losing_host_ends_session)
     a.session.handle({Kind::Disconnected, k_host_peer, {}});
     a.collect();
     const auto ended = events_of<ev::Ended>(a.events);
-    CHECK(ended.size() == 1 && ended[0].reason == "the host closed the session" && ended[0].reached_host);
+    CHECK(ended.size() == 1 && ended[0].reason == "the host left the game" && ended[0].reached_host);
+    CHECK(ended.size() == 1 && ended[0].was_joined);
     CHECK(has_left(a.events, k_host_player));
     CHECK(has_left(a.events, 3));
     CHECK_EQ(events_of<ev::RemoteLeft>(a.events).size(), std::size_t{2});
@@ -229,6 +230,7 @@ TEST(session_client_unreachable_host_ends)
     client.handle({Kind::Disconnected, 9, {}});  // connect failed before Connected
     const auto ended = events_of<ev::Ended>(client.take_events());
     CHECK(ended.size() == 1 && ended[0].reason == "could not reach host" && !ended[0].reached_host);
+    CHECK(ended.size() == 1 && !ended[0].was_joined);
 }
 
 TEST(session_client_host_timeout_says_so)

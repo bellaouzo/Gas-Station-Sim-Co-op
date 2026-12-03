@@ -15,6 +15,10 @@ struct NetMessage
     std::vector<std::uint8_t> data;
 };
 
+// A connected peer that stops answering this long is dropped (ProblemDetectedLocally). Steam's default is the
+// same 10 s, but the game or Steam could change the global value.
+inline constexpr int k_connected_timeout_ms = 10000;
+
 // Steam calls this for status changes on sockets made with it, from whichever thread runs Steam callbacks.
 using StatusFn = void (*)(steam::ConnectionStatusChanged* status);
 

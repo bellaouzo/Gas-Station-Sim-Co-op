@@ -193,6 +193,15 @@ void CoopController::handle_lobby(double now)
                     log_warn("steam", "could not join the lobby: " + e.reason);
                     m_ui.toast("Could not join: " + e.reason, now, core::ToastKind::Error);
                 }
+                else if constexpr (std::is_same_v<T, net::lobby_ev::HostLeft>)
+                {
+                    // Steam notices a closed or crashed game here, often before the connection times out.
+                    log_info("steam", std::format("the host left lobby {}", e.lobby_id));
+                    if (m_session && m_session->role() == core::Role::Client)
+                    {
+                        leave_host(core::host_leave_text(core::LeaveReason::LeftWorld), m_session->active(), now);
+                    }
+                }
             },
             event);
     }

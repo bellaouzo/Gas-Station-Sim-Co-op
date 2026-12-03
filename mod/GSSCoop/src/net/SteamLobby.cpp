@@ -128,6 +128,8 @@ SteamLobby::SteamLobby(platform::SteamCallbacks& callbacks) : m_callbacks(callba
         [this](const steam::GameRichPresenceJoinRequested& request) {
             on_rich_presence_join(std::string_view(request.connect, strnlen(request.connect, sizeof(request.connect))));
         });
+    m_member_handle = m_callbacks.listen<steam::LobbyChatUpdate>(
+        [this](const steam::LobbyChatUpdate& update) { on_member_change(update); });
 }
 
 SteamLobby::~SteamLobby()
@@ -135,6 +137,7 @@ SteamLobby::~SteamLobby()
     leave();
     m_callbacks.unlisten(m_invite_handle);
     m_callbacks.unlisten(m_presence_handle);
+    m_callbacks.unlisten(m_member_handle);
 }
 
 bool SteamLobby::create(int max_members, std::string room, bool by_code)
@@ -231,6 +234,7 @@ void SteamLobby::leave()
         steam::leave_lobby(std::exchange(m_lobby, 0));
     }
     steam::clear_rich_presence();
+    m_host = 0;
     m_hosting = false;
     m_creating = false;
     m_joining = 0;
@@ -275,6 +279,23 @@ LobbyEvent SteamLobby::judge_join(std::uint64_t lobby_id, std::uint32_t response
         return lobby_ev::JoinFailed{"the lobby does not say who is hosting"};
     }
     return lobby_ev::JoinReady{host_id, lobby_id, std::string(room)};
+}
+
+bool SteamLobby::host_left(const steam::LobbyChatUpdate& update, std::uint64_t joined_lobby, std::uint64_t host)
+{
+    constexpr std::uint32_t k_gone =
+        steam::k_member_left | steam::k_member_disconnected | steam::k_member_kicked | steam::k_member_banned;
+    return joined_lobby != 0 && host != 0 && update.lobby_id == joined_lobby && update.user_changed == host &&
+           (update.state_change & k_gone) != 0;
+}
+
+void SteamLobby::on_member_change(const steam::LobbyChatUpdate& update)
+{
+    if (!m_hosting && host_left(update, m_lobby, m_host))
+    {
+        m_host = 0;  // once
+        m_events.emplace_back(lobby_ev::HostLeft{m_lobby});
+    }
 }
 
 void SteamLobby::on_lobby_created(const steam::LobbyCreated& created, bool io_failure)
@@ -332,9 +353,10 @@ void SteamLobby::on_lobby_entered(const steam::LobbyEnter& enter, bool io_failur
     LobbyEvent event = judge_join(lobby_id, enter.response, steam::lobby_data(lobby_id, k_proto_key),
                                   steam::lobby_data(lobby_id, k_host_key), steam::lobby_owner(lobby_id),
                                   typed.empty() ? steam::lobby_data(lobby_id, k_room_key) : typed);
-    if (std::holds_alternative<lobby_ev::JoinReady>(event))
+    if (const auto* ready = std::get_if<lobby_ev::JoinReady>(&event))
     {
         m_lobby = lobby_id;
+        m_host = ready->host_steam_id;
     }
     else if (enter.response == steam::k_chat_room_enter_success)
     {

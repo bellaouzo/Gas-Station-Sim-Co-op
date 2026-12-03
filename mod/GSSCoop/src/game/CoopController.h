@@ -74,7 +74,11 @@ class CoopController
     void handle_auto_start(double now);
     bool begin_session(core::Role role, core::Transport* transport, const std::string& error, const std::string& room,
                        double now);
-    void stop(std::string_view reason);
+    // why is what the other players are told
+    void stop(std::string_view reason, core::LeaveReason why = core::LeaveReason::Stopped);
+    // A client's session ended without the player asking (the host left, refused or stopped answering).
+    // Unless it never reached the host's world, it goes back to the main menu.
+    void leave_host(const std::string& reason, bool joined, double now);
     void update_ui(double now);
     void handle_menu(double now);
     // queues the lobby of a Steam friend who is hosting; false if none is
@@ -126,6 +130,8 @@ class CoopController
     double m_invite_continue_at{};  // when Continue ran for a pending invite; 0 = not yet
     double m_next_send{};
     double m_join_deadline{};  // client only, until the host welcomes us
+    std::string m_end_notice;     // why the host ended our session, shown as the status for a while
+    double m_end_notice_until{};
     bool m_quitting{};
     std::optional<double> m_loading_since;  // the player appeared while the save was still loading
     bool m_load_wait_warned{};

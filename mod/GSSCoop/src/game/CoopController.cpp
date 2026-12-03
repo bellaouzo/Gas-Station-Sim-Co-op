@@ -8,6 +8,8 @@
 #include "common/Ini.h"
 #include "common/Platform.h"
 
+#include <Unreal/World.hpp>
+
 #include <format>
 #include <type_traits>
 #include <variant>
@@ -19,6 +21,9 @@ namespace
 
 // Added to the transport's connect timeout: the host answered but never sent Welcome or Reject.
 constexpr double k_handshake_grace = 5.0;
+
+// How long the status keeps saying why the host ended the session.
+constexpr double k_end_notice_seconds = 20.0;
 
 // F9 loads the newest save. On a joined client that is the host's world or one of its own guarded saves.
 constexpr const char* k_quick_load =
@@ -93,7 +98,7 @@ void CoopController::tick()
     const std::string map = m_local.map_name(now);
     if (!map.empty() && map != m_session_map)
     {
-        stop(std::format("map changed to '{}'", map));
+        stop(std::format("map changed to '{}'", map), core::LeaveReason::LeftWorld);
         return;
     }
 
@@ -121,7 +126,7 @@ void CoopController::check_join_deadline(double now)
     }
     log_error("session", std::format("{} answered but never accepted the join; is it running the same GSSCoop?",
                                      host_address()));
-    stop("no answer from the host");
+    leave_host("no answer from the host", false, now);
 }
 
 std::string CoopController::host_address() const
@@ -195,10 +200,15 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     return true;
 }
 
-void CoopController::stop(std::string_view reason)
+void CoopController::stop(std::string_view reason, core::LeaveReason why)
 {
     const bool was_client = m_session && m_session->role() == core::Role::Client;
+    if (m_session)
+    {
+        m_session->say_goodbye(why);
+    }
     m_net.stop();
+    m_end_notice_until = 0;
     m_session.reset();
     m_transport = nullptr;
     m_pause.set_active(false);
@@ -225,7 +235,8 @@ void CoopController::on_game_quit()
     }
     // Puppets and replicas go down with the world, so only the network is closed here. A client's
     // saves stay set aside; the next map load after a restart puts them back, as after a crash.
-    m_net.stop();
+    m_session->say_goodbye(core::LeaveReason::Quit);
+    m_net.stop_for_quit();
     log_info("session", "session ended (the game is closing)");
 }
 
@@ -236,7 +247,7 @@ void CoopController::on_load_map()
     m_world_join.on_load_map();
     if (m_session)
     {
-        stop("loading a map");
+        stop("loading a map", core::LeaveReason::LeftWorld);
     }
     m_client_saves.before_map_load();
 }
@@ -266,7 +277,8 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             {
                 log_error("session",
                           std::format("host refused: {} ({})", core::reject_reason_text(e.reason), e.message));
-                stop("refused by the host");
+                leave_host(std::format("refused by the host: {}", core::reject_reason_text(e.reason)),
+                           m_session->active(), now);
             }
             else if constexpr (std::is_same_v<T, core::ev::WorldRequested>)
             {
@@ -294,10 +306,30 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                                                 "firewall blocking UDP {}?)",
                                                 host_address(), m_config.port));
                 }
-                stop(e.reason);
+                leave_host(e.reason, e.was_joined, now);
             }
         },
         event);
+}
+
+void CoopController::leave_host(const std::string& reason, bool joined, double now)
+{
+    stop(reason);
+    m_end_notice = sentence(reason);
+    m_end_notice_until = now + k_end_notice_seconds;
+    if ((!joined && !m_config.load_host_world) || !in_game_world(now))
+    {
+        return;  // still in its own untouched world, or already out of it
+    }
+    // The world here is the host's (or this player's own with the host's changes), and the game won't
+    // keep any of it, so playing on would be lost work.
+    if (open_main_menu(m_local.world(now)))
+    {
+        log_info("session", "going back to the main menu, since this world was the host's");
+        return;
+    }
+    log_error("session", "could not open the main menu; leave to it yourself, nothing here will be saved");
+    m_ui.toast("Return to the main menu: this world is the host's and won't be saved", now, core::ToastKind::Error);
 }
 
 void CoopController::serve_world(core::PeerId peer, const std::string& name, double now)
@@ -408,6 +440,11 @@ void CoopController::update_ui(double now)
         status.room_code = host ? m_host_code : std::string{};
         view.players = m_session->players();
         view.name_tags = m_sync.name_tags();
+    }
+    else if (now < m_end_notice_until)
+    {
+        status.mode = Mode::Ended;
+        status.reason = m_end_notice;
     }
     if (m_world_join.busy())
     {

@@ -45,6 +45,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`Session`:** the host/client handshake (including the room code check) and relay state machine. It emits `SessionEvent`s. `tick` lets the host drop connections that never send Hello and save transfers that stall.
   - The host assigns player ids, checks the protocol version, game build, mod version and map, relays transforms, and overwrites spoofed ids. A differing DLC set only raises `DlcMismatch`.
   - `players()` lists everyone with ping; `kick()` rejects and drops a client.
+  - `say_goodbye()` sends `Goodbye` before a deliberate close. A client ends on the host's `Goodbye` (with its reason), a close or a timeout, raising `Ended` once; a host drops a client that says goodbye at once.
   - The hello and welcome checks are in `SessionHandshake.cpp`. `StateEvents` turns the synced-state messages into events.
 - **`RoomCode`:** making, normalizing and matching room codes, and the hash a code-hosted Steam lobby is tagged with.
 - **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `SyncSystems` routes the messages; `CoopController` exposes `action_host()` / `request_action()`.
@@ -69,14 +70,14 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - Extrapolates briefly when snapshots stop arriving.
 
 ### `net/`: no UE4SS
-- **`SteamTransport`:** implements `core::Transport` over `ISteamNetworkingSockets` (P2P through Valve's relay). Game thread only: `poll()` runs the socket callbacks and reads messages. A client gives up after 15 s; a deliberate close carries end reason 1001 so the other side can tell it from a drop.
-- **`SteamLobby`:** a friends-only lobby that carries the host's Steam ID, protocol version and room code (or, when hosting by code, a public lobby tagged with the code's hash that `find` looks up), the invite overlay, rich presence, and the three ways a friend arrives (invite accepted in game, "Join game" in Steam, or `+connect_lobby` when Steam launches the game).
+- **`SteamTransport`:** implements `core::Transport` over `ISteamNetworkingSockets` (P2P through Valve's relay). Game thread only: `poll()` runs the socket callbacks and reads messages. A client gives up after 15 s, and a connected peer that stops answering is dropped after 10 s (`TimeoutConnected`, set on every socket). A deliberate close flushes, lingers and carries end reason 1001 so the other side can tell it from a drop.
+- **`SteamLobby`:** a friends-only lobby that carries the host's Steam ID, protocol version and room code (or, when hosting by code, a public lobby tagged with the code's hash that `find` looks up), the invite overlay, rich presence, and the three ways a friend arrives (invite accepted in game, "Join game" in Steam, or `+connect_lobby` when Steam launches the game). A client stays in the lobby it joined while it plays, and `HostLeft` reports the host leaving it (`LobbyChatUpdate`), which is how a crashed or closed host is often noticed first.
 - **`MultiTransport`:** lets a host accept players over ENet and Steam at once, with its own peer ids mapped to each inner transport.
 - **`EnetTransport`:** implements `core::Transport`.
   - One ENet thread per session (`EnetThread`), with mutex-guarded in and out queues.
   - Channel 0 is reliable; channel 1 is unreliable and sequenced.
   - A client gives up connecting after 5 s, and peers time out after 5 to 10 s. A `Disconnected` event says whether the peer said goodbye or was lost.
-- **Shutdown:** UE4SS skips mod cleanup when the process exits, so `dllmain` watches for actors ending play with `Quit` and calls `CoopController::on_game_quit()`. That closes the network (peers get a goodbye, the ENet thread is joined) and leaves the world, which is being torn down, alone.
+- **Shutdown:** UE4SS skips mod cleanup when the process exits, so `dllmain` watches for actors ending play with `Quit` and calls `CoopController::on_game_quit()`. That sends `Goodbye`, closes the network (the ENet thread is joined, Steam gets 250 ms to send) and leaves the world, which is being torn down, alone.
 
 ### `platform/`: no UE4SS
 - **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`). Switches read `on`/`off` (`1`/`0` too). A file in the 0.1.0-alpha layout (`[Network]`, `[Features]`) is rewritten in the current one with its values, keeping the old file as `GSSCoop.old.ini`.
@@ -93,6 +94,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 ### `game/`: the only layer that includes UE4SS/Unreal headers
 - **`CoopController`:** owns the hook registry, network stack, session, local player and `SyncSystems`. It's driven by `tick()`: starts and stops sessions, pumps the network, handles the session-level events (welcome, refusal, world requests, the end) and runs the panel's commands, lobby events and the main menu flow.
+  - Stopping says goodbye with a reason (stopped, left the world, closing the game). A client whose session the host ended (goodbye, close, timeout, the host leaving the lobby, a refusal) goes through `leave_host`: it leaves the lobby, keeps the reason as the status for 20 s, and opens the main menu, since the world it is in is the host's.
 - **`SyncSystems`:** every synced game system. Installs their hooks once, starts and stops them with each session (per `[Sharing]` setting), ticks them, and takes the session events meant for them (one `on()` overload per event; the rest go back to `CoopController`). It also routes action requests and results. The `on()` overloads that only pass a message on to one system are in `SyncEvents.cpp`.
   - Adding a system: `docs/systems/ADDING.md`.
 - **`CoopJoin.cpp`:** the part of `CoopController` that starts sessions and gets a client to a host: menu buttons, Steam invites and lobbies, the no-save check, and `GSSCOOP_AUTO` (`host`, `join` or `join:<address>`), which hosts or joins from the main menu by itself for scripted tests.
@@ -126,7 +128,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`MirrorTargets`:** finding a table's object (a singleton by class, cached weakly; an entity by net id), the once-per-entry problem log, and `ReplayScope`, which the tables' own hooks check so a replay is never forwarded or blocked.
 
 #### `game/session/`
-- **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Connection] Method`). It also fills the handshake's game identity (Steam build id and installed DLCs).
+- **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Connection] Method`). It also fills the handshake's game identity (Steam build id and installed DLCs). `stop()` also leaves the lobby; `stop_transports()` keeps a joined one between the save download and the join.
 - **`WorldJoin`:** a client's way into the host's world: a fetch-only session downloads the host's save, then it opens the main menu if needed, has `ClientSaves` write the save, runs the menu's Continue and, once the world is loaded, hands the host back for a normal join (`[Sharing] LoadHostStation`).
 - **`SaveShare`:** the host side: remembers the slot `GSSGameInstance:InitLoadGame` loads and when the world loaded, and reads the save to send.
 

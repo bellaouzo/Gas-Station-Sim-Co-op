@@ -14,6 +14,9 @@
 namespace gsscoop::game
 {
 
+// the text with its first letter capitalized, for showing a lower-case reason on its own
+std::string sentence(std::string text);
+
 struct SessionView
 {
     core::UiState::Status status;  // the player count is filled in from players

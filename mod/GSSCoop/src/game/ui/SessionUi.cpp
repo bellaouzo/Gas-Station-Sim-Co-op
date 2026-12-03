@@ -27,6 +27,15 @@ std::string dlc_text(const core::ev::DlcMismatch& e, bool is_host)
 
 } // namespace
 
+std::string sentence(std::string text)
+{
+    if (!text.empty() && text[0] >= 'a' && text[0] <= 'z')
+    {
+        text[0] = static_cast<char>(text[0] - 'a' + 'A');
+    }
+    return text;
+}
+
 void SessionUi::install(HookRegistry& hooks, bool show_overlay, bool show_name_tags,
                         std::filesystem::path icon_dir)
 {
@@ -82,7 +91,7 @@ void SessionUi::on_event(const core::SessionEvent& event, bool is_host, double n
             {
                 if (e.reached_host)
                 {
-                    toast(std::format("Session ended: {}", e.reason), now, core::ToastKind::Warning);
+                    toast(sentence(e.reason), now, core::ToastKind::Warning);
                 }
                 else
                 {

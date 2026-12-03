@@ -44,6 +44,16 @@ enum class RejectReason : std::uint8_t
 // short text for the game's messages; unknown reasons get a generic one
 const char* reject_reason_text(RejectReason reason);
 
+enum class LeaveReason : std::uint8_t
+{
+    Stopped = 1,    // left the session and stayed in game
+    LeftWorld = 2,  // went to the main menu or loaded another save
+    Quit = 3,       // closed the game
+};
+
+// what a client is told when the host leaves for this reason
+const char* host_leave_text(LeaveReason reason);
+
 inline constexpr std::size_t k_max_dlcs = 64;
 
 struct GameIdentity
@@ -124,6 +134,17 @@ struct PlayerLeftMsg
     PlayerId id{k_no_player};
 
     static constexpr auto k_fields = std::tuple{&PlayerLeftMsg::id};
+};
+
+// Sent just before a side closes its connection on purpose, so the other side doesn't have to wait for the
+// transport to notice.
+struct GoodbyeMsg
+{
+    static constexpr MsgType k_type = MsgType::Goodbye;
+    LeaveReason reason{LeaveReason::Stopped};
+
+    static constexpr auto k_fields = std::tuple{&GoodbyeMsg::reason};
+    bool valid() const { return reason >= LeaveReason::Stopped && reason <= LeaveReason::Quit; }
 };
 
 struct TransformMsg
@@ -254,8 +275,8 @@ struct ActionAppliedMsg
     bool valid() const { return action != 0; }
 };
 
-using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
-                             EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg,
+using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, GoodbyeMsg,
+                             TransformMsg, EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg,
                              ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg,
                              LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg,
                              ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg,

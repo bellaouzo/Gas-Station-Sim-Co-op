@@ -3,6 +3,7 @@
 #include "SteamApi.h"
 #include "SteamFns.h"
 
+#include <array>
 #include <cstring>
 
 namespace gsscoop::platform
@@ -14,13 +15,19 @@ using namespace steam;
 
 constexpr int k_receive_batch = 64;
 
-ConfigValue status_option(StatusFn on_status)
+using SocketOptions = std::array<ConfigValue, 2>;
+
+// Every socket gets our status callback and a fixed timeout, whatever the game set globally.
+SocketOptions socket_options(StatusFn on_status)
 {
-    ConfigValue option{};
-    option.value = k_config_callback_connection_status_changed;
-    option.data_type = k_config_type_ptr;
-    option.ptr = reinterpret_cast<void*>(on_status);
-    return option;
+    SocketOptions options{};
+    options[0].value = k_config_callback_connection_status_changed;
+    options[0].data_type = k_config_type_ptr;
+    options[0].ptr = reinterpret_cast<void*>(on_status);
+    options[1].value = k_config_timeout_connected;
+    options[1].data_type = k_config_type_int32;
+    options[1].i32 = k_connected_timeout_ms;
+    return options;
 }
 
 template <class Receive> void receive_all(Receive receive, std::vector<NetMessage>& out)
@@ -49,8 +56,8 @@ class RealSteamNetworking final : public SteamNetworking
         {
             return k_invalid_listen_socket;
         }
-        const ConfigValue option = status_option(on_status);
-        return fns().listen_p2p(sockets(), virtual_port, 1, &option);
+        const SocketOptions options = socket_options(on_status);
+        return fns().listen_p2p(sockets(), virtual_port, static_cast<int>(options.size()), options.data());
     }
 
     HSteamNetConnection connect_p2p(std::uint64_t steam_id, int virtual_port, StatusFn on_status) override
@@ -62,8 +69,8 @@ class RealSteamNetworking final : public SteamNetworking
         NetworkingIdentity identity;
         std::memset(&identity, 0, sizeof(identity));
         fns().identity_set_steam_id(&identity, steam_id);
-        const ConfigValue option = status_option(on_status);
-        return fns().connect_p2p(sockets(), &identity, virtual_port, 1, &option);
+        const SocketOptions options = socket_options(on_status);
+        return fns().connect_p2p(sockets(), &identity, virtual_port, static_cast<int>(options.size()), options.data());
     }
 
     HSteamNetPollGroup create_poll_group() override

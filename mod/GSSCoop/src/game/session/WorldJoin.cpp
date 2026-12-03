@@ -35,6 +35,8 @@ bool is_menu(std::string_view map)
     return map.starts_with("Menu");
 }
 
+} // namespace
+
 bool open_main_menu(UObject* context)
 {
     auto* statics = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
@@ -49,8 +51,6 @@ bool open_main_menu(UObject* context)
     open.set("bAbsolute", true);
     return open.invoke();
 }
-
-} // namespace
 
 void WorldJoin::begin(Host host, core::SessionConfig config, std::string_view map, double now)
 {
@@ -233,6 +233,7 @@ void WorldJoin::reset()
         m_saves.cancel_host_world();
     }
     close_fetch();
+    m_net.stop();  // and the host's lobby, since this join is over
     m_stage = Stage::Idle;
     m_data = core::Bytes();
 }
@@ -243,7 +244,7 @@ void WorldJoin::close_fetch()
     {
         m_session.reset();
         m_transport = nullptr;
-        m_net.stop();
+        m_net.stop_transports();  // the lobby stays for the join that follows
     }
 }
 

@@ -6,7 +6,7 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 28. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
+Current as of protocol 29. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
 
 | What | How it works | Setting |
 |---|---|---|
@@ -36,7 +36,7 @@ Current as of protocol 28. Each row can be switched off in `GSSCoop.ini` with th
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 28 |
+| 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 29 |
 
 Both players need the **same GSSCoop version and game build**; the host turns away a different protocol, mod version or game build with a message. Different DLCs are allowed, with a warning, but DLC content isn't synced.
 
@@ -63,6 +63,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
    - **Room code:** a host whose port is open to the internet should set `RoomCode` in `GSSCoop.ini` (or **Room code** in the Co-op tab); then only players who enter the same code can join or download the save. Friends joining through Steam get it automatically. Letter case doesn't matter.
    - Press F6 or F8 again, or **Leave** in the Co-op tab, to end the session.
    - If the host can't be reached, you get a message after about 5 s (ENet) or 15 s (Steam). If a game closes, the others see it right away; a crash or a dropped connection takes 5 to 10 s.
+   - **When the host leaves** (stops hosting, goes to the main menu, loads another save, closes the game, crashes or loses its connection), every client gets a message saying so and is sent back to the main menu with its own saves back in place, since the world it was in is the host's and won't be kept.
    - **On screen:** a status bar at the top centre (with the room code when hosting by code), messages for joins, leaves and errors under it, and names above other players, with a marker at the screen edge for players out of view. Hold **Left Alt** for the player list with ping. The host can kick from the Co-op tab.
 6. **Your own saves are safe as a client.** Joining backs up your saves before the host's save is written over them, and they are put back when you leave and again before the next map loads.
    - Anything the game saves while you're joined, or after you leave but before you return to the menu or load a save, is moved to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` rather than deleted.

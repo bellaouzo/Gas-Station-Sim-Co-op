@@ -284,6 +284,21 @@ TEST(steam_stop_closes_everything)
     CHECK(transport.poll().empty());
 }
 
+TEST(steam_stop_sends_what_was_queued_before_closing)
+{
+    FakeNet net;
+    SteamTransport transport(net, nullptr);
+    std::string error;
+    transport.start_client(76561198000000001ull, error);
+    transport.on_status_changed(status(k_server, ConnectionState::Connected));
+    transport.poll();
+    transport.send(k_server, core::Bytes{6, 3}, Channel::Reliable);
+    transport.stop();
+    CHECK(net.sent.size() == 1 && net.sent[0].conn == k_server);
+    CHECK(net.flushed.size() == 1 && net.flushed[0] == k_server);
+    CHECK(net.closes.size() == 1 && net.closes[0].reason == SteamTransport::k_goodbye && net.closes[0].linger);
+}
+
 TEST(steam_start_failures)
 {
     FakeNet net;

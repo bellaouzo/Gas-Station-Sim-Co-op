@@ -55,6 +55,7 @@ std::vector<Message> every_message()
         RejectMsg{RejectReason::Full, "session is full"},
         PlayerJoinedMsg{PlayerInfo{4, "Alice"}},
         PlayerLeftMsg{2},
+        GoodbyeMsg{LeaveReason::Quit},
         TransformMsg{sample_transform()},
         ActionRequestMsg{7, 3, 12, Bytes{1, 2, 3}},
         ActionRequestMsg{8, 3, k_no_entity, {}},
@@ -367,4 +368,17 @@ TEST(protocol_world_messages_validated)
     Bytes bad = encode(HelloMsg{k_protocol_version, "J", "M"});
     bad[bad.size() - 2] = 2;  // no such purpose; the last byte is the empty room's length
     CHECK(!decode(bad).has_value());
+}
+
+TEST(protocol_goodbye_reasons)
+{
+    std::optional<Message> m;
+    const auto* bye = decode_as<GoodbyeMsg>(encode(GoodbyeMsg{LeaveReason::LeftWorld}), m);
+    CHECK(bye != nullptr && bye->reason == LeaveReason::LeftWorld);
+    CHECK(!decode(Bytes{static_cast<std::uint8_t>(MsgType::Goodbye), 0}).has_value());
+    CHECK(!decode(Bytes{static_cast<std::uint8_t>(MsgType::Goodbye), 4}).has_value());
+    CHECK(!decode(Bytes{static_cast<std::uint8_t>(MsgType::Goodbye)}).has_value());
+    CHECK_EQ(std::string(host_leave_text(LeaveReason::LeftWorld)), std::string("the host left the game"));
+    CHECK_EQ(std::string(host_leave_text(LeaveReason::Quit)), std::string("the host closed the game"));
+    CHECK_EQ(std::string(host_leave_text(LeaveReason::Stopped)), std::string("the host stopped hosting"));
 }
