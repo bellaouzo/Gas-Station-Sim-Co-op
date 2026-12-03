@@ -9,8 +9,11 @@
   once opened with Ctrl+O, goes over the console and stays on top. Other screens are left alone.
   Loading a save applies the game's own resolution setting, which resizes and moves the window, so
   a hidden watcher puts the windows back until every instance has closed.
+  With -Auto the host loads its latest save and hosts by itself (GSSCOOP_AUTO=host). The client is
+  started once the host's log says it is hosting, and joins 127.0.0.1 from the main menu.
 .EXAMPLE
   .\scripts\launch-two.ps1               # start both instances, lay them out and keep them there
+  .\scripts\launch-two.ps1 -Auto         # the same, then host and join without touching the menus
   .\scripts\launch-two.ps1 -LayoutOnly   # lay out instances that are already running, once
   .\scripts\launch-two.ps1 -Watch        # keep running instances laid out until they close
 #>
@@ -18,6 +21,8 @@ param(
     [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
     [int] $Count = 2,
     [int] $WindowWaitSeconds = 90,
+    [switch] $Auto,
+    [int] $HostWaitSeconds = 180,
     [switch] $LayoutOnly,
     [switch] $Watch
 )
@@ -28,6 +33,7 @@ $exe = Join-Path $win64 'GSS2-Win64-Shipping.exe'
 if (-not (Test-Path $exe)) { throw "Game exe not found: $exe" }
 
 . (Join-Path $PSScriptRoot 'lib\WindowLayout.ps1')
+. (Join-Path $PSScriptRoot 'lib\CoopLogs.ps1')
 
 Add-Type -AssemblyName System.Windows.Forms
 $main = ([System.Windows.Forms.Screen]::PrimaryScreen).WorkingArea
@@ -110,15 +116,28 @@ try {
     for ($i = 0; $i -lt $Count; $i++) {
         $role = if ($i -eq 0) { 'host' } else { 'client' }
         $env:GSSCOOP_ROLE = $role
+        if ($Auto) { $env:GSSCOOP_AUTO = if ($i -eq 0) { 'host' } else { 'join:127.0.0.1' } }
         $x = $main.X + $i * $colW
+        $started = Get-Date
         $procs += Start-Process -FilePath $exe -WorkingDirectory $win64 -PassThru `
             -ArgumentList '-windowed', "-ResX=$resX", "-ResY=$resY", "-WinX=$x", "-WinY=$($main.Y)", '-log'
         Write-Host "Started instance $($i + 1) as $role"
-        if ($i -lt $Count - 1) { Start-Sleep -Seconds 8 }  # let the first instance grab Steam first
+        if ($i -ge $Count - 1) { break }
+        if ($Auto -and $i -eq 0) {
+            Write-Host "Waiting up to $HostWaitSeconds s for the host to load its save and host..."
+            $hosting = Wait-CoopLogLine -LogDir (Get-CoopLogDir $win64) -Role 'host' -Since $started `
+                -Pattern '\[session\] hosting on' -FailPattern ' error \[(session|net)\]' -Process $procs[0] -TimeoutSeconds $HostWaitSeconds
+            if (-not $hosting.Ok) { throw "The host did not start hosting: $($hosting.Line)" }
+            Write-Host "Host is up: $($hosting.Line)"
+        }
+        else {
+            Start-Sleep -Seconds 8  # let the first instance grab Steam first
+        }
     }
 }
 finally {
     Remove-Item Env:GSSCOOP_ROLE -ErrorAction SilentlyContinue
+    Remove-Item Env:GSSCOOP_AUTO -ErrorAction SilentlyContinue
 }
 
 # The game window only appears once the engine is up; wait for every instance's windows.
@@ -134,4 +153,4 @@ if ($ready -lt $procs.Count) { Write-Warning "Only $ready of $($procs.Count) ins
 Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-GameDir', "`"$GameDir`"", '-Watch')
 Write-Host "Laid out $($procs.Count) instances on a $($main.Width)x$($main.Height) screen; a hidden watcher keeps them there until they close."
-Write-Host "Per-instance logs: $win64\ue4ss\Mods\GSSCoop\gsscoop-host.log / gsscoop-client.log"
+Write-Host "Per-instance logs: $(Get-CoopLogDir $win64)\gsscoop-<role>-<start time>.log"

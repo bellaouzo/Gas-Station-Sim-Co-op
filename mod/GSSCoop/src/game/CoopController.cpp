@@ -57,6 +57,7 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
     {
         m_pause.install(m_hooks);
     }
+    read_auto_start();
 }
 
 CoopController::~CoopController()

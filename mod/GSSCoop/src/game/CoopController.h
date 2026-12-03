@@ -68,6 +68,10 @@ class CoopController
     bool has_save_to_join(double now);
     void tick_world_join(double now);
     void handle_join_click(double now);
+    // GSSCOOP_AUTO=host, join or join:<address>, for scripted tests: hosts or joins from the main menu
+    // once. The address replaces HostAddress for this run only.
+    void read_auto_start();
+    void handle_auto_start(double now);
     bool begin_session(core::Role role, core::Transport* transport, const std::string& error, const std::string& room,
                        double now);
     void stop(std::string_view reason);
@@ -107,6 +111,14 @@ class CoopController
     std::string m_host_code;     // the room code this host was found by, while hosting by code
     bool m_pending_join{};       // Join co-op pressed in the menu without an invite (ENet)
     bool m_invite_when_hosting{};
+    enum class AutoStart
+    {
+        Off,
+        Host,
+        Join,
+    };
+    AutoStart m_auto{AutoStart::Off};  // set from GSSCOOP_AUTO, back to Off once it ran
+    bool m_auto_hosting{};             // the pending host came from GSSCOOP_AUTO: no Steam invite overlay
     double m_invite_continue_at{};  // when Continue ran for a pending invite; 0 = not yet
     double m_next_send{};
     double m_join_deadline{};  // client only, until the host welcomes us

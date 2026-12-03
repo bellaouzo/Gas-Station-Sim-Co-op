@@ -77,20 +77,21 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 ### `platform/`: no UE4SS
 - **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`). Switches read `on`/`off` (`1`/`0` too). A file in the 0.1.0-alpha layout (`[Network]`, `[Features]`) is rewritten in the current one with its values, keeping the old file as `GSSCoop.old.ini`.
 - **`WorldSave`:** save file helpers for joining: picking the host's save (newest since its world loaded, else the slot it loaded), the "has a save Continue can load" check, and writing the host's save over a client's saves for the same level.
+- **`LogFiles`:** the per-instance log file name and pruning (the newest 20 are kept). Unit-tested.
 - **`SaveGuard`:** backs up a client's world saves (`AutoSave*`, `GameSave_*`, `SaveSlots.sav`) to `Saved/GSSCoop/` on join and puts them back later. It works on the files because the game saves from native code that no hook sees. The "armed" marker lives on disk, so a crash mid-session is recovered on the next start. Unit-tested.
 
 #### `platform/steam/`
 - **`SteamApi`, `SteamNetworking`, `SteamCallbacks`:** the Steamworks flat API resolved at run time from the `steam_api64.dll` the game already loaded (SDK v155), with our own minimal declarations in `SteamTypes.h`. Nothing works until the game has a Steam user, and then only from the game thread. Steam runs callbacks on the engine's thread; `SteamCallbacks` copies them into a queue that `drain()` dispatches on the game thread.
 
 ### `mod/common/` (static lib `GSSCommon`, shared by all C++ mods, no UE4SS)
-- **`Platform`:** a monotonic clock, `own_window_has_focus` and `open_folder`.
+- **`Platform`:** a monotonic clock, `own_window_has_focus`, `open_folder` and `env_var`.
 - **`Ini`:** `ensure_ini`, `ini_string`, `ini_int` and `ini_write`.
 
 ### `game/`: the only layer that includes UE4SS/Unreal headers
 - **`CoopController`:** owns the hook registry, network stack, session, local player and `SyncSystems`. It's driven by `tick()`: starts and stops sessions, pumps the network, handles the session-level events (welcome, refusal, world requests, the end) and runs the panel's commands, lobby events and the main menu flow.
 - **`SyncSystems`:** every synced game system. Installs their hooks once, starts and stops them with each session (per `[Sharing]` setting), ticks them, and takes the session events meant for them (one `on()` overload per event; the rest go back to `CoopController`). It also routes action requests and results.
   - Adding a system: `docs/systems/ADDING.md`.
-- **`CoopJoin.cpp`:** the part of `CoopController` that starts sessions and gets a client to a host: menu buttons, Steam invites and lobbies, the no-save check.
+- **`CoopJoin.cpp`:** the part of `CoopController` that starts sessions and gets a client to a host: menu buttons, Steam invites and lobbies, the no-save check, and `GSSCOOP_AUTO` (`host`, `join` or `join:<address>`), which hosts or joins from the main menu by itself for scripted tests.
 
 #### `game/engine/`
 - **`HookRegistry`:** pre/post hooks on game UFunctions by path (`/Package.Class:Function`), with parameters read by name.
@@ -98,7 +99,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - Functions that aren't loaded yet (Blueprints load with the map) are retried every 2 s; unloaded ones are looked for again. Each problem logs once.
   - `block()` skips the original call: Blueprint functions in the `ProcessLocalScriptFunction` pre-callback, natives in a `ProcessEvent` pre-callback. A native called straight from Blueprint bytecode can't be skipped (ADR 0002).
 - **`HookProbe`:** with `[Debug] LogMoney=on`, logs every wallet change and customer payout with its values.
-- **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix.
+- **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix. Every line also goes to this instance's own file, `Mods/GSSCoop/logs/gsscoop-<GSSCOOP_ROLE or pid>-<start time>.log`, since two instances share `UE4SS.log` and it starts over on every launch.
 - **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
   - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
   - Every 2 s the host drops dead actors, then rescans those classes, so actors that stream in with an upgrade, or come back with their sublevel, get a fresh id. Pending-kill actors are skipped.
@@ -179,6 +180,10 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **Arguments:** for functions in `[Params] Functions`, `ParamText` prints each input parameter with `FProperty::ExportTextItem`. It reads the function's own frame: `Locals` for Blueprint bodies (by-ref values come from `OutParms`), the ProcessEvent parms for natives. If a native hook sees the caller's frame instead (`Node()` is not the function), it logs `(?)` rather than guess. Natives called from Blueprint scripts have been readable in practice.
 - **Output:** an indented call tree plus a summary, written to `Mods/GSSTracer/traces/trace-<time>.log`.
 - **Blueprint call lists:** `BytecodeDump` (Insert, or armed by `scripts/dump-game.ps1 -Full`) writes `Mods/GSSTracer/bytecode/<Class>.txt` for every loaded `/Game/` class. It finds the functions and properties each function refers to by matching pointers in its bytecode against every loaded `UFunction` and `FProperty`, plus the names after virtual-call opcodes.
+
+### `scripts/launch-two.ps1` and `scripts/smoke-test.ps1`
+- `launch-two.ps1` starts two windowed instances with `GSSCOOP_ROLE` set, side by side. With `-Auto` it also sets `GSSCOOP_AUTO`, and starts the client once the host's log says it is hosting.
+- `smoke-test.ps1` runs `launch-two.ps1 -Auto`, waits for the client's `joined ... as player` line and the host's `player ... joined` line, prints both logs' errors, closes the games and exits 0 or 1. Log reading is in `scripts/lib/CoopLogs.ps1`.
 
 ### `scripts/new-system.ps1`
 - Scaffolds a synced system from `docs/systems/ADDING.md`: the `core/sync/` class, its test, the `game/` share module and both CMake entries, then lists the manual steps. `-Remove` takes it out again.

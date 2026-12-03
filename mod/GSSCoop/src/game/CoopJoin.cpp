@@ -3,12 +3,14 @@
 
 #include "game/engine/Log.h"
 #include "core/session/RoomCode.h"
+#include "common/Ini.h"
 #include "common/Platform.h"
 
 #include <Unreal/World.hpp>
 
 #include <format>
 #include <random>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -244,7 +246,7 @@ void CoopController::handle_menu(double now)
         if (std::exchange(m_pending_host, false))
         {
             const bool by_code = std::exchange(m_pending_host_code, false);
-            m_invite_when_hosting = !by_code;
+            m_invite_when_hosting = !by_code && !std::exchange(m_auto_hosting, false);
             start(core::Role::Host, now, by_code);
         }
         else if (std::exchange(m_pending_join, false))
@@ -261,6 +263,11 @@ void CoopController::handle_menu(double now)
     if (m_world_join.busy())
     {
         return;  // the menu stays attached for its Continue; clicks wait
+    }
+    if (m_auto != AutoStart::Off)
+    {
+        handle_auto_start(now);
+        return;
     }
     // Without LoadHostStation an invite accepted here loads the latest save, then handle_lobby joins.
     // If the save never starts loading (still on the menu), Continue runs again after a while.
@@ -317,6 +324,64 @@ void CoopController::handle_join_click(double now)
     }
     m_pending_join = true;
     m_menu.continue_latest_save();
+}
+
+void CoopController::read_auto_start()
+{
+    const std::string value = platform::env_var("GSSCOOP_AUTO");
+    if (value.empty())
+    {
+        return;
+    }
+    const std::string_view text = value;
+    const auto colon = text.find(':');
+    const std::string_view mode = text.substr(0, colon);
+    if (platform::same_text(mode, "host") && colon == std::string_view::npos)
+    {
+        m_auto = AutoStart::Host;
+    }
+    else if (platform::same_text(mode, "join"))
+    {
+        m_auto = AutoStart::Join;
+        if (colon != std::string_view::npos)
+        {
+            m_config.join_address = std::string(text.substr(colon + 1));
+        }
+    }
+    else
+    {
+        log_warn("session", std::format("GSSCOOP_AUTO='{}' is not host, join or join:<address>; ignored", value));
+        return;
+    }
+    log_info("session", std::format("GSSCOOP_AUTO={}: will {} from the main menu", value,
+                                    m_auto == AutoStart::Host ? "host" : "join " + m_config.join_address));
+}
+
+void CoopController::handle_auto_start(double now)
+{
+    if (m_auto == AutoStart::Join && m_config.load_host_world)
+    {
+        m_auto = AutoStart::Off;
+        start_client(0, now);
+        return;
+    }
+    // Hosting, or joining without LoadHostStation, starts in the player's own latest save. The menu
+    // enables Continue a moment after it opens, so this waits for it.
+    if (!m_menu.continue_latest_save())
+    {
+        return;
+    }
+    log_info("session", "GSSCOOP_AUTO: loading your latest save");
+    if (m_auto == AutoStart::Host)
+    {
+        m_pending_host = true;
+        m_auto_hosting = true;
+    }
+    else
+    {
+        m_pending_join = true;
+    }
+    m_auto = AutoStart::Off;
 }
 
 } // namespace gsscoop::game

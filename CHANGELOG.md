@@ -19,6 +19,8 @@ All notable changes to this project are documented here. The format follows [Kee
   - `scripts\dump-game.ps1 -Full` also writes the UHT headers and the Blueprint call lists, tries to load every asset first, and puts the UE4SS settings back afterwards.
   - GSSTracer writes one file per loaded Blueprint class listing the functions each of its functions calls and the properties it touches (Insert in game, or armed by `-Full`).
   - `scripts\check-hooks.ps1` checks every game path in the mod and every `Class:Function` in `docs/systems/` against the dumps and traces.
+- **Per-instance log files that survive a relaunch:** each game instance writes its GSSCoop lines to `Mods/GSSCoop/logs/gsscoop-<role>-<start time>.log` (the process id without `GSSCOOP_ROLE`), starting with the mod version, role and date. The newest 20 are kept. The old `gsscoop-<role>.log` was overwritten on every start. `collect-logs.ps1` includes the folder.
+- **Two-instance smoke test:** `scripts\smoke-test.ps1` starts a host and a client that connect by themselves, then checks both logs and prints PASS or FAIL. `launch-two.ps1 -Auto` does the same without the check. Behind it is `GSSCOOP_AUTO=host`, `join` or `join:<address>`, which makes an instance host from its latest save or join from the main menu once.
 - `docs/systems/ADDING.md`: the steps for adding a synced system, and `scripts\new-system.ps1`, which writes the skeleton files for one.
 
 ### Fixed
