@@ -29,7 +29,7 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 | `AIManager:GenerateRandomTasks`, `GenerateRandomTaskType` (native; `ChanceCarWash`, `ChanceFuel`, `ChanceRepair`, the `*Percent` fields, `FSpecificShoppingTypeTask.PercentChance`) | Visit type and task list | spawn | Blocked with the spawn. Setup in `CustomerSpawn.vehicleSetup`, tasks in `CustomerTask` | (a) done |
 | `AISpawnPoint_BP_C:ExecuteUbergraph_AISpawnPoint_BP` | `RandomFloatInRange(MinTime, MaxTime)` into `SetActorTickInterval`: the spawn timer | BeginPlay (4 hits in traces) | Runs on clients, but the spawn it times is blocked | (a) already harmless |
 | `TakeProduct_Base_C:GenerateShoppingList` | Item count (`MinItems`..`MaxItems`), `Array_Shuffle` of the product group, per-product `Chance` | task start (27 hits) | Host AI. Results arrive as `ShelfStock` and `CheckoutBasket` | (a) done |
-| `TakeProduct_Base_C:Chance` | `RandomFloatInRange` for each product roll | inside `GenerateShoppingList` (39 hits) | Host AI | (a) done |
+| `TakeProduct_Base_C:Chance Roll` | `RandomFloatInRange` for each product roll | inside `GenerateShoppingList` (39 hits) | Host AI | (a) done |
 | `TakeProduct_Base_C:PickSpecificShelf` | Which valid shelf to walk to | task start, recheck (15 hits) | Host AI. `CustomerTask.targetNetId` | (a) done |
 | `TakeFuel_C:ExecuteUbergraph_TakeFuel` | `RandomFloatInRange` / `RandomIntegerInRange`: the fuel wanted (`AICharacterBase.FuelAmount`) and a pump or queue pick (hypothesis) | task start | Host AI. `CustomerTask.fuel` (protocol 22) | (a) done |
 | `GoToCash_C:OnTaskSuccess`, `OnTaskFailure` | Reaction action or dialog id (`OnStartActionAnim` / `OnStartDialogAnim`) | checkout end | Host AI. `CustomerAnim` | (a) done |
@@ -96,7 +96,7 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 | `Dirty_Feet_C:ExecuteUbergraph_Dirty_Feet` | Footprint decal material | decal BeginPlay (5 hits) | Local | (b) the look; the spawn itself is (a) |
 | `Mask_Decal_C:ExecuteUbergraph_Mask_Decal` | Decal material | decal BeginPlay | Local | (b) |
 | `CarWash_Trash_01_C:ExecuteUbergraph_CarWash_Trash_01` | Trash tint | BeginPlay | Local | (b) |
-| `ACarWash:SpawnTrash`, `ARuins:SpawnTrash`, `ARuinSpawner:SpawnTrash` (native) | Trash class and place (hypothesis) | car wash use, digging | Unknown | (a) spawn sync of trash |
+| `ACarWash:SpawnTrash`, `ARuins:SpawnTrash` (native), `ARuinSpawner:TrySpawnRuin` | Trash class and place (hypothesis) | car wash use, digging | Unknown | (a) spawn sync of trash |
 | `WBP_WallPaint_C:TrySpawnDirtyPaintDecal` and ubergraph | `RandomPointInBoundingBox`, `RandomFloatInRange`: paint splatter decals while painting a wall | interaction (painting player) | Spawned only on the painter's machine | (a) spawn sync with building, or (b) if the splatter isn't saved |
 | `BP_CeilingGrime_C:UserConstructionScript` | Grime placement and look | construction | Local | (b) (hypothesis: not saved state) |
 | `DemoMapka_C:AddPartWithRandomSettings` | Junkyard part stats from the level's debug keys | debug | Local | (b) debug (hypothesis) |
