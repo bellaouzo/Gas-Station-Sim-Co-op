@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Readable settings:** `GSSCoop.ini` now uses plain names grouped under `[Player]`, `[Connection]`, `[Sharing]`, `[Game]`, `[Screen]` and `[Debug]`, with `on`/`off` switches and a line explaining each one. A file from an earlier version is moved to the new layout on the next start with its values kept, and the old file stays as `GSSCoop.old.ini`.
   - `Transport=ENet` is now `Method=Direct`, and `JoinAddress` is `HostAddress`.
   - `SuppressClientLogic` is gone: `ShareCustomers` now decides whether clients show the host's customers. The old `2` becomes `[Debug] AlwaysHideOwnCustomers=on`.
-- Wire messages can list their fields once (`k_fields`) instead of having a hand-written encoder and decoder. The money, clock, stock, lock, action and most session messages use it now; the bytes on the wire are unchanged.
+- Wire messages can list their fields once (`k_fields`) instead of having a hand-written encoder and decoder. Every message except `Hello` and `Welcome` uses it now; the bytes on the wire are unchanged.
 
 ### Added
 - **Generic sync tables:** game values and events that need no logic of their own can now be shared by adding a row to a table instead of writing a module. The field mirror copies the host's property values to everyone (`[Sharing] CopyHostValues`), and call forwarding repeats the host's function calls in everyone's game (`[Sharing] RepeatHostEvents`). Nothing is shared this way by default yet: the two fuel price test rows are behind `[Debug] TestCopyFuelPrice` and `TestRepeatFuelPrice`, both off. Protocol 24.
