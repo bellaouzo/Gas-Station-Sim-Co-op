@@ -51,6 +51,8 @@ OnePlayerPerStation=on
 ; Joining loads the host's station first, so you see their building and progress.
 ; You need a save of your own on the same map to join this way.
 LoadHostStation=on
+; Building upgrades and bought sectors, decorations and campers happen in the host's game and show for everyone.
+ShareBuilding=on
 ; Copy the host's values that have no setting of their own. Only switched-on entries are copied.
 CopyHostValues=on
 ; Repeat the host's game events that have no setting of their own. Only switched-on entries are repeated.
@@ -212,6 +214,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.serve_host_customers = switch_on(path, L"Sharing", L"ServeSharedCustomers", c.serve_host_customers);
     c.lock_stations = switch_on(path, L"Sharing", L"OnePlayerPerStation", c.lock_stations);
     c.load_host_world = switch_on(path, L"Sharing", L"LoadHostStation", c.load_host_world);
+    c.share_building = switch_on(path, L"Sharing", L"ShareBuilding", c.share_building);
     c.mirror_host_values = switch_on(path, L"Sharing", L"CopyHostValues", c.mirror_host_values);
     c.replay_host_calls = switch_on(path, L"Sharing", L"RepeatHostEvents", c.replay_host_calls);
     c.no_pause_in_session = switch_on(path, L"Game", L"KeepPlayingWhenPaused", c.no_pause_in_session);

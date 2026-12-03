@@ -21,6 +21,7 @@ add_library(${TARGET} SHARED
     src/core/session/WorldTransfer.cpp
 
     src/core/sync/Authority.cpp
+    src/core/sync/BuildingSync.cpp
     src/core/sync/ClockSync.cpp
     src/core/sync/CustomerRoster.cpp
     src/core/sync/CustomerTasks.cpp
@@ -50,6 +51,12 @@ add_library(${TARGET} SHARED
     src/game/CoopController.cpp
     src/game/CoopJoin.cpp
     src/game/SyncSystems.cpp
+
+    src/game/building/BuildingFollow.cpp
+    src/game/building/Buildings.cpp
+    src/game/building/BuildingShare.cpp
+    src/game/building/LevelStreams.cpp
+    src/game/building/MapUnlocks.cpp
 
     src/game/customers/ClientAuthority.cpp
     src/game/customers/CustomerActors.cpp
