@@ -80,6 +80,7 @@ try {
     }
     if ($modsRoot) {
         Copy-Matching (Join-Path $modsRoot 'GSSCoop') '*.log' 'GSSCoop'
+        Copy-Matching (Join-Path $modsRoot 'GSSCoop\logs') '*.log' 'GSSCoop\logs'
         Copy-Matching (Join-Path $modsRoot 'GSSCoop\config') 'GSSCoop.ini' 'GSSCoop'
         Copy-Matching (Join-Path $modsRoot 'CoopProbe') 'probe-*.log' 'CoopProbe'
     }
@@ -112,7 +113,7 @@ try {
 }
 catch {
     Write-Host "Failed: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host 'Send ue4ss\Mods\GSSCoop\gsscoop.log and ue4ss\UE4SS.log from the game folder instead.'
+    Write-Host 'Send the newest files in ue4ss\Mods\GSSCoop\logs and ue4ss\UE4SS.log from the game folder instead.'
 }
 finally {
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue

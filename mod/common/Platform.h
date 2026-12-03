@@ -27,6 +27,9 @@ bool key_held(int virtual_key);
 std::wstring utf8_to_wide(std::string_view text);
 std::string wide_to_utf8(std::wstring_view text);
 
+// An environment variable of this process; empty when it is not set.
+std::string env_var(const char* name);
+
 // Puts text on the Windows clipboard; false if another program holds it open.
 bool copy_to_clipboard(std::string_view text);
 

@@ -38,6 +38,7 @@ add_library(${TARGET} SHARED
     src/net/SteamTransport.cpp
 
     src/platform/Config.cpp
+    src/platform/LogFiles.cpp
     src/platform/SaveGuard.cpp
     src/platform/WorldSave.cpp
 

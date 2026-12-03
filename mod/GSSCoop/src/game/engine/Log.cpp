@@ -1,21 +1,27 @@
 #include "Log.h"
 
+#include "core/Version.h"
+#include "platform/LogFiles.h"
+#include "common/Platform.h"
+
 #include <DynamicOutput/DynamicOutput.hpp>
 
 #include <atomic>
-#include <cctype>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <mutex>
+#include <process.h>
 #include <string>
 
 namespace gsscoop::game
 {
 namespace
 {
+
+constexpr std::size_t k_logs_kept = 20;  // both instances of about ten test runs
 
 std::atomic<bool> g_verbose{false};
 std::mutex g_file_mutex;
@@ -66,33 +72,33 @@ void write_file(LogLevel level, std::string_view subsystem, std::string_view mes
     g_file.flush();
 }
 
-std::string role_suffix()
-{
-    char* value = nullptr;
-    std::size_t size = 0;
-    std::string role;
-    if (_dupenv_s(&value, &size, "GSSCOOP_ROLE") == 0 && value)
-    {
-        for (const char* c = value; *c; ++c)
-        {
-            if (std::isalnum(static_cast<unsigned char>(*c)))
-            {
-                role.push_back(*c);
-            }
-        }
-        std::free(value);
-    }
-    return role.empty() ? std::string{} : "-" + role;
-}
-
 } // namespace
 
 void open_log_file(const std::filesystem::path& dir)
 {
-    std::lock_guard lock(g_file_mutex);
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    g_file.open(dir / ("gsscoop" + role_suffix() + ".log"), std::ios::out | std::ios::trunc);
+    const std::string role = platform::clean_role(platform::env_var("GSSCOOP_ROLE"));
+    const auto pid = static_cast<std::uint32_t>(_getpid());
+    const std::time_t secs = std::time(nullptr);
+    std::tm started{};
+    localtime_s(&started, &secs);
+    const auto path = dir / platform::log_file_name(role, pid, started);
+    {
+        std::lock_guard lock(g_file_mutex);
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        g_file.open(path, std::ios::out | std::ios::trunc);
+        if (!g_file.is_open())
+        {
+            return;
+        }
+        char date[32];
+        std::strftime(date, sizeof date, "%Y-%m-%d %H:%M:%S", &started);
+        g_file << "GSSCoop " << core::k_mod_version << ", role " << (role.empty() ? "none" : role) << ", pid " << pid
+               << ", started " << date << "\n";
+        g_file.flush();
+    }
+    platform::prune_logs(dir, k_logs_kept);
+    log_info("log", "this instance logs to " + path.string());
 }
 
 std::wstring widen(std::string_view s)

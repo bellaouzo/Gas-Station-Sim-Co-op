@@ -39,6 +39,7 @@ add_executable(GSSCoopTests
     test_world.cpp
     test_config.cpp
     test_mirror.cpp
+    test_logfiles.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -67,6 +68,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/net/SteamLobby.cpp"
     "${COOP_SRC}/net/SteamTransport.cpp"
     "${COOP_SRC}/platform/Config.cpp"
+    "${COOP_SRC}/platform/LogFiles.cpp"
     "${COOP_SRC}/platform/SaveGuard.cpp"
     "${COOP_SRC}/platform/WorldSave.cpp"
     "${COOP_SRC}/platform/steam/SteamApi.cpp"

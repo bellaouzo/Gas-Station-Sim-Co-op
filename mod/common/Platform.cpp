@@ -5,6 +5,7 @@
 #include <Windows.h>
 #include <shellapi.h>
 
+#include <cstdlib>
 #include <cstring>
 
 namespace gsscoop::platform
@@ -86,6 +87,19 @@ bool copy_to_clipboard(std::string_view text)
         GlobalFree(memory);  // on success the clipboard owns it
     }
     return ok;
+}
+
+std::string env_var(const char* name)
+{
+    char* value = nullptr;
+    std::size_t size = 0;
+    std::string text;
+    if (_dupenv_s(&value, &size, name) == 0 && value)
+    {
+        text = value;
+        std::free(value);
+    }
+    return text;
 }
 
 } // namespace gsscoop::platform

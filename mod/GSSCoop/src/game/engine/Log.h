@@ -23,8 +23,8 @@ enum class LogLevel
 // Never throws: a line that can't be written is dropped.
 void log(LogLevel level, std::string_view subsystem, std::string_view message) noexcept;
 void set_verbose(bool enabled);
-// Two instances on one PC share UE4SS.log and overwrite each other's lines, so each also writes
-// <dir>/gsscoop-<GSSCOOP_ROLE>.log (gsscoop.log without the variable), truncated at start.
+// Two instances on one PC share UE4SS.log, and it starts over on every launch, so each instance also
+// writes its own <dir>/gsscoop-<GSSCOOP_ROLE or pid>-<start time>.log. The newest 20 are kept.
 void open_log_file(const std::filesystem::path& dir);
 
 inline void log_info(std::string_view sub, std::string_view msg) { log(LogLevel::Info, sub, msg); }
