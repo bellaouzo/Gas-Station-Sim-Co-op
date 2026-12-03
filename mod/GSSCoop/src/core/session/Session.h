@@ -77,6 +77,9 @@ struct CheckoutBasket { CheckoutBasketMsg basket; };                // client on
 struct CheckoutResult { PlayerId from; CheckoutResultMsg result; }; // host only
 struct FieldValues { FieldValuesMsg values; };                      // client only
 struct ForwardedCall { ForwardedCallMsg call; };                    // client only
+struct BuildingLevel { BuildingLevelMsg level; };                   // client only
+struct MapUnlocked { MapUnlockedMsg map; };                         // client only
+struct LevelState { LevelStateMsg state; };                         // client only
 struct WorldRequested { PeerId peer; std::string name; };          // host only; answer with serve_world
 struct WorldReceived { Bytes data; std::string file; std::string map; }; // client with fetch_world
 // A message of this type was sent with a string or list cut short. Raised once per type and session.
@@ -91,7 +94,8 @@ using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, 
                                   ev::CustomerSpawn, ev::CustomerGone, ev::AiTransforms,
                                   ev::CustomerAnim, ev::CustomerMontage, ev::CustomerTask,
                                   ev::CheckoutBasket, ev::CheckoutResult, ev::FieldValues,
-                                  ev::ForwardedCall, ev::DlcMismatch,
+                                  ev::ForwardedCall, ev::BuildingLevel, ev::MapUnlocked,
+                                  ev::LevelState, ev::DlcMismatch,
                                   ev::WorldRequested, ev::WorldReceived, ev::Truncated>;
 
 class Session

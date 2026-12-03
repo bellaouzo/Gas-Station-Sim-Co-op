@@ -56,6 +56,9 @@ std::optional<SessionEvent> event_from_host(const Message& msg)
             [](const CheckoutBasketMsg& m) -> MaybeEvent { return ev::CheckoutBasket{m}; },
             [](const FieldValuesMsg& m) -> MaybeEvent { return ev::FieldValues{m}; },
             [](const ForwardedCallMsg& m) -> MaybeEvent { return ev::ForwardedCall{m}; },
+            [](const BuildingLevelMsg& m) -> MaybeEvent { return ev::BuildingLevel{m}; },
+            [](const MapUnlockedMsg& m) -> MaybeEvent { return ev::MapUnlocked{m}; },
+            [](const LevelStateMsg& m) -> MaybeEvent { return ev::LevelState{m}; },
             [](const auto&) -> MaybeEvent { return std::nullopt; },
         },
         msg);

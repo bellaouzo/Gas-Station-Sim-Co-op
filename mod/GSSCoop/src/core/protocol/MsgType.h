@@ -43,6 +43,9 @@ enum class MsgType : std::uint8_t
     WorldAck = 92,
     FieldValues = 100,
     ForwardedCall = 101,
+    BuildingLevel = 120,
+    MapUnlocked = 121,
+    LevelState = 122,
 };
 
 } // namespace gsscoop::core
