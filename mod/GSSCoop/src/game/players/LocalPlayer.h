@@ -16,6 +16,9 @@ class UWorld;
 namespace gsscoop::game
 {
 
+// The PlayerController that owns a Player (ULocalPlayer), or nullptr. Searches every controller.
+RC::Unreal::UObject* find_local_controller();
+
 class LocalPlayer
 {
   public:

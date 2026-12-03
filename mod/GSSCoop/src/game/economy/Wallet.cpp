@@ -2,14 +2,13 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/players/LocalPlayer.h"
 
 #include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
 
 #include <cmath>
 #include <cstdint>
 #include <utility>
-#include <vector>
 
 namespace gsscoop::game
 {
@@ -24,31 +23,37 @@ constexpr std::uint8_t k_detailed_not_relevant = 35;
 constexpr std::uint8_t k_general_not_relevant = 2;
 constexpr std::uint8_t k_money_normal = 0;
 
+bool live_state(UObject* obj)
+{
+    return obj && !obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) &&
+           !obj->HasAnyFlags(RF_ClassDefaultObject) && !obj->HasAnyFlags(RF_ArchetypeObject);
+}
+
 } // namespace
 
+// The HUD shows the local controller's PlayerState. Other GSSPlayerStates (remote players, one left over
+// from the last map) must not be read or written.
 UObject* Wallet::player_state(double now)
 {
-    if (UObject* cached = m_state.Get(); cached && !cached->IsUnreachable())
+    if (UObject* cached = m_state.Get(); live_state(cached))
     {
         return cached;
     }
+    m_state = FWeakObjectPtr();
     if (now < m_next_search)
     {
         return nullptr;
     }
     m_next_search = now + k_search_interval;
-    std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("GSSPlayerState"), found);
-    for (UObject* obj : found)
+    UObject* pc = find_local_controller();
+    auto** state = pc ? pc->GetValuePtrByPropertyNameInChain<UObject*>(STR("PlayerState")) : nullptr;
+    if (!state || !live_state(*state))
     {
-        if (obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) &&
-            !obj->HasAnyFlags(RF_ArchetypeObject))
-        {
-            m_state = FWeakObjectPtr(obj);
-            return obj;
-        }
+        return nullptr;
     }
-    return nullptr;
+    m_state = FWeakObjectPtr(*state);
+    log_info("money", "reading the wallet on " + narrow((*state)->GetFullName()));
+    return *state;
 }
 
 std::optional<float> Wallet::read(double now)

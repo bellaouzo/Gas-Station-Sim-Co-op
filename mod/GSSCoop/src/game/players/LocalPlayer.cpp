@@ -32,6 +32,20 @@ bool is_local_controller(UObject* pc)
 
 } // namespace
 
+UObject* find_local_controller()
+{
+    std::vector<UObject*> found;
+    RC::Unreal::UObjectGlobals::FindAllOf(STR("PlayerController"), found);
+    for (UObject* pc : found)
+    {
+        if (is_local_controller(pc))
+        {
+            return pc;
+        }
+    }
+    return nullptr;
+}
+
 UObject* LocalPlayer::controller(double now)
 {
     if (UObject* cached = m_controller.Get(); cached && is_local_controller(cached))
@@ -45,19 +59,15 @@ UObject* LocalPlayer::controller(double now)
     m_next_search = now + k_search_interval;
     m_has_prev = false;
 
-    std::vector<UObject*> found;
-    RC::Unreal::UObjectGlobals::FindAllOf(STR("PlayerController"), found);
-    for (UObject* pc : found)
+    UObject* pc = find_local_controller();
+    if (!pc)
     {
-        if (is_local_controller(pc))
-        {
-            m_controller = RC::Unreal::FWeakObjectPtr(pc);
-            log_verbose("game", "local controller: " + narrow(pc->GetFullName()));
-            return pc;
-        }
+        m_controller = RC::Unreal::FWeakObjectPtr();
+        return nullptr;
     }
-    m_controller = RC::Unreal::FWeakObjectPtr();
-    return nullptr;
+    m_controller = RC::Unreal::FWeakObjectPtr(pc);
+    log_verbose("game", "local controller: " + narrow(pc->GetFullName()));
+    return pc;
 }
 
 RC::Unreal::UWorld* LocalPlayer::world(double now)
