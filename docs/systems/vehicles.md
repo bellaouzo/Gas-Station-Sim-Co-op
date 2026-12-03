@@ -1,12 +1,13 @@
 # Vehicles
 
-> **Status:** draft (static: dumps and bytecode; customer car spawn and the delivery truck partly traced; tanker and Rudy not traced).
-> **Sources:** `research/traces/2026-12-01_register-checkout-params.log` (car spawns 6.649, 7.582), `research/traces/2026-12-01_pc-order-and-delivery.log` (truck 11.8-99.1 s), `research/dumps/build-22000268-full` (headers, bytecode, object dump).
+> **Status:** draft (static: dumps and bytecode; customer car spawn and the delivery truck traced, truck spawn path traced 2026-12-02; tanker order and pour traced 2026-12-02; repair customer spawn partly traced; Rudy not traced).
+> **Sources:** `research/traces/2026-12-01_register-checkout-params.log` (car spawns 6.649, 7.582), `research/traces/2026-12-01_pc-order-and-delivery.log` (truck 11.8-99.1 s), `research/traces/2026-12-02_products-order-truck-spawn-second-order.log` (truck spawn 50.8 s), `research/traces/2026-12-02_fuel-order-tanker-pour.log` (tanker 20.7-356 s), `research/traces/2026-12-02_workshop-restore-upgrade.log` (repair customer 35.4 s), `research/dumps/build-22000268-full` (headers, bytecode, object dump).
 > **Needed by:** "Delivery truck arrival and unloading", "Fuel tank levels and tanker refills", and every card that shows a customer car (customers, fuel, car services).
 
 ## Summary
 
 Every road vehicle is an `AGSSWheeledVehicle` (a PhysX `AWheeledVehicle`). AI vehicles (customer cars, the products truck, the fuel tanker, the parts truck, the tourist bus) all share the BP base `00_Vehicle_C`, are spawned by `UAIManager`, and are driven along a generated spline by the **driver's** behaviour tree (`BTT_Drive_C`), not by the car's own controller. The only player-driven road vehicle in the base map is **Rudy**, the digger (`Digger_BP_C`, a `APlayerVehicle`), used to clear sand dunes. `ATowy` (tow truck) and the RC car (`DesertCar_C`) are a DLC vehicle and a PC minigame.
+Delivery trucks and the tanker come out of the same `TrySpawnVehicle` tick as customer cars; an order only makes them pending.
 In co-op the host owns every AI vehicle: spawn, route, parking and despawn. Clients show inert replicas that follow the host's transform stream (already done for customer cars). A player-driven vehicle is the opposite: the driving player owns its transform, and the host only arbitrates who sits in it.
 
 ## Classes
@@ -24,7 +25,8 @@ In co-op the host owns every AI vehicle: spawn, route, parking and despawn. Clie
 | `WheeledVehicleMovementComponent4W` (`VehicleMovement`) | engine | PhysX movement. Used by the old AI path in `BTT_Drive_C` (throttle, steering, handbrake inputs) and by player vehicles |
 | `BTT_Drive_C`, `BTT_DrivingMode_C`, `BTT_LeaveCar_C`, `BTT_DriverToNextTarget_C`, `BTT_MoveToVehicle_C`, `BTS_CheckDriverState_C`, `BTS_SearchTransport_C` | BP BT nodes | Run on the **driver's** controller (`AI_Human_C`). Enter car, drive, park, leave car, drive to next target |
 | `APathfindingManager` / `PathManager_BP_C`, `APathPoint` / `PathPoint_BP_C`, `UnlimitedPoint_BP_C`, `APathStation`, `SplinelIneTraceActor_C` | native / BP | Road graph. `FindPath` picks path points; `PathManager_BP_C:FindAndGeneratePath` spawns a spline actor through them. Points are reserved (`StartReservePathPoint`) |
-| `UAIManager` / `AIManager_BP_C` | native / BP | Spawner (`TrySpawnVehicle`, `SpawnAICharacter`), vehicle pools, `SetupDeliveryCars`, `ComingVehicles` |
+| `UAIManager` / `AIManager_BP_C` | native / BP | Spawner (`TrySpawnVehicle` for customers, repair cars, the products truck and the tanker; `SpawnAICharacter` never seen), vehicle pools, `SetupDeliveryCars`, `ComingVehicles` |
+| `Delivery_NBM_v02_C`, `Delivery_NBM_Gasoline_C` | BP AI human | Drivers of the products truck and the tanker; both run `AI_Human_C:StartAI` |
 | `AAISpawnPoint` / `AISpawnPoint_BP_C`, `AAIExitPoint` / `ExitPoint_BP_C` | native / BP | Spawn point with a random tick interval; exit trigger that destroys the car and its riders |
 | `APlayerVehicle` | native | Player-driven vehicle: possession, input axes, boost, overheat, camera. Subclasses `ADigger`, `ATowy` |
 | `ADigger` / `Digger_BP_C` (`/Game/Plugins/PPDesert/VehicleAdvBP/Blueprints/`) | native / BP | **Rudy**, the digger. World-placed (`Digger_BP_3` in the level-2 save). Digs `ARuins` dunes, has a fuel tank and overheat. Reset by `DiggerResetButton_BP_C` (`GSSFunctionLibrary:ResetDigger`) |
@@ -42,7 +44,7 @@ In co-op the host owns every AI vehicle: spawn, route, parking and despawn. Clie
 | `AGSSWheeledVehicle.StartPathPoint` / `EndPathPoint` (0x0420 / 0x0428), `CurrentPathPoints` (0x0430), `CurrentSpline` (0x03F0), `CurrentSplineDistance` (0x04C8) | refs, float | Route and progress | `PreStartDriving`, `FindAndGeneratePath`, every tick |
 | `AGSSWheeledVehicle.VehicleMovementState` (0x0440) | `EVehicleMovementState` (Move, Block) | Blocked flag for the BT | `BTT_Drive_C` |
 | `AGSSWheeledVehicle.VehicleOptymalizeType` (0x04C0) | `EVehicleOptymalizeType` (Default, Fuel, Repair, CarWash) | The car's job. Decides which parts it keeps | spawn (`GenerateTasks` out param), `VehicleStartSetup` |
-| `AGSSWheeledVehicle.VehiclesParts` (0x04B0), `AVehiclePart.bIsBroken` (0x0389) | array, bool | Parts and their broken state (repair customers) | `VehicleStartSetup` *(hypothesis: Repair branch calls `TryBroke`)*, repairs |
+| `AGSSWheeledVehicle.VehiclesParts` (0x04B0), `AVehiclePart.bIsBroken` (0x0389) | array, bool | Parts and their broken state (repair customers) | `VehiclePart:TryBroke` at spawn after `00_Vehicle_C:IsRepairQuest` (traced; the muted parent is probably `VehicleStartSetup`), repairs |
 | `AGSSWheeledVehicle.ItemInventory` (0x02D8) | `UInventoryComponent*` | Truck cargo; tanker fuel (`CurrentFuelCapacity`) | `SetupDeliveryCars`, unloading, pouring |
 | `AGSSWheeledVehicle.VehicleHoodState` (0x051C) | `EVehicleHoodState` | Hood open/closed (car services) | `SetVehicleHoodState`, `OnHoodInteraction` |
 | `AGSSWheeledVehicle.bDistanceOptimizationEnabled` (0x0298), `bDisableTickWhenNotRendered` (0x02A4) | bool | Significance: far or unseen cars may tick less *(hypothesis)* | data |
@@ -63,7 +65,7 @@ In co-op the host owns every AI vehicle: spawn, route, parking and despawn. Clie
 | `ARuins.Stage` (0x0238) | int32 | Sand dune size | `Ruins:SetStageLevel` from `Digger_BP_C` |
 | save `FSavedRudy` (`UGSSSaveGame.SavedRudy`), `FSavedTowy` | struct | Rudy: transform, fuel, overheat, bucket, `bHasSand` | `GSSGameInstance:SaveRudy` / `LoadRudy` |
 | save `FSavedAICharacters.SavedVehicles` (`FSavedVehicles`) | struct | Each AI car with its driver: class, `VehicleID`, transform, inventory, setup, path point names, repair parts, trunk lock | save/load |
-| save `FGameStateSave.FuelToDelivery` / `AirportFuelToDelivery` | float | Fuel ordered, not yet poured | `PC_FuelOrder:TryOrderFuel`, tanker |
+| save `FGameStateSave.FuelToDelivery` / `AirportFuelToDelivery` | float | Fuel ordered, not yet poured. At tanker setup the litres move by `AddFuel` from `AGSSGameState.ProductsInventory` to the truck, so the live pending amount sits in that inventory *(how it relates to `FuelToDelivery` is open)* | `PC_FuelOrder:TryOrderFuel`, tanker setup |
 
 ## Flow
 
@@ -81,24 +83,40 @@ Already mapped in `customers.md`; summary for vehicles:
 8. Leave: `BTT_DriverToNextTarget_C:ReceiveExecuteAI` then `GSSWheeledVehicle:PreStartDriving`, `PathPoint:StartReservePathPoint`, and the drive steps again.
 9. Despawn: the car drives into `ExitPoint_BP_C`. Its overlap event broadcasts `OnVehicleFinishTrace`, calls `DestroySelf` on attached actors (the riders) and `K2_DestroyActor` on the car and its parts. `NewVehicleMovementComponent:TryDestroyActorOnRoadEnd` is a second path (never seen in a trace).
 
-### Products truck (traced, `pc-order-and-delivery.log`)
+### Products truck (traced, `pc-order-and-delivery.log`, spawn from `2026-12-02_products-order-truck-spawn-second-order.log`)
 
 Details in `orders.md`. Vehicle side:
 
-1. The order commit starts an async load; 2.7 s later native code spawns the truck (only `00_Vehicle_C:IsTouristBus` on `Default__ProductsTruck_BP_C` is visible, called from a muted parent). `TrySpawnVehicle` is not involved.
-2. (11.839) `ProductsTruck_BP_C:ReceiveBeginPlay`, `VehicleInteractMode`, then `AIManager_BP_C:SetupDeliveryCars` then `AIManager:SetupDeliveryCars(Character, Vehicle)` (N). The BP override branches on `IsProductsDeliveryTruck`, `IsFuelDeliveryTruck`, `IsPartsDeliveryTruck`, `IsGarbageTruck`, `IsTouristBus`, `IsRVCamper`, ... and calls `LoadInventoryTruck` (products) or `InventoryComponent:AddFuel` on the truck inventory (tanker).
+1. The order only makes the delivery pending. The truck comes from the ordinary spawn tick: (2026-12-02, 50.811, 2.1 s after the order) `AIManager_BP_C:TrySpawnVehicle`, `AIManager:TrySpawnVehicle` (N), which calls `00_Vehicle_C:IsTouristBus` twice on `Default__ProductsTruck_BP_C`. `AIManager:SpawnAICharacter`, `SpawnAICharacterSynchronously` and `GetCharacterRequiredByVehicle` never appear; the spawn is native inside `TrySpawnVehicle`. In the older trace this tick was muted, which made the spawn look parentless.
+2. (11.839; 50.861 in the 2026-12-02 trace, driver `Delivery_NBM_v02_C`) `ProductsTruck_BP_C:ReceiveBeginPlay`, `VehicleInteractMode`, then `AIManager_BP_C:SetupDeliveryCars` then `AIManager:SetupDeliveryCars(Character, Vehicle)` (N). The BP override branches on `IsProductsDeliveryTruck`, `IsFuelDeliveryTruck`, `IsPartsDeliveryTruck`, `IsGarbageTruck`, `IsTouristBus`, `IsRVCamper`, ... and calls `LoadInventoryTruck` (products) or `InventoryComponent:AddFuel` on the truck inventory (tanker). Then `AI_Human_C:StartAI` for the driver (so delivery drivers do pass the customer spawn hook) and `GoToMagazine_C:InitializeTask` / `StartTask`. `VehicleStartSetup` is absent from all 2026-12-02 gameplay traces, customer cars included, so it was muted there.
 3. (12.839) `00_Vehicle_C:OnTimePassed` then `GSSFunctionLibrary:CreateObjectiveMarker` (truck marker).
 4. (13.106) Driver seated (`VehicleEnteringFinished`), `VehicleInteractMode` off: the truck drives in (driving calls muted in this older trace).
 5. (94.821) `BTT_LeaveCar_C:ReceiveExecuteAI` then `ProductsTruck_BP_C:VehicleInteractMode` only. No `StopDriving` / `ExitVehicle`: **the delivery driver stays in the cab** *(hypothesis: `StopDrivingNoExit`, muted)*.
 6. (99.122) After unloading: `SetTruckDoorsOpen`, then `BTT_DriverToNextTarget_C` and the truck drives off.
 
-### Fuel tanker (static only)
+### Fuel tanker (traced, `2026-12-02_fuel-order-tanker-pour.log`)
 
-1. Fuel is ordered on the PC: `PC_FuelOrder:TryOrderFuel` / `OrderFuel(Vehicle)`. `VehicleToSpawn` is an `FName`, probably a row of `AGSSWorldSettings.DTDeliveryTrucks` (`FTruckDelivery {Vehicle, MarkerWidgetClass}`) *(hypothesis)*.
-2. `AIManager_BP_C:SetupDeliveryCars`, fuel branch: `InventoryComponent:AddFuel` on the tanker's `ItemInventory`, amount from the pending order times a factor (`Multiply_FloatFloat`; reads `GSSGameState.ProductsInventory`, `AirportFuel`) *(hypothesis: the pending fuel is `FuelToDelivery`)*. Gives the driver `GoToFuelMagazine_C`.
-3. `OilTruck_BP_C` event graph: attaches the hose nozzle (`K2_AttachToComponent`), reads `AIManager.ComingVehicles` and `ItemInventory.CurrentFuelCapacity`, and on `ReceiveDestroyed` cleans up.
-4. `GoToFuelMagazine_C`: the driver walks to `FuelMagazine_C`, creates a marker, `UsePistol` on the tanker's `FuelPistolMagazine_C`, then on `TickObject` moves `AmountOfFuelPerTick` with `InventoryComponent:AddFuel` from the truck into the station tank until `MaxFuelCapacity`. `IsPlayerInteractionNeeded` and `FuelMagazine_C.Open` / `FuelWheel` suggest the player must open the valve first, unless an owned feature (`GSSGameState:CheckIfFeatureOwned`) skips it *(hypothesis)*. `OilTruck_BP_C:SpawnPouringSound` / `FadePouringSound` are the sound.
-5. `FinishBeginTask` / `FinishEndTask`, then the truck leaves like the products truck.
+Tank levels and the fuel price are in `fuel.md`; this is the vehicle side. 100 L ordered for $225, with the station tank at 60.3 of 200 L.
+
+1. (20.721) `PC_FuelOrder:TryOrderFuel` (N), then `GSSGameState_BP_C:DeliveryStatus`, money widgets, `QuestChallengeManager:StatUpdated`. No vehicle yet. Fuel and products deliveries have separate status lines on the PC (the fuel line said "waiting for an order" while a products truck was out), so they don't block each other.
+2. (28.780, 8 s later) The same spawn tick as the products truck: `AIManager_BP_C:TrySpawnVehicle`, `AIManager:TrySpawnVehicle` (N), `00_Vehicle_C:IsTouristBus` twice on `Default__OilTruck_BP_C`.
+3. (28.813) `SplineFuelMagazine_C:UserConstructionScript` (hose), `OilTruck_BP_C:ReceiveBeginPlay` (`IsFuelDeliveryTruck`, `FuelPistolMagazine_C:UsePistol` / `EnablePistolLine` on the nozzle), then `AIManager_BP_C:SetupDeliveryCars` with driver `Delivery_NBM_Gasoline_C`, fuel branch: **`InventoryComponent:AddFuel(100)` on the truck's `ItemInventory` and `AddFuel(-100)` on `ProductsInventory`** (the game state's pending stock). Then `AI_Human_C:StartAI`, `GoToFuelMagazine_C:InitializeTask` / `StartTask`. (29.815) `CreateObjectiveMarker` (truck marker).
+4. (105.063) Parked: `BTT_LeaveCar_C:ReceiveExecuteAI`, `00_Vehicle_C:StopDriving`, `StopVehicle`, `ExitVehicle`. **Unlike the products driver, the tanker driver gets out** and walks to the fuel magazine (`BTT_MoveTo_C`).
+5. (119.884) `BTT_DoActionTask_C`, `GoToFuelMagazine_C:StartTask` again: `GSSGameState:CheckIfFeatureOwned` (probably the automatic valve, not owned here), `FuelPistolMagazine_C:UsePistol` (nozzle into the magazine), `CreateObjectiveMarker` (the "fuel delivery" marker at the magazine), then `OilTruck_BP_C:FadePouringSound` every frame while it waits.
+6. (324.824) The player LMBs the valve: `PlayerCharacter_BP_C:ForceTraceLine`, **`FuelWheel_C:SimpleInteraction`** (S), `CheckIfFeatureOwned`, `AICharacterBase:GetAICharacterState`, `FuelWheel_C:StartAnimation` (3 s `Timeline_0`). The truck waited 205 s for this.
+7. (327.806) `FuelWheel_C:Timeline_0__FinishedFunc`, then every frame a pair of `InventoryComponent:AddFuel`: -0.166667 on the truck's `ItemInventory`, +0.166667 on the station's (the player state's) `ItemInventory`, and `OilTruck_BP_C:SpawnPouringSound`. That is 10 L/s at 60 fps, 100 L in 10 s. The rate per frame means pour speed depends on frame rate *(hypothesis)*. The tank read 160.3 L afterwards, so nothing was lost.
+8. (337.807) `GoToFuelMagazine_C:FinishBeginTask(TaskSuccess)`, driver dialogue, `UsePistol` / `EnablePistolLine` (nozzle back), magazine marker destroyed. (340.990) `GoToFuelMagazine_C:CustomEvent_0`, `TaskBase:FinishEndTask`, `GoToHome_C:InitializeTask` / `StartTask`.
+9. (349.724) `BTT_MoveToVehicle_C` succeeds, (355.240) driver seated. The trace ends at 356 s before the tanker reaches an exit.
+
+Static only: `OilTruck_BP_C`'s event graph reads `AIManager.ComingVehicles` and `ItemInventory.CurrentFuelCapacity` and cleans up on `ReceiveDestroyed`; `GoToFuelMagazine_C` stops at `MaxFuelCapacity` *(not exercised: the tank had room)*.
+
+### Repair customer spawn (partly traced, `2026-12-02_workshop-restore-upgrade.log` 35.444)
+
+1. (35.444) `AIManager_BP_C:TrySpawnVehicle`, `AIManager:TrySpawnVehicle` (N), as for any customer.
+2. (35.461) `AmericanCar_BP_C:ReceiveBeginPlay`, then under a muted parent (probably `VehicleStartSetup`): `00_Vehicle_C:IsRepairQuest`, **`VehiclePart:TryBroke`** (N) on three parts (a wheel, the left mirror, the right door), each followed by its `UpdateVehiclePart`. Then `UpdateVehiclePart` on every part (doors, wheels, coolant, oil, battery, washer fluid, mirrors).
+3. `AI_Human_C:StartAI`, `GoToCarRepair_C:InitializeTask` / `StartTask`, `IteractableActorTask:FindAndAddAsCustomer`.
+
+Which parts really broke (`bIsBroken`) isn't in the trace; the repair minigame itself belongs to car services (no doc yet).
 
 ### Rudy, the player's digger (static only)
 
@@ -113,7 +131,7 @@ Details in `orders.md`. Vehicle side:
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| `AI_Human_C:StartAI` | post (host) | Existing customer and car spawn detection (`CustomerShare`). Check whether delivery drivers pass here too |
+| `AI_Human_C:StartAI` | post (host) | Existing customer and car spawn detection (`CustomerShare`). Delivery drivers (`Delivery_NBM_v02_C`, `Delivery_NBM_Gasoline_C`) pass here too, right after `SetupDeliveryCars`, so check how `CustomerShare` treats them |
 | `AIManager:SetupDeliveryCars` | post (host) | **Delivery vehicle spawn detection.** Truck, driver and kind (`IsProductsDeliveryTruck`, `IsFuelDeliveryTruck`, ...) in one call. Send as a vehicle replica with a kind flag |
 | `00_Vehicle_C:SetupCarColors` | post (host) | Read paint (done, `CarPaint`) |
 | `00_Vehicle_C:VehicleStartSetup`, `VehiclePart:TryBroke` | post (host) | Setup type and which parts broke; needed by car services |
@@ -123,13 +141,14 @@ Details in `orders.md`. Vehicle side:
 | `ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature` | skip (client) | **The client's own game destroys replica cars that reach an exit.** Skip it on clients, or turn off the replica's overlaps (`00_Vehicle_C:EnableOverlaps(false)`) |
 | `NewVehicleMovementComponent:TryDestroyActorOnRoadEnd` | skip (client) | Second local despawn path |
 | `ProductsTruck_BP_C:SetTruckDoorsOpen`, `TruckDoor_L_BP_C:SimpleInteraction` | post | Truck doors (`orders.md` `TruckDoor`) |
-| `GoToFuelMagazine_C:StartTask` / `FinishBeginTask`, `OilTruck_BP_C:SpawnPouringSound` / `FadePouringSound` | post (host) | Tanker pour start and end; the tank level itself goes through `fuel.md` |
-| `FuelWheel_C` interaction (name to trace) | pre (client) | Valve open request if the player must open it |
+| `GoToFuelMagazine_C:StartTask` (second call, from `BTT_DoActionTask_C`) / `FinishBeginTask` | post (host) | Tanker at the magazine waiting for the valve; pour done. The tank level itself goes through `fuel.md` |
+| `FuelWheel_C:Timeline_0__FinishedFunc` | post (host) | Pour start. The per-frame `AddFuel` pairs and `SpawnPouringSound` / `FadePouringSound` are too hot to hook; send start and end only |
+| `FuelWheel_C:SimpleInteraction` (S) | pre (client) | Valve open. Needed in this save; probably skipped when an automatic-valve feature is owned (`CheckIfFeatureOwned`) *(hypothesis)*. A client's click goes to the host, which runs it on its own wheel |
 | `PlayerVehicle:PossesPlayerVehicle` | pre (client) | **Seat lock.** Block it and ask the host; run it when granted |
 | `PlayerVehicle:UnPossesPlayerVehicle`, `Digger_BP_C:ReceiveUnpossessed` | post | Release the seat; stop streaming |
 | `Ruins:SetStageLevel`, `Ruins:AddRemoveRuinLevel` | pre (client) / post (host) | Dune changes are world state: the client asks, the host applies and broadcasts |
 | `GSSFunctionLibrary:ResetDigger` | pre (client) | Route to the host or to the current driver |
-| `AIManager_BP_C:TrySpawnVehicle` and the other spawn entries | skip (client) | Existing (`ClientAuthority`) |
+| `AIManager_BP_C:TrySpawnVehicle` and the other spawn entries | skip (client) | Existing (`ClientAuthority`). The same tick spawns the products truck and the tanker, so a client's own orders probably get no vehicle today *(hypothesis, `orders.md`)* |
 
 ## Authority plan
 
@@ -139,8 +158,8 @@ Details in `orders.md`. Vehicle side:
 | AI route, speed, parking spot, stuck handling, teleports | host | Follow `AiTransforms`; no BT, no physics, no `NewVehicleMovementComponent` |
 | AI vehicle despawn | host | Skip local exit and road-end destroys; remove on `CustomerGone` |
 | Delivery truck cargo, doors, unloading | host (`orders.md`) | Apply results |
-| Tanker pouring and the station tank | host | Show the hose and sound; apply the tank level (`fuel.md`) |
-| A client's own order truck | **open**: today only the ordering machine has it (README) | See Open questions |
+| Tanker pouring and the station tank | host; any player may open the valve, run on the host | Show the hose and sound; apply the tank level (`fuel.md`) |
+| A client's own order truck or tanker | **host**: its own spawn tick sends the vehicle once the order is pending on the host (`orders.md`; the host-side probe is still to do) | Replica only. Today a client's order probably gets no vehicle at all, since `ClientAuthority` blocks the spawn tick |
 | Who sits in Rudy | host (first request wins) | Wait for the grant, else "in use" |
 | Rudy's motion, bucket, engine state | **the driving player** | Others show a kinematic replica from the driver's stream |
 | Dune stages, Rudy's fuel and save fields | host | Apply broadcasts |
@@ -154,7 +173,7 @@ The customer car path (`CustomerSpawn` with a car, `AiTransforms`, `CustomerGone
 | VehicleSpawn (or a `kind` byte added to `CustomerSpawn`) | host to all | reliable | `u32 vehicleNetId`, `u32 driverNetId`, `u8 kind` (customer, products, fuel, parts, bus), `str vehicleClass`, `u8 setup`, pose, paint |
 | VehicleState | host to all | reliable | `u32 vehicleNetId`, `u8 flags` (interact mode, lamps, alarm, hood open, doors L/R), `u8 nBroken`, `nBroken x str partName` |
 | AiTransforms (existing) | host to all | unreliable | add a snap bit for teleports |
-| TankerPour | host to all | reliable | `u32 vehicleNetId`, `u8 state` (start, stop), `f32 truckFuelLeft` |
+| TankerPour | host to all | reliable | `u32 vehicleNetId`, `u8 state` (waiting for valve, pouring, done), `f32 truckFuelLeft` |
 | SeatRequest / SeatResult | client to host / host to all | reliable | `str vehiclePath` (world-placed, e.g. `Digger_BP_3`) or `u32 netId`, `u8 playerId`, `u8 enter`, `u8 granted` |
 | PlayerVehicleTransform | driver to host, relayed | unreliable-sequenced | `u8 playerId`, `u32 seq`, `f64 time`, pos, rot, vel, `f32 bucket` (`CurrentHoldDistance`), `u8 flags` (boost, full, handbrake) |
 | RuinStage | host to all | reliable | `str ruinPath`, `i32 stage` (owned by `world.md` / `building.md` once written) |
@@ -163,14 +182,15 @@ Identity: spawned vehicles use mod net ids; world-placed ones (Rudy) use their a
 
 ## Open questions / next traces
 
-- [ ] **Trace:** products delivery with the current tracer Keep list. Order one item on the PC and wait for the truck to arrive and leave. Watch what calls `00_Vehicle_C:IsTouristBus` on the class default (the native spawner), whether `AI_Human_C:StartAI` runs for the driver, `GSSWheeledVehicle:PreStartDriving`, `BTT_Drive_C:ReceiveExecuteAI`, `GSSWheeledVehicle:StopDrivingNoExit`, and the destroy at `ExitPoint_BP_C`.
-- [ ] **Trace:** fuel order and tanker. Order 100 fuel on the PC Fuel tab, walk to the fuel magazine, open the valve if asked, wait until the tanker leaves. Watch `PC_FuelOrder:TryOrderFuel`, `PC_FuelOrder:OrderFuel`, `AIManager:SetupDeliveryCars`, `GoToFuelMagazine_C:InitializeTask` / `StartTask` / `FinishBeginTask`, `InventoryComponent:AddFuel`, `FuelWheel_C` interaction, `OilTruck_BP_C:SpawnPouringSound`.
+- [x] **Trace:** products delivery with the current tracer Keep list (`2026-12-02_products-order-truck-spawn-second-order.log`). The spawner is `AIManager:TrySpawnVehicle` on the normal tick, and `AI_Human_C:StartAI` runs for the driver. The trace ended before arrival; the drive calls (`PreStartDriving`, `BTT_Drive_C`, `StopDrivingNoExit`) stayed muted.
+- [ ] **Trace:** products truck arrival and exit. Unmute `GSSWheeledVehicle:PreStartDriving`, `BTT_Drive_C:ReceiveExecuteAI`, `GSSWheeledVehicle:StopDrivingNoExit`, unload, and follow the truck to `ExitPoint_BP_C`.
+- [x] **Trace:** fuel order and tanker (`2026-12-02_fuel-order-tanker-pour.log`). Same spawn tick, `SetupDeliveryCars` moves 100 L from `ProductsInventory` to the truck, the driver gets out, the player turns `FuelWheel_C`, the pour runs 10 s, the driver walks back. `PC_FuelOrder:OrderFuel` never showed (native). Still open: the tanker reaching an exit, and a pour into a nearly full tank.
 - [ ] **Trace:** Rudy. Walk to the digger, enter, drive a few metres with and without boost, fill the bucket at a dune, empty it, exit, then press the reset button. Watch `PlayerVehicle:PossesPlayerVehicle`, `Digger_BP_C:ReceivePossessed` / `ReceiveUnpossessed`, `PlayerVehicle:UnPossesPlayerVehicle`, `Ruins:SetStageLevel`, `Ruins:AddRemoveRuinLevel`, `GSSFunctionLibrary:ResetDigger`. Does the player pawn stay in the world (hidden) while driving?
 - [ ] **Trace:** a stuck car. Stand in front of a car driving onto the forecourt for 20 s. Watch `GSSWheeledVehicle:TryProgressUnstuck`, `GSSWheeledVehicle:Unstuck`, `GSSWheeledVehicle:EnablePhysicsAfterUnstuck`, `NewVehicleMovementComponent:TeleportToLocation`, `CarHorn`.
-- [ ] **Trace:** a repair customer. Wait for a car whose setup is Repair (unlock the garage first). Watch `00_Vehicle_C:VehicleStartSetup`, `VehiclePart:TryBroke`, `VehiclePart:UpdateVehiclePart`.
+- [x] **Trace:** a repair customer, partly (`2026-12-02_workshop-restore-upgrade.log` 35.461). `00_Vehicle_C:IsRepairQuest`, `VehiclePart:TryBroke` on three parts, `UpdateVehiclePart` on every part, `GoToCarRepair_C`. Still open: `VehicleStartSetup` was muted, and which parts end up `bIsBroken` (read it after spawn).
 - [ ] **Trace:** spawn trigger. Unmute `AISpawnPoint_BP_C:ReceiveTick` and `AISpawnPoint_BP_C:SetTime` and confirm they precede `AIManager_BP_C:TrySpawnVehicle`; also watch `AISpawnPoint:OnTrafficImpactUpdated` after a fuel price change.
 - [ ] **Replica cars vanishing on clients** (`customers.md`): very likely `ExitPoint_BP_C`'s overlap destroying the client's replica, since replicas keep collision. Confirm with a client log at exit points.
-- [ ] **Client order trucks.** Today a client's truck exists only on that client. Options: the ordering machine owns the truck and streams it through the host, or the host spawns its own truck class at the same time. Also check that `remove_local_customers` (client start) doesn't kill a client's own delivery driver if drivers are `AI_Human_C`.
+- [ ] **Client order trucks.** The truck comes from the spawn tick that `ClientAuthority` blocks on clients, so a client's order probably gets no truck today; confirm with a client order. The plan is the host's own tick (`orders.md`). Drivers are `AI_Human_C` (`StartAI` traced), so also check that `remove_local_customers` (client start) doesn't kill a client's delivery driver.
 - [ ] **Distance-based behaviour on the host.** `DriveFasterWhenFarAwayFromPlayer` and the significance flags use the host's player. Cars near a client but far from the host may drive faster or tick less. Check with two players far apart.
 - [ ] What removes classes from `UAIManager.ComingVehicles`? No BP removes them; probably native.
 - [ ] `AGSSGameState.bSpawnNewVehiclesIsBlocked` as a simpler client spawn switch.
