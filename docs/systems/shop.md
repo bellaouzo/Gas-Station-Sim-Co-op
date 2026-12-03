@@ -46,7 +46,7 @@ Key findings: **stocking doesn't use boxes in this version.** Products move betw
 | `AGSSGameState.ProductsInventory` | inventory | Another stock inventory *(role unknown; maybe the station total)* | ? |
 | `AGSSPlayerState.ItemInventory` (0x320) `.money` (0x134) | float | **The player's wallet** *(hypothesis: `AddMoney` writes here)*. On a client this is that client's own player state | `AddMoney`, `SubtractMoney` |
 | `AGSSGameState.CashMoney` (0xA44) | float | Total earned at the register (stat, like `FuelEarnedMoney`) *(hypothesis)* | `AddCashMoney` |
-| `AGSSGameState.HappyAmount` (0xB30), `PopularityLevel` (0xB34) | int32 | Station popularity (happy/angry) | `UpdateHappyAngry` |
+| `URenownPopularity.RenownProgress`, `RenownLevel` | int32 | Station popularity (happy/angry); `AGSSGameState.HappyAmount` / `PopularityLevel` are legacy and stay 0 and 1 | `UpdateHappyAngry` |
 | `ACashShop.bMinigameActive` (0x5F8), `CashTaskState` (0x5F0, `ETaskResult`), `MinigameTime` (0x5F4) | bool, enum, float | Minigame running, its result, its time | start / `OnProductHandled` / end |
 | `CashShop_BP_C.StartedMiniGameCharacter` (0x970) | `AAICharacterBase*` | The customer being served | minigame start |
 | `UTaskBase.Assistant` (0x40) on the customer's `GoToCash_C` | `ACharacter*` | **The player serving this customer**: the game's own register lock | `StartAssistant` / `StopAssistant` |

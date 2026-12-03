@@ -14,7 +14,8 @@ constexpr FieldEntry k_fields[] = {
     {"fuel sell prices", Target::Singleton, L"TrafficManagerSubsystem", "FuelSellPrices", 1.0, nullptr,
      &Config::test_mirror_fuel_price},
     // docs/systems/customers.md: popularity is the host's; clients keep their save's value otherwise.
-    {"popularity", Target::Singleton, L"GSSGameState", "HappyAmount,PopularityLevel", 1.0, nullptr,
+    // The live value is on the renown object; GSSGameState.HappyAmount is no longer updated.
+    {"popularity", Target::Singleton, L"RenownPopularity", "RenownProgress,RenownLevel", 1.0, nullptr,
      &Config::test_mirror_popularity},
 };
 

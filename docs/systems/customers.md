@@ -46,7 +46,8 @@
 | `UTaskBase.Assistant` (0x0040) | `ACharacter*` | Who serves this task (player or employee) | `StartAssistant`; `StopAssistant` (only the nozzle calls it) |
 | `UTaskBase.TaskResult` (0x0071), `RenownReason`, `LeftTime`, `WaitTime`, `ShouldFinishOnGameLoad` | misc | Outcome, popularity reason, patience | Task lifecycle |
 | `GoToCash_C.IsBlockingTaskResetByResetQueue` | bool | Guards the periodic queue restart (hypothesis) | Queue restart |
-| `AGSSGameState.HappyAmount`, `PopularityLevel` | int32 | **Global popularity** on the HUD | `UpdateHappyAngry(Count, Instaginator, SourceOfRenown, HappyReason)` |
+| `URenownPopularity.RenownProgress` (0x60), `RenownLevel` (0x78) | int32 | **Global popularity** on the HUD; the object is `URenownSubsystem.RenownPopularity` | `UpdateHappyAngry(Count, Instaginator, SourceOfRenown, HappyReason)`, `RenownSubsystem:HandleRenownChange` |
+| `AGSSGameState.HappyAmount`, `PopularityLevel` | int32 | Legacy: stay 0 and 1 at runtime (CoopProbe, 2026-12-03); only the save conversion reads them | none |
 | `AGSSGameState.CashMoney` | float | Register earnings stat (`money.md`) | `AddCashMoney` in `Task Result` |
 | `00_Vehicle_C.DynamicMaterial` | material | Random car paint | `SetupCarColors` (RNG) |
 | `ABackMask.LockDifficulty`, `AvailableLockPicks`, `ItemInventory`, `CollectiblesItemsInventory` | misc | Trunk lock and loot | BeginPlay roll, `OpenMask` |
@@ -126,7 +127,7 @@ UE4SS can't cancel a call; `HookRegistry::block` skips Blueprint functions in `P
 | Task, target, assistant, result | host | Read `CustomerTask` (shipped): queue order, HUD queue counts |
 | Checkout and fuelling outcome, money, popularity | host | Run the minigame locally on a staged replica, skip `Task Result`, send `CheckoutResult` (shipped). The host pays and finishes the task |
 | Who serves a customer | host | Planned: the host calls `TaskBase:StartAssistant` on the real task when a client starts serving it (card). Today a host player or employee can take the same customer |
-| Popularity (`HappyAmount`, `PopularityLevel`) | host | Field mirror row in `MirrorTables.cpp` behind `[Debug] TestCopyPopularity` (protocol 25), no update function yet. Clients keep their loaded value while it is off |
+| Popularity (`RenownPopularity.RenownProgress`, `RenownLevel`) | host | Field mirror row in `MirrorTables.cpp` behind `[Debug] TestCopyPopularity` (protocol 25), no update function yet. Clients keep their loaded value while it is off |
 | Trunk loot, lock difficulty, lockpicks | host | Planned: overwrite the local roll, and loot through a host action |
 | Despawn | host | Destroy on `CustomerGone` (shipped). Planned: skip the local exit overlap |
 | Car lamps, horn, per-customer mood widget | host | Planned: call forwarding (`ADDING.md`) |
