@@ -211,6 +211,108 @@ TEST(fields_match_the_old_session_layout)
              }));
 }
 
+TEST(fields_match_the_old_transform_and_world_layout)
+{
+    const PlayerTransform t{3, 9, 1.5, Pose{{1, 2, 3}, {4, 5, 6}, {7, 8, 9}}};
+    CHECK_EQ(encode(TransformMsg{t}), golden(MsgType::PlayerTransform, [](auto& w) {
+                 w.u8(3);
+                 w.u32(9);
+                 w.f64(1.5);
+                 w.vec3({1, 2, 3});
+                 w.rot3({4, 5, 6});
+                 w.vec3({7, 8, 9});
+             }));
+    CHECK_EQ(encode(WorldBeginMsg{10, 0xABCD, "A.sav", "Map"}), golden(MsgType::WorldBegin, [](auto& w) {
+                 w.u32(10);
+                 w.u32(0xABCD);
+                 w.str("A.sav");
+                 w.str("Map");
+             }));
+    CHECK_EQ(encode(WorldChunkMsg{5, Bytes{1, 2, 3}}), golden(MsgType::WorldChunk, [](auto& w) {
+                 w.u32(5);
+                 w.blob(Bytes{1, 2, 3});
+             }));
+    CHECK_EQ(encode(WorldAckMsg{7}), golden(MsgType::WorldAck, [](auto& w) { w.u32(7); }));
+}
+
+TEST(fields_match_the_old_customer_layout)
+{
+    CustomerSpawnMsg spawn{3, 4, "C", "V", {1, 2, 3}, {4, 5, 6}, {7, 8, 9}, {10, 11, 12}};
+    spawn.paint_colors = {PaintColor{"Color", 0.5f, 0.25f, 0.125f, 1.f}};
+    spawn.paint_scalars = {PaintScalar{"S", 2.f}};
+    spawn.vehicle_setup = 2;
+    CHECK_EQ(encode(spawn), golden(MsgType::CustomerSpawn, [](auto& w) {
+                 w.u32(3);
+                 w.u32(4);
+                 w.str("C");
+                 w.str("V");
+                 w.vec3({1, 2, 3});
+                 w.rot3({4, 5, 6});
+                 w.vec3({7, 8, 9});
+                 w.rot3({10, 11, 12});
+                 w.u8(1);
+                 w.str("Color");
+                 w.f32(0.5f);
+                 w.f32(0.25f);
+                 w.f32(0.125f);
+                 w.f32(1.f);
+                 w.u8(1);
+                 w.str("S");
+                 w.f32(2.f);
+                 w.u8(2);
+             }));
+    CHECK_EQ(encode(CustomerGoneMsg{4}), golden(MsgType::CustomerGone, [](auto& w) { w.u32(4); }));
+    const AiTransformsMsg ai{42, 2.5, {AiPose{7, {1, 2, 3}, {4, 5, 6}, 3}, AiPose{8, {}, {}, 0}}};
+    CHECK_EQ(encode(ai), golden(MsgType::AiTransforms, [](auto& w) {
+                 w.u32(42);
+                 w.f64(2.5);
+                 w.u8(2);
+                 w.u32(7);
+                 w.vec3({1, 2, 3});
+                 w.rot3({4, 5, 6});
+                 w.u8(3);
+                 w.u32(8);
+                 w.vec3({});
+                 w.rot3({});
+                 w.u8(0);
+             }));
+    CHECK_EQ(encode(CustomerAnimMsg{9, CustomerAnimKind::Dialog, -4}), golden(MsgType::CustomerAnim, [](auto& w) {
+                 w.u32(9);
+                 w.u8(2);
+                 w.u32(static_cast<std::uint32_t>(-4));
+             }));
+    CHECK_EQ(encode(CustomerMontageMsg{4, "M", "/A", 1.25f, 0.5f}), golden(MsgType::CustomerMontage, [](auto& w) {
+                 w.u32(4);
+                 w.str("M");
+                 w.str("/A");
+                 w.f32(1.25f);
+                 w.f32(0.5f);
+             }));
+    CHECK_EQ(encode(CustomerTaskMsg{51, "GoToCash_C", 7, 2, 1, 13.5f}), golden(MsgType::CustomerTask, [](auto& w) {
+                 w.u32(51);
+                 w.str("GoToCash_C");
+                 w.u32(7);
+                 w.u8(2);
+                 w.u8(1);
+                 w.f32(13.5f);
+             }));
+    CHECK_EQ(encode(CheckoutBasketMsg{7, 51, {{"A", 3}, {"B", 1}}}), golden(MsgType::CheckoutBasket, [](auto& w) {
+                 w.u32(7);
+                 w.u32(51);
+                 w.u8(2);
+                 w.str("A");
+                 w.u32(3);
+                 w.str("B");
+                 w.u32(1);
+             }));
+    CHECK_EQ(encode(CheckoutResultMsg{7, 51, 2, 12.5f}), golden(MsgType::CheckoutResult, [](auto& w) {
+                 w.u32(7);
+                 w.u32(51);
+                 w.u8(2);
+                 w.f32(12.5f);
+             }));
+}
+
 TEST(fields_valid_checks_reject_bad_values)
 {
     const float nan = std::numeric_limits<float>::quiet_NaN();
@@ -244,6 +346,42 @@ TEST(fields_valid_checks_reject_bad_values)
     CHECK(rejected(ActionResultMsg{1, static_cast<ActionStatus>(4)}));
     CHECK(rejected(ActionResultMsg{1, ActionStatus::TimedOut}));
     CHECK(rejected(ActionAppliedMsg{0}));
+}
+
+TEST(fields_customer_checks_reject_bad_values)
+{
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    auto rejected = [](const Message& m) { return !decode(encode(m)).has_value(); };
+    CustomerSpawnMsg spawn{3, k_no_entity, "C"};
+    CHECK(!rejected(spawn));
+    spawn.vehicle_class = "V";  // a car class without a car id
+    CHECK(rejected(spawn));
+    spawn = CustomerSpawnMsg{3, 4, "C", "V"};
+    spawn.paint_scalars = {PaintScalar{"S", 1.f}, PaintScalar{"", 1.f}};
+    CHECK(rejected(spawn));
+    spawn.paint_scalars.clear();
+    spawn.vehicle_rot.roll = inf;
+    CHECK(rejected(spawn));
+    spawn.vehicle_rot = {};
+    spawn.vehicle_pos.z = -3e6f;
+    CHECK(rejected(spawn));
+    CHECK(rejected(AiTransformsMsg{1, 0.0, {AiPose{5, {}, {0.f, nan, 0.f}}}}));
+    CHECK(rejected(AiTransformsMsg{1, -0.5, {}}));
+    CHECK(!rejected(AiTransformsMsg{1, 0.0, {}}));
+    CHECK(rejected(CustomerAnimMsg{9, static_cast<CustomerAnimKind>(0), 1}));
+    CHECK(rejected(CustomerMontageMsg{k_no_entity, "M", "/A"}));
+    CHECK(!rejected(CustomerMontageMsg{4, "M", "/A", nan, nan}));
+    CHECK(rejected(CustomerTaskMsg{51, "T", 7, 0, 0, nan}));
+    CHECK(rejected(CustomerTaskMsg{51, "T", 7, 0, 0, k_max_fuel_amount * 2}));
+    CHECK(!rejected(CustomerTaskMsg{51, "T", k_no_entity, k_no_player, k_task_result_max, k_max_fuel_amount}));
+    CHECK(rejected(CheckoutBasketMsg{7, 0, {}}));
+    CHECK(rejected(CheckoutBasketMsg{7, 51, {{"A", -1}}}));
+    CHECK(rejected(CheckoutResultMsg{0, 51, 0, 1.f}));
+    CHECK(rejected(CheckoutResultMsg{7, 51, 0, nan}));
+    CHECK(!rejected(WorldChunkMsg{k_max_world_size - 1, Bytes{1}}));
+    CHECK(!rejected(WorldBeginMsg{k_max_world_size, 0, "A.sav", ""}));
+    CHECK(!rejected(WorldAckMsg{k_max_world_size}));
 }
 
 namespace
