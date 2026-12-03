@@ -1,0 +1,273 @@
+#include "FieldMirror.h"
+
+#include "MirrorTables.h"
+#include "game/engine/EntityRegistry.h"
+#include "game/engine/Log.h"
+#include "game/engine/PropertyText.h"
+
+#include <Unreal/CoreUObject/UObject/Class.hpp>
+#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
+#include <Unreal/UFunction.hpp>
+#include <Unreal/UObject.hpp>
+
+#include <format>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "mirror";
+constexpr double k_retry_interval = 1.0;
+
+} // namespace
+
+void FieldMirror::start(core::Role role, const platform::Config& config)
+{
+    stop();
+    m_role = role;
+    m_running = true;
+    for (const FieldEntry& entry : field_entries())
+    {
+        m_active.push_back(entry_on(config, config.mirror_host_values, entry.gate));
+        std::vector<std::string> names;
+        for (const auto name : core::split_names(entry.fields))
+        {
+            names.emplace_back(name);
+        }
+        m_fields.push_back(std::move(names));
+        if (m_active.back())
+        {
+            log_info(k_system, role == core::Role::Host ? std::format("sending {} to clients", entry.name)
+                                                        : std::format("copying {} from the host", entry.name));
+        }
+    }
+}
+
+void FieldMirror::stop()
+{
+    m_running = false;
+    m_active.clear();
+    m_fields.clear();
+    m_sync.clear();
+    m_singletons.clear();
+    m_problems.clear();
+    m_next_retry = 0.0;
+}
+
+void FieldMirror::tick(core::Session& session, EntityRegistry& entities, double now)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    if (m_role == core::Role::Host)
+    {
+        for (std::uint16_t i = 0; i < m_active.size(); ++i)
+        {
+            if (m_active[i] && m_sync.due(i, now, field_entries()[i].period))
+            {
+                read_entry(session, entities, i, now);
+            }
+        }
+        return;
+    }
+    if (m_sync.holding() && now >= m_next_retry)
+    {
+        m_next_retry = now + k_retry_interval;
+        for (const auto& msg : m_sync.take_held())
+        {
+            apply(entities, msg, now);
+        }
+    }
+}
+
+void FieldMirror::on_join(core::Session& session, core::PlayerId id)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    for (const auto& msg : m_sync.snapshot())
+    {
+        session.send_to_player(id, msg);
+    }
+}
+
+void FieldMirror::on_values(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now)
+{
+    if (!m_running || m_role != core::Role::Client)
+    {
+        return;
+    }
+    if (msg.entry >= m_active.size())
+    {
+        problem(msg.entry, Unknown, "the host sent values for an entry this build doesn't have");
+        return;
+    }
+    if (!m_active[msg.entry])
+    {
+        problem(msg.entry, Off, "the host copies it but it is switched off here; ignored");
+        return;
+    }
+    apply(entities, msg, now);
+}
+
+void FieldMirror::read_entry(core::Session& session, EntityRegistry& entities, std::uint16_t index, double now)
+{
+    const FieldEntry& entry = field_entries()[index];
+    if (entry.target == Target::Singleton)
+    {
+        if (UObject* obj = m_singletons.find(entry.class_name, now))
+        {
+            send_changes(session, index, core::k_no_entity, obj);
+        }
+        return;
+    }
+    std::vector<core::NetId> live;
+    for (const core::NetId id : entities.ids())
+    {
+        UObject* actor = entities.actor(id);
+        if (actor && is_a(actor, entry.class_name))
+        {
+            live.push_back(id);
+            send_changes(session, index, id, actor);
+        }
+    }
+    m_sync.prune(index, live);
+}
+
+void FieldMirror::send_changes(core::Session& session, std::uint16_t index, core::NetId entity, UObject* obj)
+{
+    const auto& names = m_fields[index];
+    std::vector<std::optional<std::string>> texts;
+    texts.reserve(names.size());
+    for (const auto& name : names)
+    {
+        texts.push_back(read_field(index, obj, name));
+    }
+    std::vector<std::uint8_t> too_long;
+    auto values = m_sync.changed(index, entity, texts, &too_long);
+    for (const auto field : too_long)
+    {
+        problem(index, TooLong, std::format("'{}' is longer than {} characters as text; not copied", names[field],
+                                            core::k_max_mirror_text));
+    }
+    if (!values.empty())
+    {
+        session.broadcast(core::FieldValuesMsg{index, entity, std::move(values)});
+    }
+}
+
+std::optional<std::string> FieldMirror::read_field(std::uint16_t index, UObject* obj, const std::string& name)
+{
+    FProperty* prop = find_property(obj, name);
+    if (!prop)
+    {
+        const std::string cls = narrow(obj->GetClassPrivate()->GetName());
+        problem(index, NoProperty, std::format("{} has no property '{}'", cls, name));
+        return std::nullopt;
+    }
+    return export_text(prop, prop->ContainerPtrToValuePtr<void>(obj), obj);
+}
+
+bool FieldMirror::apply(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now)
+{
+    const FieldEntry& entry = field_entries()[msg.entry];
+    UObject* obj = entry.target == Target::Singleton ? m_singletons.find(entry.class_name, now)
+                                                     : entities.actor(msg.entity);
+    if (!obj)
+    {
+        problem(msg.entry, Waiting, "waiting for its object to exist here");
+        m_sync.hold(msg);
+        return false;
+    }
+    if (!is_a(obj, entry.class_name))
+    {
+        problem(msg.entry, WrongClass,
+                std::format("entity {} is not a {}; dropped", msg.entity, narrow(entry.class_name)));
+        return true;
+    }
+    bool wrote = false;
+    for (const auto& value : msg.values)
+    {
+        wrote = write_field(msg.entry, obj, value) || wrote;
+    }
+    if (wrote)
+    {
+        after_apply(msg.entry, obj);
+        problem(msg.entry, Applied, "applied the host's values; later ones are logged only with ExtraLogging");
+    }
+    return true;
+}
+
+bool FieldMirror::write_field(std::uint16_t index, UObject* obj, const core::TextValue& value)
+{
+    const auto& names = m_fields[index];
+    if (value.index >= names.size())
+    {
+        problem(index, Unknown, std::format("the host sent field {} of {}", value.index, names.size()));
+        return false;
+    }
+    FProperty* prop = find_property(obj, names[value.index]);
+    if (!prop)
+    {
+        problem(index, NoProperty, std::format("no property '{}' here", names[value.index]));
+        return false;
+    }
+    void* addr = prop->ContainerPtrToValuePtr<void>(obj);
+    const std::string text = core::bytes_text(value.text);
+    if (export_text(prop, addr, obj) == text)
+    {
+        return false;
+    }
+    ReplayScope replay;
+    if (!import_text(prop, addr, text, obj))
+    {
+        problem(index, BadText, std::format("'{}' didn't take the host's text: {}", names[value.index], text));
+        return false;
+    }
+    log_verbose(k_system, std::format("{}.{} = {}", field_entries()[index].name, names[value.index], text));
+    return true;
+}
+
+void FieldMirror::after_apply(std::uint16_t index, UObject* obj)
+{
+    const wchar_t* name = field_entries()[index].after_apply;
+    if (!name)
+    {
+        return;
+    }
+    UFunction* fn = obj->GetFunctionByNameInChain(name);
+    if (!fn)
+    {
+        problem(index, NoAfterApply, std::format("{} has no function '{}'", narrow(obj->GetClassPrivate()->GetName()),
+                                                 narrow(name)));
+        return;
+    }
+    ParmsBlock parms(fn);
+    ReplayScope replay;
+    obj->ProcessEvent(fn, parms.data());
+}
+
+void FieldMirror::problem(std::uint16_t index, Problem kind, const std::string& what)
+{
+    if (!m_problems.first(index, kind))
+    {
+        return;
+    }
+    const std::string name = index < field_entries().size() ? std::string(field_entries()[index].name)
+                                                             : std::format("entry {}", index);
+    if (kind == Waiting || kind == Applied)
+    {
+        log_info(k_system, std::format("{}: {}", name, what));
+    }
+    else
+    {
+        log_warn(k_system, std::format("{}: {} (logged once)", name, what));
+    }
+}
+
+} // namespace gsscoop::game

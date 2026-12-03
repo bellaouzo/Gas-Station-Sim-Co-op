@@ -72,8 +72,14 @@ add_library(${TARGET} SHARED
     src/game/engine/HookProbe.cpp
     src/game/engine/HookRegistry.cpp
     src/game/engine/Log.cpp
+    src/game/engine/PropertyText.cpp
     src/game/engine/ReplicaSpawn.cpp
     src/game/engine/ScriptDump.cpp
+
+    src/game/mirror/CallForward.cpp
+    src/game/mirror/FieldMirror.cpp
+    src/game/mirror/MirrorTables.cpp
+    src/game/mirror/MirrorTargets.cpp
 
     src/game/players/LocalPlayer.cpp
     src/game/players/PuppetManager.cpp

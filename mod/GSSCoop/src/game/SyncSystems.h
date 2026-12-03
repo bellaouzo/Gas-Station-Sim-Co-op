@@ -9,6 +9,8 @@
 #include "game/economy/ClockShare.h"
 #include "game/economy/MoneyShare.h"
 #include "game/engine/EntityRegistry.h"
+#include "game/mirror/CallForward.h"
+#include "game/mirror/FieldMirror.h"
 #include "game/players/PuppetManager.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/ShelfShare.h"
@@ -88,6 +90,8 @@ class SyncSystems
     bool on(core::Session& session, const core::ev::CustomerTask& e, double now);
     bool on(core::Session& session, const core::ev::CheckoutBasket& e, double now);
     bool on(core::Session& session, const core::ev::CheckoutResult& e, double now);
+    bool on(core::Session& session, const core::ev::FieldValues& e, double now);
+    bool on(core::Session& session, const core::ev::ForwardedCall& e, double now);
     bool on(core::Session& session, const core::ev::ActionRequest& e, double now);
     bool on(core::Session& session, const core::ev::ActionResult& e, double now);
     bool on(core::Session& session, const core::ev::ActionApplied& e, double now);
@@ -104,6 +108,8 @@ class SyncSystems
     CustomerShare m_customers;
     RemoteCheckout m_checkout;
     QueueNotifications m_notifications;
+    FieldMirror m_field_mirror;
+    CallForward m_call_forward;
     core::ActionHost m_action_host;
     core::ActionClient m_action_client;
 };

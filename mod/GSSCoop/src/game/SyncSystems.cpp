@@ -35,6 +35,7 @@ void SyncSystems::install(HookRegistry& hooks, bool suppress_client_logic)
     {
         m_checkout.install(hooks);
     }
+    m_call_forward.install(hooks, m_config);
 }
 
 void SyncSystems::detach()
@@ -75,6 +76,14 @@ void SyncSystems::start(core::Role role, bool suppressed)
             m_checkout.start(role, m_entities, m_customers);
         }
     }
+    if (m_config.mirror_host_values)
+    {
+        m_field_mirror.start(role, m_config);
+    }
+    if (m_config.replay_host_calls)
+    {
+        m_call_forward.start(role, m_entities);
+    }
     if (role == core::Role::Host)
     {
         for (const auto* cls : k_shared_actor_classes)
@@ -97,6 +106,8 @@ void SyncSystems::stop()
     m_warehouse.stop();
     m_locks.stop();
     m_customers.stop();
+    m_field_mirror.stop();
+    m_call_forward.stop();
     m_action_client.fail_all();
 }
 
@@ -127,6 +138,8 @@ void SyncSystems::tick(core::Session& session, double now)
         m_notifications.tick(m_customers.tasks(), now);
     }
     m_checkout.tick(session, now);
+    m_field_mirror.tick(session, m_entities, now);
+    m_call_forward.tick(session);
     m_action_client.expire(now, k_action_timeout);
 }
 
@@ -167,6 +180,7 @@ bool SyncSystems::on(core::Session& session, const core::ev::RemoteJoined& e, do
     m_locks.on_join(session, e.player.id);
     m_customers.on_join(session, e.player.id);
     m_checkout.on_join(session, e.player.id);
+    m_field_mirror.on_join(session, e.player.id);
     return true;
 }
 
@@ -325,6 +339,18 @@ bool SyncSystems::on(core::Session&, const core::ev::CheckoutBasket& e, double)
 bool SyncSystems::on(core::Session&, const core::ev::CheckoutResult& e, double)
 {
     m_checkout.on_result(e.from, e.result);
+    return true;
+}
+
+bool SyncSystems::on(core::Session&, const core::ev::FieldValues& e, double now)
+{
+    m_field_mirror.on_values(m_entities, e.values, now);
+    return true;
+}
+
+bool SyncSystems::on(core::Session&, const core::ev::ForwardedCall& e, double now)
+{
+    m_call_forward.on_call(m_entities, e.call, now);
     return true;
 }
 

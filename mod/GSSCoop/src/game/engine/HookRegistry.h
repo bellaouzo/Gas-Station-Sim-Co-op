@@ -31,8 +31,9 @@ struct HookEntry;
 class HookCall
 {
   public:
-    HookCall(HookEntry& entry, RC::Unreal::UObject* self, std::uint8_t* locals, bool post, void* result = nullptr)
-        : m_entry(entry), m_self(self), m_locals(locals), m_post(post), m_result(result)
+    HookCall(HookEntry& entry, RC::Unreal::UObject* self, std::uint8_t* locals, bool post, void* result = nullptr,
+             RC::Unreal::FFrame* frame = nullptr)
+        : m_entry(entry), m_self(self), m_locals(locals), m_post(post), m_result(result), m_frame(frame)
     {
     }
 
@@ -40,6 +41,10 @@ class HookCall
     RC::Unreal::UFunction* function() const;
     bool is_post() const { return m_post; }
     const std::string& path() const;
+    // The raw parameter block, laid out as the function's properties. Blueprint functions also give their
+    // frame, where by-ref arguments live (FindOutParamValueAddress); natives give none.
+    std::uint8_t* locals() const { return m_locals; }
+    RC::Unreal::FFrame* frame() const { return m_frame; }
 
     // Points into the engine's parameter block, so it is only valid during the callback.
     template <class T> T* param(std::string_view name) const
@@ -71,6 +76,7 @@ class HookCall
     std::uint8_t* m_locals;
     bool m_post;
     void* m_result;
+    RC::Unreal::FFrame* m_frame;
 };
 
 using HookFn = std::function<void(HookCall&)>;

@@ -27,6 +27,8 @@ struct Config
     bool serve_host_customers{true};
     bool lock_stations{true};
     bool load_host_world{true};
+    bool mirror_host_values{true};  // the field mirror table (game/mirror/MirrorTables.cpp)
+    bool replay_host_calls{true};   // the call forwarding table
     // [Game]
     bool no_pause_in_session{true};
     bool protect_client_saves{true};
@@ -37,6 +39,8 @@ struct Config
     bool verbose_log{false};
     bool hook_probe{false};
     bool always_hide_own_customers{false};
+    bool test_mirror_fuel_price{false};
+    bool test_replay_fuel_price{false};
 
     bool migrated{};  // an old-style file was rewritten in the current layout; the old one is kept beside it
 };

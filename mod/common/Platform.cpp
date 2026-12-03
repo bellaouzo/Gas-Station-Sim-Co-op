@@ -46,6 +46,19 @@ std::wstring utf8_to_wide(std::string_view text)
     return wide;
 }
 
+std::string wide_to_utf8(std::wstring_view text)
+{
+    if (text.empty())
+    {
+        return {};
+    }
+    const int size = static_cast<int>(text.size());
+    const int count = WideCharToMultiByte(CP_UTF8, 0, text.data(), size, nullptr, 0, nullptr, nullptr);
+    std::string out(static_cast<std::size_t>(count), char{});
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), size, out.data(), count, nullptr, nullptr);
+    return out;
+}
+
 bool copy_to_clipboard(std::string_view text)
 {
     const std::wstring wide = utf8_to_wide(text);

@@ -51,6 +51,10 @@ OnePlayerPerStation=on
 ; Joining loads the host's station first, so you see their building and progress.
 ; You need a save of your own on the same map to join this way.
 LoadHostStation=on
+; Copy the host's values that have no setting of their own. Only switched-on entries are copied.
+CopyHostValues=on
+; Repeat the host's game events that have no setting of their own. Only switched-on entries are repeated.
+RepeatHostEvents=on
 
 [Game]
 ; The pause menu (Esc) doesn't stop the game while you play together.
@@ -71,6 +75,10 @@ ExtraLogging=off
 LogMoney=off
 ; Never spawn this game's own customers, even when not playing together (to test with one game).
 AlwaysHideOwnCustomers=off
+; Test: copy the host's fuel prices to everyone every second (needs CopyHostValues).
+TestCopyFuelPrice=off
+; Test: repeat the host's fuel price changes in everyone's game (needs RepeatHostEvents).
+TestRepeatFuelPrice=off
 )";
 
 constexpr const char* k_missing = "\x01";
@@ -202,6 +210,8 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.serve_host_customers = switch_on(path, L"Sharing", L"ServeSharedCustomers", c.serve_host_customers);
     c.lock_stations = switch_on(path, L"Sharing", L"OnePlayerPerStation", c.lock_stations);
     c.load_host_world = switch_on(path, L"Sharing", L"LoadHostStation", c.load_host_world);
+    c.mirror_host_values = switch_on(path, L"Sharing", L"CopyHostValues", c.mirror_host_values);
+    c.replay_host_calls = switch_on(path, L"Sharing", L"RepeatHostEvents", c.replay_host_calls);
     c.no_pause_in_session = switch_on(path, L"Game", L"KeepPlayingWhenPaused", c.no_pause_in_session);
     c.protect_client_saves = switch_on(path, L"Game", L"ProtectMySaves", c.protect_client_saves);
     c.show_overlay = switch_on(path, L"Screen", L"ShowHud", c.show_overlay);
@@ -209,6 +219,8 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.verbose_log = switch_on(path, L"Debug", L"ExtraLogging", c.verbose_log);
     c.hook_probe = switch_on(path, L"Debug", L"LogMoney", c.hook_probe);
     c.always_hide_own_customers = switch_on(path, L"Debug", L"AlwaysHideOwnCustomers", c.always_hide_own_customers);
+    c.test_mirror_fuel_price = switch_on(path, L"Debug", L"TestCopyFuelPrice", c.test_mirror_fuel_price);
+    c.test_replay_fuel_price = switch_on(path, L"Debug", L"TestRepeatFuelPrice", c.test_replay_fuel_price);
     return c;
 }
 

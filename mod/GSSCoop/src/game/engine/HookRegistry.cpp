@@ -30,7 +30,7 @@ const Hook::FCallbackOptions k_options{false, false, STR("GSSCoop"), STR("HookRe
 HookRegistry* g_registry = nullptr;
 
 void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post,
-                  void* result = nullptr);
+                  void* result = nullptr, FFrame* frame = nullptr);
 
 } // namespace
 
@@ -78,7 +78,8 @@ void* HookCall::param_ptr(std::string_view name, std::size_t size) const
 namespace
 {
 
-void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post, void* result)
+void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post, void* result,
+                  FFrame* frame)
 {
     if (!fn)
     {
@@ -86,7 +87,7 @@ void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_
     }
     try
     {
-        HookCall call(entry, self, locals, post, result);
+        HookCall call(entry, self, locals, post, result, frame);
         fn(call);
     }
     catch (const std::exception& e)
@@ -401,7 +402,7 @@ bool HookRegistry::script_pre(UObject* self, FFrame& stack)
     }
     for (HookEntry* entry : it->second)
     {
-        run_callback(*entry, entry->pre, self, stack.Locals(), false);
+        run_callback(*entry, entry->pre, self, stack.Locals(), false, nullptr, &stack);
     }
     return false;
 }
@@ -416,7 +417,7 @@ void HookRegistry::script_post(UObject* self, FFrame& stack, bool skipped)
     {
         for (HookEntry* entry : it->second)
         {
-            run_callback(*entry, entry->post, self, stack.Locals(), true);
+            run_callback(*entry, entry->post, self, stack.Locals(), true, nullptr, &stack);
         }
     }
 }
