@@ -40,6 +40,19 @@ core::StockCounts to_counts(const std::vector<core::ShelfItem>& items)
     return out;
 }
 
+core::ShelfContentsMsg contents_msg(core::NetId id, const core::StockCounts& counts)
+{
+    core::ShelfContentsMsg msg{id, {}};
+    for (const auto& [item, amount] : counts)
+    {
+        if (amount > 0)
+        {
+            msg.items.push_back(core::ShelfItem{item, amount});
+        }
+    }
+    return msg;
+}
+
 } // namespace
 
 void ShelfShare::start(core::Role role)
@@ -185,7 +198,14 @@ void ShelfShare::tick(core::Session& session, EntityRegistry& entities, double n
     }
     for (const auto& [id, shelf] : shelves(entities))
     {
-        for (const auto& change : m_sync.observe(id, read(id, shelf)))
+        const bool first = !m_sync.has_baseline(id);
+        const core::StockCounts counts = read(id, shelf);
+        // A shelf that streamed in mid-session: players already here never got its contents.
+        if (first && m_role == core::Role::Host)
+        {
+            session.broadcast(contents_msg(id, counts));
+        }
+        for (const auto& change : m_sync.observe(id, counts))
         {
             if (m_role == core::Role::Host)
             {
@@ -207,15 +227,7 @@ void ShelfShare::on_join(core::Session& session, EntityRegistry& entities, core:
     }
     for (const auto& [id, shelf] : shelves(entities))
     {
-        core::ShelfContentsMsg msg{id, {}};
-        for (const auto& [item, amount] : read(id, shelf))
-        {
-            if (amount > 0)
-            {
-                msg.items.push_back(core::ShelfItem{item, amount});
-            }
-        }
-        session.send_to_player(player, msg);
+        session.send_to_player(player, contents_msg(id, read(id, shelf)));
     }
 }
 
