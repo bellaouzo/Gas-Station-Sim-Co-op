@@ -1,13 +1,52 @@
 #include "ClientSaves.h"
 
+#include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "platform/WorldSave.h"
+
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 #include <format>
 #include <utility>
 
 namespace gsscoop::game
 {
+
+using namespace RC::Unreal;
+
+namespace
+{
+
+// The game reads SaveSlots.sav once at startup and Continue uses that copy, so after the files change
+// under it the copy has to be read again, or Continue asks for a file that is gone and loads a blank world.
+bool reload_slot_list()
+{
+    auto* instance = UObjectGlobals::FindFirstOf(STR("GSSGameInstance"));
+    auto* statics = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
+                                                               STR("/Script/Engine.Default__GameplayStatics"));
+    auto** slots = instance ? instance->GetValuePtrByPropertyNameInChain<UObject*>(STR("SaveSlots")) : nullptr;
+    if (!slots || !statics)
+    {
+        return false;
+    }
+    FunctionCall load(statics, STR("LoadGameFromSlot"));
+    load.set_string("SlotName", L"SaveSlots");
+    load.set<std::int32_t>("UserIndex", 0);
+    if (!load.invoke())
+    {
+        return false;
+    }
+    auto* loaded = load.get<UObject*>("ReturnValue").value_or(nullptr);
+    if (!loaded)
+    {
+        return false;
+    }
+    *slots = loaded;
+    return true;
+}
+
+} // namespace
 
 ClientSaves::ClientSaves(bool enabled) : m_enabled(enabled)
 {
@@ -123,6 +162,10 @@ void ClientSaves::restore(std::string_view when)
     {
         log_info("saves", std::format("{} saves written during co-op were moved to {}", result.set_aside,
                                       m_guard->set_aside_root().string()));
+    }
+    if (!reload_slot_list())
+    {
+        log_warn("saves", "could not reload the save list; restart the game before using Continue");
     }
 }
 

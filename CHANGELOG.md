@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 First alpha. The base works: hosting and joining over Steam (invite or room code) or a direct address, loading the host's station on join, shared money, time, shelves, warehouse and station locks, and the in-game HUD. It hasn't been tested widely, and customers, orders, held items, fuel, employees and building aren't fully synced yet (see the README).
 
 ### Fixed
+- **Continue after a crash:** leftover saves from a crashed co-op session no longer make Continue load a blank world: after the mod puts your saves back, the game reads its save list again.
 - **Customer movement at a busy station:** the host now sends customer and car positions in packets of at most 40, so a large crowd no longer turns them into reliable fragments that can stall player movement, and customers past the 255th are no longer left frozen.
 - **Walk-in customers:** a client showing the host's customers now also shows the ones that arrive on foot, and can serve them. Before, they were invisible on the client.
 - **Crash safety:** an error in the mod's per-frame work, map loading or quit handling is now logged once and the game keeps running, instead of the error reaching the engine. Writing a log line can no longer fail in a way that escapes.
