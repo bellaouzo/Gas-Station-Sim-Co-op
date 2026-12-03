@@ -3,7 +3,8 @@
   Build GSSCoop and zip a ready-to-install Win64 folder to the Desktop as GSSCoop.zip.
 .DESCRIPTION
   The zip holds Win64\ with UE4SS (dwmapi.dll, ue4ss\ and its stock mods, taken from your install),
-  the new GSSCoop build and a mods.txt that enables it. Game files, dumps, logs, dev mods and your
+  the game's steam_api64.dll with a steam_appid.txt, the new GSSCoop build and a mods.txt that
+  enables it. Other game files, dumps, logs, dev mods and your
   GSSCoop.ini are left out. To install or update, extract it into
   ...\Gas Station Simulator\GSS2\Binaries\ and replace the files. An existing zip is replaced.
 .EXAMPLE
@@ -30,6 +31,8 @@ if (-not $dll) { throw "No built GSSCoop.dll for $Config. Run .\scripts\build.ps
 $gameWin64 = Join-Path $GameDir 'GSS2\Binaries\Win64'
 $gameUe4ss = Join-Path $gameWin64 'ue4ss'
 if (-not (Test-Path (Join-Path $gameUe4ss 'UE4SS.dll'))) { throw "UE4SS not found in $gameUe4ss" }
+$steamDll = Join-Path $GameDir 'Engine\Binaries\ThirdParty\Steamworks\Steamv155\Win64\steam_api64.dll'
+if (-not (Test-Path $steamDll)) { throw "steam_api64.dll not found at $steamDll" }
 
 $version = (Select-String -Path (Join-Path $root 'mod\GSSCoop\src\core\Version.h') -Pattern 'k_mod_version\s*=\s*"([^"]+)"' |
     Select-Object -First 1).Matches.Groups[1].Value
@@ -40,6 +43,10 @@ $ue4ss = Join-Path $win64 'ue4ss'
 $mods = Join-Path $ue4ss 'Mods'
 try {
     New-Item -ItemType Directory -Force $mods | Out-Null
+
+    # Steam next to the exe, so it also starts outside Steam (launch-two.ps1, a shortcut to the exe)
+    Copy-Item $steamDll $win64
+    Set-Content -Path (Join-Path $win64 'steam_appid.txt') -Value '1149620' -Encoding ascii -NoNewline
 
     # UE4SS itself, without dumps, logs or window layouts
     Copy-Item (Join-Path $gameWin64 'dwmapi.dll') $win64

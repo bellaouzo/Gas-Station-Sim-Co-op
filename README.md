@@ -99,7 +99,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
    .\scripts\deploy.ps1 -Mod GSSCoop
    .\scripts\launch-two.ps1            # two windows: left = host, right = client
    .\scripts\check-size.ps1            # after large changes (see CONVENTIONS.md)
-   .\scripts\package.ps1               # Desktop\GSSCoop.zip: a Win64 folder with UE4SS and this build, to extract into GSS2\Binaries
+   .\scripts\package.ps1               # Desktop\GSSCoop.zip: a Win64 folder with UE4SS, steam_api64.dll and this build, to extract into GSS2\Binaries
    ```
 
 ### Research tools
