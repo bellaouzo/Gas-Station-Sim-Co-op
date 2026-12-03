@@ -111,14 +111,14 @@ Static only. Nothing here is traced.
 - Path keys are only valid for actors with `RF_WasLoaded`. This is what `EntityRegistry::add` already checks.
 - Never use a `_2147xxxxxx` name as a key. Code that sees such a name in a path must treat it as unstable.
 - A path entity may live in a sublevel the client hasn't loaded yet. The 2 s retry covers async loading; it can't cover a level the client never loads (missing DLC, unsynced upgrade).
-- **Gap:** the host registers `k_shared_actor_classes` once at session start. Actors in a sublevel loaded later (new building level, decoration) are never registered. When a sublevel unloads, its actors die, the host sends `EntityGone` and drops the id for good, even if the level comes back. The host should rescan after each level load.
-- Clients keep ids of unloaded actors and rebind them by path once the level returns. This already works (`drop_dead` only unbinds on clients).
+- The host rescans `k_shared_actor_classes` every 2 s, so actors in a sublevel loaded later (new building level, decoration) are registered and broadcast. When a sublevel unloads, its actors die and the host sends `EntityGone`; if the level comes back, the rescan registers its actors under new ids. Pending-kill actors are skipped.
+- Clients keep ids of unloaded actors and rebind them by path once the level returns (`drop_dead` only unbinds on clients). An id for a sublevel the client hasn't streamed stays unresolved until level sync exists.
 
 ## Hook points
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| **Level watcher**: compare the loaded and visible flags of `UWorld.StreamingLevels` every second | poll | **Host:** detect every load and unload, including native ones; broadcast `LevelState`. **Host and client:** after a load, rescan the entity classes (registry gap above) |
+| **Level watcher**: compare the loaded and visible flags of `UWorld.StreamingLevels` every second | poll | **Host:** detect every load and unload, including native ones; broadcast `LevelState`. The registry's own 2 s rescan already covers new entities |
 | `AInteractableActor:SetActorLevel` (N) | pre | **Client:** block outside save loading; the host's building level arrives as a message (building doc) |
 | `AInteractableActor:LoadMaps` / `UnloadMaps` (N) | post | **Host:** tag the next `LevelState` with the building that caused it |
 | `GameplayStatics:LoadStreamLevel` / `UnloadStreamLevel` | pre | **Client:** block when called from game logic (rewards, promotions, expansions); allow when the mod applies `LevelState`. Watch out for the save load, which must stay local |

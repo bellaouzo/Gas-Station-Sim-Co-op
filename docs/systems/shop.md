@@ -158,17 +158,17 @@ Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `Mini
 ### Implemented: shared shelf contents (protocol 5, `game/shop/ShelfShare`)
 
 Customers still run on every machine, so shelves are shared the same way as the wallet: by watching them, not by blocking the restock UI.
-- **Which shelves:** every shelf the entity registry knows. The host registers all `AShelf` actors at session start (`docs/protocol.md`, "Entities").
+- **Which shelves:** every shelf the entity registry knows. The host registers all `AShelf` actors at session start and rescans every 2 s for ones that stream in later (`docs/protocol.md`, "Entities").
 - **Reading:** twice a second each side reads its shelves. The product classes come from `AShelf.Products` (an array of `{UClass*, ISM}`) plus every product it last saw there; each count comes from `Shelf:GetItemAmount(ItemToCheck)`. `core::StockSync` turns readings into per-product changes, so it catches the restock toolbar, hand placement and customers taking items alike.
 - **Client:** sends each change as `ShelfDelta` (type 52: shelf `netId`, product class path, `i32 delta`).
 - **Host:** applies each delta with `Shelf:AddProduct` / `RemoveProduct`, then broadcasts the real count as `ShelfStock` (type 51). The shelf clamps at capacity and zero, so the broadcast count corrects the client. The host's own changes go out as `ShelfStock` too.
-- **Join:** the host sends each shelf's full contents as `ShelfContents` (type 50). The client sets its shelf to exactly that, removing anything not listed.
+- **Join:** the host sends each shelf's full contents as `ShelfContents` (type 50). The client sets its shelf to exactly that, removing anything not listed. A shelf registered after players joined gets its `ShelfContents` broadcast on the host's first reading.
 - **Client receiving:** it first reports any change of its own since the last poll, then sets counts with `AddProduct` / `RemoveProduct`. Updates wait while the shelf's entity isn't resolved yet or a product class isn't loaded on the client (logged once per class).
 - `[Sharing] ShareShelves` (default on) turns it off.
 
 Not covered yet:
 - **The warehouse** is shared separately, by `game/shop/WarehouseShare` (protocol 7, see `orders.md`). Restocking from the toolbar changes both the shelf and the warehouse, and each syncs on its own.
-- Shelves built during a session aren't registered as entities yet.
+- Shelves built during a session are registered by the host's rescan, but building isn't synced, so a client has no matching shelf and the id stays unresolved.
 
 ### Implemented: remote checkout (protocol 18, `game/shop/checkout/`)
 

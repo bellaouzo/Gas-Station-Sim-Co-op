@@ -101,6 +101,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix.
 - **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
   - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
+  - Every 2 s the host drops dead actors, then rescans those classes, so actors that stream in with an upgrade, or come back with their sublevel, get a fresh id. Pending-kill actors are skipped.
   - The client resolves ids by object path or by class and position, holds weak references, and retries unresolved ones every 2 s.
 - **`PropertyText`:** a property's value as export text and back (`ExportTextItem` / `ImportText`), a function's parameters, and `ParmsBlock`, a `ProcessEvent` parameter block whose parameters are constructed and destroyed properly.
 - **`ActorRead`:** small actor reads shared by the registry and the customer code: handle, class path, location, pose, and whether an actor is live or hidden.
@@ -139,7 +140,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`MoneyShare`:** the shared wallet (`docs/systems/money.md`). Clients send local wallet changes as deltas; the host applies them and broadcasts the balance. A client watches its wallet only once the session is active, and keeps a `MoneyState` it couldn't apply until the wallet reads. Uses `Wallet`, which reads and changes the local controller's `PlayerState` through `FunctionCall`, a `ProcessEvent` helper with named parameters.
 
 #### `game/shop/`
-- **`ShelfShare`:** shared shelf contents (`docs/systems/shop.md`). Polls registered shelves twice a second; clients send changes as deltas, and the host applies them with `AddProduct` / `RemoveProduct` and broadcasts the counts. Joining clients get every shelf's full contents.
+- **`ShelfShare`:** shared shelf contents (`docs/systems/shop.md`). Polls registered shelves twice a second; clients send changes as deltas, and the host applies them with `AddProduct` / `RemoveProduct` and broadcasts the counts. Joining clients get every shelf's full contents, and everyone gets them for a shelf registered later.
 - **`WarehouseShare`:** the shared warehouse (`docs/systems/orders.md`). Finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`), polls its slots twice a second, and syncs changes like `ShelfShare` (deltas to the host, counts back). `RawTypes.h` holds the in-place engine layouts it and `ShelfShare` read (`TArray`, soft pointers).
 - **`StationLocks`:** one player per register and pump. Watches the register's `bMinigameActive` and the pump nozzle's `PistolUser` on registered stations, claims and releases them on the host, and blocks the stations' `SimpleInteraction` for other players.
 

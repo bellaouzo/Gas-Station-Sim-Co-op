@@ -104,6 +104,7 @@ Later messages name world objects by `u32 netId`. The host assigns the ids, and 
 - **Kind 1, path:** an actor loaded with the level (`RF_WasLoaded`). `key` is its object path, for example `/Game/DriveableCar_basic/Maps/DemoMapka.DemoMapka:PersistentLevel.FuelStation_Bp_2`. The client looks it up with `StaticFindObject`.
 - **Kind 2, placed:** an actor spawned at runtime on every machine, for example a shelf the save recreates. Its object name differs per machine. `key` is its class path. The client picks the nearest unbound actor of exactly that class within 10 cm of `pos`.
 - **Snapshot:** right after `Welcome`, the host sends one `EntityBind` per known entity to the new client. Later additions are broadcast.
-- **Removal:** when the host's actor is destroyed, it sends `EntityGone`.
+- **Later additions:** every 2 s the host rescans the shared classes, so actors that a sublevel brings in mid-session (a building upgrade) are added and broadcast.
+- **Removal:** when the host's actor is destroyed or its sublevel unloads, it sends `EntityGone`. If the sublevel loads again, its actors come back under new ids.
 - **Unresolved ids:** the client retries them every 2 s, because the actor may not have loaded yet. A system that spawns its own replica can bind it directly.
 - **Lifetime:** ids only live for one session. Leaving the session or changing map clears them.

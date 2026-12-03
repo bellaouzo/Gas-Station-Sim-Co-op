@@ -172,7 +172,7 @@ Requests use the existing action framework (`ActionRequest` / `ActionResult` / `
 
 Join-in-progress needs none of these while joining loads the host's save; they matter once a live join without a save exists.
 
-**Side effect for other systems:** an upgrade streams in sublevels that bring new station actors (traced: the workshop's `Garage_lvl1` brought shelves, a car lift and a computer). `k_shared_actor_classes` is registered once at session start, so after any `BuildingLevel` or `MapUnlocked` the host has to register new station actors and send them (entity snapshot delta).
+**Side effect for other systems:** an upgrade streams in sublevels that bring new station actors (traced: the workshop's `Garage_lvl1` brought shelves, a car lift and a computer). The host rescans `k_shared_actor_classes` every 2 s and broadcasts new ones as `EntityBind`. A client only matches them once it has streamed the same sublevel, so they stay unresolved there until upgrades sync. The car lift and computer aren't shared classes.
 
 ## Randomness
 
@@ -194,7 +194,7 @@ No `KismetMathLibrary:Random*` or `RandomStream` call in any building, tech tree
 - [ ] **Trace: buy an extra feature** (for example the automatic valve, if reachable): who calls `SetNewAdditionalFeature` and what fills `UnlockedFeatures`.
 - [ ] **Probe:** call `SetActorLevel(level, true, true)` on a client with CoopProbe and compare its world with the host's (meshes, sublevels, path points, new shelves).
 - [x] Is the tech tree rebuilt from building levels every time the tab opens? Yes: all 30 slots run `OnTechNodeInitialized`, `SetVizualAndInfo`, `CheckTechnologyByBuildingsLevel` when the tab is built (14.282), and the tab is destroyed with the PC. No `UnlockTechnology` replay needed.
-- [x] Do upgrade sublevels spawn station actors that `EntityRegistry` must register mid-session? Yes: `Garage_lvl1` brought 5 shelves, a car lift and a computer (25.900). Register after every upgrade.
+- [x] Do upgrade sublevels spawn station actors that `EntityRegistry` must register mid-session? Yes: `Garage_lvl1` brought 5 shelves, a car lift and a computer (25.900). The host's 2 s rescan registers them.
 - [ ] Which `UGameAction`s do upgrades carry (`UpgradeActions` in the `DA_*_DemoMapka` assets)? FModel can read them. Any `UAddMoneyGameAction` or `UAddGasStationFuelGameAction` there must run on the host only.
 - [ ] Ruins: do sectors need rubble cleared first (`AInteractableBuilding:CanBeUnblocked`), and does digging need sync (maintenance doc)?
 
