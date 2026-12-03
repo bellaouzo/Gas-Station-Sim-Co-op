@@ -91,6 +91,14 @@ TEST(money_plausible_delta_rejects_noise_and_garbage)
     CHECK(!plausible_money_delta(std::numeric_limits<float>::infinity()));
 }
 
+TEST(money_client_watches_its_wallet_only_after_welcome)
+{
+    CHECK(watch_wallet(true, true));
+    CHECK(watch_wallet(true, false));
+    CHECK(!watch_wallet(false, false));
+    CHECK(watch_wallet(false, true));
+}
+
 TEST(money_messages_roundtrip_and_reject_non_finite)
 {
     const auto s = decode(encode(MoneyStateMsg{1234.5f}));

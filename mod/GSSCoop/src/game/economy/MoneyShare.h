@@ -27,6 +27,7 @@ class MoneyShare
     core::Role m_role{core::Role::Host};
     bool m_running{};
     bool m_first_state{true};
+    bool m_watching{};
     bool m_mismatch_warned{};
 };
 

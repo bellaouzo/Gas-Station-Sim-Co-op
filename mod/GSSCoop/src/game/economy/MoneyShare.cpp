@@ -16,6 +16,7 @@ void MoneyShare::start(core::Role role)
     m_sync.reset();
     m_first_state = true;
     m_mismatch_warned = false;
+    m_watching = false;
 }
 
 void MoneyShare::stop()
@@ -26,7 +27,7 @@ void MoneyShare::stop()
 
 void MoneyShare::tick(core::Session& session, double now)
 {
-    if (!m_running)
+    if (!m_running || !core::watch_wallet(m_role == core::Role::Host, session.active()))
     {
         return;
     }
@@ -34,6 +35,10 @@ void MoneyShare::tick(core::Session& session, double now)
     if (!local)
     {
         return;
+    }
+    if (!std::exchange(m_watching, true))
+    {
+        log_info("money", std::format("watching the wallet: {:.2f}", *local));
     }
     if (const auto held = m_sync.take_held())
     {

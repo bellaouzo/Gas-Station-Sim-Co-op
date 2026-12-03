@@ -38,4 +38,8 @@ class MoneySync
 // Rejects deltas no real sale or purchase produces, so one bad packet can't wipe the shared wallet.
 bool plausible_money_delta(float delta);
 
+// A client watches its wallet only once the session is active: nothing it sends reaches the host before
+// Welcome, and the host's first MoneyState sets the balance anyway.
+bool watch_wallet(bool host, bool session_active);
+
 } // namespace gsscoop::core

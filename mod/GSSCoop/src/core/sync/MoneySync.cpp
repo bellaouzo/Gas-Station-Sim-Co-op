@@ -26,4 +26,9 @@ bool plausible_money_delta(float delta)
     return std::isfinite(delta) && std::fabs(delta) >= MoneySync::k_epsilon && std::fabs(delta) <= 10'000'000.f;
 }
 
+bool watch_wallet(bool host, bool session_active)
+{
+    return host || session_active;
+}
+
 } // namespace gsscoop::core
