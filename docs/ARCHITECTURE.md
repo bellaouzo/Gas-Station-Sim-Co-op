@@ -6,7 +6,7 @@ GSSCoop adds co-op to Gas Station Simulator (UE 4.27) **without** Unreal replica
 - Steam transport choices are in `docs/adr/0003-steam-transport.md`.
 - The reasons are in `docs/adr/0001-custom-sync-layer.md`.
 
-The mod currently syncs player positions, money, the clock, shelves, the warehouse, register and pump locks, and the host's customers (clients show them and can serve them at registers and pumps). Joining loads the host's save first. Remote players appear as puppet actors. The README's "What syncs" section is the player-facing list.
+The mod currently syncs player positions, money, the clock, shelves, the warehouse, register and pump locks, products in players' hands, dropped and thrown, and the host's customers (clients show them and can serve them at registers and pumps). Joining loads the host's save first. Remote players appear as puppet actors. The README's "What syncs" section is the player-facing list.
 
 ## Data flow
 
@@ -37,7 +37,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 
 #### `core/protocol/`
-- **`Protocol`, `CustomerMessages`, `StockMessages`, `WorldMessages`, `MirrorMessages`, `MsgType`:** the binary wire format from `docs/protocol.md`: the message structs (each names its type as `k_type`), `encode`, and `decode`, which rejects anything malformed.
+- **`Protocol`, `CustomerMessages`, `StockMessages`, `ItemMessages`, `WorldMessages`, `MirrorMessages`, `MsgType`:** the binary wire format from `docs/protocol.md`: the message structs (each names its type as `k_type`), `encode`, and `decode`, which rejects anything malformed.
 - **`Fields`:** the generic `write` and `read` for any struct that lists its wire fields as `k_fields` and checks itself with an optional `valid()` (range checks in `Checks.h`). Every message but Hello and Welcome uses it.
 - **`Codec`:** the hand-written `write` and `read` for Hello and Welcome in `SessionCodec.cpp`: Hello stops reading at a foreign protocol version, and both carry the capped, sorted DLC list. `Protocol.cpp` finds the reader by `k_type`, whichever style the message uses.
 
@@ -61,6 +61,8 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`CustomerTasks`:** what each host customer is doing. `stage_of` maps a task class to a stage (travelling, waiting, shopping, paying, fueling, service). The host side reports only changes; the client side mirrors `CustomerTask` and lists the customers at a station in arrival order.
 - **`FieldSync`:** the field mirror's bookkeeping: when each entry is due, which fields' text changed since the host last sent them, the snapshot for joiners, and the client's values that wait for their object.
 - **`CustomerRoster`:** the host's live customers and their cars by net id. The host side dedupes spawns, reuses a car's id for a second passenger and reports gone actors; the client side mirrors `CustomerSpawn` / `CustomerGone`.
+- **`ItemTable`:** every shared item and who owns it. On the host it decides: one holder per item (a moving item can be caught), and only the owner releases, rests, streams or removes it; a leaving player's items go to the host. Clients mirror it.
+- **`ItemMotion`:** `RestDetector` (a released item is at rest once its pose stays put for 0.75 s, or after 20 s) and `PoseGate` (send a pose when it changed, and once a second anyway).
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
   - Extrapolates briefly when snapshots stop arriving.
@@ -109,6 +111,12 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`ActorRead`:** small actor reads shared by the registry and the customer code: handle, class path, location, pose, and whether an actor is live or hidden.
 - **`ReplicaSpawn`:** shared by the replica classes: loads a class on demand (`LoadClassAsset_Blocking`), spawns it deferred with `AutoPossessAI` disabled, and teleports actors.
 - **`ScriptDump`:** a research aid. It logs a Blueprint function's bytecode with the properties and functions it refers to, which shows what a check reads when no trace can (casts and field reads aren't calls).
+
+#### `game/items/`
+- **`ItemShare`:** shop products in hand, dropped and thrown (`docs/systems/interaction.md`). Reports what the local player does with them (the host to its `ItemTable`, a client to the host), streams the pose of every item this machine moves at 20 Hz, and applies other players' items. The host names new items; a client asks with `ItemAnnounce` and a token. Post hooks on `Product:GetAllowInteraction` and `Item:CanBeInteractable` refuse a product another player holds. `ItemReceive.cpp` holds its message handlers. `[Sharing] ShareItems`.
+- **`HeldItems`:** the items this machine moves. Polls the local pawn's `HandleActor` every frame for pickups and releases, watches released items until they rest, and remembers where a clicked product lay (pre hook on `Item:SimpleInteraction`) so other machines can use their copy from the save.
+- **`ItemReplicas`:** this machine's actor per item id (its own, its save copy, or one spawned from the class), and the interpolated motion of items another player moves, with physics and collision off.
+- **`ItemActors`:** the game calls: is it a shop product, what is in the hand, physics and collision, letting go of a held product, and finding a lying copy by class and position.
 
 #### `game/mirror/`
 - The generic pieces from `docs/systems/ADDING.md`: state and events that need no logic of their own are rows in `MirrorTables.cpp`, sent by table index (`docs/protocol.md`, "Mirrored values and forwarded calls").
@@ -216,5 +224,5 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 ## Known limits (0.1.0-alpha)
 
 - Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.
-- Customers are the host's: clients show the host's customers and cars and serve them, but the price of a client's fuel fill still comes from the client's game. Held items, fuel tanks, employees, popularity, trunk loot and random events are still per player or host only; only the host can change the fuel price while sharing customers. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
-- Puppets don't show held items or interactions.
+- Customers are the host's: clients show the host's customers and cars and serve them, but the price of a client's fuel fill still comes from the client's game. Trash, tools and the pallet in hand, fuel tanks, employees, popularity, trunk loot and random events are still per player or host only; only the host can change the fuel price while sharing customers. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
+- Puppets don't animate holding or interacting. A product another player carries floats where their hand is.

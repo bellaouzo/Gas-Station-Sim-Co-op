@@ -6,7 +6,7 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 26. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
+Current as of protocol 27. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
 
 | What | How it works | Setting |
 |---|---|---|
@@ -17,6 +17,7 @@ Current as of protocol 26. Each row can be switched off in `GSSCoop.ini` with th
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `ShareTime` |
 | Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |
 | Warehouse | Unloading a delivery or taking stock out changes one shared warehouse. | `ShareWarehouse` |
+| Products in hand | A product someone takes off a shelf or out of stock moves with them on everyone's screen, and when they drop or throw it, it lands where it landed for them. Anyone can pick it up again, but only one player can hold it at a time. | `ShareItems` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 
@@ -24,7 +25,7 @@ Current as of protocol 26. Each row can be switched off in `GSSCoop.ini` with th
 
 **Not synced yet:**
 - **Orders.** Each player orders from their own PC. The cost comes out of the shared wallet and the goods land in the shared warehouse. The delivery truck isn't synced: while sharing customers, a client's own order may get no truck at all (not confirmed yet).
-- **Items in hand, thrown items and trash.**
+- **Trash, tools and the delivery pallet in hand.** Picking up and throwing trash, bags and tools, and carrying the pallet, still happen only in your own game.
 - **Fuel tank levels and fuel prices.** While sharing customers, only the host can change the fuel price.
 - **Random events and trunk loot.** Tourist buses come as the host's customers, but graffiti and sandstorms happen only in the host's game, and trunks of the host's cars are empty for clients.
 - **Employees, popularity, upgrades, building and quest progress** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
@@ -34,7 +35,7 @@ Current as of protocol 26. Each row can be switched off in `GSSCoop.ini` with th
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 26 |
+| 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 27 |
 
 Both players need the **same GSSCoop version and game build**; the host turns away a different protocol, mod version or game build with a message. Different DLCs are allowed, with a warning, but DLC content isn't synced.
 

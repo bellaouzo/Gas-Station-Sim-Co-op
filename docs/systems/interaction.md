@@ -1,6 +1,6 @@
 # Interaction & held items
 
-> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Held items, drops, throws and bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
+> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players. Trash, tools, the pallet and bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log`, `research/traces/2026-12-01_probe-reads-shelf-trash-time.log`, `research/traces/2026-12-02_item-drop-throw-litter.log` (GSSTracer, with parameter values), dump builds `research/dumps/build-22000268` and `research/dumps/build-22000268-full` (bytecode).
 > **Needed by:** "Item pickup, drop and throw sync".
 
@@ -169,11 +169,11 @@ Every observed handle change fired `GSS_InteractionManager:OnHandleActorUpdated(
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| `GSS_InteractionManager:OnHandleActorUpdated` (or `GSS_PlayerOverlay:UpdateHandleActor`) | post | **Main held-item signal.** Fires on every handle change, with the new actor as `Actor` (`None` when the hands empty). It exists only for the local player (HUD widget). Read `AGSSCharacterBase.HandleActor` to confirm, then report the hold |
-| `AGSSCharacterBase.HandleActor` (0x0520) | poll | Fallback: compare on the local pawn once per tick. Catches any path the widget misses |
-| `Item:SimpleInteraction` | pre | Interaction gate on items. Block when another player holds the item |
-| `Product:GetAllowInteraction` | post | Force `false` when another player holds the item, so the BP refuses pickup by itself (hypothesis: cleaner than blocking `SimpleInteraction`) |
-| `Item:CanBeInteractable` | post | Hide the prompt on items held by another player |
+| `GSS_InteractionManager:OnHandleActorUpdated` (or `GSS_PlayerOverlay:UpdateHandleActor`) | post | Not used: `game/items` polls `HandleActor` instead. **Main held-item signal.** Fires on every handle change, with the new actor as `Actor` (`None` when the hands empty). It exists only for the local player (HUD widget). Read `AGSSCharacterBase.HandleActor` to confirm, then report the hold |
+| `AGSSCharacterBase.HandleActor` (0x0520) | poll | **Used** (`HeldItems`): read on the local pawn every frame. Catches every path, native or Blueprint |
+| `Item:SimpleInteraction` | pre | **Used** (`HeldItems`): when `self` is a product, remember where it lay, so the pickup can name the copy every machine loaded from the save. Blocking it was not needed |
+| `Product:GetAllowInteraction` | post | **Used** (`ItemShare`): returns `false` while another player holds the item (hypothesis: the pickup checks it, flow B.2) |
+| `Item:CanBeInteractable` | post | **Used** (`ItemShare`): returns `false` while another player holds the item, so no prompt shows |
 | `Item:UseItem` | pre + post | `Throw` and `AimingTime` are readable params. Post: if the handle cleared, read the item's transform and velocity and start the release stream |
 | `00_Stand_C:SimpleInteraction` | post | Shelf take (spawns a held product) or place (destroys it). Stock already syncs through `ShelfShare`; the spawned actor needs spawn sync |
 | `GSSPlayerCharacter:SpawnPlayerItem` | post | A tool actor was spawned into the hand (bag, broom). Spawn sync, or show a puppet-only copy |
@@ -194,10 +194,10 @@ The generic pieces in `ADDING.md` cover most of this: spawn sync for actors crea
 | Decision / change | Who decides | Clients do |
 |---|---|---|
 | Item identity | host | Level-placed items go through `EntityRegistry` by path (names match across machines). Runtime-spawned held items (shelf take, warehouse take, tools, bags from `EmptyTrash`) go through spawn sync: the host assigns the net id |
-| Who holds item X | host, first claim wins (a `core::LockTable` keyed by the item's net id, as `StationLocks` does for stations) | Pick up locally, report the hold. If the host says another player has it, `ClearHandleActor` and put the item back where the host has it |
-| What each player holds | holder reports, host relays | Attach a visual copy of the item class to the holder's puppet; hide the real actor while it is held remotely |
-| Released item motion | the releasing player simulates (it saw the throw) and streams the transform; host relays | Set the item kinematic and interpolate the stream, like `AiTransforms` |
-| Final rest transform | releasing player reports when the item's speed stays near zero, host commits | Snap to it. Physics comes back only for the next player who picks it up |
+| Who holds item X | host, first claim wins (`core::ItemTable`) | **Shipped for products** (protocol 27): pick up locally and report it. If the host says another player has it, let go (`SetHandleActor(None)` and a detach) and follow that player's stream |
+| What each player holds | holder streams the item's pose, host relays | **Shipped for products**: the real item floats where the holder's hand is, interpolated, with physics and collision off. Nothing is attached to the puppet |
+| Released item motion | the releasing player simulates (it saw the throw) and streams the transform; host relays | **Shipped for products**: the item is kinematic and interpolated, like `AiTransforms` |
+| Final rest transform | releasing player reports when the item's pose stays put, host commits | **Shipped for products**: everyone snaps to it, collision on and physics off. The game turns physics on again for the next throw (hypothesis) |
 | Bin credited, `CurrentCapacity`, full state | host | Skip the local `UpdateTrashBinCapacity` result; apply the host's `ATrashBin.CurrentCapacity` with the field mirror |
 | Empty a small bin into a bag | host | Forward `TrashBinSmall_BP_C:SimpleInteraction` with call forwarding; the bag arrives by spawn sync |
 | Thrown trash hitting an NPC | host (hypothesis: the host checks the streamed item against its own NPCs) | Ignore local `OnAiCharacterOverlap` on puppets |
@@ -211,22 +211,26 @@ The generic pieces in `ADDING.md` cover most of this: spawn sync for actors crea
 
 `LockClaim` (60), `LockRelease` (61) and `LockState` (62) in `docs/protocol.md`. Each side watches its registers (`ACashShop.bMinigameActive`) and pumps (the nozzle's `PistolUser`). The host keeps the lock table and frees a leaving player's locks. `[Sharing] OnePlayerPerStation`.
 
-### Held items (not built)
+### Implemented: held items (protocol 27, `game/items`)
 
-Ids are entity net ids: level-placed items by path, runtime spawns through spawn sync. Type numbers are still to be assigned.
+`ItemSpawn` (110) to `ItemGone` (115) in `docs/protocol.md`, "Items". `[Sharing] ShareItems`. Covers shop products (`AGasStationProduct`): taken off a shelf or out of stock, carried, dropped, thrown, picked up again and put on a shelf. Trash (`ATrashItemBase`), tools (`AKeyItem`), the pallet and the register's belt products are left alone.
 
-| Message | Dir | Channel | Fields |
-|---|---|---|---|
-| HoldClaim | C to H | reliable | `u32 itemNetId` (0 = empty hands) |
-| HoldState | H to all | reliable | `u8 playerId`, `u32 itemNetId` (0 = empty), `str classPath` (for the puppet's copy) |
-| ItemReleased | owner to H to all | reliable | `u8 playerId`, `u32 itemNetId`, `u8 thrown`, `f32 aimingTime`, `f32x3 pos`, `f32x3 rot`, `f32x3 linVel` |
-| ItemTransform | owner to H to all | unreliable | `u32 seq`, `f64 time`, `u8 count`, `count x {u32 itemNetId, f32x3 pos, f32x3 rot}` (20 Hz while moving) |
-| ItemRest | owner to H to all | reliable | `u32 itemNetId`, `f32x3 pos`, `f32x3 rot` |
+- **`HeldItems`** reads the local pawn's `HandleActor` every frame. A product appearing there is a pickup, and it leaving is a release (the actor still exists: it was dropped or thrown) or the end of the item (the actor is gone or hidden: put on a shelf). A released item is watched until its pose stays put (`core/sync/ItemMotion`); there is no landing call (flow J).
+- **`ItemShare`** reports those changes (the host to its own `core::ItemTable`, a client to the host), streams the pose of every item this machine moves at 20 Hz, and applies other players' items. The host names new items; a client asks with `ItemAnnounce`.
+- **`ItemReplicas`** is each machine's actor per item id: its own, the copy it loaded from the save (matched by class within 25 cm of where it lay), or one it spawned from the class like the warehouse does (flow I.3). Items another player moves have physics and collision off and follow the interpolated stream; resting items sit at the owner's final pose with collision on and physics off.
+- **Gates:** `Product:GetAllowInteraction` and `Item:CanBeInteractable` return `false` for an item another player holds. If a pickup still gets through (both players clicked within one round trip), the host refuses the later claim and that player's game lets go (`ItemActors::drop_from_hand`: `SetHandleActor(None)`, then `K2_DetachFromActor`).
+- **Leaving:** the host takes over a leaving player's items and lets them fall by physics, then reports where they land.
 
-The game has no rest call to hook, so the owner sends `ItemRest` once the item's speed has stayed near zero for a short time. Bin capacity rides on the field mirror and bag spawns on spawn sync, so they need no messages of their own. When a player leaves, the host frees their hold and treats the item as released at its last streamed transform.
+Hypotheses this rests on, for the first two-player test:
+- A product spawned from its class (no shelf involved) can be picked up, dropped and thrown like a shelf-spawned one. The warehouse spawns them the same way, but always straight into the hand (`PickUpProduct`).
+- `SetItemPhysic(false)` plus `SetActorEnableCollision(false)` stops a copy from falling or pushing players, and the game turns physics back on itself when someone throws it.
+- Putting a product on a shelf destroys (or at least hides) the actor in the same frame the handle clears, so it reads as gone rather than dropped.
+- Save-loaded products lie at the same spot on both machines, so the 25 cm match finds the right copy. If not, a pickup leaves a duplicate behind on the other machine.
+- `SetHandleActor(None)` and a detach are enough to take a product out of a player's hands without breaking the hand or the HUD.
 
 ## Open questions / next traces
 
+- [ ] **Two-player test of held items.** Take a product off a shelf on each side, carry it, drop it, throw it, pick up the other player's, put one back on a shelf, and both grab one lying product at once. Confirms the hypotheses above; the `[GSSCoop/items]` lines show each step.
 - [x] **Trash into a bin.** Credited inside `Item:UseItem` from an overlap that exists at release (flow G). The prologue item was not destroyed.
 - [x] **Normal trash into a bin.** The bag (flow H) is credited at release too. `TrashBin:EmptyTrash` spawns a `Trash_FinalProduct_C`.
 - [x] **Is `UpdateTrashBinCapacity` double-counted?** Yes, twice in one frame for one bag (H.5 and I.6). Sync the resulting capacity, not the calls.
