@@ -38,7 +38,8 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 #### `core/protocol/`
 - **`Protocol`, `CustomerMessages`, `StockMessages`, `WorldMessages`, `MsgType`:** the binary wire format from `docs/protocol.md`: the message structs (each names its type as `k_type`), `encode`, and `decode`, which rejects anything malformed.
-- **`Codec`:** each message's `write` and `read`, in `SessionCodec.cpp`, `StateCodec.cpp` and `CustomerCodec.cpp`. `Protocol.cpp` finds the reader by `k_type`.
+- **`Fields`:** the generic `write` and `read` for any struct that lists its wire fields as `k_fields` and checks itself with an optional `valid()`. Most messages use it.
+- **`Codec`:** the hand-written `write` and `read` for messages with custom checks or layouts, in `SessionCodec.cpp` and `CustomerCodec.cpp`. `Protocol.cpp` finds the reader by `k_type`, whichever style the message uses.
 
 #### `core/session/`
 - **`Session`:** the host/client handshake (including the room code check) and relay state machine. It emits `SessionEvent`s. `tick` lets the host drop connections that never send Hello and save transfers that stall.
@@ -169,6 +170,9 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **Arguments:** for functions in `[Params] Functions`, `ParamText` prints each input parameter with `FProperty::ExportTextItem`. It reads the function's own frame: `Locals` for Blueprint bodies (by-ref values come from `OutParms`), the ProcessEvent parms for natives. If a native hook sees the caller's frame instead (`Node()` is not the function), it logs `(?)` rather than guess. Natives called from Blueprint scripts have been readable in practice.
 - **Output:** an indented call tree plus a summary, written to `Mods/GSSTracer/traces/trace-<time>.log`.
 - **Blueprint call lists:** `BytecodeDump` (Insert, or armed by `scripts/dump-game.ps1 -Full`) writes `Mods/GSSTracer/bytecode/<Class>.txt` for every loaded `/Game/` class. It finds the functions and properties each function refers to by matching pointers in its bytecode against every loaded `UFunction` and `FProperty`, plus the names after virtual-call opcodes.
+
+### `scripts/new-system.ps1`
+- Scaffolds a synced system from `docs/systems/ADDING.md`: the `core/sync/` class, its test, the `game/` share module and both CMake entries, then lists the manual steps. `-Remove` takes it out again.
 
 ### `scripts/check-hooks.ps1`
 - Checks every game path in `mod/GSSCoop/src` and every `Class:Function` in `docs/systems/` against the object dumps and traces of the current build. Code misses fail; doc misses warn unless `-Strict`.

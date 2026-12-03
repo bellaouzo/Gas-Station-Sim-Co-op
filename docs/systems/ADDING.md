@@ -8,20 +8,42 @@ A checklist for wiring a new game system into co-op. Every existing system follo
 - Decide what the host owns. The usual answer is everything: clients report what they did, the host applies it and sends the result back. Anything random is rolled on the host only.
 - Check the Trello card for the sync work and move it to In Progress.
 
-## 1. Pure logic in `core/sync/`
+## 1. Scaffold and pure logic in `core/sync/`
 
-- Put the bookkeeping in `core/sync/<X>Sync.h` and `.cpp`: change detection, validation, tables keyed by net id. Plain structs in and out, no UE4SS or Unreal headers (`core/` never includes them).
-- Add the `.cpp` to both `mod/GSSCoop/CMakeLists.txt` (the `src/core/sync/` group) and `mod/tests/CMakeLists.txt`.
-- Write `mod/tests/test_<x>.cpp` and add it to the `add_executable(GSSCoopTests ...)` list in `mod/tests/CMakeLists.txt`. Tests register themselves with `TEST(name)` from `mod/tests/Check.h`; there is no other registration. `test_money.cpp` is a good template, including a session test that routes messages through `StubTransport`.
+- Run `.\scripts\new-system.ps1 -Name <X> [-Folder <game subfolder>]` (`-Folder` is the `game/` subfolder, such as `shop`, and defaults to the name in snake case). It writes:
+  - `core/sync/<X>Sync.h` and `.cpp`, an empty class for the bookkeeping;
+  - `mod/tests/test_<x>.cpp` with one passing test;
+  - `game/<folder>/<X>Share.h` and `.cpp`, the game module from step 3 with `start`, `stop`, `tick`, `on_join`, `on_report` and `on_state` stubs;
+  - all three `.cpp` files in `mod/GSSCoop/CMakeLists.txt` and `mod/tests/CMakeLists.txt`.
+
+  It then prints the steps left to do by hand with their file paths. `-WhatIf` shows what it would change, and `-Remove` deletes the files and CMake lines again.
+- Put the bookkeeping in `<X>Sync`: change detection, validation, tables keyed by net id. Plain structs in and out, no UE4SS or Unreal headers (`core/` never includes them).
+- Tests register themselves with `TEST(name)` from `mod/tests/Check.h`; there is no other registration. `test_money.cpp` is a good template, including a session test that routes messages through `StubTransport`.
 - Run them with `.\scripts\build.ps1 -Tests`.
 
 ## 2. Wire messages
 
 - Pick free ids in `core/protocol/MsgType.h`. Systems use blocks of ten (30 money, 50 stock, 60 locks, 80 customers).
-- Add a struct per message with `static constexpr MsgType k_type`. Small ones go in `core/protocol/Protocol.h`; a system with several gets its own header like `StockMessages.h` or `CustomerMessages.h`.
+- Add a struct per message. Small ones go in `core/protocol/Protocol.h`; a system with several gets its own header like `StockMessages.h`, included from `Protocol.h`. List the wire fields in order as `k_fields`, and reject bad values in `valid()`:
+
+  ```cpp
+  struct ShelfDeltaMsg
+  {
+      static constexpr MsgType k_type = MsgType::ShelfDelta;
+      NetId shelf{k_no_entity};
+      std::string item;
+      std::int32_t delta{};
+
+      static constexpr auto k_fields = std::tuple{&ShelfDeltaMsg::shelf, &ShelfDeltaMsg::item, &ShelfDeltaMsg::delta};
+      bool valid() const { return shelf != k_no_entity && !item.empty() && delta != 0; }
+  };
+  ```
+
+  - `core/protocol/Fields.h` encodes and decodes it; there is no codec to write. Field types: `u8` to `u32`, `i8` to `i32`, `float`, `double`, `bool`, enums, `std::string`, `Vec3`, `Rot3`, `Bytes`, and `std::vector` of any of these or of a struct that has its own `k_fields` (and maybe `valid()`, checked per entry). Lists and strings carry a `u8` length.
+  - `valid()` runs after the fields are read and is optional. Reject anything out of range there: non-finite floats, zero ids, bad enums. `Codec.h` has `plausible_pos` and friends.
+  - A message that needs something the field list can't say (a list capped below 255, a different count size, a check that stops reading early) gets a hand-written `write`/`read` pair declared in `core/protocol/Codec.h` and implemented in `SessionCodec.cpp`, `CustomerCodec.cpp` or a new `<X>Codec.cpp` added to both CMake lists. Leave out `k_fields` then.
 - Add every struct to the `Message` variant in `Protocol.h`. `Protocol.cpp` fails to compile if two messages share a type, and decodes through the variant, so nothing else needs a switch.
-- Declare `write`/`read` in `core/protocol/Codec.h` and implement them in a codec file (`StateCodec.cpp`, `CustomerCodec.cpp`, or a new `<X>Codec.cpp` added to both CMake lists). `read` returns false for anything out of range: non-finite floats, zero ids, bad enums. `Codec.h` has `plausible_pos` and friends.
-- Add a round-trip test, and one for rejected garbage, to `test_protocol.cpp` or your own test file.
+- `test_fields.cpp` already round-trips every field-list message in the variant with sample values, and checks that truncated and padded copies are rejected. Add a test for each value `valid()` should reject, to `test_protocol.cpp` or your own test file.
 - Add an event struct in `namespace ev` in `core/session/Session.h`, with a `// host only` or `// client only` comment, and add it to the `SessionEvent` variant.
 - Map the message to the event in `core/session/StateEvents.cpp`: `event_from_client` for client to host messages, `event_from_host` for host to client ones. A message that isn't listed there is dropped on arrival.
 - Bump `k_protocol_version` in `core/Version.h`.
@@ -29,7 +51,7 @@ A checklist for wiring a new game system into co-op. Every existing system follo
 
 ## 3. The game module
 
-Create `game/<system>/<X>Share.h` and `.cpp` (or add to an existing folder such as `game/shop/`). Model it on `MoneyShare`:
+Fill in `game/<folder>/<X>Share.h` and `.cpp` from the scaffold. Model it on `MoneyShare`:
 
 - `start(core::Role role)` and `stop()`: reset state and set `m_running`. Every other method returns early when not running.
 - `tick(core::Session& session, double now)`: read the local game state, ask the core class what changed, then

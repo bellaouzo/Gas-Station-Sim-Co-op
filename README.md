@@ -78,7 +78,7 @@ Both players need the **same GSSCoop version and game build**; the host turns aw
 | `mod/tests/` | Off-game unit tests for every mod's pure code. |
 | `mod/CoopProbe/` | The UE4SS **Lua** research mod used for the feasibility spike and the dumps (see `docs/findings.md`). |
 | `external/` | Pinned submodules: RE-UE4SS v4.0.0 and ENet v1.3.18. Never edit these. |
-| `scripts/` | `build`, `deploy`, `package`, `launch-two`, `check-size`, `net-override`, `collect-logs`, `dump-game` |
+| `scripts/` | `build`, `deploy`, `package`, `launch-two`, `check-size`, `net-override`, `collect-logs`, `dump-game`, `new-system` |
 | `docs/` | Architecture, conventions, protocol, findings, ADRs |
 
 ## Developer setup

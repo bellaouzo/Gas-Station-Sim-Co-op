@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Readable settings:** `GSSCoop.ini` now uses plain names grouped under `[Player]`, `[Connection]`, `[Sharing]`, `[Game]`, `[Screen]` and `[Debug]`, with `on`/`off` switches and a line explaining each one. A file from an earlier version is moved to the new layout on the next start with its values kept, and the old file stays as `GSSCoop.old.ini`.
   - `Transport=ENet` is now `Method=Direct`, and `JoinAddress` is `HostAddress`.
   - `SuppressClientLogic` is gone: `ShareCustomers` now decides whether clients show the host's customers. The old `2` becomes `[Debug] AlwaysHideOwnCustomers=on`.
+- Wire messages can list their fields once (`k_fields`) instead of having a hand-written encoder and decoder. The money, clock, stock, lock, action and most session messages use it now; the bytes on the wire are unchanged.
 
 ### Added
 - `scripts\package.ps1` builds the mod and zips a ready-to-install `Win64` folder (UE4SS, its stock mods and GSSCoop, without game files, dumps, logs or your settings) to `GSSCoop.zip` on the Desktop, to send to other players.
@@ -16,7 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - `scripts\dump-game.ps1 -Full` also writes the UHT headers and the Blueprint call lists, tries to load every asset first, and puts the UE4SS settings back afterwards.
   - GSSTracer writes one file per loaded Blueprint class listing the functions each of its functions calls and the properties it touches (Insert in game, or armed by `-Full`).
   - `scripts\check-hooks.ps1` checks every game path in the mod and every `Class:Function` in `docs/systems/` against the dumps and traces.
-- `docs/systems/ADDING.md`: the steps for adding a synced system.
+- `docs/systems/ADDING.md`: the steps for adding a synced system, and `scripts\new-system.ps1`, which writes the skeleton files for one.
 
 ## [0.1.0-alpha] - 2026-12-02
 
