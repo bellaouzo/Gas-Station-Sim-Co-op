@@ -2,6 +2,7 @@
 
 #include "core/sync/BuildingSync.h"
 #include "core/sync/ServeClaims.h"
+#include "game/building/Buildings.h"
 #include "game/engine/Log.h"
 
 #include <format>
@@ -34,12 +35,16 @@ core::ActionDone serve_done(const core::ServeChange& change)
     };
 }
 
-core::ActionDone purchase_done(std::string what)
+core::ActionDone purchase_done(std::string what, bool close_pc)
 {
-    return [what = std::move(what)](const core::ActionOutcome& outcome) {
+    return [what = std::move(what), close_pc](const core::ActionOutcome& outcome) {
         if (outcome.status == core::ActionStatus::Accepted)
         {
             log_info("building", std::format("the host applied {}", what));
+            if (close_pc && Buildings::close_pc_screen())
+            {
+                log_info("building", "closed the PC screen so the upgrade shows");
+            }
         }
         else
         {
@@ -224,7 +229,9 @@ void SyncSystems::tick(core::Session& session, double now)
     m_building.tick(session, now);
     for (auto& r : m_building.take_requests())
     {
-        request_action(&session, r.action, r.entity, std::move(r.args), purchase_done(std::move(r.what)), now);
+        const bool close_pc = r.action == core::k_action_upgrade;
+        request_action(&session, r.action, r.entity, std::move(r.args), purchase_done(std::move(r.what), close_pc),
+                       now);
     }
     m_action_client.expire(now, k_action_timeout);
 }

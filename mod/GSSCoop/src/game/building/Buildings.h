@@ -40,6 +40,10 @@ class Buildings
     RC::Unreal::UObject* building_of(RC::Unreal::UObject* technology, double now);
     static std::optional<std::int32_t> target_level(RC::Unreal::UObject* technology);
 
+    // Closes the PC screen (WBP_MainPC) if it is open, as the game does after a tech tree purchase so the
+    // cutscene shows. A client's purchase happens on the host, so the client's game never does it itself.
+    static bool close_pc_screen();
+
   private:
     SingletonCache m_singletons;
 };

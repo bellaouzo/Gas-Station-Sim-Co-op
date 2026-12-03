@@ -92,6 +92,32 @@ std::optional<std::int32_t> Buildings::level(UObject* building)
     return p ? std::optional<std::int32_t>(*p) : std::nullopt;
 }
 
+bool Buildings::close_pc_screen()
+{
+    std::vector<UObject*> huds;
+    UObjectGlobals::FindAllOf(STR("GSS_NewHud"), huds);
+    for (UObject* hud : huds)
+    {
+        const auto* open = live_actor(hud) ? hud->GetValuePtrByPropertyNameInChain<RawArray>(STR("FocusedWidgets"))
+                                           : nullptr;
+        if (!open || !open->data || open->num <= 0 || open->num > 64)
+        {
+            continue;
+        }
+        for (std::int32_t i = 0; i < open->num; ++i)
+        {
+            UObject* widget = reinterpret_cast<UObject**>(open->data)[i];
+            if (!widget || !is_a(widget, L"WBP_MainPC_C"))
+            {
+                continue;
+            }
+            FunctionCall close(hud, STR("DestroyGSSWidget"));
+            return close.set<UObject*>("WidegtToDestory", widget) && close.invoke();
+        }
+    }
+    return false;
+}
+
 bool Buildings::set_level(UObject* building, std::int32_t level, bool from_save)
 {
     FunctionCall call(building, STR("SetActorLevel"));
