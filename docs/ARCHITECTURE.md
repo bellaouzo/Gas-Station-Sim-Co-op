@@ -136,7 +136,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 #### `game/economy/`
 - **`ClockShare`:** the host's game clock drives the session (`docs/systems/time.md`). The host broadcasts `TimeStruct` and the sky clock each game minute; clients snap to it when 2 or more minutes off.
-- **`MoneyShare`:** the shared wallet (`docs/systems/money.md`). Clients send local wallet changes as deltas; the host applies them and broadcasts the balance. Uses `Wallet`, which reads and changes the local `GSSPlayerState` through `FunctionCall`, a `ProcessEvent` helper with named parameters.
+- **`MoneyShare`:** the shared wallet (`docs/systems/money.md`). Clients send local wallet changes as deltas; the host applies them and broadcasts the balance. A client watches its wallet only once the session is active, and keeps a `MoneyState` it couldn't apply until the wallet reads. Uses `Wallet`, which reads and changes the local controller's `PlayerState` through `FunctionCall`, a `ProcessEvent` helper with named parameters.
 
 #### `game/shop/`
 - **`ShelfShare`:** shared shelf contents (`docs/systems/shop.md`). Polls registered shelves twice a second; clients send changes as deltas, and the host applies them with `AddProduct` / `RemoveProduct` and broadcasts the counts. Joining clients get every shelf's full contents.
