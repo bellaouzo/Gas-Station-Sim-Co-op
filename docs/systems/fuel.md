@@ -1,6 +1,6 @@
 # Fuel pumps
 
-> **Status:** syncing (pump lock and client fills of host customers ship; the sell price has a test-switch pilot that repeats the host's `SetFuelSellPrice` on clients; tanker refill and price changes are traced, not synced; payout formula and `ForceStopFuel` are traced-pending).
+> **Status:** syncing (pump lock and client fills of host customers ship; the sell price has a test-switch pilot that repeats the host's `SetFuelSellPrice` on clients; a client's own price changes are skipped while sharing customers; tanker refill and price changes are traced, not synced; payout formula and `ForceStopFuel` are traced-pending).
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (9.68-11.6 s), `research/traces/2026-12-01_fuel-price-change_board.log`, `research/traces/2026-12-01_fuel-up-with-payment.log`, `research/traces/2026-12-02_fuel-order-tanker-pour.log`, `research/traces/2026-12-02_fuel-price-board-apply-reset.log`, dump build `research/dumps/build-22000268-full` (headers, bytecode).
 > **Needed by:** "Fuel tank levels and tanker refills", "Prices sync", "Host decides fill amount and price when a client fuels a host customer".
 

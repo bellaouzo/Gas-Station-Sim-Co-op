@@ -1,6 +1,6 @@
 # Save system
 
-> **Status:** draft (dumps and bytecode, plus traces of three autosaves, F5, F9, a manual save and an overwrite, and Continue from the menu; the autosave cadence read from the save folder; delete and game start are not traced).
+> **Status:** syncing (joining loads the host's save, protocol 20, `game/session/WorldJoin`; clients' own saves are guarded, `game/session/ClientSaves`; F9 is blocked on joined clients. The host's save doesn't record co-op state yet). Sources: dumps and bytecode, plus traces of three autosaves, F5, F9, a manual save and an overwrite, and Continue from the menu; the autosave cadence read from the save folder; delete and game start are not traced).
 > **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump/GSS2.hpp`, `UHTHeaderDump/GSS2/Public/GSSGameInstance.h`, `bytecode/`), `research/traces/2026-12-01_pc-order-and-delivery.log` (94.237), `2026-12-01_patience-unserved.log` (215.006), `2026-12-02_save-f5.log`, `2026-12-02_load-f9.log`, `2026-12-02_save-manual-new-and-overwrite.log`, `2026-12-02_continue-from-menu.log`, `2026-12-02_fuel-order-tanker-pour.log` (116.381), the mod's `SaveShare`, `ClientSaves`, `WorldSave`, `SaveGuard`, `WorldJoin`. Menu widget offsets are in `ui.md` ("Save loading").
 > **Needed by:** "Host saves before sending its world to a joiner", "Crash recovery of client saves makes Continue load a blank world", the Save, Load & Join-in-Progress list.
 

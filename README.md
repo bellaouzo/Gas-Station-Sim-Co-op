@@ -20,13 +20,15 @@ Current as of protocol 25. Each row can be switched off in `GSSCoop.ini` with th
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 
+`CopyHostValues` and `RepeatHostEvents` switch the generic copy tables on or off. Nothing uses them by default yet: their test rows (fuel price, popularity) are behind `[Debug]` switches until a two-player test passes.
+
 **Not synced yet:**
-- **Orders.** Each player orders from their own PC. The cost comes out of the shared wallet and the goods land in the shared warehouse, but only the player who ordered sees the delivery truck.
+- **Orders.** Each player orders from their own PC. The cost comes out of the shared wallet and the goods land in the shared warehouse. The delivery truck isn't synced: while sharing customers, a client's own order may get no truck at all (not confirmed yet).
 - **Items in hand, thrown items and trash.**
 - **Fuel tank levels and fuel prices.** While sharing customers, only the host can change the fuel price.
 - **Random events and trunk loot.** Tourist buses come as the host's customers, but graffiti and sandstorms happen only in the host's game, and trunks of the host's cars are empty for clients.
-- **Employees, popularity, upgrades and building** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
-- **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see Playing).
+- **Employees, popularity, upgrades, building and quest progress** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
+- **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see Playing), and quick load (F9) is off for them while joined.
 
 ## Compatibility
 

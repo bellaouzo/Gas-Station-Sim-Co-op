@@ -1,6 +1,6 @@
 # Customers & AI spawning (incl. trunk loot RNG)
 
-> **Status:** syncing. Clients show the host's customers and cars as inert replicas (spawn, gone, poses, paint, montages, one-off animations, task state) and skip their own spawning, and they can serve host customers at the register and the pump. Still to do: popularity, trunk loot, the client's exit trigger destroying replicas, claiming the host's customer while a client serves it, car lamps and per-customer mood icons, and litter from replicas.
+> **Status:** syncing. Clients show the host's customers and cars as inert replicas (spawn, gone, poses, paint, montages, one-off animations, task state) and skip their own spawning, and they can serve host customers at the register and the pump. Clients skip their own trunk loot and exit points (2026-12-03). Still to do: popularity (a test row exists), sending trunk loot, claiming the host's customer while a client serves it, car lamps and per-customer mood icons, and litter from replicas.
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (Trace 1), `research/traces/2026-12-01_customer-visit-angry.log` (Trace 2), `research/traces/2026-12-01_register-checkout-params.log`, the patience run, bytecode `research/dumps/build-22000268-full/bytecode/`, headers `research/dumps/build-22000268/CXXHeaderDump/`.
 > **Needed by:** the Customers & AI cards, including "Host keeps a customer waiting while a client checks it out".
 

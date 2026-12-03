@@ -20,14 +20,14 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Shop: shelves, stock & checkout | `shop.md` | syncing | Shop, Stock & Checkout |
 | Orders & deliveries | `orders.md` | syncing | Vehicles, Deliveries & Orders |
 | In-game UI: HUD text, pause, main menu buttons | `ui.md` | done | Player Presence / UX, Lobby & Steam |
-| Save system | `save.md` | draft (static: dumps and bytecode; not traced) | Save, Load & Join-in-Progress |
-| Building, expansion and the tech tree | `building.md` | draft (static: dumps and bytecode; not traced) | Station Building & Upgrades |
+| Save system | `save.md` | syncing (join loads the host's save; traced) | Save, Load & Join-in-Progress |
+| Building, expansion and the tech tree | `building.md` | draft (partly traced) | Station Building & Upgrades |
 | World: map layout, streaming and actor path stability | `world.md` | draft (static: dumps and bytecode; not traced) | Core Sync Framework |
-| Vehicles | `vehicles.md` | draft (static: dumps and bytecode; not traced) | Vehicles, Deliveries & Orders |
+| Vehicles | `vehicles.md` | draft (partly traced) | Vehicles, Deliveries & Orders |
 | Workers | `workers.md` | draft (static: dumps and bytecode; not traced) | Customers & AI |
 | Quests, events and the tutorial | `quests.md` | draft (static: dumps and bytecode; not traced) | Quests, Progression & Achievements |
 | Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` | draft (static: dumps and bytecode; not traced) | Shop, Stock & Checkout / Station Building & Upgrades |
-| Randomness audit (collects every RNG site from the files above) | `rng.md` | draft (static: bytecode and headers) | Research & Reverse Engineering |
+| Randomness audit (collects every RNG site from the files above) | `rng.md` | draft (static; the top client-side rolls are blocked) | Research & Reverse Engineering |
 
 ## Cross-cutting patterns found so far
 

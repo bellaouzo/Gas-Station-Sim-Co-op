@@ -6,7 +6,7 @@ GSSCoop adds co-op to Gas Station Simulator (UE 4.27) **without** Unreal replica
 - Steam transport choices are in `docs/adr/0003-steam-transport.md`.
 - The reasons are in `docs/adr/0001-custom-sync-layer.md`.
 
-Milestone 1 (current) syncs player positions, money, the clock, shelves, the warehouse and register/pump locks. Remote players appear as puppet actors. The README's "What syncs" section is the player-facing list.
+The mod currently syncs player positions, money, the clock, shelves, the warehouse, register and pump locks, and the host's customers (clients show them and can serve them at registers and pumps). Joining loads the host's save first. Remote players appear as puppet actors. The README's "What syncs" section is the player-facing list.
 
 ## Data flow
 
@@ -210,5 +210,5 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 ## Known limits (0.1.0-alpha)
 
 - Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.
-- Customers are the host's: clients show the host's customers and cars and serve them, but the price of a client's fuel fill still comes from the client's game. Held items, fuel tanks and prices, and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
+- Customers are the host's: clients show the host's customers and cars and serve them, but the price of a client's fuel fill still comes from the client's game. Held items, fuel tanks, employees, popularity, trunk loot and random events are still per player or host only; only the host can change the fuel price while sharing customers. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
 - Puppets don't show held items or interactions.
