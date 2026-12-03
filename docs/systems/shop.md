@@ -112,7 +112,7 @@ Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `Mini
 | `Customer_NBM_FE_32` (`..._2147475993`) | 11 | 5 | last product, 41.885 | `OnTaskFailure` | Minus |
 | `Customer_NBM_Ma_12` (`..._2147475162`) | 6 | 0 | last product, 59.319 | `OnTaskSuccess` + stats | Plus |
 
-**Money was paid in all three cases**, even on failure or cancel (`AddMoney` + `AddCashMoney` ran every time; the amounts aren't in the trace). The task result only sets the popularity direction *(hypothesis: a fail or cancel, then `TaskFalse`, then angry)*. No shelf, warehouse or `UAddMoneyGameAction` call appears during checkout.
+**Money was paid in all three cases here**, even on failure or cancel (`AddMoney` + `AddCashMoney` ran every time; the amounts aren't in the trace). The abandoned checkout in `customer-visit-angry.log` (105.054) is different: no `AddMoney`, only `AddCashMoney`, which fits `Task Result` skipping `AddMoney` when `money` is 0 (`money.md`). So a cancel pays for what was already scanned, if anything *(hypothesis)*. The task result only sets the popularity direction *(hypothesis: a fail or cancel, then `TaskFalse`, then angry)*. No shelf, warehouse or `UAddMoneyGameAction` call appears during checkout.
 
 ## Hook points
 

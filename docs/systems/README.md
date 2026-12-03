@@ -12,14 +12,14 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 
 | System | File | Status | Trello list |
 |---|---|---|---|
-| Customers & AI spawning (incl. trunk loot RNG) | `customers.md` | draft | Customers & AI |
-| Fuel pumps | `fuel.md` | draft | Fuel, Pumps & Car Services |
-| Interaction & held items | `interaction.md` | draft | Shop, Stock & Checkout / Player Presence |
-| Money & economy | `money.md` | draft (income and one spend traced) | Time, Money & Economy |
-| Time of day | `time.md` | draft (tick rate measured; clock driver unknown) | Time, Money & Economy |
-| Shop: shelves, stock & checkout | `shop.md` | draft (stocking and checkout traced) | Shop, Stock & Checkout |
-| Orders & deliveries | `orders.md` | draft (product order + truck + unload traced) | Vehicles, Deliveries & Orders |
-| In-game UI: HUD text, pause, main menu buttons | `ui.md` | draft (static only) | Player Presence / UX, Lobby & Steam |
+| Customers & AI spawning (incl. trunk loot RNG) | `customers.md` | syncing | Customers & AI |
+| Fuel pumps | `fuel.md` | syncing | Fuel, Pumps & Car Services |
+| Interaction & held items | `interaction.md` | syncing | Shop, Stock & Checkout / Player Presence |
+| Money & economy | `money.md` | syncing | Time, Money & Economy |
+| Time of day | `time.md` | syncing | Time, Money & Economy |
+| Shop: shelves, stock & checkout | `shop.md` | syncing | Shop, Stock & Checkout |
+| Orders & deliveries | `orders.md` | syncing | Vehicles, Deliveries & Orders |
+| In-game UI: HUD text, pause, main menu buttons | `ui.md` | done | Player Presence / UX, Lobby & Steam |
 | Save system | `save.md` | draft (static: dumps and bytecode; not traced) | Save, Load & Join-in-Progress |
 | Building, expansion and the tech tree | `building.md` | draft (static: dumps and bytecode; not traced) | Station Building & Upgrades |
 | World: map layout, streaming and actor path stability | `world.md` | draft (static: dumps and bytecode; not traced) | Core Sync Framework |

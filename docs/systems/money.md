@@ -1,7 +1,8 @@
 # Money & economy
 
-> **Status:** draft (income and one spend traced; salaries, loans, upgrades and loot pickup not traced).
-> **Sources:** `research/traces/2026-12-01_fuel-up-with-payment.log`, `2026-12-01_register-checkout.log`, `2026-12-01_customer-visit-angry.log`, `2026-12-01_pc-order-and-delivery.log`, dump build `research/dumps/build-22000268`. Builds on the money findings in `fuel.md`, `shop.md`, `orders.md` and `customers.md`.
+> **Status:** syncing (the shared wallet ships: protocol 3, `game/economy/MoneyShare`). Station stats, popularity and the secondary currencies don't sync yet. Trace-pending: the doubled client wallet on join, wages, loans, trunk loot on replica cars, two players spending at once, quest side effects of the mod's own `AddMoney`.
+> **Sources:** `research/traces/2026-12-01_fuel-up-with-payment.log`, `2026-12-01_register-checkout.log`, `2026-12-01_register-checkout-params.log`, `2026-12-01_customer-visit-angry.log`, `2026-12-01_pc-order-and-delivery.log`, `research/probe/2026-12-01_reads_probe-*.log`, dump build `research/dumps/build-22000268-full` (headers and Blueprint bytecode). Builds on the money findings in `fuel.md`, `shop.md`, `orders.md`, `customers.md`, `workers.md`, `building.md` and `quests.md`.
+> **Needed by:** "Client wallet showed double the host's after joining", the popularity and station stats cards, wages (`workers.md`), loans.
 
 ## Summary
 
@@ -9,49 +10,49 @@ Covers the wallet (the money the player spends), every way money comes in or goe
 In co-op every player must see one balance and every sale must be paid exactly once. The engine has no shared wallet, though: **money lives on each player's own `AGSSPlayerState`**. So co-op needs one host-owned wallet that clients only mirror.
 
 Key findings:
-- **All customer income goes through one BP function:** `AIHumanBase_BP_C:OnFinishedTask` → `Task Result(TaskClass, RenownReason, TaskResult, money, Instigator)` → `GSSFunctionLibrary:GetGSSPlayerState` → `GSSPlayerState:AddMoney`. Then come the stats (`AddFuelMoney` or `AddCashMoney`, `StatKeeper:AddValue`), a VIP bonus check and popularity (`UpdateHappyAngry`). Fuel and the register both pay this way.
-- **`Task Result` doesn't always pay.** In the abandoned checkout (`customer-visit-angry`, 105.054) it skipped `GetGSSPlayerState` / `AddMoney` but still called `AddCashMoney` and `UpdateHappyAngry`. The three register outcomes in `register-checkout` all paid. Most likely `AddMoney` is skipped when `money` is 0 *(hypothesis)*.
-- **Spending happens inside native code.** `PC_OrderList:TryOrderProducts` lowers the balance with no `SubtractMoney` UFunction call in the trace; only the HUD reacts (`Money_Widget_WBP_C:MoneyUpdate` → `PlayMinusAnimation`). **So a UFunction hook on `AddMoney` / `SubtractMoney` doesn't see every change.**
-- `UAddMoneyGameAction` never appears in a trace. Game actions run through `ActionManagerSubsystem:HandleAction` (upgrades, promotions, objectives), so it is probably a quest or upgrade reward, not customer income *(hypothesis)*.
+- **All customer income goes through one BP function:** `AIHumanBase_BP_C:OnFinishedTask`, then `Task Result(TaskClass, RenownReason, TaskResult, money, Instigator)`, then `GSSFunctionLibrary:GetGSSPlayerState` and `GSSPlayerState:AddMoney`. Then come the stats (`AddFuelMoney`, `AddCashMoney` or `AddGarageMoney`, `StatKeeper:AddValue`), a VIP bonus check and popularity (`UpdateHappyAngry`). Fuel and the register both pay this way.
+- **Spending happens inside native code.** `PC_OrderList:TryOrderProducts` lowers the balance with no `SubtractMoney` UFunction call in the trace; only the HUD reacts. **So a UFunction hook on `AddMoney` / `SubtractMoney` doesn't see every change**, which is why `MoneyShare` polls.
+- **Most Blueprint purchases pay with `AddMoney`, not `SubtractMoney`** (tech tree, warehouse and workshop upgrades, decorations; `building.md`), probably with a negative amount *(hypothesis)*. The wallet watcher catches both.
+- **The save holds the wallet twice:** `FPlayerSave.TotalMoney` and `FPlayerSave.SavedInventory.money` (the inventory component the wallet lives in). Which one the load applies, and how, is unknown (see the doubled wallet below).
 
 ## Classes
 
 | Class | Kind | Role |
 |---|---|---|
-| `AGSSPlayerState` → `GSSPlayerState_BP_C` | native → BP | **The wallet.** `AddMoney(DetailedYieldType, Quantity, money, bTrackEconomy, MoneyType, ForcedYieldType)`, `SubtractMoney(DetailedYieldType, Quantity, money, bTrackEconomy, MoneyType)`, `GetMoney`, `HasEnoughMoney`, `PayLoan`, `AddCredits` / `GetCredits`, `AddContractPoints`. Delegates `OnCharacterMoneyDelegate(CharacterMoney, Difference, YieldType)`, `OnCharacterCreditsDelegate`. No money field of its own; the balance is probably `ItemInventory.money` *(hypothesis)* |
-| `UGSSFunctionLibrary` | native | `GetGSSPlayerState(WorldContext)` (no player index, so it returns the local player's state *(hypothesis)*), `HasEnoughMoney(PC, RequiredMoney)`, `CanBePaid` / `CanBePaid_Tag` (purchase checks), `GetStatKeeper`, `GetEconomyTracker` |
-| `AIHumanBase_BP_C` | BP | Customer. `OnFinishedTask` → `Task Result` **pays out** (see Flow) |
-| `AGSSGameState` → `GSSGameState_BP_AiManger_C` | native → BP | Station stats: `AddCashMoney`, `AddFuelMoney`, `AddGarageMoney`; popularity `UpdateHappyAngry(Count, Instaginator, SourceOfRenown, HappyReason)`. Prices: `GetProductBuyPrice(Curve, DayOffset)`, `GetProductSellPrice(ProductName, bSingle)`, `GetFuelBuyPrice(Type, DayOffset)`, `GetFuelSellPrice` |
-| `UEconomyTrackingSubsystem` | native world subsystem | Economy charts on the PC: `TotalMoneyEarned` / `TotalMoneySpent`, `AddNewDailyEconomyInfo(Value, Amount, YieldType, ...)`, `AddNewDailyEconomyInfoOrder`, `RecievePassiveIncome`, `SaveEconomyData`. Probably fed by `AddMoney` / `SubtractMoney` when `bTrackEconomy` is true *(hypothesis)* |
+| `AGSSPlayerState`, `GSSPlayerState_BP_C` | native, BP (BeginPlay only) | **The wallet.** `AddMoney(DetailedYieldType, Quantity, money, bTrackEconomy, MoneyType, ForcedYieldType)`, `SubtractMoney(DetailedYieldType, Quantity, money, bTrackEconomy, MoneyType)`, `GetMoney`, `HasEnoughMoney`, `PayLoan`, `AddCredits` / `GetCredits`, `AddContractPoints`. Delegates `OnCharacterMoneyDelegate(CharacterMoney, Difference, YieldType)`, `OnCharacterCreditsDelegate`, `OnContractPointsUpdated`. The balance is `ItemInventory.money` |
+| `UGSSFunctionLibrary` | native | `GetGSSPlayerState(WorldContext)` (no player index, so the local player's state *(hypothesis)*), `HasEnoughMoney(PC, RequiredMoney)`, `CanBePaid` / `CanBePaid_Tag` (purchase checks), `GetStatKeeper`, `GetEconomyTracker` |
+| `AIHumanBase_BP_C` | BP | Customer. `OnFinishedTask` then `Task Result` **pays out** (see Flow) |
+| `AGSSGameState`, `GSSGameState_BP_AiManger_C` | native, BP | Station stats: `AddCashMoney`, `AddFuelMoney`, `AddGarageMoney`; popularity `UpdateHappyAngry(Count, Instaginator, SourceOfRenown, HappyReason)`. Prices: `GetProductBuyPrice(Curve, DayOffset)`, `GetProductSellPrice(ProductName, bSingle)`, `GetFuelBuyPrice(Type, DayOffset)`, `GetFuelSellPrice` |
+| `UEconomyTrackingSubsystem` | native world subsystem | Economy charts on the PC: `TotalMoneyEarned` / `TotalMoneySpent`, `AddNewDailyEconomyInfo(Value, Amount, YieldType, ...)`, `AddNewDailyEconomyInfoOrder`, `RecievePassiveIncome`, `SaveEconomyData`. Fed natively, not by `AddMoney`'s `bTrackEconomy` (a register sale passes `False`) |
 | `UEconomyTracker` | native component | Per-product stats: `ProductSold`, `ProductBought`, `FuelSold`, `FuelBought`. Never seen in a trace (called natively, *hypothesis*) |
 | `UStatKeeper` | native component | Lifetime stats (`Stats: TArray<FGSSStatHolder>`), `AddValue`, delegate `OnGSSStatUpdated`. Feeds quests and achievements |
-| `UInventoryComponent` | native | `money` (0x134), `AddMoneyInventory(NewMoney)`, `OnMoneyStatuedUpdated(LeftMoney)`. Used for the wallet *(hypothesis)* and for trunk loot money on vehicles |
-| `ABackMask` → `00_MaskBack_C` | native → BP | Car trunk. `AwardMoney(ChanceToGet, MinMoney, MaxMoney, out Money)` rolls loot money when a car spawns (RNG; see `customers.md`) |
-| `UTrafficManagerSubsystem` | native | Fuel sell price (`SetFuelSellPrice`; see `fuel.md`) |
-| `UPC_OrderList` | native widget | `TryOrderProducts`: the money check and payment for orders, all native (see `orders.md`) |
-| `UPC_BankTab`, `ULoansDataAsset`, `FLoan{LoanAmount, PayOffAmount, TimeToPayBack, VolcanoAngerIncrease}` | native | Loans: `RequestLoan`, `PickLoan`, `PayLoan`. Deadline is an `FTimeStruct` (see `time.md`). Not traced |
-| `UEmployeeShift` (`bAutopay`, `TryToPaySalary`), `UGSSFunctionLibrary:GetWorkCostPerHourClass` | native | Employee wages (`SALARIES` yield type). Not traced |
-| `UAddMoneyGameAction` (`MoneyToAdd`) via `UActionManagerSubsystem:HandleAction(GameAction, Instigator)` | native | Money from game actions (quest or upgrade rewards *(hypothesis)*). Never traced |
-| `UMoneyTransferEvent` → `Event_MoneyTransfer_C` (`Amount`, `FromLevelName`, `TargetLevelName`) | native → BP | Money moved between maps (DLC maps), ticks on game time. Out of scope for now |
+| `UInventoryComponent` | native | `money` (0x134), `AddMoneyInventory(NewMoney)`, `OnMoneyStatuedUpdated(LeftMoney)`. Holds the wallet on the player state and trunk loot money on vehicles |
+| `ABackMask`, `00_MaskBack_C` | native, BP | Car trunk. `AwardMoney(ChanceToGet, MinMoney, MaxMoney, out Money)` rolls loot money when a car spawns (RNG; `customers.md`); looting pays it into the wallet (Flow) |
+| `UTrafficManagerSubsystem` | native | Fuel sell price (`SetFuelSellPrice`; `fuel.md`) |
+| `UPC_OrderList` | native widget | `TryOrderProducts`: the money check and payment for orders, all native (`orders.md`) |
+| `UPC_BankTab`, `ULoansDataAsset`, `FLoan{LoanAmount, PayOffAmount, TimeToPayBack, VolcanoAngerIncrease}` | native | Loans: `RequestLoan`, `PickLoan`, `PayLoan`. No Blueprint calls any of them. Deadline is an `FTimeStruct` (`time.md`) |
+| `UEmployeeShift` (`bAutopay`, `TryToPaySalary`), `UGSSFunctionLibrary:GetWorkCostPerHourClass` | native | Employee wages (`SALARIES` yield type). Native with no Blueprint caller (`workers.md`) |
+| `UAddMoneyGameAction` (`MoneyToAdd`) via `UActionManagerSubsystem:HandleAction(GameAction, Instigator)` | native | Money from game actions in data: objective `StartActions` / `FinishActions` (`quests.md`) and upgrade actions (`building.md`). No Blueprint calls `HandleAction` |
+| `UMoneyTransferEvent`, `Event_MoneyTransfer_C` (`Amount`, `FromLevelName`, `TargetLevelName`) | native, BP | Money moved between maps (DLC maps); pays with `AddMoney`, ticks on game minutes. Out of scope for now |
 | `VIPSubsystem` | native | `IsVIPBonusActive`, checked in every `Task Result` |
-| `Money_Widget_WBP_C`, `WBPHud_Money_Anim_C`, `NPC_MONEY_WIDGET_C`, `Happy_Widget_C`, `WBP_Hud_Popularity_Anim_C` | BP widgets | HUD balance (`MoneyUpdate`, `PlayPlusAnimation` / `PlayMinusAnimation`), the floating "+$" over a customer, the popularity bar |
-| Enums (`GSS2_enums.hpp`) | | `EEconomyDetailedYieldType` (36 values plus `MAX`: `PRODUCTS`, `GAS`, `SALARIES`, `LOAN`, `TIPS`, `DELIVERY`, ...), `EEconomyGeneralYieldType` (`REVENUE`, `COST`, `NOT_RELEVANT`), `EMoneyType` (`Normal`, `Fuel`, `Cash`, `Garage`) |
+| `Money_Widget_WBP_C`, `WBPHud_Money_Anim_C`, `NPC_MONEY_WIDGET_C`, `Happy_Widget_C`, `WBP_Hud_Popularity_Anim_C` | BP widgets | HUD balance (`MoneyUpdate`, bound to `OnCharacterMoneyDelegate` of the controller's `PlayerState`; `PlayPlusAnimation` / `PlayMinusAnimation`), the floating "+$" over a customer, the popularity bar |
+| Enums (`GSS2_enums.hpp`) | | `EEconomyDetailedYieldType` (36 values plus `MAX`: `PRODUCTS`, `GAS`, `SALARIES`, `LOAN`, `TIPS`, `DELIVERY`, ..., `NOT_RELEVANT` = 35), `EEconomyGeneralYieldType` (`REVENUE`, `COST`, `NOT_RELEVANT` = 2), `EMoneyType` (`Normal`, `Fuel`, `Cash`, `Garage`) |
 
 ## State
 
 | Where (`Class.Field`) | Type | Meaning | Changes when |
 |---|---|---|---|
-| `AGSSPlayerState.ItemInventory` (0x320) `.money` (0x134) | float | **The wallet.** One per player state, so each machine has its own. The same component also holds the warehouse stock (`shop.md`) | `AddMoney`, `SubtractMoney`, native purchases (`TryOrderProducts`) |
-| `AGSSPlayerState.ContractPoints` (0x32C), credits (no field in dump) | float | Secondary currencies (DLC features *(hypothesis)*) | `AddContractPoints`, `AddCredits` |
+| `AGSSPlayerState.ItemInventory` (0x320) `.money` (0x134) | float | **The wallet.** One per player state, so each machine has its own. The same component also holds the warehouse stock (`shop.md`) | `AddMoney`, `SubtractMoney`, native purchases (`TryOrderProducts`), save load |
+| `AGSSPlayerState.ContractPoints` (0x32C), credits (no field in dump) | float | Secondary currencies (DLC features *(hypothesis)*) | `AddContractPoints` (tech tree `PayCost`), `AddCredits` |
 | `AGSSPlayerState.LastLoanVolcanoAngerIncrease` | int32 | Loan side effect (DLC) | loans |
-| save `FPlayerSave.TotalMoney`, `Credits`, `ContractPoints` | float | **Saved wallet**, per player | game save |
+| save `FPlayerSave.TotalMoney` (+0x18), `SavedInventory.money` (+0x28 +0x20), `Credits`, `ContractPoints` | float | **Saved wallet**, one player per save (`save.md`) | game save |
 | `AGSSGameState.CashMoney` (0xA44), `FuelEarnedMoney` (0xA48), `FuelSpendMoney` (0xA4C), `GarageMoney` (0xA50) | float | Station totals per income kind (also in `FGameStateSave`) | `AddCashMoney`, `AddFuelMoney`, `AddGarageMoney` |
-| `AGSSGameState.HappyAmount` (0xB30), `PopularityLevel` (0xB34) | int32 | Popularity (also saved) | `UpdateHappyAngry` → `OnHappyAngryUpdated`, `OnHappyAngryPopularityLevelUp` |
-| `UEconomyTrackingSubsystem.TotalMoneyEarned` / `TotalMoneySpent`, daily economy info | float, arrays | PC economy charts, keyed by day | natively, not through `AddMoney`'s `bTrackEconomy` (a register sale passes `False`) |
+| `AGSSGameState.HappyAmount` (0xB30), `PopularityLevel` (0xB34) | int32 | Popularity (also saved) | `UpdateHappyAngry`, then `OnHappyAngryUpdated`, `OnHappyAngryPopularityLevelUp` |
+| `UEconomyTrackingSubsystem.TotalMoneyEarned` / `TotalMoneySpent`, daily economy info | float, arrays | PC economy charts, keyed by day | natively |
 | `UStatKeeper.Stats` | `TArray<FGSSStatHolder>` | Lifetime stats for quests and achievements | `AddValue` |
-| `UInventoryComponent.money` on vehicles (`ABackMask.ItemInventory`) | float | Loot money waiting in a car trunk. **Not in the wallet yet** | `AwardMoney` → `AddMoneyInventory` at car spawn |
-| `UTrafficManagerSubsystem.FuelSellPrices` | array | Fuel price (see `fuel.md`) | `SetFuelSellPrice` |
-| Product buy price | derived | `GetProductBuyPrice(Curve, DayOffset)`: a curve read at the current day | the day number changes (`time.md`) |
+| `UInventoryComponent.money` on vehicles (`ABackMask.ItemInventory`) | float | Loot money waiting in a car trunk | `AwardMoney`, then `AddMoneyInventory` at car spawn; emptied on loot |
+| `UTrafficManagerSubsystem.FuelSellPrices` | array | Fuel price (`fuel.md`) | `SetFuelSellPrice` |
+| Product buy and sell prices | derived | `GetProductBuyPrice(Curve, DayOffset)` reads a curve at the current day. Product sell prices have no setter in this build: only fuel has a player-set price | the day number changes (`time.md`) |
 
 ## Flow
 
@@ -59,13 +60,13 @@ Key findings:
 
 From `fuel-up-with-payment.log` (6.901) and `register-checkout.log` (21.534, 41.885, 59.319). The trigger differs (fuel: `AFuelStation:FinishFuelMiniGame`; register: `CashShop_BP_C:UI_EndOfMinigameNotification`), but the payout is the same:
 
-1. `AIHumanBase_BP_C:OnFinishedTask(TaskClass, RenownReason, TaskResult, TotalMoney, Instigator)` (S) → `Task Result` (S) → `GSSFunctionLibrary:LoadTaskIfNeeded` ×3.
-2. `GSSFunctionLibrary:GetGSSPlayerState` (N) → **`GSSPlayerState:AddMoney`** (N, `GSSPlayerState_BP_C`) → `Money_Widget_WBP_C:MoneyUpdate` → `WBPHud_Money_Anim_C:PlayPlusAnimation`; `QuestChallengeManager:StatUpdated`.
-3. `VIPSubsystem:GetCurrentMapDLC` / `IsVIPBonusActive` → `NPC_MONEY_WIDGET_C:Construct` / `SetReasonImage` (the floating "+$").
+1. `AIHumanBase_BP_C:OnFinishedTask(TaskClass, RenownReason, TaskResult, TotalMoney, Instigator)` (S), then `Task Result` (S), then `GSSFunctionLibrary:LoadTaskIfNeeded` x3.
+2. `GSSFunctionLibrary:GetGSSPlayerState` (N), then **`GSSPlayerState:AddMoney`** (N), which fires `Money_Widget_WBP_C:MoneyUpdate` and `WBPHud_Money_Anim_C:PlayPlusAnimation`, and `QuestChallengeManager:StatUpdated`.
+3. `VIPSubsystem:GetCurrentMapDLC` / `IsVIPBonusActive`, then `NPC_MONEY_WIDGET_C:Construct` / `SetReasonImage` (the floating "+$").
 4. A second `VIPSubsystem:IsVIPBonusActive`, then the station stat: **`GSSGameState:AddFuelMoney`** (fuel) or **`GSSGameState:AddCashMoney`** (register); `StatKeeper:AddValue` on success.
-5. **`GSSGameState:UpdateHappyAngry`** → `QuestChallengeManager:StatUpdated`, `Happy_Widget_C:OnHappyAngryUpdated` → `WBP_Hud_Popularity_Anim_C:PlayPlusAnimation` or `PlayMinusAnimation`, `TestScalingWidget_C:UpdateHappy` per customer in view.
+5. **`GSSGameState:UpdateHappyAngry`**, then `QuestChallengeManager:StatUpdated`, `Happy_Widget_C:OnHappyAngryUpdated` and `WBP_Hud_Popularity_Anim_C:PlayPlusAnimation` or `PlayMinusAnimation`, `TestScalingWidget_C:UpdateHappy` per customer in view.
 
-Everything happens in one frame. No `UEconomyTracker` or `UEconomyTrackingSubsystem` UFunction shows up, so the economy charts are fed natively. It isn't through `AddMoney`'s own flag: the register payout passes `bTrackEconomy=False` (below).
+Everything happens in one frame. `Task Result`'s call list (bytecode) also has `AICharacterBase:GetMoneyModifyPerSkill`, `GetSkillParams`, `EmployeeSkill.MoneyMultiply` and `EmployeeStatByLevelStruct.ExtraMoneyMultipler`: the payout is scaled when an employee served the customer *(hypothesis)*. It has `NotEqual_FloatFloat` and byte compares, which fits `AddMoney` being skipped when `money` is 0 (the abandoned checkout below).
 
 Argument values for one register sale (`register-checkout-params.log`, 15.932, VIP bonus inactive):
 
@@ -76,102 +77,132 @@ Argument values for one register sale (`register-checkout-params.log`, 15.932, V
 | `GSSGameState:AddCashMoney` | `Count=12.32` |
 | `GSSGameState:UpdateHappyAngry` | `Count=1`, `Instaginator=<the customer>`, `SourceOfRenown=SHOP_CUSTOMER_SERVED`, `HappyReason=None` |
 
-So the amount passes through unchanged: the `Task Result` amount is what lands in the wallet and in the register total. A served customer is worth +1 popularity. (`Instaginator` is the game's own spelling.)
+So with no employee the amount passes through unchanged. A served customer is worth +1 popularity. (`Instaginator` is the game's own spelling.)
 
 ### Abandoned checkout (no money)
 
-From `customer-visit-angry.log` (105.054): `CashShop:CancelMinigame` → `UI_EndOfMinigameNotification` → `OnFinishedTask` → `Task Result` → `LoadTaskIfNeeded` ×3, `IsVIPBonusActive`, **`AddCashMoney`**, **`UpdateHappyAngry`** (minus). **No `GetGSSPlayerState` or `AddMoney`.** So `Task Result` branches on the amount or the result. `AddCashMoney` still runs, probably with 0 *(hypothesis)*.
+From `customer-visit-angry.log` (105.054): `CashShop:CancelMinigame`, `UI_EndOfMinigameNotification`, `OnFinishedTask`, `Task Result`, `LoadTaskIfNeeded` x3, `IsVIPBonusActive`, **`AddCashMoney`**, **`UpdateHappyAngry`** (minus). **No `GetGSSPlayerState` or `AddMoney`.** `AddCashMoney` still runs, probably with 0 *(hypothesis)*.
 
 ### Spending: PC product order
 
 From `pc-order-and-delivery.log` (see `orders.md`):
-1. (0.301) Opening the PC: `Money_Widget_WBP_C:Construct` → `GSSPlayerState:GetMoney`.
-2. (5.903) Catalogue: `GSSGameState:GetProductBuyPrice` ×12 (day-dependent curve).
+1. (0.301) Opening the PC: `Money_Widget_WBP_C:Construct`, `GSSPlayerState:GetMoney`.
+2. (5.903) Catalogue: `GSSGameState:GetProductBuyPrice` x12 (day-dependent curve).
 3. (9.122) **`PC_OrderList:TryOrderProducts`** (N) with **no UFunction children**.
-4. (9.139, next frame) `Money_Widget_WBP_C:MoneyUpdate` ×2 (the HUD widget and the PC widget) → `WBPHud_Money_Anim_C:PlayMinusAnimation`, `QuestChallengeManager:StatUpdated`, `GSSGameState:AddBoughtActor`. The HUD updates through `OnCharacterMoneyDelegate`, which fires for native changes too *(hypothesis, strongly supported)*.
+4. (9.139, next frame) `Money_Widget_WBP_C:MoneyUpdate` x2 (HUD and PC widget), `WBPHud_Money_Anim_C:PlayMinusAnimation`, `QuestChallengeManager:StatUpdated`, `GSSGameState:AddBoughtActor`. `MoneyUpdate` is the widget's handler for `OnCharacterMoneyDelegate` (same three parameters, bound in its ubergraph), so **the delegate fires for native changes too**.
 
-### Trunk loot (not the wallet)
+### Trunk loot
 
-Each new car with a lootable trunk runs `00_MaskBack_C:RandomAwards` → `BackMask:AwardMoney` → `InventoryComponent:AddMoneyInventory` on the car's `ItemInventory` (55 times across all traces). This is host RNG at spawn (`customers.md`). The amount is rolled right there, a fractional float: `NewMoney=4.614643` for a `NewCar_06` and `8.090564` for a police car in `register-checkout-params.log`. A client rolling its own trunks would get different loot, so trunk money has to come from the host. How looted money reaches the wallet is not traced.
+Each new car with a lootable trunk runs `00_MaskBack_C:RandomAwards`, `BackMask:AwardMoney`, `InventoryComponent:AddMoneyInventory` on the car's `ItemInventory` (55 times across all traces). This is RNG at spawn: `NewMoney=4.614643` for a `NewCar_06`, `8.090564` for a police car (`register-checkout-params.log`).
+Looting (bytecode, `00_MaskBack_C:ExecuteUbergraph_00_MaskBack`): it reads `InventoryComponent.money` and pays it with **`GSSPlayerState:AddMoney`**, plus `StatKeeper:AddValue`, `SetMoneyLooted` and collectible cards. A client looting pays the shared wallet through `MoneyDelta`, but the amount is whatever its own copy of the car rolled *(hypothesis)*.
 
-### Not traced yet
+### Other money calls (bytecode)
 
-Wages (`UEmployeeShift:TryToPaySalary`), loans (`UPC_BankTab:RequestLoan` / `PayLoan`, `AGSSPlayerState:PayLoan`, `UGlobalEventSubsystem.OnLoanEventTimeRunsOut`), building upgrades and decorations (`CanBePaid`), fuel orders (`UPC_FuelOrder:TryOrderFuel`), lottery (`LotteryMachine_BP_C`), passive income (`RecievePassiveIncome`), `UAddMoneyGameAction`.
+| Caller | Call | What *(hypothesis where not traced)* |
+|---|---|---|
+| `BP_TechTreeManager_C:PayCost`, `P_PC_Warehouse_C:PayForWarehouse`, `P_PC_Workshop_C:PayForWorkshop`, `PC_DecorationBase_WBP_C` ubergraph | `AddMoney` (+ `AddContractPoints`) | Upgrades and sectors (`building.md`) |
+| `WBP_ScheduleEmployee_C` ubergraph, `PC_Employe_C` ubergraph | `HasEnoughMoney`, `AddMoney`, `AICharacterBase:AddMoney` | Paying wages by hand (`workers.md`) |
+| `Lottery_WBP_C` ubergraph | `HasEnoughMoney`, `SubtractMoney` | Lottery ticket |
+| `ComputerRacing_C:SimpleInteraction`, `GSS_Minigolf_StartButton_BP_C:SimpleInteraction` | `GetMoney`, `AddMoney` | Minigame fee or prize |
+| `DarkPortal_BP_C:ContinueJourney`, `WBP_SaveSlot_C` ubergraph | `SubtractMoney` | Fare to another map (DLC; `save.md`) |
+| `WBP_CampersStatus_C` ubergraph | `HasEnoughMoney`, `AddMoney` | RV camp (DLC) |
+| `Event_MoneyTransfer_C` ubergraph | `AddMoney` | Money moved between maps (DLC) |
+| `PlayerCharacter_BP_C` ubergraph | `AddMoney` | Unknown |
+| `GSSPlayerController_BP_C:Cheat_AddMoney` | `AddMoney` | Cheat |
+
+Native only (no Blueprint caller): `TryOrderProducts`, `UPC_FuelOrder:TryOrderFuel`, loans, `TryToPaySalary`, `RecievePassiveIncome`, `HandleAction`.
 
 ## Hook points
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| **Wallet watcher**: read `GetMoney` (or `ItemInventory.money`) once per game-thread tick | poll | **Host:** the main change detector. When the balance differs from the last one sent, broadcast `MoneyState`. It catches native writers (`TryOrderProducts`, wages, loans) that bypass the UFunction hooks |
-| `AGSSPlayerState:AddMoney` / `SubtractMoney` (N) | post | **Host:** label the next `MoneyState` with `DetailedYieldType` / `MoneyType` (for the HUD animation and a feed). Not a replacement for the watcher |
-| `AGSSPlayerState:AddMoney` / `SubtractMoney` (N) | pre | **Client:** block every call unless the mod is applying a host `MoneyState` (guard flag). Any local call is a desync bug elsewhere; log it |
-| `AIHumanBase_BP_C:Task Result` (S) | pre | **Client:** block it (customers and their results are host-only; `customers.md`, `shop.md`). **Host:** leave it alone. It is the customer-sync hook, not the wallet hook |
-| `GSSGameState:AddCashMoney` / `AddFuelMoney` / `AddGarageMoney` (N) | post (host) / pre (client) | **Host:** mark stats dirty → `EconomyStats`. **Client:** block |
-| `GSSGameState:UpdateHappyAngry` (N) | post (host) / pre (client) | **Host:** broadcast `PopularityState`. **Client:** block; apply host values and redraw `Happy_Widget_C` |
-| `PC_OrderList:TryOrderProducts`, `UPC_FuelOrder:TryOrderFuel`, building purchases | pre | **Client:** block and send the owning system's request (`orders.md`, `fuel.md`, building doc). The host performs the purchase, and its own wallet changes |
-| `UActionManagerSubsystem:HandleAction` (N) | pre | **Client:** block game actions that change shared state (including `UAddMoneyGameAction`). Objectives and upgrades run on the host |
-| `UEmployeeShift:TryToPaySalary`, `UPC_BankTab:PayLoan` / `RequestLoan`, `RecievePassiveIncome` | pre | **Client:** block (host-only economy). Loan actions from a client become requests *(later)* |
-| `Money_Widget_WBP_C:MoneyUpdate` (S) | call | **Client:** after writing the mirrored balance, call it to refresh the HUD if writing the field doesn't fire `OnCharacterMoneyDelegate` *(open)* |
+| **Wallet watcher**: `GSSPlayerState:GetMoney` once per game-thread tick | poll | **Both (shipped, `MoneyShare`):** the change detector. It catches native writers (`TryOrderProducts`, wages, loans) that bypass the UFunction hooks |
+| `GSSPlayerState:AddMoney` / `SubtractMoney` (N) | post | **Debug (shipped, `[Debug] LogMoney`, `HookProbe`):** logs each call with the object it ran on. Later: label `MoneyState` with the yield type for a feed |
+| `AIHumanBase_BP_C:Task Result` (S) | pre | **Client (shipped, `RemoteCheckout`):** blocked on replicas; the result goes to the host as `CheckoutResult`. **Host:** leave it alone |
+| `GSSGameState:AddCashMoney` / `AddFuelMoney` / `AddGarageMoney`, `UpdateHappyAngry` (N) | none | Called from `Task Result`, which only the host runs for host customers. Host-side values go out through the field mirror (Sync design); no hook needed |
+| `PC_OrderList:TryOrderProducts`, `UPC_FuelOrder:TryOrderFuel`, building purchases | pre | **Client (later):** block and send the owning system's request (`orders.md`, `fuel.md`, `building.md`). Native calls from widget C++ can't be blocked; block the Blueprint button handler instead (ADR 0002) |
+| `UActionManagerSubsystem:HandleAction` (N) | pre | **Client:** block game actions that change shared state (including `UAddMoneyGameAction`). Called from C++ only, so the hook may never fire; the objective or upgrade that triggers it must be host-only instead (`quests.md`) |
+| `UEmployeeShift:TryToPaySalary`, `UPC_BankTab:PayLoan` / `RequestLoan`, `RecievePassiveIncome` | pre | **Client:** block (host-only economy). All native, so the hooks may not fire; the host's wallet watcher still catches the money |
 
 ## Authority plan
 
 | Decision / change | Who decides | Clients do |
 |---|---|---|
-| Wallet balance | **host**: one shared wallet, which is the host's `AGSSPlayerState` | Mirror `MoneyState`. Never change it through game logic |
-| Customer income (amount, task result, tip, VIP bonus) | **host** (`Task Result` runs only there). A client serving a customer sends its result (`FuelingFinished`, `CheckoutResult`); the host clamps it and runs the payout | Block `Task Result`; send the system's result message |
-| Purchases (orders, fuel, upgrades, decorations, shelves) | **host** re-checks `HasEnoughMoney` / `CanBePaid` and pays | Pre-check locally against the mirrored balance (UI only); send a request; apply the result |
-| Prices (buy curves per day, fuel sell price, product sell prices) | **host** (curves depend on the synced day; `SetFuelSellPrice` per `fuel.md`) | Display only. Client-side price reads are fine once the day matches |
-| Station stats (`CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`), economy charts, `StatKeeper` | **host** | Display mirrored stats. Charts: open question |
-| Popularity (`HappyAmount`, `PopularityLevel`) | **host** | Apply `PopularityState` |
-| Trunk loot money (RNG at spawn) | **host** | Receive it with the car (`TrunkLoot`, `customers.md`) |
-| Wages, loans, passive income, `UAddMoneyGameAction` | **host** | Blocked locally |
-| Credits / contract points | **host** (same model as money) | Mirror (low priority, DLC) |
-| Saving the wallet | **host save only** (`FPlayerSave.TotalMoney` of the host) | Must not save the host's money into the client's own save (save doc) |
+| Wallet balance | **host**: one shared wallet, the host's `AGSSPlayerState` | Mirror `MoneyState`; report local changes as `MoneyDelta` (shipped) |
+| Customer income (amount, task result, tip, VIP bonus, employee multiplier) | **host** (`Task Result` runs only there for host customers). A client serving one sends `CheckoutResult`; the host clamps it and runs the payout | Block `Task Result` on replicas (shipped) |
+| Purchases (orders, fuel, upgrades, decorations, shelves, lottery) | **host** re-checks `HasEnoughMoney` / `CanBePaid` and pays. Use the request and result actions in `core/session/Actions.h` or call forwarding to run the game's own purchase function on the host | Pre-check against the mirrored balance (UI only); send a request; apply the result |
+| Prices (buy curves per day, fuel sell price) | **host** (curves depend on the synced day; `SetFuelSellPrice` per `fuel.md`, a call forwarding candidate) | Display only. Client-side price reads are fine once the day matches |
+| Station stats (`CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`), `StatKeeper` | **host** | Field mirror of the `AGSSGameState` fields |
+| Popularity (`HappyAmount`, `PopularityLevel`) | **host** | Field mirror; refresh the popularity HUD after a write *(open: whether a write alone redraws it)* |
+| Trunk loot money (RNG at spawn) | **host** | Receive it with the car (spawn sync, `customers.md`) |
+| Wages, loans, passive income, `UAddMoneyGameAction` | **host** | Blocked locally; the money arrives as `MoneyState` |
+| Credits / contract points | **host** (same model as money) | Field mirror of `AGSSPlayerState.ContractPoints` (low priority, DLC) |
+| Saving the wallet | **host save only** (`FPlayerSave` of the host) | The client's own saves are set aside on join (`game/session/ClientSaves`) |
 
 ## Sync design (draft)
 
 ### Implemented: shared wallet (protocol 3, `game/economy/MoneyShare`)
 
-Customers still run on every machine, so the first version shares the **wallet** by watching it rather than by blocking clients:
-- Every tick, each side reads `GSSPlayerState:GetMoney` (`FloatProperty ReturnValue`). `core::MoneySync` compares it with the last known balance, so native purchases with no UFunction call are caught too.
+Customers used to run on every machine, so the first version shares the **wallet** by watching it rather than by blocking clients:
+- Every tick, each side reads `GSSPlayerState:GetMoney` (`game/economy/Wallet`). `core::MoneySync` compares it with the last known balance, so native purchases with no UFunction call are caught too.
 - **Client:** any change it didn't make itself goes to the host as `MoneyDelta` (type 31, `f32 delta`).
 - **Host:** adds each delta to its own wallet, then broadcasts the real balance as `MoneyState` (type 30, `f32 balance`). It does the same whenever its own wallet changes, and sends it to each player that joins.
 - **Client:** on `MoneyState`, it first reports any change since the last tick, then moves its wallet to the host balance.
-- **Applying a balance:** this goes through `AddMoney` / `SubtractMoney` with `bTrackEconomy = false`, `NOT_RELEVANT` yield types and `MoneyType Normal`. The HUD animates as usual, and the PC economy charts don't count it a second time.
+- **Applying a balance:** through `AddMoney` / `SubtractMoney` with `bTrackEconomy = false`, `NOT_RELEVANT` yield types and `MoneyType Normal`. The HUD animates as usual, and the PC economy charts don't count it a second time.
 - A failed `SubtractMoney` (not enough money) is answered with the real balance, so a client never stays ahead of the host.
 - `[Sharing] ShareMoney` (default on) turns it off. Both sides must agree.
 
 Known limits:
-- A client's earlier balance is replaced by the host's when it joins. When it leaves, it keeps the shared balance, and its own save will store that.
-- Quest and stat side effects of the mod's own `AddMoney` calls are untested (`OnCharacterMoneyDelegate` listeners).
+- With `LoadHostWorld` the client starts from the host's save, so its wallet is the host's from the start. When it leaves, its own saves come back (`game/session/ClientSaves`).
+- Quest and stat side effects of the mod's own `AddMoney` calls are untested (`AddMoney` calls `QuestChallengeManager:StatUpdated`).
 
-### Full design
+### Known issue: doubled client wallet after joining (static review)
 
-This doc owns the money messages. `shop.md` and `orders.md` sketched `MoneyState` differently; this version replaces both. Purchases use each system's own request and result messages; there is no generic "spend" message, because every purchase has its own checks.
+`MoneyShare::on_state` reads `GetMoney`, adds `host - local` and stores the result as the known balance, all in one call. It never adds the host balance on top of an old reading. Every change the client didn't make is reported as `MoneyDelta`, and the host always answers with its real balance, so a lasting client-only doubling needs something outside that loop. Candidates found in the code:
+1. **Wrong player state** *(hypothesis, most likely)*: `Wallet::player_state` takes the first `GSSPlayerState` from `FindAllOf` and skips only unreachable, CDO and archetype objects, not pending-kill ones. The HUD shows the controller's `PlayerState`. If the mod reads a second or stale state holding 0, `adjust` is the whole host balance. If that `AddMoney` lands on the wallet the HUD shows, the shown wallet becomes save plus host while the read one stays 0, and nothing is reported again. The client log then has `couldn't set the wallet to the host's X; it is 0.00`.
+2. **Load after start** *(hypothesis)*: the client session starts as soon as the pawn exists (`CoopController::in_game_world`), not when the game has finished loading (`UGSSGameInstance:FinishLoadingGame`, `AGSSGameState:OnGameLoaded`). If the save's money lands after `MoneyState` was applied, and is added rather than set, the client gains the save amount. That change would normally be reported, which doubles the host too; check both logs.
+3. **Dropped messages** (code fact, minor): `on_state` returns early when the wallet can't be read, and the host only sends `MoneyState` on join or when its wallet changes. A client that can't read its wallet at join keeps its own balance until the host's next change. And `tick` marks a change as known before `Session::send_to_host`, which drops messages until the session is active, so changes before `Welcome` are never reported.
 
-| Message | Dir | Channel | Fields |
-|---|---|---|---|
-| MoneyState | H→all | reliable, on change (coalesced per tick) | `f32 balance`, `f32 delta`, `u8 detailedYieldType` (`EEconomyDetailedYieldType`, `NOT_RELEVANT` if unknown), `u8 moneyType` (`EMoneyType`), `u8 sourcePlayerId` (0xFF = station/unknown) |
-| PopularityState | H→all | reliable, on change | `i32 happyAmount`, `i32 popularityLevel`, `i8 direction` (+1 / -1), `u8 renownReason` (`ERenown_Reasons`) |
-| EconomyStats | H→all | reliable, on change, at most 1 Hz | `f32 cashMoney`, `f32 fuelEarned`, `f32 fuelSpent`, `f32 garageMoney`, `f32 totalEarned`, `f32 totalSpent` |
-| CurrencyState | H→all | reliable, on change | `f32 credits`, `f32 contractPoints` (DLC, later) |
+Suggested direction (not done): find the player state through the local controller (`GSSFunctionLibrary:GetGSSPlayerState` or `PlayerController.PlayerState`) and reject pending-kill objects; start the client's wallet sharing only after the game reports the load finished; resend `MoneyState` when a client can't apply it.
 
-Join-in-progress needs `MoneyState` (with `delta` 0), `PopularityState`, `EconomyStats` and `CurrencyState`.
+### Remaining state
+
+No new message types are needed for most of it:
+
+| What | How | Notes |
+|---|---|---|
+| Station stats, popularity | Field mirror: one singleton entry on `AGSSGameState` with `CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`, `HappyAmount`, `PopularityLevel` | Popularity HUD refresh is open |
+| Credits, contract points | Field mirror on the player state | DLC, later |
+| Purchases | Request and result actions, or call forwarding of the game's purchase function | Per system (`orders.md`, `fuel.md`, `building.md`) |
+| Wallet labels (yield type, who) | Extra `MoneyState` fields | Only if a money feed is wanted |
+
+Join-in-progress needs `MoneyState` (shipped) and the field mirror snapshot.
 
 ## Open questions / next traces
 
-- [x] **Where exactly is the balance?** `AGSSPlayerState.ItemInventory.money`. CoopProbe `reads.lua`, two instances on the same level 2 save: `GetMoney` and the field both read 667.65, and both moved to 679.97 together on a 12.32 register sale. That component is also the warehouse (`shop.md`). Each standalone instance reads its own player state; what `GetGSSPlayerState` returns on a joined client is still unchecked.
-- [ ] **How should a client apply `MoneyState`?** Write the field (then refresh with `Money_Widget_WBP_C:MoneyUpdate`), or call `AddMoney` / `SubtractMoney` with the delta and `bTrackEconomy = false` under the guard flag? The second gives the HUD animation for free, but `AddMoney` also calls `QuestChallengeManager:StatUpdated`, which may advance client quests.
-- [ ] **`Task Result` branches:** when does it skip `AddMoney` (money = 0? `TaskFalse`?), and what amount reaches `AddCashMoney` on a cancel? GSSTracer logs the arguments now; it needs a trace of a cancelled checkout.
-- [ ] **Payout amounts (register answered):** a register sale passes the same amount (12.32) to `Task Result`, `AddMoney` and `AddCashMoney`, with the VIP bonus inactive (see Flow). Still open: a fuel fill, the balance before and after, and what the VIP bonus and tips add.
-- [ ] **What feeds the economy charts?** Not `AddMoney`'s `bTrackEconomy`: the register payout passes `False`. Candidates are `AddCashMoney` / `AddFuelMoney` or `StatKeeper:AddValue` calling `UEconomyTrackingSubsystem` natively. If it's one of those, a client must not run them for host sales.
-- [ ] Does `OnCharacterMoneyDelegate` fire for native changes (`TryOrderProducts`)? The `MoneyUpdate` at 9.139 suggests yes. If so, binding it is a cleaner detector than polling.
-- [ ] **Trace: looting a trunk.** How does `ABackMask.ItemInventory.money` reach the wallet?
-- [ ] **Trace: wages** (`TryToPaySalary`: each hour, each shift or each day?), **a loan** (`RequestLoan`, `PayLoan`, the deadline), **a building upgrade** (`CanBePaid` → `SubtractMoney`?) and **a refused purchase** (not enough money).
-- [ ] Where is `UAddMoneyGameAction` used (which objectives or upgrades)?
-- [ ] Economy charts on a client's PC: mirror the daily economy data on demand, or show "host only"?
-- [ ] Product sell prices: where are they set (`GetProductSellPrice`), and is changing them a player action that needs a request message (shop doc)?
-- [x] Client's own saved money: kept untouched. `SaveGuard` backs up the client's world saves on join and puts them back on leave and before the next map loads (`ProtectMySaves`).
+- [x] **Where exactly is the balance?** `AGSSPlayerState.ItemInventory.money`. CoopProbe `reads.lua`, two instances on the same level 2 save: `GetMoney` and the field both read 667.65, and both moved to 679.97 together on a 12.32 register sale.
+- [x] **How should a client apply `MoneyState`?** Shipped in `game/economy/Wallet`: `AddMoney` / `SubtractMoney` with the difference, `bTrackEconomy = false` and `NOT_RELEVANT`, so the HUD animates and the charts don't count it.
+- [x] **`Task Result` branches:** `AddMoney` is skipped when `money` is 0 *(hypothesis; `NotEqual_FloatFloat` in its call list and the abandoned checkout trace)*. Co-op doesn't depend on it: the host runs `Task Result` unchanged and replicas block it (`RemoteCheckout`).
+- [x] **Payout amounts:** a register sale passes the same amount to `Task Result`, `AddMoney` and `AddCashMoney`. Employee skills scale it inside `Task Result` (bytecode), which runs on the host. The client's `CheckoutResult` carries only the base amount (0 to 100000).
+- [x] Does `OnCharacterMoneyDelegate` fire for native changes? Yes: `Money_Widget_WBP_C:MoneyUpdate` is its handler and ran after `TryOrderProducts` with no `AddMoney` / `SubtractMoney`. `MoneyShare` polls anyway, since that needs no binding.
+- [x] **How does trunk money reach the wallet?** Looting calls `GSSPlayerState:AddMoney` with the trunk's `InventoryComponent.money` (`00_MaskBack_C` ubergraph).
+- [x] **Building upgrade payment:** `AddMoney` from `BP_TechTreeManager_C:PayCost`, `PayForWarehouse`, `PayForWorkshop` and the decorations widget (`building.md`). The wallet watcher catches it; the upgrade itself is `building.md`'s.
+- [x] Where is `UAddMoneyGameAction` used? In data only: objective actions (`quests.md`) and upgrade actions (`building.md`), run natively by `HandleAction`. Which assets carry one is open in those docs (FModel).
+- [x] Product sell prices: there is no setter in this build and no Blueprint calls `GetProductSellPrice`. Only fuel has a player-set price (`fuel.md`), so products need no request message.
+- [x] Client's own saved money: kept untouched. `game/session/ClientSaves` backs up the client's world saves on join and puts them back on leave and before the next map loads.
+- [ ] **Trace: doubled wallet on join** (blocks "Client wallet showed double the host's after joining"). Host with a known balance (say 1000); `[Debug] LogMoney=on` and `ExtraLogging=on` on both. Client joins with `LoadHostWorld` on. Record both HUD balances, then grep both GSSCoop logs for `sharing the host's wallet`, `couldn't set the wallet`, `sent local change`, `shared balance` and every `AddMoney on` line with its object name. Also log the client's `PlayerController.PlayerState` name and every `GSSPlayerState` instance at join (CoopProbe snapshot, Ctrl+F4). Answers which candidate above is real.
+- [ ] **Trace: wages** (blocks the wages card). See `workers.md` "Trace: wages": watch `UEmployeeTask:WorkTime`, `EmployeeShift:TryToPaySalary`, `GSSPlayerState:SubtractMoney`, `GSSPlayerState:AddMoney`, and read the wallet before and after each game hour.
+- [ ] **Trace: a loan.** PC, bank tab: take the smallest loan, pay part back, then let the deadline pass. Watch `PC_BankTab:RequestLoan`, `PickLoan`, `PayLoan`, `GSSPlayerState:PayLoan`, `AddMoney`, `SubtractMoney` and `GlobalEventSubsystem` loan delegates; read `LastLoanVolcanoAngerIncrease`. Answers where the loan state lives, so it can be mirrored.
+- [ ] **Trace: two players spending at once** (blocks the order request sync, `orders.md`). Shared wallet just above one order's price. Both players place that order on their own PC in the same second. Watch `PC_OrderList:TryOrderProducts` on both and the `MoneyDelta` / `MoneyState` lines. Answers whether the wallet goes negative or one order is refused while its goods still arrive.
+- [ ] **Trace: trunk loot on a replica car** (blocks trunk loot sync, `customers.md`). Client, `ShareCustomers` on: lockpick a host customer's trunk. Watch `BackMask:AwardMoney`, `InventoryComponent:AddMoneyInventory`, `GSSPlayerState:AddMoney` (amount) on the client, and the host's `MoneyDelta` line. Answers whether the client pays its own roll.
+- [ ] **Trace: quest side effects of the mod's `AddMoney`.** Client with an active "earn money" objective; have the host sell once. Watch `QuestChallengeManager:StatUpdated` and `StatKeeper:AddValue` on the client. Answers whether applying `MoneyState` advances client quests.
+
+### Deferred
+
+- What feeds the economy charts (`AddCashMoney`, `StatKeeper:AddValue` or native) and the exact amount `AddCashMoney` gets on a cancelled checkout. The host's charts are correct as is.
+- Economy charts on a client's PC: show the client's own (local) charts for now; mirror the daily data later if players ask.
+- VIP bonus and tip sizes: computed inside `Task Result` on the host.
+- Lottery, minigames, DLC fares, RV camp, money transfer events: low traffic; the wallet watcher already shares their money.
 
 ## Sources
 
@@ -181,9 +212,11 @@ Join-in-progress needs `MoneyState` (with `delta` 0), `PopularityState`, `Econom
   - `2026-12-01_customer-visit-angry.log`: abandoned checkout with no `AddMoney`, at 105.054 (lines ~1480-1495)
   - `2026-12-01_pc-order-and-delivery.log`: `GetMoney` at 0.301, `TryOrderProducts` at 9.122, `MoneyUpdate` / `PlayMinusAnimation` at 9.139
   - `2026-12-01_register-checkout-params.log` (with argument values): register payout at 15.932 (lines ~1278-1305), trunk money rolls at 6.682 and 7.615 (lines 698, 818)
-  - all traces: `BackMask:AwardMoney` → `InventoryComponent:AddMoneyInventory` (55 calls, car spawns)
-- Headers (`research/dumps/build-22000268/CXXHeaderDump/`):
-  - `GSS2.hpp`: `AGSSPlayerState`, `AGSSGameState`, `UGSSFunctionLibrary`, `UInventoryComponent`, `UEconomyTracker`, `UEconomyTrackingSubsystem`, `UStatKeeper`, `UAddMoneyGameAction`, `UGameAction`, `UActionManagerSubsystem`, `UMoneyTransferEvent`, `UPC_BankTab`, `ULoansDataAsset`, `UEmployeeShift`, `UGlobalEventSubsystem`, structs `FPlayerSave`, `FGameStateSave`, `FSavedInventory`, `FLoan`, `FGSSStatHolder`
+  - all traces: `BackMask:AwardMoney` and `InventoryComponent:AddMoneyInventory` (55 calls, car spawns)
+- Probe: `research/probe/2026-12-01_reads_probe-host.log` / `-client.log` (wallet reads, line 50 and 70)
+- Bytecode (`research/dumps/build-22000268-full/bytecode/`): `AIHumanBase_BP_C`, `00_MaskBack_C`, `Money_Widget_WBP_C`, `BP_TechTreeManager_C`, `P_PC_Warehouse_C`, `P_PC_Workshop_C`, `PC_DecorationBase_WBP_C`, `Lottery_WBP_C`, `DarkPortal_BP_C`, `WBP_SaveSlot_C`, `ComputerRacing_C`, `GSS_Minigolf_StartButton_BP_C`, `WBP_CampersStatus_C`, `Event_MoneyTransfer_C`, `PlayerCharacter_BP_C`, `GSSPlayerController_BP_C`, `WBP_ScheduleEmployee_C`, `PC_Employe_C`, `GSSPlayerState_BP_C`
+- Headers (`research/dumps/build-22000268-full/CXXHeaderDump/`):
+  - `GSS2.hpp`: `AGSSPlayerState`, `AGSSGameState`, `UGSSFunctionLibrary`, `UInventoryComponent`, `UEconomyTracker`, `UEconomyTrackingSubsystem`, `UStatKeeper`, `UAddMoneyGameAction`, `UActionManagerSubsystem`, `UMoneyTransferEvent`, `UPC_BankTab`, `ULoansDataAsset`, `UEmployeeShift`, `UGlobalEventSubsystem`, structs `FPlayerSave`, `FGameStateSave`, `FSavedInventory`, `FLoan`, `FGSSStatHolder`
   - `GSS2_enums.hpp`: `EEconomyDetailedYieldType`, `EEconomyGeneralYieldType`, `EMoneyType`, `EEconomyType`, `ERenown_Reasons`
-  - BP headers: `GSSPlayerState_BP.hpp`, `GSSGameState_BP.hpp`, `Money_Widget_WBP.hpp`, `WBPHud_Money_Anim.hpp`, `NPC_MONEY_WIDGET.hpp`, `Event_MoneyTransfer.hpp`, `AIHumanBase_BP.hpp`
-- Related docs: `fuel.md`, `shop.md`, `orders.md`, `customers.md`, `time.md`
+- Code: `mod/GSSCoop/src/game/economy/MoneyShare.cpp`, `Wallet.cpp`, `core/sync/MoneySync.cpp`, `game/CoopJoin.cpp` (`in_game_world`), `game/shop/checkout/RemoteCheckout.cpp`
+- Related docs: `fuel.md`, `shop.md`, `orders.md`, `customers.md`, `workers.md`, `building.md`, `quests.md`, `save.md`, `time.md`
