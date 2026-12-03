@@ -33,6 +33,20 @@ constexpr RuleDef k_rules[] = {
     {"/Script/GSS2.ShiftsManager:NextShiftStartsCheck", "employee shift check"},
     {"/Game/Blueprints/Events/Events/Event_NewEmployee.Event_NewEmployee_C:CustomEvent_0", "new employee offers"},
     {"/Game/Blueprints/Events/Events/Event_Thief.Event_Thief_C:CustomEvent", "thief event"},
+    // minute ticks of events that roll dice (docs/systems/rng.md); a tourist bus arrives as host customers
+    {"/Game/Blueprints/Events/Events/Event_Bus.Event_Bus_C:OnGameTimeUpdated", "tourist bus event"},
+    {"/Game/Blueprints/Events/Events/Event_Denis.Event_Denis_C:OnGameTimeUpdated", "graffiti event"},
+    {"/Game/Blueprints/Events/Events/Event_Sandstorm.Event_Sandstorm_C:OnGameTimeUpdated", "sandstorm event"},
+    // Every AI car here is a replica of a host car: its trunk must not roll loot the host's car never had,
+    // and an exit point must not destroy it before the host's CustomerGone.
+    {"/Game/Blueprints/Vehicles/VehicleParts/BackMask/00_MaskBAck.00_MaskBack_C:RandomAwards", "trunk loot roll"},
+    {"/Game/Blueprints/AI/ExitPoint_BP.ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+     "exit point removing a car"},
+    // Applying a fuel price closes and reopens the pumps, which sends the host's queued customers home here.
+    {"/Game/Blueprints/TrafficSystem/WBP_FuelPriceBoardWidget.WBP_FuelPriceBoardWidget_C:ApplyPrice",
+     "fuel price change"},
+    {"/Game/Blueprints/TrafficSystem/WBP_FuelPriceBoardWidget.WBP_FuelPriceBoardWidget_C:ResetPrice",
+     "fuel price reset"},
 };
 
 } // namespace

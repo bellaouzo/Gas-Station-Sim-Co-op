@@ -20,6 +20,9 @@ All notable changes to this project are documented here. The format follows [Kee
   - `scripts\check-hooks.ps1` checks every game path in the mod and every `Class:Function` in `docs/systems/` against the dumps and traces.
 - `docs/systems/ADDING.md`: the steps for adding a synced system, and `scripts\new-system.ps1`, which writes the skeleton files for one.
 
+### Fixed
+- **Host-only logic on clients:** a client showing the host's customers no longer rolls its own tourist bus, graffiti or sandstorm events, or its own loot in the trunks of the host's cars (looted money went into the shared wallet). Exit points no longer destroy the client's copies of the host's cars, which then flickered back until the host's car left. A client can no longer apply or reset a fuel price either: that closed its pumps and sent the host's customers home on its screen.
+
 ## [0.1.0-alpha] - 2026-12-02
 
 First alpha. The base works: hosting and joining over Steam (invite or room code) or a direct address, loading the host's station on join, shared money, time, shelves, warehouse and station locks, and the in-game HUD. It hasn't been tested widely, and customers, orders, held items, fuel, employees and building aren't fully synced yet (see the README).

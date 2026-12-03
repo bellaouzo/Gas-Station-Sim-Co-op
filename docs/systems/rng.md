@@ -180,14 +180,16 @@ The rolled results that must match. Field names and offsets live in the system f
 ## Unblocked sites that must be blocked (bugs today)
 
 Ranked by impact:
-1. **Trunk loot on replica cars** (`00_MaskBack_C:RandomAwards`, `BackMask:Award*`, `CollectibleItemsManager:RandomCards`). Confirmed: every client rolls different money, items and cards for every car. Looted money goes through `MoneyDelta` into the shared wallet, so a client can loot money the host's car never had.
-2. **Denis graffiti event** (`Event_Denis_C`, `UDenisTask:FindWallToPaint`, `DenisDecal_C`). A client probably spawns its own graffiti NPC and graffiti that the host never sees, which then gets saved (hypothesis).
-3. **Sandstorm and its ruins** (`Event_Sandstorm_C`, `P_Sandstorm_BP_C:SelectSandPiles`, `RuinSpawner:TrySpawnRuin`). A client starts its own storms and spawns its own rubble (desert map).
+1. **Trunk loot on replica cars** (`00_MaskBack_C:RandomAwards`, `BackMask:Award*`, `CollectibleItemsManager:RandomCards`). `RandomAwards` is blocked now (2026-12-03), so replica trunks are empty; `RandomCards` is a native called from the ubergraph and still rolls. Confirmed before the block: every client rolls different money, items and cards for every car. Looted money goes through `MoneyDelta` into the shared wallet, so a client can loot money the host's car never had.
+2. **Denis graffiti event** (blocked at `Event_Denis_C:OnGameTimeUpdated` since 2026-12-03; no spawn sync yet) (`Event_Denis_C`, `UDenisTask:FindWallToPaint`, `DenisDecal_C`). A client probably spawns its own graffiti NPC and graffiti that the host never sees, which then gets saved (hypothesis).
+3. **Sandstorm and its ruins** (blocked at `Event_Sandstorm_C:OnGameTimeUpdated` since 2026-12-03) (`Event_Sandstorm_C`, `P_Sandstorm_BP_C:SelectSandPiles`, `RuinSpawner:TrySpawnRuin`). A client starts its own storms and spawns its own rubble (desert map).
 4. **Customer trash on replicas** (`AICharacterBase:SpawnTrashByCustomer` from `AIHumanBase_BP_C:ReceiveTick`). Replicas keep their actor tick, so they may drop client-only trash (hypothesis).
 5. **Broken parts on replica repair cars** (`VehiclePart:TryBroke`). Each client rolls which parts are broken. It matters once clients can repair.
 6. **Traffic events** (`UTrafficManagerSubsystem:TryScheduleNextTrafficEvent`). The client's traffic meter shows events that don't drive any spawn (hypothesis).
 7. **Employee work delays and moods** (`Employee_*_C`, `FEmployeeStatByLevelStruct`). Employees run on every machine. This is part of worker sync, not a one-line block.
-8. **Tourist bus** (`Event_Bus_C:SpawnBus`). No bus appears, but the client's `ComingVehicles` diverges (hypothesis).
+8. **Tourist bus** (blocked at `Event_Bus_C:OnGameTimeUpdated` since 2026-12-03) (`Event_Bus_C:SpawnBus`). No bus appears, but the client's `ComingVehicles` diverges (hypothesis).
+
+`Event_Elvis_C` and `Event_PromotionActivateParent_C` also tick each minute but roll nothing: Elvis spawns at a set time and the promotion loads a stream level after a set number of days, so both match once the clock does. They are left running.
 
 DLC schedulers (cinema events, airstrip, junkyard contracts, RV bookings, rental) are (c) until their maps are traced. They probably run on clients too.
 

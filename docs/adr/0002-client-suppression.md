@@ -50,3 +50,7 @@ The settings were renamed the same day and `SuppressClientLogic` was removed:
 - `[Sharing] ShareCustomers=on` (the default) skips the rules while joined as a client, as `1` did. `off` never skips them.
 - `[Debug] AlwaysHideOwnCustomers=on` skips them always, as `2` did.
 - An old `GSSCoop.ini` is moved over on the next start: `2` becomes `AlwaysHideOwnCustomers=on`, and `0` or `1` follow `ShareCustomers`.
+
+## Update, 2026-12-03
+
+Rules may also skip a client's call that acts on the host's customers or cars, even when nothing replicates its result yet. Exit points destroying replica cars and the fuel price board closing the pumps (which sends replicas home) are skipped for that reason. Graffiti and sandstorm events are skipped before their spawn sync exists: a client without them is better than a client with its own.
