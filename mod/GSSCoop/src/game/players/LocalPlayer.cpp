@@ -89,6 +89,19 @@ UObject* LocalPlayer::pawn(double now)
     return pawn_ptr && *pawn_ptr && !(*pawn_ptr)->IsUnreachable() ? *pawn_ptr : nullptr;
 }
 
+std::optional<bool> LocalPlayer::game_loading(double now)
+{
+    RC::Unreal::UWorld* w = world(now);
+    auto** instance = w ? w->GetValuePtrByPropertyNameInChain<UObject*>(STR("OwningGameInstance")) : nullptr;
+    auto* loading = instance && *instance ? (*instance)->GetValuePtrByPropertyNameInChain<bool>(STR("bIsGameLoading"))
+                                          : nullptr;
+    if (!loading)
+    {
+        return std::nullopt;
+    }
+    return *loading;
+}
+
 std::optional<core::Pose> LocalPlayer::sample(double now)
 {
     auto* pawn = static_cast<AActor*>(this->pawn(now));

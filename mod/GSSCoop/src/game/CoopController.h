@@ -81,6 +81,10 @@ class CoopController
     bool find_hosting_friend(double now);
     // a save is loaded and the player exists: not the main menu and not mid-load
     bool in_game_world(double now);
+    // the player exists but the game hasn't finished applying the save
+    bool save_still_loading(double now);
+    // the configured name, or the Steam name if it was left at the default
+    std::string shown_name() const;
     void pump_network(double now);
     void apply(const core::SessionEvent& event, double now);
     void serve_world(core::PeerId peer, const std::string& name, double now);
@@ -123,6 +127,9 @@ class CoopController
     double m_next_send{};
     double m_join_deadline{};  // client only, until the host welcomes us
     bool m_quitting{};
+    std::optional<double> m_loading_since;  // the player appeared while the save was still loading
+    bool m_load_wait_warned{};
+    bool m_load_flag_warned{};
     std::atomic<bool> m_host_requested{false};
     std::atomic<bool> m_join_requested{false};
 };

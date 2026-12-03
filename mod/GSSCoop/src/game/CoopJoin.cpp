@@ -3,6 +3,7 @@
 
 #include "game/engine/Log.h"
 #include "core/session/RoomCode.h"
+#include "platform/steam/SteamApi.h"
 #include "common/Ini.h"
 #include "common/Platform.h"
 
@@ -95,7 +96,7 @@ void CoopController::start_client(std::uint64_t host_steam_id, double now, std::
     {
         stop("loading the host's world");
     }
-    core::SessionConfig config{core::Role::Client, m_config.player_name, m_net.identity()};
+    core::SessionConfig config{core::Role::Client, shown_name(), m_net.identity()};
     config.room = target.room;
     m_world_join.begin(target, std::move(config), m_local.map_name(now), now);
 }
@@ -229,10 +230,59 @@ bool CoopController::find_hosting_friend(double now)
     return true;
 }
 
+std::string CoopController::shown_name() const
+{
+    return platform::shown_name(m_config.player_name, platform::steam::persona_name());
+}
+
 bool CoopController::in_game_world(double now)
 {
     const std::string map = m_local.map_name(now);
-    return !map.empty() && !map.starts_with("Menu") && m_local.pawn(now) != nullptr;
+    if (map.empty() || map.starts_with("Menu") || m_local.pawn(now) == nullptr)
+    {
+        m_loading_since.reset();
+        m_load_wait_warned = false;
+        return false;
+    }
+    return !save_still_loading(now);
+}
+
+// The pawn exists about a second before the save's money and clock are applied. A session started in
+// that gap took the loaded money for a sale and paid it into the shared wallet again.
+bool CoopController::save_still_loading(double now)
+{
+    constexpr double k_max_wait = 30.0;
+    const auto loading = m_local.game_loading(now);
+    if (!loading)
+    {
+        if (!std::exchange(m_load_flag_warned, true))
+        {
+            log_warn("game", "can't read GSSGameInstance.bIsGameLoading; co-op starts as soon as the player exists");
+        }
+        return false;
+    }
+    if (!*loading)
+    {
+        if (const auto since = std::exchange(m_loading_since, std::nullopt))
+        {
+            log_info("game", std::format("the save finished loading {:.1f} s after the player appeared", now - *since));
+        }
+        return false;
+    }
+    if (!m_loading_since)
+    {
+        m_loading_since = now;
+    }
+    if (now - *m_loading_since < k_max_wait)
+    {
+        return true;
+    }
+    if (!std::exchange(m_load_wait_warned, true))
+    {
+        log_warn("game", std::format("the game still says it is loading after {:.0f} s; starting co-op anyway",
+                                     k_max_wait));
+    }
+    return false;
 }
 
 void CoopController::handle_menu(double now)

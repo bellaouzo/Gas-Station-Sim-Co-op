@@ -30,6 +30,10 @@ class LocalPlayer
     // the controller's pawn, or nullptr
     RC::Unreal::UObject* pawn(double now);
 
+    // GSSGameInstance.bIsGameLoading: the pawn exists a moment before the save's money, clock and other
+    // state are applied. nullopt if the flag can't be read.
+    std::optional<bool> game_loading(double now);
+
     // Short world name, e.g. "DemoMapka" or "Menu_Map4"; empty if there is no world.
     std::string map_name(double now);
 

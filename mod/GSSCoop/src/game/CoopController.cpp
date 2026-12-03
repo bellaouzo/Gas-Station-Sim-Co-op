@@ -167,7 +167,7 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     }
     const std::string map = m_local.map_name(now);
     m_transport = transport;
-    core::SessionConfig config{role, m_config.player_name, m_net.identity()};
+    core::SessionConfig config{role, shown_name(), m_net.identity()};
     config.room = room;
     m_session = std::make_unique<core::Session>(*m_transport, std::move(config));
     m_sync.start(role, core::suppression_active(m_suppress_mode, true, role));
