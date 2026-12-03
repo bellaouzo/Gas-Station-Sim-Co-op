@@ -4,6 +4,7 @@
 #include "core/sync/CustomerTasks.h"
 #include "core/protocol/Protocol.h"
 
+#include <limits>
 #include <string>
 #include <variant>
 #include <vector>
@@ -299,3 +300,35 @@ TEST(customers_checkout_messages_round_trip_and_reject_bad_ones)
     CHECK(!decode(encode(CheckoutResultMsg{7, 51, 0, k_max_checkout_money * 2})).has_value());
 }
 
+TEST(customers_messages_reject_out_of_range_values)
+{
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    auto rejected = [](const Message& m) { return !decode(encode(m)).has_value(); };
+    CustomerSpawnMsg spawn{3, k_no_entity, "C"};
+    CHECK(!rejected(spawn));
+    spawn.vehicle_class = "V";  // a car class without a car id
+    CHECK(rejected(spawn));
+    spawn = CustomerSpawnMsg{3, 4, "C", "V"};
+    spawn.paint_scalars = {PaintScalar{"S", 1.f}, PaintScalar{"", 1.f}};
+    CHECK(rejected(spawn));
+    spawn.paint_scalars.clear();
+    spawn.vehicle_rot.roll = inf;
+    CHECK(rejected(spawn));
+    spawn.vehicle_rot = {};
+    spawn.vehicle_pos.z = -3e6f;
+    CHECK(rejected(spawn));
+    CHECK(rejected(AiTransformsMsg{1, 0.0, {AiPose{5, {}, {0.f, nan, 0.f}}}}));
+    CHECK(rejected(AiTransformsMsg{1, -0.5, {}}));
+    CHECK(!rejected(AiTransformsMsg{1, 0.0, {}}));
+    CHECK(rejected(CustomerAnimMsg{9, static_cast<CustomerAnimKind>(0), 1}));
+    CHECK(rejected(CustomerMontageMsg{k_no_entity, "M", "/A"}));
+    CHECK(!rejected(CustomerMontageMsg{4, "M", "/A", nan, nan}));
+    CHECK(rejected(CustomerTaskMsg{51, "T", 7, 0, 0, nan}));
+    CHECK(rejected(CustomerTaskMsg{51, "T", 7, 0, 0, k_max_fuel_amount * 2}));
+    CHECK(!rejected(CustomerTaskMsg{51, "T", k_no_entity, k_no_player, k_task_result_max, k_max_fuel_amount}));
+    CHECK(rejected(CheckoutBasketMsg{7, 0, {}}));
+    CHECK(rejected(CheckoutBasketMsg{7, 51, {{"A", -1}}}));
+    CHECK(rejected(CheckoutResultMsg{0, 51, 0, 1.f}));
+    CHECK(rejected(CheckoutResultMsg{7, 51, 0, nan}));
+}

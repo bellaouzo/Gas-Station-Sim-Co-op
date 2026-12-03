@@ -38,8 +38,8 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 
 #### `core/protocol/`
 - **`Protocol`, `CustomerMessages`, `StockMessages`, `WorldMessages`, `MirrorMessages`, `MsgType`:** the binary wire format from `docs/protocol.md`: the message structs (each names its type as `k_type`), `encode`, and `decode`, which rejects anything malformed.
-- **`Fields`:** the generic `write` and `read` for any struct that lists its wire fields as `k_fields` and checks itself with an optional `valid()`. Most messages use it.
-- **`Codec`:** the hand-written `write` and `read` for messages with custom checks or layouts, in `SessionCodec.cpp` and `CustomerCodec.cpp`. `Protocol.cpp` finds the reader by `k_type`, whichever style the message uses.
+- **`Fields`:** the generic `write` and `read` for any struct that lists its wire fields as `k_fields` and checks itself with an optional `valid()` (range checks in `Checks.h`). Every message but Hello and Welcome uses it.
+- **`Codec`:** the hand-written `write` and `read` for Hello and Welcome in `SessionCodec.cpp`: Hello stops reading at a foreign protocol version, and both carry the capped, sorted DLC list. `Protocol.cpp` finds the reader by `k_type`, whichever style the message uses.
 
 #### `core/session/`
 - **`Session`:** the host/client handshake (including the room code check) and relay state machine. It emits `SessionEvent`s. `tick` lets the host drop connections that never send Hello and save transfers that stall.

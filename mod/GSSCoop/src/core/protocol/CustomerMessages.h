@@ -19,13 +19,22 @@ struct PaintColor
 {
     std::string name;
     float r{}, g{}, b{}, a{};
+
+    static constexpr auto k_fields =
+        std::tuple{&PaintColor::name, &PaintColor::r, &PaintColor::g, &PaintColor::b, &PaintColor::a};
+    bool valid() const { return !name.empty(); }
 };
 
 struct PaintScalar
 {
     std::string name;
     float value{};
+
+    static constexpr auto k_fields = std::tuple{&PaintScalar::name, &PaintScalar::value};
+    bool valid() const { return !name.empty(); }
 };
+
+inline constexpr std::uint8_t k_max_vehicle_setup = 3;
 
 // A customer the host spawned, with its car if it came in one. Classes are class paths, e.g.
 // "/Game/.../Customer_NBM_FE_16.Customer_NBM_FE_16_C".
@@ -45,9 +54,19 @@ struct CustomerSpawnMsg
     // The car's AGSSWheeledVehicle.VehicleOptymalizeType (0 default, 1 fuel, 2 repair, 3 car wash). Its
     // BeginPlay keeps only the parts that job needs, so a pump customer's car has a fuel cap.
     std::uint8_t vehicle_setup{};
-};
 
-inline constexpr std::uint8_t k_max_vehicle_setup = 3;
+    static constexpr auto k_fields =
+        std::tuple{&CustomerSpawnMsg::id, &CustomerSpawnMsg::vehicle, &CustomerSpawnMsg::character_class,
+                   &CustomerSpawnMsg::vehicle_class, &CustomerSpawnMsg::pos, &CustomerSpawnMsg::rot,
+                   &CustomerSpawnMsg::vehicle_pos, &CustomerSpawnMsg::vehicle_rot, &CustomerSpawnMsg::paint_colors,
+                   &CustomerSpawnMsg::paint_scalars, &CustomerSpawnMsg::vehicle_setup};
+    bool valid() const
+    {
+        return id != k_no_entity && id != vehicle && !character_class.empty() &&
+               (vehicle == k_no_entity) == vehicle_class.empty() && vehicle_setup <= k_max_vehicle_setup &&
+               plausible_pos(pos) && finite_rot(rot) && plausible_pos(vehicle_pos) && finite_rot(vehicle_rot);
+    }
+};
 
 // A customer or a customer's car no longer exists on the host.
 struct CustomerGoneMsg
@@ -77,6 +96,9 @@ struct AiPose
     Vec3 pos;
     Rot3 rot;
     std::uint8_t flags{};
+
+    static constexpr auto k_fields = std::tuple{&AiPose::id, &AiPose::pos, &AiPose::rot, &AiPose::flags};
+    bool valid() const { return id != k_no_entity && plausible_pos(pos) && finite_rot(rot); }
 };
 
 enum class CustomerAnimKind : std::uint8_t
@@ -93,7 +115,8 @@ struct CustomerAnimMsg
     CustomerAnimKind kind{CustomerAnimKind::Action};
     std::int32_t anim{};
 
-    static constexpr auto k_fields = std::tuple{&CustomerAnimMsg::id, &CustomerAnimMsg::kind, &CustomerAnimMsg::anim};
+    static constexpr auto k_fields =
+        std::tuple{&CustomerAnimMsg::id, &CustomerAnimMsg::kind, &CustomerAnimMsg::anim};
     bool valid() const
     {
         return id != k_no_entity && (kind == CustomerAnimKind::Action || kind == CustomerAnimKind::Dialog);
@@ -121,7 +144,6 @@ inline constexpr float k_max_fuel_amount = 100000.f;
 
 // What a host customer is doing: its current task, the station it targets and who serves it.
 // Sent when any of these change and to joining players.
-
 struct CustomerTaskMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerTask;
@@ -146,6 +168,9 @@ struct BasketItem
 {
     std::string item_class;  // class path of the product
     std::int32_t amount{};   // > 0
+
+    static constexpr auto k_fields = std::tuple{&BasketItem::item_class, &BasketItem::amount};
+    bool valid() const { return !item_class.empty() && amount > 0; }
 };
 
 // Host: what a customer put on a register's counter, for a client that may serve it.
@@ -155,6 +180,10 @@ struct CheckoutBasketMsg
     NetId station{k_no_entity};
     NetId customer{k_no_entity};
     std::vector<BasketItem> items;
+
+    static constexpr auto k_fields =
+        std::tuple{&CheckoutBasketMsg::station, &CheckoutBasketMsg::customer, &CheckoutBasketMsg::items};
+    bool valid() const { return station != k_no_entity && customer != k_no_entity; }
 };
 
 inline constexpr float k_max_checkout_money = 100000.f;
@@ -184,6 +213,10 @@ struct AiTransformsMsg
     std::uint32_t seq{};
     double time{};  // host clock, seconds
     std::vector<AiPose> poses;
+
+    static constexpr auto k_fields =
+        std::tuple{&AiTransformsMsg::seq, &AiTransformsMsg::time, &AiTransformsMsg::poses};
+    bool valid() const { return plausible_time(time); }
 };
 
 // Keeps each packet under ENet's fragment size (about 1364 bytes at the default MTU): a larger unreliable

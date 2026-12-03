@@ -70,8 +70,8 @@ One row each:
   ```
 
   - `core/protocol/Fields.h` encodes and decodes it; there is no codec to write. Field types: `u8` to `u32`, `i8` to `i32`, `float`, `double`, `bool`, enums, `std::string`, `Vec3`, `Rot3`, `Bytes`, and `std::vector` of any of these or of a struct that has its own `k_fields` (and maybe `valid()`, checked per entry). Lists and strings carry a `u8` length.
-  - `valid()` runs after the fields are read and is optional. Reject anything out of range there: non-finite floats, zero ids, bad enums. `Codec.h` has `plausible_pos` and friends.
-  - A message that needs something the field list can't say (a list capped below 255, a different count size, a check that stops reading early) gets a hand-written `write`/`read` pair declared in `core/protocol/Codec.h` and implemented in `SessionCodec.cpp`, `CustomerCodec.cpp` or a new `<X>Codec.cpp` added to both CMake lists. Leave out `k_fields` then.
+  - `valid()` runs after the fields are read and is optional. Reject anything out of range there: non-finite floats, zero ids, bad enums. `core/protocol/Checks.h` has `plausible_pos` and friends.
+  - A message that needs something the field list can't say (a list capped below 255, a different count size, a check that stops reading early) gets a hand-written `write`/`read` pair declared in `core/protocol/Codec.h` and implemented in `SessionCodec.cpp` or a new `<X>Codec.cpp` added to both CMake lists. Leave out `k_fields` then.
 - Add every struct to the `Message` variant in `Protocol.h`. `Protocol.cpp` fails to compile if two messages share a type, and decodes through the variant, so nothing else needs a switch.
 - `test_fields.cpp` already round-trips every field-list message in the variant with sample values, and checks that truncated and padded copies are rejected. Add a test for each value `valid()` should reject, to `test_protocol.cpp` or your own test file.
 - Add an event struct in `namespace ev` in `core/session/Session.h`, with a `// host only` or `// client only` comment, and add it to the `SessionEvent` variant.

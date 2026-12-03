@@ -97,6 +97,20 @@ DlcDiff diff_dlcs(const std::vector<std::uint32_t>& host, const std::vector<std:
     return diff;
 }
 
+std::vector<AiTransformsMsg> split_transforms(const AiTransformsMsg& msg)
+{
+    std::vector<AiTransformsMsg> parts;
+    for (std::size_t i = 0; i < msg.poses.size(); i += k_max_poses_per_packet)
+    {
+        const std::size_t end = std::min(msg.poses.size(), i + k_max_poses_per_packet);
+        AiTransformsMsg part{msg.seq, msg.time, {}};
+        part.poses.assign(msg.poses.begin() + static_cast<std::ptrdiff_t>(i),
+                          msg.poses.begin() + static_cast<std::ptrdiff_t>(end));
+        parts.push_back(std::move(part));
+    }
+    return parts;
+}
+
 Bytes encode(const Message& msg, bool& truncated)
 {
     ByteWriter w;

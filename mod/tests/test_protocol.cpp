@@ -355,6 +355,9 @@ TEST(protocol_world_messages_validated)
     CHECK(!decode(encode(WorldChunkMsg{0, {}})).has_value());
     CHECK(!decode(encode(WorldChunkMsg{k_max_world_size, Bytes{1}})).has_value());
     CHECK(!decode(encode(WorldAckMsg{k_max_world_size + 1})).has_value());
+    CHECK(decode(encode(WorldBeginMsg{k_max_world_size, 0, "A_DM.sav", ""})).has_value());
+    CHECK(decode(encode(WorldChunkMsg{k_max_world_size - 1, Bytes{1}})).has_value());
+    CHECK(decode(encode(WorldAckMsg{k_max_world_size})).has_value());
     const auto* hello = decode_as<HelloMsg>(
         encode(HelloMsg{k_protocol_version, "J", "M", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::World}), m);
     CHECK(hello != nullptr && hello->purpose == HelloPurpose::World && hello->room.empty());

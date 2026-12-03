@@ -9,7 +9,6 @@ add_library(${TARGET} SHARED
     src/core/HookTable.cpp
     src/core/UiState.cpp
 
-    src/core/protocol/CustomerCodec.cpp
     src/core/protocol/Protocol.cpp
     src/core/protocol/SessionCodec.cpp
 
