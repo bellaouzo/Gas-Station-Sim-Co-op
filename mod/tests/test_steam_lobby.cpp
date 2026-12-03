@@ -62,6 +62,37 @@ TEST(lobby_judge_join)
     CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, k_proto, "", 0, "")));
 }
 
+TEST(lobby_host_left_judgement)
+{
+    namespace steam = platform::steam;
+    constexpr std::uint64_t lobby = 5;
+    constexpr std::uint64_t host = 76561198000000001ull;
+    constexpr std::uint64_t other = 76561198000000002ull;
+    const auto update = [](std::uint64_t in, std::uint64_t user, std::uint32_t change) {
+        return steam::LobbyChatUpdate{in, user, user, change};
+    };
+    CHECK(SteamLobby::host_left(update(lobby, host, steam::k_member_left), lobby, host));
+    CHECK(SteamLobby::host_left(update(lobby, host, steam::k_member_disconnected), lobby, host));
+    CHECK(SteamLobby::host_left(update(lobby, host, steam::k_member_kicked), lobby, host));
+    CHECK(SteamLobby::host_left(update(lobby, host, steam::k_member_banned), lobby, host));
+    CHECK(!SteamLobby::host_left(update(lobby, host, steam::k_member_entered), lobby, host));
+    CHECK(!SteamLobby::host_left(update(lobby, other, steam::k_member_left), lobby, host));
+    CHECK(!SteamLobby::host_left(update(6, host, steam::k_member_left), lobby, host));
+    CHECK(!SteamLobby::host_left(update(lobby, host, steam::k_member_left), 0, host));
+    CHECK(!SteamLobby::host_left(update(lobby, 0, steam::k_member_left), lobby, 0));
+}
+
+TEST(lobby_member_changes_outside_a_joined_lobby_are_ignored)
+{
+    platform::SteamCallbacks callbacks;
+    SteamLobby lobby(callbacks);
+    platform::steam::LobbyChatUpdate update{5, 77, 77, platform::steam::k_member_left};
+    callbacks.enqueue(update.k_callback_id, 0, false, &update, sizeof(update));
+    callbacks.drain();
+    CHECK(lobby.take_events().empty());
+    CHECK(lobby.joined_host() == 0);
+}
+
 TEST(lobby_invites_become_events)
 {
     platform::SteamCallbacks callbacks;

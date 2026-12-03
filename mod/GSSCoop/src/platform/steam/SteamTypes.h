@@ -33,8 +33,17 @@ inline constexpr int k_send_reliable = 8;
 // ESteamNetConnectionEnd: 1000..1999 are ours to give meaning to
 inline constexpr int k_end_app_min = 1000;
 
+inline constexpr int k_config_timeout_connected = 25;
 inline constexpr int k_config_callback_connection_status_changed = 201;
+inline constexpr int k_config_type_int32 = 1;
 inline constexpr int k_config_type_ptr = 5;
+
+// EChatMemberStateChange bits
+inline constexpr std::uint32_t k_member_entered = 0x1;
+inline constexpr std::uint32_t k_member_left = 0x2;
+inline constexpr std::uint32_t k_member_disconnected = 0x4;
+inline constexpr std::uint32_t k_member_kicked = 0x8;
+inline constexpr std::uint32_t k_member_banned = 0x10;
 
 enum class ConnectionState : std::int32_t
 {
@@ -116,6 +125,7 @@ struct ConfigValue
     std::int32_t data_type;
     union
     {
+        std::int32_t i32;
         std::int64_t i64;
         void* ptr;
     };
@@ -135,6 +145,15 @@ struct LobbyEnter
     std::uint32_t chat_permissions;
     bool locked;
     std::uint32_t response;
+};
+
+struct LobbyChatUpdate
+{
+    static constexpr int k_callback_id = 506;
+    std::uint64_t lobby_id;
+    std::uint64_t user_changed;
+    std::uint64_t making_change;
+    std::uint32_t state_change;  // k_member_* bits
 };
 
 struct LobbyMatchList
@@ -187,6 +206,7 @@ static_assert(offsetof(LobbyEnter, locked) == 12 && offsetof(LobbyEnter, respons
 static_assert(sizeof(LobbyEnter) == 24);
 static_assert(sizeof(GameLobbyJoinRequested) == 16);
 static_assert(sizeof(LobbyMatchList) == 4);
+static_assert(offsetof(LobbyChatUpdate, state_change) == 24 && sizeof(LobbyChatUpdate) == 32);
 static_assert(offsetof(FriendGameInfo, lobby_id) == 16 && sizeof(FriendGameInfo) == 24);
 static_assert(sizeof(GameRichPresenceJoinRequested) == 264);
 

@@ -208,6 +208,29 @@ TEST(enet_stop_disconnects_peers_gracefully)
     CHECK(!find(client.log, Kind::Disconnected)->lost);
 }
 
+TEST(enet_stop_delivers_what_was_sent_just_before)
+{
+    // The host's goodbye is sent right before stop(), and has to arrive ahead of the disconnect.
+    Side host;
+    Side client;
+    PeerId client_id{};
+    PeerId host_id{};
+    if (!connect_pair(host, client, client_id, host_id))
+    {
+        return;
+    }
+    const Bytes goodbye{6, 2};
+    host.transport.send(client_id, goodbye, Channel::Reliable);
+    host.transport.stop();
+    CHECK(pump_until(host, client, [&] { return has(client.log, Kind::Disconnected, host_id); }));
+    CHECK(has(client.log, Kind::Received, host_id, goodbye));
+    const auto received = std::find_if(client.log.begin(), client.log.end(),
+                                       [](const TransportEvent& e) { return e.kind == Kind::Received; });
+    const auto gone = std::find_if(client.log.begin(), client.log.end(),
+                                   [](const TransportEvent& e) { return e.kind == Kind::Disconnected; });
+    CHECK(received < gone);
+}
+
 TEST(enet_unreachable_host_gives_up_at_the_deadline)
 {
     // Find a free port, then close it so nothing answers there.

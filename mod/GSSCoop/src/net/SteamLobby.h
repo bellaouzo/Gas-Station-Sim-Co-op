@@ -25,10 +25,12 @@ struct HostFailed { std::string reason; };
 struct JoinReady { std::uint64_t host_steam_id; std::uint64_t lobby_id; std::string room; };
 struct JoinFailed { std::string reason; };
 struct InviteAccepted { std::uint64_t lobby_id; };  // the player accepted an invite or clicked "Join game"
+// The host left the lobby we joined: it stopped hosting, closed the game, crashed or went offline.
+struct HostLeft { std::uint64_t lobby_id; };
 } // namespace lobby_ev
 
 using LobbyEvent = std::variant<lobby_ev::Hosting, lobby_ev::HostFailed, lobby_ev::JoinReady, lobby_ev::JoinFailed,
-                                lobby_ev::InviteAccepted>;
+                                lobby_ev::InviteAccepted, lobby_ev::HostLeft>;
 
 class SteamLobby
 {
@@ -60,6 +62,8 @@ class SteamLobby
 
     std::uint64_t lobby_id() const { return m_lobby; }
     bool hosting() const { return m_hosting; }
+    // the host of the lobby we joined, 0 when hosting or in none
+    std::uint64_t joined_host() const { return m_hosting ? 0 : m_host; }
     std::vector<LobbyEvent> take_events();
 
     // "+connect_lobby <id>" is what Steam adds when it launches the game from a lobby invite
@@ -68,12 +72,16 @@ class SteamLobby
     // JoinReady or JoinFailed for a lobby Steam answered with response, given its lobby data
     static LobbyEvent judge_join(std::uint64_t lobby_id, std::uint32_t response, std::string_view proto,
                                  std::string_view host, std::uint64_t owner, std::string_view room);
+    // whether a member change in joined_lobby means its host is gone
+    static bool host_left(const platform::steam::LobbyChatUpdate& update, std::uint64_t joined_lobby,
+                          std::uint64_t host);
 
     void on_lobby_created(const platform::steam::LobbyCreated& created, bool io_failure);
     void on_lobby_entered(const platform::steam::LobbyEnter& enter, bool io_failure);
     void on_lobby_list(const platform::steam::LobbyMatchList& list, bool io_failure);
     void on_invite(std::uint64_t lobby_id);
     void on_rich_presence_join(std::string_view connect);
+    void on_member_change(const platform::steam::LobbyChatUpdate& update);
 
   private:
     void publish(std::uint64_t lobby_id);
@@ -81,8 +89,10 @@ class SteamLobby
     platform::SteamCallbacks& m_callbacks;
     int m_invite_handle{};
     int m_presence_handle{};
+    int m_member_handle{};
 
     std::uint64_t m_lobby{};
+    std::uint64_t m_host{};  // joined lobbies only
     std::string m_room;
     bool m_by_code{};
     std::string m_searching;  // the code a lobby search is running for
