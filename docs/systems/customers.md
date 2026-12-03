@@ -126,7 +126,7 @@ UE4SS can't cancel a call; `HookRegistry::block` skips Blueprint functions in `P
 | Task, target, assistant, result | host | Read `CustomerTask` (shipped): queue order, HUD queue counts |
 | Checkout and fuelling outcome, money, popularity | host | Run the minigame locally on a staged replica, skip `Task Result`, send `CheckoutResult` (shipped). The host pays and finishes the task |
 | Who serves a customer | host | Planned: the host calls `TaskBase:StartAssistant` on the real task when a client starts serving it (card). Today a host player or employee can take the same customer |
-| Popularity (`HappyAmount`, `PopularityLevel`) | host | Planned: field mirror (`ADDING.md`). Clients keep their loaded value today |
+| Popularity (`HappyAmount`, `PopularityLevel`) | host | Field mirror row in `MirrorTables.cpp` behind `[Debug] TestCopyPopularity` (protocol 25), no update function yet. Clients keep their loaded value while it is off |
 | Trunk loot, lock difficulty, lockpicks | host | Planned: overwrite the local roll, and loot through a host action |
 | Despawn | host | Destroy on `CustomerGone` (shipped). Planned: skip the local exit overlap |
 | Car lamps, horn, per-customer mood widget | host | Planned: call forwarding (`ADDING.md`) |

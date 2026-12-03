@@ -41,6 +41,7 @@ struct Config
     bool always_hide_own_customers{false};
     bool test_mirror_fuel_price{false};
     bool test_replay_fuel_price{false};
+    bool test_mirror_popularity{false};
 
     bool migrated{};  // an old-style file was rewritten in the current layout; the old one is kept beside it
 };
