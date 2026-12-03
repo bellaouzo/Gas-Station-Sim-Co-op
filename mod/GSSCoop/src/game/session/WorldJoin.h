@@ -52,6 +52,7 @@ class WorldJoin
     {
         core::UiState::JoinStage stage{core::UiState::JoinStage::Connecting};
         std::optional<float> fraction;
+        std::uint32_t received{}, total{};  // bytes
     };
     Progress progress() const;
     // the host's world is loaded: join it now

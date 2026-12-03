@@ -144,6 +144,8 @@ class Session
     Role role() const { return m_config.role; }
     PlayerId local_id() const { return m_local_id; }
     bool active() const { return m_local_id != k_no_player; }
+    // client only: the transport reached the host
+    bool connected() const { return m_connected; }
     std::size_t remote_count() const { return m_remotes.size(); }
 
   private:

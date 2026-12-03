@@ -40,6 +40,9 @@ class SessionUi
     // once per tick, with or without a session
     void update(const SessionView& view, const UiSnapshot& settings, double now);
 
+    // the status line for the main menu, from the last update
+    core::UiState::MenuLine menu_line(double now) const { return m_state.menu_line(now); }
+
     UiBridge& bridge() { return m_bridge; }
 
   private:

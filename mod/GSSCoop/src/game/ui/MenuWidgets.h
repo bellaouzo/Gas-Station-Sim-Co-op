@@ -16,6 +16,8 @@ void remove_from_parent(RC::Unreal::UObject* widget);
 void place_after(RC::Unreal::UObject* box, RC::Unreal::UObject* anchor, const std::vector<RC::Unreal::UObject*>& ours);
 // Sets a MainButton's label, both the field its PreConstruct reads and the TextBlock it shows.
 void set_label(RC::Unreal::UObject* button, const wchar_t* label);
+// Sets a TextBlock's text.
+void set_text(RC::Unreal::UObject* text_block, const std::wstring& text);
 // Sets an EditableTextBox's hint, shown while it is empty.
 void set_hint(RC::Unreal::UObject* text_box, const wchar_t* hint);
 void set_visible(RC::Unreal::UObject* widget, bool visible);

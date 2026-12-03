@@ -62,7 +62,7 @@ void CoopController::start(core::Role role, double now, bool by_code)
 void CoopController::join_by_code(const std::string& typed, double now)
 {
     const std::string code = core::normalize_room_code(typed);
-    if (code.empty() || m_session || m_world_join.busy() || !has_save_to_join(now))
+    if (code.empty() || m_session || m_world_join.busy() || m_lobby_wait || !has_save_to_join(now))
     {
         return;
     }
@@ -70,6 +70,7 @@ void CoopController::join_by_code(const std::string& typed, double now)
     {
         log_info("steam", std::format("looking for a game with room code {}", code));
         m_ui.toast(std::format("Looking for room code {}...", code), now);
+        m_lobby_wait = LobbyWait{"room " + code, now};
         return;
     }
     log_info("session", std::format("no Steam search; joining {} with room code {}", m_config.join_address, code));
@@ -147,6 +148,13 @@ void CoopController::tick_world_join(double now)
 
 void CoopController::handle_lobby(double now)
 {
+    constexpr double k_lobby_timeout = 30.0;
+    if (m_lobby_wait && now - m_lobby_wait->since > k_lobby_timeout)
+    {
+        m_lobby_wait.reset();
+        log_warn("steam", "Steam never answered the lobby search or join");
+        m_ui.toast("Could not join: Steam did not answer", now, core::ToastKind::Error);
+    }
     if (const auto lobby = m_net.take_launch_lobby())
     {
         log_info("steam", std::format("started from an invite to lobby {}", *lobby));
@@ -178,6 +186,7 @@ void CoopController::handle_lobby(double now)
                         stop("joining a friend's game");
                     }
                     m_world_join.cancel("joining another game");
+                    m_lobby_wait.reset();
                     m_pending_lobby = e.lobby_id;
                     m_invite_continue_at = 0;
                     m_join_name.clear();
@@ -185,17 +194,19 @@ void CoopController::handle_lobby(double now)
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::JoinReady>)
                 {
+                    m_lobby_wait.reset();
                     start_client(e.host_steam_id, now, e.room);
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::JoinFailed>)
                 {
+                    m_lobby_wait.reset();
                     log_warn("steam", "could not join the lobby: " + e.reason);
                     m_ui.toast("Could not join: " + e.reason, now, core::ToastKind::Error);
                 }
             },
             event);
     }
-    if (!m_pending_lobby || m_session || m_world_join.busy() || !m_net.steam_available())
+    if (!m_pending_lobby || m_session || m_world_join.busy() || m_lobby_wait || !m_net.steam_available())
     {
         return;
     }
@@ -208,7 +219,10 @@ void CoopController::handle_lobby(double now)
     {
         log_info("steam", std::format("joining lobby {}", lobby));
         m_invite_continue_at = 0;
-        m_net.join_lobby(lobby);
+        if (m_net.join_lobby(lobby))
+        {
+            m_lobby_wait = LobbyWait{m_join_name.empty() ? std::string{} : m_join_name + "'s game", now};
+        }
     }
 }
 
@@ -260,6 +274,12 @@ void CoopController::handle_menu(double now)
         return;
     }
     const auto choice = m_menu.tick(now);
+    if (choice.click == MainMenuButtons::Click::Cancel)
+    {
+        m_world_join.cancel("cancelled from the menu");
+        m_ui.toast("Join cancelled", now);
+        return;
+    }
     if (m_world_join.busy())
     {
         return;  // the menu stays attached for its Continue; clicks wait
@@ -301,13 +321,14 @@ void CoopController::handle_menu(double now)
         join_by_code(choice.code, now);
         break;
     case MainMenuButtons::Click::None:
+    case MainMenuButtons::Click::Cancel:
         break;
     }
 }
 
 void CoopController::handle_join_click(double now)
 {
-    if (!has_save_to_join(now) || m_pending_lobby || find_hosting_friend(now))
+    if (m_lobby_wait || !has_save_to_join(now) || m_pending_lobby || find_hosting_friend(now))
     {
         return;  // a pending invite is picked up by handle_lobby
     }

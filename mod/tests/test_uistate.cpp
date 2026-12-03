@@ -136,3 +136,51 @@ TEST(uistate_players_are_kept_as_given)
     CHECK_EQ(ui.players().size(), std::size_t{2});
     CHECK(ui.players().size() == 2 && ui.players()[1].name == "Alice" && ui.players()[1].ping_ms == 40);
 }
+
+TEST(uistate_menu_line_follows_the_join)
+{
+    UiState ui;
+    CHECK(ui.menu_line(0.0).text.empty());
+    ui.set_status(joining("room K7P2QX", Stage::FindingRoom));
+    auto line = ui.menu_line(0.0);
+    CHECK_EQ(line.text, std::string("Looking for room K7P2QX..."));
+    CHECK(line.busy && !line.can_cancel);
+
+    ui.set_status(joining("via Steam", Stage::Connecting));
+    line = ui.menu_line(0.0);
+    CHECK_EQ(line.text, std::string("Connecting to the host..."));
+    CHECK(line.busy && line.can_cancel);
+
+    Status down = joining("via Steam", Stage::Downloading, 0.5f);
+    down.received = 3 * 1024 * 1024 / 2;
+    down.total = 3 * 1024 * 1024;
+    ui.set_status(down);
+    CHECK_EQ(ui.menu_line(0.0).text, std::string("Downloading the host's world: 50% (1.5 of 3.0 MB)"));
+    down.received = 100;
+    down.total = 400 * 1024;
+    down.progress = 0.0f;
+    ui.set_status(down);
+    CHECK_EQ(ui.menu_line(0.0).text, std::string("Downloading the host's world: 0% (1 of 400 KB)"));
+
+    ui.set_status(joining("via Steam", Stage::Loading));
+    line = ui.menu_line(0.0);
+    CHECK_EQ(line.text, std::string("Loading the host's world..."));
+    CHECK(line.busy && !line.can_cancel);
+}
+
+TEST(uistate_menu_line_keeps_problems_longer_than_the_toast)
+{
+    UiState ui;
+    ui.toast("Looking for room code K7P2QX...", 10.0);
+    CHECK_EQ(ui.menu_line(11.0).text, std::string("Looking for room code K7P2QX..."));
+    CHECK(ui.menu_line(15.0).text.empty());
+    ui.toast("Could not join: no answer from the host", 20.0, ToastKind::Error);
+    const auto line = ui.menu_line(35.0);
+    CHECK_EQ(line.text, std::string("Could not join: no answer from the host"));
+    CHECK(line.kind == ToastKind::Error && !line.busy);
+    CHECK(ui.toast_texts(35.0).empty());
+    CHECK(ui.menu_line(20.0 + UiState::k_menu_problem_seconds).text.empty());
+    // a running join wins over an older message
+    ui.set_status(joining("via Steam", Stage::AskingWorld));
+    CHECK_EQ(ui.menu_line(21.0).text, std::string("Connected. Waiting for the host's world..."));
+}

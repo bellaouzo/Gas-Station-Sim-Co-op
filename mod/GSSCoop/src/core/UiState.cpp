@@ -19,6 +19,38 @@ int percent(float progress)
     return static_cast<int>(std::floor(std::clamp(progress, 0.f, 1.f) * 100.f));
 }
 
+std::string download_size(std::uint32_t received, std::uint32_t total)
+{
+    constexpr double k_mb = 1024.0 * 1024.0;
+    if (total >= k_mb)
+    {
+        return std::format("{:.1f} of {:.1f} MB", received / k_mb, total / k_mb);
+    }
+    return std::format("{} of {} KB", (received + 1023) / 1024, (total + 1023) / 1024);
+}
+
+std::string menu_join_text(const UiState::Status& s)
+{
+    using Stage = UiState::JoinStage;
+    switch (s.stage)
+    {
+    case Stage::FindingRoom:
+        return s.target.empty() ? "Looking for the host's game..." : "Looking for " + s.target + "...";
+    case Stage::Connecting:
+        return "Connecting to the host...";
+    case Stage::AskingWorld:
+        return "Connected. Waiting for the host's world...";
+    case Stage::Downloading:
+    {
+        std::string line = std::format("Downloading the host's world: {}%", percent(s.progress.value_or(0.f)));
+        return s.total ? line + " (" + download_size(s.received, s.total) + ")" : line;
+    }
+    case Stage::Loading:
+        return "Loading the host's world...";
+    }
+    return "Joining...";
+}
+
 } // namespace
 
 double UiState::toast_seconds(ToastKind kind)
@@ -52,6 +84,8 @@ std::string UiState::status_line() const
         std::string line = s.target.empty() ? "Co-op: joining" : "Co-op: joining " + s.target;
         switch (s.stage)
         {
+        case JoinStage::FindingRoom:
+            return line + ", looking for the game";
         case JoinStage::Connecting:
             return line;
         case JoinStage::AskingWorld:
@@ -92,6 +126,9 @@ UiState::StatusView UiState::status_view() const
         v.secondary = s.target;
         switch (s.stage)
         {
+        case JoinStage::FindingRoom:
+            v.tertiary = "Looking for the game";
+            break;
         case JoinStage::Connecting:
             v.tertiary = "Connecting";
             break;
@@ -114,6 +151,27 @@ UiState::StatusView UiState::status_view() const
         break;
     }
     return v;
+}
+
+UiState::MenuLine UiState::menu_line(double now) const
+{
+    if (m_status.mode == Mode::Joining)
+    {
+        const bool fetching = m_status.stage != JoinStage::FindingRoom && m_status.stage != JoinStage::Loading;
+        return MenuLine{menu_join_text(m_status), ToastKind::Info, true, fetching};
+    }
+    if (m_toasts.empty())
+    {
+        return {};
+    }
+    const Toast& t = m_toasts.back();
+    const bool problem = t.kind == ToastKind::Warning || t.kind == ToastKind::Error;
+    const double until = problem ? t.shown_at + k_menu_problem_seconds : t.expires_at;
+    if (now >= until)
+    {
+        return {};
+    }
+    return MenuLine{t.text, t.kind};
 }
 
 void UiState::toast(std::string text, double now, ToastKind kind)

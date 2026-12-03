@@ -103,6 +103,12 @@ class CoopController
     std::string m_join_label;                      // shown while joining: the host's name or address
     std::string m_join_name;                       // the friend picked to join, until the join starts
     std::optional<std::uint64_t> m_pending_lobby;  // an invite waiting for Steam (or, without LoadHostStation, a world)
+    struct LobbyWait
+    {
+        std::string target;  // "room <code>" or "<friend>'s game", for the menu
+        double since{};
+    };
+    std::optional<LobbyWait> m_lobby_wait;  // a Steam code search or lobby join is running
     MainMenuButtons m_menu;
     SaveShare m_save_share;  // host
     WorldJoin m_world_join{m_net, m_client_saves, m_menu, m_ui};
