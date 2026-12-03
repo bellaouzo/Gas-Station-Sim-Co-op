@@ -84,17 +84,6 @@ bool read(ByteReader& r, CustomerSpawnMsg& m)
            (m.vehicle == k_no_entity) == m.vehicle_class.empty() && m.vehicle_setup <= k_max_vehicle_setup;
 }
 
-void write(ByteWriter& w, const CustomerGoneMsg& m)
-{
-    w.u32(m.id);
-}
-
-bool read(ByteReader& r, CustomerGoneMsg& m)
-{
-    m.id = r.u32();
-    return m.id != k_no_entity;
-}
-
 void write(ByteWriter& w, const AiTransformsMsg& m)
 {
     w.u32(m.seq);
@@ -130,13 +119,6 @@ bool read(ByteReader& r, AiTransformsMsg& m)
     return plausible_time(m.time);
 }
 
-void write(ByteWriter& w, const CustomerAnimMsg& m)
-{
-    w.u32(m.id);
-    w.u8(static_cast<std::uint8_t>(m.kind));
-    w.u32(static_cast<std::uint32_t>(m.anim));
-}
-
 std::vector<AiTransformsMsg> split_transforms(const AiTransformsMsg& msg)
 {
     std::vector<AiTransformsMsg> parts;
@@ -149,56 +131,6 @@ std::vector<AiTransformsMsg> split_transforms(const AiTransformsMsg& msg)
         parts.push_back(std::move(part));
     }
     return parts;
-}
-
-bool read(ByteReader& r, CustomerAnimMsg& m)
-{
-    m.id = r.u32();
-    const std::uint8_t kind = r.u8();
-    m.anim = static_cast<std::int32_t>(r.u32());
-    m.kind = static_cast<CustomerAnimKind>(kind);
-    return m.id != k_no_entity && (kind == 1 || kind == 2);
-}
-
-void write(ByteWriter& w, const CustomerMontageMsg& m)
-{
-    w.u32(m.id);
-    w.str(m.mesh);
-    w.str(m.montage);
-    w.f32(m.rate);
-    w.f32(m.start);
-}
-
-bool read(ByteReader& r, CustomerMontageMsg& m)
-{
-    m.id = r.u32();
-    m.mesh = r.str();
-    m.montage = r.str();
-    m.rate = r.f32();
-    m.start = r.f32();
-    return m.id != k_no_entity && !m.mesh.empty() && !m.montage.empty();
-}
-
-void write(ByteWriter& w, const CustomerTaskMsg& m)
-{
-    w.u32(m.id);
-    w.str(m.task);
-    w.u32(m.target);
-    w.u8(m.assistant);
-    w.u8(m.result);
-    w.f32(m.fuel);
-}
-
-bool read(ByteReader& r, CustomerTaskMsg& m)
-{
-    m.id = r.u32();
-    m.task = r.str();
-    m.target = r.u32();
-    m.assistant = r.u8();
-    m.result = r.u8();
-    m.fuel = r.f32();
-    return m.id != k_no_entity && !m.task.empty() && m.result <= k_task_result_max && std::isfinite(m.fuel) &&
-           m.fuel >= 0.f && m.fuel <= k_max_fuel_amount;
 }
 
 void write(ByteWriter& w, const CheckoutBasketMsg& m)
@@ -230,24 +162,6 @@ bool read(ByteReader& r, CheckoutBasketMsg& m)
         m.items.push_back(std::move(item));
     }
     return m.station != k_no_entity && m.customer != k_no_entity;
-}
-
-void write(ByteWriter& w, const CheckoutResultMsg& m)
-{
-    w.u32(m.station);
-    w.u32(m.customer);
-    w.u8(m.result);
-    w.f32(m.money);
-}
-
-bool read(ByteReader& r, CheckoutResultMsg& m)
-{
-    m.station = r.u32();
-    m.customer = r.u32();
-    m.result = r.u8();
-    m.money = r.f32();
-    return m.station != k_no_entity && m.customer != k_no_entity && m.result <= k_task_result_max &&
-           std::isfinite(m.money) && m.money >= 0.f && m.money <= k_max_checkout_money;
 }
 
 } // namespace gsscoop::core

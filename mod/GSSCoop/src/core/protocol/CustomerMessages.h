@@ -1,11 +1,14 @@
 #pragma once
 // Customer messages (docs/protocol.md, "Customers"); part of the Message variant in Protocol.h.
+#include "Checks.h"
 #include "MsgType.h"
 #include "core/Types.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace gsscoop::core
@@ -51,6 +54,9 @@ struct CustomerGoneMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerGone;
     NetId id{k_no_entity};
+
+    static constexpr auto k_fields = std::tuple{&CustomerGoneMsg::id};
+    bool valid() const { return id != k_no_entity; }
 };
 
 inline constexpr std::uint8_t k_pose_hidden = 1;      // the host hides the actor
@@ -86,6 +92,12 @@ struct CustomerAnimMsg
     NetId id{k_no_entity};
     CustomerAnimKind kind{CustomerAnimKind::Action};
     std::int32_t anim{};
+
+    static constexpr auto k_fields = std::tuple{&CustomerAnimMsg::id, &CustomerAnimMsg::kind, &CustomerAnimMsg::anim};
+    bool valid() const
+    {
+        return id != k_no_entity && (kind == CustomerAnimKind::Action || kind == CustomerAnimKind::Dialog);
+    }
 };
 
 // A montage the host's customer started (getting in or out of a car, paying, ...).
@@ -97,11 +109,18 @@ struct CustomerMontageMsg
     std::string montage;  // object path of the UAnimMontage
     float rate{1.f};
     float start{};
+
+    static constexpr auto k_fields = std::tuple{&CustomerMontageMsg::id, &CustomerMontageMsg::mesh,
+                                                &CustomerMontageMsg::montage, &CustomerMontageMsg::rate,
+                                                &CustomerMontageMsg::start};
+    bool valid() const { return id != k_no_entity && !mesh.empty() && !montage.empty(); }
 };
+
+inline constexpr std::uint8_t k_task_result_max = 2;
+inline constexpr float k_max_fuel_amount = 100000.f;
 
 // What a host customer is doing: its current task, the station it targets and who serves it.
 // Sent when any of these change and to joining players.
-inline constexpr std::uint8_t k_task_result_max = 2;
 
 struct CustomerTaskMsg
 {
@@ -112,9 +131,16 @@ struct CustomerTaskMsg
     PlayerId assistant{k_no_player};  // the player serving it
     std::uint8_t result{};            // ETaskResult of the task: 0 success, 1 failed, 2 ignore
     float fuel{};                     // AAICharacterBase.FuelAmount: what it wants at a pump
-};
 
-inline constexpr float k_max_fuel_amount = 100000.f;
+    static constexpr auto k_fields = std::tuple{&CustomerTaskMsg::id, &CustomerTaskMsg::task,
+                                                &CustomerTaskMsg::target, &CustomerTaskMsg::assistant,
+                                                &CustomerTaskMsg::result, &CustomerTaskMsg::fuel};
+    bool valid() const
+    {
+        return id != k_no_entity && !task.empty() && result <= k_task_result_max && std::isfinite(fuel) &&
+               fuel >= 0.f && fuel <= k_max_fuel_amount;
+    }
+};
 
 struct BasketItem
 {
@@ -141,6 +167,14 @@ struct CheckoutResultMsg
     NetId customer{k_no_entity};
     std::uint8_t result{};  // ETaskResult
     float money{};          // what the game would have paid, tip included
+
+    static constexpr auto k_fields = std::tuple{&CheckoutResultMsg::station, &CheckoutResultMsg::customer,
+                                                &CheckoutResultMsg::result, &CheckoutResultMsg::money};
+    bool valid() const
+    {
+        return station != k_no_entity && customer != k_no_entity && result <= k_task_result_max &&
+               std::isfinite(money) && money >= 0.f && money <= k_max_checkout_money;
+    }
 };
 
 // Where the host's customers and their cars are, sent with the player transforms.

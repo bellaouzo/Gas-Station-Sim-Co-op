@@ -17,20 +17,10 @@ bool read(ByteReader& r, WelcomeMsg& m);
 
 // CustomerCodec.cpp
 void write(ByteWriter& w, const CustomerSpawnMsg& m);
-void write(ByteWriter& w, const CustomerGoneMsg& m);
 void write(ByteWriter& w, const AiTransformsMsg& m);
-void write(ByteWriter& w, const CustomerAnimMsg& m);
-void write(ByteWriter& w, const CustomerMontageMsg& m);
-void write(ByteWriter& w, const CustomerTaskMsg& m);
 void write(ByteWriter& w, const CheckoutBasketMsg& m);
-void write(ByteWriter& w, const CheckoutResultMsg& m);
 bool read(ByteReader& r, CustomerSpawnMsg& m);
-bool read(ByteReader& r, CustomerGoneMsg& m);
 bool read(ByteReader& r, AiTransformsMsg& m);
-bool read(ByteReader& r, CustomerAnimMsg& m);
-bool read(ByteReader& r, CustomerMontageMsg& m);
-bool read(ByteReader& r, CustomerTaskMsg& m);
 bool read(ByteReader& r, CheckoutBasketMsg& m);
-bool read(ByteReader& r, CheckoutResultMsg& m);
 
 } // namespace gsscoop::core
