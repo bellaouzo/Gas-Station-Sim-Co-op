@@ -8,6 +8,36 @@ A checklist for wiring a new game system into co-op. Every existing system follo
 - Decide what the host owns. The usual answer is everything: clients report what they did, the host applies it and sends the result back. Anything random is rolled on the host only.
 - Check the Trello card for the sync work and move it to In Progress.
 
+## Generic pieces
+
+Much of the game's state needs no logic of its own: the host's value or call just has to happen on every client. Two tables in `game/mirror/MirrorTables.cpp` cover that without a new module or message. Check them before starting at step 1.
+
+| Piece | Use it when | Setting |
+|---|---|---|
+| Field mirror (`game/mirror/FieldMirror`) | Clients only show or read a value the host owns: prices, levels, unlock flags, counters. The whole value is the truth, and a client never changes it itself | `[Sharing] CopyHostValues` |
+| Call forwarding (`game/mirror/CallForward`) | Running the same function on the client gives the same result: a setter with a value the host decided, an "Update..." or display event. Mark it `block_local` when the client's own call must not run (host-only logic) | `[Sharing] RepeatHostEvents` |
+| A custom module (steps 1 to 9) | Clients act and the host must approve or merge it (deltas, locks, purchases), high-rate streams, spawning actors, or values that don't survive as text | its own |
+
+One row each:
+
+```cpp
+// FieldEntry: name, target, class, properties, period (s), update function on the client, own switch
+{"fuel sell prices", Target::Singleton, L"TrafficManagerSubsystem", "FuelSellPrices", 1.0, nullptr, nullptr},
+// CallEntry: function path, target, block_local, parameters left at their default, own switch
+{"/Script/GSS2.TrafficManagerSubsystem:SetFuelSellPrice", Target::Singleton, false, "ActionInstigator", nullptr},
+```
+
+- **Targets:** `Target::Singleton` finds the one live object of the class on each machine (the GameState, a subsystem), never by path, since runtime names differ. `Target::Entities` means every actor of the class in `EntityRegistry` for fields, and the actor the function ran on for calls. Register the class first (step 8).
+- **Update function:** many values only redraw through a setter or an update event (the `docs/systems/` docs name them). Put its name in the field entry; the client calls it with default arguments after writing a changed value.
+- **Arguments:** every input parameter is sent as text. List the ones that won't import on the client (an object of the host's world such as an instigator) in the parameters left at their default.
+- **New rows** start behind their own `[Debug] Test...` switch, off by default, until a two-player test passes. Then set the switch to `nullptr` (the row follows the table's `[Sharing]` setting, which is on by default) and add a row to the README's "What syncs".
+- **The wire:** rows are sent by index, so adding, removing or reordering one needs a `k_protocol_version` bump. No message or codec changes.
+- **Limits:**
+  - A value or argument must survive `ExportTextItem` and `ImportText`: numbers, bools, enums, names, strings, structs and arrays of them do. Object references only import if the same path exists on the client (level actors, assets), not runtime-spawned objects. Each text is at most 4096 bytes.
+  - Out parameters and return values aren't sent, so a function whose result the client needs back isn't a fit.
+  - The host sends a field only when it changes. A value the client's own game changes stays wrong until the host's next change, so block or skip the client logic that changes it (step 7).
+  - A listed call made inside another listed call isn't sent on its own. Natives called straight from Blueprint bytecode can't be blocked on the client (ADR 0002); block their Blueprint caller in `ClientAuthority` instead.
+
 ## 1. Scaffold and pure logic in `core/sync/`
 
 - Run `.\scripts\new-system.ps1 -Name <X> [-Folder <game subfolder>]` (`-Folder` is the `game/` subfolder, such as `shop`, and defaults to the name in snake case). It writes:

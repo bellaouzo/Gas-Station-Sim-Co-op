@@ -6,7 +6,7 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 23. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
+Current as of protocol 24. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
 
 | What | How it works | Setting |
 |---|---|---|

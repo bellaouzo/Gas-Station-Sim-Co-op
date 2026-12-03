@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Wire messages can list their fields once (`k_fields`) instead of having a hand-written encoder and decoder. The money, clock, stock, lock, action and most session messages use it now; the bytes on the wire are unchanged.
 
 ### Added
+- **Generic sync tables:** game values and events that need no logic of their own can now be shared by adding a row to a table instead of writing a module. The field mirror copies the host's property values to everyone (`[Sharing] CopyHostValues`), and call forwarding repeats the host's function calls in everyone's game (`[Sharing] RepeatHostEvents`). Nothing is shared this way by default yet: the two fuel price test rows are behind `[Debug] TestCopyFuelPrice` and `TestRepeatFuelPrice`, both off. Protocol 24.
 - `scripts\package.ps1` builds the mod and zips a ready-to-install `Win64` folder (UE4SS, its stock mods and GSSCoop, without game files, dumps, logs or your settings) to `GSSCoop.zip` on the Desktop, to send to other players.
 - Research tooling:
   - `scripts\dump-game.ps1 -Full` also writes the UHT headers and the Blueprint call lists, tries to load every asset first, and puts the UE4SS settings back afterwards.

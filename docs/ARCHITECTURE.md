@@ -37,7 +37,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 
 #### `core/protocol/`
-- **`Protocol`, `CustomerMessages`, `StockMessages`, `WorldMessages`, `MsgType`:** the binary wire format from `docs/protocol.md`: the message structs (each names its type as `k_type`), `encode`, and `decode`, which rejects anything malformed.
+- **`Protocol`, `CustomerMessages`, `StockMessages`, `WorldMessages`, `MirrorMessages`, `MsgType`:** the binary wire format from `docs/protocol.md`: the message structs (each names its type as `k_type`), `encode`, and `decode`, which rejects anything malformed.
 - **`Fields`:** the generic `write` and `read` for any struct that lists its wire fields as `k_fields` and checks itself with an optional `valid()`. Most messages use it.
 - **`Codec`:** the hand-written `write` and `read` for messages with custom checks or layouts, in `SessionCodec.cpp` and `CustomerCodec.cpp`. `Protocol.cpp` finds the reader by `k_type`, whichever style the message uses.
 
@@ -58,6 +58,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`StockSync`:** per-shelf, per-product counts; spots changes between readings (a missing product counts as 0).
 - **`LockTable`:** who holds which station; first claim wins, a leaving player's locks are freed.
 - **`CustomerTasks`:** what each host customer is doing. `stage_of` maps a task class to a stage (travelling, waiting, shopping, paying, fueling, service). The host side reports only changes; the client side mirrors `CustomerTask` and lists the customers at a station in arrival order.
+- **`FieldSync`:** the field mirror's bookkeeping: when each entry is due, which fields' text changed since the host last sent them, the snapshot for joiners, and the client's values that wait for their object.
 - **`CustomerRoster`:** the host's live customers and their cars by net id. The host side dedupes spawns, reuses a car's id for a second passenger and reports gone actors; the client side mirrors `CustomerSpawn` / `CustomerGone`.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
@@ -101,9 +102,16 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
   - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
   - The client resolves ids by object path or by class and position, holds weak references, and retries unresolved ones every 2 s.
+- **`PropertyText`:** a property's value as export text and back (`ExportTextItem` / `ImportText`), a function's parameters, and `ParmsBlock`, a `ProcessEvent` parameter block whose parameters are constructed and destroyed properly.
 - **`ActorRead`:** small actor reads shared by the registry and the customer code: handle, class path, location, pose, and whether an actor is live or hidden.
 - **`ReplicaSpawn`:** shared by the replica classes: loads a class on demand (`LoadClassAsset_Blocking`), spawns it deferred with `AutoPossessAI` disabled, and teleports actors.
 - **`ScriptDump`:** a research aid. It logs a Blueprint function's bytecode with the properties and functions it refers to, which shows what a check reads when no trace can (casts and field reads aren't calls).
+
+#### `game/mirror/`
+- The generic pieces from `docs/systems/ADDING.md`: state and events that need no logic of their own are rows in `MirrorTables.cpp`, sent by table index (`docs/protocol.md`, "Mirrored values and forwarded calls").
+- **`FieldMirror`:** the host reads each switched-on entry's properties as export text every period and broadcasts changes (`FieldValues`); joiners get all of them. Clients write them back and call the entry's update function. `[Sharing] CopyHostValues`.
+- **`CallForward`:** hooks each listed function; the host sends a call's input arguments (`ForwardedCall`) and clients call the same function on their own object through `ProcessEvent`, optionally skipping their own calls of it. `[Sharing] RepeatHostEvents`.
+- **`MirrorTargets`:** finding a table's object (a singleton by class, cached weakly; an entity by net id), the once-per-entry problem log, and `ReplayScope`, which the tables' own hooks check so a replay is never forwarded or blocked.
 
 #### `game/session/`
 - **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Connection] Method`). It also fills the handshake's game identity (Steam build id and installed DLCs).
