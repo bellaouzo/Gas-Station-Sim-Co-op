@@ -1,283 +1,199 @@
 # Customers & AI spawning (incl. trunk loot RNG)
 
-> **Status:** draft.
-> **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (Trace 1), `research/traces/2026-12-01_customer-visit-angry.log` (Trace 2), dump build `research/dumps/build-22000268`.
+> **Status:** syncing. Clients show the host's customers and cars as inert replicas (spawn, gone, poses, paint, montages, one-off animations, task state) and skip their own spawning, and they can serve host customers at the register and the pump. Still to do: popularity, trunk loot, the client's exit trigger destroying replicas, claiming the host's customer while a client serves it, car lamps and per-customer mood icons, and litter from replicas.
+> **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (Trace 1), `research/traces/2026-12-01_customer-visit-angry.log` (Trace 2), `research/traces/2026-12-01_register-checkout-params.log`, the patience run, bytecode `research/dumps/build-22000268-full/bytecode/`, headers `research/dumps/build-22000268/CXXHeaderDump/`.
+> **Needed by:** the Customers & AI cards, including "Host keeps a customer waiting while a client checks it out".
 
 ## Summary
 
-`UAIManager` (BP `AIManager_BP_C`, a component on the game state) picks a random vehicle, character and task list, then spawns a customer car with an AI driver. The driver runs a task chain (`UTaskBase` subclasses such as `GoToHome_C`, `GoRelaxCustomer_C`, `TakeProduct_Base_C`, `GoToCash_C`, `TakeFuel_C`) through a behaviour tree, and despawns when it reaches an `ExitPoint_BP`. Every step is driven by local RNG and timers. A task that ends in `TaskFalse` (for example an abandoned checkout) runs `AIHumanBase_BP_C:Task Result`, which calls `GSSGameState:UpdateHappyAngry` (the global popularity counter) and `GSSGameState:AddCashMoney`, then the customer walks home. Co-op therefore needs the host to make every spawn, task, loot, mood and despawn decision, and clients to show replicas without running their own spawner.
+`UAIManager` (BP `AIManager_BP_C`, a component on the game state) picks a random vehicle, character and task list, then spawns a customer car with an AI driver. The driver runs a chain of `UTaskBase` tasks (`GoToHome_C`, `GoRelaxCustomer_C`, `TakeProduct_Base_C`, `GoToCash_C`, `TakeFuel_C`) through a behaviour tree and despawns at an `ExitPoint_BP`. Every step uses local RNG and timers, and a finished task runs `AIHumanBase_BP_C:Task Result`, which pays and changes the global popularity. So the host makes every spawn, task, loot, mood and despawn decision, and clients show replicas without running their own spawner. That part ships; see "Implemented" below.
 
 ## Classes
 
 | Class | Kind | Role |
 |---|---|---|
-| `UAIManager` (`/Script/GSS2.AIManager`) | native | Spawner: random vehicle/character/tasks, spawn limits, task chances |
-| `AIManager_BP_C` (`/Game/Blueprints/Managers/AIManager_BP`) | BP | Overrides `TrySpawnVehicle`, `GenerateCustomerTask`, `GenerateVehicleTask`. Instance `AIManager_BP1` |
-| `GSSGameState_BP_AiManger_C` | BP | Game state that owns `AIManager_BP1` (field `AIManager_BP1`) |
-| `AAISpawnPoint` / `AISpawnPoint_BP_C` | native/BP | Spawn timer (`MinTime`, `MaxTime`, `TimeToSpawn`), traffic impact, `ExitPoint` |
-| `AAIExitPoint` / `ExitPoint_BP_C` | native/BP | Overlap box that triggers despawn; has a `Home` actor |
-| `AAICharacterBase` → `AIHumanBase_BP_C` → `AIHuman_NBM_{Female,Male}_BP_C` → `Customer_NBM_*_C` | native/BP | The customer pawn. `Customer_*` headers are empty subclasses (appearance is in class defaults) |
-| `ACharacterController` → `AI_Human_C` | native/BP | Customer AI controller: `StartAI`, `InitiativeTask`, `StopInitiativeTask` |
-| `UTaskBase` → `UGSSTask` → `UIteractableActorTask` → `GoToHome_C` | native/BP | One step of a customer's plan |
-| `GoRelaxCustomer_C`, `GoToLotteryRelax_C`, `TakeLotteryTicket_C` | BP tasks | First steps after leaving the car (Trace 2). The lottery tasks finish at once on this save |
-| `TakeProduct_Base_C` → `TakeSoftDrink_C`, `TakeFood_C` | BP tasks | Shopping: `GenerateShoppingList` (`Chance Roll`), `PickValidShelves`, `PickSpecificShelf`, `TakeProduct` |
-| `UTaskCash` → `GoToCash_C` | native/BP | Queue at the register and pay. `OnTaskSuccess` / `OnTaskFailure`, `OnAnimEnd` |
-| `ACashShop` / `CashShop_BP_C` | native/BP | Register: queue, checkout minigame, strikes (details in `shop.md`) |
-| `Happy_Widget_C`, `TestScalingWidget_C` | BP widgets | HUD popularity bar and one per-customer mood widget (`UpdateHappy`) |
-| `AGSSWheeledVehicle` → `00_Vehicle_C` → e.g. `AmericanPickup_BP_C`, `NewCar_08_BP_C` | native/BP | Customer car; holds `Driver`, path points, parts, `ItemInventory` |
-| `AAIVehicleController` / `AIVehicleController_BP_C` | native/BP | Vehicle AI controller (`VehicleState`, `VehicleMoveState`) |
-| `UNewVehicleMovementComponent` | native | Spline driving, obstacle checks, teleport, road-end destroy |
-| `APathfindingManager` / `PathManager_BP_C` | native/BP | Road graph search (`FindPath`) over `APathPoint`s |
-| `APathPoint` (e.g. `UnlimitedPoint_BP_C`) | native | Road/parking node; reserve/unreserve per actor |
-| `AGSSWayPoint` | native | Walk target for a customer (`OwnerAICharacter`) |
-| `ABackMask` → `00_MaskBack_C` → e.g. `NewCar_08_MaskBack_C` | native/BP | Trunk (a `AVehiclePart`); rolls loot at BeginPlay |
-| `UInventoryComponent` | native | Item slots and money of the trunk/vehicle/character |
-| `UTrafficManagerSubsystem` | native | Traffic impact and traffic events (feeds spawn rate) |
-| `URushHourEvent` | native | `PickRandomHour` → `SelectedHour` |
-| `UDA_SpecificShoppingAITask` | native data asset | `SpecificShoppingTypeTasks` (`FSpecificShoppingTypeTask` with `PercentChance`) |
-| `AGSSNPAIManager` / `GSSAIManager_BP_C`, `AGSSNPAICharacterBase` | native/BP | Separate "NopeAISystem" NPCs (`SpawnJoe`, `Gender`, `LanguageAccent`). Not seen in the trace; likely story NPCs, not customers (hypothesis) |
+| `UAIManager` (`/Script/GSS2.AIManager`) | native | Spawner: random vehicle, character and tasks, spawn limits, task chances |
+| `AIManager_BP_C` (`/Game/Blueprints/Managers/AIManager_BP`) | BP | Overrides `TrySpawnVehicle`, `GenerateCustomerTask`, `GenerateVehicleTask`, `SetupDeliveryCars`. Instance `AIManager_BP1` on `GSSGameState_BP_AiManger_C` |
+| `AAISpawnPoint` / `AISpawnPoint_BP_C` | native / BP | Spawn timer (`MinTime`, `MaxTime`), traffic impact, `ExitPoint` |
+| `AAIExitPoint` / `ExitPoint_BP_C` | native / BP | Overlap box that destroys a car and its riders |
+| `Customer_NBM_*_C` | BP | The customer pawn. Parents `AIHuman_NBM_Female_BP_C` / `AIHuman_NBM_Male_BP_C`, `AIHumanBase_BP_C`, `AAICharacterBase`. Appearance is in class defaults |
+| `ACharacterController` / `AI_Human_C` | native / BP | Customer AI controller: `StartAI`, `InitiativeTask`, `StopInitiativeTask` |
+| `UTaskBase`, `UGSSTask`, `UIteractableActorTask` | native | Task bases. `GoToHome_C` is the first task of every customer |
+| `GoRelaxCustomer_C`, `GoToLotteryRelax_C`, `TakeLotteryTicket_C` | BP tasks | First steps after leaving the car |
+| `TakeProduct_Base_C` (`TakeSoftDrink_C`, `TakeFood_C`) | BP tasks | Shopping: `GenerateShoppingList` (`Chance Roll`), `PickValidShelves`, `PickSpecificShelf`, `TakeProduct` |
+| `UTaskCash` / `GoToCash_C` | native / BP | Queue at the register and pay. `OnTaskSuccess`, `OnTaskFailure`, `OnAnimEnd` |
+| `TakeFuel_C` | BP task | Queue at a pump (`fuel.md`) |
+| `ACashShop` / `CashShop_BP_C` | native / BP | Register (`shop.md`) |
+| `Happy_Widget_C`, `TestScalingWidget_C` | BP widgets | HUD popularity bar; one mood widget per customer (`UpdateHappy`) |
+| `AGSSWheeledVehicle` / `00_Vehicle_C` (`AmericanPickup_BP_C`, `NewCar_08_BP_C`, ...) | native / BP | Customer car: `Driver`, path points, parts, `ItemInventory` (`vehicles.md`) |
+| `AAIVehicleController` / `AIVehicleController_BP_C`, `UNewVehicleMovementComponent` | native / BP | Car AI and spline driving |
+| `APathfindingManager` / `PathManager_BP_C`, `APathPoint`, `AGSSWayPoint` | native / BP | Road graph, reservations, walk targets |
+| `ABackMask` / `00_MaskBack_C` (`NewCar_08_MaskBack_C`, ...) | native / BP | Trunk; rolls loot at BeginPlay |
+| `UInventoryComponent` | native | Item slots and money of trunk, car and character |
+| `UTrafficManagerSubsystem`, `URushHourEvent` | native | Traffic events and rush hour (spawn rate) |
+| `AGSSNPAIManager` / `GSSAIManager_BP_C`, `AGSSNPAICharacterBase` | native / BP | Separate "NopeAISystem" NPCs, not customers (hypothesis) |
 
 ## State
 
 | Where (`Class.Field`) | Type | Meaning | Changes when |
 |---|---|---|---|
-| `UAIManager.MaxVehiclesOnMap` / `MaxCinemaVehiclesOnMap` | int32 | Customer count cap | `SetMaxVehiclesOnMap`, upgrades (hypothesis) |
-| `UAIManager.ChanceFuel` / `ChanceRepair` / `ChanceCarWash` | float | Visit-type chances | Config / progression (hypothesis) |
-| `UAIManager.*Percent` (`ToiletPercent`, `FoodPercent`, `SoftDrinksPercent`, `DLCAirstrip_*Percent`, ...) | float | Shopping-task chances | `ResetFrequenceOfTasks(Variation)` (hypothesis) |
-| `UAIManager.ValidCustomerShopTasks` | `TArray<FCustomerShopTask>` | Task class + `PercentageChance` | Unlocks (hypothesis) |
+| `UAIManager.MaxVehiclesOnMap`, `ChanceFuel` / `ChanceRepair` / `ChanceCarWash`, `*Percent`, `ValidCustomerShopTasks` | int32, floats, array | Caps and task chances | Upgrades, `ResetFrequenceOfTasks` (hypothesis) |
 | `UAIManager.VehiclesToSpawn`, `VIPVehicles`, `NBM_NormalCharactersToSpawn`, ... | soft class arrays | Spawn pools | Static / DLC |
-| `UAIManager.CurrentSpawnPoint` | `AAISpawnPoint*` | Last spawn point | `SetCurrentSpawnPoint` |
-| `AAISpawnPoint.MinTime` / `MaxTime` / `TimeToSpawn` | float | Spawn timer window and countdown | Every tick / `SetTime`, `OnTrafficImpactUpdated` |
-| `AAISpawnPoint.LastVehicleSpawned` | `AGSSWheeledVehicle*` | Last car from this point | Each spawn |
-| `UTrafficManagerSubsystem.CurrentTrafficEventID` / `UpcomingTrafficEventID` (+ start times) | int32, `FTimeStruct` | Traffic events that scale spawns | `TryScheduleNextTrafficEvent`, game time |
-| `URushHourEvent.SelectedHour` | int32 | Rush hour | `PickRandomHour` (RNG) |
-| `AAICharacterBase.TaskList` | `TArray<FTaskStruct>` | Remaining plan (`TaskBase` class, `TasksProgress`, `TargetActor`) | Spawn, `GetNextTask` |
-| `AAICharacterBase.CurrentActiveTask` | `UTaskBase*` | Running task | `StartTask` / `FinishEndTask` |
-| `AAICharacterBase.Vehicle`, `Home`, `TargetActor` | actor ptrs | Own car, home anchor, current target | Spawn / tasks |
-| `AAICharacterBase.AICharacterInfoStruct` | `FAICharacterStruct` | Gender, ground type, `Name`, `CharacterTraits` | Spawn |
-| `AAICharacterBase.MovementType`, `bIsParkingSpotCustomer`, `FuelAmount` | misc | Movement mode, parking, fuel need | Tasks |
-| `AAICharacterBase.TotalHappy` / `TotalAngry` | int32 | Sit next to `TotalWorkTime`, `TotalMoneyEarnedForPlayer`, so probably employee stats, not customer mood (hypothesis). Not touched in Trace 2 | Unknown |
-| `UTaskBase.TaskResult` (`ETaskResult`: `TaskSuccess`, `TaskFalse`, `TaskIgnore`), `RenownReason` (`ERenown_Reasons`) | enums | Task outcome and the popularity reason it reports | `FinishBeginTask(TaskState, FinishReason)` |
-| `UTaskBase.LeftTime`, `WaitTime`, `TimeToAutoFInishTask`, `ShouldFinishOnGameLoad`, `TasksProgress`, `Assistant`, `bIsGoHomeTask` | misc | Patience timer (hypothesis), auto-finish, save flag, helper player | Task lifecycle; `SetShouldFinishOnGameLoad` on failure |
-| `TakeProduct_Base_C` shopping list | BP vars | Products and shelves to visit | `GenerateShoppingList` (RNG `Chance Roll`), `TakeProduct` |
-| `GoToCash_C.IsBlockingTaskResetByResetQueue` | bool | Guards the periodic queue reset (hypothesis) | Queue reset |
-| `AInteractableActor` queue (`QueueType`, `IgnoreQueue`; `AddToQueue` / `LeaveQueue` / `ResetQueue`) | misc | Who waits at a building (register here) | `GoToCash_C:StartTask` |
-| `ACashShop.bCustomerWaitingToBeServed`, `bMinigameActive`, `StrikeCounter` | bool/int32 | Register state (with `shop.md`) | Customer arrives, minigame start/cancel |
-| `AGSSGameState.HappyAmount`, `PopularityLevel` (thresholds in `DTHappyAngryThreshold`) | int32 | **Global popularity counter** shown on the HUD | `UpdateHappyAngry(Count, Instigator, SourceOfRenown, HappyReason)` |
-| `AGSSGameState.CashMoney`, `Strike` | float/int32 | Register earnings stat, cashier streak (economy doc) | `AddCashMoney` in `Task Result` |
-| `AGSSWheeledVehicle.VehicleID` | `FGuid` | Vehicle identity (save use: hypothesis) | Spawn |
-| `AGSSWheeledVehicle.Driver`, `StartPathPoint`, `EndPathPoint`, `CurrentPathPoints`, `CurrentSpline`, `VehicleMovementState` | misc | Route and driver | `PreStartDriving`, `StartDriving`, `FindPath` |
-| `UNewVehicleMovementComponent.DriveState`, `CurrentSpeed` | enum, float | Drive state machine | Tick |
-| `APathPoint.IsOccupied` / `IsExhausted` | bool | Reservation | `Start/StopReservePathPoint` |
-| `ABackMask.LockDifficulty`, `AvailableLockPicks`, `HardLevel`, `bWasInteraction` | int32/float/bool | Trunk lock | BeginPlay roll, lockpicking |
-| `ABackMask.ItemInventory` (`Slots`, `money`), `CollectiblesItemsInventory` | components | Trunk loot | `RandomAwards`, looting |
+| `AAISpawnPoint.MinTime` / `MaxTime` | float | Spawn interval window | `SetTime`, traffic impact |
+| `UTrafficManagerSubsystem.CurrentTrafficEventID` / `UpcomingTrafficEventID`, `URushHourEvent.SelectedHour` | int32 | Spawn-rate events | Game time, `PickRandomHour` (RNG) |
+| `AAICharacterBase.TaskList` (0x0668), `CurrentActiveTask` (0x0648) | array, `UTaskBase*` | Plan and running task | Spawn, `GetNextTask`, `FinishEndTask` |
+| `AAICharacterBase.Vehicle`, `Home`, `TargetActor`, `MovementType`, `FuelAmount` | misc | Own car, home anchor, current target, walk/vehicle, fuel wanted | Spawn and tasks |
+| `UTaskBase.Assistant` (0x0040) | `ACharacter*` | Who serves this task (player or employee) | `StartAssistant`; `StopAssistant` (only the nozzle calls it) |
+| `UTaskBase.TaskResult` (0x0071), `RenownReason`, `LeftTime`, `WaitTime`, `ShouldFinishOnGameLoad` | misc | Outcome, popularity reason, patience | Task lifecycle |
+| `GoToCash_C.IsBlockingTaskResetByResetQueue` | bool | Guards the periodic queue restart (hypothesis) | Queue restart |
+| `AGSSGameState.HappyAmount`, `PopularityLevel` | int32 | **Global popularity** on the HUD | `UpdateHappyAngry(Count, Instaginator, SourceOfRenown, HappyReason)` |
+| `AGSSGameState.CashMoney` | float | Register earnings stat (`money.md`) | `AddCashMoney` in `Task Result` |
+| `00_Vehicle_C.DynamicMaterial` | material | Random car paint | `SetupCarColors` (RNG) |
+| `ABackMask.LockDifficulty`, `AvailableLockPicks`, `ItemInventory`, `CollectiblesItemsInventory` | misc | Trunk lock and loot | BeginPlay roll, `OpenMask` |
 
-No `FRandomStream` or seed field exists anywhere in `GSS2.hpp`. The game most likely uses the global unseeded RNG (hypothesis), so clients cannot reproduce rolls by sharing a seed. Results must be replicated.
+No `FRandomStream` or seed exists in `GSS2.hpp`; the game uses the global RNG (hypothesis), so results are replicated, not seeds.
 
 ## Flow
 
-### Spawn (trace 9.367-10.717 s, `AmericanPickup_BP_C` + `Customer_NBM_FE_07_C`; repeated at 12.451 s with `NewCar_08_BP_C` + `Customer_NBM_Ma_51_C`)
+### Spawn (Trace 1 at 9.367 s; `register-checkout-params.log` 6.649 and 7.582 s)
 
-1. `AIManager_BP_C:TrySpawnVehicle` (S) on `AIManager_BP1`: entry. Caller not traced (`AISpawnPoint_BP_C:ReceiveTick` timer, hypothesis).
-2. `AIManager:TrySpawnVehicle` (N): native body.
-3. `AIManager:GenerateRandomTasks` → `AIManager:GenerateTasks` (N): roll the visit type and task list.
-4. `AIManager:RandomCustomerVehicleAndCharacter` → `AIManager:RandomCharacter` (N): roll vehicle and character classes.
-5. About 34 ms later (async soft-class load, hypothesis): `AI_Human_C:ReceiveBeginPlay` / `ReceivePossess`, `AIHumanBase_BP_C:UserConstructionScript`, `InventoryComponent:LoadGameBeginPlay` ×3, `AIHuman_NBM_Female_BP_C:ReceiveBeginPlay` → `AIHumanBase_BP_C:ReceiveBeginPlay`. `AIManager:SpawnAICharacter` never appears, even with the baseline keeping it, so it is called as plain C++.
-6. Vehicle: `Wheel_BP_C:UserConstructionScript` ×4, then (for cars with a trunk) the BackMask roll (see below), then `<Car>_BP_C:ReceiveBeginPlay` → `00_Vehicle_C:ReceiveBeginPlay` → `SetupCarColors`, `SpawnMarkerPoint`; `00_Vehicle_C:VehicleStartSetup`, `VehicleInteractMode` (→ `GSSWheeledVehicle:VehicleInteractMode`), `EnableLamps`; `AIVehicleController_BP_C:ReceiveBeginPlay`.
-7. `AI_Human_C:StartAI` (S) → `CharacterController:InitiativeTask` (N) → `GoToHome_C:InitializeTask` → `TaskBase:InitializeTask` → `GoToHome_C:StartTask` → `TaskBase:StartTask` → `CharacterController:StopInitiativeTask`.
-8. Behaviour tree: `BTS_SearchTransport_C`, `BTS_CheckDriverState_C`, `BTT_MoveToVehicle_C:ReceiveExecuteAI`.
-9. `BTT_MoveToVehicle_C:OnFail_…` → `Item:GetPathPoint` on `Home_C` → `PathPoint:StartReservePathPoint` → `AICharacterBase:SetMovementType`; a montage starts.
-10. `AI_Human_C:StartAIEvent` → `StartAI` fires a second time (≈200 ms after the first).
-11. `ANS_CarEnterWarp_C` notify (10.101) → `BTT_MoveToVehicle_C:OnBlendOut_…` → `VehicleEnteringFinished`, `SetTransforms`.
-12. `GSSWheeledVehicle:PreStartDriving` → `00_Vehicle_C:StartDriving` → `GSSWheeledVehicle:StartDriving` (`EnableLamps`, `VehicleInteractMode`) → `NewVehicleMovementComponent:TryStartDriving`.
-13. `BTT_Drive_C:ReceiveExecuteAI` → `00_Vehicle_C:FindAndGeneratePath` → `PathManager_BP_C:FindAndGeneratePath` → `PathfindingManager:FindPath` (spawns a `SplinelIneTraceActor_C`); `AICharacterBase:GetCurrentTask`.
-14. `BTT_DrivingMode_C:ReceiveExecuteAI`: the car is now driving on its spline.
+1. `AISpawnPoint_BP_C:ReceiveTick` only sets the next tick interval with `RandomFloatInRange(MinTime, MaxTime)` (bytecode). No Blueprint calls `TrySpawnVehicle`, so the native spawn point tick calls `AIManager_BP_C:TrySpawnVehicle(SpawnPoint)` (hypothesis, strong), which calls the native `AIManager:TrySpawnVehicle`.
+2. `AIManager:GenerateRandomTasks` / `GenerateTasks`, then `RandomCustomerVehicleAndCharacter` / `RandomCharacter` roll the visit, the task list and the classes.
+3. About 34 ms later (async class load, hypothesis): `AI_Human_C:ReceivePossess`, `AIHumanBase_BP_C:ReceiveBeginPlay`, the car's wheels, the trunk roll, `00_Vehicle_C:ReceiveBeginPlay` (`SetupCarColors`, `SpawnMarkerPoint`), `VehicleStartSetup`. `AIManager:SpawnAICharacter` is called as plain C++ and never shows as a UFunction.
+4. `AI_Human_C:StartAI`, then `CharacterController:InitiativeTask` starts `GoToHome_C`. `StartAI` fires a second time about 200 ms later.
+5. `BTT_MoveToVehicle_C` gets the driver in (`ANS_CarEnterWarp_C` notify, `VehicleEnteringFinished`), then `GSSWheeledVehicle:PreStartDriving`, `StartDriving`, `BTT_Drive_C:ReceiveExecuteAI`, `PathfindingManager:FindPath`, `BTT_DrivingMode_C:ReceiveExecuteAI`.
 
-The first task is `GoToHome_C` even for a fresh customer, and the "home" is a `Home_C` actor near the spawn. In Trace 2 all 14 cars spawned with `GoToHome_C:InitializeTask` → `StartTask`, and the ones that despawned drove straight to an exit without stopping (`Customer_NBM_Ma_48_C` 8.300 → 98.737 s, the policeman 27.217 → 114.687 s). So a car whose only task is `GoToHome` is probably pass-by traffic, and station visitors get shop tasks via `GetNextTask` after `BTT_LeaveCar` (hypothesis; Trace 2's three station visitors spawned before the recording started).
+A car whose only task is `GoToHome_C` is pass-by traffic; station visitors get shop tasks through `GetNextTask` after `BTT_LeaveCar_C` (hypothesis).
 
-### Task use by a player (fuel, 10.834-11.501 s)
+### A visit (Trace 2, `Customer_NBM_Ma_20_C`)
 
-`FuelPistol_C:PistolUse` → `TaskBase:StartAssistant` on `TakeFuel_C`; `PutDownPistol` → `TaskBase:StopAssistant`. A player assisting a customer task is a task-state change (details in `fuel.md`). The register uses the same call: `CashShop_BP_C:SimpleInteraction` → `TaskBase:StartAssistant` on the front customer's `GoToCash_C` (Trace 2, 102.137 s).
+1. **Arrive** 31.801: `BTT_LeaveCar_C:ReceiveExecuteAI`, `00_Vehicle_C:StopDriving`, `00_Vehicle_C:ExitVehicle`.
+2. **Walk in** 48.951: `GoRelaxCustomer_C` and the lottery tasks finish at once.
+3. **Shop** 48.967 to 76.519: `TakeProduct_Base_C:GenerateShoppingList` (`Chance Roll`, RNG), `PickSpecificShelf`, `TakeProduct`, `Shelf:RemoveProduct`, `InventoryComponent:AddSoftItem`, then `AICharacterBase:GetNextTask` starts `TakeFood_C`. A missing product runs `AIHumanBase_BP_C:CustomerProductNotFound` and picks another shelf, with no popularity change.
+4. **Queue** 76.519: `GoToCash_C:StartTask`, `InteractableActor:AddToQueue`. Every 8.000 s `GoToCash_C:StartTask` runs again for every queued customer in one frame. No Blueprint calls `InteractableActor:ResetQueue` or the task's `StartTask` from outside its own ubergraph, so this timer is native.
+5. **Counter** 82.153: `CashShop:PutProductByCustomer`, `CashShop:ShowProducts`.
+6. **Checkout**: `CashShop_BP_C:SimpleInteraction` calls `StartAssistant` on the front customer's `GoToCash_C`, then the minigame. Paid (`register-checkout-params.log` 15.932): `UI_EndOfMinigameNotification`, `AIHumanBase_BP_C:OnFinishedTask`, `Task Result` (`AddCashMoney(12.32)`, `UpdateHappyAngry(Count=1, SHOP_CUSTOMER_SERVED)`, `GSSPlayerState:AddMoney`), then `GoToCash_C:FinishBeginTask` and `OnTaskSuccess`. Cancelled (Trace 2, 105.054): `CashShop:CancelMinigame`, `Task Result`, `GoToCash_C:OnTaskFailure` (angry dialog), then `GoToHome_C`. `TaskBase:StopAssistant` never runs.
+7. **Leave**: `GoToCash_C:OnAnimEnd`, `TaskBase:FinishEndTask`, `GoToHome_C:StartTask`.
 
-### Full visit ending in an angry checkout (Trace 2, `Customer_NBM_Ma_20_C` in `NewCar_02_BP_C`)
-
-The player was meant to ignore a customer until a patience timeout. **That did not happen.** The customer waited about 20 s at the counter, then the player opened the register and left it mid-checkout, and the cancelled checkout made the task fail. In Trace 2 the tracer's baseline filter muted the spawn functions (`TrySpawnVehicle`, `StartAI`) and the native `TaskBase:StartTask` / `InitializeTask`, so only BP task calls are visible.
-
-1. **Arrive** 31.801: `BTT_LeaveCar_C:ReceiveExecuteAI` → `00_Vehicle_C:StopDriving` → `GSSWheeledVehicle:StopDriving`, `00_Vehicle_C:StopVehicle` → `NewVehicleMovementComponent:TryStopDriving`, `00_Vehicle_C:ExitVehicle`. Exit montage ends 37.467 (`00_Vehicle_C:OnCompleted_…`).
-2. **Walk in** 48.951: `BTT_MoveTo_C:OnSuccess_…`, `AIHumanBase_BP_C:RotateToTarget` → `GoRelaxCustomer_C:FinishBeginTask` → `TaskBase:FinishBeginTask` / `FinishEndTask`. In the same frame `GoToLotteryRelax_C` (Initialize, Start, FinishBegin) and `TakeLotteryTicket_C` (native FinishBegin/FinishEnd only) finish at once (no lottery on this save, hypothesis).
-3. **Shop, drinks** 48.967: `TakeProduct_Base_C:InitializeTask` / `StartTask` on `TakeSoftDrink_C` → `GenerateShoppingList` → `Chance Roll` ×3 (**RNG**) → `PickValidShelves` → `PickSpecificShelf`.
-4. At the shelf 54.334: `StartTask` runs again → `TryGetProductsFromShelf` → `InteractableActor:GetNumPeopleInQueue` (register) → `TakeProduct` ×2 → `Shelf:RemoveProduct` + `InventoryComponent:AddSoftItem` (stock change, see `shop.md`). Take montage ends 57.201; 59.334 `IsShoppingCompleted` → `RecheckShelves` → second shelf at 61.436.
-5. **Next task** 66.419: `IsShoppingCompleted` → `TakeProduct_Base_C:FinishBeginTask` → `TaskBase:FinishBeginTask` → `AICharacterBase:GetNextTask` → `HandleVIPGoesToCash` → `FinishEndTask` → `TakeFood_C` starts (same steps; takes 3 items at 71.536).
-6. **Queue** 76.519: `TakeFood_C` finishes → `GetNextTask` → `GoToCash_C:InitializeTask` → `StartTask` → `InteractableActor:AddToQueue` on `CashShop_BP_2`.
-7. **Queue refresh**: every queued customer's `GoToCash_C:StartTask` → `AddToQueue` runs again in the same frame at 81.553, 89.553, 97.553, 105.553, 113.554 (an exact 8 s period: a shared timer, probably the register's queue reset; hypothesis). 81.553 also raises a HUD side notification (`GSS_Notification_Manager:CreateNotification`).
-8. **At the counter** 82.153: `BTT_MoveTo_C:OnSuccess_…` → `GoToCash_C:StartTask` → `AddToQueue` → notification → `CashShop:PutProductByCustomer` → `CashShop_BP_C:OnCashShopRendering` → `CashShop:ShowProducts`. Ignored until 102.137 (about 20 s; 25.6 s since queueing). No patience-related call fires in that time.
-9. **Player opens the register** 102.137: `CashShop_BP_C:SimpleInteraction` → `TaskBase:StartAssistant` (`GoToCash_C`) → `Item:SimpleInteraction` → minigame UI (`UI_UpdateProductCounters`, `UI_UpdateStrike`, ...). 102.254 `CashShop:SetHoldingItem`.
-10. **Player leaves** 103.954 Escape; 105.054 `CashShop:CancelMinigame` (same frame as `InpActEvt_Interaction_F`) → `CashShop_BP_C:UI_EndOfMinigameNotification` → `AIHumanBase_BP_C:OnFinishedTask` → `AIHumanBase_BP_C:Task Result` → `GSSFunctionLibrary:LoadTaskIfNeeded` ×3, `VIPSubsystem:GetCurrentMapDLC`, `IsVIPBonusActive` → **`GSSGameState:AddCashMoney`** → **`GSSGameState:UpdateHappyAngry`** → `QuestChallengeManager:StatUpdated`, `Happy_Widget_C:OnHappyAngryUpdated`, `TestScalingWidget_C:UpdateHappy` ×3 (one per customer in the shop).
-11. Same frame: `GoToCash_C:FinishBeginTask` → `TaskBase:FinishBeginTask` → `CashShop:OnBeginFinishTaskAICharacter` → notification → `TaskBase:SetShouldFinishOnGameLoad` → **`GoToCash_C:OnTaskFailure`** → `NBM_Head_ABP_C:OnStartDialogAnim_Event_0` (angry face/dialog). `TaskBase:StopAssistant` is never called.
-12. Next customer moves up: 106.537 `Customer_NBM_Ma_57_C`'s `GoToCash_C:StartTask` → `PutProductByCustomer`.
-13. **Leave** 107.337 `GoToCash_C:OnAnimEnd`; 107.820 `TaskBase:FinishEndTask` → `GoToHome_C:InitializeTask` → `StartTask`. 108.054 `CashShop:RemoveMinigameWidgetFromViewportAfterDelay`. The trace ends (120.7 s) before this customer reaches the exit.
-
-Findings:
-
-- **Anger here came from a player action, not a timer or RNG.** No RNG call sits between `CancelMinigame` and `OnTaskFailure`. The patience path (`LeftTime`, `AutoFinishTask`, `LeaveQueue`, `AICharacterBase:CalculateHappyAngry`, `GoToHome(FName Reason)`) never fired; it may run in the muted `TaskBase:TickObject` or outside UFunction calls (hypothesis).
-- **The mood change is global, not per-customer.** `UpdateHappyAngry` changes `AGSSGameState.HappyAmount` / `PopularityLevel` and fires `OnHappyAngryUpdated`; per-customer widgets only redraw. `AddCashMoney` is still called on a failed checkout (amount unknown: 0 or the partly scanned total, hypothesis).
-- **A failed `GoToCash` goes straight to `GoToHome`** after the angry animation (no `GetNextTask` seen). Whether it skips tasks left in `TaskList` is untested.
-- **Product not found** (`Customer_NBM_Ma_10_C`, 91.553): `TakeProduct` → `AIHumanBase_BP_C:CustomerProductNotFound` → frustrated montage (`OnBlendOut_816CE…`) → `RecheckShelves` → another shelf at 96.570. No `UpdateHappyAngry` call.
-- Walking customers also kick trash (`00_TrashItem_C:OnAiCharacterOverlap`), hit `TrashBin_Base_BP_C` overlaps and spawn dirt decals (`Dirty_Feet_C:ReceiveBeginPlay` at 76.769 / 77.053, via `SpawnDirtyActorByCustomer`, hypothesis). These are host-side world changes too.
-- Every 60 s (44.884, 104.887): `ShiftsManager:NextShiftStartsCheck`, `Event_Thief_C:CustomEvent`, `Event_NewEmployee_C:CustomEvent_0` (game-hour random-event checks, hypothesis; belongs in a time doc).
+Anger came from the cancelled checkout, not a timer or RNG. `Task Result` also covers fuel and garage income (`AddFuelMoney`, `AddGarageMoney`) and employee skill multipliers (bytecode).
 
 ### Patience (measured, `patience-unserved` run)
 
-Read live with CoopProbe (`patience.lua`, every 2 s for 4 min 45 s) while nobody was served, with a GSSTracer trace of the same run. Defaults are the task classes' default objects; all fields are on `UTaskBase`.
+| Task | `WaitTime` | What `LeftTime` did |
+|---|---|---|
+| `GoToCash_C` | 60 | Counts down 1/s but the 8 s `StartTask` restart sets it back to 60; never below about 52 |
+| `TakeFuel_C` | 300 | Counted down at the pump past 0 to -19 with nothing happening |
+| `GoToHome_C` | 5 | Not a wait |
 
-| Task | `WaitTime` | `LeftTime` default | `TimeToAutoFInishTask` | `AcceptableRadious` | What `LeftTime` did |
-|---|---|---|---|---|---|
-| `GoToCash_C` (register queue) | 60 | 5 | 7 | 30 | Counts down 1/s from 60, but **every 8.000 s `GoToCash_C:StartTask` runs again for every queued customer in the same frame and resets it to 60**. It never went below ~52, so the three queued customers waited the full run |
-| `TakeFuel_C` (pump) | 300 | 5 | 7 | 50 | At the pump: counted down 1/s from 300 with no reset, **passed 0 and reached -19 with nothing happening**. Second in line (`InLine`): stayed at 300 |
-| `GoToHome_C` | 5 | 5 | 7 | 100 | Not a wait; 27 `FinishBeginTask(TaskIgnore)` as cars reached home |
+No customer gave up in 4 min 45 s: no `AutoFinishTask`, `LeaveQueue`, `OnTaskFailure` or `UpdateHappyAngry`. `TakeFuel_C`'s Blueprint never reads `LeftTime` or calls `AutoFinishTask`; only the native `TaskBase:TickObject` could act on it. There is no patience timer to sync.
 
-**No customer gave up.** The trace has no `AutoFinishTask`, `LeaveQueue`, `LeaveFuelStation`, `AddReasonToStopTask`, `OnTaskFailure` or `UpdateHappyAngry` in the whole run; every `FinishBeginTask` was `TaskIgnore` from `GoToHome_C`. So on this build and save, waiting doesn't anger or remove customers: anger comes from a cancelled or failed checkout (Trace 2), not from a timeout. Why `TakeFuel_C` ignores its expired `LeftTime` is unknown (a setting, or a check that only runs on some event) *(hypothesis)*.
+### Despawn (Trace 1 at 2.584 s; 13 more in Trace 2)
 
-For co-op: there is no patience timer to sync. The host's queue refresh keeps resetting register patience, and replicas don't need `LeftTime`.
+`ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature` runs the exit's ubergraph, which (bytecode) broadcasts `OnVehicleFinishTrace`, calls `DestroySelf` on every actor attached to the car (the riders), and `K2_DestroyActor` on the car and its `VehiclesParts`. The rider's `AIHumanBase_BP_C:DestroySelf` finishes `GoToHome_C`, ends the waypoint and montage manager, and `PathPoint:StopReservePathPoint` frees the road node. `NewVehicleMovementComponent:TryDestroyActorOnRoadEnd` is a second path that never showed in a trace.
 
-### Despawn (2.584 s `Customer_NBM_FE_12_C`; also 9.601 s and 10.034 s)
+### Trunk loot (Trace 1 at 12.484 s, before the car's BeginPlay)
 
-1. `ExitPoint_BP_C:BndEvt__StaticMesh_…_ComponentBeginOverlapSignature…` (S): the customer reaches the exit.
-2. `SplinelIneTraceActor_C:DestroySelf` (route helper).
-3. `AIHumanBase_BP_C:DestroySelf` (S).
-4. `GoToHome_C:FinishBeginTask` → `TaskBase:FinishBeginTask` → `TaskBase:FinishEndTask` (N).
-5. `GSSWayPoint:EndPlayAITargetPoint`, `NPC_MontageManager_BP_C:ReceiveEndPlay` → `DespawnSpawnedActosInHands`.
-6. `AIHumanBase_BP_C:ReceiveDestroyed`.
-7. `PathPoint:StopReservePathPoint` on `UnlimitedPoint_BP_C`.
-
-Trace 2 shows 13 more despawns with the same order. For customers that used the register earlier, `TaskBase:FinishBeginTask` also calls `CashShop:OnBeginFinishTaskAICharacter` (28.817, 73.736, 77.686 s): the register stays bound to the customer's `OnBeginFinishTaskCharacter` delegate.
-
-No vehicle destroy event is in either trace. The car is probably removed by `NewVehicleMovementComponent:TryDestroyActorOnRoadEnd` or with the driver (hypothesis).
-
-### Trunk loot roll (12.484 s, `NewCar_08_MaskBack_C`, during step 6, before `NewCar_08_BP_C:ReceiveBeginPlay`)
-
-1. `00_MaskBack_C:ReceiveBeginPlay` (S).
-2. `BackMask:SetAvailableLockPicks`, `BackMask:SetLockDifficulty` (N).
-3. `00_MaskBack_C:RandomAwards` (S) → `BackMask:AwardProduct` → `BackMask:AwardDecoration` → `00_MaskBack_C:RandomCards` (→ `GSSGameState:GetCollectibleItemsManager`) → `BackMask:AwardMoney` → `InventoryComponent:AddMoneyInventory` on `ItemInventory`.
-4. Later: `00_MaskBack_C:UpdateVehiclePart` → `VehiclePart:UpdateVehiclePart`.
-
-`AwardMoney(ChanceToGet, MinMoney, MaxMoney, out Money)` and `AwardProduct/AwardDecoration(ChanceToGet, MaxAmount, MaxCategory, out ItemClass[], out Amount[])` are the RNG sites. The `AmericanPickup_BP_C` spawn shows no BackMask calls, so not every car has a lootable trunk.
+`00_MaskBack_C:ReceiveBeginPlay` sets `BackMask:SetAvailableLockPicks` / `SetLockDifficulty`, then `00_MaskBack_C:RandomAwards` calls `BackMask:AwardProduct`, `AwardDecoration`, `RandomCards` and `AwardMoney` (the RNG sites) and fills `ItemInventory`. Not every car has a lootable trunk. Opening it (`00_MaskBack_C:OpenMask`, which enters the trunk's ubergraph; the split between events is a hypothesis) pays the loot money with `GSSPlayerState:AddMoney`, adds cards with `CollectiblesInventoryComponent:AddCollectibleCard` and exports the items (`InventoryComponent:ExportInventoryItems`).
 
 ## Hook points
 
-UE4SS `RegisterHook` gives pre/post callbacks but cannot cancel a call. Suppression needs a skip in the `ProcessLocalScriptFunction` / ProcessEvent path (GSSTracer already hooks these) or a game-side lever (hypothesis).
+UE4SS can't cancel a call; `HookRegistry::block` skips Blueprint functions in `ProcessLocalScriptFunction` and natives in ProcessEvent. A native called from Blueprint bytecode can't be skipped; block its Blueprint caller (ADR 0002).
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| `AIManager:RandomCustomerVehicleAndCharacter` | post (host) | Read `OutVehicle` / `OutCharacter` soft classes for `SpawnCustomer` |
-| `AIManager:GenerateRandomTasks` | post (host) | Read `OutOptymalizeType`, `OutbIsParkingSpotCustomer` |
-| `AI_Human_C:StartAI` | post (host) | **Main spawn detection.** Pawn, vehicle and first task all exist here. Read `AICharacterBase.Vehicle`, `Home`, `TaskList`, `CurrentActiveTask`, transforms → broadcast `SpawnCustomer`. Fires twice per customer; dedupe by pawn |
-| `00_MaskBack_C:RandomAwards` | post (host) | Read `ItemInventory`, `CollectiblesItemsInventory`, `LockDifficulty`, `AvailableLockPicks` → buffer, then send `TrunkLoot` after the car's `SpawnCustomer` |
-| `TaskBase:StartTask` / `TaskBase:FinishBeginTask` / `TaskBase:FinishEndTask` | post (host) | Broadcast `CustomerTaskChanged` (task's `AICharacterBase` → netId) |
-| `TaskBase:StartAssistant` / `StopAssistant` | post (host) | Task assistant changes (shared with `fuel.md`). `StopAssistant` does not fire on `CashShop:CancelMinigame`, so also watch the cancel |
-| `AICharacterBase:GetNextTask` | post (host) | Read the new `CurrentActiveTask` (BP task `InitializeTask` hooks also work; the native one was muted in Trace 2) |
-| `TakeProduct_Base_C:GenerateShoppingList` / `PickSpecificShelf` | post (host) | RNG shopping list and shelf choice; replicate only if replicas animate shelf visits |
-| `InteractableActor:AddToQueue`, `LeaveQueue`, `CashShop:PutProductByCustomer` | post (host) | Queue order and "customer at the counter" (with `shop.md`) |
-| `AIHumanBase_BP_C:Task Result` | post (host) | **Task outcome.** Args `TaskClass`, `RenownReason`, `TaskResult`, `money` → `CustomerTaskChanged` + mood |
-| `GSSGameState:UpdateHappyAngry` | post (host) | **Popularity change.** Read `HappyAmount`, `PopularityLevel` → `PopularityState` |
-| `GoToCash_C:OnTaskFailure` / `OnTaskSuccess` | post (host) | Checkout outcome (angry face / thanks anim on replicas) |
-| `GSSGameState:UpdateHappyAngry`, `AddCashMoney` | skip (client) | Must only change on the host; clients apply `PopularityState` (needed only if a client replica's task ever reaches `Task Result`) |
-| `CashShop:CancelMinigame` | request (client) | A client leaving the register sends a request; the host fails the task |
-| `GSSWheeledVehicle:PreStartDriving` / `StartDriving` / `StopDriving` | post (host) | Broadcast `VehicleDriveState` |
-| `AIHumanBase_BP_C:DestroySelf` | pre (host) | **Despawn detection.** Read identity before the actor dies → `CustomerDespawn` |
-| `AIHumanBase_BP_C:ReceiveDestroyed` | pre (host) | Catch-all for other destroy paths |
-| `AIManager_BP_C:TrySpawnVehicle` | skip (client) | **Client suppression.** Blocks the BP and native `AIManager:TrySpawnVehicle` if all callers go through the BP (hypothesis) |
-| `AIManager:TrySpawnNoCarCustomer`, `TrySpawnVehicleForCustomerType`, `TrySpawnRvCustomer`, `SpawnVIPCustomer`, `SpawnTaskCustomer`, `SpawnPanickingCustomer` | skip (client) | Other spawn entries (none traced yet) |
-| `UAIManager:SetMaxVehiclesOnMap(0)` | call (client) | Fallback lever if skipping is not possible (hypothesis: respected by `TrySpawnVehicle`) |
-| `00_MaskBack_C:RandomAwards` | skip or overwrite (client) | Client replicas must not keep a local roll. Simplest: let it run, then overwrite from `TrunkLoot` |
-| `ExitPoint_BP_C` overlap → `AIHumanBase_BP_C:DestroySelf` | skip (client) | Replicas wait for the host `CustomerDespawn` |
-| `AI_Human_C:StartAI`, `PathfindingManager:FindPath`, `PathPoint:StartReservePathPoint` | skip (client) | Replicas run no AI, routing or reservations (if puppet mode is chosen) |
-| `URushHourEvent:PickRandomHour`, `UTrafficManagerSubsystem:TryScheduleNextTrafficEvent` | skip (client) | Spawn-rate RNG; replicate `SelectedHour` / event IDs |
+| `AI_Human_C:StartAI` | post (host) | **Shipped**: spawn detection in `CustomerShare`. Fires twice per customer (deduped by pawn) and for employees (filtered out) |
+| `PlayMontageCallbackProxy:CreateProxyObjectForPlayMontage`, `AnimInstance:Montage_Play` | post (host) | **Shipped**: `CustomerMontage` for customers and their cars |
+| `NPC_NBM_Female_AnimBp_C:OnStartActionAnim_Event_0`, `NPC_NBM_Male_AnimBp_C:OnStartActionAnim_Event_0`, `NPC_Ai_MasterAnimBp_C:OnStartActionAnim_Event_0`, `NBM_Head_ABP_C:OnStartDialogAnim_Event_0` | post (host) | **Shipped**: `CustomerAnim` |
+| `ANS_CarEnterWarp_C:Received_NotifyBegin` / `Received_NotifyTick` / `Received_NotifyEnd`, `ANS_CarOrient_C:Received_NotifyTick` | block (client) | **Shipped**: the warps fight the host's seated pose |
+| `AIManager_BP_C:TrySpawnVehicle`, `AIManager:TrySpawnVehicleForCustomerType`, `TrySpawnNoCarCustomer`, `TrySpawnRvCustomer`, `SpawnVIPCustomer`, `SpawnTaskCustomer`, `SpawnPanickingCustomer` | block (client) | **Shipped**: `ClientAuthority` |
+| `AIHumanBase_BP_C:Task Result` | block (client, replicas) | **Shipped**: `RemoteCheckout` sends the result as `CheckoutResult`; the host calls `OnFinishedTask` and `FinishBeginTask` (`CheckoutHost`) |
+| `GoToCash_C:StartTask`, `OnTaskSuccess`, `OnTaskFailure`; the `TakeFuel_C` task functions | block (client, replicas) | **Shipped**: `CheckoutClient`, `FuelClient` |
+| `CashShop_BP_C:CanBeInteractable`, `GSSFunctionLibrary:HasAllowPlayerAndCustomer` | pre / post (client) | **Shipped**: lets the register serve a replica |
+| `TaskBase:StartAssistant` | call (host) | Planned for the card: claim the host's customer while a client serves it |
+| `ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature` | block (client) | Planned: the client's exit trigger destroys replica cars and riders |
+| `00_MaskBack_C:RandomAwards` | post (host) | Planned: trunk loot; the client overwrites its own roll |
+| `GSSGameState:UpdateHappyAngry` | post (host) | Planned: popularity, or a field mirror of `HappyAmount` / `PopularityLevel` |
+| `AIHumanBase_BP_C:ReceiveTick` | block (client, replicas) | Only if replicas litter (see the open questions). It is the Blueprint caller of `AICharacterBase:SpawnTrashByCustomer` |
 
 ## Authority plan
 
 | Decision / change | Who decides | Clients do |
 |---|---|---|
-| When a customer spawns (timer, cap, traffic) | host | Suppress `TrySpawnVehicle` and every other spawn entry |
-| Vehicle class, character class, visit type, task list | host | Spawn the replica from `SpawnCustomer` |
-| Car colour (`SetupCarColors`) and appearance | host | Apply host values (random colour is a hypothesis) |
-| Trunk loot, lock difficulty, lockpicks | host | Overwrite the local roll with `TrunkLoot` |
-| Route (`FindPath`), path-point reservations | host | Nothing; follow transforms |
-| Vehicle and customer movement | host | Interpolate transforms; AI off (hypothesis: puppet mode) |
-| Task start / finish / result, patience, mood | host | Apply `CustomerTaskChanged` (UI, icons, anims) |
-| Shopping list, shelf choice, products taken | host | Follow transforms; shelf stock comes from `shop.md` |
-| Register queue order, who is at the counter | host | Apply `CustomerTaskChanged` / shop messages |
-| Popularity (`HappyAmount`, `PopularityLevel`) and register money | host | Apply `PopularityState`; never run `UpdateHappyAngry` locally |
-| Player assisting a task (pump, register) | host confirms a client request | Send request, apply result (with `fuel.md` / `interaction.md`) |
-| Despawn | host | Suppress local exit overlap, destroy on `CustomerDespawn` |
-| Rush hour and traffic events | host | Apply replicated values |
-| Idle animations (`RollForRandomIdles`, `Handle Random Idles`) | local | Run locally; cosmetic only |
+| When and what spawns (timer, cap, classes, task list) | host | Skip every spawn entry (shipped); show replicas from `CustomerSpawn` (shipped) |
+| Car paint and setup | host | Apply the host's paint and `VehicleOptymalizeType` (shipped) |
+| Movement, routes, reservations | host | Follow `AiTransforms`; no AI controller, physics or vehicle movement (shipped) |
+| Montages, action and dialog animations, seated state | host | Play them on the replica (shipped) |
+| Task, target, assistant, result | host | Read `CustomerTask` (shipped): queue order, HUD queue counts |
+| Checkout and fuelling outcome, money, popularity | host | Run the minigame locally on a staged replica, skip `Task Result`, send `CheckoutResult` (shipped). The host pays and finishes the task |
+| Who serves a customer | host | Planned: the host calls `TaskBase:StartAssistant` on the real task when a client starts serving it (card). Today a host player or employee can take the same customer |
+| Popularity (`HappyAmount`, `PopularityLevel`) | host | Planned: field mirror (`ADDING.md`). Clients keep their loaded value today |
+| Trunk loot, lock difficulty, lockpicks | host | Planned: overwrite the local roll, and loot through a host action |
+| Despawn | host | Destroy on `CustomerGone` (shipped). Planned: skip the local exit overlap |
+| Car lamps, horn, per-customer mood widget | host | Planned: call forwarding (`ADDING.md`) |
+| Rush hour, traffic events | host | Nothing: they only change the spawn rate, which only the host uses |
+| Idle animations (`RollForRandomIdles`) | local | Cosmetic; `bRandomIdleDisabled` is not copied yet |
 
-## Sync design (draft)
+## Sync design
 
-### Implemented: customer announcements (protocol 9, `game/customers/CustomerShare`)
+### Implemented: customers (protocols 9 to 17, 21, 22; `game/customers/`, `core/sync/CustomerRoster`, `core/sync/CustomerTasks`)
 
-- **Host:** a post hook on `AI_Human_C:StartAI` reads the controller's `Pawn`, the pawn's `Vehicle`, both class paths and transforms, and broadcasts `CustomerSpawn` with new ids from the entity id space. The second `StartAI` call is deduped by pawn, and a second passenger reuses the car's id.
-- **Session start and joins:** the host scans existing `AI_Human_C` controllers when it starts hosting and sends every live customer to a joining player.
-- **Despawn:** the host holds weak references and checks them twice a second; a destroyed customer or car sends `CustomerGone`. This covers every destroy path (exit overlap, road end) without hooking each one.
-- **Movement (protocol 10):** the host streams `AiTransforms` for every tracked customer and car at 20 Hz.
-- **Car replicas (`game/customers/replicas/CarReplicas`):** with `ShareCustomers=on` a client spawns each host car itself: the class is loaded with `KismetSystemLibrary:LoadClassAsset_Blocking` if needed, spawned deferred with `AutoPossessAI` set to Disabled (no AI driver), then the root's physics and `VehicleMovement` are turned off, and the host car's paint is applied: every colour and scalar override of `00_Vehicle_C.DynamicMaterial`, read by the host after `SetupCarColors` and set with `SetVectorParameterValue` / `SetScalarParameterValue` (protocol 11, `game/customers/replicas/CarPaint`). The replica is teleported to the interpolated host pose every frame and destroyed on `CustomerGone`. Without suppression the client keeps its own customers and shows no replicas.
-- **The client's own customers go:** both games load the same save, so the customers a client already had sat exactly under the host's replicas (two cars with different random paint in one spot flickered). When a client starts showing replicas it calls `DestroySelf` on each of its own `AI_Human_C` customers and destroys their cars. Pawns derived from `Employee_Base_C` are never touched, on either side.
-- **Customer replicas (protocol 12, `game/customers/replicas/WalkerReplicas`):** each host customer is spawned the same way (class, deferred, no AI controller). Its `CharacterMovement` tick is turned off, because a pawn without a controller gets its velocity zeroed every tick; instead the client writes the velocity of the interpolated movement into `CharacterMovement.Velocity` each frame, so the animation Blueprint plays walk and idle by itself. A customer whose host actor has `bHidden` set is hidden and loses collision on the client.
-- **In cars (protocols 13-14, `game/customers/replicas/CustomerAnimState`):** the first test showed the replica standing in the driver's seat and jittering. A CoopProbe car watch (Shift+F4) on both machines showed why: the host's customers were **attached to their car** (`GetAttachParentActor`) from the end of the car-entry montage until they got out, with the anim Blueprint's flags the same as on the client. So the host sends "attached" as pose flag bit 1; the client points the replica's `Vehicle` at the replica car (the montage notifies read it), attaches the replica to it (`K2_AttachToActor`, keep world), stops teleporting it while seated, and detaches it when the flag clears. A third run showed the replica attached but still standing, with `bCarEnterFinished` false: on the host the car-entry task calls the anim Blueprint's `VehicleEnteringFinished(CurrentVehicle)` when the montage blends out, which the replica never gets. So seating also zeroes the replica's frozen `CharacterMovement.Velocity` (its last walking speed kept the legs moving). Calling `VehicleEnteringFinished(replica car)` on the replica set `bCarEnterFinished` but moved the replica to the world origin (a fourth run showed `pos=(0, 0, 0)` and the replica flickering), so the client now only sets the `bCarEnterFinished` flag (cleared on getting out) and keeps the seated replica on the host's seat pose every frame. The doors didn't open because montages were only sent for customers; the car's own montages (the vehicle has `EnteringCarMontage` / `LeavingCarMontage`) are now sent too and played on the replica car. A fifth run showed the real sitting state: on the host the anim Blueprint switches to `Vehicle=1 Ground=0` when the car-entry montage starts and keeps it while driving, while the replica stayed `Vehicle=0 Ground=1` (an earlier attempt copied `Vehicle` without clearing `Ground`, which flipped between states). Protocol 15 sends all three bools in the pose flags and writes them on the replica every frame, and the client skips the warp notifies `ANS_CarEnterWarp` (begin, tick, end) and `ANS_CarOrient` (tick) on replicas because they fight the host's pose. That fixed the jitter, but the replica still stood after the car-entry animation. A full dump of the seated customers' body anim instances on both machines (CoopProbe Shift+F6, `research/probe/2026-12-01_animdump_*`) showed `MovementType` 1 on the host and 0 on the replica: the AI calls `AICharacterBase:SetMovementType(Vehicle)` and the anim Blueprint copies the pawn's `MovementType` (`EMovementType`: walking 0, vehicle 1, flying 2) every update. Protocol 16 sends it in pose flag bits 5-6 and writes it on the replica pawn every frame. Seated customers on the host also have random idles disabled (`bRandomIdleDisabled`, misspelled `bRabdomIdleDisabled` on the female Blueprint) *(not copied yet)*. Every montage a customer starts (`PlayMontageCallbackProxy:CreateProxyObjectForPlayMontage` and `AnimInstance:Montage_Play`) is sent as `CustomerMontage` and played on the same mesh of the replica.
-- **One-off animations:** the host hooks the animation Blueprint handlers `NPC_NBM_Female_AnimBp_C` / `NPC_NBM_Male_AnimBp_C` / `NPC_Ai_MasterAnimBp_C:OnStartActionAnim_Event_0` and `NBM_Head_ABP_C:OnStartDialogAnim_Event_0`, sends `CustomerAnim {id, kind, anim}`, and the client calls the same handler on the anim instances of its replica's `Mesh` and `Head_SMC`.
-- **Tasks (protocol 17, `core/sync/CustomerTasks`, `game/customers/CustomerTaskRead`):** the host polls each tracked customer five times a second: the class of `CurrentActiveTask` ("None" between tasks), `TargetActor` mapped to an entity id (registers, pumps, shelves and bins are entities), the task's `Assistant` (only the host's pawn can serve for now, so any assistant is player 1) and `TaskResult`. A change in any of them is broadcast as `CustomerTask`; joining players get one per customer. Polling avoids hooking `TaskBase:StartTask` / `FinishBeginTask`, natives the game also calls from C++. The client keeps the latest per customer and derives a stage from the class name. Customers targeting one station are ordered by when they started targeting it, which gives the register queue. The host's verbose log prints each change with the target's object name, to confirm what `TargetActor` holds for each task.
-- **HUD queue notifications (`game/customers/QueueNotifications`):** a client showing replicas sets the "Customer at [CASH REGISTER] xN" and "[FUEL] xN" side notifications to the host's counts (customers whose task is `GoToCash_C` or `TakeFuel_C`), since its own queues only hold the customer it is serving. The host sets its lines the same way while remote checkout is on: the game lowers its own count when a checkout ends at its register, so a customer a client served stayed in it (the host showed x3 while the client showed x2). VIP lines are left alone. The count goes through the native `SideNotification:UpdateNotification(InAmount, Condition)`, which sets `Amount` (or adds `InAmount` to it when `Condition` is true) and redraws the text; a first test wrote `Amount` and called `OnUpdateNotification`, and the line kept showing x1.
-- **Not yet:** doors and lights, mood icons, held products and trunk loot. Clients don't act on the task state yet; serving host customers uses it next. The replica's own trunk still rolls loot locally.
+Wire formats are in `docs/protocol.md`.
 
+- **Announce (`CustomerShare`):** a post hook on `AI_Human_C:StartAI` sends `CustomerSpawn` (classes, transforms, paint, car setup) with ids from the entity id space; a second passenger reuses the car's id. The host scans existing customers when it starts hosting and sends every live one to a joiner.
+- **Gone:** the host keeps weak references and checks them twice a second; a destroyed customer or car sends `CustomerGone`. This covers every destroy path.
+- **Movement:** `AiTransforms` at 20 Hz in packets of at most 40 poses, interpolated 100 ms behind.
+- **Replicas (`replicas/CarReplicas`, `WalkerReplicas`):** spawned deferred with `AutoPossessAI` off. Cars lose physics and `VehicleMovement` and get the host's paint (`CarPaint`). Walkers get no `CharacterMovement` tick; the client writes the interpolated velocity so the anim Blueprint walks and idles. A hidden host customer is hidden without collision.
+- **Seated customers (`CustomerAnimState`):** pose flags carry "attached to its car" (bit 1), the anim Blueprint's `Vehicle` / `Ground` / `bCarEnterFinished` (bits 2-4) and the pawn's `MovementType` (bits 5-6). The client attaches the replica to the replica car, writes these every frame and zeroes its velocity while seated. Calling `VehicleEnteringFinished` on a replica moved it to the world origin, so only the flag is set. Raw data: `research/probe/2026-12-01_carwatch_*`, `2026-12-01_animdump_*`.
+- **The client's own customers:** the save brings back the customers a client had. `CustomerReplicas` calls `DestroySelf` on every non-employee `AI_Human_C` pawn and destroys its car once a second while showing replicas.
+- **Tasks:** the host polls `CurrentActiveTask`, `TargetActor`, the task's `Assistant`, `TaskResult` and `FuelAmount` five times a second and sends `CustomerTask` on change. Polling avoids hooking natives the game also calls from C++.
+- **Queue notifications (`QueueNotifications`):** both sides set the register and fuel side notifications to the host's counts through `SideNotification:UpdateNotification`.
 
-Type numbers are left out to avoid clashes with `fuel.md` / `interaction.md`. Assign them in `docs/protocol.md`.
+### Implemented: serving host customers (protocols 18, 21, 22; `game/shop/checkout/`)
+
+- **Register:** `CheckoutHost` polls each register's `GetCurrentUser` and sends `CheckoutBasket`. `CheckoutClient` stages the replica as a queued customer of its own register (`StagedCustomer`, `StationQueue`), keeps it at the head of the queue and runs the game's minigame. Its `Task Result` is skipped and sent as `CheckoutResult`; the host checks the customer is still there with no `Assistant`, then calls `OnFinishedTask` and `FinishBeginTask`.
+- **Pump:** `FuelClient` gives the replica its car, puts it in the pump's queue and lets the fuel cap start the minigame; the host finishes `TakeFuel_C` with the fuel renown reason. The price still comes from the client's game.
+
+### Planned messages
 
 | Message | Dir | Channel | Fields |
 |---|---|---|---|
-| SpawnCustomer | H→all | reliable | `u32 netId`, `u32 vehicleNetId` (0 = no car), `str characterClass`, `str vehicleClass`, `u8 humanType`, `u8 optimizeType`, `u8 flags` (parkingSpot, VIP, noCar), `str homeActor`, `str spawnPoint`, `f32×3 charPos`, `f32×3 charRot`, `f32×3 vehPos`, `f32×3 vehRot`, `f32×3 carColor`, `u8 nTasks`, `nTasks × {str taskClass, str targetActor}` |
-| CustomerTaskChanged | H→all | reliable | `u32 netId`, `u8 phase` (init, start, finishBegin, finishEnd, assistOn, assistOff), `str taskClass`, `u8 taskResult`, `u8 renownReason`, `str targetActor`, `u8 assistantPlayerId` |
-| PopularityState | H→all | reliable | `i32 happyAmount`, `i32 popularityLevel`, `i32 delta`, `u8 renownReason`, `u32 sourceNetId` (0 = none). Sent after each host `UpdateHappyAngry`; also on join |
-| VehicleDriveState | H→all | reliable | `u32 vehicleNetId`, `u8 event` (preStart, start, stop, exit), `u32 driverNetId`, `str startPathPoint`, `str endPathPoint` |
-| AiTransform | H→all | unreliable-sequenced | `u32 netId`, `u32 seq`, `f64 time`, `f32×3 pos`, `f32×3 rot`, `f32 speed` (shared by cars and walkers, batched per tick) |
-| CustomerDespawn | H→all | reliable | `u32 netId`, `u8 reason` (exit, roadEnd, other), `u8 alsoVehicle` |
-| TrunkLoot | H→all | reliable | `u32 vehicleNetId`, `i32 lockDifficulty`, `i32 availableLockPicks`, `f32 money`, `u8 nItems`, `nItems × {str itemClass, i32 qty}`, `u8 nCollectibles`, `nCollectibles × {str class, i32 qty}` |
-| SpawnRateState | H→all | reliable | `i32 rushHour`, `i32 currentTrafficEventId`, `i32 upcomingTrafficEventId`, `i32 maxVehiclesOnMap` |
-
-- **netId:** mod-assigned. `AGSSWheeledVehicle.VehicleID` (`FGuid`) could map vehicles across save/load (hypothesis).
-- **Join in progress:** a joining client needs one `SpawnCustomer` + `TrunkLoot` per live customer, plus the current task. That belongs to the save/JIP card.
+| Popularity (or a field mirror) | H to all | reliable | `i32 happyAmount`, `i32 popularityLevel`; on change and on join |
+| TrunkLoot | H to all | reliable | `u32 vehicleNetId`, `i32 lockDifficulty`, `i32 availableLockPicks`, `f32 money`, items `{str class, i32 qty}`, collectibles `{str class, i32 qty}` |
+| ServeClaim (an action, `core/session/Actions.h`) | C to H | reliable | `u32 customerNetId`, `u32 stationNetId`; the host calls `StartAssistant` or refuses |
 
 ## Open questions / next traces
 
-- [ ] **Replica cars removed by the client's game.** In the first replica test the client's game destroyed 4 of 20 replica cars within 25 s (about one every 5 s), and `CarReplicas` showed them again until `CustomerGone`. Probably cars leaving through the road-end despawn (hypothesis). Log the pose when it happens; if it is the road end, stop re-showing a car the client's game removed.
-- [ ] **Puppet vs. local AI (biggest).** Can a client spawn the replica through `SpawnAICharacterSynchronously` / `SpawnAICharacter` with host classes and tasks, keep `AI_Human_C` from running, and still play the car-entry warp and task montages? Or do replicas need pure transform puppets plus replicated montage events?
-- [x] **Full customer visit trace:** Trace 2 shows leaving the car, `GetNextTask`, shopping, queueing, a checkout and the walk home (see Flow). Still missing: `TakeFuel_C` without player help, a successful payment, and the visitor's own exit/car departure.
-- [x] **Checkout / paying trace:** `register-checkout-params.log` (15.932) has a paid checkout: `CashShop_BP_C:UI_EndOfMinigameNotification` → `OnFinishedTask` → `Task Result` → `AddMoney`, then `GoToCash_C:FinishBeginTask` → `CashShop:OnBeginFinishTaskAICharacter` and `GoToCash_C:OnTaskSuccess`. `UpdateHappyAngry` is +1 on success. `UAddMoneyGameAction` is not involved. Amounts are in `money.md`.
-- [x] **Shopping in the store trace:** Trace 2 shows `GenerateShoppingList`, `TakeProduct`, `Shelf:RemoveProduct`, `CustomerProductNotFound`. `UDA_SpecificShoppingAITask` and `FindAndAddAsCustomer` were not seen.
-- [x] **Angry customer leaving trace:** no patience timeout exists in practice (see Patience). Earlier note: Trace 2 caught anger from a cancelled checkout (`TaskFalse` via `GoToCash_C:OnTaskFailure`, then `UpdateHappyAngry`). A **patience timeout** is still untraced: queue a customer for 2+ min with `TaskBase:TickObject`, `AutoFinishTask`, `LeaveQueue`, `CalculateHappyAngry`, `GoToHome` unmuted, and log `LeftTime` / `WaitTime`.
-- [ ] **`UpdateHappyAngry` arguments (success answered):** a served customer sends `Count=1`, `SourceOfRenown=SHOP_CUSTOMER_SERVED`, `HappyReason=None`, with the customer as `Instaginator`. The HUD then shows `CurrentHappy=46`, `MinHappy=15`, `HappyMax=50`, `HappyLevel=2` (`Happy_Widget_C:UpdateHappyAngry`). Still open: the values for a cancelled checkout (`WAITED_TOO_LONG`, or `SHOP_CUSTOMER_SERVED` with a negative count?).
-- [ ] **`AddCashMoney` on a failed checkout:** amount (0, or the partly scanned total?). Economy doc.
-- [ ] **8 s queue refresh (partly answered):** `GoToCash_C:StartTask` re-runs for every queued customer every 8.000 s and resets `LeftTime`, which is why register customers never time out. The caller is still unseen (`ResetQueue`? `IsBlockingTaskResetByResetQueue`). Replicas don't need it.
-- [ ] **Pump patience:** why does `TakeFuel_C` let `LeftTime` go below 0 without leaving? Watch `TickObject` / `LeaveFuelStation` unmuted with a pump customer left for 6+ minutes.
-- [ ] **Failure skips the plan?** Does a failed `GoToCash` drop remaining `TaskList` entries (no `GetNextTask` seen before `GoToHome_C`)?
-- [ ] **Assistant after cancel:** `StopAssistant` never fired; is `UTaskBase.Assistant` left set?
-- [x] **Tracer baseline mute** hid `TrySpawnVehicle`, `StartAI`, `TaskBase:StartTask` / `InitializeTask` in Trace 2. GSSTracer's `[Baseline] Keep` list now keeps them, and `register-checkout-params.log` shows two full spawns after a baseline (6.649 and 7.582: `TrySpawnVehicle` → `GenerateRandomTasks` → `RandomCustomerVehicleAndCharacter` → `ReceivePossess` → `StartAI` → `GoToHome_C:InitializeTask` / `StartTask`), matching the Spawn flow above.
-- [ ] **Spawn caller:** trace with `AISpawnPoint_BP_C:ReceiveTick` / `SetTime` unmuted to confirm the timer and traffic-impact path.
-- [x] **Why `AIManager:SpawnAICharacter` is missing:** not the baseline. It was on the never-mute list in `register-checkout-params.log` and still never appeared across two spawns, so the spawn path calls it as plain C++, not as a UFunction. A UFunction hook on it won't see customer spawns.
-- [ ] **Vehicle removal:** confirm `TryDestroyActorOnRoadEnd` or another path.
-- [ ] **Other spawn types:** no-car, VIP, RV, panicking, task customers, delivery trucks, police, party bus.
-- [ ] **Trunk lockpicking / looting** (`BP_LockComponent_C`, `OpenMask`, `bWasInteraction`): who may loot, and how loot moves to a player's inventory (with `interaction.md`).
-- [ ] **Skip mechanism:** confirm a `ProcessLocalScriptFunction` skip works for `AIManager_BP_C:TrySpawnVehicle` and `00_MaskBack_C:RandomAwards`, or whether `SetMaxVehiclesOnMap(0)` is enough.
-- [ ] **Appearance:** whether `Customer_*` classes randomise meshes or hats at runtime (`SetChristmasHat`, `HatToWear`), and whether `SetupCarColors` is random.
-- [ ] **Save/load:** `ShouldFinishOnGameLoad`, `bSaveByAISubsystem`; what the host save stores about live customers.
+- [ ] **Trace: replica cars removed by the client's game** (`vehicles.md`). Static cause: `ExitPoint_BP_C`'s overlap destroys any car touching it and calls `DestroySelf` on its riders, and replica cars keep collision. `CarReplicas` then respawns the car at once inside the trigger until `CustomerGone` arrives. Steps: host and client with customers shown, client stands where pass-by traffic leaves the map for 2 minutes, GSSTracer on the client. Pass: every client log line `car N was removed by this game; showing it again` matches an `ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature` on the client at the same time. Then add that function to `ClientAuthority`.
+- [ ] **Trace: assistant while a client serves** (blocks "Host keeps a customer waiting while a client checks it out"). Only `FuelPistol_C` calls `TaskBase:StopAssistant`; the register Blueprint never does, and `CheckoutHost` ignores a result when `Assistant` is set. Steps: client starts checking out a host customer; the host presses E on the same register; then the client finishes. Watch on the host `TaskBase:StartAssistant` (argument `Instaginator`), `CashShop_BP_C:CanBeInteractable`, `GSSFunctionLibrary:HasAllowPlayerAndCustomer`, `CashShop:CancelMinigame`, and read `UTaskBase.Assistant` before and after. Also try `StartAssistant` with the client's puppet as `Instaginator` from the Lua console (hypothesis: the puppet is a `PlayerCharacter_BP_C`) and see whether the host register then refuses the customer.
+- [ ] **Trace: do replicas litter?** (`maintenance.md`). Replicas have no controller but still tick `AIHumanBase_BP_C:ReceiveTick`, whose ubergraph calls `AICharacterBase:SpawnTrashByCustomer` and `SpawnDirtyActorByCustomer`. Steps: host and client, station open, 5 minutes near the shop. Count `Dirty_Feet_C:ReceiveBeginPlay` and new `00_TrashItem_C` on each side. Pass: the client spawns none of its own.
+- [ ] **Trace: delivery drivers and `remove_local_customers`** (`vehicles.md`). `AIHumanBase_BP_C:IsDeliveryClass_Helper` exists, so drivers are customer-type pawns (hypothesis: controlled by `AI_Human_C`). If so, a client's own order truck is destroyed by the sweep within a second, and the host's trucks are announced as customers. Steps: client orders one product on the PC; watch the client log for `removed 1 of this game's own customers` when the truck arrives, and `AI_Human_C:StartAI` for the driver on the host.
+- [ ] **Trace: trunk lockpicking and looting.** Steps: lockpick a customer's trunk on the host, then on a client. Watch `00_MaskBack_C:OpenMask`, `BP_LockPickingComponent_C` events, `GSSPlayerState:AddMoney` (amount), `CollectiblesInventoryComponent:AddCollectibleCard`, `InventoryComponent:ExportInventoryItems`. Answers whether the client loots its own roll today.
+- [x] **Puppet vs local AI:** puppets. Replicas have no AI controller, and montages, animations and the seated state come from the host (`replicas/`).
+- [x] **Full visit, checkout, shopping and anger traces:** see Flow. Anger comes from a cancelled checkout, not a timeout.
+- [x] **8 s queue restart:** native (no Blueprint caller). Clients block `GoToCash_C:StartTask` on replicas (`CheckoutClient`).
+- [x] **Spawn caller:** the native spawn point tick; the Blueprint only randomises the tick interval.
+- [x] **`AIManager:SpawnAICharacter`:** called as plain C++, so a UFunction hook never sees spawns.
+- [x] **Vehicle removal:** `ExitPoint_BP_C` destroys the car, its parts and riders (bytecode). The host catches any path with its weak-reference check.
+- [x] **Other spawn types:** every `AIManager` spawn entry is skipped on clients (`ClientAuthority`), and walk-ins ship. Delivery trucks, police and the bus are in `vehicles.md` and `quests.md`. VIP, RV and panicking replicas are untested in game.
+- [x] **Skip mechanism:** `HookRegistry::block` works for `AIManager_BP_C:TrySpawnVehicle` (ADR 0002). `00_MaskBack_C:RandomAwards` still runs on replicas.
+- [x] **Appearance:** `SetupCarColors` is random (`RandomFloatInRange`, `RandomIntegerInRange`) and its result ships (`CarPaint`). Customer meshes are class defaults; the construction script only sets the master pose.
+- [x] **Save/load:** the host's save holds `UGSSSaveGame.SavedAICharacters` (`save.md`); a joiner loads it and removes those customers. `bSaveByAISubsystem` belongs to the NopeAISystem NPCs, not customers.
+- [x] **Hour-tick events** (`quests.md`): `ShiftsManager:NextShiftStartsCheck`, `Event_Thief_C:CustomEvent` and `Event_NewEmployee_C:CustomEvent_0` are skipped on clients (`ClientAuthority`). The other events are in `quests.md`.
+
+### Deferred
+
+- `UpdateHappyAngry` and `AddCashMoney` values for a cancelled checkout: the host's game computes them; clients only need the resulting popularity.
+- Pump patience past 0 and whether a failed `GoToCash_C` drops the rest of `TaskList`: host-only behaviour that reaches clients through `CustomerTask`.
+- Rush hour and traffic event values: they only drive the spawner, which runs on the host.
+- `SetChristmasHat` (native, no Blueprint caller): a seasonal cosmetic.
 
 ## Sources
 
-- Trace 1: `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (spawns at 9.367 s and 12.451 s, despawns at 2.584 / 9.601 / 10.034 s, trunk roll at 12.484 s).
-- Trace 2: `research/traces/2026-12-01_customer-visit-angry.log` (~120 s, level-2 save; `Customer_NBM_Ma_20_C` leaves car 31.801, shops 48.967-76.519, queues 76.519, at counter 82.153, register used 102.137, checkout cancelled and task failed 105.054, `GoToHome` 107.820; 14 car spawns, 13 exits, product not found 91.553).
-- Patience run: `research/probe/2026-12-01_patience-unserved_probe-solo.log` (CoopProbe `patience.lua`) and `research/traces/2026-12-01_patience-unserved.log` (GSSTracer, nobody served for 4 min 45 s).
-- Trace with argument values: `research/traces/2026-12-01_register-checkout-params.log` (spawns at 6.649 and 7.582 s with the baseline keeping spawn and task functions; paid checkout at 15.932 s).
-- Headers: `research/dumps/build-22000268/CXXHeaderDump/GSS2.hpp` (`UAIManager`, `AAICharacterBase`, `ACharacterController`, `UTaskBase`, `UIteractableActorTask`, `AGSSWheeledVehicle`, `AAIVehicleController`, `UNewVehicleMovementComponent`, `APathfindingManager`, `APathPoint`, `AGSSWayPoint`, `AAISpawnPoint`, `ANoCarAISpawnPoint`, `AAIExitPoint`, `ABackMask`, `AVehiclePart`, `UInventoryComponent`, `UTrafficManagerSubsystem`, `URushHourEvent`, `UDA_SpecificShoppingAITask`, `AGSSNPAICharacterBase`, `AGSSNPAIManager`; structs `FTaskStruct`, `FAICharacterStruct`, `FCustomerShopTask`, `FSpecificShoppingTypeTask`).
-- Headers (Trace 2 additions): `GSS2.hpp` (`AGSSGameState` happy/angry and cash fields, `ACashShop`, `AInteractableActor` queue, `UTaskCash`), BP `GoToCash.hpp`, `TakeProduct_Base.hpp`.
-- Headers: `GSS2_enums.hpp` (`ECustomerType`, `EHumanType`, `EVehicleOptymalizeType`, `ETaskResult`, `ERenown_Reasons`, `EAIState`), `NopeAISystem.hpp` (`ANPAIManager`, `ANPAICharacterBase`).
-- Headers (BP): `AIManager_BP.hpp`, `GSSAIManager_BP.hpp`, `GSSGameState_BP_AiManger.hpp`, `AIHumanBase_BP.hpp`, `AI_Human.hpp`, `00_Vehicle.hpp`, `00_MaskBAck.hpp`, `GoToHome.hpp`, `AISpawnPoint_BP.hpp`, `ExitPoint_BP.hpp`, `AIVehicleController_BP.hpp`, `NPAIManager_BP.hpp`, `Customer_NBM_FE_12.hpp`.
+- Trace 1: `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (spawns 9.367 and 12.451 s, despawns 2.584 / 9.601 / 10.034 s, trunk roll 12.484 s).
+- Trace 2: `research/traces/2026-12-01_customer-visit-angry.log` (about 120 s; visit 31.801 to 107.820 s, 14 spawns, 13 exits).
+- Arguments: `research/traces/2026-12-01_register-checkout-params.log` (spawns 6.649 and 7.582 s, paid checkout 15.932 s).
+- Patience: `research/probe/2026-12-01_patience-unserved_probe-solo.log`, `research/traces/2026-12-01_patience-unserved.log`.
+- Car and anim probes: `research/probe/2026-12-01_carwatch_probe-*.log`, `2026-12-01_animdump_probe-*.log`.
+- Bytecode: `AISpawnPoint_BP_C`, `AIManager_BP_C`, `ExitPoint_BP_C`, `AIHumanBase_BP_C`, `GoToCash_C`, `TakeFuel_C`, `CashShop_BP_C`, `FuelPistol_C`, `00_MaskBack_C`, `00_Vehicle_C`.
+- Headers: `GSS2.hpp` (`UAIManager`, `AAICharacterBase`, `UTaskBase`, `AInteractableActor`, `AGSSGameState`, `ACashShop`, `AGSSWheeledVehicle`, `ABackMask`, `AAISpawnPoint`, `AAIExitPoint`), `GSS2_enums.hpp` (`ETaskResult`, `ERenown_Reasons`, `EVehicleOptymalizeType`), `NopeAISystem.hpp`, BP headers `AIManager_BP.hpp`, `AIHumanBase_BP.hpp`, `AI_Human.hpp`, `GoToCash.hpp`, `00_Vehicle.hpp`, `00_MaskBAck.hpp`, `ExitPoint_BP.hpp`.
+- Mod: `mod/GSSCoop/src/game/customers/`, `game/customers/replicas/`, `game/shop/checkout/`.

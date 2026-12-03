@@ -1,12 +1,12 @@
 # In-game UI
 
-> **Status:** checked in game on 2026-12-02 with `uispike.lua` (one instance, solo and hosting). The runtime checks below have their results; the static tables are unchanged.
+> **Status:** done. All three features ship: the HUD overlay (`game/ui/hud/`), the pause guard (`game/ui/PauseGuard`) and the main menu buttons (`game/ui/MainMenuButtons`, `MenuWidgets`). Checked in game on 2026-12-02 with `uispike.lua` (one instance, solo and hosting); text on the menu map is deferred.
 > **Sources:** dump build `research/dumps/build-22000268` (`CXXHeaderDump/GSS2.hpp`, `Engine.hpp`, `UMG.hpp`, `GSS_NewHUD_BP.hpp`, `MainMenuOverviewWidgetBP.hpp`, `MainMenuContainerWidgetBP.hpp`, `MainButton.hpp`, `InteractableUserWidget.hpp`, `InteractableMenuWidgetBP.hpp`, `IngameMenu*.hpp`, `WBP_SaveSlot.hpp`, `WBP_SaveScreen.hpp`, `BPC_PhotoMode.hpp`; parameter offsets from `UE4SS_ObjectDump.txt`), the player's `Input.ini`, `time.md`.
 
 ## Summary
 
 Three UI features co-op needs: text on screen (player list, name tags, status), a pause menu that doesn't pause the world, and Host / Join buttons on the main menu.
-This file has the class names, parameter layouts and the plan for each. `mod/CoopProbe/Scripts/uispike.lua` checks the open points in game (see the end).
+This file has the class names, parameter layouts and the approach for each, all of which shipped. `mod/CoopProbe/Scripts/uispike.lua` checked them in game (see the end).
 
 Parameter offsets are hex offsets into the ProcessEvent parameter block, from the `[o: ..]` field of the object dump. `FunctionCall` zeroes that block and never constructs or destroys it, which matters for the `FString` and `FText` notes below.
 
@@ -50,10 +50,10 @@ Parameter offsets are hex offsets into the ProcessEvent parameter block, from th
 
 ### Approach
 
-- **Hook:** in C++, a post observer on `GSS_NewHUD_BP_C:ReceiveDrawHUD` through `HookRegistry`, then draw from inside the callback. If the menu also needs text, match `ReceiveDrawHUD` in the ProcessEvent pre-callback instead. The engine calls ProcessEvent for the base `AHUD` event too, even though it has no body, so that path should also cover a plain `AHUD` *(to confirm)*.
+- **Hook:** in C++, a post observer on `GSS_NewHUD_BP_C:ReceiveDrawHUD` through `HookRegistry`, then draw from inside the callback. Shipped in `hud/Overlay` (with `hud/HudCanvas` for the draw calls). Text on the menu map would need the base `AHUD` event instead (see Deferred at the end).
 - **FString parameters:** an `FString` is `{TCHAR* Data, int32 Num, int32 Max}`. Point `Data` at a null-terminated `wchar_t` buffer we own, with `Num = Max = length + 1`. The native thunk copies it into its own string, and since `FunctionCall` never destroys the block, the engine never frees our buffer. `FunctionCall::set_string` does this.
 - **Name tags:** `Project(pawn location + Z offset)`, then `GetTextSize` to centre the text, then `DrawRect` behind it and `DrawText`.
-- **Player list:** draw it while the hold key is down (see section 4).
+- **Player list:** draw it while the hold key is down (see section 4). Shipped in `hud/PlayerList`; name tags in `hud/NameTags`.
 
 ### Fallback: a UMG text widget
 
@@ -68,7 +68,7 @@ Parameter offsets are hex offsets into the ProcessEvent parameter block, from th
 - [x] The BP `ReceiveDrawHUD` hook fires every frame (about 60 a second) with the window size (1280x720 windowed), and `DrawText`, `DrawRect` and `GetTextSize` from inside it show. `bShowHUD` stays true.
 - [x] F1 only hides the widgets: it calls `GSS_NewHud:ToggleHudWidgets(Collapsed)`, then `(SelfHitTestInvisible)` to show them again. `bShowHUD` stays set, so canvas text stays unless we follow that call. Photo mode makes the same two calls on entry and exit. `Overlay` hides while the HUD's widgets are collapsed or hidden.
 - [x] The pause menu, the options and load screens draw over our text (blurred), which is fine. The top centre is free in game.
-- [ ] The menu map has a plain engine `HUD` actor. Whether the base `/Script/Engine.HUD:ReceiveDrawHUD` fires there wasn't tested (the spike only hooks it on the game map, where the BP override runs instead and the base hook never fires). Nothing needs menu text yet.
+- The menu map has a plain engine `HUD` actor. Whether the base `/Script/Engine.HUD:ReceiveDrawHUD` fires there is deferred (see the end).
 
 ## 2. Pause
 
@@ -87,7 +87,7 @@ Parameter offsets are hex offsets into the ProcessEvent parameter block, from th
 | `APlayerController::SetPause(bool, FCanUnpause)` | engine C++ | Not a UFunction, so no UE4SS function hook can see it. `PlayerController:Pause` (console `pause`) and `ServerPause` are UFunctions |
 | `AWorldSettings.PauserPlayerState` | field 0x0370 | `UWorld::IsPaused` reads it. `Pauser` 0x0348 is the deprecated copy. `TimeDilation` 0x02E8. Reach it through `UWorld.PersistentLevel`, then `ULevel.WorldSettings` 0x0258 |
 | `AGameModeBase.bPauseable` | field, byte 0x2A8, third bit | `AllowPausing` returns `bPauseable` or standalone, so it can't stop a pause in a standalone game |
-| `UGlobalEventSubsystem.OnGamePauseChanged` | native delegate 0x0210 | Signature `(bool bPauseEnabled)`. The broadcaster is unknown, probably `SetPauseMenu` |
+| `UGlobalEventSubsystem.OnGamePauseChanged` | native delegate 0x0210 | Signature `(bool bPauseEnabled)`. Broadcast from `GSSGameInstance_BP_C:ExecuteUbergraph_GSSGameInstance_BP`, which also calls `SetGamePaused` (bytecode; around the loading screen, hypothesis). `BP_LockPickingComponent_C` listens to it |
 | `IngameMenuContainerWidgetBP_C:ResumeGame` | BP | `/MenuSystemPro/Blueprints/UI/Menus/Ingame/IngameMenuContainerWidgetBP`. Members: `DecisionDialogWidgetBP` 0x608, `IngameMenuOverviewWidgetBP` 0x610, `MenuCanvasPanel` 0x618, `OptionsMenuWidgetBP` 0x620, `SaveMenuWidget` 0x628, `WBP_AchievementsMenu` 0x630 |
 | `IngameMenuOverviewWidgetBP_C` | BP | `MainButton_C` buttons: `AchievementsButton` 0x608, `LoadButton` 0x628, `MainMenuButton` 0x630, `OptionsButton` 0x640, `QuitButton` 0x660, `ResetPlayerPosButton` 0x668, `ResumeButton` 0x670, `SaveButton` 0x678. `PauseTitleText` 0x658, `IngameMenuWidget` 0x688, `SaveGameOpened` 0x690. Functions `ResumeManualCall`, `OnKeyDown`, `ShowSaveLoadWindow`, one `BndEvt__..._OnClicked` per button |
 | `GSSPlayerCharacter:SetIsInPhotoMode(bool 0x00)`, `GetIsInPhotoMode`, `CustomOpenPhotoMode`, `SetPhotoModeActive(bool)` | native | Photo mode (key P). Delegate `OnSetPhotoModeActive` 0x558 |
@@ -100,6 +100,8 @@ Parameter offsets are hex offsets into the ProcessEvent parameter block, from th
 2. **Tick guard** in `CoopController::tick` while a session is up: read `PauserPlayerState` (0x0370) and the global dilation, and undo either one. This catches what the hooks can't see, such as photo mode and direct C++ calls, one frame late.
 3. **Block `SetGamePaused(true)` at the UFunction.** UE4SS function hooks only see calls made through ProcessEvent or the Blueprint VM, so this catches BP callers (photo mode, menus) but not a native call inside `SetPauseMenu`. It's useful only as a supplement.
 4. **Don't skip `SetPauseMenu` itself.** `GetPauseMenu` and the ESC close path depend on it.
+
+Shipped as 1 and 2 in `game/ui/PauseGuard`: the `SetPauseMenu` post hook plus a per-frame check that undoes any pause during a session, and resets the time dilation while the pause menu is open.
 
 Hooks the probe logs, with the pause state after each call: `GSS_NewHud:OnEscapeDown`, `GSSPlayerCharacter:OnEscapeClicked` / `EscapeAction` / `SetPauseMenu` / `SetIsInPhotoMode` / `CustomOpenPhotoMode`, `PlayerCharacter_BP_C:OnEscapeClicked`, `GameplayStatics:SetGamePaused` / `SetGlobalTimeDilation`, `PlayerController:Pause`, `IngameMenuContainerWidgetBP_C:ResumeGame`, `IngameMenuOverviewWidgetBP_C:ResumeManualCall` / `Construct`, and `BPC_PhotoMode_C:TogglePauseGame`. It also polls the state every 200 ms, so a pause from native code still shows up.
 
@@ -150,7 +152,7 @@ Functions: `ShowLoadingScreen(bool)`, `PlayBGM`, `RunBenchmark`, `StartNewGame`,
 | `WBP_NewsButton_Facebook` / `_Instagram` / `_X` / `_YT` / `Discord` | 0x678 to 0x698 | `UWBP_NewsButton_C*` |
 | `MainMenuWidget` | 0x6A0 | `UMainMenuContainerWidgetBP_C*` |
 | `LoadedLevelName` | 0x6A8 | `FName` |
-| `NewVar_0` | 0x6B0 | `FSavedSlotStruct` (0xC8). Probably the Continue target |
+| `NewVar_0` | 0x6B0 | `FSavedSlotStruct` (0xC8). Stays empty; not the Continue target |
 | `bCanBeLoaded` | 0x778 | bool (DLC check result, `Check DLCCompability`) |
 | `MapSelectionWIdget`, `Level Name` | 0x780, 0x788 | `UWBP_MapSelection_C*`, `FName` |
 | `PopupTimer`, `BlockTimer` | 0x790, 0x7A0 | `FTimerHandle` |
@@ -184,7 +186,7 @@ The buttons in `MainButtonsVerticalBox` are **`MainButton_C`** (`/MenuSystemPro/
 
 ### Save loading
 
-Static reading, to be confirmed by the probe:
+Static reading, confirmed by the probe (see the runtime checks):
 
 - **Continue:** `UpdateContinueButton` then `ToggleContinueButton(enabled)` decide whether the button is enabled. Its click handler is `BndEvt__ContinueButton_K2Node_ComponentBoundEvent_1_OnClicked__DelegateSignature`.
 - **Load Game:** `BndEvt__LoadGameButton_..._5` opens `SaveMenuWidget` with `WBP_SaveScreen_C` (`/Game/UI/WBP_SaveScreen`: `CreateSaveSlots(UGSSGameInstance*)`, `InitSaveLoad(bool Save)`, `ButtonArray` 0x690, `GameInstanceREF` 0x670). Each row is a `WBP_SaveSlot_C` (`/Game/UI/WBP_SaveSlot`: `SaveStructure` FSavedSlotStruct 0x2C8, `ForSave` 0x2C0, `IndexSlot` 0x3A0, `bCanBeLoaded` 0x3A4, `LoadSlot()`).
@@ -220,8 +222,10 @@ Game instance side (`/Script/GSS2.GSSGameInstance`, all native):
 4. **Add:** `UVerticalBox::AddChildToVerticalBox` (`Content` 0x00, `ReturnValue` UVerticalBoxSlot* 0x08).
    - Copy the template slot's `Size` 0x38, `Padding` 0x40, `HorizontalAlignment` 0x58 and `VerticalAlignment` 0x59 with `SetSize`, `SetPadding`, `SetHorizontalAlignment` and `SetVerticalAlignment`.
    - There is no `InsertChildAt` UFunction, so new buttons land at the end, after the social links row. To put them after Load, `RemoveChild` each widget after Load, `AddChildToVerticalBox` it again and restore its slot's size, padding and alignment.
-5. **Navigation:** mouse clicks work without it. For keyboard and gamepad, call `RebuildNavigation(true)` on the overview, which rebuilds `InteractableUserWidgets` *(the probe checks this)*.
+5. **Navigation:** mouse clicks work without it. For keyboard and gamepad, call `RebuildNavigation(true)` on the overview, which rebuilds `InteractableUserWidgets` (checked: the arrow keys reach the new buttons).
 6. **Clicks:** add a post observer on `MainButton_C:BndEvt__Button_0_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature` and on `OnPressedSelect`, and compare `self` with our two widgets. Both are needed (see the runtime checks). Polling `IsPressed` on `button.MainButton` only sees the mouse.
+
+Shipped in `game/ui/MainMenuButtons` (buttons, placement, clicks, Continue) and `game/ui/MenuWidgets` (widget creation and labels).
 
 ### Runtime checks
 
@@ -238,13 +242,13 @@ The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists 
 
 - **Keyboard keys the game binds:** A, B (`ForceCrashButton`), C, E, F, H, I, L, M, P (photo mode), Q, R, T, V, X, Z, Tab (`CircularMenu`), Enter, Escape, Left Shift, Space Bar, F1 (`HideUI`), F7 (`ReportBug`), the mouse buttons and the wheel.
 - **Movement:** WASD is almost certainly bound through the axis mappings.
-- **Also taken:** F5 and F9 (quick save and load) ignore modifiers. F10 is the Windows menu. Tilde is the UE4SS console (`ConsoleEnablerMod`). UE4SS also uses Ctrl+J, Ctrl+H, Ctrl+O, Ctrl+R and Ctrl+Numpad 7/8/9. F6 and F8 are ours, and CoopProbe uses Ctrl or Shift with F2, F3, F4, F6, F8 and F11.
+- **Also taken:** F5 and F9 (quick save and load) ignore modifiers. F9 reloads the last save, so a joined client should not have it (`save.md`). F10 is the Windows menu. Tilde is the UE4SS console (`ConsoleEnablerMod`). UE4SS also uses Ctrl+J, Ctrl+H, Ctrl+O, Ctrl+R and Ctrl+Numpad 7/8/9. F6 and F8 are ours, and CoopProbe uses Ctrl or Shift with F2, F3, F4, F6, F8 and F11.
 - **Free:** G, J, K, N, O, U, Y, Caps Lock, Left Alt, Insert, Home, Page Up, Page Down, and plain F2, F3 and F4 (CoopProbe only uses them with Ctrl or Shift). F12 is Steam's default screenshot key.
 
 **Pick: hold `Left Alt`** for the player list, which is the common "show more info" key and has no game binding. If Alt-Tab clashes are a problem, use `U` or `K` instead.
 
 - `RegisterKeyBind` only reports key-down, so holding needs polling.
-- **C++:** `GetAsyncKeyState` inside the existing focus check.
+- **C++:** `GetAsyncKeyState` inside the existing focus check. Shipped: `hud/Overlay` reads Left Alt with `platform::key_held` and `own_window_has_focus`.
 - **Engine:** `APlayerController:IsInputKeyDown(FKey)`. `FKey` is `{FName KeyName; TSharedPtr<FKeyDetails>}` (0x18). Key equality only compares the name, so a block with only `KeyName` set and a null pointer works.
 
 ## Probe: uispike.lua
@@ -258,6 +262,10 @@ The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists 
 - **Game map:** hooks the HUD draw, draws a test line and a "tag" in front of the player, logs `bPauseOnLossOfFocus` and `bPauseable`, and logs every change of the pause state (200 ms poll).
 - **Shift+F3** (main menu): adds Host co-op and Join co-op buttons, calls `RebuildNavigation`, and logs clicks on them.
 - **Shift+F8:** dumps the menu again and logs the pause state.
+
+## Deferred
+
+- **Text on the menu map.** The menu map has a plain engine `HUD`. Whether the base `/Script/Engine.HUD:ReceiveDrawHUD` reaches ProcessEvent there was never tested: the spike only hooked it on the game map, where the Blueprint override runs instead. Nothing needs menu text; the menu buttons are UMG.
 
 ## Sources
 
