@@ -1,6 +1,6 @@
 # Building, expansion and the tech tree
 
-> **Status:** draft (traced: a workshop restore through the tech tree and a save load from the menu; sector buy, decorations, placement and extra features are still static).
+> **Status:** syncing (building levels, bought maps and their sublevels; see "Implemented" below). Traced: a workshop restore through the tech tree and a save load from the menu. Sector buy, decorations, placement and extra features are still static, so their sync is a hypothesis until the test below passes.
 > **Sources:** `research/traces/2026-12-02_workshop-restore-upgrade.log` (14.282 tab open, 25.833-33.855 level up and cutscene), `research/traces/2026-12-02_continue-from-menu.log` (2.617-6.814), `2026-12-01_close-station-sign.log` (unlock-tag reads), dump build `research/dumps/build-22000268-full` (`GSS2.hpp`, `TechTree.hpp`, BP headers, `bytecode/`, `UE4SS_ObjectDump.txt`).
 > **Needed by:** "Expansion purchases and area unlocks" (Up Next), and later building upgrades, placement and decorations on the "Station Building & Upgrades" list.
 
@@ -172,7 +172,25 @@ Requests use the existing action framework (`ActionRequest` / `ActionResult` / `
 
 Join-in-progress needs none of these while joining loads the host's save; they matter once a live join without a save exists.
 
-**Side effect for other systems:** an upgrade streams in sublevels that bring new station actors (traced: the workshop's `Garage_lvl1` brought shelves, a car lift and a computer). The host rescans `k_shared_actor_classes` every 2 s and broadcasts new ones as `EntityBind`. A client only matches them once it has streamed the same sublevel, so they stay unresolved there until upgrades sync. The car lift and computer aren't shared classes.
+**Side effect for other systems:** an upgrade streams in sublevels that bring new station actors (traced: the workshop's `Garage_lvl1` brought shelves, a car lift and a computer). The host rescans `k_shared_actor_classes` every 2 s and broadcasts new ones as `EntityBind`. A client only matches them once it has streamed the same sublevel; with building sync on it streams it too, so they resolve. The car lift (`CarLift`) and computer (`Computer`) are shared classes since protocol 28.
+
+### Implemented: building levels and bought maps (protocol 28, `game/building/`, `core/sync/BuildingSync`)
+
+Wire formats are in `docs/protocol.md` ("Building"). Off with `ShareBuilding=off`.
+
+- **Tech tree, client (`BuildingShare`):** a block hook on `BP_TechTreeManager_C:TryToUnlockTechnology` skips the client's own purchase and sends action 10 with the technology asset's path. Nothing is paid or built on the client.
+- **Tech tree, host:** the handler loads the asset (only `/Game/` paths of class `BP_AdvencedTechnologyAsset_C`), finds its building (the `Building` soft pointer, else by short name in `AGSSGameState.Buildings`) and checks that the node is exactly one level above it. It then calls the game's `BP_TechTreeManager_C:CheckUnlockCost(Technology, WithoutPay=false)` on its own manager, which checks the conditions and pays from the host's wallet. If `CanUnlock` comes back true, it calls `SetActorLevel(level, false, false)`. The native `TechTreeManager:UnlockTechnology` is not called: the tree is rebuilt from building levels when the tab opens, and calling it on another player's tree risks a null tree.
+- **Building levels (`Buildings`, host poll):** twice a second the host reads `CurrentActorLevel` of every building in `AGSSGameState.Buildings`, registers each as an entity and sends `BuildingLevel` with `upgrade = 1` when one rose, whoever caused it. A joiner gets every level with `upgrade = 0`.
+- **Building levels, client:** a level exactly one above the client's own, sent as an upgrade, runs `SetActorLevel(level, false, false)`, the live upgrade path with its cutscene. Anything else (a joiner, a jump of more than one) runs `SetActorLevel(level, true, false)`, the save-load path. A client level above the host's is left alone and logged once.
+- **Purchase screens without a hook:** the decorations tab, campers and the older PC tabs (`PayForWorkshop`, `PayForWarehouse`) have no traced buy event yet. On a client they still run in its own game and pay once through the shared wallet (`MoneyShare` sends the delta). The client then notices the new level or the new `UnlockedMaps` name and reports it as action 11 or 12, and the host applies the same result without paying again. A purchase the host already has is denied and logged as possibly paid twice.
+- **Maps (`MapUnlocks`):** the host polls `UnlockedMaps` and broadcasts each new name as `MapUnlocked`. A joiner gets the whole list. A client adds the name to its own `UnlockedMaps` (export text and import), calls `LoadDecorationLevel` on the decoration camera with that map, and fires `ToiletDoor_BP1_C:OnMapUnlocked_Event_0` on every toilet door. For action 12 the host does the same plus `UnloadCollidingLevels` and `TrafficManagerSubsystem:UpdateCurrentTrafficImpact`.
+- **Sublevels (`LevelStreams`):** the host follows only the purchase sublevels: `UnlockedMaps`, `MapsToUnload`, every building's `MapsToLoad` / `MapsToUnload`, and the upgrade cameras' `UpgradingMaps`. For 30 s after any purchase it sends a `LevelState` whenever one of them changes `bShouldBeLoaded` / `bShouldBeVisible`. A joiner gets the current state of all of them. Outside that window changes are not sent, because the decoration preview camera also streams sublevels in and out. The client calls `SetShouldBeLoaded` / `SetShouldBeVisible` on its own `LevelStreamingDynamic` of the same short package name, and only when its state differs.
+- **Entities:** the sublevels bring station actors with them, so `CarLift` and `Computer` are now shared classes, next to the shelves the 2 s rescan already found.
+
+Hypotheses this rests on (each is an open question below):
+- `CheckUnlockCost` with `WithoutPay = false` pays the way the button does *(hypothesis from bytecode; the trace showed only the `AddMoney`)*.
+- `SetActorLevel(level, false, false)` on a client plays the same upgrade as the button, and `(level, true, false)` mid-session streams the right sublevels *(hypothesis)*.
+- The upgrade data assets carry no money or fuel `GameAction`s, so a client replay can't pay or add twice. The object dump holds no `AddMoneyGameAction` or `AddGasStationFuelGameAction` instance, and `DA_Cinema` only has `LockUnlockGameplayStuf` *(checked in the dump, not in game)*.
 
 ## Randomness
 
@@ -196,6 +214,15 @@ No `KismetMathLibrary:Random*` or `RandomStream` call in any building, tech tree
 - [x] Is the tech tree rebuilt from building levels every time the tab opens? Yes: all 30 slots run `OnTechNodeInitialized`, `SetVizualAndInfo`, `CheckTechnologyByBuildingsLevel` when the tab is built (14.282), and the tab is destroyed with the PC. No `UnlockTechnology` replay needed.
 - [x] Do upgrade sublevels spawn station actors that `EntityRegistry` must register mid-session? Yes: `Garage_lvl1` brought 5 shelves, a car lift and a computer (25.900). The host's 2 s rescan registers them.
 - [ ] Which `UGameAction`s do upgrades carry (`UpgradeActions` in the `DA_*_DemoMapka` assets)? FModel can read them. Any `UAddMoneyGameAction` or `UAddGasStationFuelGameAction` there must run on the host only.
+- [ ] **Two-player test of protocol 28** (`ShareBuilding=on`). The mod logs these under the `building` system.
+  - Host buys a tech tree level. Host: `<building> is now level N; sent to everyone`. Client: `<building> is now level N like the host's (upgraded)`, the cutscene plays and the new sublevel shows.
+  - Client buys a tech tree level. Client: `asked the host to buy tech tree node <TA_...>; nothing is paid or built here`, then `the host applied tech tree node ...`. Host: `player N bought tech tree node <TA_...> through the host: <building> is now level N`. Wallet drops once by the price.
+  - Client buys a decoration sector. Client: `this game bought map <name> by itself; sending it to the host`. Host: `player N bought map <name> in its own game; bought here too (loaded by its decoration camera)`.
+  - Late join after an unsaved host upgrade. Host: `sent player N K building levels, M bought maps and S sublevel states`. Client: `... is now level N like the host's (loaded like a save)`.
+- [ ] **Trace: `CheckUnlockCost` from C++.** On the host, with CoopProbe or GSSTracer, have a client buy a node and watch `BP_TechTreeManager_C:TryPayTechnologyCost`, `PayCost`, `GSSPlayerState:AddMoney`, `InventoryComponent:RemoveFromPlayerInventories` and `SetActorLevel`. Pass: one `AddMoney` with the node's negative price, then the level change.
+- [ ] **Trace: `SetActorLevel` replay on a client.** Steps: the host buys a workshop level while the client watches the workshop. Watch on the client `InteractableActor:LoadMaps`, `UnloadMaps`, `GameplayStatics:LoadStreamLevel`, any `GameAction` `Execute`, `GlobalEventSubsystem` `OnBuildingUpgraded`, and the cutscene. Pass: one cutscene, the `Garage_lvl1` shelves, lift and computer appear, and the client's `AddMoney` is not called.
+- [ ] **Trace: `UnloadCollidingLevels`.** Used on the host for a client's sector. Watch `LoadStreamLevel` / `UnloadStreamLevel` after it and compare `MapsToUnload` with a sector the host bought itself.
+- [ ] **Find the decoration and camper buy events** (above) so those screens can ask the host first like the tech tree, instead of buying locally.
 - [ ] Ruins: do sectors need rubble cleared first (`AInteractableBuilding:CanBeUnblocked`), and does digging need sync (maintenance doc)?
 
 ## Sources

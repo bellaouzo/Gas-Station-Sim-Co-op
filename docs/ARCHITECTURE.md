@@ -60,6 +60,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`ServeClaims`:** the Serve action's args, the host's record of which client is serving which of its customers (first claim wins, a leaving player's claims are freed), and `ServeTracker`, which turns a client's "serving now" set into start and stop requests.
 - **`CustomerTasks`:** what each host customer is doing. `stage_of` maps a task class to a stage (travelling, waiting, shopping, paying, fueling, service). The host side reports only changes; the client side mirrors `CustomerTask` and lists the customers at a station in arrival order.
 - **`FieldSync`:** the field mirror's bookkeeping: when each entry is due, which fields' text changed since the host last sent them, the snapshot for joiners, and the client's values that wait for their object.
+- **`BuildingSync`:** building levels, bought maps and purchase sublevels. The action args (tech node path, level, map name), the host's level record (`BuildingLevels`) and map set (`NameSet`), the client's choice between the live upgrade and the save-load path (`level_step`), the client's waiting levels and its own purchases to report (`BuildingFollower`, `MapFollower`), and `LevelTracker`, which sends sublevel changes only for 30 s after a purchase.
 - **`CustomerRoster`:** the host's live customers and their cars by net id. The host side dedupes spawns, reuses a car's id for a second passenger and reports gone actors; the client side mirrors `CustomerSpawn` / `CustomerGone`.
 - **`Interpolator`:** a 100 ms snapshot buffer per remote player.
   - Maps the sender's clock onto the local clock with a running minimum offset.
@@ -124,6 +125,12 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 #### `game/players/`
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.
 - **`PuppetManager`:** spawns a customer character per remote player (one of four `Customer_NBM_*` classes, picked by player id) through `ReplicaSpawner`, so it has no AI controller. Collision is off, its feet are matched to the player capsule, it turns with yaw only, and its walk animation follows the horizontal velocity written on its movement component, like customer replicas. Above 1.2 times the player's default `MaxWalkSpeed` it switches to the Run ground type (back below 1.1); while walking, the walk cycle's rate is scaled to the speed so the feet don't slide. It falls back to a scaled cube if the class can't be loaded.
+
+#### `game/building/`
+- **`BuildingShare`:** building upgrades and bought maps (`docs/systems/building.md`). On a client it blocks the tech tree's `TryToUnlockTechnology` and sends action 10 instead; the host checks and pays with the game's `CheckUnlockCost` and calls `SetActorLevel`. The host polls building levels, `UnlockedMaps` and the purchase sublevels and broadcasts changes, plus a snapshot to joiners. `BuildingFollow.cpp` is its client side: it applies them and reports purchases its own game made on screens without a hook (actions 11 and 12).
+- **`Buildings`:** the game state, its `Buildings` array, `CurrentActorLevel`, `SetActorLevel`, a tech node's building and target level, and the host's tech tree purchase.
+- **`MapUnlocks`:** `UnlockedMaps` (read, and add a name through export text), the decoration camera for a map, `LoadDecorationLevel`, `UnloadCollidingLevels`, the toilet doors' map-unlocked event and the upgrade cameras' map names.
+- **`LevelStreams`:** the world's `LevelStreamingDynamic` objects by short package name: their wanted loaded and visible state, and `SetShouldBeLoaded` / `SetShouldBeVisible`.
 
 #### `game/customers/`
 - **`CustomerShare`:** customer announcements (`docs/systems/customers.md`). The host hooks `AI_Human_C:StartAI` after it runs, reads the pawn, its car, their classes and transforms, and broadcasts `CustomerSpawn`; it scans existing customers at session start, sends them to joining players, polls weak references twice a second for `CustomerGone`, streams `AiTransforms` at 20 Hz, and polls each customer's task five times a second (`CustomerTaskRead`) to send `CustomerTask` on changes. Employees (`Employee_Base_C`) are never treated as customers. Clients keep the roster and hand the replicas to `CustomerReplicas`.
@@ -216,5 +223,6 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 ## Known limits (0.1.0-alpha)
 
 - Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.
+- Building upgrades and bought sectors follow the host, but decoration and camper purchases are still bought in the client's own game and then reported, so two players buying the same thing at once can pay twice.
 - Customers are the host's: clients show the host's customers and cars and serve them, but the price of a client's fuel fill still comes from the client's game. Held items, fuel tanks, employees, popularity, trunk loot and random events are still per player or host only; only the host can change the fuel price while sharing customers. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
 - Puppets don't show held items or interactions.

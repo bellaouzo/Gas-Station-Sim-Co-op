@@ -6,7 +6,7 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 26. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
+Current as of protocol 28. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
 
 | What | How it works | Setting |
 |---|---|---|
@@ -17,6 +17,7 @@ Current as of protocol 26. Each row can be switched off in `GSSCoop.ini` with th
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `ShareTime` |
 | Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |
 | Warehouse | Unloading a delivery or taking stock out changes one shared warehouse. | `ShareWarehouse` |
+| Upgrades and bought areas | Building upgrades from the PC tech tree happen in the host's game, paid once from the shared wallet, and everyone sees the new level, its rooms and its cutscene. Sectors, decorations and campers bought on the PC show for everyone with their sublevels. A player who joins later gets the host's current levels and areas, even ones bought since the host's last save. A client's decoration and camper purchases still run in its own game first and are then copied to the host. | `ShareBuilding` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 
@@ -27,14 +28,14 @@ Current as of protocol 26. Each row can be switched off in `GSSCoop.ini` with th
 - **Items in hand, thrown items and trash.**
 - **Fuel tank levels and fuel prices.** While sharing customers, only the host can change the fuel price.
 - **Random events and trunk loot.** Tourist buses come as the host's customers, but graffiti and sandstorms happen only in the host's game, and trunks of the host's cars are empty for clients.
-- **Employees, popularity, upgrades, building and quest progress** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
+- **Employees, popularity, extra features, moving or placing shelves and decorations, hiding owned decorations, and quest progress** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
 - **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see Playing), and quick load (F9) is off for them while joined.
 
 ## Compatibility
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 26 |
+| 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 28 |
 
 Both players need the **same GSSCoop version and game build**; the host turns away a different protocol, mod version or game build with a message. Different DLCs are allowed, with a warning, but DLC content isn't synced.
 
