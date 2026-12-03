@@ -179,6 +179,7 @@ No new messages are needed for either card. The transfer stays `WorldBegin` / `W
 
 - **What Continue picks:** `GetLastSaveGame`, then `InitLoadGame` of the newest slot (traced, `AutoSave13_DM`), both native and both from the in-memory list.
 - **Where `SaveSlots.sav` is read:** no Blueprint loads it (`USaveSlot` never appears with `LoadGameFromSlot` in `bytecode/`), and `GSSGameInstance_BP_C:ReceiveInit` only touches sound and the loading screen. So native startup code loads it into `UGSSGameInstance.SaveSlots` *(hypothesis)*, once per process. `SaveGame` and `DeleteSaveGame` update that copy; nothing re-reads the file.
+- **Fix used:** option 2. After every restore, `ClientSaves` calls `GameplayStatics:LoadGameFromSlot(SlotName="SaveSlots", UserIndex=0)` and stores the result in `UGSSGameInstance.SaveSlots`. Not yet confirmed in game (card in Waiting for Test).
 - **Can it be reloaded?** Three options, in order of preference:
   1. Restore in the `ClientSaves` constructor, before the game instance starts (check what the deferral protects, e.g. a second running instance; `SaveGuard::held_by_other_instance` already covers that).
   2. After a restore, call `GameplayStatics:LoadGameFromSlot(SlotName="SaveSlots", UserIndex=0)` and store the result in `UGSSGameInstance.SaveSlots` (0x220), then `MainMenuOverviewWidgetBP_C:UpdateContinueButton`. The user index is a guess (the file has no suffix).

@@ -202,7 +202,7 @@ Milestone 1 (current) syncs player positions, money, the clock, shelves, the war
 - **Weak references:** UObjects are held via `FWeakObjectPtr` and re-checked every use.
   - A map change silently invalidates puppets, and they respawn.
   - A map change during a session ends the session.
-- **A client never keeps co-op saves.** `ClientSaves` (driven by `CoopController`) arms `SaveGuard` before a client connects (and refuses to join if the backup fails), restores and re-arms on leave, and restores for good in the LoadMap pre-hook, before the next world can read a save. The one exception is the load of the host's world it just wrote: that LoadMap skips the restore, and the saves stay guarded until the client leaves or loads another map.
+- **A client never keeps co-op saves.** `ClientSaves` (driven by `CoopController`) arms `SaveGuard` before a client connects (and refuses to join if the backup fails), restores and re-arms on leave, and restores for good in the LoadMap pre-hook, before the next world can read a save. The one exception is the load of the host's world it just wrote: that LoadMap skips the restore, and the saves stay guarded until the client leaves or loads another map. After every restore it reloads the game's slot list (`GameplayStatics:LoadGameFromSlot("SaveSlots")` into `GSSGameInstance.SaveSlots`), because the game reads `SaveSlots.sav` once at startup and Continue would otherwise ask for a file that was just moved aside.
 - **Fail soft:** a missing class, function or mesh logs once and disables that one feature. Nothing asserts on game state.
 - **Pinned ABI:** `external/RE-UE4SS` is pinned to the UE4SS release that is installed (v4.0.0). Never ship our own `UE4SS.dll`.
 
