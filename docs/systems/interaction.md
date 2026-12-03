@@ -1,7 +1,7 @@
 # Interaction & held items
 
-> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Held items, throws and bins are mapped but not synced yet. Still to trace: a thrown item's motion until it rests, small-bin disposal and a long-arc throw.
-> **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log`, `research/traces/2026-12-01_probe-reads-shelf-trash-time.log` (GSSTracer, with parameter values), dump builds `research/dumps/build-22000268` and `research/dumps/build-22000268-full` (bytecode).
+> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Held items, drops, throws and bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
+> **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log`, `research/traces/2026-12-01_probe-reads-shelf-trash-time.log`, `research/traces/2026-12-02_item-drop-throw-litter.log` (GSSTracer, with parameter values), dump builds `research/dumps/build-22000268` and `research/dumps/build-22000268-full` (bytecode).
 > **Needed by:** "Item pickup, drop and throw sync".
 
 ## Summary
@@ -141,6 +141,18 @@ The player holds `TrashItem37` (`TrashItem_PrologueTrash_C`) next to the big `Co
 6. (32.140) Quick RMB tap: `00_TrashItem_C:UseItem(Throw=True, AimingTime=0.1834)`, then the double `UpdateTrashBinCapacity(TrashCapacity=100, IgnoreLimit=False)` on `Container_BP_2` as in H.5.
 7. (31.8-32.3) Five other `Trash_FinalProduct_C` actors (`..._2147480432` to `..._2147480446`) overlap the container's `Box`: bags thrown in earlier play are still lying inside it as actors.
 
+**J. Drop, long throws, litter into a small bin (trace `2026-12-02_item-drop-throw-litter.log`, with parameters)**
+1. (1.684) Take a `SoftDrink_6_C` off `BigStandSoftDrinks_lvl1_C`, as in I.1.
+2. (5.546) RMB tap: `Action_RPM_Released`, `SD Try To Use Item On Human Base`, then `Item:UseItem(Throw=True, AimingTime=0.083)` and `OnHandleActorUpdated(Actor=None)`. A drop is a throw with a tiny aim time. The product then lay for 4.9 s with no physics or rest call.
+3. (10.464) Pick it up: `Product:GetAllowInteraction`, `Item:SimpleInteraction`, `OnHandleActorUpdated(Actor=SoftDrink_6_C_...)`. No `Product:PickUpProduct`, which is only the warehouse path (I.3).
+4. (13.989) Long throw, `UseItem(Throw=True, AimingTime=2.0)`. `Product:DeactivatePhysicsOnTimer` fires on the same product at 15.838, 20.477 and 25.851, so it is a repeating timer, not a one-off rest call. `HandleLanding`, `GetProductLanded` and `SetThrowStatus` never fire. The product is still in the world when the trace ends at 41.9 s, 28 s after the throw.
+5. (24.415-25.185) Bag tool (`SpawnPlayerItem`), LMB on `Trashcan_BP_18`: `TrashBin:EmptyTrash`, `TrashBinSmall_BP_C:OnTrashBinCapacityUpdated`, a new `Trash_FinalProduct_C` with `Product:ActivatePhysicsOnObjectForFewSeconds`, and `TrashBin_Base_BP_C:OnOnverlapedActor` as the new bag touches its own bin (no `UpdateTrashBinCapacity` follows). Then `Item:UseItem(Throw=False, AimingTime=0)` on the tool, and `SetHandleActor(NewHandleActor=None)` when it is put away. Same as H.2-3.
+6. (25.818-29.768) Pick up the bag and throw it long (28.318, `AimingTime=1.93`). `00_TrashItem_C:ReceiveHit` at 28.618, 0.3 s after release, then more hits while it rolls (muted). At 29.535 `00_TrashItem_C:OnAiCharacterOverlap`: it hit a customer, whose `AIHumanBase_BP_C:ReceiveAnyDamage` runs. `DeactivatePhysicsOnTimer` on the bag at 29.768 (5.0 s after it spawned), 38.631 and 39.781. No destroy; the bag stays.
+7. (37.298-38.998) Pick up a `Trash_Paper_2_C` and tap RMB beside `Trashcan_BP2` (`AimingTime=0.1`). Inside `Item:UseItem`, in the release frame: `OnHandleActorUpdated(Actor=None)`, `TrashBin_Base_BP_C:OnOnverlapedActor`, `TrashBin:UpdateTrashBinCapacity(TrashCapacity=25, IgnoreLimit=False)`, `TrashBinSmall_BP_C:OnTrashBinCapacityUpdated`, `TrashBin:UpdateThrowDistance` and the `ThrowMiniGame_Score_WBP_C` popup. The bin's `Box` begin-overlap then runs `UpdateTrashBinCapacity(25)` a second time, as with the bag in H.5. Small litter is credited at release like the bag.
+8. No `ReceiveDestroyed`, `FlyToBag` or `TimedDestroyTrash` for the paper in the 3 s left in the trace. `00_TrashItem_C` implements `ReceiveDestroyed`, so a destroy would have shown; any removal comes later or through native `K2_DestroyActor` paths the tracer can't see.
+
+Neither products nor trash have a single "came to rest" call. A transform stream has to watch the actor's velocity or whether its root still simulates physics.
+
 ### Handle changes
 
 Every observed handle change fired `GSS_InteractionManager:OnHandleActorUpdated(Actor)` and `GSS_PlayerOverlay:UpdateHandleActor`: trash pickup and throw, shelf take and place, warehouse take (`PickUpProduct`), tool spawn (`SpawnPlayerItem`) and put away, pistol take and return. `GSSCharacterBase:SetHandleActor` shows up only when a Blueprint calls it. In bytecode those are `FuelPistol_C`, `PlayerCharacter_BP_C` (tool menu), `SupBox_BP_C` (pallet), `CarDoor_Base_BP_C`, `Computer_C`, `ComputerRacing_C` and `Digger_BP_C`. Native paths (`Item:SimpleInteraction`, `Item:UseItem`, `Product:PickUpProduct`) change it in C++ (hypothesis: they call the C++ setter directly, which skips ProcessEvent).
@@ -148,8 +160,8 @@ Every observed handle change fired `GSS_InteractionManager:OnHandleActorUpdated(
 ### From the bytecode
 
 - **Physics is native only.** No Blueprint calls `Item:SetItemPhysic`, `Product:PickUpProduct`, `HandleLanding`, `SetThrowStatus`, `DeactivatePhysicsOnTimer`, `DestroySelfYolo` or `TrashItemBase:TimedDestroyTrash`, and none touches `PhysicsHandleComponent`. `ActivatePhysicsOnObjectForFewSeconds` is called only by `TrashBinSmall_BP_C` (the bag it spawns). A co-op transform stream must read the actor's transform rather than hook physics calls.
-- **No drop input.** `PlayerCharacter_BP_C`'s input events have LMB, RMB, F, rotate, number keys and the tool menu, but no drop. LMB passes `Throw=False` (use on the target); RMB release passes `Throw=True` with the hold time, so a short tap is the game's drop. `ReleaseHeldItem` is called only by `LiftBox_C` (the pallet). `ClearHandleActor` is called by `PlayerCharacter_BP_C` (tool spawn) and `DE_Base_C`.
-- **Bins.** `TrashBin_Base_BP_C`'s ubergraph reads `GSSCharacterBase.HandleActor`, `GSSPlayerCharacter.CharacterMinigameState` and the item's `ItemSize` against `TrashBin.SingleTrashMax`, calls `UpdateTrashBinCapacity` and `UpdateThrowDistance`, and has a `K2_DestroyActor` (hypothesis: an item small enough is destroyed on entry). `Container_BP_C` lists the overlapping bags (`OverlapingTrash`) and also calls `K2_DestroyActor` (hypothesis: on emptying). The garbage truck's `GoToGarbage_C` and `Employee_Cleaning_C` call `TrashBin:EmptyTrash`.
+- **No drop input.** `PlayerCharacter_BP_C`'s input events have LMB, RMB, F, rotate, number keys and the tool menu, but no drop. LMB passes `Throw=False` (use on the target); RMB release passes `Throw=True` with the hold time, so a short tap is the game's drop. `ReleaseHeldItem` is called only by `LiftBox_C` (the pallet). `ClearHandleActor` is called by `PlayerCharacter_BP_C` (tool spawn) and `DE_Base_C`. Flow J confirms a tap is `AimingTime=0.083`.
+- **Bins.** `TrashBin_Base_BP_C`'s ubergraph reads `GSSCharacterBase.HandleActor`, `GSSPlayerCharacter.CharacterMinigameState` and the item's `ItemSize` against `TrashBin.SingleTrashMax`, calls `UpdateTrashBinCapacity` and `UpdateThrowDistance`, and has a `K2_DestroyActor` (hypothesis: an item small enough is destroyed on entry; the paper in flow J was not destroyed within 3 s). `Container_BP_C` lists the overlapping bags (`OverlapingTrash`) and also calls `K2_DestroyActor` (hypothesis: on emptying). The garbage truck's `GoToGarbage_C` and `Employee_Cleaning_C` call `TrashBin:EmptyTrash`.
 - **Trash hitting people.** `00_TrashItem_C`'s ubergraph calls `GameplayStatics:ApplyDamage`, `AICharacterBase:UpdateCharacterDirtyStatus`, `GoToHome` and `K2_DestroyActor`, and edits `GSSGameState.HouseTrashItems` / `ToiletTrashItems` (`maintenance.md`).
 - **Dirt meter.** `Dirty_Widget_C` binds `GSSGameState.OnDirtyLevelUpdated` and only redraws. The dirt level itself belongs to `maintenance.md`.
 
@@ -167,7 +179,8 @@ Every observed handle change fired `GSS_InteractionManager:OnHandleActorUpdated(
 | `GSSPlayerCharacter:SpawnPlayerItem` | post | A tool actor was spawned into the hand (bag, broom). Spawn sync, or show a puppet-only copy |
 | `GSSCharacterBase:SetHandleActor` | pre | BP-driven handle changes (pistol, tool put away, pallet) with `NewHandleActor`. Not enough alone |
 | `Product:BeginOverlapOnTrash` | n/a | Fires while held too, so it is not a disposal signal |
-| `Product:DeactivatePhysicsOnTimer` / `Product:HandleLanding` | post | Item at rest: send the final transform and stop the stream (which one fires for every item is still to trace) |
+| `Product:DeactivatePhysicsOnTimer` / `Product:HandleLanding` | n/a | Not rest signals. `DeactivatePhysicsOnTimer` repeats every few seconds on a lying item and `HandleLanding` never fired for a thrown one (flow J). Detect rest from the actor's velocity or its root's physics state |
+| `00_TrashItem_C:OnAiCharacterOverlap` | post | Thrown trash hit an NPC (flow J.6); the NPC takes damage. Host only |
 | `TrashBin_Base_BP_C:OnOnverlapedActor`, then `TrashBin:UpdateTrashBinCapacity` | post | Bin credited, inside `Item:UseItem`, and possibly twice. Sync the resulting `ATrashBin.CurrentCapacity` from the host, never the calls |
 | `TrashBinSmall_BP_C:SimpleInteraction` (calls `TrashBin:EmptyTrash`) | pre | Emptying a bin spawns a bag. Client: forward to the host |
 | `00_TrashItem_C:ReceiveDestroyed` | post | Trash removed (`maintenance.md`) |
@@ -184,9 +197,10 @@ The generic pieces in `ADDING.md` cover most of this: spawn sync for actors crea
 | Who holds item X | host, first claim wins (a `core::LockTable` keyed by the item's net id, as `StationLocks` does for stations) | Pick up locally, report the hold. If the host says another player has it, `ClearHandleActor` and put the item back where the host has it |
 | What each player holds | holder reports, host relays | Attach a visual copy of the item class to the holder's puppet; hide the real actor while it is held remotely |
 | Released item motion | the releasing player simulates (it saw the throw) and streams the transform; host relays | Set the item kinematic and interpolate the stream, like `AiTransforms` |
-| Final rest transform | releasing player reports, host commits | Snap to it. Physics comes back only for the next player who picks it up |
+| Final rest transform | releasing player reports when the item's speed stays near zero, host commits | Snap to it. Physics comes back only for the next player who picks it up |
 | Bin credited, `CurrentCapacity`, full state | host | Skip the local `UpdateTrashBinCapacity` result; apply the host's `ATrashBin.CurrentCapacity` with the field mirror |
 | Empty a small bin into a bag | host | Forward `TrashBinSmall_BP_C:SimpleInteraction` with call forwarding; the bag arrives by spawn sync |
+| Thrown trash hitting an NPC | host (hypothesis: the host checks the streamed item against its own NPCs) | Ignore local `OnAiCharacterOverlap` on puppets |
 | Bags inside the container, trash removal | host | Apply spawn sync's destroy; never destroy trash locally (`maintenance.md`) |
 | Station user (register, pump) | host lock table | **Shipped** (`game/shop/StationLocks`, protocol 6): `CashShop_BP_C:SimpleInteraction` and `FuelStation_Bp_C:SimpleInteraction` are skipped while another player holds the station |
 | Prompts, outlines, trace line, throw aim, score popup, bin markers | local | Run normally |
@@ -209,7 +223,7 @@ Ids are entity net ids: level-placed items by path, runtime spawns through spawn
 | ItemTransform | owner to H to all | unreliable | `u32 seq`, `f64 time`, `u8 count`, `count x {u32 itemNetId, f32x3 pos, f32x3 rot}` (20 Hz while moving) |
 | ItemRest | owner to H to all | reliable | `u32 itemNetId`, `f32x3 pos`, `f32x3 rot` |
 
-Bin capacity rides on the field mirror and bag spawns on spawn sync, so they need no messages of their own. When a player leaves, the host frees their hold and treats the item as released at its last streamed transform.
+The game has no rest call to hook, so the owner sends `ItemRest` once the item's speed has stayed near zero for a short time. Bin capacity rides on the field mirror and bag spawns on spawn sync, so they need no messages of their own. When a player leaves, the host frees their hold and treats the item as released at its last streamed transform.
 
 ## Open questions / next traces
 
@@ -217,7 +231,7 @@ Bin capacity rides on the field mirror and bag spawns on spawn sync, so they nee
 - [x] **Normal trash into a bin.** The bag (flow H) is credited at release too. `TrashBin:EmptyTrash` spawns a `Trash_FinalProduct_C`.
 - [x] **Is `UpdateTrashBinCapacity` double-counted?** Yes, twice in one frame for one bag (H.5 and I.6). Sync the resulting capacity, not the calls.
 - [x] **Native handle change.** `OnHandleActorUpdated` fired on every path traced (see "Handle changes"); native paths set the field in C++ without a visible `SetHandleActor`.
-- [x] **Plain drop vs throw.** There is no drop input; LMB is `UseItem(Throw=False, AimingTime=0)` (use on the target, nothing without one) and RMB release is `UseItem(Throw=True, AimingTime=hold)`. `ReleaseHeldItem` is the pallet's (`LiftBox_C`).
+- [x] **Plain drop vs throw.** There is no drop input; LMB is `UseItem(Throw=False, AimingTime=0)` (use on the target, nothing without one) and RMB release is `UseItem(Throw=True, AimingTime=hold)`; a tap gave 0.083 (flow J). `ReleaseHeldItem` is the pallet's (`LiftBox_C`).
 - [x] **Placing a product on a shelf.** `Item:UseItem(Throw=False)` on the product, then the shelf's `00_Stand_C:SimpleInteraction` / `Item:SimpleInteraction`; the handle clears, the actor goes away and the shelf's `ItemInventory` count rises (flow I, `shop.md`). Synced by `ShelfShare`.
 - [x] **Opening a box.** No product boxes in this version. The only `AItemBox` subclasses in play are the truck crate, the pallet and the register basket (`orders.md`).
 - [x] **Using the register.** Covered by `shop.md` flow D and shipped in `game/shop/StationLocks` and `game/shop/checkout/`. `ACashShop:OnHandleItem` is the minigame's belt grab.
@@ -225,8 +239,9 @@ Bin capacity rides on the field mirror and bag spawns on spawn sync, so they nee
 - [x] **Physics calls.** All native; no Blueprint calls them (see "From the bytecode").
 - [x] **Parameter values.** Recorded in the probe trace: `UseItem(Throw, AimingTime)`, `OnHandleActorUpdated(Actor)`, `SetHandleActor(NewHandleActor)`, `UpdateTrashBinCapacity(TrashCapacity, IgnoreLimit)`.
 - [x] **Identity check.** Two instances on the same save: all 3786 level-placed actor names match. The ~330 differences per side are runtime spawns (`_2147...` suffix), which need ids from the host.
-- [ ] **Trace:** a released item until it rests (blocks "Item pickup, drop and throw sync"). Take a `SoftDrink_6_C` off `BigStandSoftDrinks_lvl1`, tap RMB to drop it, pick it up, hold RMB for a long throw across the forecourt, then pick a trash item up and throw it the same way. Log every frame with CoopProbe: `HandleActor`, the item's location, rotation and velocity, whether its root simulates physics, and `AItem.OwnerCharacter`. Watch `Item:UseItem`, `Product:DeactivatePhysicsOnTimer`, `Product:HandleLanding`, `Product:GetProductLanded`, `00_TrashItem_C:ReceiveHit`. Questions: how long does a released item move, which call marks rest for products and for trash, does `OwnerCharacter` clear on release, and does a dropped product ever despawn on its own?
-- [ ] **Trace:** small litter into a small bin. Throw a `Trash_Cup_01_C` (or any small `Trash_*`) into `Trashcan_BP2` and watch 20 s. Watch `TrashBin_Base_BP_C:OnOnverlapedActor`, `TrashBin:UpdateTrashBinCapacity`, `00_TrashItem_C:ReceiveDestroyed`, `00_TrashItem_C:FlyToBag`, `TrashItemBase:TimedDestroyTrash`. Confirms whether the base bin's `K2_DestroyActor` removes small items on entry.
+- [x] **A released item until it rests.** There is no rest call (flow J): `HandleLanding`, `GetProductLanded` and `SetThrowStatus` never fire, and `DeactivatePhysicsOnTimer` repeats every few seconds while the item lies there. Trash adds `ReceiveHit` while it bounces. A dropped or thrown product stayed in the world for the 28 s to the end of the trace. Still open, needs a CoopProbe read: how long an item keeps moving, and whether `AItem.OwnerCharacter` clears on release.
+- [x] **Small litter into a small bin.** `Trash_Paper_2_C` into `Trashcan_BP2` is credited inside `Item:UseItem` at release, with `UpdateTrashBinCapacity(25)` twice like the bag (flow J.7). No destroy within 3 s; whether small litter is removed later is unconfirmed.
+- [ ] **Trace:** thrown trash hitting a customer from a client. Which machine runs `OnAiCharacterOverlap` and the damage, and does the customer react on both?
 - [ ] **Trace:** a long arc throw that only reaches `Container_BP_2` in flight. Is it credited later (from the `Box` begin-overlap or `HandleLanding`) instead of inside `UseItem`?
 
 ### Deferred
@@ -237,7 +252,7 @@ Bin capacity rides on the field mirror and bag spawns on spawn sync, so they nee
 
 ## Sources
 
-- Traces: `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (216 unique functions), `2026-12-01_trash-throw-into-container.log`, `2026-12-01_trash-bag-empty-bin-throw-container.log`, `2026-12-01_probe-reads-shelf-trash-time.log` (parameters)
+- Traces: `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (216 unique functions), `2026-12-01_trash-throw-into-container.log`, `2026-12-01_trash-bag-empty-bin-throw-container.log`, `2026-12-01_probe-reads-shelf-trash-time.log` (parameters), `2026-12-02_item-drop-throw-litter.log` (parameters)
 - Headers: `research/dumps/build-22000268/CXXHeaderDump/GSS2.hpp`: `AItem`, `AProduct`, `AGasStationProduct`, `AKeyItem`, `AItemBox`, `ATrashItemBase`, `ATrashBin`, `AInteractableActor`, `AInteractableBuilding`, `IInteraction`, `IInteractionInfo`, `UInteractionDefines`, `UGSS_InteractionManager`, `UGSS_PlayerOverlay`, `AGSSCharacterBase`, `AGSSPlayerCharacter`, `AGSSGameState`, `UInventoryComponent`, `FItemStruct`, `FSlotStruct`, `FGameStateSave`, `ACashShop`
 - Bytecode (`research/dumps/build-22000268-full/bytecode/`): `PlayerCharacter_BP_C`, `00_TrashItem_C`, `Trash_FinalProduct_C`, `TrashBin_Base_BP_C`, `TrashBinSmall_BP_C`, `Container_BP_C`, `GoToGarbage_C`, `Employee_Cleaning_C`, `FuelPistol_C`, `SupBox_BP_C`, `LiftBox_C`, `DE_Base_C`, `Dirty_Widget_C`, `GSS_ThrowMiniGame_WBP_C`, `ThrowMiniGame_Score_WBP_C`
 - Related: `docs/systems/shop.md`, `fuel.md`, `orders.md`, `maintenance.md`, `customers.md`, `docs/protocol.md`
