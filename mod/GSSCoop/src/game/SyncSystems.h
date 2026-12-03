@@ -9,6 +9,7 @@
 #include "game/economy/ClockShare.h"
 #include "game/economy/MoneyShare.h"
 #include "game/engine/EntityRegistry.h"
+#include "game/items/ItemShare.h"
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
 #include "game/players/PuppetManager.h"
@@ -95,6 +96,12 @@ class SyncSystems
     bool on(core::Session& session, const core::ev::ActionRequest& e, double now);
     bool on(core::Session& session, const core::ev::ActionResult& e, double now);
     bool on(core::Session& session, const core::ev::ActionApplied& e, double now);
+    bool on(core::Session& session, const core::ev::ItemSpawn& e, double now);
+    bool on(core::Session& session, const core::ev::ItemAnnounce& e, double now);
+    bool on(core::Session& session, const core::ev::ItemUpdate& e, double now);
+    bool on(core::Session& session, const core::ev::ItemState& e, double now);
+    bool on(core::Session& session, const core::ev::ItemTransforms& e, double now);
+    bool on(core::Session& session, const core::ev::ItemGone& e, double now);
 
     const platform::Config& m_config;
     ClientAuthority m_authority;
@@ -105,6 +112,7 @@ class SyncSystems
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;
     StationLocks m_locks;
+    ItemShare m_items;
     CustomerShare m_customers;
     RemoteCheckout m_checkout;
     QueueNotifications m_notifications;

@@ -79,6 +79,12 @@ add_library(${TARGET} SHARED
     src/game/engine/ReplicaSpawn.cpp
     src/game/engine/ScriptDump.cpp
 
+    src/game/items/HeldItems.cpp
+    src/game/items/ItemActors.cpp
+    src/game/items/ItemReceive.cpp
+    src/game/items/ItemReplicas.cpp
+    src/game/items/ItemShare.cpp
+
     src/game/mirror/CallForward.cpp
     src/game/mirror/FieldMirror.cpp
     src/game/mirror/MirrorTables.cpp

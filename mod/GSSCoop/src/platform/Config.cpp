@@ -42,6 +42,8 @@ ShareTime=on
 ShareShelves=on
 ; Everyone uses the same warehouse.
 ShareWarehouse=on
+; Products other players carry, drop and throw show up for you, and only one player can hold each.
+ShareItems=on
 ; Everyone sees the host's customers. With off, each player gets their own.
 ShareCustomers=on
 ; Other players can check out and fuel the host's customers.
@@ -208,6 +210,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.sync_time = switch_on(path, L"Sharing", L"ShareTime", c.sync_time);
     c.share_shelves = switch_on(path, L"Sharing", L"ShareShelves", c.share_shelves);
     c.share_warehouse = switch_on(path, L"Sharing", L"ShareWarehouse", c.share_warehouse);
+    c.share_items = switch_on(path, L"Sharing", L"ShareItems", c.share_items);
     c.share_customers = switch_on(path, L"Sharing", L"ShareCustomers", c.share_customers);
     c.serve_host_customers = switch_on(path, L"Sharing", L"ServeSharedCustomers", c.serve_host_customers);
     c.lock_stations = switch_on(path, L"Sharing", L"OnePlayerPerStation", c.lock_stations);

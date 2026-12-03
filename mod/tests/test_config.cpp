@@ -43,7 +43,8 @@ TEST(config_new_file_has_the_defaults)
     CHECK(!c.migrated);
     CHECK_EQ(c.transport, std::string("Auto"));
     CHECK_EQ(c.join_address, std::string("127.0.0.1"));
-    CHECK(c.share_customers && c.serve_host_customers && c.load_host_world && c.show_overlay);
+    CHECK(c.share_customers && c.serve_host_customers && c.load_host_world && c.show_overlay && c.share_items);
+    CHECK_EQ(ini_string(path, L"Sharing", L"ShareItems", ""), std::string("on"));
     CHECK(!c.verbose_log && !c.hook_probe && !c.always_hide_own_customers);
 }
 
@@ -52,11 +53,12 @@ TEST(config_reads_readable_switches)
     const auto path = fresh_dir("switches") / "GSSCoop.ini";
     load_or_create_config(path);
     ini_write(path, L"Sharing", L"ShareMoney", "off");
+    ini_write(path, L"Sharing", L"ShareItems", "off");
     ini_write(path, L"Screen", L"ShowNameTags", "no");
     ini_write(path, L"Debug", L"ExtraLogging", "yes");
     ini_write(path, L"Sharing", L"ShareTime", "nonsense");  // falls back to the default
     const Config c = load_or_create_config(path);
-    CHECK(!c.share_money && !c.name_tags && c.verbose_log && c.sync_time);
+    CHECK(!c.share_money && !c.share_items && !c.name_tags && c.verbose_log && c.sync_time);
 }
 
 TEST(config_old_file_is_moved_to_the_new_layout)

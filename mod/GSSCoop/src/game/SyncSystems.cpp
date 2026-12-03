@@ -44,6 +44,10 @@ void SyncSystems::install(HookRegistry& hooks, bool suppress_client_logic)
     {
         m_locks.install(hooks);
     }
+    if (m_config.share_items)
+    {
+        m_items.install(hooks);
+    }
     if (m_config.share_customers)
     {
         m_customers.install(hooks);
@@ -87,6 +91,10 @@ void SyncSystems::start(core::Role role, bool suppressed)
     {
         m_locks.start(role);
     }
+    if (m_config.share_items)
+    {
+        m_items.start(role, m_entities);
+    }
     if (m_config.share_customers)
     {
         // Replicas only replace customers the client no longer spawns itself.
@@ -125,6 +133,7 @@ void SyncSystems::stop()
     m_shelves.stop();
     m_warehouse.stop();
     m_locks.stop();
+    m_items.stop();
     m_customers.stop();
     m_field_mirror.stop();
     m_call_forward.stop();
@@ -135,6 +144,7 @@ void SyncSystems::update(RC::Unreal::UWorld* world, RC::Unreal::UObject* local_p
 {
     m_puppets.update(world, local_pawn, now);
     m_customers.update(world, now);
+    m_items.update(world, local_pawn, now);
 }
 
 void SyncSystems::tick(core::Session& session, double now)
@@ -149,6 +159,7 @@ void SyncSystems::tick(core::Session& session, double now)
     m_shelves.tick(session, m_entities, now);
     m_warehouse.tick(session, now);
     m_locks.tick(session, m_entities, now);
+    m_items.tick(session, now);
     m_customers.tick(session, now);
     // A client's checkout of a host customer never reaches the host's own count, so the host's lines are set too.
     const bool host_counts = session.role() == core::Role::Host && m_config.share_customers &&
@@ -203,13 +214,14 @@ bool SyncSystems::on(core::Session& session, const core::ev::RemoteJoined& e, do
     m_shelves.on_join(session, m_entities, e.player.id);
     m_warehouse.on_join(session, e.player.id, now);
     m_locks.on_join(session, e.player.id);
+    m_items.on_join(session, e.player.id);
     m_customers.on_join(session, e.player.id);
     m_checkout.on_join(session, e.player.id);
     m_field_mirror.on_join(session, e.player.id);
     return true;
 }
 
-bool SyncSystems::on(core::Session& session, const core::ev::RemoteLeft& e, double)
+bool SyncSystems::on(core::Session& session, const core::ev::RemoteLeft& e, double now)
 {
     m_checkout.on_player_left(e.id);  // before the puppet goes: it is the customer's assistant
     m_puppets.remove(e.id);
@@ -222,6 +234,7 @@ bool SyncSystems::on(core::Session& session, const core::ev::RemoteLeft& e, doub
         log_warn("session", std::format("player {} stopped responding (game crashed or connection lost)", e.id));
     }
     m_locks.on_left(session, e.id);
+    m_items.on_left(session, e.id, now);
     return true;
 }
 
@@ -400,6 +413,42 @@ bool SyncSystems::on(core::Session&, const core::ev::ActionResult& e, double)
 bool SyncSystems::on(core::Session&, const core::ev::ActionApplied& e, double)
 {
     m_action_client.on_applied(e.applied);
+    return true;
+}
+
+bool SyncSystems::on(core::Session&, const core::ev::ItemSpawn& e, double)
+{
+    m_items.on_spawn(e.spawn);
+    return true;
+}
+
+bool SyncSystems::on(core::Session& session, const core::ev::ItemAnnounce& e, double)
+{
+    m_items.on_announce(session, e.from, e.announce);
+    return true;
+}
+
+bool SyncSystems::on(core::Session& session, const core::ev::ItemUpdate& e, double)
+{
+    m_items.on_update(session, e.from, e.update);
+    return true;
+}
+
+bool SyncSystems::on(core::Session&, const core::ev::ItemState& e, double)
+{
+    m_items.on_state(e.state);
+    return true;
+}
+
+bool SyncSystems::on(core::Session& session, const core::ev::ItemTransforms& e, double now)
+{
+    m_items.on_transforms(session, e.from, e.transforms, now);
+    return true;
+}
+
+bool SyncSystems::on(core::Session& session, const core::ev::ItemGone& e, double)
+{
+    m_items.on_gone(session, e.from, e.id);
     return true;
 }
 
