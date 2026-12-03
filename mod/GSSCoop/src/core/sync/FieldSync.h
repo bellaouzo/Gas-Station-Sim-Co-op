@@ -30,7 +30,8 @@ class FieldSync
     // host: the fields whose text differs from the last call, remembered as sent. A missing reading
     // (nullopt) is never sent and doesn't forget the last value. Texts over k_max_mirror_text are
     // skipped and returned in too_long.
-    std::vector<TextValue> changed(std::uint16_t entry, NetId entity, const std::vector<std::optional<std::string>>& texts,
+    std::vector<TextValue> changed(std::uint16_t entry, NetId entity,
+                                   const std::vector<std::optional<std::string>>& texts,
                                    std::vector<std::uint8_t>* too_long = nullptr);
     // host: forgets the objects of entry that are not in live
     void prune(std::uint16_t entry, const std::vector<NetId>& live);
