@@ -184,3 +184,15 @@ TEST(uistate_menu_line_keeps_problems_longer_than_the_toast)
     ui.set_status(joining("via Steam", Stage::AskingWorld));
     CHECK_EQ(ui.menu_line(21.0).text, std::string("Connected. Waiting for the host's world..."));
 }
+
+TEST(uistate_menu_line_says_why_the_session_ended)
+{
+    UiState ui;
+    Status ended;
+    ended.mode = Mode::Ended;
+    ended.reason = "The host left the game";
+    ui.set_status(ended);
+    const auto line = ui.menu_line(0.0);
+    CHECK_EQ(line.text, std::string("The host left the game"));
+    CHECK(line.kind == gsscoop::core::ToastKind::Warning && !line.busy);
+}

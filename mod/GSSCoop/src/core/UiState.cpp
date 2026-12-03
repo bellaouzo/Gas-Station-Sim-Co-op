@@ -160,6 +160,10 @@ UiState::MenuLine UiState::menu_line(double now) const
         const bool fetching = m_status.stage != JoinStage::FindingRoom && m_status.stage != JoinStage::Loading;
         return MenuLine{menu_join_text(m_status), ToastKind::Info, true, fetching};
     }
+    if (m_status.mode == Mode::Ended && !m_status.reason.empty())
+    {
+        return MenuLine{m_status.reason, ToastKind::Warning};
+    }
     if (m_toasts.empty())
     {
         return {};
