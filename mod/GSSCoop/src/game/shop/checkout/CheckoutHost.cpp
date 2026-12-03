@@ -2,6 +2,7 @@
 
 #include "CashRegister.h"
 #include "StationQueue.h"
+#include "game/customers/CustomerActors.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -126,10 +127,11 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
                                        from, result.customer, result.station));
         return;
     }
-    if (field_object(task, STR("Assistant")))
+    // Paying twice is worse than a lost result. A client's puppet as the assistant is fine.
+    if (const Assistant by = assistant_of(task); by == Assistant::LocalPlayer || by == Assistant::Employee)
     {
-        log_warn(k_system, std::format("player {} finished customer {}, but the host is serving it; ignored", from,
-                                       result.customer));
+        log_warn(k_system, std::format("player {} finished customer {}, but {} is serving it; ignored", from,
+                                       result.customer, by == Assistant::Employee ? "an employee" : "the host"));
         return;
     }
     FunctionCall finished(pawn, STR("OnFinishedTask"));

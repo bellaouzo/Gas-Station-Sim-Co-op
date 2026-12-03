@@ -19,6 +19,8 @@ core::EntityHandle handle_of(RC::Unreal::UObject* obj);
 std::string class_path(RC::Unreal::UObject* obj);
 // a placed or spawned actor that is not being destroyed (no class defaults)
 bool live_actor(RC::Unreal::UObject* obj);
+// the object's class or one of its parents has this short name ("Employee_Base_C")
+bool is_a(RC::Unreal::UObject* obj, const wchar_t* class_name);
 // an actor-valued property, if it holds a live actor
 RC::Unreal::UObject* actor_field(RC::Unreal::UObject* obj, const wchar_t* name);
 bool actor_hidden(RC::Unreal::UObject* actor);

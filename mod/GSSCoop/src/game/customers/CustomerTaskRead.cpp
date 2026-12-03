@@ -1,5 +1,6 @@
 #include "CustomerTaskRead.h"
 
+#include "CustomerActors.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
@@ -29,8 +30,8 @@ core::CustomerTaskMsg read_task(UObject* pawn, core::NetId id, const EntityRegis
         {
             msg.task = narrow(cls->GetName());
         }
-        // Only the host's own pawn can serve a host customer for now.
-        msg.assistant = field_object(task, STR("Assistant")) ? core::k_host_player : core::k_no_player;
+        // Employees aren't players, and no puppet serves a host customer yet.
+        msg.assistant = assistant_of(task) == Assistant::LocalPlayer ? core::k_host_player : core::k_no_player;
         if (const auto* result = task->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("TaskResult")))
         {
             msg.result = *result <= core::k_task_result_max ? *result : core::k_task_result_max;

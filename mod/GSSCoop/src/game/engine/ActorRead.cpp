@@ -30,6 +30,18 @@ bool live_actor(UObject* obj)
     return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) && obj->IsA<AActor>();
 }
 
+bool is_a(UObject* obj, const wchar_t* class_name)
+{
+    for (UClass* cls = obj ? obj->GetClassPrivate() : nullptr; cls; cls = cls->GetSuperClass())
+    {
+        if (cls->GetName() == class_name)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 UObject* actor_field(UObject* obj, const wchar_t* name)
 {
     auto** p = obj->GetValuePtrByPropertyNameInChain<UObject*>(name);

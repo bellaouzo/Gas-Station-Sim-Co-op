@@ -13,6 +13,17 @@ namespace gsscoop::game
 // The customer behind an AI controller (AI_Human_C), or null for anything else, employees included.
 RC::Unreal::UObject* customer_of(RC::Unreal::UObject* controller);
 
+// Who serves a customer's task (UTaskBase.Assistant). Employees call StartAssistant too; a puppet
+// would be Other.
+enum class Assistant : std::uint8_t
+{
+    None,
+    LocalPlayer,
+    Employee,
+    Other,
+};
+Assistant assistant_of(RC::Unreal::UObject* task);
+
 // Takes this game's own customers and their cars off the map; returns how many went.
 int remove_local_customers();
 

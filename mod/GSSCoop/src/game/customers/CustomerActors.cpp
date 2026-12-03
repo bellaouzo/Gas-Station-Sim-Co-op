@@ -3,6 +3,7 @@
 #include "core/protocol/CustomerMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/AActor.hpp>
 #include <Unreal/FWeakObjectPtr.hpp>
@@ -22,17 +23,24 @@ using namespace RC::Unreal;
 // Employees share the customers' Blueprint base and may share their controller.
 bool is_employee(UObject* pawn)
 {
-    for (UClass* cls = pawn->GetClassPrivate(); cls; cls = cls->GetSuperClass())
-    {
-        if (cls->GetName() == STR("Employee_Base_C"))
-        {
-            return true;
-        }
-    }
-    return false;
+    return is_a(pawn, STR("Employee_Base_C"));
 }
 
 } // namespace
+
+Assistant assistant_of(UObject* task)
+{
+    UObject* assistant = task ? field_object(task, STR("Assistant")) : nullptr;
+    if (!assistant)
+    {
+        return Assistant::None;
+    }
+    if (is_employee(assistant))
+    {
+        return Assistant::Employee;
+    }
+    return is_a(assistant, STR("GSSPlayerCharacter")) ? Assistant::LocalPlayer : Assistant::Other;
+}
 
 UObject* customer_of(UObject* controller)
 {
