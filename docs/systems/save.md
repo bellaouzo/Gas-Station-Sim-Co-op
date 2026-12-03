@@ -1,0 +1,175 @@
+# Save system
+
+> **Status:** draft (static: dumps and bytecode; two autosaves seen in existing traces, nothing else traced).
+> **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump/GSS2.hpp`, `UHTHeaderDump/GSS2/Public/GSSGameInstance.h`, `bytecode/`), `research/traces/2026-12-01_pc-order-and-delivery.log` (94.237), `2026-12-01_patience-unserved.log` (215.006), the mod's `SaveShare`, `ClientSaves`, `WorldSave`, `SaveGuard`, `WorldJoin`. Menu widget offsets are in `ui.md` ("Save loading").
+> **Needed by:** "Host saves before sending its world to a joiner", "Crash recovery of client saves makes Continue load a blank world", the Save, Load & Join-in-Progress list.
+
+## Summary
+
+The game keeps one world per save slot: a `UGSSSaveGame` written to `AutoSave<n>_DM.sav` or `GameSave_<n>_DM.sav`, plus an index of slots (`USaveSlot`, `SaveSlots.sav`) and per-profile stats and achievement files. Co-op already uses the save as its join snapshot: the host sends its newest world file and the client loads it through the menu's Continue.
+The save is single-player by design (one `FPlayerSave`: one position, one wallet, one inventory), so it can carry the shared world but never a client's own state.
+
+Key findings:
+- **Saving is native and looks synchronous.** No Blueprint drives the autosave. In both traced autosaves the whole save fits in one frame: 15 `AIHumanBase_BP_C:IsDennisClass_Helper` calls (one per customer, from the save code *(hypothesis)*), then one `GSSGameInstance_BP_C:OnSaveGameProgressUpdated_Event_0`, which shows `WBP_SaveInProgress_C`. `GSSGameInstance:SaveGame` itself never shows up, because C++ calls it directly.
+- **The game calls `SaveGame` mid-session itself.** `WBP_ReportTool_C:PrepareSaves` calls `GSSGameInstance:SaveGame`, then `GSSGameInstance:GetPathToLatestSave`, then reads the file for the bug report, all in one function. So the file is expected on disk as soon as `SaveGame` returns.
+- **`GameMapName` is the slot name** (the file stem, e.g. `AutoSave13_DM`), not a map. The map is `FSavedSlotStruct.LevelName`.
+- **The slot list is read once and kept in memory** at `UGSSGameInstance.SaveSlots` (0x220). No Blueprint reloads it. `GSSGameInstance:TryRegenerateSaveSlots` (native, returns bool) has no Blueprint caller and is the best lead for reloading it.
+
+## Classes
+
+| Class | Kind | Role |
+|---|---|---|
+| `UGSSGameInstance` (BP children `GSSGameInstance_Parent_BP_C`, `GSSGameInstance_BP_C`) | native, BP | Owns saving and loading. `SaveGame(GameMapName, AutoSave)` returns bool. `InitLoadGame(USaveGame)` takes a slot name. Also `GetLastSaveGame` (returns `FSavedSlotStruct`), `GetPathToLatestSave(bRelative)`, `GetSaveSlotIndex(GameMapName)`, `DeleteSaveGame(SavedSlot)`, `TryRegenerateSaveSlots`, `ConnectOtherLevelsToSaveSlot`, `StartLoadingGame`, `FinishLoadingGame`, `IsAlreadyLoading`, `GetSaveGameVersion`, and about 40 `Save*` / `Load*` parts (`SavePlayer`, `SaveGameState`, `SaveNPCs`, `SaveShelves`, `SaveEmployees`, `SaveAchievementData`, ...). The BP child only handles the loading screen and the save toast |
+| `UGSSSaveGame` | native `USaveGame` | One world (0x1330 bytes in memory, about 1.2 to 1.35 MB on disk). No slot name inside, so a file can be renamed or copied over another slot |
+| `USaveSlot` | native `USaveGame` | `SaveSlots.sav`: `SavedSlotStruct` (array of `FSavedSlotStruct`) and `IDSlots`. Feeds the Continue button and the load screen |
+| `FSavedSlotStruct` | struct (0xC8) | One row: `uID`, `IndexSlot`, `SaveSlotName` (display text), `GameMapName` (slot name), `RealTime`, `GameTime`, `ActivatedDLCs`, `LevelName` (map), `ConnectedSaveSlotsForOtherLevels` |
+| `FPlayerSave` | struct (0x68) | The one player: `PlayerLocation`, `PlayerRotation`, `TotalMoney`, `Credits`, `ContractPoints`, `LastLoanVolcanoAngerIncrease`, `SavedInventory`, `TabEnabled` |
+| `FGameStateSave` | struct (0x260) | Station state: shop catalogues and order presets, `TimeStruct`, quests, the magazine and parts inventories, popularity, station money totals, minigame records, lottery |
+| `UGSSStatSave` | native `USaveGame` | `GSS_Stats_<id>.sav`: `PlayerId`, `Stats`, `EconomyProducts`, `FuelProduct`. Written by `UStatKeeper:SaveStats`, read by `UStatKeeper:LoadStats` |
+| `UAchievementProfile` | native `USaveGame` | `AchievementProfile<id>.sav`: `AchievementsSaved`. Written by `AAchievementManager:SaveAchievementDataToFile`, read by `AAchievementManager:LoadAchievementDataFromFile` |
+| `USaveGameInstanceSubsystem` | native game-instance subsystem | Holds `SaveGameDataActor` (0x30) |
+| `ASaveGameDataActor` (BP child `DemoMapkaSaveGameActor_BP_C`) | native, BP | Holds `SaveGameComponents`. The BP adds one component per DLC: `SaveGameRVCampActor`, `SaveGameCinemaActor`, `SaveGameJunkyardActor`, `SaveGameAirstripActor`, `SaveGamePartyTimeActor`. The BP has no script |
+| `USaveGameDLCActorComponent` and its children (`USaveGameAirstripActorComponent`, `USaveGameJunkyardActorComponent`, `USaveGameCinemaActorComponent`, `USaveGameRVCampActorComponent`, `USaveGamePartyTimeActorComponent`, `USaveGameParadiseActorComponent`) | native | Save and load each DLC's block of `UGSSSaveGame` (e.g. `USaveGameJunkyardActorComponent:SaveCarWrecks` / `LoadCarWrecks`) |
+| `AGSS2GameMode` | native | `TimeToAutoSave` (0x2CC), the autosave timer *(hypothesis: countdown or interval)* |
+| `UGameManagerLibrary` | native | `AutoSave(WorldContextObject, Quest, ForceSave)`. Called from `PlayerCharacter_BP_C` (F5) and probably from quest code *(hypothesis)* |
+| `AGSSGameState` | native | `OnGameSaveStarted` (0x340), `OnGameSaveCompleted` (0x350). Only `LiftBox_C` binds them |
+| `WBP_SaveScreen_C`, `WBP_SaveSlot_C`, `ConfirmSaveLoad_WBP_C`, `WBP_SaveInProgress_C`, `MainMenuOverviewWidgetBP_C` | BP widgets | Save and load screen, one row per slot, the overwrite and delete dialog, the "saving" toast, the main menu (Continue) |
+| `DarkPortal_BP_C`, `DarkPortal_WBP_C` | BP | Travel to another map (DLC levels): saves, links the slots, loads the other map's save |
+| `WBP_ReportTool_C` | BP | Bug report: saves, then attaches the newest save |
+| `SG_PhotosDataSaveGame_C` | BP `USaveGame` | Photo mode pictures (`BPFL_PhotoModeUtilities_C:SaveAllPhotos`). Unrelated to the world |
+
+## State
+
+| Where (`Class.Field`) | Type | Meaning | Changes when |
+|---|---|---|---|
+| `SaveGames\SaveSlots.sav` | `USaveSlot` | Slot list (about 46 KB) | every save and delete |
+| `SaveGames\AutoSave<n>_DM.sav` | `UGSSSaveGame` | Autosaves. Five on disk at once (9 to 13) in the local folder, so old ones are probably rotated out *(hypothesis)* | autosave, F5 |
+| `SaveGames\GameSave_<n>_DM.sav` | `UGSSSaveGame` | Manual saves, `<n>` from `IndexSlot` *(hypothesis)* | pause menu Save |
+| `SaveGames\GSS_Stats_<id>.sav`, `AchievementProfile<id>.sav` | `UGSSStatSave`, `UAchievementProfile` | Per profile. `<id>` is `0`, or the profile name plus a hash (`PlayerId`) | written in the same minute as an autosave (file times) |
+| `UGSSGameInstance.SaveGameInstance` (0x218) | `UGSSSaveGame*` | The save being loaded or written | `InitLoadGame`, `SaveGame` |
+| `UGSSGameInstance.SaveSlots` (0x220) | `USaveSlot*` | **The in-memory slot list.** Lives as long as the process | startup (native), `SaveGame`, `DeleteSaveGame` |
+| `UGSSGameInstance.bIsGameLoading` (0x1A8) | bool | Set while a save is applied. Many BPs check it to skip spawning (`00_MaskBack_C`, `AI_Human_C`, `BTT_Drive_C`, `ProductsTruck_BP_C`, ...) | load start and end |
+| `UGSSGameInstance.ConnectedSaveSlotsForOtherLevels` (0x1C8) | `TMap<FString, FString>` | Which slot holds each other map of this playthrough | `ConnectOtherLevelsToSaveSlot` |
+| `UGSSGameInstance.SaveGameVersion` (0x2E0) | int32 | Save format version, checked on load (`GameVersionChanged`) | load |
+| `UGSSGameInstance` delegates | | `OnLoadGameProgressUpdated` (0x2E8), `OnSaveGameProgressUpdated` (0x2F8), `OnStartGameLoad` (0x308), `OnFinishGameLoaded` (0x318), `OnMapsLoaded` (0x348) | |
+| `UGSSSaveGame.PlayerSave` (0xE8) | `FPlayerSave` | The host's position, wallet (`TotalMoney` +0x18) and inventory (`SavedInventory` +0x28) | save |
+| `UGSSSaveGame.GameStateSave` (0x150) | `FGameStateSave` | `TimeStruct` +0x100, `HappyAmount` +0x1E0, `PopularityLevel` +0x1E4, `CashMoney` +0x218 ... (see `money.md`, `time.md`) | save |
+| `UGSSSaveGame.SavedAICharacters` (0xD8), `SavedMask` (0x600), `ComingVehicles` (0x5E8) | arrays | Customers and their cars, trunk loot, cars on the way. A loaded save brings back the host's customers, which the mod removes on clients (`CustomerReplicas`) | save |
+| `UGSSSaveGame.SavedShelves` (0x610), `SavedTrashBin` (0x630), `SavedNewTrash` (0x810), `SavedEmployees` (0xBE8), `SaveAllPlayerOrders` (0xB70), `SavedEconomyData` (0xBF8), `TrafficManagerSave` (0x1020) | | Shop, trash, workers, orders, charts, fuel prices | save |
+| `UGSSSaveGame.SavedQuest` (0x6D0) to `SavedQuestItemCollision` (0x738) | | Quests, objectives, unlocks | save |
+| `UGSSSaveGame.EnabledDLCs` (0x38), `SavedDeactivatedDLCs` (0x12D8) | | DLCs the save needs. Read by `WBP_SaveSlot_C:Check DLCCompability` | save |
+| `UGSSSaveGame.SavedAirstrip` (0x850), `SavedJunkyard` (0xD90), `SavedCinema` (0x1068), `SavedRVCamp` (0x11A0) | | DLC blocks, filled by the `USaveGame*ActorComponent`s | save |
+
+## Flow
+
+### Autosave (seen in two traces)
+
+1. Trigger: native. Either the `AGSS2GameMode.TimeToAutoSave` timer or `GameManagerLibrary:AutoSave` *(hypothesis)*. No BP calls `GSSGameInstance:SaveGame` on a timer.
+2. `GSSGameInstance:SaveGame(GameMapName, AutoSave=true)` (native, not visible as a UFunction call).
+3. 15 `AIHumanBase_BP_C:IsDennisClass_Helper` (S), one per customer (`SaveNPCs` or `SaveNPAIData` *(hypothesis)*).
+4. `GSSGameInstance_BP_C:OnSaveGameProgressUpdated_Event_0` (S), once, then `WBP_SaveInProgress_C:Construct` (play animation, `Delay`, remove).
+
+All of it has one timestamp (94.237 in `pc-order-and-delivery`, 215.006 in `patience-unserved`), and the frame before is seconds earlier. So there is one progress event per save, and the save doesn't spread over frames. The traces don't record the arguments.
+
+### Manual save, overwrite and delete (static)
+
+- `WBP_SaveScreen_C` (pause menu Save): its ubergraph calls `GSSGameInstance:SaveGame` for a new slot.
+- `ConfirmSaveLoad_WBP_C` (overwrite or delete): `GSSGameInstance:SaveGame(SaveStruct.GameMapName, ...)` or `GSSGameInstance:DeleteSaveGame`, then `CreateSaveSlots` right away. The list is rebuilt from `UGSSGameInstance.SaveSlots` in the same call, so `SaveGame` updates the in-memory list before it returns *(hypothesis, strongly supported)*.
+
+### Load a slot (static)
+
+From `WBP_SaveSlot_C:ExecuteUbergraph_WBP_SaveSlot` and `DarkPortal_BP_C:ExecuteUbergraph_DarkPortal_BP`:
+1. `GameplayStatics:LoadGameFromSlot(GameMapName)` to read `GSSSaveGame.EnabledDLCs` / `SaveGameVersion`; `WBP_SaveSlot_C:Check DLCCompability` against `SavedSlotStruct.ActivatedDLCs`.
+2. `GSSGameInstance:InitLoadGame(USaveGame=<slot name>)`, then `GSSGameInstance_BP_C:ShowLoadScreen`.
+3. `GameplayStatics:OpenLevel(LevelName)`. From the spike: `LevelName=DemoMapka`, `Options='DemoMapka'` (`findings.md`).
+4. On the new map, native code applies the save: `bIsGameLoading`, `OnStartGameLoad`, the `Load*` parts, `OnLoadGameProgressUpdated`, `OnFinishGameLoaded(GameLoaded)` (bound by `GSSGameInstance_BP_C:OnFinishGameLoaded_Event_0`). Order not traced.
+
+### Continue (main menu)
+
+`MainMenuOverviewWidgetBP_C:UpdateContinueButton`, then `ToggleContinueButton(bIsContinueButtonEnabled)`. The click runs `BndEvt__ContinueButton_K2Node_ComponentBoundEvent_1_OnClicked__DelegateSignature`. The menu's bytecode is not in `bytecode/` (the dump ran in game). The widget has `NewVar_0` (an `FSavedSlotStruct`) and `bCanBeLoaded`, so Continue probably reads `GSSGameInstance:GetLastSaveGame` and then loads it like a slot *(hypothesis)*. **It reads the in-memory list**, which is why a list that names a moved file loads a blank world (crash card).
+
+### Quick save and quick load (static)
+
+`PlayerCharacter_BP_C:InpActEvt_F5_K2Node_InputKeyEvent_7` and `InpActEvt_F9_K2Node_InputKeyEvent_8` run the player ubergraph, which calls `GameManagerLibrary:AutoSave`, `GSSGameInstance:GetLastSaveGame`, `GameplayStatics:LoadGameFromSlot`, `GSSGameInstance:InitLoadGame`, `GameplayStatics:OpenLevel` and `GSSFunctionLibrary:GetDebugMode`. So F5 saves through `AutoSave` and F9 reloads the last save, possibly only in debug mode *(hypothesis)*. The mod's keys are F6 and F8; the old CoopProbe F9 bind collides with it.
+
+### Map travel (static)
+
+`DarkPortal_BP_C:ContinueJourney`: `GetLastSaveGame`, `SaveGame` (this map), `ConnectOtherLevelsToSaveSlot`, `GSSPlayerState:SubtractMoney` (fare from `LevelTeleporterDataAsset.MoneyCostPerTargetMap`), then `LoadGameFromOtherMap` or `StartNewJourney` (load path above). Out of scope for co-op for now.
+
+### What the mod relies on today
+
+- **File names** (`SaveGuard`, `WorldSave`): world saves are `SaveSlots.sav`, `AutoSave*.sav` and `GameSave_*.sav`; the level is the part after the last `_` (`DM`). Stats and achievement files are left alone.
+- **`SaveShare`** pre-hooks `GSSGameInstance:InitLoadGame` and reads its `USaveGame` FString to learn the loaded slot.
+- **Which file the host sends:** the newest world file written since its map loaded, else the loaded slot, else the newest. It is only as fresh as the last autosave (card 1).
+- **The save carries no slot name**, so the client writes the host's bytes over every world save for the same level and lets Continue pick any of them. `SaveSlots.sav` is not replaced, so the menu row shows the client's own date and game time.
+- **Continue** is run through the menu's own handler once `ContinueButton.bIsWidgetEnabled` is set (about 2 s after the menu opens).
+- **SaveGuard works on files** because autosaves call `SaveGame` from C++, which no UFunction hook sees. The traces confirm it.
+- **Size:** world files are about 1.3 MB; the transfer allows up to 64 MiB.
+
+## Hook points
+
+| Function | Pre/Post | Use |
+|---|---|---|
+| `GSSGameInstance:InitLoadGame` | pre | Already used: remember the loaded slot (`SaveShare`) |
+| `GSSGameInstance_BP_C:OnSaveGameProgressUpdated_Event_0` | post | **Every save, native ones too.** Host: note "fresh save on disk" and read `GSSGameInstance:GetPathToLatestSave`. Client: log that the game saved during co-op |
+| `GSSGameInstance:SaveGame` | call | Host: save on demand before serving a joiner (card 1). Only BP-started saves reach a hook on it |
+| `GameManagerLibrary:AutoSave` | call | Host alternative: `ForceSave=true`, `Quest=None`. Likely what F5 does *(hypothesis)* |
+| `GSSGameInstance:GetPathToLatestSave` | call | Host: the file to send, instead of guessing from file times |
+| `GSSGameInstance_BP_C:OnFinishGameLoaded_Event_0` | post | Client: the host's world finished loading; `WorldJoin` could rejoin here instead of polling |
+| `WBP_SaveSlot_C:LoadSlot`, `PlayerCharacter_BP_C:InpActEvt_F9_K2Node_InputKeyEvent_8`, `DarkPortal_BP_C:ContinueJourney` | pre | Client: block loading another save or travelling while joined |
+| `GameplayStatics:LoadGameFromSlot` (`SaveSlots`, 0) or `GSSGameInstance:TryRegenerateSaveSlots` | call | Reload the slot list after `SaveGuard` restores files (card 2) |
+| `MainMenuOverviewWidgetBP_C:UpdateContinueButton` | call | Refresh the Continue target after reloading the list |
+
+## Authority plan
+
+| Decision / change | Who decides | Clients do |
+|---|---|---|
+| The world a joiner loads | host | Load the host's file through Continue (done) |
+| When the shared world is saved | host (autosave, manual, F5) | Their own saves are set aside by `SaveGuard`. Block manual save and F9 while joined |
+| Client autosave timer | client, natively | Let it run; the files go to `set-aside` (no hook reaches the native timer). Writing `AGSS2GameMode.TimeToAutoSave` could stop it *(untested)* |
+| Player position, wallet, inventory in the save | host's player only (`FPlayerSave`) | Nothing of the client's is saved anywhere. On every join a client starts from the host's save |
+| Stats and achievements (`GSS_Stats_*`, `AchievementProfile*`) | each machine | Not guarded, so a client keeps stats and achievements earned in co-op *(open: intended?)* |
+| Random outcomes stored in the save | host (they were rolled before the save) | Loading the host's file gives the host's rolls (trunk loot, cars on the way) |
+
+## Sync design (draft)
+
+No new messages are needed for either card. The transfer stays `WorldBegin` / `WorldChunk` / `WorldAck` (`protocol.md`, "World").
+
+### Host saves before sending (card "Host saves before sending its world to a joiner")
+
+- **Can it be called mid-session?** Yes. The game does it itself from the pause menu, F5, the portal and the bug report, all while the world runs.
+- **What `GameMapName` means:** the slot name, the file stem (`AutoSave13_DM`, `GameSave_5_DM`). Evidence: `ConfirmSaveLoad_WBP_C` and `DarkPortal_BP_C:ContinueJourney` pass `SavedSlotStruct.GameMapName`, `GetSaveSlotIndex(GameMapName)` looks a slot up by it, and the crash card's log shows Continue loading slot `AutoSave13_DM`.
+- **Is it async?** Probably not: one frame in both traces, one progress event, and `WBP_ReportTool_C:PrepareSaves` reads the file right after the call. Confirm with a trace.
+- **Plan:** on `WorldRequested`, on the game thread, call `GameManagerLibrary:AutoSave(world, None, ForceSave=true)` (a new autosave, so no manual slot is overwritten), then take `GetPathToLatestSave(false)` and serve it. Whether `SaveGame(..., AutoSave=true)` ignores `GameMapName` and picks the next `AutoSave<n>` is unknown; until it is traced, don't pass a manual slot's name. The client's `k_answer_grace` (10 s) has to cover the save time.
+
+### Crash recovery and the slot list (card "Crash recovery of client saves makes Continue load a blank world")
+
+- **Where `SaveSlots.sav` is read:** no Blueprint loads it (`USaveSlot` never appears with `LoadGameFromSlot` in `bytecode/`), and `GSSGameInstance_BP_C:ReceiveInit` only touches sound and the loading screen. So native startup code loads it into `UGSSGameInstance.SaveSlots` *(hypothesis)*, once per process. `SaveGame` and `DeleteSaveGame` update that copy; nothing re-reads the file.
+- **Can it be reloaded?** Three options, in order of preference:
+  1. Restore in the `ClientSaves` constructor, before the game instance starts (check what the deferral protects, e.g. a second running instance; `SaveGuard::held_by_other_instance` already covers that).
+  2. After a restore, call `GameplayStatics:LoadGameFromSlot(SlotName="SaveSlots", UserIndex=0)` and store the result in `UGSSGameInstance.SaveSlots` (0x220), then `MainMenuOverviewWidgetBP_C:UpdateContinueButton`. The user index is a guess (the file has no suffix).
+  3. `GSSGameInstance:TryRegenerateSaveSlots`: native, returns bool, no BP caller. The name suggests it rebuilds the list *(hypothesis; maybe from the files on disk)*.
+
+## Randomness
+
+No `KismetMathLibrary:Random*` or `RandomStream` calls in the save-related Blueprints (`GSSGameInstance_BP_C`, `WBP_SaveSlot_C`, `WBP_SaveScreen_C`, `ConfirmSaveLoad_WBP_C`, `DarkPortal_BP_C`, `WBP_SaveInProgress_C`, `WBP_ReportTool_C`, `DemoMapkaSaveGameActor_BP_C`). The save stores rolled results (`SavedMask`, `ComingVehicles`, the Airstrip `FSavedRandomDialoguesManager`), so a loaded save replays the host's rolls instead of making new ones. Native `Load*` code was not checked for rolls (for example the Airstrip planes' `Random*Randoms`).
+
+## Open questions / next traces
+
+- [ ] **Trace:** autosave cadence. Play 20 minutes or more without saving, with GSSTracer on. Watch `GSSGameInstance_BP_C:OnSaveGameProgressUpdated_Event_0` (all 3 arguments), `GameManagerLibrary:AutoSave`, and poll `AGSS2GameMode.TimeToAutoSave` once a second to see whether it counts down or stays constant. Note each new `AutoSave<n>` file and whether an old one is deleted.
+- [ ] **Trace:** manual save. Esc, Save, an empty slot; then overwrite that slot; then delete it. Watch `GSSGameInstance:SaveGame` (arguments and return), `GSSGameInstance:DeleteSaveGame`, `OnSaveGameProgressUpdated_Event_0` (how many calls, progress values), `WBP_SaveScreen_C:CreateSaveSlots`, and compare the file's write time with the frame.
+- [ ] **Trace:** F5 then F9 in game, once normally and once with debug mode on. Watch `GameManagerLibrary:AutoSave` (`Quest`, `ForceSave`), `GSSGameInstance:SaveGame`, `GSSGameInstance:GetLastSaveGame`, `GSSGameInstance:InitLoadGame`, `GameplayStatics:OpenLevel`.
+- [ ] **Trace:** Continue from the main menu. Watch `MainMenuOverviewWidgetBP_C:UpdateContinueButton`, `ToggleContinueButton`, `GSSGameInstance:GetLastSaveGame`, `GameplayStatics:LoadGameFromSlot`, `GSSGameInstance:InitLoadGame`, `GameplayStatics:OpenLevel`, then `GSSGameInstance_BP_C:OnFinishGameLoaded_Event_0` and every `GSSGameInstance:Load*`. Also run `scripts/dump-game.ps1 -Full` at the menu so `MainMenuOverviewWidgetBP_C` gets bytecode.
+- [ ] **Trace:** game start. From launch to the main menu, watch `GameplayStatics:LoadGameFromSlot` and `GSSGameInstance:TryRegenerateSaveSlots` to find when `SaveSlots.sav` is read. Then test reload option 2 or 3: move the newest autosave out of the folder, reload, and check what Continue picks.
+- [ ] **Trace:** finish a quest step. Watch `GameManagerLibrary:AutoSave` and `OnSaveGameProgressUpdated_Event_0` to see whether quests trigger autosaves.
+- [ ] Does `SaveGame(..., AutoSave=true)` ignore `GameMapName` and number its own file?
+- [ ] Is a host save safe while a client holds a lock or a customer is mid-checkout? The save captures in-progress tasks; the joiner loads them and the mod then removes its own customers.
+- [ ] Should `SaveGuard` also guard `GSS_Stats_*` and `AchievementProfile*`?
+- [ ] Can the slot list's DLC data trip `Check DLCCompability` when the host file needs DLCs that the client's own slot row doesn't list?
+
+## Sources
+
+- Traces: `research/traces/2026-12-01_pc-order-and-delivery.log` (94.237), `2026-12-01_patience-unserved.log` (215.006).
+- Headers: `research/dumps/build-22000268-full/CXXHeaderDump/GSS2.hpp` (`UGSSGameInstance`, `UGSSSaveGame`, `USaveSlot`, `FSavedSlotStruct`, `FPlayerSave`, `FGameStateSave`, `UGSSStatSave`, `UAchievementProfile`, `AAchievementManager`, `USaveGame*ActorComponent`, `AGSS2GameMode`, `UGameManagerLibrary`), `GSSGameInstance_BP.hpp`, `DemoMapkaSaveGameActor_BP.hpp`, `MainMenuOverviewWidgetBP.hpp`; `UHTHeaderDump/GSS2/Public/GSSGameInstance.h` (return types).
+- Bytecode: `GSSGameInstance_BP_C`, `PlayerCharacter_BP_C`, `WBP_SaveSlot_C`, `WBP_SaveScreen_C`, `ConfirmSaveLoad_WBP_C`, `DarkPortal_BP_C`, `WBP_ReportTool_C`, `WBP_SaveInProgress_C`, `BPFL_PhotoModeUtilities_C`.
+- Mod: `mod/GSSCoop/src/game/session/SaveShare.*`, `ClientSaves.*`, `WorldJoin.*`, `platform/WorldSave.*`, `platform/SaveGuard.*`; `docs/protocol.md` ("World").

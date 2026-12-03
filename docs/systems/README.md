@@ -20,13 +20,13 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Shop: shelves, stock & checkout | `shop.md` | draft (stocking and checkout traced) | Shop, Stock & Checkout |
 | Orders & deliveries | `orders.md` | draft (product order + truck + unload traced) | Vehicles, Deliveries & Orders |
 | In-game UI: HUD text, pause, main menu buttons | `ui.md` | draft (static only) | Player Presence / UX, Lobby & Steam |
-| Save system | `save.md` (todo) | n/a | Save, Load & Join-in-Progress |
-| Building, expansion and the tech tree | `building.md` (todo) | n/a | Station Building & Upgrades |
-| World: map layout, streaming and actor path stability | `world.md` (todo) | n/a | Core Sync Framework |
-| Vehicles | `vehicles.md` (todo) | n/a | Vehicles, Deliveries & Orders |
-| Workers | `workers.md` (todo) | n/a | Customers & AI |
-| Quests, events and the tutorial | `quests.md` (todo) | n/a | Quests, Progression & Achievements |
-| Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` (todo) | n/a | Shop, Stock & Checkout / Station Building & Upgrades |
+| Save system | `save.md` | draft (static: dumps and bytecode; not traced) | Save, Load & Join-in-Progress |
+| Building, expansion and the tech tree | `building.md` | draft (static: dumps and bytecode; not traced) | Station Building & Upgrades |
+| World: map layout, streaming and actor path stability | `world.md` | draft (static: dumps and bytecode; not traced) | Core Sync Framework |
+| Vehicles | `vehicles.md` | draft (static: dumps and bytecode; not traced) | Vehicles, Deliveries & Orders |
+| Workers | `workers.md` | draft (static: dumps and bytecode; not traced) | Customers & AI |
+| Quests, events and the tutorial | `quests.md` | draft (static: dumps and bytecode; not traced) | Quests, Progression & Achievements |
+| Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` | draft (static: dumps and bytecode; not traced) | Shop, Stock & Checkout / Station Building & Upgrades |
 | Randomness audit (collects every RNG site from the files above) | `rng.md` (todo) | n/a | Research & Reverse Engineering |
 
 ## Cross-cutting patterns found so far

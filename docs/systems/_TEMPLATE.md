@@ -32,7 +32,7 @@ The call sequence observed in traces. Use the real function names, in order.
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| `Class:Function` | post | detect X on host → broadcast |
+| `Class:Function` | post | detect X on host, then broadcast |
 
 ## Authority plan
 

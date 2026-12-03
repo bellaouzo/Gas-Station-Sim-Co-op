@@ -1,0 +1,200 @@
+# Quests, events and the tutorial
+
+> **Status:** draft (static: dumps and bytecode; not traced). Existing traces only show the stat, challenge and achievement calls and the hourly event tick.
+> **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump/GSS2.hpp`, `GSS2_enums.hpp`, `EOSManagers.hpp`, `bytecode/`), `research/traces/2026-12-01_fuel-up-with-payment.log`, `2026-12-01_register-checkout.log`, `2026-12-01_midnight-day-rollover.log`, `2026-12-01_shelf-restock_warehouse-and-hand.log`, the mod's `ClientAuthority`.
+> **Needed by:** the sync cards in the Trello list Quests, Progression & Achievements; the thief and new-employee rules in `ClientAuthority`; the RNG audit (`rng.md`).
+
+## Summary
+
+Covers the quest lines and their objectives (the "Current Tasks" panel), timed challenges, the random station events (thief, new employee offers, bus, Denis, sandstorm), popularity levels, the tutorial popups, the stats that feed all of these, and achievements.
+In co-op the station has one quest line, one set of unlocks and one event schedule, so the host must own them. Clients show the host's quest and progress, forward the player actions that only happen on their machine, and never roll events. Stats and achievements are per player and stay local.
+
+Key findings:
+- **There are two quest systems.** The old one is `UGSSQuest` (`GSSQuest_Base_C`, `AGSSGameState.QuestActive`, `Modular_Quest_C` widget). The live one is `UQuestSubsystem` (world subsystem) with data assets `UQuestLineBase` (quests in order), `UQuestBase` (objectives in order) and `UObjectiveBase` objects. `UGSSGameInstance:TranslateOldQuestToNew` converts old saves. The old system still matters for one thing: `GSSGameState_BP_C:CheckEvents` schedules random events from `AGSSGameState.FinishedGSSQuestsSoft` and `GSSQuest_Base_C.EventsTimer`.
+- **Objective progress is native and event driven.** Each objective class listens to one `UGlobalEventSubsystem` delegate (`UFuelCarsObjective:OnCustomerCarFueled`, `UBuyObjective:OnPlayerBought`, `UUpgradeBuildingObjective:OnBuildingUpgraded`, `UInteractionObjective:OnInteraction`, ...). No Blueprint calls `AddObjectiveProgress`, `FinishObjective` or `ActionManagerSubsystem:HandleAction`. Some of these delegates are fired by player-side code (`PickUpItem_Base_C`, `PC_DecorationBase_WBP_C`), so a client's action would only advance the client's own copy of the quest.
+- **Objectives carry game actions.** `UObjectiveBase.StartActions` / `FinishActions` are `UGameAction` lists (add money, spawn event, unlock UI, send mail, start a quest line). If a client runs them too, rewards are doubled: a client `UAddMoneyGameAction` would reach the host as a `MoneyDelta` (`money.md`).
+- **Stats live on the player character.** `AGSSPlayerCharacter.StatKeeper` (0x08E8) holds `FGSSStatHolder` pairs (`EGSS_Stat`, 28 values). It is saved per profile in `GSS_Stats_<id>.sav` (`save.md`). `StatKeeper:AddValue` feeds `QuestChallengeManager:StatUpdated` (challenges) and the achievement manager in the same call.
+- **The thief's loot is rolled inside a widget.** `Event_Thief_C` rolls on the hour and opens a widget. `WBP_MagazineThief_C:StealProducts` rolls again (`RandomIntegerInRange`) and removes items from `GSSPlayerState.ItemInventory` (the warehouse). The event holds one `PlayerController`, so on the host it only ever targets the host's player *(hypothesis)*.
+
+## Classes
+
+| Class | Kind | Role |
+|---|---|---|
+| `UQuestSubsystem` | native world subsystem | **Quest state.** `ActiveQuestLines`, `FinishedObjectives`. Queries `HasQuestBeenCompleted`, `HasObjectiveBeenCompleted`, `IsQuestCurrentlyFollowed`, `IsObjectiveCurrentlyFollowed`, `GetFollowedQuestLine`, `GetActiveObjective`. Changes `FollowQuestLine`, `FollowNextQuestLine`, `TryToSetCurrentQuestLine`, `TryStartRetroactiveQuestLine`, internal `OnQuestStartedInternal` / `OnQuestFinishedInternal` / `OnObjectiveStartedInternal` / `OnObjectiveFinishedInternal`, `OnQuestsLoadedFromSave`, `Debug_SkipQuest`. Delegates `OnQuestLineStarted/Finished`, `OnQuestStarted/Finished`, `OnObjectiveStarted/Finished`, `OnCountableObjectiveProgressUpdated(Objective, CurrentValue, bShowAnim)`, `OnNewQuestLineFollowed` |
+| `UQuestLineBase`, `UQuestBase` | native data assets | `QuestOrder` (quests), `RetroactiveQuestOrder`, `RelatedDLC`; `ObjectiveOrder` (objective classes), `QuestName`, `QuestTip` |
+| `UActiveQuestLine` | native | One running line: `ActiveQuestLineData`, `ActiveQuestData`, `ActiveObjective`, `bIsQuestLineFollowed` |
+| `UObjectiveBase`, `UCountableObjectiveBase` | native | `StartObjective(World, bWasLoadedFromSave)`, `FinishObjective`, `ExternallyTriggeredEvent`, `Debug_FinishObjective`; countable adds `CurrentProgress` / `MaxProgress`, `AddObjectiveProgress(Added, bShowUpdateAnim)`, `SetObjectiveProgress`, `SetObjectiveMaxProgress` |
+| Objective subclasses | native (BP children per quest) | `UFuelCarsObjective`, `UBuyObjective`, `UCharacterTasksFinishedObjective` (`OnAITaskFinished`), `UGainRatingObjective`, `UClearSmallTrashObjective`, `UThrowBigTrashObjective`, `UEmptyTrashContainerObjective`, `UUpgradeBuildingObjective`, `UInteractionObjective`, `UPhoneCallObjective`, `UOpenMailObjective`, `UFinishGameActivityObjective`, `UEnterQuestZoneObjective`, `UEnterVehicleObjective`, `UWaitObjective`, `UChallengeObjective`, ... Example: `MainGame_Q_46_O_01_BuyGarage_C` (child of `UUpgradeBuildingObjective`) is "Buy a workshop from main PC tab" |
+| `UGlobalEventSubsystem` | native world subsystem | About 90 delegates that objectives listen to: `OnCustomerCarFueled`, `OnPlayerBought`, `OnBuildingUpgraded`, `OnPlayerInteraction`, `OnMailOpened`, `OnAITaskFinished`, `OnGameActivityFinished`, `OnTrashBinEmptied`, `OnTutorialFinished`, `OnDialogRequestFinishActiveObjective`, ... |
+| `UActionManagerSubsystem` | native world subsystem | Runs `UGameAction`s: `HandleAction(GameAction, Instigator)`, `FinishActiveQuest`, `FireActiveQuestExternalEvent`, dialogue actions, `TriggerRandomNPCDialogue`. **Unlock state**: `UnlockableUIStates`, `UnlockableGameplayStuffStates`, set by `SetUnlockableUIPartState`, `SetUnlockableGameplayStuffState`, `SetUnlockableUIUnlocked`; read all the time by UI (`IsGameplayStuffUnlocked`, `GetUnlockableUIState`: 35 and 33 calls in traces) |
+| `UGameAction` children | native | `UAddMoneyGameAction`, `USpawnEventGameAction` (`Event`, `bEnableEvent`), `UDespawnEventGameAction`, `UStartNewQuestLineGameAction`, `USendEmailGameAction`, `UUnlockItemGameAction`, `ULockUnlockGameplayStufGameAction`, `USetUnlockableUIStateGameAction`, `USpawnObjectiveMarkerGameAction`, `UCreateNotificationGameAction`, `ULoadLevelGameAction`, `UPlayLevelSequanceGameAction`, ... |
+| `AQuestChallengeManager` | native actor | Timed challenges (`FQuestChallenge`: `ChallengeType` (`EGSS_Stat`), `AmountNeeded`, `TimeToFinish`, `ActiveAmount`, `HappyAmountAwardOnComplete`). `StatUpdated(Stat, Value)`, `StartChallenge`, `StartObjectiveChallenges`, `StartPostGameChallenge`, `FinishPostGameChallenge`, `ActivatePostGameChallenges`, `ResetTimeUntilChallenge`. Tuning in `UPostGameChallengesDataAsset` (`Min/MaxTimeBetweenPostGameChallenges`). UI `WBP_ChallangeMaster_C` |
+| `UStatKeeper` | native component on `AGSSPlayerCharacter` | `AddValue(Stat, Added)`, `GetValue`, `SaveStats` / `LoadStats` (`UGSSStatSave`, keyed by `PlayerId`). `GSSFunctionLibrary:GetStatKeeper(WorldContext)` |
+| `AAchievementManager` / `AGSSAchievementManager` / `AchievementManager_BP_C` | native, BP | `NativeHandleAchievement(Name)`, `HandleAchievement`, `HandleStatAchievement(Stat, Value)`, `RetroactiveAchievementCheck`, `SaveAchievementDataToFile` (`UAchievementProfile`). The BP's `WriteAchievementToOnlineSubsystem` calls `EOSAchievmentsSubsystem:UnlockAchievmentsForLocalPlayer`. Rows in `FAchievementRow` (`EAchievementType` `CUSTOM` or `STAT`) |
+| `URenownSubsystem`, `URenownType` children | native | Popularity and DLC reputations. `HandleRenownChange(Amount, Instigator, SourceOfRenown, Reason)`, `GetRenownByClass`. `URenownPopularity` (`BP_RenownPopularity_C`) has `RenownLevel` (the HUD "Lvl"). `URenownTidalWave` is time based with volcano chances (Chunchumanchu DLC) |
+| `UFameManager` | native component on `AJunkyardManager` | Junkyard DLC fame: `AddExperience`, `CurrentFameLevel`, `OnNewLevelUnlocked`. Not the base-game level |
+| `UGSSEvent` / `FGSSEventTime` / `Event_BP_C` | native, BP | A scheduled event object: `InitializeEvent(PC, EventTime)`, `ActivateEvent`, `FinishEvent`, `TickObject`, `GetCurrenTime` / `SetCurrenTime`, `UpdateEventProgress`. BP events: `Event_Thief_C`, `Event_NewEmployee_C`, `Event_Bus_C`, `Event_Denis_C`, `Event_Elvis_C`, `Event_Sandstorm_C`, `Event_SandstormSpawn_C`, `ElectrocityEvent_C`, `Event_PromotionActivateParent_C`, `Event_MoneyTransfer_C`. Native: `URushHourEvent`, `UTrendingEvent`, `UEventElvis`, `UMoneyTransferEvent` |
+| `UGSSFunctionLibrary` | native | `SpawnEvent(PC, EventTime)`, `SpawnEventFromClass`, `DespawnEvent`, `IsEventActive`, `GetEventFromClass`; old quests `IsOnQuest`, `HasPassedQuest`, `SkipToQuest`; `GetChallengeManager`, `GetAchievementManager`, `CreateObjectiveMarker` |
+| `UTutorialManager` | native (`AGSSGameState.TutorialManager`) | Only `HappyAngry_Enabled` (`SetHappyAngryEnabled`): whether popularity counts yet |
+| Tutorial popups | native, BP | `ATutorialVolume` (`OnOverlapBegin`, `ShowOnce`), `UMinigameTutorialWidget` (`FillTutorialInfo`, `CreateTutorial`), `MiniGames_Tutorial_C`, `WBP_PressForTutorial_C`, `WBP_TutorialQuest_C`, `AGSS_NewHud:AddTutorial`. Data in `UTutorialsDataAsset` (`FTutorialData` per `EGameActivityType`) |
+| Quest HUD | BP widgets | `WBP_QuestHolder_C` (the "Current Tasks" panel *(hypothesis)*; binds the `UQuestSubsystem` delegates), `WBP_QuestInfo_C` (`UQuestInfoWidget`: `SetQuestInfo`, progress bar, +1 animation), `WBP_QuestTip_C`, `Quest_Complited_C`, `AObjectiveMarker` / `ObjectiveMarker_BP_C` (world markers, also used for non-quest items) |
+| Event displays | native, BP | `UEventDisplay` children (`DE_Popularity_C`, `DE_Skippable_C`): the popup when popularity levels up or a building is upgraded. `AGSSGameState:AddEventDisplay`, `UPopularityRewardsDataAsset.RewardPerLevel` (`MapsToUnlock`, `MapsToRemove`, `EventToDisplay`) |
+| Mail | native, BP | `UGSSMail` (`Mail_Uncle_01_C` ... ), sent by quests (`OnMailSend`), opened on the PC (`OnMailOpened`); history in `AGSSGameState.QuestHistory` |
+
+## State
+
+| Where (`Class.Field`) | Type | Meaning | Changes when |
+|---|---|---|---|
+| `UQuestSubsystem.ActiveQuestLines` (0x0100) | `TArray<UActiveQuestLine*>` | Running quest lines; each has `ActiveQuestData` (0x30), `ActiveObjective` (0x38), `bIsQuestLineFollowed` (0x51) | objective or quest finishes, a line starts |
+| `UQuestSubsystem.FinishedObjectives` (0x0110), `bIsMainQuestLineCompleted` (0x0131) | soft class array, bool | Completed objectives (drives `HasObjectiveBeenCompleted`, feature unlocks) | objective finishes |
+| `UCountableObjectiveBase.CurrentProgress` (0x88) / `MaxProgress` (0x8C) | int32 | Progress shown as "2/5" | `AddObjectiveProgress` |
+| `UActionManagerSubsystem.UnlockableUIStates` (0x50), `UnlockableGameplayStuffStates` (0x60), `QuestItemsCollisions` (0x70) | arrays | **Which PC tabs, tools and features are open.** Gates much of the UI | quest game actions |
+| `AQuestChallengeManager.ActiveChallenge` (0x2D8), `TimeUntilChallenge` (0x2F8), `TimeUntilChallengeCompletitionCheck` (0x2FC) | array, float | Running timed challenge and its timers | `StatUpdated`, ticks |
+| `AGSSGameState.ActiveEvents` (0x09C0), `GSSEventsTime` (0x09D0) | arrays | Live events and their timers (`FGSSEventTime.CurrentTime` +0xC, `MaxTime` +0x1C, `EventsProgress` +0x30) | `SpawnEvent`, event ticks, `FinishEvent` |
+| `AGSSGameState.bBusEventCanActivate` (0x093E), `bPostGameChallengesCanActivate` (0x0943), `bWarehouseStealingCanActivate`, `bDennisCanActivate`, `bElvisCanActivate`, `bSandstormCanActivate` | bool | Event gates | quest actions *(hypothesis)* |
+| `AGSSGameState.QuestActive` (0x0988), `GSSQuestsSoft` (0x0990), `FinishedGSSQuestsSoft` (0x09A0), `QuestHistory` (0x09B0) | | Old quest system, mail history | old quests, mail |
+| `AGSSGameState.HappyAmount` (0x0B30), `PopularityLevel` (0x0B34); `URenownType.RenownProgress` (0x60), `URenownLevelingType.RenownLevel` (0x78) | int32 | Popularity and its level (see `money.md`) | `UpdateHappyAngry` |
+| `AGSSGameState.UnlockedMaps` (0x08A0), `UnlockedFeatures` (0x08C8) | `TArray<FName>` | Stream levels opened by popularity rewards | level-up |
+| `UTutorialManager.HappyAngry_Enabled` (0x30) | bool | Popularity active | tutorial step |
+| `AGSSPlayerCharacter.StatKeeper` (0x08E8) `.Stats` (0xC0) | `TArray<FGSSStatHolder>` | Lifetime stats for challenges and achievements | `AddValue` |
+| `AAchievementManager.Achievements` (0x228), `OfflineAchievements` (0x238) | `TArray<FAchievementValue>` | Unlocked achievements | `NativeHandleAchievement` |
+| save `UGSSSaveGame`: `SavedChallenges` (0x650), `SavedQuest` (0x6D0), `SavedQuestLines` (0x6E0), `SavedFinishedObjectives` (0x708), `SavedRenowns` (0xC60), `SaveTutorialManager` (0x30); `FGameStateSave.FinishedGSSQuests` (0x138), `GSSEventsTime` (0x158), `QuestHistory` (0x168) | | All of the above, per station | game save |
+
+### Per player or per station
+
+| Data | Scope | Co-op owner |
+|---|---|---|
+| Quest lines, objectives, unlocks, challenges, events, mail, popularity, popularity rewards, `HappyAngry_Enabled` | station (world save) | host |
+| `UStatKeeper` stats (`GSS_Stats_<id>.sav`) | player profile | each player, local |
+| Achievements (`AchievementProfile<id>.sav`, EOS) | player profile | each player, local |
+| Tutorial popups (`ATutorialVolume`, `MiniGames_Tutorial_C`) | local UI | each player, local |
+| Junkyard fame (`UFameManager`) | station (DLC save) | host (later) |
+
+## Flow
+
+### Stats, challenges and achievements (traced)
+
+Fuel payout, `fuel-up-with-payment.log` 6.901, inside `AIHumanBase_BP_C:Task Result` (see `money.md`):
+1. `GSSGameState:AddFuelMoney` (N), `GSSFunctionLibrary:GetStatKeeper` (N), **`StatKeeper:AddValue`** (N, object `StatKeeper`), which calls `QuestChallengeManager:StatUpdated` (N).
+2. `GSSGameState:UpdateHappyAngry` (N), which calls `QuestChallengeManager:StatUpdated` again (`HAPPY_EARNED` *(hypothesis)*), then `Happy_Widget_C:OnHappyAngryUpdated`.
+3. Same frame, from the minigame: `FuelMiniGame_C:FuelFinished_AchievementEvent` (S), `GSSFunctionLibrary:GetAchievementManager`, `AchievementManager:NativeHandleAchievement` (N), `AchievementManager_BP_C:WriteAchievementToOnlineSubsystem` (S), twice.
+
+Register sale, `register-checkout.log` 59.319: `CashShop_BP_C:UI_EndOfMinigameNotification`, `GetStatKeeper`, `StatKeeper:AddValue`, `QuestChallengeManager:StatUpdated`, and `AchievementManager_BP_C:WriteAchievementToOnlineSubsystem` nested under `AddValue` (a `STAT` achievement checked natively by `HandleStatAchievement` *(hypothesis)*). `GSSPlayerState:AddMoney` also calls `StatUpdated` (`money.md`). `WriteAchievementToOnlineSubsystem` ran 7 times in the fuel trace, so it fires for achievements already owned *(hypothesis)*.
+
+Other `StatKeeper:AddValue` callers (bytecode): `00_MaskBack_C` (lockpick), `AIHumanBase_BP_C`, `CashShop_BP_C`, `CameraSnapPoint_C`, `Employee_Cleaning_C`, `Employee_Fuel_C`, `PC_DecorationBase_WBP_C`, `TakeToilet_C`, two Chunchumanchu minigames.
+
+### Quest line and objectives (static)
+
+1. Load: `UGSSGameInstance` reads `SavedQuestLines` and `SavedFinishedObjectives`, then `QuestSubsystem:OnQuestsLoadedFromSave` and `TryToSetCurrentQuestLine`. `WBP_QuestHolder_C:TryToSetCorrectQuestLineAfterAsyncLoad` calls it again after async loads.
+2. Objective start: `ObjectiveBase:StartObjective` binds the objective to its `UGlobalEventSubsystem` delegate and runs `StartActions` through `ActionManagerSubsystem:HandleAction` *(hypothesis)*. `QuestSubsystem:OnObjectiveStartedInternal` broadcasts `OnObjectiveStarted`; `WBP_QuestHolder_C:OnObjectiveStarted_Event` and `QuestInfoWidget:SetQuestInfo` redraw the panel; `GSSPlayerController_BP_C:OnObjectiveStarted_Event_0` also listens.
+3. Progress: the delegate fires (for fueling: `TakeFuel_C`, the customer's task, broadcasts `OnCustomerCarFueled`), `CountableObjectiveBase:AddObjectiveProgress`, `OnCountableObjectiveProgressUpdated`, `QuestInfoWidget:OnCountableObjectiveProgressUpdated` (+1 animation).
+4. Finish: `ObjectiveBase:FinishObjective`, `FinishActions`, `OnObjectiveFinishedInternal`, next class in `UQuestBase.ObjectiveOrder`. After the last one, `OnQuestFinishedInternal`, `Quest_Complited_C`, next quest in `UQuestLineBase.QuestOrder`. `UStartNewQuestLineGameAction` starts other lines. Quests can autosave through `GameManagerLibrary:AutoSave(World, Quest, ForceSave)` (`save.md`).
+
+"Buy a workshop from main PC tab" is `MainGame_Q_46_O_01_BuyGarage_C`. It finishes on `GlobalEventSubsystem.OnBuildingUpgraded`, which the PC upgrade widget `PC_DecorationBase_WBP_C` broadcasts. On a client, buying from its own PC would fire it on the client only.
+
+Only read-only quest calls show in existing traces: `ShelveToolBar_C:UnlockRestockTab` calls `QuestSubsystem:HasMainQuestBeenCompletedInThePast` and `HasQuestBeenCompleted` (`shelf-restock_warehouse-and-hand.log` 8.351). Features gate themselves on quest state this way.
+
+### Random events
+
+1. Setup on load: `GSSGameState_BP_C:CheckEvents` adds an `FGSSEventTime` to `GSSEventsTime` for each finished old quest's `EventsTimer`; the game state ubergraph and the level BP `DemoMapka_C` call `GSSFunctionLibrary:SpawnEvent(PC, EventTime)` per entry. Live events sit in `AGSSGameState.ActiveEvents`.
+2. Each event binds the clock: `Event_Thief_C` and `Event_NewEmployee_C` use `GSSGameState.OnGameTimeHoursUpdated`; `Event_Bus_C`, `Event_Denis_C`, `Event_Elvis_C`, `Event_Sandstorm_C`, `Event_PromotionActivateParent_C` use `OnGameTimeUpdated`.
+3. Hour tick, traced (`midnight-day-rollover.log` 39.835): `ShiftsManager:NextShiftStartsCheck`, `Event_Thief_C:CustomEvent`, `Event_NewEmployee_C:CustomEvent_0`, `Event_NewEmployee_C:RandomEmployees`, `GSSFunctionLibrary:FiltrBySubClass`.
+4. Thief (static): the ubergraph checks the hour (`TimeStruct`), `bMagazineEnabled`, `bWarehouseStealingCanActivate`, the player's `CharacterMinigameState` and distance (`Vector_Distance`), rolls `RandomIntegerInRange`, then creates a widget and adds it to the viewport. `WBP_MagazineThief_C:StealProducts` rolls again and calls `InventoryComponent:RemoveSoftItem` on `GSSPlayerState.ItemInventory`. `StealSpecificCategoryItems` (biker DLC) can destroy decorations. The widget also calls `GSSGameState:UpdateHappyAngry`.
+5. New employee: `Event_NewEmployee_C:RandomEmployees` picks candidates from `Employees_Stage_0_*` lists with `RandomIntegerInRange`, keyed on the central shop level (`OnActorLevelChange`).
+6. Others: `Event_Bus_C:SpawnBus` rolls and checks `QuestSubsystem:IsQuestCurrentlyFollowed`; `Event_Denis_C` rolls a house; `Event_Sandstorm_C` rolls and calls `SpawnEvent` for `Event_SandstormSpawn_C`, which grants an achievement through `NativeHandleAchievement`.
+
+### Popularity level-up (static)
+
+`GSSGameState:UpdateHappyAngry` fills the bar; at the top `OnHappyAngryPopularityLevelUp` fires. `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0` runs the ubergraph, which reads `UnlockedMaps`, loads and unloads stream levels and calls `GSSGameState:AddEventDisplay` (`DE_Popularity_C`) per `UPopularityRewardsDataAsset.RewardPerLevel` *(hypothesis)*. `Happy_Widget_C` and `PC_Station_Renown_C` read the level from `RenownSubsystem:GetRenownByClass`.
+
+### Tutorial popups (traced)
+
+Walking into an `ATutorialVolume` runs `TutorialVolume:OnOverlapBegin`, `MiniGames_Tutorial_C:Construct`, `MinigameTutorialWidget:FillTutorialInfo` and the hint widgets `WBP_PressForTutorial_C` / `WBP_PressInTutorial_C` (18 overlaps across the traces). Nothing shared changes, so it is local UI.
+
+## Hook points
+
+| Function | Pre/Post | Use |
+|---|---|---|
+| `QuestSubsystem:OnObjectiveStartedInternal`, `OnObjectiveFinishedInternal`, `OnQuestStartedInternal`, `OnQuestFinishedInternal` | post (host) / pre (client) | **Host:** broadcast `QuestState`. **Client:** block unless applying host state |
+| `CountableObjectiveBase:AddObjectiveProgress`, `SetObjectiveProgress` | post (host) / pre (client) | **Host:** `QuestProgress`. **Client:** block local progress; apply the host's with `SetObjectiveProgress` under a guard |
+| `ObjectiveBase:FinishObjective` | pre (client) | Block. The client follows with `Debug_FinishObjective` or by loading the host's quest state *(open)* |
+| `ActionManagerSubsystem:HandleAction` | pre (client) | Block every game action on clients (money, events, unlocks, mail, quest lines) |
+| `ActionManagerSubsystem:SetUnlockableUIPartState`, `SetUnlockableGameplayStuffState`, `SetUnlockableUIUnlocked` | post (host) | Broadcast `UnlockState`; clients apply with the same calls |
+| `UInteractionObjective:OnInteraction`, `UOpenMailObjective:OnMailOpened`, `UUpgradeBuildingObjective:OnBuildingUpgraded`, `UBuyObjective:OnPlayerBought`, `UFinishGameActivityObjective:FOnGameActivityFinished` | pre (client) | The client's objective copy saw a player event. Send `ObjectiveEvent` to the host instead |
+| `QuestChallengeManager:StatUpdated`, `StartPostGameChallenge`, `ResetTimeUntilChallenge` | pre (client) / post (host) | **Client:** block. **Host:** `ChallengeState` |
+| `GSSFunctionLibrary:SpawnEvent`, `SpawnEventFromClass`, `DespawnEvent` | pre (client) | Block; events exist on the host only |
+| `Event_Thief_C:CustomEvent`, `Event_NewEmployee_C:CustomEvent_0` | pre (client) | **Already blocked** in `ClientAuthority` |
+| `Event_Bus_C:OnGameTimeUpdated`, `Event_Denis_C:OnGameTimeUpdated`, `Event_Elvis_C:OnGameTimeUpdated`, `Event_Sandstorm_C:OnGameTimeUpdated`, `Event_PromotionActivateParent_C:OnGameTimeUpdated` | pre (client) | Block (roll dice or spawn); their actors come through `customers.md` |
+| `WBP_MagazineThief_C:StealProducts`, `StealSpecificCategoryItems` | post (host) | Read the loot list and send `ThiefResult`; the warehouse change itself syncs through the shop share |
+| `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0` | pre (client) | Block; apply `UnlockedMaps` from the host (world doc) |
+| `StatKeeper:AddValue` | post (host) | When the host credits a stat for a client's action (a client-served customer), send `StatCredit` to that client |
+| `AchievementManager:NativeHandleAchievement`, `TutorialVolume:OnOverlapBegin` | none | Per player, leave alone |
+
+## Authority plan
+
+| Decision / change | Who decides | Clients do |
+|---|---|---|
+| Active quest line, quest, objective, progress, finished objectives | **host** | Mirror `QuestState` / `QuestProgress`; never advance on their own |
+| Player-side objective triggers (interact, open mail, enter zone or vehicle, buy, upgrade, finish activity) | **host**, from the client's report | Send `ObjectiveEvent`; the host validates and fires the same delegate *(hypothesis: broadcasting works)* |
+| Game actions (rewards, unlocks, mails, events, new quest lines) | **host** | Blocked; results arrive through money, `UnlockState`, `EventState` |
+| Timed challenges, their timers and rewards | **host** | Show `ChallengeState` |
+| Random events: whether, when, what (thief loot, employee offers, bus, Denis, sandstorm) | **host** (all rolls) | Blocked; show results (`EventState`, `ThiefResult`, `EmployeeOffers`) |
+| Popularity and level-up rewards (maps, displays) | **host** | Apply `PopularityState` (`money.md`) and the unlocked maps |
+| Stats | each player for their own actions; host credits shared work | Run their own `AddValue`; apply `StatCredit` |
+| Achievements, tutorial popups | each player, local | Unchanged |
+| Saving quest state | host save only | Clients must not autosave quest progress (`save.md`) |
+
+## Sync design (draft)
+
+The station starts in sync because joining loads the host's save. These messages keep it in sync afterwards. When implementing them, move them into `docs/protocol.md` and bump `k_protocol_version`.
+
+| Message | Dir | Channel | Fields |
+|---|---|---|---|
+| `QuestState` | host to all | reliable | per active line: line asset path, quest asset path, objective class path, `CurrentProgress`, `MaxProgress`, followed flag; finished objective added (class path) |
+| `QuestProgress` | host to all | reliable | objective class path, `CurrentProgress`, `MaxProgress`, `bShowAnim` |
+| `ObjectiveEvent` | client to host | reliable | kind (interaction, mail opened, quest zone, vehicle, bought, building upgraded, activity finished), argument (actor path, class path, enum, amount) |
+| `UnlockState` | host to all | reliable | gameplay tag, kind (UI part or gameplay stuff), state |
+| `ChallengeState` | host to all | reliable | active challenges (`ChallengeType`, `AmountNeeded`, `ActiveAmount`, `TimeToFinish`), `TimeUntilChallenge`, finished flag and award |
+| `EventState` | host to all | reliable | event class path, active or finished, `FGSSEventTime.CurrentTime` |
+| `ThiefResult` | host to all | reliable | list of (item class path, quantity), destroyed decoration paths |
+| `EmployeeOffers` | host to all | reliable | candidate employee names (see the workers doc) |
+| `StatCredit` | host to one client | reliable | `EGSS_Stat`, amount |
+
+### Randomness
+
+- `Event_Thief_C:ExecuteUbergraph_Event_Thief`: `KismetMathLibrary:RandomIntegerInRange` (whether the thief comes).
+- `WBP_MagazineThief_C:StealProducts`: `RandomIntegerInRange` (what and how much is stolen). Runs in a widget.
+- `Event_NewEmployee_C:RandomEmployees`: `RandomIntegerInRange` (offered employees).
+- `Event_Bus_C:SpawnBus`, `Event_Denis_C:ExecuteUbergraph_Event_Denis`, `Event_Sandstorm_C:ExecuteUbergraph_Event_Sandstorm`: `RandomIntegerInRange`.
+- Native, not visible as Kismet calls *(hypothesis)*: `URushHourEvent:PickRandomHour`, `UTrendingEvent:PickMoviesToEvent`, `URenownTidalWave` (`ChanceToAngerVolcano`, `ChanceToPleaseVolcano`), `UActionManagerSubsystem:TriggerRandomNPCDialogue`, post-game challenge timing (`Min/MaxTimeBetweenPostGameChallenges`) and choice (`LateGameChallengesLowPopularity` / `HighPopularity`).
+- No `RandomStream` in any of these. Quest lines themselves are fixed data; no roll was found in objective code.
+
+## Open questions / next traces
+
+- [ ] **Trace: countable objective.** On a save with a counting objective active (fuel N cars, serve N customers, throw N trash), do one unit of it. Watch `UFuelCarsObjective:OnCustomerCarFueled` (or the matching handler), `CountableObjectiveBase:AddObjectiveProgress`, `QuestInfoWidget:OnCountableObjectiveProgressUpdated`, `WBP_QuestHolder_C` events. Confirms who broadcasts the delegate and the argument values.
+- [ ] **Trace: finish an objective.** On the level 2 save, buy the workshop from the main PC tab ("Buy a workshop from main PC tab"). Watch `PC_DecorationBase_WBP_C`, `UpgradeBuildingObjective:OnBuildingUpgraded`, `ObjectiveBase:FinishObjective`, `QuestSubsystem:OnObjectiveFinishedInternal`, `ActionManagerSubsystem:HandleAction` (which actions), `SetUnlockableUIPartState`, `GameManagerLibrary:AutoSave`, mail, and the next objective's `StartObjective`.
+- [ ] **Trace: thief event.** Stock the warehouse and play through the hours when the thief can come (night *(hypothesis)*), staying near the shop. Watch `Event_Thief_C:CustomEvent`, `WidgetBlueprintLibrary:Create` (which widget), `WBP_MagazineThief_C:StealProducts`, `InventoryComponent:RemoveSoftItem` with arguments, `GSSGameState:UpdateHappyAngry`. Note whether the thief only comes when the player is close.
+- [ ] **Trace: new employee offers.** After an hour tick, open the PC employee tab. Watch `Event_NewEmployee_C:RandomEmployees` and where the offers are stored (`Event_NewEmployee_C.CurrentEmployee`, the PC widget).
+- [ ] **Trace: timed challenge.** On a save that shows the challenge widget (`WBP_ChallangeMaster_C`), wait for a challenge to start and complete it. Watch `QuestChallengeManager:StartPostGameChallenge` / `StartChallenge`, `StatUpdated` arguments, `FinishPostGameChallenge`, `ResetTimeUntilChallenge`, the happy award.
+- [ ] **Trace: popularity level-up.** Serve customers until the bar fills. Watch `GSSGameState:UpdateHappyAngry`, `RenownSubsystem:HandleRenownChange`, `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0`, `GameplayStatics:LoadStreamLevel`, `GSSGameState:AddEventDisplay`, `DE_Popularity_C`.
+- [ ] **Trace: open a quest mail** on the PC. Watch `UOpenMailObjective:OnMailOpened` and the `QuestHistory` entry.
+- [ ] **Two-player check (Joel runs it):** host and client on the same save, client fuels a car and picks up a quest item. Pass: only the host's quest panel advances and the client shows the same count. Fail: the client's panel moves on its own, or nothing moves.
+- [ ] What does `GSSFunctionLibrary:GetStatKeeper` return on a joined client (its own character, or player 0)?
+- [ ] Can the client apply host progress through `SetObjectiveProgress` / `Debug_FinishObjective` without running `FinishActions`? If not, reload quest state another way (`OnQuestsLoadedFromSave` with host data).
+- [ ] Is the old `UGSSQuest` path dead in current saves (`AGSSGameState.QuestActive` null)? Only `CheckEvents` seems to use it.
+- [ ] Does `WriteAchievementToOnlineSubsystem` go to Steam or only EOS? It calls `EOSAchievmentsSubsystem:UnlockAchievmentsForLocalPlayer`; `OnlineSubsystemSteam` is also loaded.
+- [ ] Should a client earn stat achievements for customers it serves (via `StatCredit`), or only for its local minigames?
+
+## Sources
+
+- Traces (`research/traces/`):
+  - `2026-12-01_fuel-up-with-payment.log`: `StatKeeper:AddValue` and `StatUpdated` at 6.901 (lines ~274-279), achievements at 4.783, 6.901 and 15.784
+  - `2026-12-01_register-checkout.log`: stat and achievement at 59.319 (lines ~2447-2450)
+  - `2026-12-01_midnight-day-rollover.log`: hour tick events at 39.835 (lines ~1003-1006)
+  - `2026-12-01_shelf-restock_warehouse-and-hand.log`: `HasQuestBeenCompleted` at 8.351 (line ~686)
+- Headers (`research/dumps/build-22000268-full/CXXHeaderDump/`):
+  - `GSS2.hpp`: `UQuestSubsystem`, `UQuestLineBase`, `UQuestBase`, `UActiveQuestLine`, `UObjectiveBase` and children, `UGlobalEventSubsystem`, `UActionManagerSubsystem`, `UGameAction` children, `AQuestChallengeManager`, `UPostGameChallengesDataAsset`, `UStatKeeper`, `UGSSStatSave`, `AAchievementManager`, `UAchievementProfile`, `URenownSubsystem`, `URenownType` children, `UFameManager`, `UGSSEvent`, `UGSSQuest`, `UTutorialManager`, `ATutorialVolume`, `UMinigameTutorialWidget`, `AGSSGameState`, `UGSSSaveGame`, structs `FGSSEventTime`, `FQuestChallenge`, `FSavedActiveQuestLine`, `FGameStateSave`
+  - `GSS2_enums.hpp`: `EGSS_Stat`, `EQuestState`, `ERenown_Reasons`, `EGameActivityType`, `EAchievementType`, `EGameAction`
+  - `EOSManagers.hpp`: `UEOSAchievmentsSubsystem`
+- Bytecode: `Event_*_C`, `ElectrocityEvent_C`, `WBP_MagazineThief_C`, `GSSGameState_BP_C`, `DemoMapka_C`, `GSSQuest_Base_C`, `Modular_Quest_C`, `WBP_QuestHolder_C`, `WBP_ChallangeMaster_C`, `AchievementManager_BP_C`, `Happy_Widget_C`, `PC_Station_Renown_C`, `MiniGames_Tutorial_C`, `GSSPlayerController_BP_C`
+- Related docs: `money.md`, `time.md`, `save.md`, `customers.md`, `shop.md`
