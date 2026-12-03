@@ -64,6 +64,9 @@ std::optional<SessionEvent> event_from_host(const Message& msg)
             [](const ItemStateMsg& m) -> MaybeEvent { return ev::ItemState{m}; },
             [](const ItemTransformsMsg& m) -> MaybeEvent { return ev::ItemTransforms{m.sender, m}; },
             [](const ItemGoneMsg& m) -> MaybeEvent { return ev::ItemGone{k_host_player, m.id}; },
+            [](const BuildingLevelMsg& m) -> MaybeEvent { return ev::BuildingLevel{m}; },
+            [](const MapUnlockedMsg& m) -> MaybeEvent { return ev::MapUnlocked{m}; },
+            [](const LevelStateMsg& m) -> MaybeEvent { return ev::LevelState{m}; },
             [](const auto&) -> MaybeEvent { return std::nullopt; },
         },
         msg);

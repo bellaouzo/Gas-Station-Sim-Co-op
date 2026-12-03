@@ -3,6 +3,7 @@
 // and fed the session's events. Game thread only.
 #include "core/session/Actions.h"
 #include "core/session/Session.h"
+#include "game/building/BuildingShare.h"
 #include "game/customers/ClientAuthority.h"
 #include "game/customers/CustomerShare.h"
 #include "game/customers/QueueNotifications.h"
@@ -62,6 +63,8 @@ class SyncSystems
     std::vector<NameTag> name_tags() const { return m_puppets.name_tags(); }
 
   private:
+    void install_building(HookRegistry& hooks);
+
     template <class Event> bool on(core::Session&, const Event&, double)
     {
         return false;
@@ -102,6 +105,9 @@ class SyncSystems
     bool on(core::Session& session, const core::ev::ItemState& e, double now);
     bool on(core::Session& session, const core::ev::ItemTransforms& e, double now);
     bool on(core::Session& session, const core::ev::ItemGone& e, double now);
+    bool on(core::Session& session, const core::ev::BuildingLevel& e, double now);
+    bool on(core::Session& session, const core::ev::MapUnlocked& e, double now);
+    bool on(core::Session& session, const core::ev::LevelState& e, double now);
 
     const platform::Config& m_config;
     ClientAuthority m_authority;
@@ -118,6 +124,7 @@ class SyncSystems
     QueueNotifications m_notifications;
     FieldMirror m_field_mirror;
     CallForward m_call_forward;
+    BuildingShare m_building;
     core::ActionHost m_action_host;
     core::ActionClient m_action_client;
 };

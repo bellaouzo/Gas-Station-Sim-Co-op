@@ -1,0 +1,214 @@
+// BuildingShare's client side.
+#include "BuildingShare.h"
+
+#include "game/engine/EntityRegistry.h"
+#include "game/engine/Log.h"
+
+#include <Unreal/UObject.hpp>
+
+#include <algorithm>
+#include <format>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "building";
+
+const char* shown_text(core::StreamState s)
+{
+    return !s.loaded ? "unloaded" : s.visible ? "loaded and shown" : "loaded and hidden";
+}
+
+} // namespace
+
+void BuildingShare::on_level(const core::BuildingLevelMsg& msg, double now)
+{
+    if (!m_running || m_role != core::Role::Client)
+    {
+        return;
+    }
+    m_building_ids.insert(msg.building);
+    m_follower.on_host(msg);
+    client_buildings(now);
+}
+
+void BuildingShare::client_buildings(double)
+{
+    for (const auto& msg : m_follower.take_ready([this](core::NetId id) { return m_entities->actor(id) != nullptr; }))
+    {
+        apply_level(msg);
+    }
+    for (const core::NetId id : m_building_ids)
+    {
+        UObject* actor = m_entities->actor(id);
+        const auto level = Buildings::level(actor);
+        const auto bought = level ? m_follower.local(id, *level) : std::nullopt;
+        if (!bought)
+        {
+            continue;
+        }
+        const std::string what = std::format("level {} of {}", *bought, object_name(actor));
+        m_requests.push_back(Request{core::k_action_building_bought, id, core::encode_level_arg(*bought), what});
+        log_info(k_system, std::format("this game raised {} to level {} by itself; sending it to the host",
+                                       object_name(actor), *bought));
+    }
+}
+
+void BuildingShare::apply_level(const core::BuildingLevelMsg& msg)
+{
+    UObject* actor = m_entities->actor(msg.building);
+    const auto local = Buildings::level(actor);
+    if (!local)
+    {
+        return;
+    }
+    const core::LevelStep step = core::level_step(*local, msg);
+    if (step == core::LevelStep::None)
+    {
+        return;
+    }
+    if (step == core::LevelStep::Ahead)
+    {
+        if (m_logged.insert("ahead " + object_name(actor)).second)
+        {
+            log_warn(k_system, std::format("{} is level {} here but {} on the host; left as it is", object_name(actor),
+                                           *local, msg.level));
+        }
+        return;
+    }
+    const bool upgrade = step == core::LevelStep::Upgrade;
+    if (!Buildings::set_level(actor, msg.level, !upgrade))
+    {
+        log_error(k_system, std::format("could not set {} to level {}: SetActorLevel is missing", object_name(actor),
+                                        msg.level));
+        return;
+    }
+    log_info(k_system, std::format("{} is now level {} like the host's ({})", object_name(actor), msg.level,
+                                   upgrade ? "upgraded" : "loaded like a save"));
+}
+
+void BuildingShare::on_map(const core::MapUnlockedMsg& msg, double now)
+{
+    if (!m_running || m_role != core::Role::Client)
+    {
+        return;
+    }
+    m_map_follower.on_host(msg.map);
+    if (!apply_map(msg.map, msg.live, now))
+    {
+        m_waiting_maps.push_back(msg.map);
+    }
+}
+
+bool BuildingShare::apply_map(const std::string& map, bool live, double now)
+{
+    UObject* gs = m_buildings.game_state(now);
+    if (!gs)
+    {
+        return false;
+    }
+    const auto have = MapUnlocks::unlocked(gs);
+    if (std::find(have.begin(), have.end(), map) != have.end())
+    {
+        return true;
+    }
+    if (!MapUnlocks::add(gs, map))
+    {
+        log_error(k_system, std::format("could not add map {} to this game's UnlockedMaps", map));
+        return true;
+    }
+    UObject* camera = MapUnlocks::camera_for(map);
+    if (camera)
+    {
+        m_maps.load(camera, map);
+    }
+    MapUnlocks::notify(map);
+    log_info(k_system, std::format("map {} {} like the host's ({})", map, live ? "bought" : "added",
+                                   camera ? "loaded by its decoration camera" : "its sublevel follows the host's"));
+    return true;
+}
+
+void BuildingShare::client_maps(double now)
+{
+    UObject* gs = m_buildings.game_state(now);
+    if (!gs)
+    {
+        return;
+    }
+    for (auto& map : std::exchange(m_waiting_maps, {}))
+    {
+        if (!apply_map(map, true, now))
+        {
+            m_waiting_maps.push_back(std::move(map));
+        }
+    }
+    for (const auto& map : m_map_follower.local(MapUnlocks::unlocked(gs)))
+    {
+        m_requests.push_back(Request{core::k_action_map_bought, core::k_no_entity, core::encode_name_arg(map),
+                                     "map " + map});
+        log_info(k_system, std::format("this game bought map {} by itself; sending it to the host", map));
+    }
+}
+
+void BuildingShare::on_level_state(const core::LevelStateMsg& msg, double now)
+{
+    if (!m_running || m_role != core::Role::Client)
+    {
+        return;
+    }
+    m_waiting_states[msg.level] = core::StreamState{msg.loaded, msg.visible};
+    apply_level_states(now);
+}
+
+void BuildingShare::apply_level_states(double now)
+{
+    for (auto it = m_waiting_states.begin(); it != m_waiting_states.end();)
+    {
+        const auto& [name, want] = *it;
+        const auto have = m_streams.state(name, now);
+        if (!have)
+        {
+            if (m_logged.insert("missing " + name).second)
+            {
+                log_warn(k_system, std::format("the host's sublevel {} isn't in this world; waiting for it", name));
+            }
+            ++it;
+            continue;
+        }
+        if (*have != want)
+        {
+            const bool ok = m_streams.apply(name, want, now);
+            log_info(k_system, std::format("sublevel {} {} like the host's{}", name, shown_text(want),
+                                           ok ? "" : " (SetShouldBeLoaded or SetShouldBeVisible failed)"));
+        }
+        it = m_waiting_states.erase(it);
+    }
+}
+
+void BuildingShare::on_applied(const core::ActionAppliedMsg& applied)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    const auto name = core::decode_name_arg(applied.data);
+    const auto level = core::decode_level_arg(applied.data);
+    if (applied.action == core::k_action_upgrade && name)
+    {
+        log_info(k_system, std::format("player {} bought tech tree node {} through the host", applied.by, *name));
+    }
+    else if (applied.action == core::k_action_map_bought && name)
+    {
+        log_info(k_system, std::format("player {} bought map {}", applied.by, *name));
+    }
+    else if (applied.action == core::k_action_building_bought && level)
+    {
+        log_info(k_system, std::format("player {} bought level {} of building {}", applied.by, *level, applied.entity));
+    }
+}
+
+} // namespace gsscoop::game

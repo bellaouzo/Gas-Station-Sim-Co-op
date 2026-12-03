@@ -1,5 +1,6 @@
 #include "SyncSystems.h"
 
+#include "core/sync/BuildingSync.h"
 #include "core/sync/ServeClaims.h"
 #include "game/engine/Log.h"
 
@@ -14,7 +15,8 @@ namespace
 constexpr double k_action_timeout = 10.0;
 
 // station actors every later sync system refers to; native class names, subclasses included
-constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf", L"FuelStation", L"CashShop", L"TrashBin"};
+constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf",   L"FuelStation", L"CashShop",
+                                                     L"TrashBin", L"CarLift",     L"Computer"};
 
 core::ActionDone serve_done(const core::ServeChange& change)
 {
@@ -28,6 +30,21 @@ core::ActionDone serve_done(const core::ServeChange& change)
             log_warn("checkout", std::format("the host did not mark customer {} as served by you (status {}); "
                                              "the host or an employee may take it",
                                              customer, static_cast<int>(outcome.status)));
+        }
+    };
+}
+
+core::ActionDone purchase_done(std::string what)
+{
+    return [what = std::move(what)](const core::ActionOutcome& outcome) {
+        if (outcome.status == core::ActionStatus::Accepted)
+        {
+            log_info("building", std::format("the host applied {}", what));
+        }
+        else
+        {
+            log_warn("building", std::format("the host did not apply {} (status {}); see the host's log", what,
+                                             static_cast<int>(outcome.status)));
         }
     };
 }
@@ -59,7 +76,30 @@ void SyncSystems::install(HookRegistry& hooks, bool suppress_client_logic)
             return m_checkout.on_serve(from, customer, args);
         });
     }
+    if (m_config.share_building)
+    {
+        install_building(hooks);
+    }
     m_call_forward.install(hooks, m_config);
+}
+
+void SyncSystems::install_building(HookRegistry& hooks)
+{
+    m_building.install(hooks);
+    m_action_host.on(core::k_action_upgrade, [this](core::PlayerId from, core::NetId, auto args) {
+        return m_building.on_upgrade(from, args);
+    });
+    m_action_host.on(core::k_action_building_bought, [this](core::PlayerId from, core::NetId building, auto args) {
+        return m_building.on_building_bought(from, building, args);
+    });
+    m_action_host.on(core::k_action_map_bought, [this](core::PlayerId from, core::NetId, auto args) {
+        return m_building.on_map_bought(from, args);
+    });
+    for (const core::ActionId action :
+         {core::k_action_upgrade, core::k_action_building_bought, core::k_action_map_bought})
+    {
+        m_action_client.listen(action, [this](const core::ActionAppliedMsg& a) { m_building.on_applied(a); });
+    }
 }
 
 void SyncSystems::detach()
@@ -112,6 +152,10 @@ void SyncSystems::start(core::Role role, bool suppressed)
     {
         m_call_forward.start(role, m_entities);
     }
+    if (m_config.share_building)
+    {
+        m_building.start(role, m_entities);
+    }
     if (role == core::Role::Host)
     {
         for (const auto* cls : k_shared_actor_classes)
@@ -137,6 +181,7 @@ void SyncSystems::stop()
     m_customers.stop();
     m_field_mirror.stop();
     m_call_forward.stop();
+    m_building.stop();
     m_action_client.fail_all();
 }
 
@@ -176,6 +221,11 @@ void SyncSystems::tick(core::Session& session, double now)
     }
     m_field_mirror.tick(session, m_entities, now);
     m_call_forward.tick(session);
+    m_building.tick(session, now);
+    for (auto& r : m_building.take_requests())
+    {
+        request_action(&session, r.action, r.entity, std::move(r.args), purchase_done(std::move(r.what)), now);
+    }
     m_action_client.expire(now, k_action_timeout);
 }
 
@@ -218,6 +268,7 @@ bool SyncSystems::on(core::Session& session, const core::ev::RemoteJoined& e, do
     m_customers.on_join(session, e.player.id);
     m_checkout.on_join(session, e.player.id);
     m_field_mirror.on_join(session, e.player.id);
+    m_building.on_join(session, e.player.id, now);
     return true;
 }
 
@@ -449,6 +500,24 @@ bool SyncSystems::on(core::Session& session, const core::ev::ItemTransforms& e, 
 bool SyncSystems::on(core::Session& session, const core::ev::ItemGone& e, double)
 {
     m_items.on_gone(session, e.from, e.id);
+    return true;
+}
+
+bool SyncSystems::on(core::Session&, const core::ev::BuildingLevel& e, double now)
+{
+    m_building.on_level(e.level, now);
+    return true;
+}
+
+bool SyncSystems::on(core::Session&, const core::ev::MapUnlocked& e, double now)
+{
+    m_building.on_map(e.map, now);
+    return true;
+}
+
+bool SyncSystems::on(core::Session&, const core::ev::LevelState& e, double now)
+{
+    m_building.on_level_state(e.state, now);
     return true;
 }
 

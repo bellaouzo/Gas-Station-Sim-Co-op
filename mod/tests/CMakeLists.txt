@@ -42,6 +42,7 @@ add_executable(GSSCoopTests
     test_logfiles.cpp
     test_serve.cpp
     test_items.cpp
+    test_building.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -55,6 +56,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/StateEvents.cpp"
     "${COOP_SRC}/core/session/WorldTransfer.cpp"
     "${COOP_SRC}/core/sync/Authority.cpp"
+    "${COOP_SRC}/core/sync/BuildingSync.cpp"
     "${COOP_SRC}/core/sync/ClockSync.cpp"
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"
     "${COOP_SRC}/core/sync/CustomerTasks.cpp"

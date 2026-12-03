@@ -1,0 +1,362 @@
+#include "BuildingShare.h"
+
+#include "game/engine/EntityRegistry.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/HookRegistry.h"
+#include "game/engine/Log.h"
+#include "game/engine/RawTypes.h"
+#include "game/mirror/MirrorTargets.h"
+
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+
+#include <algorithm>
+#include <format>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "building";
+constexpr double k_poll_interval = 0.5;
+constexpr double k_level_interval = 1.0;
+constexpr double k_track_interval = 2.0;
+
+bool contains(const std::vector<std::string>& names, const std::string& name)
+{
+    return std::find(names.begin(), names.end(), name) != names.end();
+}
+
+std::string short_asset(const std::string& path)
+{
+    const auto dot = path.rfind('.');
+    return dot == std::string::npos ? path : path.substr(dot + 1);
+}
+
+// A tech tree node by path, loaded if nothing has loaded it on this machine yet.
+UObject* technology_at(const std::string& path)
+{
+    if (!path.starts_with("/Game/"))
+    {
+        return nullptr;
+    }
+    const std::wstring wide = widen(path);
+    UObject* obj = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, wide);
+    if (!obj)
+    {
+        UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
+                                                                     STR("/Script/Engine.Default__KismetSystemLibrary"));
+        FunctionCall load(kismet, STR("LoadAsset_Blocking"));
+        if (load.set<RawSoftPtr>("Asset", soft_ptr(wide)) && load.invoke())
+        {
+            obj = load.get<UObject*>("ReturnValue").value_or(nullptr);
+        }
+    }
+    return obj && is_a(obj, L"BP_AdvencedTechnologyAsset_C") ? obj : nullptr;
+}
+
+} // namespace
+
+void BuildingShare::install(HookRegistry& hooks)
+{
+    hooks.block("/Game/UI/BuildingUpgradeCoast/BP_TechTreeManager.BP_TechTreeManager_C:TryToUnlockTechnology", k_system,
+                [this](HookCall& call) { return blocks_upgrade(call.get<UObject*>("Technology").value_or(nullptr)); });
+}
+
+bool BuildingShare::blocks_upgrade(UObject* technology)
+{
+    if (!m_running || m_role != core::Role::Client || !technology)
+    {
+        return false;
+    }
+    const std::string path = narrow(technology->GetPathName());
+    m_requests.push_back(Request{core::k_action_upgrade, core::k_no_entity, core::encode_name_arg(path),
+                                 "tech tree node " + short_asset(path)});
+    log_info(k_system, std::format("asked the host to buy tech tree node {}; nothing is paid or built here",
+                                   short_asset(path)));
+    return true;
+}
+
+void BuildingShare::start(core::Role role, EntityRegistry& entities)
+{
+    stop();
+    m_role = role;
+    m_entities = &entities;
+    m_running = true;
+}
+
+void BuildingShare::stop()
+{
+    m_running = false;
+    m_buildings.reset();
+    m_streams.reset();
+    m_levels.clear();
+    m_unlocked.clear();
+    m_tracker.clear();
+    m_last_unload.reset();
+    m_last_hidden.reset();
+    m_camera_maps = false;
+    m_follower.clear();
+    m_map_follower.clear();
+    m_building_ids.clear();
+    m_waiting_maps.clear();
+    m_waiting_states.clear();
+    m_logged.clear();
+    m_requests.clear();
+    m_next_poll = m_next_levels = m_next_track = 0.0;
+}
+
+void BuildingShare::tick(core::Session& session, double now)
+{
+    m_now = now;
+    if (!m_running || now < m_next_poll)
+    {
+        return;
+    }
+    m_next_poll = now + k_poll_interval;
+    if (m_role == core::Role::Client)
+    {
+        client_buildings(now);
+        client_maps(now);
+        apply_level_states(now);
+        return;
+    }
+    host_buildings(session, now);
+    host_maps(session, now);
+    if (now >= m_next_track)
+    {
+        m_next_track = now + k_track_interval;
+        track_levels(now);
+    }
+    if (now >= m_next_levels)
+    {
+        m_next_levels = now + k_level_interval;
+        host_levels(session, now);
+    }
+}
+
+void BuildingShare::host_buildings(core::Session& session, double now)
+{
+    for (UObject* building : m_buildings.all(now))
+    {
+        const core::NetId id = m_entities->add(building);
+        const auto level = Buildings::level(building);
+        if (id == core::k_no_entity || !level)
+        {
+            continue;
+        }
+        if (m_levels.observe(id, *level) == core::BuildingLevels::Seen::Changed)
+        {
+            session.broadcast(core::BuildingLevelMsg{id, *level, true});
+            m_tracker.open_window(now);
+            m_camera_maps = false;
+            m_next_track = 0.0;
+            log_info(k_system, std::format("{} is now level {}; sent to everyone", object_name(building), *level));
+        }
+    }
+}
+
+void BuildingShare::host_maps(core::Session& session, double now)
+{
+    UObject* gs = m_buildings.game_state(now);
+    if (!gs)
+    {
+        return;
+    }
+    for (const auto& map : m_unlocked.added(MapUnlocks::unlocked(gs)))
+    {
+        session.broadcast(core::MapUnlockedMsg{map, true});
+        m_tracker.open_window(now);
+        m_next_track = 0.0;
+        log_info(k_system, std::format("map {} was bought; sent to everyone", map));
+    }
+    // Purchases that hide other sublevels, and decorations hidden or shown again, change these.
+    auto unload = name_array(gs, STR("MapsToUnload"));
+    const std::size_t hidden = name_array(gs, STR("DecorationsHidden")).size();
+    if ((m_last_unload && *m_last_unload != unload) || (m_last_hidden && *m_last_hidden != hidden))
+    {
+        m_tracker.open_window(now);
+        m_next_track = 0.0;
+    }
+    m_last_unload = std::move(unload);
+    m_last_hidden = hidden;
+}
+
+void BuildingShare::track_levels(double now)
+{
+    std::vector<std::string> names;
+    const auto append = [&names](std::vector<std::string> more) {
+        names.insert(names.end(), std::make_move_iterator(more.begin()), std::make_move_iterator(more.end()));
+    };
+    if (UObject* gs = m_buildings.game_state(now))
+    {
+        append(MapUnlocks::unlocked(gs));
+        append(name_array(gs, STR("MapsToUnload")));
+    }
+    for (UObject* building : m_buildings.all(now))
+    {
+        append(name_array(building, STR("MapsToLoad")));
+        append(name_array(building, STR("MapsToUnload")));
+    }
+    if (!m_camera_maps)
+    {
+        m_camera_maps = true;
+        append(MapUnlocks::upgrade_camera_maps());
+    }
+    const std::size_t before = m_tracker.tracked().size();
+    m_tracker.track(names);
+    if (m_tracker.tracked().size() != before)
+    {
+        log_verbose(k_system, std::format("following {} purchase sublevels", m_tracker.tracked().size()));
+    }
+}
+
+void BuildingShare::host_levels(core::Session& session, double now)
+{
+    for (const auto& name : m_tracker.tracked())
+    {
+        const auto state = m_streams.state(name, now);
+        if (!state)
+        {
+            continue;
+        }
+        if (const auto msg = m_tracker.observe(name, *state, now))
+        {
+            session.broadcast(*msg);
+            log_verbose(k_system, std::format("sublevel {}: loaded {}, shown {}; sent to everyone", name,
+                                              msg->loaded, msg->visible));
+        }
+    }
+}
+
+void BuildingShare::on_join(core::Session& session, core::PlayerId id, double now)
+{
+    if (!m_running || m_role != core::Role::Host)
+    {
+        return;
+    }
+    host_buildings(session, now);
+    host_maps(session, now);
+    track_levels(now);
+    for (const auto& msg : m_levels.snapshot())
+    {
+        session.send_to_player(id, msg);
+    }
+    for (const auto& map : m_unlocked.all())
+    {
+        session.send_to_player(id, core::MapUnlockedMsg{map, false});
+    }
+    std::size_t levels = 0;
+    for (const auto& name : m_tracker.tracked())
+    {
+        if (const auto state = m_streams.state(name, now))
+        {
+            session.send_to_player(id, core::LevelStateMsg{name, state->loaded, state->visible});
+            ++levels;
+        }
+    }
+    log_info(k_system, std::format("sent player {} {} building levels, {} bought maps and {} sublevel states", id,
+                                   m_levels.snapshot().size(), m_unlocked.all().size(), levels));
+}
+
+core::ActionReply BuildingShare::on_upgrade(core::PlayerId from, std::span<const std::uint8_t> args)
+{
+    const auto path = core::decode_name_arg(args);
+    if (!path)
+    {
+        return {core::ActionStatus::BadArgs, {}, std::nullopt};
+    }
+    UObject* technology = m_running && m_role == core::Role::Host ? technology_at(*path) : nullptr;
+    const std::string why = technology ? m_buildings.upgrade(technology, m_now) : "it isn't a tech tree node here";
+    if (!why.empty())
+    {
+        log_warn(k_system, std::format("player {} asked to buy tech tree node {}, but {}", from, short_asset(*path), why));
+        return {core::ActionStatus::Denied, {}, std::nullopt};
+    }
+    UObject* building = m_buildings.building_of(technology, m_now);
+    log_info(k_system, std::format("player {} bought tech tree node {} through the host: {} is now level {}", from,
+                                   short_asset(*path), object_name(building), Buildings::level(building).value_or(-1)));
+    m_tracker.open_window(m_now);
+    return {core::ActionStatus::Accepted, {}, core::encode_name_arg(*path)};
+}
+
+core::ActionReply BuildingShare::on_building_bought(core::PlayerId from, core::NetId building,
+                                                    std::span<const std::uint8_t> args)
+{
+    const auto level = core::decode_level_arg(args);
+    if (!level || building == core::k_no_entity)
+    {
+        return {core::ActionStatus::BadArgs, {}, std::nullopt};
+    }
+    UObject* actor = m_running && m_role == core::Role::Host ? m_entities->actor(building) : nullptr;
+    const auto current = Buildings::level(actor);
+    if (!current || *level <= *current)
+    {
+        log_warn(k_system, std::format("player {} raised {} to level {} in its own game, but it is level {} here; "
+                                       "that purchase may have been paid twice",
+                                       from, object_name(actor), *level, current.value_or(-1)));
+        return {core::ActionStatus::Denied, {}, std::nullopt};
+    }
+    const bool ok = Buildings::set_level(actor, *level, *level != *current + 1);
+    log_info(k_system, std::format("player {} bought level {} of {} in its own game; {}", from, *level,
+                                   object_name(actor), ok ? "raised it here too" : "SetActorLevel failed here"));
+    m_tracker.open_window(m_now);
+    return ok ? core::ActionReply{core::ActionStatus::Accepted, {}, core::encode_level_arg(*level)}
+              : core::ActionReply{core::ActionStatus::Denied, {}, std::nullopt};
+}
+
+core::ActionReply BuildingShare::on_map_bought(core::PlayerId from, std::span<const std::uint8_t> args)
+{
+    const auto map = core::decode_name_arg(args);
+    if (!map)
+    {
+        return {core::ActionStatus::BadArgs, {}, std::nullopt};
+    }
+    UObject* gs = m_running && m_role == core::Role::Host ? m_buildings.game_state(m_now) : nullptr;
+    UObject* camera = gs ? MapUnlocks::camera_for(*map) : nullptr;
+    std::string why;
+    if (!gs)
+    {
+        why = "the game state isn't readable";
+    }
+    else if (contains(MapUnlocks::unlocked(gs), *map))
+    {
+        why = "it is already bought here, so it may have been paid twice";
+    }
+    else if (!camera && !m_streams.state(*map, m_now))
+    {
+        why = "no decoration camera or sublevel has that name";
+    }
+    else if (!MapUnlocks::add(gs, *map))
+    {
+        why = "UnlockedMaps wouldn't take it";
+    }
+    if (!why.empty())
+    {
+        log_warn(k_system, std::format("player {} bought map {} in its own game, but {}", from, *map, why));
+        return {core::ActionStatus::Denied, {}, std::nullopt};
+    }
+    if (camera)
+    {
+        m_maps.load(camera, *map);
+        MapUnlocks::unload_colliding(camera);
+    }
+    else
+    {
+        m_streams.apply(*map, core::StreamState{true, true}, m_now);
+    }
+    MapUnlocks::notify(*map);
+    if (UObject* traffic = m_buildings.singleton(L"TrafficManagerSubsystem", m_now))
+    {
+        MapUnlocks::update_traffic(traffic);
+    }
+    log_info(k_system, std::format("player {} bought map {} in its own game; bought here too ({})", from, *map,
+                                   camera ? "loaded by its decoration camera" : "sublevel shown"));
+    m_tracker.open_window(m_now);
+    return {core::ActionStatus::Accepted, {}, core::encode_name_arg(*map)};
+}
+
+} // namespace gsscoop::game

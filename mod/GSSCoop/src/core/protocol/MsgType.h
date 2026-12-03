@@ -49,6 +49,9 @@ enum class MsgType : std::uint8_t
     ItemState = 113,
     ItemTransforms = 114,
     ItemGone = 115,
+    BuildingLevel = 120,
+    MapUnlocked = 121,
+    LevelState = 122,
 };
 
 } // namespace gsscoop::core
