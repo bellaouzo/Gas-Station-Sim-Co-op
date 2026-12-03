@@ -66,6 +66,21 @@ TEST(money_sync_mod_changes_are_not_reported)
     CHECK(!s.observe(5.f).has_value());
 }
 
+TEST(money_sync_keeps_the_latest_held_balance)
+{
+    MoneySync s;
+    CHECK(!s.take_held().has_value());
+    s.hold(100.f);
+    s.hold(250.f);  // the host changed again while the wallet was unreadable
+    CHECK(s.held().has_value());
+    const auto h = s.take_held();
+    CHECK(h.has_value() && *h == 250.f);
+    CHECK(!s.take_held().has_value());
+    s.hold(5.f);
+    s.reset();
+    CHECK(!s.held().has_value());
+}
+
 TEST(money_plausible_delta_rejects_noise_and_garbage)
 {
     CHECK(plausible_money_delta(33.74f));

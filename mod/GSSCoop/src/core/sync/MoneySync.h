@@ -1,5 +1,6 @@
 #pragma once
 #include <optional>
+#include <utility>
 
 namespace gsscoop::core
 {
@@ -17,10 +18,21 @@ class MoneySync
     // After the mod changed the wallet itself, so that change isn't reported as a local one.
     void set_known(float balance) { m_known = balance; }
     std::optional<float> known() const { return m_known; }
-    void reset() { m_known.reset(); }
+    void reset()
+    {
+        m_known.reset();
+        m_held.reset();
+    }
+
+    // A host balance that arrived while the wallet couldn't be read. Only the latest is kept, and it is
+    // applied once the wallet reads again, since the host resends only when its balance changes.
+    void hold(float balance) { m_held = balance; }
+    std::optional<float> held() const { return m_held; }
+    std::optional<float> take_held() { return std::exchange(m_held, std::nullopt); }
 
   private:
     std::optional<float> m_known;
+    std::optional<float> m_held;
 };
 
 // Rejects deltas no real sale or purchase produces, so one bad packet can't wipe the shared wallet.

@@ -35,6 +35,12 @@ void MoneyShare::tick(core::Session& session, double now)
     {
         return;
     }
+    if (const auto held = m_sync.take_held())
+    {
+        log_info("money", std::format("wallet readable again, applying the host's {:.2f}", *held));
+        apply_state(session, *held, *local, now);
+        return;
+    }
     const auto delta = m_sync.observe(*local);
     if (!delta)
     {
@@ -88,14 +94,25 @@ void MoneyShare::on_state(core::Session& session, float balance, double now)
     const auto local = m_wallet.read(now);
     if (!local)
     {
+        if (!m_sync.held())
+        {
+            log_info("money", std::format("can't read the wallet yet, holding the host's {:.2f}", balance));
+        }
+        m_sync.hold(balance);
         return;
     }
+    m_sync.take_held();  // this one is newer
+    apply_state(session, balance, *local, now);
+}
+
+void MoneyShare::apply_state(core::Session& session, float balance, float local, double now)
+{
     // Report a change made since the last tick before overwriting it, or it would be lost.
-    if (const auto pending = m_sync.observe(*local))
+    if (const auto pending = m_sync.observe(local))
     {
         session.send_to_host(core::MoneyDeltaMsg{*pending});
     }
-    const float adjust = balance - *local;
+    const float adjust = balance - local;
     if (std::fabs(adjust) >= core::MoneySync::k_epsilon)
     {
         m_wallet.add(adjust, now);

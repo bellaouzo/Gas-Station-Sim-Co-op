@@ -20,6 +20,8 @@ class MoneyShare
     void on_state(core::Session& session, float balance, double now);              // client
 
   private:
+    void apply_state(core::Session& session, float balance, float local, double now);
+
     Wallet m_wallet;
     core::MoneySync m_sync;
     core::Role m_role{core::Role::Host};
