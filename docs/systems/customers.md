@@ -110,7 +110,7 @@ UE4SS can't cancel a call; `HookRegistry::block` skips Blueprint functions in `P
 | `AIHumanBase_BP_C:Task Result` | block (client, replicas) | **Shipped**: `RemoteCheckout` sends the result as `CheckoutResult`; the host calls `OnFinishedTask` and `FinishBeginTask` (`CheckoutHost`) |
 | `GoToCash_C:StartTask`, `OnTaskSuccess`, `OnTaskFailure`; the `TakeFuel_C` task functions | block (client, replicas) | **Shipped**: `CheckoutClient`, `FuelClient` |
 | `CashShop_BP_C:CanBeInteractable`, `GSSFunctionLibrary:HasAllowPlayerAndCustomer` | pre / post (client) | **Shipped**: lets the register serve a replica |
-| `TaskBase:StartAssistant` | call (host) | Planned for the card: claim the host's customer while a client serves it |
+| `TaskBase:StartAssistant`, `StopAssistant` | call (host) | **Shipped** (`CheckoutHost`, protocol 26): the client's puppet is the assistant while that client checks the customer out (the Serve action) |
 | `ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature` | block (client) | Planned: the client's exit trigger destroys replica cars and riders |
 | `00_MaskBack_C:RandomAwards` | post (host) | Planned: trunk loot; the client overwrites its own roll |
 | `GSSGameState:UpdateHappyAngry` | post (host) | Planned: popularity, or a field mirror of `HappyAmount` / `PopularityLevel` |
@@ -126,7 +126,7 @@ UE4SS can't cancel a call; `HookRegistry::block` skips Blueprint functions in `P
 | Montages, action and dialog animations, seated state | host | Play them on the replica (shipped) |
 | Task, target, assistant, result | host | Read `CustomerTask` (shipped): queue order, HUD queue counts |
 | Checkout and fuelling outcome, money, popularity | host | Run the minigame locally on a staged replica, skip `Task Result`, send `CheckoutResult` (shipped). The host pays and finishes the task |
-| Who serves a customer | host | Planned: the host calls `TaskBase:StartAssistant` on the real task when a client starts serving it (card). Today a host player or employee can take the same customer |
+| Who serves a customer | host | Ask with the Serve action when a checkout starts and stops (shipped, protocol 26). The host sets the client's puppet as the task's assistant, or refuses if the host player, an employee or another client serves it |
 | Popularity (`RenownPopularity.RenownProgress`, `RenownLevel`) | host | Field mirror row in `MirrorTables.cpp` behind `[Debug] TestCopyPopularity` (protocol 25), no update function yet. Clients keep their loaded value while it is off |
 | Trunk loot, lock difficulty, lockpicks | host | Planned: overwrite the local roll, and loot through a host action |
 | Despawn | host | Destroy on `CustomerGone` (shipped). Planned: skip the local exit overlap |
@@ -151,7 +151,7 @@ Wire formats are in `docs/protocol.md`.
 
 ### Implemented: serving host customers (protocols 18, 21, 22; `game/shop/checkout/`)
 
-- **Register:** `CheckoutHost` polls each register's `GetCurrentUser` and sends `CheckoutBasket`. `CheckoutClient` stages the replica as a queued customer of its own register (`StagedCustomer`, `StationQueue`), keeps it at the head of the queue and runs the game's minigame. Its `Task Result` is skipped and sent as `CheckoutResult`; the host checks the customer is still there with no `Assistant`, then calls `OnFinishedTask` and `FinishBeginTask`.
+- **Register:** `CheckoutHost` polls each register's `GetCurrentUser` and sends `CheckoutBasket`. `CheckoutClient` stages the replica as a queued customer of its own register (`StagedCustomer`, `StationQueue`), keeps it at the head of the queue and runs the game's minigame. Its `Task Result` is skipped and sent as `CheckoutResult`; the host checks the customer is still there and not served by the host player or an employee, then calls `OnFinishedTask` and `FinishBeginTask`. While the checkout runs, the client's puppet is the customer's `Assistant` on the host (the Serve action, protocol 26).
 - **Pump:** `FuelClient` gives the replica its car, puts it in the pump's queue and lets the fuel cap start the minigame; the host finishes `TakeFuel_C` with the fuel renown reason. The price still comes from the client's game.
 
 ### Planned messages
@@ -160,7 +160,6 @@ Wire formats are in `docs/protocol.md`.
 |---|---|---|---|
 | Popularity (or a field mirror) | H to all | reliable | `i32 happyAmount`, `i32 popularityLevel`; on change and on join |
 | TrunkLoot | H to all | reliable | `u32 vehicleNetId`, `i32 lockDifficulty`, `i32 availableLockPicks`, `f32 money`, items `{str class, i32 qty}`, collectibles `{str class, i32 qty}` |
-| ServeClaim (an action, `core/session/Actions.h`) | C to H | reliable | `u32 customerNetId`, `u32 stationNetId`; the host calls `StartAssistant` or refuses |
 
 ## Open questions / next traces
 

@@ -27,13 +27,14 @@ void RemoteCheckout::install(HookRegistry& hooks)
     });
 }
 
-void RemoteCheckout::start(core::Role role, EntityRegistry& entities, CustomerShare& customers)
+void RemoteCheckout::start(core::Role role, EntityRegistry& entities, CustomerShare& customers,
+                           const PuppetManager& puppets)
 {
     stop();
     m_role = role;
     if (role == core::Role::Host)
     {
-        m_host.start(entities, customers);
+        m_host.start(entities, customers, puppets);
     }
     else
     {
@@ -46,7 +47,7 @@ void RemoteCheckout::stop()
 {
     m_client.stop();
     m_fuel.stop();
-    m_host.detach();
+    m_host.stop();
 }
 
 void RemoteCheckout::detach()

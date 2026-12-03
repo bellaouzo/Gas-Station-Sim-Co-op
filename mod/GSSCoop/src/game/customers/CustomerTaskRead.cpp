@@ -30,7 +30,7 @@ core::CustomerTaskMsg read_task(UObject* pawn, core::NetId id, const EntityRegis
         {
             msg.task = narrow(cls->GetName());
         }
-        // Employees aren't players, and no puppet serves a host customer yet.
+        // Employees aren't players. A client's puppet (the Serve action) is reported as nobody for now.
         msg.assistant = assistant_of(task) == Assistant::LocalPlayer ? core::k_host_player : core::k_no_player;
         if (const auto* result = task->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("TaskResult")))
         {

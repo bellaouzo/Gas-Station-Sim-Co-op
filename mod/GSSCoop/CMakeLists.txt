@@ -29,6 +29,7 @@ add_library(${TARGET} SHARED
     src/core/sync/Interpolator.cpp
     src/core/sync/LockTable.cpp
     src/core/sync/MoneySync.cpp
+    src/core/sync/ServeClaims.cpp
     src/core/sync/StockSync.cpp
 
     src/net/EnetThread.cpp

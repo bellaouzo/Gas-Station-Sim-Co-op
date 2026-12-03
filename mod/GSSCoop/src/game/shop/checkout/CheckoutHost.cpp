@@ -8,6 +8,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "game/players/PuppetManager.h"
 
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
@@ -29,14 +30,45 @@ constexpr double k_basket_wait = 15.0;  // seconds a customer may stand next in 
 constexpr std::uint8_t k_shop_customer_served = 0;  // ERenown_Reasons::SHOP_CUSTOMER_SERVED
 constexpr std::uint8_t k_fuel_customer_served = 1;  // ERenown_Reasons::FUEL_CUSTOMER_SERVED
 
+// TaskBase:StartAssistant is how the register, the pump nozzle and the cashier employee mark a customer as
+// being served; StopAssistant clears it.
+bool set_assistant(UObject* task, UObject* character)
+{
+    FunctionCall call(task, character ? STR("StartAssistant") : STR("StopAssistant"));
+    if (character && !call.set<UObject*>("Instaginator", character))
+    {
+        return false;
+    }
+    return call.invoke();
+}
+
+const char* serving_text(Assistant by)
+{
+    return by == Assistant::Employee ? "an employee" : "the host";
+}
+
 } // namespace
 
-void CheckoutHost::start(EntityRegistry& entities, CustomerShare& customers)
+void CheckoutHost::start(EntityRegistry& entities, CustomerShare& customers, const PuppetManager& puppets)
 {
     detach();
     m_entities = &entities;
     m_customers = &customers;
+    m_puppets = &puppets;
     m_running = true;
+}
+
+void CheckoutHost::stop()
+{
+    if (m_running)
+    {
+        const auto claims = m_claims.all();
+        for (const auto& [customer, c] : claims)
+        {
+            release(c.player, customer, "the session ended");
+        }
+    }
+    detach();
 }
 
 void CheckoutHost::detach()
@@ -44,6 +76,8 @@ void CheckoutHost::detach()
     m_sent.clear();
     m_waiting_since.clear();
     m_served.clear();
+    m_claims.clear();
+    m_claim_logged.clear();
     m_next_poll = 0.0;
     m_running = false;
 }
@@ -54,6 +88,7 @@ void CheckoutHost::tick(double now, std::vector<core::Message>& out)
     {
         m_next_poll = now + k_poll_interval;
         poll_registers(now, out);
+        poll_claims();
     }
 }
 
@@ -115,13 +150,13 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
     {
         return;
     }
+    m_claims.forget(result.customer);
+    m_claim_logged.erase(result.customer);
     UObject* pawn = m_customers->host_customer(result.customer);
     UObject* station = m_entities->actor(result.station);
-    UObject* task = field_object(pawn, STR("CurrentActiveTask"));
-    const std::string task_name = task ? class_name(task) : "";
-    const bool fuel = task_name == k_fuel_task_name;
-    if (!pawn || !station || (task_name != k_cash_task_name && !fuel) ||
-        field_object(pawn, STR("TargetActor")) != station)
+    UObject* task = task_at(result.customer, result.station);
+    const bool fuel = task && class_name(task) == k_fuel_task_name;
+    if (!task)
     {
         log_warn(k_system, std::format("player {} finished customer {}, but it is no longer at station {}; ignored",
                                        from, result.customer, result.station));
@@ -131,7 +166,7 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
     if (const Assistant by = assistant_of(task); by == Assistant::LocalPlayer || by == Assistant::Employee)
     {
         log_warn(k_system, std::format("player {} finished customer {}, but {} is serving it; ignored", from,
-                                       result.customer, by == Assistant::Employee ? "an employee" : "the host"));
+                                       result.customer, serving_text(by)));
         return;
     }
     FunctionCall finished(pawn, STR("OnFinishedTask"));
@@ -152,6 +187,141 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
     log_info(k_system, std::format("player {} {} customer {}: {}, {:.2f}{}", from, fuel ? "fuelled" : "served",
                                    result.customer, result_text(result.result), result.money,
                                    paid && done ? "" : " (could not finish it on the host)"));
+}
+
+// The customer's register or pump task at that station, or null if it is doing something else.
+UObject* CheckoutHost::task_at(core::NetId customer, core::NetId station) const
+{
+    UObject* pawn = m_customers->host_customer(customer);
+    UObject* target = m_entities->actor(station);
+    UObject* task = pawn ? field_object(pawn, STR("CurrentActiveTask")) : nullptr;
+    const std::string name = task ? class_name(task) : "";
+    if (!target || (name != k_cash_task_name && name != k_fuel_task_name) ||
+        field_object(pawn, STR("TargetActor")) != target)
+    {
+        return nullptr;
+    }
+    return task;
+}
+
+core::ActionReply CheckoutHost::on_serve(core::PlayerId from, core::NetId customer, std::span<const std::uint8_t> args)
+{
+    const auto serve = core::decode_serve(args);
+    if (!serve)
+    {
+        return {core::ActionStatus::BadArgs, {}, std::nullopt};
+    }
+    if (!m_running)
+    {
+        return {core::ActionStatus::Denied, {}, std::nullopt};
+    }
+    if (!serve->serving)
+    {
+        release(from, customer, "the checkout stopped");
+        return {};
+    }
+    return claim(from, customer, serve->station);
+}
+
+core::ActionReply CheckoutHost::claim(core::PlayerId from, core::NetId customer, core::NetId station)
+{
+    UObject* task = task_at(customer, station);
+    UObject* puppet = m_puppets->character(from);
+    const Assistant by = assistant_of(task);
+    std::string why;
+    if (!task)
+    {
+        why = "it is no longer at that station";
+    }
+    else if (by == Assistant::LocalPlayer || by == Assistant::Employee)
+    {
+        why = std::string(serving_text(by)) + " is serving it";
+    }
+    else if (!puppet)
+    {
+        why = "the player's character isn't spawned here yet";
+    }
+    else if (!m_claims.claim(from, customer, station))
+    {
+        why = std::format("player {} is serving it", m_claims.find(customer)->player);
+    }
+    if (!why.empty())
+    {
+        log_warn(k_system, std::format("player {} started serving customer {}, but {}; it isn't marked as served here",
+                                       from, customer, why));
+        return {core::ActionStatus::Denied, {}, std::nullopt};
+    }
+    const bool set = set_assistant(task, puppet) && field_object(task, STR("Assistant")) == puppet;
+    log_info(k_system, std::format("player {} is serving customer {} at station {}; {}", from, customer, station,
+                                   set ? "marked as served here" : "could not mark it as served here"));
+    return {};
+}
+
+void CheckoutHost::release(core::PlayerId player, core::NetId customer, std::string_view why)
+{
+    const core::ServeClaims::Claim* c = m_claims.find(customer);
+    if (!c || c->player != player)
+    {
+        return;
+    }
+    UObject* task = task_at(customer, c->station);
+    m_claims.release(player, customer);
+    m_claim_logged.erase(customer);
+    // Only take off what this player put there; the puppet may already be gone when the player left.
+    UObject* puppet = m_puppets->character(player);
+    UObject* assistant = task ? field_object(task, STR("Assistant")) : nullptr;
+    const bool theirs = assistant && (assistant == puppet || (!puppet && assistant_of(task) == Assistant::Other));
+    if (theirs)
+    {
+        set_assistant(task, nullptr);
+    }
+    log_info(k_system, std::format("player {} stopped serving customer {} ({}){}", player, customer, why,
+                                   theirs ? "; it waits to be served again" : ""));
+}
+
+void CheckoutHost::on_player_left(core::PlayerId id)
+{
+    const auto claims = m_claims.all();
+    for (const auto& [customer, c] : claims)
+    {
+        if (c.player == id)
+        {
+            release(id, customer, "the player left");
+        }
+    }
+}
+
+void CheckoutHost::poll_claims()
+{
+    const auto claims = m_claims.all();
+    for (const auto& [customer, c] : claims)
+    {
+        UObject* task = task_at(customer, c.station);
+        if (!task)
+        {
+            m_claims.forget(customer);
+            m_claim_logged.erase(customer);
+            log_info(k_system, std::format("customer {} left station {} while player {} was serving it", customer,
+                                           c.station, c.player));
+            continue;
+        }
+        UObject* puppet = m_puppets->character(c.player);
+        if (!puppet || field_object(task, STR("Assistant")) == puppet)
+        {
+            continue;
+        }
+        const Assistant by = assistant_of(task);
+        if (by == Assistant::None)
+        {
+            set_assistant(task, puppet);
+        }
+        if (m_claim_logged.insert(customer).second)
+        {
+            log_info(k_system, std::format("customer {} lost player {} as its assistant here; {}", customer, c.player,
+                                           by == Assistant::None ? "set again"
+                                                                 : std::string(serving_text(by)) + " took it"));
+        }
+    }
 }
 
 } // namespace gsscoop::game

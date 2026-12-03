@@ -10,18 +10,22 @@
 #include "core/protocol/Protocol.h"
 #include "core/session/Session.h"
 
+#include <span>
+#include <vector>
+
 namespace gsscoop::game
 {
 
 class CustomerShare;
 class EntityRegistry;
 class HookRegistry;
+class PuppetManager;
 
 class RemoteCheckout
 {
   public:
     void install(HookRegistry& hooks);
-    void start(core::Role role, EntityRegistry& entities, CustomerShare& customers);
+    void start(core::Role role, EntityRegistry& entities, CustomerShare& customers, const PuppetManager& puppets);
     void stop();
     // Like stop(), without touching game objects.
     void detach();
@@ -29,6 +33,13 @@ class RemoteCheckout
     void tick(core::Session& session, double now);
     void on_join(core::Session& session, core::PlayerId id) { m_host.on_join(session, id); }
     void on_result(core::PlayerId from, const core::CheckoutResultMsg& result) { m_host.on_result(from, result); }
+    core::ActionReply on_serve(core::PlayerId from, core::NetId customer, std::span<const std::uint8_t> args)
+    {
+        return m_host.on_serve(from, customer, args);
+    }
+    void on_player_left(core::PlayerId id) { m_host.on_player_left(id); }
+    // Client: Serve requests to send.
+    std::vector<CheckoutClient::ServeChange> take_serve_changes() { return m_client.take_serve_changes(); }
     void on_basket(const core::CheckoutBasketMsg& basket) { m_client.on_basket(basket); }
     void on_task(const core::CustomerTaskMsg& task) { m_client.on_task(task); }
     void on_customer_gone(core::NetId id)  // before the replica goes

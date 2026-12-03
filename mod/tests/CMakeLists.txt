@@ -40,6 +40,7 @@ add_executable(GSSCoopTests
     test_config.cpp
     test_mirror.cpp
     test_logfiles.cpp
+    test_serve.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -61,6 +62,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/Interpolator.cpp"
     "${COOP_SRC}/core/sync/LockTable.cpp"
     "${COOP_SRC}/core/sync/MoneySync.cpp"
+    "${COOP_SRC}/core/sync/ServeClaims.cpp"
     "${COOP_SRC}/core/sync/StockSync.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"

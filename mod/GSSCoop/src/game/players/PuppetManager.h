@@ -39,6 +39,9 @@ class PuppetManager
 
     std::size_t size() const { return m_puppets.size(); }
 
+    // The player's spawned character, or null (not spawned yet, or only the fallback cube).
+    RC::Unreal::UObject* character(core::PlayerId id) const;
+
     // Above each spawned puppet's head.
     std::vector<NameTag> name_tags() const;
 

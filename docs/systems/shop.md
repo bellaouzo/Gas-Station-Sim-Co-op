@@ -126,7 +126,7 @@ Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `Mini
 | `ShelveToolBar_C` writes to `Shelf.RestockThreshold`, `ProductRestockFilling`, `bAutoRestock`, `RestockingData` (via `Shelf:ChangeShelfRestockThreshold`, `Shelf:ChangeProductRestockValue`) | post | Restock settings: field mirror candidates, host-owned |
 | `CashShop_BP_C:SimpleInteraction` (S) | block | **Shipped** (`StationLocks`): skipped while another player holds the register; on a client it also starts the checkout of a staged host customer |
 | `CashShop_BP_C:CanBeInteractable`, then `GSSFunctionLibrary:HasAllowPlayerAndCustomer` (N) | post | **Shipped**: return forced to true while a register holds a host customer on a client |
-| `TaskBase:StartAssistant` / `StopAssistant` on `GoToCash_C` (N) | post | Host: the customer's `Assistant` is read by `CustomerTaskRead` (protocol 17); `assistant_of` tells the host player from an employee. `CheckoutHost` ignores a client's result only while the host player or an employee is the assistant, so a puppet set by the planned fix passes. Planned: the host calls `StartAssistant` itself while a client serves its customer |
+| `TaskBase:StartAssistant` / `StopAssistant` on `GoToCash_C` (N) | call (host) | **Shipped** (`CheckoutHost`, protocol 26): the host calls them with a client's puppet while that client checks the customer out (the Serve action). The customer's `Assistant` is read by `CustomerTaskRead` (protocol 17); `assistant_of` tells the host player, an employee and a puppet apart |
 | `AInteractableActor:GetCurrentUser` on each register (N) | poll | **Shipped** (`CheckoutHost`): the customer at the head of the queue; sends `CheckoutBasket` when it changes |
 | `AIHumanBase_BP_C:Task Result` (S) | block | **Shipped** (`RemoteCheckout`): on a replica the call is skipped and `TaskResult` / `money` go to the host as `CheckoutResult` |
 | `GSSPlayerState:AddMoney` / `SubtractMoney` (N) | n/a | Wallet: shared by `MoneyShare` polling (`money.md`) |
@@ -198,7 +198,7 @@ Not covered yet:
 - `CashShop_BP_C:SimpleInteraction` is skipped (ADR 0002) for anyone else while the register is held. The skip is logged once ("... is in use by player N"); there is no in-game message.
 - `[Sharing] OnePlayerPerStation` (default on) turns it off.
 - A client serving a *host* customer is handled by remote checkout above (`CheckoutResult`, `Task Result` skipped on the replica).
-- **Not yet:** the host's own copy of that customer is not marked as served. Its `GoToCash_C.Assistant` stays empty while a client runs the checkout, so on the host it just stands in the queue. See "Host side of a client checkout" below.
+- The host's own copy of that customer is marked as served while a client runs the checkout: see "Host side of a client checkout" below.
 
 ### Prices
 
@@ -206,11 +206,12 @@ Not covered yet:
 - **Buy prices** (`GSSGameState:GetProductBuyPrice(Curve, DayOffset)`, `FItemStartStruct.ProductBuyPriceCurve`) are curves read at the current day, so they match once the day matches (`time.md`, `orders.md`).
 - For "Prices sync" that leaves the fuel sell price only (`fuel.md`).
 
-### Host side of a client checkout (not built)
+### Host side of a client checkout (protocol 26, not tested with two players yet)
 
-While a client checks out a host customer, the host's copy of that customer gets no `TaskBase:StartAssistant`, so the host's game doesn't treat it as being served. The plan:
-- When a client's `LockClaim` arrives for a register whose `CheckoutBasket` went out for customer X, the host calls `TaskBase:StartAssistant(Instaginator)` on X's `GoToCash_C`. The instigator is that player's puppet. Puppets are spawned from player character classes; `Employee_Cash_C` shows that an AI character is accepted too. On `LockRelease` without a result it calls `TaskBase:StopAssistant`.
-- `CheckoutHost::on_result` ignores a result while the task has an `Assistant` ("the host is serving it"), and `CustomerTaskRead` reports any assistant as the host player. Both must tell the puppet apart from the host's pawn first.
+The host's copy of a customer a client checks out would otherwise get no `TaskBase:StartAssistant`, so the host's game wouldn't treat it as being served.
+- **Client (`CheckoutClient`):** when its register's minigame starts on a staged host customer, it sends the Serve action (`docs/protocol.md`, "Actions") with `serving=1`. When the minigame ends without a result it sends `serving=0`. A paid checkout sends nothing more: `CheckoutResult` finishes the customer.
+- **Host (`CheckoutHost`):** checks the customer is still on its register or pump task at that station, that neither the host player nor an employee is its assistant and no other client claimed it, then calls `StartAssistant(Instaginator)` with that client's puppet (a customer-class character, like `Employee_Cash_C` passes an AI character). Twice a second it puts the puppet back if the game cleared the assistant (logged once per claim, which also answers whether the 8 s `StartTask` restart clears it). On `serving=0`, the player leaving or the session ending it calls `StopAssistant` if the puppet is still the assistant.
+- `CheckoutHost::on_result` only ignores a result while the host player or an employee is the assistant, so the puppet passes. `CustomerTaskRead` reports a puppet assistant as nobody (`assistant` 0); clients only log that field.
 
 ### Still to build
 

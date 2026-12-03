@@ -1,5 +1,6 @@
 #include "SyncSystems.h"
 
+#include "core/sync/ServeClaims.h"
 #include "game/engine/Log.h"
 
 #include <format>
@@ -14,6 +15,22 @@ constexpr double k_action_timeout = 10.0;
 
 // station actors every later sync system refers to; native class names, subclasses included
 constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf", L"FuelStation", L"CashShop", L"TrashBin"};
+
+core::ActionDone serve_done(const CheckoutClient::ServeChange& change)
+{
+    if (!change.serving)
+    {
+        return {};
+    }
+    return [customer = change.customer](const core::ActionOutcome& outcome) {
+        if (outcome.status != core::ActionStatus::Accepted)
+        {
+            log_warn("checkout", std::format("the host did not mark customer {} as served by you (status {}); "
+                                             "the host or an employee may take it",
+                                             customer, static_cast<int>(outcome.status)));
+        }
+    };
+}
 
 } // namespace
 
@@ -34,6 +51,9 @@ void SyncSystems::install(HookRegistry& hooks, bool suppress_client_logic)
     if (m_config.share_customers && m_config.serve_host_customers)
     {
         m_checkout.install(hooks);
+        m_action_host.on(core::k_action_serve, [this](core::PlayerId from, core::NetId customer, auto args) {
+            return m_checkout.on_serve(from, customer, args);
+        });
     }
     m_call_forward.install(hooks, m_config);
 }
@@ -73,7 +93,7 @@ void SyncSystems::start(core::Role role, bool suppressed)
         m_customers.start(role, m_entities, suppressed);
         if (m_config.serve_host_customers)
         {
-            m_checkout.start(role, m_entities, m_customers);
+            m_checkout.start(role, m_entities, m_customers, m_puppets);
         }
     }
     if (m_config.mirror_host_values)
@@ -138,6 +158,11 @@ void SyncSystems::tick(core::Session& session, double now)
         m_notifications.tick(m_customers.tasks(), now);
     }
     m_checkout.tick(session, now);
+    for (const auto& change : m_checkout.take_serve_changes())
+    {
+        request_action(&session, core::k_action_serve, change.customer,
+                       core::encode_serve({change.station, change.serving}), serve_done(change), now);
+    }
     m_field_mirror.tick(session, m_entities, now);
     m_call_forward.tick(session);
     m_action_client.expire(now, k_action_timeout);
@@ -186,6 +211,7 @@ bool SyncSystems::on(core::Session& session, const core::ev::RemoteJoined& e, do
 
 bool SyncSystems::on(core::Session& session, const core::ev::RemoteLeft& e, double)
 {
+    m_checkout.on_player_left(e.id);  // before the puppet goes: it is the customer's assistant
     m_puppets.remove(e.id);
     if (session.role() != core::Role::Host)
     {

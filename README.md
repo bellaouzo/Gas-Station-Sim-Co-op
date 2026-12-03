@@ -6,13 +6,13 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 25. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
+Current as of protocol 26. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
 
 | What | How it works | Setting |
 |---|---|---|
 | The station itself | Joining loads the host's save first, so the building, repairs, upgrades, decorations, trash, stock and quest or tutorial progress start out as the host's. Your own saves are backed up and put back when you leave. Changes made after that aren't synced yet (see below). | `LoadHostStation` |
 | Player positions | Remote players show up as customer characters that walk where they walk. Each player gets a fixed look by player id. | `ShowOtherPlayers` |
-| Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. The price of a client's fuel fill still comes from the client's game. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers` |
+| Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. While a client checks out a host customer, the host's game marks that customer as being served by the client. The price of a client's fuel fill still comes from the client's game. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers` |
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `ShareTime` |
 | Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |
@@ -34,7 +34,7 @@ Current as of protocol 25. Each row can be switched off in `GSSCoop.ini` with th
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
+| 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 26 |
 
 Both players need the **same GSSCoop version and game build**; the host turns away a different protocol, mod version or game build with a message. Different DLCs are allowed, with a warning, but DLC content isn't synced.
 
