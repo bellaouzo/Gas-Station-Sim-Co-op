@@ -15,6 +15,7 @@ add_executable(GSSCoopTests
     TestMain.cpp
     test_bytes.cpp
     test_protocol.cpp
+    test_fields.cpp
     test_interpolator.cpp
     test_session.cpp
     test_handshake.cpp
@@ -43,7 +44,6 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/protocol/CustomerCodec.cpp"
     "${COOP_SRC}/core/protocol/Protocol.cpp"
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"
-    "${COOP_SRC}/core/protocol/StateCodec.cpp"
     "${COOP_SRC}/core/session/Actions.cpp"
     "${COOP_SRC}/core/session/RoomCode.cpp"
     "${COOP_SRC}/core/session/Session.cpp"

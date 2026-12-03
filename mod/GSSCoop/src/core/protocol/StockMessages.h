@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace gsscoop::core
@@ -15,6 +16,9 @@ struct ShelfItem
 {
     std::string item;
     std::int32_t amount{};
+
+    static constexpr auto k_fields = std::tuple{&ShelfItem::item, &ShelfItem::amount};
+    bool valid() const { return !item.empty() && amount >= 0; }
 };
 
 // Everything on one shelf; the receiver removes whatever isn't listed.
@@ -23,6 +27,9 @@ struct ShelfContentsMsg
     static constexpr MsgType k_type = MsgType::ShelfContents;
     NetId shelf{k_no_entity};
     std::vector<ShelfItem> items;
+
+    static constexpr auto k_fields = std::tuple{&ShelfContentsMsg::shelf, &ShelfContentsMsg::items};
+    bool valid() const { return shelf != k_no_entity; }
 };
 
 struct ShelfStockMsg
@@ -31,6 +38,9 @@ struct ShelfStockMsg
     NetId shelf{k_no_entity};
     std::string item;
     std::int32_t amount{};
+
+    static constexpr auto k_fields = std::tuple{&ShelfStockMsg::shelf, &ShelfStockMsg::item, &ShelfStockMsg::amount};
+    bool valid() const { return shelf != k_no_entity && !item.empty() && amount >= 0; }
 };
 
 struct ShelfDeltaMsg
@@ -39,6 +49,9 @@ struct ShelfDeltaMsg
     NetId shelf{k_no_entity};
     std::string item;
     std::int32_t delta{};
+
+    static constexpr auto k_fields = std::tuple{&ShelfDeltaMsg::shelf, &ShelfDeltaMsg::item, &ShelfDeltaMsg::delta};
+    bool valid() const { return shelf != k_no_entity && !item.empty() && delta != 0; }
 };
 
 // The warehouse stock (the store every restock and delivery goes through); same shapes as the shelf messages.
@@ -46,6 +59,8 @@ struct WarehouseContentsMsg
 {
     static constexpr MsgType k_type = MsgType::WarehouseContents;
     std::vector<ShelfItem> items;
+
+    static constexpr auto k_fields = std::tuple{&WarehouseContentsMsg::items};
 };
 
 struct WarehouseStockMsg
@@ -53,6 +68,9 @@ struct WarehouseStockMsg
     static constexpr MsgType k_type = MsgType::WarehouseStock;
     std::string item;
     std::int32_t amount{};
+
+    static constexpr auto k_fields = std::tuple{&WarehouseStockMsg::item, &WarehouseStockMsg::amount};
+    bool valid() const { return !item.empty() && amount >= 0; }
 };
 
 struct WarehouseDeltaMsg
@@ -60,6 +78,9 @@ struct WarehouseDeltaMsg
     static constexpr MsgType k_type = MsgType::WarehouseDelta;
     std::string item;
     std::int32_t delta{};
+
+    static constexpr auto k_fields = std::tuple{&WarehouseDeltaMsg::item, &WarehouseDeltaMsg::delta};
+    bool valid() const { return !item.empty() && delta != 0; }
 };
 
 // A station (register, pump) one player uses at a time.
@@ -67,12 +88,18 @@ struct LockClaimMsg
 {
     static constexpr MsgType k_type = MsgType::LockClaim;
     NetId station{k_no_entity};
+
+    static constexpr auto k_fields = std::tuple{&LockClaimMsg::station};
+    bool valid() const { return station != k_no_entity; }
 };
 
 struct LockReleaseMsg
 {
     static constexpr MsgType k_type = MsgType::LockRelease;
     NetId station{k_no_entity};
+
+    static constexpr auto k_fields = std::tuple{&LockReleaseMsg::station};
+    bool valid() const { return station != k_no_entity; }
 };
 
 struct LockStateMsg
@@ -80,6 +107,9 @@ struct LockStateMsg
     static constexpr MsgType k_type = MsgType::LockState;
     NetId station{k_no_entity};
     PlayerId holder{k_no_player};  // k_no_player = free
+
+    static constexpr auto k_fields = std::tuple{&LockStateMsg::station, &LockStateMsg::holder};
+    bool valid() const { return station != k_no_entity; }
 };
 
 } // namespace gsscoop::core

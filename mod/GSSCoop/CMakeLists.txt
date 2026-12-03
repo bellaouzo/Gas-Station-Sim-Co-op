@@ -12,7 +12,6 @@ add_library(${TARGET} SHARED
     src/core/protocol/CustomerCodec.cpp
     src/core/protocol/Protocol.cpp
     src/core/protocol/SessionCodec.cpp
-    src/core/protocol/StateCodec.cpp
 
     src/core/session/Actions.cpp
     src/core/session/RoomCode.cpp

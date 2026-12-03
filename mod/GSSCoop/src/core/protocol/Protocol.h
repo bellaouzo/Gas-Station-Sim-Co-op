@@ -6,11 +6,13 @@
 #include "WorldMessages.h"
 #include "core/Types.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <tuple>
 #include <variant>
 #include <vector>
 
@@ -65,6 +67,8 @@ struct PlayerInfo
 {
     PlayerId id{k_no_player};
     std::string name;
+
+    static constexpr auto k_fields = std::tuple{&PlayerInfo::id, &PlayerInfo::name};
 };
 
 enum class HelloPurpose : std::uint8_t
@@ -98,18 +102,24 @@ struct RejectMsg
     static constexpr MsgType k_type = MsgType::Reject;
     RejectReason reason{};
     std::string message;
+
+    static constexpr auto k_fields = std::tuple{&RejectMsg::reason, &RejectMsg::message};
 };
 
 struct PlayerJoinedMsg
 {
     static constexpr MsgType k_type = MsgType::PlayerJoined;
     PlayerInfo player;
+
+    static constexpr auto k_fields = std::tuple{&PlayerJoinedMsg::player};
 };
 
 struct PlayerLeftMsg
 {
     static constexpr MsgType k_type = MsgType::PlayerLeft;
     PlayerId id{k_no_player};
+
+    static constexpr auto k_fields = std::tuple{&PlayerLeftMsg::id};
 };
 
 struct TransformMsg
@@ -125,24 +135,37 @@ struct EntityBindMsg
     EntityKind kind{EntityKind::Path};
     std::string key;
     Vec3 pos;
+
+    static constexpr auto k_fields =
+        std::tuple{&EntityBindMsg::id, &EntityBindMsg::kind, &EntityBindMsg::key, &EntityBindMsg::pos};
+    bool valid() const { return id != k_no_entity && (kind == EntityKind::Path || kind == EntityKind::Placed); }
 };
 
 struct EntityGoneMsg
 {
     static constexpr MsgType k_type = MsgType::EntityGone;
     NetId id{k_no_entity};
+
+    static constexpr auto k_fields = std::tuple{&EntityGoneMsg::id};
+    bool valid() const { return id != k_no_entity; }
 };
 
 struct MoneyStateMsg
 {
     static constexpr MsgType k_type = MsgType::MoneyState;
     float balance{};
+
+    static constexpr auto k_fields = std::tuple{&MoneyStateMsg::balance};
+    bool valid() const { return std::isfinite(balance); }
 };
 
 struct MoneyDeltaMsg
 {
     static constexpr MsgType k_type = MsgType::MoneyDelta;
     float delta{};
+
+    static constexpr auto k_fields = std::tuple{&MoneyDeltaMsg::delta};
+    bool valid() const { return std::isfinite(delta); }
 };
 
 // The game clock as AGSSGameState.TimeStruct holds it, plus the sky's own clock, copied as-is.
@@ -155,6 +178,15 @@ struct TimeSyncMsg
     float time_of_day{};
     float sky_time{};
     float sky_internal_time{};
+
+    static constexpr auto k_fields = std::tuple{&TimeSyncMsg::days, &TimeSyncMsg::hours, &TimeSyncMsg::minutes,
+                                                &TimeSyncMsg::time_of_day, &TimeSyncMsg::sky_time,
+                                                &TimeSyncMsg::sky_internal_time};
+    bool valid() const
+    {
+        return hours < 24 && minutes < 60 && std::isfinite(time_of_day) && std::isfinite(sky_time) &&
+               std::isfinite(sky_internal_time);
+    }
 };
 
 // A player action the host decides (docs/protocol.md, "Actions"). Each action encodes its own args
@@ -178,6 +210,10 @@ struct ActionRequestMsg
     ActionId action{};    // never 0
     NetId entity{k_no_entity};
     Bytes args;
+
+    static constexpr auto k_fields = std::tuple{&ActionRequestMsg::request, &ActionRequestMsg::action,
+                                                &ActionRequestMsg::entity, &ActionRequestMsg::args};
+    bool valid() const { return request != 0 && action != 0; }
 };
 
 // Sent back to the requester only.
@@ -187,6 +223,10 @@ struct ActionResultMsg
     RequestId request{};
     ActionStatus status{ActionStatus::Accepted};
     Bytes data;
+
+    static constexpr auto k_fields =
+        std::tuple{&ActionResultMsg::request, &ActionResultMsg::status, &ActionResultMsg::data};
+    bool valid() const { return request != 0 && status <= ActionStatus::BadArgs; }
 };
 
 // Sent to every client after an accepted action that changed shared state.
@@ -197,6 +237,10 @@ struct ActionAppliedMsg
     NetId entity{k_no_entity};
     PlayerId by{k_no_player};
     Bytes data;
+
+    static constexpr auto k_fields = std::tuple{&ActionAppliedMsg::action, &ActionAppliedMsg::entity,
+                                                &ActionAppliedMsg::by, &ActionAppliedMsg::data};
+    bool valid() const { return action != 0; }
 };
 
 using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, TransformMsg,
