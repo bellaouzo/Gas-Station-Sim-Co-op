@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace gsscoop::core
@@ -34,6 +35,8 @@ struct Pose
     Vec3 pos;
     Rot3 rot;
     Vec3 vel;
+
+    static constexpr auto k_fields = std::tuple{&Pose::pos, &Pose::rot, &Pose::vel};
 };
 
 struct PlayerTransform
@@ -42,6 +45,9 @@ struct PlayerTransform
     std::uint32_t seq{};
     double time{};  // sender clock, seconds
     Pose pose;
+
+    static constexpr auto k_fields =
+        std::tuple{&PlayerTransform::id, &PlayerTransform::seq, &PlayerTransform::time, &PlayerTransform::pose};
 };
 
 struct PlayerView

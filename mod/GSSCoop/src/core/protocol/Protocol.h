@@ -1,5 +1,6 @@
 #pragma once
 // Wire messages. Keep in sync with docs/protocol.md and bump k_protocol_version on any change.
+#include "Checks.h"
 #include "CustomerMessages.h"
 #include "MirrorMessages.h"
 #include "MsgType.h"
@@ -127,6 +128,13 @@ struct TransformMsg
 {
     static constexpr MsgType k_type = MsgType::PlayerTransform;
     PlayerTransform transform;
+
+    static constexpr auto k_fields = std::tuple{&TransformMsg::transform};
+    bool valid() const
+    {
+        const auto& p = transform.pose;
+        return plausible_time(transform.time) && plausible_pos(p.pos) && finite_rot(p.rot) && plausible_pos(p.vel);
+    }
 };
 
 struct EntityBindMsg

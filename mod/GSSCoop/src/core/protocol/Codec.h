@@ -12,16 +12,8 @@ namespace gsscoop::core
 // SessionCodec.cpp
 void write(ByteWriter& w, const HelloMsg& m);
 void write(ByteWriter& w, const WelcomeMsg& m);
-void write(ByteWriter& w, const TransformMsg& m);
-void write(ByteWriter& w, const WorldBeginMsg& m);
-void write(ByteWriter& w, const WorldChunkMsg& m);
-void write(ByteWriter& w, const WorldAckMsg& m);
 bool read(ByteReader& r, HelloMsg& m);
 bool read(ByteReader& r, WelcomeMsg& m);
-bool read(ByteReader& r, TransformMsg& m);
-bool read(ByteReader& r, WorldBeginMsg& m);
-bool read(ByteReader& r, WorldChunkMsg& m);
-bool read(ByteReader& r, WorldAckMsg& m);
 
 // CustomerCodec.cpp
 void write(ByteWriter& w, const CustomerSpawnMsg& m);
