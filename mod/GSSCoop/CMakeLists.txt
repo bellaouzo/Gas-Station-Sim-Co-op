@@ -26,6 +26,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CustomerRoster.cpp
     src/core/sync/CustomerTasks.cpp
     src/core/sync/EntityTable.cpp
+    src/core/sync/FieldSync.cpp
     src/core/sync/Interpolator.cpp
     src/core/sync/LockTable.cpp
     src/core/sync/MoneySync.cpp

@@ -38,6 +38,7 @@ add_executable(GSSCoopTests
     test_multitransport.cpp
     test_world.cpp
     test_config.cpp
+    test_mirror.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -56,6 +57,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"
     "${COOP_SRC}/core/sync/CustomerTasks.cpp"
     "${COOP_SRC}/core/sync/EntityTable.cpp"
+    "${COOP_SRC}/core/sync/FieldSync.cpp"
     "${COOP_SRC}/core/sync/Interpolator.cpp"
     "${COOP_SRC}/core/sync/LockTable.cpp"
     "${COOP_SRC}/core/sync/MoneySync.cpp"

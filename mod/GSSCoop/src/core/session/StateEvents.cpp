@@ -54,6 +54,8 @@ std::optional<SessionEvent> event_from_host(const Message& msg)
             [](const CustomerMontageMsg& m) -> MaybeEvent { return ev::CustomerMontage{m}; },
             [](const CustomerTaskMsg& m) -> MaybeEvent { return ev::CustomerTask{m}; },
             [](const CheckoutBasketMsg& m) -> MaybeEvent { return ev::CheckoutBasket{m}; },
+            [](const FieldValuesMsg& m) -> MaybeEvent { return ev::FieldValues{m}; },
+            [](const ForwardedCallMsg& m) -> MaybeEvent { return ev::ForwardedCall{m}; },
             [](const auto&) -> MaybeEvent { return std::nullopt; },
         },
         msg);
