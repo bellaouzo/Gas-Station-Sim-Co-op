@@ -93,7 +93,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 ### `game/`: the only layer that includes UE4SS/Unreal headers
 - **`CoopController`:** owns the hook registry, network stack, session, local player and `SyncSystems`. It's driven by `tick()`: starts and stops sessions, pumps the network, handles the session-level events (welcome, refusal, world requests, the end) and runs the panel's commands, lobby events and the main menu flow.
-- **`SyncSystems`:** every synced game system. Installs their hooks once, starts and stops them with each session (per `[Sharing]` setting), ticks them, and takes the session events meant for them (one `on()` overload per event; the rest go back to `CoopController`). It also routes action requests and results.
+- **`SyncSystems`:** every synced game system. Installs their hooks once, starts and stops them with each session (per `[Sharing]` setting), ticks them, and takes the session events meant for them (one `on()` overload per event; the rest go back to `CoopController`). It also routes action requests and results. The `on()` overloads that only pass a message on to one system are in `SyncEvents.cpp`.
   - Adding a system: `docs/systems/ADDING.md`.
 - **`CoopJoin.cpp`:** the part of `CoopController` that starts sessions and gets a client to a host: menu buttons, Steam invites and lobbies, the no-save check, and `GSSCOOP_AUTO` (`host`, `join` or `join:<address>`), which hosts or joins from the main menu by itself for scripted tests.
 

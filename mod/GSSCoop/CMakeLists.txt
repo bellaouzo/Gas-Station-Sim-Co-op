@@ -52,6 +52,7 @@ add_library(${TARGET} SHARED
 
     src/game/CoopController.cpp
     src/game/CoopJoin.cpp
+    src/game/SyncEvents.cpp
     src/game/SyncSystems.cpp
 
     src/game/building/BuildingFollow.cpp
