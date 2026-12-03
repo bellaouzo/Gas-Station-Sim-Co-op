@@ -38,6 +38,7 @@ local reads_ok, reads = pcall(require, "reads")
 local patience_ok, patience = pcall(require, "patience")
 local carwatch_ok, carwatch = pcall(require, "carwatch")
 local animdump_ok, animdump = pcall(require, "animdump")
+local pricecheck_ok, pricecheck = pcall(require, "pricecheck")
 if not animdump_ok then log("animdump.lua not loaded: %s", tostring(animdump)); animdump = nil end
 if not carwatch_ok then log("carwatch.lua not loaded: %s", tostring(carwatch)); carwatch = nil end
 if not patience_ok then log("patience.lua not loaded: %s", tostring(patience)); patience = nil end
@@ -289,6 +290,9 @@ end
 if patience then
     RegisterKeyBind(Key.F2, { ModifierKey.SHIFT }, safe("Shift+F2", function() patience.toggle(log) end))
 end
+if pricecheck_ok then
+    RegisterKeyBind(Key.F12, { ModifierKey.CONTROL }, safe("Ctrl+F12", function() pricecheck.check(log) end))
+end
 if uispike then
     RegisterKeyBind(Key.F3, { ModifierKey.SHIFT }, safe("Shift+F3", uispike.add_menu_buttons))
     RegisterKeyBind(Key.F8, { ModifierKey.SHIFT }, safe("Shift+F8", function()
@@ -302,4 +306,4 @@ RegisterKeyBind(Key.F11, function()
 end)
 
 log("loaded as role '%s' (log file: %s). Ctrl+F2=log Ctrl+F3=marker Ctrl+F11=arm host Shift+F11=join %s F11=dump all, "
-    .. "Ctrl+F4=snapshot Ctrl+F6=watch Ctrl+F8=time test Shift+F2=patience Shift+F4=car watch Shift+F6=anim dump", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)
+    .. "Ctrl+F4=snapshot Ctrl+F6=watch Ctrl+F8=time test Shift+F2=patience Shift+F4=car watch Shift+F6=anim dump Ctrl+F12=price board", ROLE, logFile and "yes" or "NO", JOIN_ADDRESS)
