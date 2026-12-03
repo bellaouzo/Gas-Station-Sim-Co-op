@@ -1,7 +1,7 @@
 # Building, expansion and the tech tree
 
-> **Status:** draft (static: dumps and bytecode; not traced).
-> **Sources:** dump build `research/dumps/build-22000268-full` (`GSS2.hpp`, `TechTree.hpp`, BP headers, `bytecode/`, `UE4SS_ObjectDump.txt`). Only `2026-12-01_close-station-sign.log` touches this system (unlock-tag reads; see Flow).
+> **Status:** draft (traced: a workshop restore through the tech tree and a save load from the menu; sector buy, decorations, placement and extra features are still static).
+> **Sources:** `research/traces/2026-12-02_workshop-restore-upgrade.log` (14.282 tab open, 25.833-33.855 level up and cutscene), `research/traces/2026-12-02_continue-from-menu.log` (2.617-6.814), `2026-12-01_close-station-sign.log` (unlock-tag reads), dump build `research/dumps/build-22000268-full` (`GSS2.hpp`, `TechTree.hpp`, BP headers, `bytecode/`, `UE4SS_ObjectDump.txt`).
 > **Needed by:** "Expansion purchases and area unlocks" (Up Next), and later building upgrades, placement and decorations on the "Station Building & Upgrades" list.
 
 ## Summary
@@ -10,11 +10,13 @@ The player grows the station in three ways. **Building upgrades** raise a buildi
 All three change the world for everyone, cost money and are saved, so in co-op the host must run every purchase and every client must replay the result.
 
 Key findings:
-- **A building upgrade is one native call: `InteractableActor:SetActorLevel(Level, bLoadedFromSaveGame, bNewVersion)`.** The tech tree (`BP_TechTreeManager_C:UnlockCurrentTechnology`) and the older PC tabs (`P_PC_Workshop_C:PayForWorkshop`, `P_PC_Warehouse_C:PayForWarehouse`) all end there. The per-level data (`FMapIndependentBuildingSublevels`) lists sublevels to load and unload, items to unlock, `UGameAction`s to run and a cutscene. So the visible change is mostly **level streaming**, driven natively from that call *(hypothesis: no BP caller of the streaming exists)*.
+- **A building upgrade ends in the native level change, `InteractableActor:SetActorLevel(Level, bLoadedFromSaveGame, bNewVersion)`.** In bytecode the tech tree (`BP_TechTreeManager_C:UnlockCurrentTechnology`) and the older PC tabs (`P_PC_Workshop_C:PayForWorkshop`, `P_PC_Warehouse_C:PayForWarehouse`) all end there. The per-level data (`FMapIndependentBuildingSublevels`) lists sublevels to load and unload, items to unlock, `UGameAction`s to run and a cutscene. So the visible change is mostly **level streaming** (`UnloadMaps`, `LoadMaps`, traced).
+- **Traced: the workshop restore did not show `SetActorLevel` or `TechTreeManager:UnlockTechnology` as calls**, only their effects (`workshop-restore-upgrade.log` 25.833). A save load does show `SetActorLevel(Level=1, bLoadedFromSaveGame=True, bNewVersion=False)`. So nothing may depend on hooking `SetActorLevel` at upgrade time; the level poll is the detector, and the client replays by calling it, not by hooking it.
+- **Traced: an upgrade streams in station actors mid-session.** The workshop's `Garage_lvl1` sublevel brought shelves, a car lift and a computer (25.900), and its new shelves stocked themselves (25.967).
 - **An area unlock is a map name added to `AGSSGameState.UnlockedMaps`.** `PC_DecorationBase_WBP_C` pays, adds the name, fires `GSSGameState.OnMapUnlocked` and `GlobalEventSubsystem.OnDecoractionCameraBought` and `OnBuildingUpgraded`, then the camera calls `DecorationCamera:LoadDecorationLevel`, which runs `GameplayStatics:LoadStreamLevel`. 58 `DecorationCamera_BP_C` sectors exist on the main map.
-- **The tech tree is not saved on its own** *(hypothesis)*. `UGSSSaveGame` has building levels (`FSavedGasStation`) and `UnlockedMaps`, but no technology list. `WBP_TechTreeSlot_C:CheckTechnologyByBuildingsLevel` calls `TechTreeManager:UnlockTechnology` from the current building levels, so the tree is rebuilt from levels. The manager is a component on each player character (`AGSSPlayerCharacter.TechTreeManager`), so a client's tree follows its own world's building levels.
-- **Purchases pay with `GSSPlayerState:AddMoney`** (with a multiplied amount, probably negative *(hypothesis)*), not `SubtractMoney`. The `MoneyShare` wallet watcher already catches it. But today a client that buys an upgrade pays the shared wallet while the upgrade happens only on its own machine.
-- **Best detector:** poll `CurrentActorLevel` of every building in `AGSSGameState.Buildings` plus the length of `UnlockedMaps`, `UnlockedFeatures` and `DecorationsHidden`. Each is one int or array read, and the poll catches native writers. `GlobalEventSubsystem.OnBuildingUpgraded(BuildingType, NewBuildingLevel, bLoadedFromSave)` is the matching event if a delegate binding is preferred.
+- **The tech tree is not saved on its own** *(hypothesis)*. `UGSSSaveGame` has building levels (`FSavedGasStation`) and `UnlockedMaps`, but no technology list. `WBP_TechTreeSlot_C:CheckTechnologyByBuildingsLevel` calls `TechTreeManager:UnlockTechnology` from the current building levels, and the trace shows it running for all 30 slots when the upgrade tab is built (14.282), so the tree is rebuilt from levels each time the tab opens. The manager is a component on each player character (`AGSSPlayerCharacter.TechTreeManager`), so a client's tree follows its own world's building levels.
+- **Purchases pay with `GSSPlayerState:AddMoney`** with a negative amount, not `SubtractMoney`. Traced: the workshop restore paid `AddMoney(DetailedYieldType=UPGRADES, Quantity=1, money=-400, bTrackEconomy=True)`, and the wallet went from 667.65 to 267.65. No autosave followed. The `MoneyShare` wallet watcher already catches it. But today a client that buys an upgrade pays the shared wallet while the upgrade happens only on its own machine.
+- **Best detector:** poll `CurrentActorLevel` of every building in `AGSSGameState.Buildings` plus the length of `UnlockedMaps`, `UnlockedFeatures` and `DecorationsHidden`. Each is one int or array read, and the poll catches native writers. `GlobalEventSubsystem.OnBuildingUpgraded(BuildingType, NewBuildingLevel, bLoadedFromSave)` is the matching event if a delegate binding is preferred, but it fired twice for the one traced upgrade.
 
 ## Classes
 
@@ -27,8 +29,9 @@ Key findings:
 | `UDA_BuildingUpgrades` (`AGSSWorldSettings.BuildingUpgrades`), `UDA_SpecificBuildingUpgrade` (`DA_GasStation_DemoMapka`, `DA_Workshop_DemoMapka`, ...) | native data | Per building type: `UpgradeLevels` (`FMapIndependentBuildingSublevels`), `StorageUpgrades`, path stations to refresh, car lifts, rental spots. `UBiomsFunctionLibrary:GetSpecificBuildingUpgradesInfo` |
 | `UTechTreeManager` (TechTree plugin) and `BP_TechTreeManager_C` | native and BP component | On `PlayerCharacter_BP_C`. `TryToUnlockTechnology`, `UnlockTechnology`, `LockTechnology`, `IsTechnologyUnlocked`, `HasUnlockedParents`, `AssignTechTree`, delegate `OnTechnologyUnlockStateChanged`. BP adds `CheckUnlockCost`, `TryPayTechnologyCost`, `PayCost`, `UnlockCurrentTechnology` |
 | `UTechnologyTree`, `UTTTechNode`, `UTechnologyAsset` and `BP_AdvencedTechnologyAsset_C` (`TA_GasStation_01`..`04`, `TA_CarWash_01`..`05`, `TA_WareHouse_01`..`03`, DLC sets) | plugin data | One node per building level: `Building` (soft actor ref), `BuildingLevel`, `Cost`, `CostCP`, `RequiredItems`, `BuildingLevelNeeded`, `UnlockTag`, `DLCType`, `AchievementToUnlock` |
-| `WBP_UpgradesParent_C : UPC_Upgrades`, `WBP_TestUpgradeTree_2_0_DemoMapka_C`, `WBP_TechTreeSlot_C` | BP widgets | The PC upgrade tab. The level-up button calls `TryToUnlockTechnology` |
-| `P_PC_Workshop_C`, `P_PC_Warehouse_C` | BP widgets | Older (or parallel) level-up buttons: `PayForWorkshop` / `PayForWarehouse` check `CanBePaid_Tag`, pay and call `SetActorLevel`. Data from `ST_UpgradeBuildings` rows |
+| `WBP_UpgradesParent_C : UPC_Upgrades`, `WBP_TestUpgradeTree_2_0_DemoMapka_C`, `WBP_TechTreeSlot_C` | BP widgets | The PC upgrade tab. The level-up button (`LevelUpButtonMain`) calls `TryToUnlockTechnology` (traced) |
+| `WBP_PC_Home_Card_C` | BP widget | A building card on the PC home tab. `RestoreBuilding` only opens the upgrade tab (`MainPC:OpenTabByTabToCreate`); it buys nothing (traced) |
+| `P_PC_Workshop_C`, `P_PC_Warehouse_C` | BP widgets | Older (or parallel) level-up buttons: `PayForWorkshop` / `PayForWarehouse` check `CanBePaid_Tag`, pay and call `SetActorLevel`. Data from `ST_UpgradeBuildings` rows. The traced workshop restore did not use them |
 | `ACameraUnlockBase`, `ADecorationCamera` (`DecorationCamera_BP_C`) | native, BP | Area and decoration sectors (`Camera_GS_Front_LVL1_Sector`, `Camera_Picnic_Sector_0`, `Camera_FerrisWheel`, ...). `DecorationMaps`, `LoadDecorationLevel`, `UnloadDecorationLevel`, `IsDecorationAcquired`, `GetNextDecorationMapToUnlock` |
 | `AUpgradeStationCamera` (`UpgradeDecorationCamera_BP_C`, 5 on `Logic_Main`) | native, BP | Building-upgrade sublevels: `UpgradingMaps` (`FUpgradingMap`: map, map to unload, path stations, ruins to remove), `UnblockMap(MapName, EnablePostprocess)` (BP event: stream in, stream out, unlock path points), `GetUnlockMapInfo`, delegate `OnUpgradingProcessFinished` |
 | `PC_DecorationBase_WBP_C`, `DecorationManagementContainer_WBP_C`, `DecorationManagementEntry_WBP_C`, `PC_CollectedStuff_WBP_C` | BP widgets | Buy a sector (`FUnblockMapStruct`: `Price`, `BuildingBlueprintsNumber`, `MinLevelToUnlock`, `RequiredTag`, `NameOfDLC`, `bIsExtraFeature`), and show or hide owned decorations |
@@ -58,7 +61,7 @@ Key findings:
 | `AGSSGameState.BoughtDecorationAmount` (0xA5C) | int32 | Count for achievements | decoration purchase |
 | `AGSSGameState.CustomizationHouseParts` (0x800), `GasStationSections` (0x820), `GroundDecorationAreas` (0x830) | arrays | Walls, sections, build areas | map load |
 | `UActionManagerSubsystem.UnlockableUIStates` (0x50), `UnlockableGameplayStuffStates` (0x60) | tag arrays | Which tabs, buttons and gameplay features are unlocked | tutorial and quest steps, upgrade actions |
-| `UTechnologyTree.UnlockedTechnologies` (0x1C0) | map | Tech nodes shown as owned | `UnlockTechnology`; rebuilt from building levels *(hypothesis)* |
+| `UTechnologyTree.UnlockedTechnologies` (0x1C0) | map | Tech nodes shown as owned | `UnlockTechnology`; rebuilt from building levels when the upgrade tab opens (traced call, native write not seen) |
 | `APlaceableActor.bConstructionMode` (0x401), `CurrentSnapPoint` (0x480), actor transform | bool, ptr | A piece being placed and where it ends up | `StartMovingActor`, `PlaceActor` |
 | Save `UGSSSaveGame.SavedGasStation` (`GasStationLevel`, `GarageLevel`, `MagazineLevel`, `CarWashLevel`, `PartySpotLevel`, `PartyTimeLevel`, `RoofLevelName`) | ints, name | **Saved building levels** | `GSSGameInstance:SaveGasStation` |
 | Save `UGSSSaveGame.UnlockedMaps`, `UnlockedFeatures`, `DecorationsHidden`, `MapsToUnload`, `BoughtDecorationAmount` | arrays | **Saved unlocks** | `SaveMaps`, `SaveAdditionalUprades`, `SaveDecorations` |
@@ -68,18 +71,41 @@ Everything above is saved, and joining loads the host's save, so a joiner starts
 
 ## Flow
 
-All from bytecode, not traced.
+The tech tree upgrade and the save load are traced; the rest is from bytecode.
 
-### Building upgrade through the tech tree
+### Building upgrade through the tech tree (traced)
+
+From `workshop-restore-upgrade.log` (solo, save `AutoSave13`, day 9). The player restores the ruined workshop (`Garage_BP_5`) from the PC.
+
+1. 14.282 `WBP_PC_Home_Card_C:RestoreBuilding` on the workshop card: `MainPC:OpenTabByTabToCreate`, `ChangeTab` to the upgrade tab. Each of the 30 `WBP_TechTreeSlot_C` runs `OnTechNodeInitialized`, `SetVizualAndInfo`, `CheckTechnologyByBuildingsLevel`. `P_PC_Workshop_C:PayForWorkshop` is never called.
+2. 25.833 the `LevelUpButtonMain` click in `WBP_TestUpgradeTree_2_0_DemoMapka_C`, then `BP_TechTreeManager_C:TryToUnlockTechnology`, `CheckUnlockCost`, `TryPayTechnologyCost` (`GSSFunctionLibrary:IsDLCEnabled`), `PayCost`: `GSSPlayerState:AddMoney(UPGRADES, Quantity=1, money=-400, bTrackEconomy=True)`, money widgets, `QuestChallengeManager:StatUpdated`. No `AddContractPoints` or `RemoveFromPlayerInventories` for this node.
+3. Same frame: `UnlockCurrentTechnology`, the tree widget's `OnTechnologyUnlockStateChanged`, `Garage_BP_C:UpdateMesh`, `AchievementManager:NativeHandleAchievement`, then the PC widget is destroyed (`WBP_MainPC_C:Destruct`). **`TechTreeManager:UnlockTechnology` and `SetActorLevel` do not appear.** The delegate and `UpdateMesh` sit deeper than their BP caller with unlogged frames between, which fits native calls the tracer did not report (its baseline filter muted 302 functions at start, unlisted).
+4. 25.855 `InteractableActor:UnloadMaps` on the garage. 25.867 `DE_Garage1_C:InitializeEventDisplay` (Hide UI, `SetPreventCharacterMovement`, `WBP_SequenceSkip_C`) starts the `GarageUpgrade1` sequence. The cutscene is skippable and ends at 33.855 (`FinishEventDisplay`), about 8 s.
+5. 25.900 the `Garage_lvl1` sublevel's actors run BeginPlay: garage shelves (`StandMirror_C`, `StandScratchFix_C`, `BigStandTire_C`), `CarLift_BP_C`, `Computer_C`, `B_FluorGarage_C` lights, and `GasStation_*` walls, doors and roof parts. `CarLift_BP_C` calls `InteractableBuilding:OpenCloseBuilding`, which reaches `ChunchumanchuSubsystem:OnBuildingUpgraded` and `UpgradeBuildingObjective:OnBuildingUpgraded`.
+6. 25.917 and 25.967 `InteractableActor:LoadMaps`. Under the second: `GetActorLevel`, then for each new shelf `00_Stand_C:ReFillShelfes` (`InventoryComponent:IsEmpty` on `ItemInventory`, `Shelf:CheckItem`, `Shelf:AddProduct`), `Garage_BP_C:RefreshCarLiftRefs`, and `OnBuildingUpgraded` again (twice in all).
+7. 25.967 the quest step `MainGame_Q_46_O_01_BuyGarage` finishes, unlock-tag listeners and `TrafficManagerSubsystem:OnNewGameplayStuffUnlockStateChanged` fire, and at 25.983 `MainGame_FuelPriceBoardObjective` starts.
+
+Not seen: `GameplayStatics:LoadStreamLevel`, `UpgradeStationCamera:UnblockMap`, `PerformUpgradeActions`, `ActionManagerSubsystem:HandleAction`, and any save.
+
+### Building upgrade, bytecode view
 
 1. `WBP_TestUpgradeTree_2_0_DemoMapka_C` (the level-up button event in its ubergraph) calls `BP_TechTreeManager_C:TryToUnlockTechnology(Technology)`.
 2. Ubergraph: `TechTreeManager:IsTechnologyUnlocked`, `TechTreeManager:HasUnlockedParents`, then `CheckUnlockCost` and `TryPayTechnologyCost` (`GSSFunctionLibrary:CanBePaid_Tag`, `IsDLCEnabled`, building level, required items, contract points).
 3. `BP_TechTreeManager_C:PayCost`: `GSSPlayerState:AddMoney` (`Cost` times a factor), `GSSPlayerState:AddContractPoints` (`CostCP`), `GSSFunctionLibrary:RemoveFromPlayerInventories` (`RequiredItems`).
 4. `BP_TechTreeManager_C:UnlockCurrentTechnology`: `TechTreeManager:UnlockTechnology`, achievement (`NativeHandleAchievement`), then **`SetActorLevel(BuildingLevel)` on the asset's `Building`**, then `OnTechnologyUnlock`.
-5. Native `InteractableActor:SetActorLevel` *(hypothesis, from the fields and function names)*: reads the level's `FMapIndependentBuildingSublevels`, streams `SubLevelsToLoad` / `SubLevelsToUnload` (`LoadMaps` / `UnloadMaps`), `UpdateMesh` (BP), `UnlockItems`, `PerformUpgradeActions`, `LoadAndPlayEventDisplay` (the upgrade cutscenes: the `GasStationUpgrade` and `GarageUpgrade1` level sequences), fires `OnActorLevelChange` and `GlobalEventSubsystem.OnBuildingUpgraded`. `AUpgradeStationCamera:UnblockMap` may run here too, for sector maps tied to the building.
+5. Native `InteractableActor:SetActorLevel` *(hypothesis, from the fields and function names; the trace confirms `UpdateMesh`, `UnloadMaps`, the event display, `LoadMaps` and `OnBuildingUpgraded`)*: reads the level's `FMapIndependentBuildingSublevels`, streams `SubLevelsToLoad` / `SubLevelsToUnload` (`LoadMaps` / `UnloadMaps`), `UpdateMesh` (BP), `UnlockItems`, `PerformUpgradeActions`, `LoadAndPlayEventDisplay` (the upgrade cutscenes: the `GasStationUpgrade` and `GarageUpgrade1` level sequences), fires `OnActorLevelChange` and `GlobalEventSubsystem.OnBuildingUpgraded`. `AUpgradeStationCamera:UnblockMap` may run here too, for sector maps tied to the building.
 6. Listeners: `UUpgradeBuildingObjective:OnBuildingUpgraded` (quests), tech-tree widgets (`OnTechnologyUnlockStateChanged`).
 
-`P_PC_Workshop_C:PayForWorkshop` and `P_PC_Warehouse_C:PayForWarehouse` do steps 2-4 in one function (`CanBePaid_Tag`, `AddMoney`, `SetActorLevel(GetActorLevel + 1)`).
+`P_PC_Workshop_C:PayForWorkshop` and `P_PC_Warehouse_C:PayForWarehouse` do steps 2-4 in one function (`CanBePaid_Tag`, `AddMoney`, `SetActorLevel(GetActorLevel + 1)`). No traced path reached them.
+
+### Save load (traced)
+
+From `continue-from-menu.log` (main menu, Continue, same save).
+
+1. 2.617 `GSSGameInstance:InitLoadGame(USaveGame=AutoSave13_DM)`.
+2. 6.213 `GSSGameInstance:LoadMaps` (every frame; muted after 3 calls). 6.329 each `UpgradeDecorationCamera_BP_C` gets `OnLoadGameProgressUpdated` and runs `UnblockMap` (`UpgradeStationCamera:GetMapToUpgrade`): 25 calls, then muted.
+3. 6.814 per interactable: `InteractableActor:LoadGameBeginPlay`, `SetActorLevel(Level=1, bLoadedFromSaveGame=True, bNewVersion=False)`, `UpdateMesh`. The 30 logged calls are small interactables (homes, radios, computers, RV spots, `OpenGasStation_C`); the tracer then muted the call, so the main buildings' arguments were not captured. Their `LoadGameBeginPlay` and `UpdateMesh` did run (`Gas_Station_1_BP_C`, `Garage_BP_C`, `WareHouse_C`), as did `CarWash:StationUpgraded`.
+4. Not seen: `OnBuildingUpgraded`, any event display, `DecorationCamera:LoadDecorationLevel`, and no GameAction except `SpawnObjectiveMarkerGameAction`. `GSSGameState_BP_C:OnLoaded` ran, but no streaming of `UnlockedMaps` was visible.
 
 ### Area or decoration unlock (PC decorations tab)
 
@@ -105,9 +131,10 @@ Native and untraced. The piece becomes the player's handle actor (`AGSSPlayerCha
 |---|---|---|
 | **Building watcher:** read `CurrentActorLevel` of each actor in `AGSSGameState.Buildings`, twice a second | poll | **Host:** the main detector. A level that rose goes out as `BuildingLevel`. Catches every caller, native or BP |
 | **Unlock watcher:** lengths (then contents) of `AGSSGameState.UnlockedMaps`, `UnlockedFeatures`, `DecorationsHidden`, `MapsToUnload` | poll | **Host:** new names go out as `MapUnlocked` / `FeatureUnlocked` / `DecorationVisibility` |
-| `InteractableActor:SetActorLevel` | post | **Host:** optional instant hint (the poll stays the source of truth). Called from BP bytecode, so per ADR 0002 it can be observed but not skipped |
-| `BP_TechTreeManager_C:TryToUnlockTechnology` | pre | **Client:** block; send `UpgradeRequest(techAsset)` |
-| `P_PC_Workshop_C:PayForWorkshop`, `P_PC_Warehouse_C:PayForWarehouse` | pre | **Client:** block; send `UpgradeRequest` by building type |
+| `InteractableActor:SetActorLevel` | none at upgrade time | Did not fire as a hookable call in the traced upgrade (25.833). Fires on load. Don't use it as a detector or a hint |
+| `BP_TechTreeManager_C:TryToUnlockTechnology` | pre | **Client:** block; send `UpgradeRequest(techAsset)`. The traced entry point for the level-up button |
+| `BP_TechTreeManager_C:UnlockCurrentTechnology` or `InteractableActor:LoadMaps` | post | **Host:** optional instant hint for a level change (both traced); the poll stays the source of truth |
+| `P_PC_Workshop_C:PayForWorkshop`, `P_PC_Warehouse_C:PayForWarehouse` | pre | **Client:** block; send `UpgradeRequest` by building type. Not reached from the PC home card |
 | `PC_DecorationBase_WBP_C` buy event, `WBP_CampersStatus_C` buy event (names to trace) | pre | **Client:** block; send `UnlockRequest(mapName)` |
 | `PlaceableActor:PlaceActor` | post | **Host and client:** send the final transform (`PiecePlaced`). Later work |
 | `ActionManagerSubsystem:SetUnlockableUIPartState`, `SetUnlockableGameplayStuffState` (or poll the two tag arrays) | post or poll | **Host:** `UnlockTags` diff. Mostly the tutorial, `quests.md` |
@@ -119,10 +146,11 @@ Native and untraced. The piece becomes the player's handle actor (`AGSSPlayerCha
 |---|---|---|
 | Can this upgrade or unlock be bought (money, contract points, blueprint items, building level, DLC, tag) | **host** re-runs the game's own check (`CheckUnlockCost`, `CanBePaid_Tag`) | Show the button from mirrored state; send a request |
 | Paying | **host** (its wallet is the shared one, `money.md`) | Never pay locally; the wallet arrives as `MoneyState` |
-| Building level | **host** runs the real `SetActorLevel` | Apply `BuildingLevel`: call `InteractableActor:SetActorLevel` under a guard, `bLoadedFromSaveGame` per the trace below |
-| One-shot upgrade side effects (mails, notifications, money or fuel GameActions, achievements, quest progress) | **host** | Must not run them twice. If the client replays `SetActorLevel` with `bLoadedFromSaveGame = true`, only actions with `bShouldPlayOnGameLoaded` should run *(hypothesis)* |
+| Building level | **host** runs the real upgrade | Apply `BuildingLevel`: call `InteractableActor:SetActorLevel` under a guard. Load passes `bLoadedFromSaveGame=True, bNewVersion=False` (traced); whether that also streams the sublevels mid-session is the probe below |
+| One-shot upgrade side effects (mails, notifications, money or fuel GameActions, achievements, quest progress) | **host** | Must not run them twice. The traced load fired no `OnBuildingUpgraded` and no event display, so a replay with `bLoadedFromSaveGame = true` likely skips quests and the cutscene; which GameActions run is still open |
+| New shelves stocked by `ReFillShelfes` after an upgrade | **host** | Take the shelf contents from the host (`shop.md`), not from a local refill |
 | Sector or decoration unlock | **host** | Add the name to `UnlockedMaps`, call `DecorationCamera:LoadDecorationLevel` on the matching camera (or `GameplayStatics:LoadStreamLevel` directly), broadcast `OnMapUnlocked` locally |
-| Tech tree display | derived from building levels | Nothing extra if the slot check rebuilds it *(verify)* |
+| Tech tree display | derived from building levels | Nothing extra: every slot runs `CheckTechnologyByBuildingsLevel` when the tab opens (traced) |
 | Placement and transforms of shelves and decorations | **host** | Send the result; apply the host's transform |
 | Unlock tags | **host** | Apply `UnlockTags` |
 | Upgrade cutscenes | each machine, cosmetic | Play it, or skip it with the load path |
@@ -144,7 +172,7 @@ Requests use the existing action framework (`ActionRequest` / `ActionResult` / `
 
 Join-in-progress needs none of these while joining loads the host's save; they matter once a live join without a save exists.
 
-**Side effect for other systems:** an upgrade streams in sublevels that can bring new shelves, pumps and registers. `k_shared_actor_classes` is registered once at session start, so after any `BuildingLevel` or `MapUnlocked` the host has to register new station actors and send them (entity snapshot delta).
+**Side effect for other systems:** an upgrade streams in sublevels that bring new station actors (traced: the workshop's `Garage_lvl1` brought shelves, a car lift and a computer). `k_shared_actor_classes` is registered once at session start, so after any `BuildingLevel` or `MapUnlocked` the host has to register new station actors and send them (entity snapshot delta).
 
 ## Randomness
 
@@ -156,16 +184,17 @@ No `KismetMathLibrary:Random*` or `RandomStream` call in any building, tech tree
 
 ## Open questions / next traces
 
-- [ ] **Trace: tech tree upgrade.** Save with money for the next gas station level. Open the PC, upgrades tab, select the next `TA_GasStation_0x` node, press level up, watch the cutscene to the end. Watch `BP_TechTreeManager_C:TryToUnlockTechnology`, `CheckUnlockCost`, `PayCost`, `UnlockCurrentTechnology`, `TechTreeManager:UnlockTechnology`, `InteractableActor:SetActorLevel` (with arguments), `UpdateMesh`, `LoadMaps`, `UnloadMaps`, `PerformUpgradeActions`, `ActionManagerSubsystem:HandleAction`, `GameplayStatics:LoadStreamLevel`, `UpgradeStationCamera:UnblockMap`, `GSSPlayerState:AddMoney` (sign of `money`). Read `CurrentActorLevel` before and after.
-- [ ] **Trace: workshop or warehouse level up from its own PC tab**, if the button still exists: `P_PC_Workshop_C:PayForWorkshop` / `P_PC_Warehouse_C:PayForWarehouse`, same watch list.
+- [x] **Trace: tech tree upgrade.** Done with the workshop restore (`workshop-restore-upgrade.log`, see Flow). `AddMoney` is negative; `SetActorLevel` and `TechTreeManager:UnlockTechnology` did not show. `CurrentActorLevel` was not read before and after.
+- [x] **Trace: workshop level up from its own PC tab.** The home card's Restore opens the tech tree; `PayForWorkshop` was not used. Whether any UI still reaches `P_PC_Warehouse_C:PayForWarehouse` is unknown.
 - [ ] **Trace: buy a sector.** PC, decorations tab, pick a cheap unbought sector (`Camera_GS_Side_Sector` or a decoration), buy it. Watch every `PC_DecorationBase_WBP_C` event (to find the buy event), `AddMoney`, `RemoveFromPlayerInventories`, `DecorationCamera:LoadDecorationLevel`, `LoadStreamLevel`, `UnloadStreamLevel`, `OnMapUnlocked` listeners, `TrafficManagerSubsystem:UpdateCurrentTrafficImpact`. Read `UnlockedMaps` before and after.
 - [ ] **Trace: hide and show an owned decoration** in the decoration management list: `DecorationManagementEntry_WBP_C`, `UnloadDecorationLevel`, `DecorationsHidden`.
-- [ ] **Trace: load a save with upgrades** (main menu, continue): `SetActorLevel` with `bLoadedFromSaveGame = true`, which GameActions run, and whether `GSSGameState_BP_C` streams `UnlockedMaps`. This decides how a client should replay a level.
+- [x] **Trace: load a save with upgrades, part one** (`continue-from-menu.log`). `SetActorLevel(Level=1, bLoadedFromSaveGame=True, bNewVersion=False)` per interactable, after `LoadGameBeginPlay`; `UpgradeDecorationCamera_BP_C:UnblockMap` per camera; no `OnBuildingUpgraded` or cutscene.
+- [ ] **Load, still open:** the arguments for the main buildings (muted after 30 calls; retrace with `SetActorLevel` exempt from the mute), which GameActions run, and whether `GSSGameState_BP_C` streams `UnlockedMaps`.
 - [ ] **Trace: move a shelf and place a new decoration** (construction mode): `SpawnGhostInteractableActor`, `StartMovingActor`, `PlaceActor`, `CanBeSpawned`, `ClearHandleActor`, `OnMovableDecorationPlaced`, `OnPlaceableActorInitialized`.
 - [ ] **Trace: buy an extra feature** (for example the automatic valve, if reachable): who calls `SetNewAdditionalFeature` and what fills `UnlockedFeatures`.
 - [ ] **Probe:** call `SetActorLevel(level, true, true)` on a client with CoopProbe and compare its world with the host's (meshes, sublevels, path points, new shelves).
-- [ ] Is the tech tree rebuilt from building levels every time the tab opens (`CheckTechnologyByBuildingsLevel`), or only once? If once, the client also needs `TechTreeManager:UnlockTechnology` replayed.
-- [ ] Do upgrade sublevels spawn station actors (shelves, pumps, registers) that `EntityRegistry` must register mid-session?
+- [x] Is the tech tree rebuilt from building levels every time the tab opens? Yes: all 30 slots run `OnTechNodeInitialized`, `SetVizualAndInfo`, `CheckTechnologyByBuildingsLevel` when the tab is built (14.282), and the tab is destroyed with the PC. No `UnlockTechnology` replay needed.
+- [x] Do upgrade sublevels spawn station actors that `EntityRegistry` must register mid-session? Yes: `Garage_lvl1` brought 5 shelves, a car lift and a computer (25.900). Register after every upgrade.
 - [ ] Which `UGameAction`s do upgrades carry (`UpgradeActions` in the `DA_*_DemoMapka` assets)? FModel can read them. Any `UAddMoneyGameAction` or `UAddGasStationFuelGameAction` there must run on the host only.
 - [ ] Ruins: do sectors need rubble cleared first (`AInteractableBuilding:CanBeUnblocked`), and does digging need sync (maintenance doc)?
 
@@ -177,5 +206,5 @@ No `KismetMathLibrary:Random*` or `RandomStream` call in any building, tech tree
   - BP headers: `BP_TechTreeManager.hpp`, `BP_AdvencedTechnologyAsset.hpp`, `WBP_UpgradesParent.hpp`, `WBP_TechTreeSlot.hpp`, `GasStationUpgrade.hpp`, `GarageUpgrade1.hpp`
 - Bytecode (`bytecode/`): `BP_TechTreeManager_C`, `WBP_TestUpgradeTree_2_0_DemoMapka_C`, `WBP_TechTreeSlot_C`, `P_PC_Workshop_C`, `P_PC_Warehouse_C`, `PC_DecorationBase_WBP_C`, `DecorationCamera_BP_C`, `UpgradeDecorationCamera_BP_C`, `WBP_CampersStatus_C`, `Gas_Station_1_BP_C`, `Garage_BP_C`, `GSSGameState_BP_C`, `PlayerCharacter_BP_C`, `ToiletDoor_BP1_C`, `Ruins_Base_C`, `Digger_BP_C`
 - Object dump: 58 `DecorationCamera_BP_C` and 5 `UpgradeDecorationCamera_BP_C` on the main map, the `TA_*` technology assets, the `DA_*_DemoMapka` upgrade assets, `BP_TechTreeManager_GEN_VARIABLE` on `PlayerCharacter_BP_C`
-- Trace: `research/traces/2026-12-01_close-station-sign.log` (unlock-tag reads at 2.617)
+- Traces: `research/traces/2026-12-02_workshop-restore-upgrade.log` (tab open 14.282, level up 25.833, sublevel 25.900-25.967, cutscene end 33.855), `2026-12-02_continue-from-menu.log` (load 2.617, cameras 6.329, levels 6.814), `2026-12-01_close-station-sign.log` (unlock-tag reads at 2.617)
 - Related docs: `money.md`, `interaction.md`, `shop.md`, `customers.md`
