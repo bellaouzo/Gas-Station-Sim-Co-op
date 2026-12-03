@@ -13,7 +13,9 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <chrono>
 #include <format>
+#include <thread>
 
 namespace gsscoop::game
 {
@@ -21,6 +23,7 @@ namespace
 {
 
 constexpr double k_steam_retry = 2.0;
+constexpr auto k_quit_linger = std::chrono::milliseconds(250);
 constexpr platform::steam::AppId k_app_id = 1149620;
 
 using platform::same_text;
@@ -164,7 +167,11 @@ core::Transport* NetStack::start_host(const std::string& room, bool by_code, std
 core::Transport* NetStack::start_client(std::uint64_t host_steam_id, const std::string& address,
                                         std::string& error)
 {
-    stop();
+    stop_transports();
+    if (m_lobby && (host_steam_id == 0 || m_lobby->joined_host() != host_steam_id))
+    {
+        m_lobby->leave();
+    }
     if (host_steam_id != 0)
     {
         if (!steam_available())
@@ -188,17 +195,34 @@ core::Transport* NetStack::start_client(std::uint64_t host_steam_id, const std::
 
 void NetStack::stop()
 {
+    stop_transports();
+    if (m_lobby)
+    {
+        m_lobby->leave();
+    }
+}
+
+void NetStack::stop_transports()
+{
     m_multi.stop();
     m_enet.stop();
     if (m_steam)
     {
         m_steam->stop();
     }
-    if (m_lobby)
-    {
-        m_lobby->leave();
-    }
     m_using_steam = false;
+}
+
+void NetStack::stop_for_quit()
+{
+    const bool steam = m_using_steam;
+    stop();
+    // Steam sends from its own thread and a closing connection lingers until its queue is out; the
+    // process may end first. ENet already waited for its peers in stop().
+    if (steam)
+    {
+        std::this_thread::sleep_for(k_quit_linger);
+    }
 }
 
 double NetStack::connect_timeout_seconds() const

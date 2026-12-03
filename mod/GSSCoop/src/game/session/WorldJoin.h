@@ -23,6 +23,9 @@ class MainMenuButtons;
 class NetStack;
 class SessionUi;
 
+// GameplayStatics:OpenLevel to the main menu map; the load happens on a later frame
+bool open_main_menu(RC::Unreal::UObject* context);
+
 class WorldJoin
 {
   public:

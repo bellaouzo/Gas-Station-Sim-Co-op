@@ -50,8 +50,14 @@ class NetStack
     // room goes into the Steam lobby, so invited friends join with it. by_code makes the lobby public
     // and findable by the code instead.
     core::Transport* start_host(const std::string& room, bool by_code, std::string& error);
+    // A client stays in the Steam lobby it joined for this host, so it hears when the host leaves it.
     core::Transport* start_client(std::uint64_t host_steam_id, const std::string& address, std::string& error);
+    // closes every connection and leaves the lobby
     void stop();
+    // closes every connection but stays in a joined lobby, between fetching the host's save and joining
+    void stop_transports();
+    // stop(), then gives Steam a moment to send what is queued before the process exits
+    void stop_for_quit();
 
     bool steam_available() const;
     bool using_steam() const { return m_using_steam; }
