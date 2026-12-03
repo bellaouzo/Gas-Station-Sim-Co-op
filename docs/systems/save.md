@@ -148,7 +148,7 @@ F9 worked in a normal session, so it is not debug only. `GSSFunctionLibrary:GetD
 | `GameManagerLibrary:AutoSave` | call | Host alternative: `Quest=None`. F5 passes `ForceSave=False` and writes a new `AutoSave<n+1>` (traced). What `ForceSave=true` changes is unknown |
 | `GSSGameInstance:GetPathToLatestSave` | call | Host: the file to send, instead of guessing from file times |
 | `GSSGameInstance_BP_C:OnFinishGameLoaded_Event_0` | post | Client: the host's world finished loading; `WorldJoin` could rejoin here instead of polling. Fires after every `InteractableActor:SetActorLevel(bLoadedFromSaveGame=True)` (traced) |
-| `WBP_SaveSlot_C:LoadSlot`, `PlayerCharacter_BP_C:InpActEvt_F9_K2Node_InputKeyEvent_8`, `DarkPortal_BP_C:ContinueJourney` | pre | Client: block loading another save or travelling while joined |
+| `WBP_SaveSlot_C:LoadSlot`, `PlayerCharacter_BP_C:InpActEvt_F9_K2Node_InputKeyEvent_8`, `DarkPortal_BP_C:ContinueJourney` | pre | Client: block loading another save or travelling while joined. F9 is blocked (`CoopController`, 2026-12-03) |
 | `PlayerCharacter_BP_C:InpActEvt_F5_K2Node_InputKeyEvent_7`, `WBP_SaveScreen_C:BndEvt__EmptySlot_K2Node_ComponentBoundEvent_2_OnButtonClickedEvent__DelegateSignature`, `ConfirmSaveLoad_WBP_C:BndEvt__Yes_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature` | pre | Client: block F5 and manual saves while joined (the same dialog also confirms delete) |
 | `GameplayStatics:LoadGameFromSlot` (`SaveSlots`, 0) or `GSSGameInstance:TryRegenerateSaveSlots` | call | Reload the slot list after `SaveGuard` restores files (card 2) |
 | `MainMenuOverviewWidgetBP_C:UpdateContinueButton` | call | Refresh the Continue target after reloading the list |

@@ -20,6 +20,10 @@ namespace
 // Added to the transport's connect timeout: the host answered but never sent Welcome or Reject.
 constexpr double k_handshake_grace = 5.0;
 
+// F9 loads the newest save. On a joined client that is the host's world or one of its own guarded saves.
+constexpr const char* k_quick_load =
+    "/Game/Blueprints/PlayerCharacter_BP.PlayerCharacter_BP_C:InpActEvt_F9_K2Node_InputKeyEvent_8";
+
 } // namespace
 
 CoopController::CoopController(platform::Config config, UiBridge& bridge)
@@ -41,6 +45,14 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
     m_ui.install(m_hooks, m_config.show_overlay, m_config.name_tags, m_config.path.parent_path().parent_path() / "ui");
     m_menu.install(m_hooks);
     m_save_share.install(m_hooks);
+    m_hooks.block(k_quick_load, "save", [this](HookCall&) {
+        const bool client = m_session && m_session->role() == core::Role::Client;
+        if (client)
+        {
+            log_info("save", "skipped the quick load (F9): loading a save while joined would leave the host's world");
+        }
+        return client;
+    });
     if (m_config.no_pause_in_session)
     {
         m_pause.install(m_hooks);

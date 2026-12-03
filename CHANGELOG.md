@@ -22,6 +22,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 - **Host-only logic on clients:** a client showing the host's customers no longer rolls its own tourist bus, graffiti or sandstorm events, or its own loot in the trunks of the host's cars (looted money went into the shared wallet). Exit points no longer destroy the client's copies of the host's cars, which then flickered back until the host's car left. A client can no longer apply or reset a fuel price either: that closed its pumps and sent the host's customers home on its screen.
+- **Quick load while joined:** F9 does nothing on a joined client. It loaded the newest save, which left the host's world.
 
 ## [0.1.0-alpha] - 2026-12-02
 
