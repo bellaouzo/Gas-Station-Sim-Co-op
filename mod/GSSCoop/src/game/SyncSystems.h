@@ -17,6 +17,7 @@
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/delivery/DeliveryShare.h"
 #include "game/shop/delivery/PalletCarry.h"
+#include "game/shop/FuelOrderForward.h"
 #include "game/shop/FuelPriceShare.h"
 #include "game/shop/FuelTankShare.h"
 #include "game/shop/FuelValve.h"
@@ -103,6 +104,7 @@ class SyncSystems
     WarehouseShare m_warehouse;
     FuelTankShare m_fuel_tank;
     FuelValve m_fuel_valve{m_actions};
+    FuelOrderForward m_fuel_orders;
     StationLocks m_locks;
     NozzleShare m_nozzles{m_locks};
     ItemShare m_items;

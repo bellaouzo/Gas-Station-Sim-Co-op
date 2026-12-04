@@ -17,19 +17,19 @@ Current as of protocol 31. Each row can be switched off in `GSSCoop.ini` with th
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `ShareTime` |
 | Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |
 | Warehouse | Unloading a delivery or taking stock out changes one shared warehouse. | `ShareWarehouse` |
-| Deliveries | The host's products truck arrives for everyone. Any player can open its doors, and one player takes the pallet: the first to click the crate gets it and carries it to the warehouse. A client's own order goes to the host and comes with the host's next truck, or straight into the warehouse if no truck comes within 90 s. While a truck is on the road a client can't order. | `ShareCustomers`, `ShareWarehouse` |
+| Deliveries | The host's products truck arrives for everyone. Any player can open its doors, and one player takes the pallet: the first to click the crate gets it and carries it to the warehouse, and everyone sees it carried. The goods are counted once, even if the carrier leaves. A client's own order goes to the host and comes with the host's next truck, or straight into the warehouse if no truck comes within 90 s. While a truck is on the road a client can't order, and is told so. | `ShareCustomers`, `ShareWarehouse` |
 | Products in hand | A product someone takes off a shelf or out of stock moves with them on everyone's screen, and when they drop or throw it, it lands where it landed for them. Anyone can pick it up again, but only one player can hold it at a time. | `ShareItems` |
 | Upgrades and bought areas | Building upgrades from the PC tech tree happen in the host's game, paid once from the shared wallet, and everyone sees the new level, its rooms and its cutscene. Sectors, decorations and campers bought on the PC show for everyone with their sublevels. A player who joins later gets the host's current levels and areas, even ones bought since the host's last save. A client's decoration and camper purchases still run in its own game first and are then copied to the host. | `ShareBuilding` |
 | Fuel prices | One fuel price for everyone. Any player can change it on a price board: a client's change is made by the host's board, so the pumps close and reopen only in the host's game. Every player's price signs show the price in use, and clients are brought back to the host's prices every second. | `CopyHostValues`, `RepeatHostEvents` |
-| Fuel tank | One station fuel tank for everyone. Fuelling a car drains it on every screen, and a tanker fills it for everyone. A client can open the tank's valve for the host's tanker. The airport tank isn't shared yet. | `ShareFuelTank` |
+| Fuel tank | One station fuel tank for everyone. Fuelling a car drains it on every screen, and a tanker fills it for everyone. A client can open the tank's valve for the host's tanker. A client's own fuel order goes to the host and comes with its next tanker, or straight into the tank after 90 s. The airport tank isn't shared. | `ShareFuelTank` |
 | Popularity | The host's popularity level and progress, copied every second. The number by the cash on a client's HUD follows it. | `CopyHostValues` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 
 **Not synced yet:**
-- **Order screens.** A client's PC delivery status isn't the host's, and a client's order refused because a truck is on the road shows no message.
-- **Trash, tools and the delivery pallet in hand.** Picking up and throwing trash, bags and tools still happen only in your own game, and others don't see you carry a pallet.
-- **Airport fuel tank.** Only the gas station tank is shared. A client's own fuel order may get no tanker while sharing customers (not confirmed yet).
+- **Order screens.** A client's PC delivery status isn't the host's.
+- **Trash, tools and the delivery pallet in hand.** Picking up and throwing trash, bags and tools still happen only in your own game.
+- **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **Random events and trunk loot.** Tourist buses come as the host's customers, but graffiti and sandstorms happen only in the host's game, and trunks of the host's cars are empty for clients.
 - **Employees, extra features, moving or placing shelves and decorations, hiding owned decorations, and quest progress** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
 - **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see Playing), and quick load (F9) is off for them while joined.

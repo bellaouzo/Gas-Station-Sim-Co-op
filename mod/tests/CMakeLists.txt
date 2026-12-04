@@ -48,6 +48,7 @@ add_executable(GSSCoopTests
     test_building.cpp
     test_fuel_price.cpp
     test_fuel_tank.cpp
+    test_fuel_order.cpp
     test_puppet_looks.cpp
     test_router.cpp
     test_stock_replica.cpp
@@ -73,6 +74,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/EntityTable.cpp"
     "${COOP_SRC}/core/sync/FieldSync.cpp"
     "${COOP_SRC}/core/sync/FuelPriceSync.cpp"
+    "${COOP_SRC}/core/sync/FuelOrderSync.cpp"
     "${COOP_SRC}/core/sync/FuelTankSync.cpp"
     "${COOP_SRC}/core/sync/Interpolator.cpp"
     "${COOP_SRC}/core/sync/ItemMotion.cpp"
@@ -103,7 +105,7 @@ add_executable(GSSCoopTests
 target_include_directories(GSSCoopTests PRIVATE "${COOP_SRC}" "${REPO_ROOT}/mod" "${TRACER_SRC}" "${REPO_ROOT}/external/enet/include")
 target_link_libraries(GSSCoopTests PRIVATE enet)
 if(MSVC)
-    target_compile_options(GSSCoopTests PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(GSSCoopTests PRIVATE /W4 /permissive- /utf-8 /MP)
 endif()
 
 option(GSS_ASAN "Build the tests with AddressSanitizer (build.ps1 -Tests -Asan)" OFF)

@@ -30,6 +30,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_fuel_tank, [](const Config& c) { return c.share_fuel_tank; }, false},
         // A client sees the host's tanker only with shared customers.
         {&m_fuel_valve, [](const Config& c) { return c.share_fuel_tank && c.share_customers; }, false},
+        // A client's own tanker is skipped with shared customers, so its fuel orders go to the host's.
+        {&m_fuel_orders, [](const Config& c) { return c.share_fuel_tank && c.share_customers; }, false},
         {&m_locks, [](const Config& c) { return c.lock_stations; }, false},
         {&m_nozzles, [](const Config& c) { return c.sync_players; }, false},
         {&m_items, [](const Config& c) { return c.share_items; }, false},

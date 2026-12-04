@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 - **Shared fuel tank:** the gas station's fuel tank is one tank on the host. A client fuelling a car drains it for everyone, and a tanker's pour fills it for everyone. A client can turn the tank's valve for the host's tanker. Setting `ShareFuelTank`, on by default. Protocol 31 (`TankLevel`, `TankDelta`, action 14).
 - **Shared deliveries:** the host's products truck can be unloaded by anyone. Doors open for everyone, and the first player to click the crate gets the pallet, so the goods reach the shared warehouse once. A client's own order is sent to the host and comes with its next truck, or goes straight into the warehouse after 90 s. Protocol 31 (`DeliveryTruck`, `TruckDoor`, `PalletDone`, `DeliveryOrder`, action 20).
+- **Carried pallets show for everyone:** a player carrying a delivery pallet is seen carrying it on the other screens. Protocol 31 (`PalletCarry`).
+- **Clients' fuel orders arrive:** a client's own fuel order goes to the host and comes with its next tanker, or straight into the station tank after 90 s. Protocol 31 (`FuelOrder`).
+- **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
 
 ### Changed
 - **Fuel fills by clients are checked:** a client's fill now reports the litres it pumped, and the host caps the money at twice the litres times its own fuel price. The host logs both figures. Protocol 31.
