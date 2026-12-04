@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Mail read state:** mail read on the PC by any player is read for everyone, and the new mail notification clears. Protocol 31 (`MailRead`, `MailOpened`), `CopyHostValues`.
 - **Wall paint:** painting a wall, plain, metallic or wallpaper, shows for everyone, and joiners get the current colours. Protocol 31 (`WallPaint`, `WallPainted`), `ShareBuilding`.
 - **Placing shelves and decorations:** placing, moving and storing shelves and decorations shows for everyone; a client's placing is done by the host, and joiners get the layout. Protocol 31 (`PieceSpawn`, `PieceMove`, `PieceGone`, `PiecesSynced`, actions 130 to 132), `ShareBuilding`.
 - **Tool use:** other players see a tool move when it's used, with a sweeping body animation for the broom. Long tools stand working end down. Protocol 31 (`ToolCarry` use fields).

@@ -118,6 +118,7 @@ Current as of protocol 31. Each row can be switched off in the `[Sharing]` part 
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `ShareTime` |
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 | Quests | The host's quest lines, objectives and counts show for everyone. A client's own progress on a player objective (buying, clearing trash, reading a mail) is made in the host's game, and rewards are paid once, by the host. Customers served by a client count once, through the host's game. | none (always on) |
+| Mail | Mail read on the PC by any player is read for everyone, and the new mail notification goes away once nothing is unread. A player who joins later gets the read mail. | `CopyHostValues` |
 | Popularity | The host's popularity level and progress, copied every second. The number by the cash on a client's HUD follows it. | `CopyHostValues` |
 
 ### Customers and money
@@ -162,6 +163,7 @@ Current as of protocol 31. Each row can be switched off in the `[Sharing]` part 
 - **What tools do.** Other players' tools show in their hands and move when used, but tool effects beyond trash, dirt and wall paint stay in the user's own game.
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **The graffiti artist.** The graffiti itself is shared, but the artist isn't.
+- **Mail red dots and mismatched mail.** The PC's red dot for mail read on another machine may stay, and mail only one player has received while their quest lines differ isn't added for the other.
 - **Employees, extra features, walls changed with the hammer, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
 - **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see [Your saves](#your-saves)), and quick load (F9) is off for them while joined.
 
