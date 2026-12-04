@@ -62,6 +62,7 @@ ShareBuilding=on
 ; Doors, levers and switches (the warehouse doors, the open sign, the car wash) follow the host's game.
 ShareDoors=on
 ; Copy the host's values that have no setting of their own. Only switched-on entries are copied.
+; Mail read on the PC is read for everyone.
 CopyHostValues=on
 ; Repeat the host's game events that have no setting of their own. Only switched-on entries are repeated.
 RepeatHostEvents=on

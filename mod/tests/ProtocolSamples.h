@@ -218,6 +218,10 @@ inline std::vector<core::Message> every_message()
         PieceGoneMsg{42},
         PiecesSyncedMsg{57},
         PiecesSyncedMsg{0},
+        MailReadMsg{{"/Game/Blueprints/Events/Mails/Mail_Uncle_01.Mail_Uncle_01_C",
+                     "/Game/Blueprints/Events/Mails/Mail_Vacuum.Mail_Vacuum_C"}},
+        MailReadMsg{},
+        MailOpenedMsg{{"/Game/Blueprints/Events/Mails/Mail_Uncle_02.Mail_Uncle_02_C"}},
     };
 }
 
