@@ -2,6 +2,7 @@
 
 #include "CashRegister.h"
 #include "StationQueue.h"
+#include "StationUse.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -42,11 +43,6 @@ constexpr const char* k_task_functions[] = {
     "StartTask",       "TickObject",         "CheckIfCanMoveLine", "MoveInQueue",             "QuitQueue",
     "LeaveFuelStation", "FinishBeginTask",   "StartWaitingInLine", "AddTakeFuelNotification", "UpdateCarPath",
     "RemoveNotification"};
-
-UObject* nozzle_user(UObject* pump)
-{
-    return field_object(field_object(field_object(pump, STR("Pistolet")), STR("ChildActor")), STR("PistolUser"));
-}
 
 std::string name_of(UObject* obj)
 {
@@ -371,12 +367,14 @@ void FuelClient::keep_at_head(core::NetId pump, Staged& staged)
     staged.replica = FWeakObjectPtr(replica);
 }
 
+// The replica is destroyed next, so a fill in progress on it has to end first.
 void FuelClient::on_customer_gone(core::NetId id)
 {
     for (auto it = m_staged.begin(); it != m_staged.end();)
     {
         if (it->second.customer == id)
         {
+            end_fill(it->first, id);
             unstage(it->first, it->second);
             it = m_staged.erase(it);
         }
@@ -387,6 +385,25 @@ void FuelClient::on_customer_gone(core::NetId id)
     }
     m_reported.erase(id);
     m_failed.erase(id);
+}
+
+void FuelClient::end_fill(core::NetId pump, core::NetId customer)
+{
+    UObject* station = m_entities->actor(pump);
+    if (UObject* fill = running_fill(station))
+    {
+        const bool stopped = stop_fill(fill);
+        log(stopped ? LogLevel::Info : LogLevel::Warning, k_fuel,
+            std::format("host customer {} left during the fill here; {}", customer,
+                        stopped ? "stopped it" : "could not stop it"));
+    }
+    else if (nozzle_user(station))
+    {
+        const bool back = put_back_nozzle(station);
+        log(back ? LogLevel::Info : LogLevel::Warning, k_fuel,
+            std::format("host customer {} left while the nozzle was out; {}", customer,
+                        back ? "put it back" : "could not put it back"));
+    }
 }
 
 bool FuelClient::staged_replica(UObject* actor) const
@@ -421,6 +438,10 @@ bool FuelClient::on_task_result(HookCall& call)
     if (id == core::k_no_entity)
     {
         return false;
+    }
+    if (ending_use())
+    {
+        return true;  // ended by the mod; the host or the station's winner settles the customer
     }
     for (const auto& [pump, s] : m_staged)
     {

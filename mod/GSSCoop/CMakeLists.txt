@@ -117,6 +117,7 @@ add_library(${TARGET} SHARED
     src/game/shop/checkout/RemoteCheckout.cpp
     src/game/shop/checkout/StagedCustomer.cpp
     src/game/shop/checkout/StationQueue.cpp
+    src/game/shop/checkout/StationUse.cpp
 
     src/game/ui/CoopPanel.cpp
     src/game/ui/MainMenuButtons.cpp

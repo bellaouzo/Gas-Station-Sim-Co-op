@@ -1,6 +1,7 @@
 #include "CheckoutClient.h"
 
 #include "CashRegister.h"
+#include "StationUse.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -254,14 +255,14 @@ void CheckoutClient::on_task(const core::CustomerTaskMsg& task)
     }
 }
 
+// The replica is destroyed next, so a checkout in progress on it has to end first.
 void CheckoutClient::on_customer_gone(core::NetId id)
 {
-    on_task(core::CustomerTaskMsg{id, "None", core::k_no_entity, core::k_no_player, k_task_ignore});
-    // The replica is destroyed next, so a checkout in progress can't keep it.
     for (auto it = m_staged.begin(); it != m_staged.end();)
     {
         if (it->second.basket().customer == id)
         {
+            end_checkout(it->second);
             it->second.unstage();
             it = m_staged.erase(it);
         }
@@ -270,7 +271,28 @@ void CheckoutClient::on_customer_gone(core::NetId id)
             ++it;
         }
     }
+    std::erase_if(m_pending, [id](const auto& entry) { return entry.second.customer == id; });
     m_reported.erase(id);
+}
+
+void CheckoutClient::end_checkout(const StagedCustomer& s)
+{
+    UObject* station = s.station();
+    if (!s.queued() || !minigame_active(station))
+    {
+        return;
+    }
+    if (cancel_checkout(station))
+    {
+        log_info(k_system, std::format("host customer {} left during the checkout here; cancelled it",
+                                       s.basket().customer));
+    }
+    else
+    {
+        log_warn(k_system, std::format("host customer {} left during the checkout here, and the checkout could "
+                                       "not be cancelled",
+                                       s.basket().customer));
+    }
 }
 
 bool CheckoutClient::is_replica_task(HookCall& call) const
@@ -289,6 +311,10 @@ bool CheckoutClient::on_task_result(HookCall& call)
     if (id == core::k_no_entity)
     {
         return false;  // the client's own customer
+    }
+    if (ending_use())
+    {
+        return true;  // ended by the mod; the host or the station's winner settles the customer
     }
     for (const auto& [station, s] : m_staged)
     {

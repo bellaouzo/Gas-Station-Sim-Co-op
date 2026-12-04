@@ -45,6 +45,7 @@ class CheckoutClient
   private:
     void reset_registers();
     void settle_queues();  // applies what waited for a checkout to end
+    void end_checkout(const StagedCustomer& s);
     core::NetId staged_at(RC::Unreal::UObject* station) const;  // host customer queued there
     bool is_replica_task(HookCall& call) const;
     void log_register(RC::Unreal::UObject* station, const char* when);
