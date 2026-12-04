@@ -85,7 +85,11 @@ void ToolCarry::stop()
     m_rescan_at = 0.0;
     m_described = 0;
     m_logged_tool.clear();
+    m_pressed = false;
+    m_uses = 0;
+    m_use_logged = FWeakObjectPtr();
     m_hands.clear();
+    m_body.clear();
     m_running = false;
 }
 
@@ -98,7 +102,7 @@ void ToolCarry::update(UWorld* world, UObject* local_pawn, double now)
     read_local(local_pawn, now);
     for (auto& [id, copy] : m_copies)
     {
-        show(world, id, copy);
+        show(world, id, copy, now);
     }
 }
 
@@ -111,6 +115,7 @@ void ToolCarry::read_local(UObject* pawn, double now)
         m_local_tool = FWeakObjectPtr();
         m_local_meshes.clear();
         m_described = 0;
+        m_pressed = false;
         return;
     }
     const bool new_tool = m_local_tool.Get() != tool;
@@ -130,6 +135,7 @@ void ToolCarry::read_local(UObject* pawn, double now)
     read_pose(tool, at.pos, at.rot);
     m_local.tool_class = class_path(tool);
     m_local.grip = core::relative(view_rotation(pawn), at.rot);
+    read_use(pawn, tool);
     m_local.parts.clear();
     for (auto& component : m_local_meshes)
     {
@@ -139,6 +145,24 @@ void ToolCarry::read_local(UObject* pawn, double now)
             m_local.parts.push_back(std::move(part));
         }
     }
+}
+
+// AGSSPlayerCharacter.bLMBPressed: the use button, for every tool.
+void ToolCarry::read_use(UObject* pawn, UObject* tool)
+{
+    const bool pressed = read_bool_property(pawn, STR("bLMBPressed")).value_or(false);
+    if (pressed && !m_pressed)
+    {
+        ++m_uses;
+        if (m_use_logged.Get() != tool)
+        {
+            m_use_logged = FWeakObjectPtr(tool);
+            log_info(k_system, std::format("this player uses the tool {}", short_class_name(class_path(tool))));
+        }
+    }
+    m_pressed = pressed;
+    m_local.in_use = pressed;
+    m_local.uses = m_uses;
 }
 
 void ToolCarry::tick(SyncContext& ctx)
@@ -199,7 +223,10 @@ void ToolCarry::on_carry(SyncContext& ctx, core::PlayerId from, const core::Tool
     if (copy.state.tool_class != msg.tool_class)
     {
         log_info(k_system, std::format("player {} holds the tool {}", who, tool_text(msg)));
+        copy.use.reset();
+        copy.use_logged = false;
     }
+    copy.use.update(msg.in_use, msg.uses, ctx.now);
     if (!core::same_meshes(copy.state, msg))
     {
         clear_parts(copy);
@@ -209,12 +236,13 @@ void ToolCarry::on_carry(SyncContext& ctx, core::PlayerId from, const core::Tool
     copy.scaled = false;
 }
 
-void ToolCarry::show(UWorld* world, core::PlayerId id, Copy& copy)
+void ToolCarry::show(UWorld* world, core::PlayerId id, Copy& copy, double now)
 {
     UObject* puppet = m_puppets.actor(id);
     if (!puppet)
     {
         clear_parts(copy); // shown again once the puppet is back
+        m_body.stop(id);
         return;
     }
     if (!copy.spawned && !copy.failed)
@@ -238,7 +266,7 @@ void ToolCarry::show(UWorld* world, core::PlayerId id, Copy& copy)
     copy.scaled = true;
     if (!copy.parts.empty())
     {
-        place(id, puppet, copy);
+        place(id, puppet, copy, now);
     }
 }
 
@@ -270,20 +298,43 @@ void ToolCarry::spawn_copy(UWorld* world, core::PlayerId id, Copy& copy)
         copy.parts.emplace_back(actor);
     }
     copy.hold = core::hold_for(class_names(copy.state.tool_class));
+    float lean = 0.f;
+    copy.down = core::down_end(copy.hold, copy.state.grip, copy.bounds, &lean);
+    if (copy.hold.far_end_down && !copy.bounds.empty())
+    {
+        constexpr const char* k_axes = "xyz";
+        log_info(k_system,
+                 std::format("player {}'s {} stands on its {}{} end ({}, lean {:.2f})", id, tool,
+                             copy.down < 0 ? '-' : '+', k_axes[core::long_axis(copy.bounds)],
+                             lean >= 0.2f ? "the end its holder sees ahead and below" : "no clear end, the low one",
+                             lean));
+    }
     copy.spawned = true;
     copy.scaled = false;
     copy.puppet = FWeakObjectPtr();
 }
 
 // Every frame: the hand moves with the puppet's animation.
-void ToolCarry::place(core::PlayerId id, UObject* puppet, Copy& copy)
+void ToolCarry::place(core::PlayerId id, UObject* puppet, Copy& copy, double now)
 {
     core::Pose body;
     read_pose(puppet, body.pos, body.rot);
     const core::Vec3 side = core::rotate({0.f, body.rot.yaw, 0.f}, k_side);
     const core::Vec3 hand = m_hands.right_hand(id, puppet)
                                 .value_or(core::Vec3{body.pos.x + side.x, body.pos.y + side.y, body.pos.z + side.z});
-    const core::Pose root = core::tool_root(copy.hold, copy.state.grip, copy.bounds, hand, body.rot.yaw);
+    core::Pose root = core::tool_root(copy.hold, copy.state.grip, copy.bounds, hand, body.rot.yaw, copy.down);
+    const auto phase = copy.use.at(now);
+    if (phase && copy.hold.use != core::UseMotion::None)
+    {
+        root = core::swing_about(root, core::hold_point(copy.hold, hand, body.rot.yaw), body.rot.yaw,
+                                 core::use_motion(copy.hold.use, phase->t, phase->weight));
+        if (!copy.use_logged)
+        {
+            copy.use_logged = true;
+            log_info(k_system, std::format("player {} uses the tool {}", id, short_class_name(copy.state.tool_class)));
+        }
+    }
+    m_body.set(id, m_puppets.character(id), copy.hold, phase.has_value(), now);
     for (std::size_t i = 0; i < copy.parts.size() && i < copy.state.parts.size(); ++i)
     {
         if (UObject* actor = copy.parts[i].Get())
@@ -306,6 +357,7 @@ void ToolCarry::on_left(SyncContext&, core::PlayerId id)
     m_board.remove(id);
     remove(id);
     m_hands.forget(id);
+    m_body.forget(id);
 }
 
 void ToolCarry::clear_parts(Copy& copy)
@@ -327,6 +379,7 @@ void ToolCarry::remove(core::PlayerId id)
         clear_parts(it->second);
         m_copies.erase(it);
     }
+    m_body.stop(id);
 }
 
 } // namespace gsscoop::game

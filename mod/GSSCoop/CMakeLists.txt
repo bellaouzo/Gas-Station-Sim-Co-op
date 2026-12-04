@@ -127,6 +127,7 @@ add_library(${TARGET} SHARED
     src/game/items/ItemReceive.cpp
     src/game/items/ItemReplicas.cpp
     src/game/items/ItemShare.cpp
+    src/game/items/ToolBodyAnim.cpp
     src/game/items/ToolCarry.cpp
     src/game/items/ToolHand.cpp
     src/game/items/ToolMeshes.cpp

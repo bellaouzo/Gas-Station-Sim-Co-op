@@ -1,6 +1,6 @@
 # Interaction & held items
 
-> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools in hand show in the holder's puppet's right hand as plain meshes, skeletal ones animated (`game/items/ToolCarry`, message 200), untested with two players; what a tool does is not synced. The pallet shows the same way (`orders.md`); bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
+> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools in hand show in the holder's puppet's right hand as plain meshes, skeletal ones animated, and move while the holder uses them (`game/items/ToolCarry`, message 200); the first two-player test showed them in hand, the broom upside down (now stood on the end its holder sees ahead and below) and no use shown (now added, untested). What a tool does is not synced. The pallet shows the same way (`orders.md`); bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log`, `research/traces/2026-12-01_probe-reads-shelf-trash-time.log`, `research/traces/2026-12-02_item-drop-throw-litter.log` (GSSTracer, with parameter values), dump builds `research/dumps/build-22000268` and `research/dumps/build-22000268-full` (bytecode).
 > **Needed by:** "Item pickup, drop and throw sync".
 
@@ -240,25 +240,36 @@ Hypotheses this rests on, for the first two-player test:
 - **In the hand.** `PuppetHands` (`game/items/ToolHand`) finds the right hand on the puppet's `Mesh` once per puppet: first a socket for held things (`RightHandSocket`, `hand_rSocket`, `Hand_R_Socket`, `RHandSocket`, `hand_r_socket`, `Hand_RSocket`), then the bones through `GetNumBones` / `GetBoneName` and `core::pick_hand_bone` (known names such as `hand_r`, `RightHand`, `Bip01 R Hand`, then any name with "hand" and a right-side marker that isn't a finger, twist or IK bone). The bone names of the NPC skeletons aren't in the dumps, so which one wins is logged. Without one (or for the fallback cube) the hand is taken as 15 cm ahead and 25 cm right of the puppet's centre.
 - Every frame `core::tool_root` puts the tool's root at the hand from the hand's position and the puppet's yaw only. The hand bone's own axes are unknown, so its rotation isn't used. The parts follow the root at their sent offsets.
 - The copy's box (`GetActorBounds` with every part placed from a root at the origin) is taken once at spawn for the upright holds.
+- **Use.** The holder sends `in_use` (its `AGSSPlayerCharacter.bLMBPressed`, the use button for every tool) and `uses`, a press counter, so a click shorter than one send still shows. Either change is sent at once. The viewer's `core::ToolUseClock` eases a motion in over 0.15 s, keeps it at least 0.6 s per press and eases it out over 0.25 s. While it runs, `core::swing_about` turns and moves the copy about the hand by `core::use_motion` (see the table), and `ToolBodyAnim` loops the hold's body animation on the puppet's `Mesh` anim instance (`PlaySlotAnimationAsDynamicMontage`, 1000 loops, `Montage_Stop` when the use ends). The slot is read from the game's own montage (`SlotAnimTracks[0].SlotName`), else `DefaultSlot`. If the body can't play it one warning is logged and only the tool moves.
+
+**What first person does on use** (dumps of build 22000268). The broom's own Blueprint (`Broom_BP_C`) and its anim Blueprint (`/Game/Assets/Characters/Props/Broom_SK/NewBroom_AnimBp.NewBroom_AnimBp_C`, from the test logs) were not loaded when the bytecode was dumped, so how they sweep is not known. Native `ABroom` adds only a `BroomWidget`. `PaintRollerAnimBp_C` switches state on a float `Input` and casts nothing, so something outside it sets that value. `AHammer.UseHammerAnimation` is a montage, probably played on the hammer's own `MeshComp`. The player's body (`Player_AnimBp_C`) has no tool states. Employees sweep with `NPC_Employee_Broom_Montage` on the NPC body, whose `SpawnBroom` / `PlayAnimOnBroom` / `DespawnBroom` notifies spawn and animate an `EmployeeBroom_C` (`NPC_NBM_Male_AnimBp_C`, `NPC_Ai_MasterAnimBp_C`); its loop is the sequence `Gss_Employee_Broom_Loop_03`. A puppet uses the same NPC bodies, so the broom plays that loop and not the montage, whose equip part would spawn a second broom.
 
 **Hold table** (`core::hold_for`, `core/sync/ToolHold.cpp`). The first entry whose name is part of the tool's class name or one of its parents' (Blueprint or native) wins. Offsets are from the hand in the puppet's facing (x forward, y right, z up, cm). The values are guesses from what the tools are, not measured on their meshes.
 
-| Name | Hold | Offset | Turn | Grip height |
-|---|---|---|---|---|
-| `BigTrashBag` (bag tool) | upright | 0, 0, -6 | none | 1 (hangs from the top of its box) |
-| `MoneyBag` (dirty money bag) | upright | 0, 0, -6 | none | 1 |
-| `JerryCan` | upright | 0, 0, -6 | none | 1 (by the handle on top) |
-| `Broom` | upright | 10, 0, 0 | pitch 15 (bottom forward) | 0.75 |
-| `Shovel` | upright | 10, 0, 0 | pitch 15 | 0.75 |
-| `Plunger` | upright | 8, 0, 0 | pitch 10 | 0.8 |
-| anything else (hammer, vacuum gun, lock pick, spray, brush...) | as seen | 0, 0, 0 | the holder's `grip` | n/a |
+| Name | Hold | Offset | Turn | Grip height | Use motion |
+|---|---|---|---|---|---|
+| `BigTrashBag` (bag tool) | upright | 0, 0, -6 | none | 1 (hangs from the top of its box) | none |
+| `MoneyBag` (dirty money bag) | upright | 0, 0, -6 | none | 1 | none |
+| `JerryCan` | upright | 0, 0, -6 | none | 1 (by the handle on top) | none |
+| `Broom` | upright, far end down | 10, 0, 0 | pitch 15 (bottom forward) | 0.75 | sweep: roll 22 and yaw 8 degrees, 6 cm sideways, 1.1 Hz; body loop `Gss_Employee_Broom_Loop_03` |
+| `Shovel` | upright, far end down | 10, 0, 0 | pitch 15 | 0.75 | dig: pitch 20, 10 cm forward, 0.8 Hz |
+| `Plunger` | upright, far end down | 8, 0, 0 | pitch 10 | 0.8 | pump: 12 cm down, 1.5 Hz |
+| `PaintBrush` (paint roller) | as seen | 0, 0, 0 | `grip` | n/a | roll: 25 cm up and down, pitch 8, 0.9 Hz |
+| `Tool_Rag` | as seen | 0, 0, 0 | `grip` | n/a | wipe: 15 cm sideways, yaw 10, 1.3 Hz |
+| `Hammer` | as seen | 0, 0, 0 | `grip` | n/a | hammer: nods 35 degrees down, 2.2 Hz |
+| `VacuumGun`, `DecalSprayingTool` | as seen | 0, 0, 0 | `grip` | n/a | shake: 2 cm and 2.5 degrees, 7 Hz |
+| anything else (lock pick, handheld PC...) | as seen | 0, 0, 0 | the holder's `grip` | n/a | none |
 
-- **Upright:** the tool stands on its longest side when that is clearly (1.5 times) longer than its height, so a broom modelled lying down stands up; the point `grip height` of the way up that side, in the middle of the box, sits at the hand. With no box it is placed like "as seen" without the grip turn.
+- **Upright:** the tool stands on its longest side when that is clearly (1.5 times) longer than its height, so a broom modelled lying down stands up; the point `grip height` of the way up that side, from the end that goes down, in the middle of the box, sits at the hand. With no box it is placed like "as seen" without the grip turn.
+- **Far end down** (`core::down_end`): in first person a long tool's working end is ahead of the eye and below it, and the handle is near the camera. The viewer turns the view's "ahead and down" direction (45 degrees below forward) into the tool's frame with `grip` and puts down the end of the long axis that points along it. If that direction is less than 0.2 along the axis the low end (box minimum) goes down, as before. It is decided once per copy and logged (`player N's Broom_BP_C stands on its +x end (...)`). Other upright holds keep the low end down.
 - **As seen:** the root is at the hand, turned the way the holder sees the tool in first person (relative to the view) but about the puppet's yaw, so it doesn't tilt when the holder looks up or down.
+- **Use motions** are made up to read well from a few metres, not copied from the game. They are in the puppet's facing and turn about the hand, so a broom held near its top swings its brush side to side.
 
 Hypotheses for the first test:
 - The tool's root is where the first-person hand holds it (`SpawnTool` attaches it with `K2_AttachToComponent`). The holder logs what the root is attached to and at which socket, so the first test shows it.
-- A broom stood on its long side may come out brush up; the box can't tell which end is which. Material changes made at run time (a paint brush's colour) don't show.
+- A broom stood on its long side came out brush up in the first test. The far-end rule assumes the tool root's turn relative to the view is the first-person one; if `HandlePoint` doesn't follow the camera, a holder looking far up or down when taking the broom out could still flip it. Material changes made at run time (a paint brush's colour) don't show.
+- `bLMBPressed` is assumed to be set by the native input for every tool. A tool whose use is not the left button (or a minigame that takes it) won't show.
+- The NPC body may lack the employee montage's slot or use another skeleton; the log says which.
 
 ## Tools
 

@@ -4,6 +4,7 @@
 #include "core/protocol/Protocol.h"
 #include "core/Types.h"
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <vector>
@@ -16,8 +17,9 @@ ToolPart part_in_tool(const Pose& mesh, const Vec3& scale, const Pose& tool);
 // The same tool showing the same meshes, wherever they sit.
 bool same_meshes(const ToolCarryMsg& a, const ToolCarryMsg& b);
 
-// The holder's side of ToolCarry: says when the local player's tool changes, and sends its parts again
-// once the tool or a part moved enough (an animation, or the tool turning in view), at most every interval.
+// The holder's side of ToolCarry: says when the local player's tool changes or its use starts or stops,
+// and sends its parts again once the tool or a part moved enough (an animation, or the tool turning in
+// view), at most every interval.
 class ToolReporter
 {
   public:
@@ -33,6 +35,36 @@ class ToolReporter
 
     ToolCarryMsg m_sent;
     double m_next{};
+};
+
+// The viewer's side of a tool's use: when its copy moves and how strongly, easing in and out. A press
+// shorter than one send still plays a short round.
+class ToolUseClock
+{
+  public:
+    static constexpr double k_min_use = 0.6;
+    static constexpr double k_ease_in = 0.15;
+    static constexpr double k_ease_out = 0.25;
+
+    struct Phase
+    {
+        float t{};      // seconds since the motion started
+        float weight{}; // 0 to 1
+    };
+
+    // Each time the holder's ToolCarry arrives.
+    void update(bool in_use, std::uint8_t uses, double now);
+    // Empty while the copy is still.
+    std::optional<Phase> at(double now);
+    void reset() { *this = ToolUseClock{}; }
+
+  private:
+    bool m_seen{};
+    std::uint8_t m_uses{};
+    bool m_in_use{};
+    double m_start{-1.0}; // the motion's start, -1 while still
+    double m_until{};     // a press keeps it going until here
+    double m_released{};
 };
 
 // Host: what tool each player holds now, for joiners.

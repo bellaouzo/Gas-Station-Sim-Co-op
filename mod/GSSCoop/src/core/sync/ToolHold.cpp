@@ -60,15 +60,57 @@ struct HoldEntry
     ToolHold hold;
 };
 
+constexpr std::string_view k_broom_loop =
+    "/Game/Assets/Characters/Animations/NPCs/Interactions/Gss_Employee_Broom_Loop_03.Gss_Employee_Broom_Loop_03";
+constexpr std::string_view k_broom_montage =
+    "/Game/Assets/Characters/Animations/NPCs/Interactions/NPC_Employee_Broom_Montage.NPC_Employee_Broom_Montage";
+
 // Guesses from what the tools are, not measured on their meshes. Anything not named here is held as seen.
 const HoldEntry k_holds[] = {
     {"BigTrashBag", {HoldStyle::Upright, {0.f, 0.f, -6.f}, {}, 1.f}},
     {"MoneyBag", {HoldStyle::Upright, {0.f, 0.f, -6.f}, {}, 1.f}},
     {"JerryCan", {HoldStyle::Upright, {0.f, 0.f, -6.f}, {}, 1.f}},
-    {"Broom", {HoldStyle::Upright, {10.f, 0.f, 0.f}, {15.f, 0.f, 0.f}, 0.75f}},
-    {"Shovel", {HoldStyle::Upright, {10.f, 0.f, 0.f}, {15.f, 0.f, 0.f}, 0.75f}},
-    {"Plunger", {HoldStyle::Upright, {8.f, 0.f, 0.f}, {10.f, 0.f, 0.f}, 0.8f}},
+    {"Broom",
+     {HoldStyle::Upright,
+      {10.f, 0.f, 0.f},
+      {15.f, 0.f, 0.f},
+      0.75f,
+      true,
+      UseMotion::Sweep,
+      k_broom_loop,
+      k_broom_montage}},
+    {"Shovel", {HoldStyle::Upright, {10.f, 0.f, 0.f}, {15.f, 0.f, 0.f}, 0.75f, true, UseMotion::Dig}},
+    {"Plunger", {HoldStyle::Upright, {8.f, 0.f, 0.f}, {10.f, 0.f, 0.f}, 0.8f, true, UseMotion::Pump}},
+    {"PaintBrush", {HoldStyle::AsSeen, {}, {}, 1.f, false, UseMotion::Roll}},
+    {"Tool_Rag", {HoldStyle::AsSeen, {}, {}, 1.f, false, UseMotion::Wipe}},
+    {"Hammer", {HoldStyle::AsSeen, {}, {}, 1.f, false, UseMotion::Hammer}},
+    {"VacuumGun", {HoldStyle::AsSeen, {}, {}, 1.f, false, UseMotion::Shake}},
+    {"DecalSprayingTool", {HoldStyle::AsSeen, {}, {}, 1.f, false, UseMotion::Shake}},
 };
+
+float axis_of(const Vec3& v, int axis)
+{
+    return axis == 0 ? v.x : axis == 1 ? v.y : v.z;
+}
+
+void set_axis(Vec3& v, int axis, float value)
+{
+    (axis == 0 ? v.x : axis == 1 ? v.y : v.z) = value;
+}
+
+// The turn that brings the long axis's up end (the one that isn't down) to +z.
+Rot3 stand_on(int axis, int down)
+{
+    switch (axis)
+    {
+    case 0:
+        return {down < 0 ? 90.f : -90.f, 0.f, 0.f};
+    case 1:
+        return {0.f, 0.f, down < 0 ? -90.f : 90.f};
+    default:
+        return down < 0 ? Rot3{} : Rot3{0.f, 0.f, 180.f};
+    }
+}
 
 std::string lower(std::string_view s)
 {
@@ -140,10 +182,44 @@ ToolHold hold_for(const std::vector<std::string>& class_names)
     return {};
 }
 
-Pose tool_root(const ToolHold& hold, const Rot3& grip, const Box& bounds, const Vec3& hand, float yaw)
+int long_axis(const Box& bounds)
+{
+    // Stood on its longest side when that is clearly not the height.
+    constexpr float k_long = 1.5f;
+    const Vec3 size = sub(bounds.max, bounds.min);
+    if (size.x > size.z * k_long && size.x >= size.y)
+    {
+        return 0;
+    }
+    return size.y > size.z * k_long ? 1 : 2;
+}
+
+int down_end(const ToolHold& hold, const Rot3& grip, const Box& bounds, float* lean)
+{
+    if (lean)
+    {
+        *lean = 0.f;
+    }
+    if (hold.style != HoldStyle::Upright || !hold.far_end_down || bounds.empty())
+    {
+        return -1;
+    }
+    // In first person a long tool's working end is ahead of the eye and below it, the handle near the
+    // camera. grip turns the tool's frame into the view's.
+    constexpr float k_half = 0.70710678f;
+    const float along = axis_of(unrotate(grip, {k_half, 0.f, -k_half}), long_axis(bounds));
+    constexpr float k_clear = 0.2f;
+    if (lean)
+    {
+        *lean = std::abs(along);
+    }
+    return std::abs(along) >= k_clear && along > 0.f ? 1 : -1;
+}
+
+Pose tool_root(const ToolHold& hold, const Rot3& grip, const Box& bounds, const Vec3& hand, float yaw, int down)
 {
     const Rot3 facing{0.f, yaw, 0.f};
-    const Vec3 at = add(hand, rotate(facing, hold.offset));
+    const Vec3 at = hold_point(hold, hand, yaw);
     Pose out;
     if (hold.style == HoldStyle::AsSeen || bounds.empty())
     {
@@ -151,24 +227,69 @@ Pose tool_root(const ToolHold& hold, const Rot3& grip, const Box& bounds, const 
         out.pos = at;
         return out;
     }
-    // Stood on its longest side when that is clearly not the height.
-    const Vec3 size = sub(bounds.max, bounds.min);
+    const int axis = long_axis(bounds);
     Vec3 grip_at{(bounds.min.x + bounds.max.x) / 2.f, (bounds.min.y + bounds.max.y) / 2.f,
-                 bounds.min.z + size.z * hold.grip_height};
-    Rot3 stand;
-    constexpr float k_long = 1.5f;
-    if (size.x > size.z * k_long && size.x >= size.y)
-    {
-        stand = {90.f, 0.f, 0.f};
-        grip_at = {bounds.min.x + size.x * hold.grip_height, grip_at.y, (bounds.min.z + bounds.max.z) / 2.f};
-    }
-    else if (size.y > size.z * k_long)
-    {
-        stand = {0.f, 0.f, -90.f};
-        grip_at = {grip_at.x, bounds.min.y + size.y * hold.grip_height, (bounds.min.z + bounds.max.z) / 2.f};
-    }
-    out.rot = compose(compose(facing, hold.rot), stand);
+                 (bounds.min.z + bounds.max.z) / 2.f};
+    const float low = axis_of(bounds.min, axis);
+    const float high = axis_of(bounds.max, axis);
+    set_axis(grip_at, axis, down < 0 ? low + (high - low) * hold.grip_height : high - (high - low) * hold.grip_height);
+    out.rot = compose(compose(facing, hold.rot), stand_on(axis, down));
     out.pos = sub(at, rotate(out.rot, grip_at));
+    return out;
+}
+
+Vec3 hold_point(const ToolHold& hold, const Vec3& hand, float yaw)
+{
+    return add(hand, rotate({0.f, yaw, 0.f}, hold.offset));
+}
+
+Pose use_motion(UseMotion motion, float t, float weight)
+{
+    constexpr float k_tau = 6.2831853f;
+    const auto wave = [&](float hz) { return std::sin(k_tau * hz * t) * weight; };
+    const auto beat = [&](float hz) { return (1.f - std::cos(k_tau * hz * t)) / 2.f * weight; };
+    Pose out;
+    switch (motion)
+    {
+    case UseMotion::Sweep:
+        out.rot = {0.f, 8.f * wave(1.1f), 22.f * wave(1.1f)};
+        out.pos = {0.f, 6.f * wave(1.1f), 0.f};
+        break;
+    case UseMotion::Dig:
+        out.rot = {-20.f * wave(0.8f), 0.f, 0.f};
+        out.pos = {10.f * wave(0.8f), 0.f, 0.f};
+        break;
+    case UseMotion::Roll:
+        out.rot = {8.f * wave(0.9f), 0.f, 0.f};
+        out.pos = {0.f, 0.f, 25.f * wave(0.9f)};
+        break;
+    case UseMotion::Wipe:
+        out.rot = {0.f, 10.f * wave(1.3f), 0.f};
+        out.pos = {0.f, 15.f * wave(1.3f), 0.f};
+        break;
+    case UseMotion::Hammer:
+        out.rot = {-35.f * beat(2.2f), 0.f, 0.f};
+        break;
+    case UseMotion::Pump:
+        out.pos = {0.f, 0.f, -12.f * beat(1.5f)};
+        break;
+    case UseMotion::Shake:
+        out.rot = {2.5f * wave(7.f), 0.f, 0.f};
+        out.pos = {-2.f * wave(7.f), 0.f, 0.f};
+        break;
+    case UseMotion::None:
+        break;
+    }
+    return out;
+}
+
+Pose swing_about(const Pose& root, const Vec3& pivot, float yaw, const Pose& swing)
+{
+    const Rot3 facing{0.f, yaw, 0.f};
+    const Vec3 arm = unrotate(facing, sub(root.pos, pivot));
+    Pose out;
+    out.pos = add(pivot, rotate(facing, add(swing.pos, rotate(swing.rot, arm))));
+    out.rot = compose(facing, compose(swing.rot, relative(facing, root.rot)));
     return out;
 }
 
