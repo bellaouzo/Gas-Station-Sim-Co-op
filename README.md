@@ -27,7 +27,6 @@ Current as of protocol 31. Each row can be switched off in `GSSCoop.ini` with th
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 
 **Not synced yet:**
-- **Order screens.** A client's PC delivery status isn't the host's.
 - **Trash, tools and the delivery pallet in hand.** Picking up and throwing trash, bags and tools still happen only in your own game.
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **Random events and trunk loot.** Tourist buses come as the host's customers, but graffiti and sandstorms happen only in the host's game, and trunks of the host's cars are empty for clients.

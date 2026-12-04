@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Carried pallets show for everyone:** a player carrying a delivery pallet is seen carrying it on the other screens. Protocol 31 (`PalletCarry`).
 - **Clients' fuel orders arrive:** a client's own fuel order goes to the host and comes with its next tanker, or straight into the station tank after 90 s. Protocol 31 (`FuelOrder`).
 - **Trucks come for clients' orders:** the host now sends the products truck or tanker for a client's order, the way its own PC order does, instead of only adding the goods to its pending order. The 90 s fallback stays for when no vehicle comes.
+- **Client PCs show deliveries:** a client's office PC shows the host's products truck and tanker on the road, from the moment the host queues them until they are unloaded or have poured. Protocol 31 (`DeliveryComing`).
 - **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
 
 ### Changed
