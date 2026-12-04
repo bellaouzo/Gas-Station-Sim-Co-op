@@ -135,6 +135,21 @@ inline std::vector<core::Message> every_message()
         QuestStateMsg{},
         QuestReportMsg{"/Game/Quests/Q_01/Q_01_O_02_Trash.Q_01_O_02_Trash_C", 3, false},
         QuestReportMsg{"/Game/Quests/Q_01/Q_01_O_03_Mail.Q_01_O_03_Mail_C", 0, true},
+        LitterSpawnMsg{120,
+                       "/Game/Blueprints/Items/TrashItems/Trash_Cup_01.Trash_Cup_01_C",
+                       pos,
+                       rot,
+                       {1.5f, 1.5f, 0.75f},
+                       0x02000003u},
+        LitterSpawnMsg{121, "/Game/Blueprints/Dirty/Dirty_Feet.Dirty_Feet_C", origin, {}, {1.f, 1.f, 1.f}, 0},
+        LitterGoneMsg{120},
+        LitterAnnounceMsg{0x02000004u,
+                          "/Game/Blueprints/Items/TrashItems/Trash_FinalProduct.Trash_FinalProduct_C",
+                          pos,
+                          rot,
+                          {2.f, 2.f, 2.f}},
+        LitterSyncedMsg{412},
+        LitterSyncedMsg{0},
     };
 }
 

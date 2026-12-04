@@ -17,13 +17,15 @@ namespace gsscoop::game
 class ItemActors
 {
   public:
-    // A shop product (AGasStationProduct). Trash, tools, pallets and the rest of AItem are left alone.
+    // A shop product (AGasStationProduct) or trash (ATrashItemBase), full bags included. Tools, pallets
+    // and the rest of AItem are left alone.
     bool is_shared(RC::Unreal::UObject* obj);
     // The pawn's AGSSCharacterBase.HandleActor if it is a shared product.
     RC::Unreal::UObject* in_hand(RC::Unreal::UObject* pawn);
 
   private:
     RC::Unreal::UClass* m_product{};
+    RC::Unreal::UClass* m_trash{};
     bool m_looked_up{};
 };
 

@@ -1,6 +1,6 @@
 # Maintenance: dirt, trash, graffiti and repairs
 
-> **Status:** draft (static: dumps and bytecode; not traced. Existing traces show customer litter and footprint spawns, the dirt meter refreshing, and the register sponge).
+> **Status:** syncing. Trash and dirt lying in the world ship (`game/maintenance`, message ids 150 to 153, action 40), and trash in hands goes through item sync; untested with two players. Bins, the register sponge, graffiti, wall paint and the car wash pump are mapped (static: dumps and bytecode) but not synced.
 > **Sources:** dump build `research/dumps/build-22000268-full` (headers, bytecode, object dump); traces `2026-12-01_customer-visit-angry.log`, `close-station-sign.log`, `pc-order-and-delivery.log`, `register-checkout.log`, `register-checkout-params.log`, `probe-reads-shelf-trash-time.log`. Trash pickup, throws and bins are traced in `interaction.md` and not repeated here.
 > **Needed by:** the maintenance sync cards (litter and dirt, cleaning, register durability, graffiti, garbage truck) on the Shop, Stock & Checkout and Station Building & Upgrades lists; the RNG audit (`rng.md`).
 
@@ -117,8 +117,8 @@ Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` dr
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| `AICharacterBase:SpawnTrashByCustomer` | pre | **Client:** block on replicas. **Host:** let it run; the new item is caught by the spawn watcher |
-| `AICharacterBase:SpawnDirtyActorByCustomer` | pre (client) / post (host) | **Client:** block. **Host:** catch the decal (class from the argument) and send `DirtSpawned` |
+| `AICharacterBase:SpawnTrashByCustomer` | n/a | Native called from `AIHumanBase_BP_C`'s ubergraph, so it can't be blocked. Replicas drop nothing (`rng.md`). **Host:** the new item is caught by the scan |
+| `AICharacterBase:SpawnDirtyActorByCustomer` | n/a | Same as above. **Host:** the decal is caught by the scan and sent as `LitterSpawn` |
 | `ADirtyDecal` / `ATrashItemBase` BeginPlay (`NotifyOnNewObject` on the classes) | post | **Host:** the general spawn watcher for every source (customers, `EmptyTrash`, car wash, Dennis). Assign a net id |
 | `00_DirtyActor_C:ReceiveDestroyed`, `00_TrashItem_C:ReceiveDestroyed` | post | **Host:** send `DirtRemoved` / `TrashRemoved`. **Client:** a local destroy not applied by the mod is a desync; log it |
 | `AICharacterBase:UpdateCharacterDirtyStatus`, `AICharacterBase:CheckIsDirty` | pre | **Client:** block (customer mood is host state) |
@@ -166,6 +166,29 @@ Trash items reuse `interaction.md`: `ItemSpawned`, `ItemTransform`, `DisposeClai
 | DirtLevel | H to all | reliable, on join and on mismatch | `f32 house`, `f32 toilet`, `f32 shower` (check only) |
 
 Join-in-progress: the joiner loads the host save, so saved trash, bins and decals start equal. The host then sends every live decal and trash item that is newer than the save, all `BinState`, `RegisterDurability` and `CarWashState`.
+
+The draft above was cut down for the first version below: one spawn and one gone message cover trash and decals alike, cleaning is a player action instead of a `CleanRequest` / `CleanResult` pair, and trash items reuse item sync only for hands.
+
+### Implemented: trash and dirt (`game/maintenance`, `core/sync/LitterSync`)
+
+`LitterSpawn` (150), `LitterGone` (151), `LitterAnnounce` (152), `LitterSynced` (153) and action 40 (`k_action_litter_clean`). Runs with `[Sharing] ShareCustomers`, since a client that shows the host's customers has no customers of its own to drop anything.
+
+- **What counts:** every live, shown actor of `ATrashItemBase` (litter, full bags `Trash_FinalProduct_C`, car wash trash, empty bottles) and `ADirtyDecal` (footprints, stains, puddles, graffiti `DenisDecal_C`). Each machine finds them with `FindAllOf` once a second (`LitterActors::scan`). `ADecalToPaint` (painted DLC decals) is left out.
+- **Host:** names every piece it finds with an id from the entity id space and broadcasts `LitterSpawn` (class, pose, scale). A named piece missing from a scan (picked up into a bag, swept, destroyed by an employee, a bin, the garbage truck) goes out as `LitterGone`. Joiners get a `LitterSpawn` per piece at its pose now, then `LitterSynced`.
+- **Client:** pairs each host piece with an unnamed actor of its own of the same class within 50 cm (the save both loaded), else spawns one from the class (`ReplicaSpawner`) at the host's pose and scale. After `LitterSynced`, anything of its own the host did not name is destroyed: the host cleaned it after its last save.
+- **Cleaning on a client:** a named piece that disappears from the client's scan is reported with action 40; the host destroys its own copy and broadcasts `LitterGone`. The client forgets the piece at once, so a denied clean (the host already lost it) needs nothing more.
+- **Trash a client makes itself** (a full bag out of a bin or the bag tool, an empty bottle, car wash trash): a loose, unnamed piece that has waited 2 s for a host name is sent as `LitterAnnounce` with a token. The host pairs it with an unnamed copy of its own within 1 m (item sync may have made one) or spawns it, then broadcasts `LitterSpawn` with the token, and the client binds its own actor by the token. A piece in the client's hand is left to item sync and named once the host's copy appears.
+- **Client spawn rolls:** customer and car replicas call `SpawnTrashByCustomer` and `SpawnDirtyActorByCustomer` every frame but dropped nothing in a 300 s client trace (`rng.md`), and both are natives called from `AIHumanBase_BP_C`'s ubergraph, so they can't be blocked (ADR 0002). No `k_rules` entry was added. If replica litter ever shows up, it would be announced like a player's; the fix then is to block `AIHumanBase_BP_C:ReceiveTick` on replicas.
+- **In hands:** `ItemActors::is_shared` now takes `ATrashItemBase` as well as shop products, so trash and full bags a player picks up, carries, drops or throws show for everyone through `ItemSpawn` to `ItemGone`. The copy item sync uses is the litter copy lying at the same spot (`find_loose`, 25 cm).
+- **Meters:** nothing extra. The broom and WC meters count the decal and trash actors, which now match.
+
+Hypotheses for the first two-player test:
+- A trash item or decal spawned from its class at a pose looks and behaves like a dropped one (decal size comes from the class; the random footprint material may differ, which is cosmetic).
+- Cleaning destroys the actor or hides it within a second; a cleaned piece that lingered hidden longer would still be reported, once it is hidden.
+- The client's own cleaning employees (workers run on every machine, `rng.md`) also clean the host's trash through action 40. That is accepted until worker sync.
+- A piece of trash item sync has seen and that is then bagged on a client may flash back for up to a second: item sync spawns a destroyed copy again once (`check_copies`) until the host's `ItemGone` arrives.
+
+Not covered: bin fill (`ATrashBin.CurrentCapacity`) and emptying stay per machine, so two players can each empty the same bin and both bags are shared; the register sponge, graffiti on walls (`CustomizationHousePart.InteractableDecals`), wall paint and the car wash pump.
 
 ## Randomness
 

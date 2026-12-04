@@ -65,6 +65,10 @@ enum class MsgType : std::uint8_t
     PalletCarry = 134,
     DeliveryComing = 135,
     WorldToggles = 140,
+    LitterSpawn = 150,
+    LitterGone = 151,
+    LitterAnnounce = 152,
+    LitterSynced = 153,
     QuestState = 170,
     QuestReport = 171,
 };

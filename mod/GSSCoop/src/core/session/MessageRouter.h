@@ -31,7 +31,8 @@ template <class M> constexpr Direction direction_of()
     }
     else if constexpr (is_one_of<M, MoneyDeltaMsg, ShelfDeltaMsg, WarehouseDeltaMsg, LockClaimMsg, LockReleaseMsg,
                                  CheckoutResultMsg, ActionRequestMsg, ItemAnnounceMsg, ItemUpdateMsg, TruckDoorMsg,
-                                 PalletDoneMsg, DeliveryOrderMsg, TankDeltaMsg, FuelOrderMsg, QuestReportMsg>)
+                                 PalletDoneMsg, DeliveryOrderMsg, TankDeltaMsg, FuelOrderMsg, QuestReportMsg,
+                                 LitterAnnounceMsg>)
     {
         return Direction::ToHost;
     }
@@ -41,7 +42,7 @@ template <class M> constexpr Direction direction_of()
                                  CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, FieldValuesMsg,
                                  ForwardedCallMsg, ItemSpawnMsg, ItemStateMsg, BuildingLevelMsg, MapUnlockedMsg,
                                  LevelStateMsg, DeliveryTruckMsg, TankLevelMsg, DeliveryComingMsg, TankerHoseMsg,
-                                 WorldTogglesMsg, QuestStateMsg>)
+                                 WorldTogglesMsg, QuestStateMsg, LitterSpawnMsg, LitterGoneMsg, LitterSyncedMsg>)
     {
         return Direction::ToClient;
     }
