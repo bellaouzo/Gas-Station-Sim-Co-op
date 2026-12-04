@@ -58,6 +58,7 @@ void SyncSystems::install(HookRegistry& hooks, bool suppress_client_logic)
     {
         m_authority.install(hooks);
     }
+    m_puppets.install(hooks);
     for (const Entry& e : m_list)
     {
         if (e.always_installed || e.on(m_config))

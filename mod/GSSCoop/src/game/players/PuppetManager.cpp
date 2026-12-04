@@ -1,7 +1,9 @@
 #include "PuppetManager.h"
 
 #include "game/customers/replicas/CustomerAnimState.h"
+#include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "core/protocol/CustomerMessages.h"
 
@@ -17,6 +19,7 @@
 #include <cmath>
 #include <format>
 #include <iterator>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -123,6 +126,64 @@ void PuppetManager::clear()
     }
     m_puppets.clear();
     m_looks.clear();
+}
+
+void PuppetManager::install(HookRegistry& hooks)
+{
+    // A save asks every AI human this once and leaves the graffiti NPC out; a puppet answers yes too.
+    hooks.post("/Game/Blueprints/AICharacters/AIHumanBase_BP.AIHumanBase_BP_C:IsDennisClass_Helper", "game",
+               [this](HookCall& call) {
+                   if (is_puppet(call.self()) && call.set_return(true) && !std::exchange(m_save_skip_logged, true))
+                   {
+                       log_info("game", "leaving player characters out of the save");
+                   }
+               });
+}
+
+bool PuppetManager::is_puppet(const UObject* actor) const
+{
+    if (!actor)
+    {
+        return false;
+    }
+    for (const auto& [id, p] : m_puppets)
+    {
+        if (p.actor.Get() == actor)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void PuppetManager::sweep_leftovers(double now)
+{
+    const auto classes = m_looks.player_only_classes(m_spawner, now);
+    if (classes.empty())
+    {
+        return;  // AI manager not there yet, or every look is also an NPC's
+    }
+    m_sweep_due = false;
+    std::size_t removed = 0;
+    for (const auto& name : classes)
+    {
+        std::vector<UObject*> found;
+        RC::Unreal::UObjectGlobals::FindAllOf(widen(name), found);
+        for (UObject* obj : found)
+        {
+            if (!live_actor(obj) || is_puppet(obj))
+            {
+                continue;
+            }
+            RC::Unreal::FWeakObjectPtr weak(obj);
+            destroy_actor(weak);
+            ++removed;
+        }
+    }
+    if (removed > 0)
+    {
+        log_info("game", std::format("removed {} player character(s) the loaded save still had", removed));
+    }
 }
 
 UObject* PuppetManager::character(core::PlayerId id) const

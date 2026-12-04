@@ -57,14 +57,22 @@ class HookCall
         return p ? std::optional<T>(*p) : std::nullopt;
     }
 
-    // Native post hooks only: replaces what the function returns to its caller. False elsewhere.
+    // Post hooks only: replaces what the function returns to its caller. False elsewhere. A Blueprint
+    // function's own ReturnValue is set too, since its caller may copy that out after the hook.
     template <class T> bool set_return(T value)
     {
-        if (!m_result)
+        if (!m_result || !m_post)
         {
             return false;
         }
         *static_cast<T*>(m_result) = value;
+        if (m_frame)
+        {
+            if (void* own = param_ptr("ReturnValue", sizeof(T)))
+            {
+                *static_cast<T*>(own) = value;
+            }
+        }
         return true;
     }
 
@@ -135,7 +143,7 @@ class HookRegistry
     std::size_t active_count() const { return m_table.count(core::HookState::Active); }
 
     bool script_pre(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack);
-    void script_post(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack, bool skipped);
+    void script_post(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack, bool skipped, void* result);
     bool event_pre(RC::Unreal::UObject* self, RC::Unreal::UFunction* function, void* parms);
 
   private:

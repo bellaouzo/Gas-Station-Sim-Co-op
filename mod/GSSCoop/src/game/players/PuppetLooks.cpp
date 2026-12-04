@@ -51,6 +51,23 @@ std::string PuppetLooks::for_player(core::PlayerId id, ReplicaSpawner& spawner, 
     return core::pick_puppet_look(m_usable, m_npc_classes, id);
 }
 
+std::vector<std::string> PuppetLooks::player_only_classes(ReplicaSpawner& spawner, double now)
+{
+    std::vector<std::string> names;
+    if (!m_ready && !resolve(spawner, now))
+    {
+        return names;
+    }
+    for (const auto& look : m_usable)
+    {
+        if (!m_npc_classes.contains(look))
+        {
+            names.push_back(look.substr(look.find_last_of('.') + 1));
+        }
+    }
+    return names;
+}
+
 void PuppetLooks::clear()
 {
     m_ready = false;

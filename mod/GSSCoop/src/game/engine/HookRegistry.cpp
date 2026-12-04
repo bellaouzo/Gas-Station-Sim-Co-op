@@ -407,10 +407,10 @@ void HookRegistry::ensure_script_callbacks()
         },
         k_options));
     m_global_callback_ids.push_back(Hook::RegisterProcessLocalScriptFunctionPostCallback(
-        [](Hook::TCallbackIterationData<void>& info, UObject* self, FFrame& stack, void*) {
+        [](Hook::TCallbackIterationData<void>& info, UObject* self, FFrame& stack, void* result) {
             if (g_registry)
             {
-                g_registry->script_post(self, stack, info.OriginalFunctionCallPrevented());
+                g_registry->script_post(self, stack, info.OriginalFunctionCallPrevented(), result);
             }
         },
         k_options));
@@ -463,7 +463,7 @@ bool HookRegistry::script_pre(UObject* self, FFrame& stack)
     return false;
 }
 
-void HookRegistry::script_post(UObject* self, FFrame& stack, bool skipped)
+void HookRegistry::script_post(UObject* self, FFrame& stack, bool skipped, void* result)
 {
     if (skipped || m_script.empty())
     {
@@ -477,7 +477,7 @@ void HookRegistry::script_post(UObject* self, FFrame& stack, bool skipped)
         {
             if (live(*entry, fn))
             {
-                run_callback(*entry, entry->post, self, stack.Locals(), true, nullptr, &stack);
+                run_callback(*entry, entry->post, self, stack.Locals(), true, result, &stack);
             }
         }
     }

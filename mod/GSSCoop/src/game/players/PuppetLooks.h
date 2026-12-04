@@ -19,6 +19,9 @@ class PuppetLooks
   public:
     // The class path for this player, or empty while the game's AI manager isn't there yet.
     std::string for_player(core::PlayerId id, ReplicaSpawner& spawner, double now);
+    // The class names (no path) of the looks no NPC has, so any such character in the world is a player's.
+    // Empty while the AI manager isn't there yet.
+    std::vector<std::string> player_only_classes(ReplicaSpawner& spawner, double now);
     void clear();
 
   private:

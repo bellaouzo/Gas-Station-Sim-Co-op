@@ -25,9 +25,13 @@ class UWorld;
 namespace gsscoop::game
 {
 
+class HookRegistry;
+
 class PuppetManager
 {
   public:
+    // Keeps puppets out of the game's saves.
+    void install(HookRegistry& hooks);
     void add(const core::PlayerInfo& player);
     void remove(core::PlayerId id);
     void push(const core::PlayerTransform& transform, double now);
@@ -46,6 +50,14 @@ class PuppetManager
 
     // Above each spawned puppet's head.
     std::vector<NameTag> name_tags() const;
+
+    bool is_puppet(const RC::Unreal::UObject* actor) const;
+
+    // The game saves puppets like customers, so a loaded save can hold players that are no longer there.
+    // After each load, removes every character with a player-only look that isn't a live puppet.
+    void sweep_after_load() { m_sweep_due = true; }
+    bool sweep_due() const { return m_sweep_due; }
+    void sweep_leftovers(double now);
 
   private:
     struct Puppet
@@ -76,6 +88,8 @@ class PuppetManager
     std::map<core::PlayerId, Puppet> m_puppets;
     ReplicaSpawner m_spawner;
     PuppetLooks m_looks;
+    bool m_sweep_due{true};
+    bool m_save_skip_logged{};
     RC::Unreal::UObject* m_cube_class{};
     RC::Unreal::UObject* m_cube_mesh{};
     bool m_cube_resolved{};

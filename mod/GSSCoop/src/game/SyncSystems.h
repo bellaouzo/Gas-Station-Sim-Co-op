@@ -65,6 +65,11 @@ class SyncSystems
     core::ActionHost& action_host() { return m_actions.host(); }
     std::vector<NameTag> name_tags() const { return m_puppets.name_tags(); }
 
+    // puppets a loaded save brought back; runs with or without a session
+    void on_load_map() { m_puppets.sweep_after_load(); }
+    bool puppet_sweep_due() const { return m_puppets.sweep_due(); }
+    void sweep_puppets(double now) { m_puppets.sweep_leftovers(now); }
+
   private:
     using Gate = bool (*)(const platform::Config&);
 
