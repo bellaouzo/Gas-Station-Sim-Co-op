@@ -12,7 +12,6 @@ namespace
 {
 
 constexpr const char* k_system = "mail";
-constexpr double k_poll_interval = 0.5;
 
 std::string names(const std::vector<std::string>& mails)
 {
@@ -37,6 +36,7 @@ void MailShare::start(SyncContext& ctx)
 {
     stop();
     SyncSystem::start(ctx);
+    m_running = m_mail.check_layout(k_system);
 }
 
 void MailShare::stop()
@@ -44,7 +44,7 @@ void MailShare::stop()
     SyncSystem::stop();
     m_sync.reset();
     m_mail.reset();
-    m_next_poll = 0.0;
+    m_poll.reset();
     m_send = false;
     m_seeded = false;
     m_have_host = false;
@@ -53,11 +53,10 @@ void MailShare::stop()
 
 void MailShare::tick(SyncContext& ctx)
 {
-    if (!m_running || ctx.now < m_next_poll)
+    if (!m_running || !m_poll.due(ctx.now))
     {
         return;
     }
-    m_next_poll = ctx.now + k_poll_interval;
     poll(ctx);
 }
 
@@ -148,7 +147,7 @@ void MailShare::on_opened(core::PlayerId from, const core::MailOpenedMsg& m)
     if (const auto added = m_sync.learn(m.mails); !added.empty())
     {
         m_send = true;
-        m_next_poll = 0.0;
+        m_poll.reset();
         log_info(k_system, std::format("player {} read {}", from, names(added)));
     }
 }
@@ -168,7 +167,7 @@ void MailShare::on_read(const core::MailReadMsg& m)
     {
         log_info(k_system, std::format("read elsewhere: {}", names(added)));
     }
-    m_next_poll = 0.0;
+    m_poll.reset();
 }
 
 } // namespace gsscoop::game

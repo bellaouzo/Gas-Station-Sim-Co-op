@@ -1,6 +1,7 @@
 #include "CheckoutHost.h"
 
 #include "CashRegister.h"
+#include "CheckoutLayout.h"
 #include "core/sync/FuelTankSync.h"
 #include "game/customers/CustomerActors.h"
 #include "game/customers/CustomerShare.h"
@@ -30,6 +31,7 @@ constexpr double k_poll_interval = 0.5;
 constexpr double k_basket_wait = 15.0; // seconds a customer may stand next in line before its own inventory is used
 constexpr std::uint8_t k_shop_customer_served = 0; // ERenown_Reasons::SHOP_CUSTOMER_SERVED
 constexpr std::uint8_t k_fuel_customer_served = 1; // ERenown_Reasons::FUEL_CUSTOMER_SERVED
+const Prop<std::uint8_t> k_fuel_type{L"FuelType"}; // AFuelStation, EFuelMagazine
 
 // TaskBase:StartAssistant is how the register, the pump nozzle and the cashier employee mark a customer as
 // being served; StopAssistant clears it.
@@ -213,8 +215,8 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
 // so the host only caps it at what the fuel could be worth here and logs both for comparison.
 float CheckoutHost::fuel_pay(core::PlayerId from, const core::CheckoutResultMsg& result, UObject* pump)
 {
-    const auto* type = pump ? pump->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("FuelType")) : nullptr;
-    const float price = fuel_sell_price(m_singletons.find(L"TrafficManagerSubsystem", m_now), type ? *type : 0);
+    const float price =
+        fuel_sell_price(m_singletons.find(L"TrafficManagerSubsystem", m_now), k_fuel_type.get(pump).value_or(0));
     if (price <= 0.f)
     {
         return result.money;
@@ -236,10 +238,9 @@ UObject* CheckoutHost::task_at(core::NetId customer, core::NetId station) const
 {
     UObject* pawn = m_customers->host_customer(customer);
     UObject* target = m_entities->actor(station);
-    UObject* task = pawn ? field_object(pawn, STR("CurrentActiveTask")) : nullptr;
+    UObject* task = k_current_task.object(pawn);
     const std::string name = task ? class_name(task) : "";
-    if (!target || (name != k_cash_task_name && name != k_fuel_task_name) ||
-        field_object(pawn, STR("TargetActor")) != target)
+    if (!target || (name != k_cash_task_name && name != k_fuel_task_name) || k_target_actor.object(pawn) != target)
     {
         return nullptr;
     }

@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
 #include <algorithm>
@@ -37,30 +38,20 @@ struct RawQuestHistory
 static_assert(sizeof(RawQuestHistory) == 0x20);
 static_assert(offsetof(RawQuestHistory, opened) == 0x18);
 
-bool g_bad_layout_logged = false;
-
-template <class T> T* field(UObject* obj, const wchar_t* name)
-{
-    return obj ? obj->GetValuePtrByPropertyNameInChain<T>(name) : nullptr;
-}
+const std::initializer_list<EntryField> k_history_fields{{L"Mail", 0x0, 8}, {L"Opened", 0x18, 1}};
+const ArrayLayout k_history{L"QuestHistory", sizeof(RawQuestHistory), k_history_fields};
+const Prop<RawQuestHistory> k_mail_entry{L"MailStruct", k_history_fields}; // PC_Mail_Position_C
+// GSS_NotificationManager_WBP_C and its lines
+const Prop<RawArray> k_notifications{L"Notifications"};
+const Prop<std::uint8_t> k_notification_type{L"NotificationType"};
+const Prop<std::uint8_t> k_notification_character{L"SpecialCharacterType"};
+const Prop<RawArray> k_red_dot_tags{L"CurrentRedDotTags"}; // GSS_NewHud
+const Prop<FName> k_red_dot_tag{L"RedDotTag"};             // a mail class's defaults
+const LayoutTable k_layout{"mail read state", {{L"/Script/GSS2.GSSGameState", {&k_history}}}};
 
 RawArray* history(UObject* game_state)
 {
-    FProperty* prop = game_state ? game_state->GetPropertyByNameInChain(STR("QuestHistory")) : nullptr;
-    if (!prop || !prop->IsA<FArrayProperty>())
-    {
-        return nullptr;
-    }
-    FProperty* inner = static_cast<FArrayProperty*>(prop)->GetInner();
-    if (!inner || static_cast<std::size_t>(inner->GetSize()) != sizeof(RawQuestHistory))
-    {
-        if (!std::exchange(g_bad_layout_logged, true))
-        {
-            log_error(k_system, "the mail history is not laid out as expected; mail read state isn't shared");
-        }
-        return nullptr;
-    }
-    auto* arr = prop->ContainerPtrToValuePtr<RawArray>(game_state);
+    RawArray* arr = k_history.array(game_state);
     return arr && arr->data && arr->num > 0 && arr->num <= 10000 ? arr : nullptr;
 }
 
@@ -81,7 +72,7 @@ void refresh_mail_widgets(const std::vector<std::string>& mails)
     UObjectGlobals::FindAllOf(STR("PC_Mail_Position"), found);
     for (UObject* widget : found)
     {
-        auto* entry = field<RawQuestHistory>(widget, STR("MailStruct"));
+        RawQuestHistory* entry = k_mail_entry.ptr(widget);
         if (!entry || entry->opened || widget->IsUnreachable() || !listed(mails, mail_path(entry->mail)))
         {
             continue;
@@ -93,6 +84,11 @@ void refresh_mail_widgets(const std::vector<std::string>& mails)
 }
 
 } // namespace
+
+bool Mail::check_layout(std::string_view system) const
+{
+    return game::check_layout(system, k_layout);
+}
 
 std::vector<core::MailEntry> Mail::read(double now)
 {
@@ -141,12 +137,12 @@ int Mail::mark_read(const std::vector<std::string>& mails, double now)
 bool Mail::clear_notification(double now)
 {
     UObject* manager = m_cache.find(L"GSS_NotificationManager_WBP_C", now);
-    const auto* lines = field<RawArray>(manager, STR("Notifications"));
+    const RawArray* lines = k_notifications.ptr(manager);
     for (std::int32_t i = 0; lines && lines->data && i < lines->num; ++i)
     {
         UObject* line = reinterpret_cast<UObject* const*>(lines->data)[i];
-        const auto* type = field<std::uint8_t>(line, STR("NotificationType"));
-        const auto* character = field<std::uint8_t>(line, STR("SpecialCharacterType"));
+        const std::uint8_t* type = k_notification_type.ptr(line);
+        const std::uint8_t* character = k_notification_character.ptr(line);
         if (!type || !character || *type != k_show_mail || *character != k_default_character || line->IsUnreachable())
         {
             continue;
@@ -159,7 +155,7 @@ bool Mail::clear_notification(double now)
 
 std::string Mail::red_dot_left(const std::vector<std::string>& mails, double now)
 {
-    const auto* tags = field<RawArray>(m_cache.find(L"GSS_NewHud", now), STR("CurrentRedDotTags"));
+    const RawArray* tags = k_red_dot_tags.ptr(m_cache.find(L"GSS_NewHud", now));
     const RawArray* arr = history(m_cache.find(L"GSSGameState", now));
     if (!tags || !tags->data || !arr)
     {
@@ -171,7 +167,7 @@ std::string Mail::red_dot_left(const std::vector<std::string>& mails, double now
     {
         auto* cls = static_cast<UClass*>(items[i].mail);
         UObject* defaults = cls ? static_cast<UObject*>(cls->GetClassDefaultObject()) : nullptr;
-        const auto* tag = field<FName>(defaults, STR("RedDotTag"));
+        const FName* tag = k_red_dot_tag.ptr(defaults);
         if (!tag || !*tag || !listed(mails, mail_path(cls)))
         {
             continue;

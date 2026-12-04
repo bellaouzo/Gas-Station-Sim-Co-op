@@ -3,6 +3,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
 #include <algorithm>
@@ -20,11 +21,11 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_poll_interval = 0.5;
 constexpr std::int64_t k_max_count = std::numeric_limits<std::int32_t>::max();
 
-// AShelf.Products is TArray<FProductsStruct>; each 0x10-byte entry starts with the product's UClass*.
-constexpr std::size_t k_product_stride = 0x10;
+// AShelf.Products is TArray<FProductsStruct>; each entry starts with the product's UClass*.
+const ArrayLayout k_products{L"Products", 0x10, {{L"ItemClass", 0x0, 8}}};
+const LayoutTable k_layout{"shelf sharing", {{L"/Script/GSS2.Shelf", {&k_products}}}};
 
 core::StockCounts to_counts(const std::vector<core::ShelfItem>& items)
 {
@@ -63,8 +64,8 @@ void ShelfShare::routes(SyncRouter& router)
 void ShelfShare::start(SyncContext& ctx)
 {
     m_role = ctx.role;
-    m_running = true;
-    m_next_poll = 0.0;
+    m_running = check_layout("shelves", k_layout);
+    m_poll.reset();
     m_stock.reset();
     m_paths.clear();
     m_unknown_logged.clear();
@@ -146,12 +147,12 @@ core::StockCounts ShelfShare::read(core::NetId id, UObject* shelf)
 {
     core::StockCounts counts;
     std::vector<UClass*> classes;
-    if (const auto* products = shelf->GetValuePtrByPropertyNameInChain<RawArray>(STR("Products"));
+    if (const RawArray* products = k_products.array(shelf);
         products && products->data && products->num > 0 && products->num < 1000)
     {
         for (std::int32_t i = 0; i < products->num; ++i)
         {
-            auto* cls = *reinterpret_cast<UClass**>(products->data + i * k_product_stride);
+            auto* cls = *reinterpret_cast<UClass**>(k_products.entry(*products, i));
             if (cls && std::find(classes.begin(), classes.end(), cls) == classes.end())
             {
                 classes.push_back(cls);
@@ -216,7 +217,7 @@ void ShelfShare::tick(SyncContext& ctx)
     {
         return;
     }
-    const bool poll = now >= m_next_poll;
+    const bool poll = m_poll.due(now);
     std::set<core::NetId> applied;
     if (m_role == core::Role::Client && (poll || m_stock.has_fresh()))
     {
@@ -226,7 +227,6 @@ void ShelfShare::tick(SyncContext& ctx)
     {
         return;
     }
-    m_next_poll = now + k_poll_interval;
     for (const auto& [id, shelf] : shelves(entities))
     {
         // apply() has just read it and reported what changed

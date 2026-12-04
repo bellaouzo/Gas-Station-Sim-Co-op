@@ -1,5 +1,7 @@
 #pragma once
+#include "core/Every.h"
 #include "core/sync/StockReplica.h"
+#include "game/engine/CachedObject.h"
 #include "game/SyncSystem.h"
 
 #include <cstdint>
@@ -51,10 +53,9 @@ class WarehouseShare final : public SyncSystem
 
     core::StockReplica m_stock;
     core::ExpectedGains m_expected;
-    double m_next_poll{};
-    double m_next_search{};
+    core::Every m_poll{0.5};
     bool m_owner_logged{};
-    RC::Unreal::FWeakObjectPtr m_inventory;
+    CachedObject m_inventory;
     std::set<std::string> m_failed_logged;
     // host: deltas that arrived while the warehouse couldn't be found; each sender gets the real count later
     std::set<std::pair<core::PlayerId, std::string>> m_owed;

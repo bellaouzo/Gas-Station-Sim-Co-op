@@ -1,6 +1,7 @@
 #include "CheckoutClient.h"
 
 #include "CashRegister.h"
+#include "CheckoutLayout.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -200,7 +201,7 @@ core::NetId CheckoutClient::staged_at(UObject* station) const
     for (const auto& [id, s] : m_staged)
     {
         // Starting a checkout on an empty basket crashed the game once, so never allow that.
-        if (s.queued() && s.station() == station && array_size(station, STR("ProductsToScan")) > 0)
+        if (s.queued() && s.station() == station && array_size(station, k_products_to_scan) > 0)
         {
             return s.basket().customer;
         }
@@ -297,7 +298,7 @@ void CheckoutClient::end_checkout(const StagedCustomer& s)
 
 bool CheckoutClient::is_replica_task(HookCall& call) const
 {
-    return m_running && m_customers->replica_id(field_object(call.self(), STR("AICharacterBase"))) != core::k_no_entity;
+    return m_running && m_customers->replica_id(k_task_customer.object(call.self())) != core::k_no_entity;
 }
 
 // A replica must never pay locally. If it was checked out here, the host settles it instead.
@@ -348,13 +349,12 @@ void CheckoutClient::log_register(UObject* station, const char* when)
     UObject* current = current_user(station);
     FunctionCall people(station, STR("GetNumPeopleInQueue"));
     const auto count = people.invoke() ? people.get<std::int32_t>("ReturnValue").value_or(-1) : -1;
-    const auto* waiting = station->GetValuePtrByPropertyNameInChain<bool>(STR("bCustomerWaitingToBeServed"));
+    const bool waiting = k_customer_waiting.get(station).value_or(false);
     const core::NetId id = m_customers->replica_id(current);
-    log_info(k_system,
-             std::format("register {} {}: current user {} (host customer {}), {} in queue, waiting {}, "
-                         "{} host customer(s) placed at registers here; {}",
-                         narrow(station->GetName()), when, current ? narrow(current->GetName()) : "none", id, count,
-                         waiting && *waiting ? "yes" : "no", m_staged.size(), register_state(station, current)));
+    log_info(k_system, std::format("register {} {}: current user {} (host customer {}), {} in queue, waiting {}, "
+                                   "{} host customer(s) placed at registers here; {}",
+                                   narrow(station->GetName()), when, current ? narrow(current->GetName()) : "none", id,
+                                   count, waiting ? "yes" : "no", m_staged.size(), register_state(station, current)));
 }
 
 } // namespace gsscoop::game

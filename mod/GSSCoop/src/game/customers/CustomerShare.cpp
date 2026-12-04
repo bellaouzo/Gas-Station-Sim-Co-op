@@ -134,6 +134,7 @@ void CustomerShare::start(SyncContext& ctx)
     m_entities = &ctx.entities;
     m_show_cars = ctx.role == core::Role::Client && ctx.suppressed;
     m_running = true;
+    check_paint_layout("customers"); // cars keep their own paint without it
 }
 
 void CustomerShare::stop()

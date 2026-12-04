@@ -1,8 +1,10 @@
 #include "QueueNotifications.h"
 
 #include "CustomerShare.h"
+#include "game/engine/CachedObject.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
 #include <format>
@@ -17,27 +19,26 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_interval = 0.5;
-constexpr double k_search_interval = 2.0;
 // ENotificationType and ESpecialCharacterType::DEFAULT
 constexpr std::uint8_t k_register = 8;
 constexpr std::uint8_t k_fuel = 9;
 constexpr std::uint8_t k_default_character = 0;
 
-template <class T> T* field(UObject* obj, const wchar_t* name)
-{
-    return obj ? obj->GetValuePtrByPropertyNameInChain<T>(name) : nullptr;
-}
+// GSS_NotificationManager_WBP_C and its lines
+const Prop<RawArray> k_lines{L"Notifications"};
+const Prop<std::uint8_t> k_line_type{L"NotificationType"};
+const Prop<std::uint8_t> k_line_character{L"SpecialCharacterType"};
+const Prop<std::int32_t> k_line_amount{L"Amount"};
 
 // The manager's side notification for this type, for ordinary (not VIP) customers.
 UObject* find_line(UObject* manager, std::uint8_t type)
 {
-    const auto* lines = field<RawArray>(manager, STR("Notifications"));
+    const RawArray* lines = k_lines.ptr(manager);
     for (std::int32_t i = 0; lines && lines->data && i < lines->num; ++i)
     {
         UObject* line = reinterpret_cast<UObject* const*>(lines->data)[i];
-        const auto* t = field<std::uint8_t>(line, STR("NotificationType"));
-        const auto* c = field<std::uint8_t>(line, STR("SpecialCharacterType"));
+        const auto t = k_line_type.get(line);
+        const auto c = k_line_character.get(line);
         if (t && c && *t == type && *c == k_default_character && !line->IsUnreachable())
         {
             return line;
@@ -51,33 +52,13 @@ UObject* find_line(UObject* manager, std::uint8_t type)
 void QueueNotifications::stop()
 {
     m_running = false;
-    m_manager = FWeakObjectPtr();
-    m_next_tick = 0.0;
-    m_next_search = 0.0;
+    m_manager.reset();
+    m_tick.reset();
 }
 
 UObject* QueueNotifications::manager(double now)
 {
-    if (UObject* cached = m_manager.Get())
-    {
-        return cached;
-    }
-    if (now < m_next_search)
-    {
-        return nullptr;
-    }
-    m_next_search = now + k_search_interval;
-    std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("GSS_NotificationManager_WBP_C"), found);
-    for (UObject* obj : found)
-    {
-        if (obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject))
-        {
-            m_manager = FWeakObjectPtr(obj);
-            return obj;
-        }
-    }
-    return nullptr;
+    return m_manager.get(now, [] { return first_live_of(L"GSS_NotificationManager_WBP_C"); });
 }
 
 void QueueNotifications::tick(SyncContext& ctx)
@@ -92,11 +73,10 @@ void QueueNotifications::tick(SyncContext& ctx)
 
 void QueueNotifications::count(const core::CustomerTasks& tasks, double now)
 {
-    if (now < m_next_tick)
+    if (!m_tick.due(now))
     {
         return;
     }
-    m_next_tick = now + k_interval;
     if (UObject* m = manager(now))
     {
         show(m, k_register, static_cast<std::int32_t>(tasks.count(core::CustomerStage::Paying)));
@@ -129,7 +109,7 @@ void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t 
         }
         return;
     }
-    const auto* current = field<std::int32_t>(line, STR("Amount"));
+    const auto current = k_line_amount.get(line);
     if (!current || *current == amount)
     {
         return;

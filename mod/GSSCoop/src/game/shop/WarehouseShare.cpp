@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
 #include <cstdint>
@@ -18,13 +19,16 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_poll_interval = 0.5;
-constexpr double k_search_interval = 2.0;
 constexpr core::NetId k_store = 1; // StockReplica key; there is one warehouse
-
-// UInventoryComponent.Slots is TArray<FSlotStruct> (0x78 bytes): ItemClass soft pointer at 0, QuantityItem at 0x28.
-constexpr std::size_t k_slot_stride = 0x78;
 constexpr std::size_t k_slot_quantity = 0x28;
+
+// UInventoryComponent.Slots is TArray<FSlotStruct>: ItemClass soft pointer at 0, QuantityItem at 0x28.
+const ArrayLayout k_slots{
+    L"Slots", 0x78, {{L"ItemClass", 0x0, sizeof(RawSoftPtr)}, {L"QuantityItem", k_slot_quantity, 4}}};
+const Prop<UObject*> k_rack_inventory{L"Inventory"};
+const LayoutTable k_layout{"warehouse sharing",
+                           {{L"/Script/GSS2.InventoryComponent", {&k_slots}},
+                            {L"/Game/Blueprints/Buildings/MagazineShelf.MagazineShelf_C", {&k_rack_inventory}}}};
 
 std::int32_t amount_of(const core::StockCounts& counts, const std::string& item)
 {
@@ -57,8 +61,8 @@ void WarehouseShare::routes(SyncRouter& router)
 void WarehouseShare::start(SyncContext& ctx)
 {
     m_role = ctx.role;
-    m_running = true;
-    m_next_poll = 0.0;
+    m_running = check_layout("warehouse", k_layout);
+    m_poll.reset();
     m_stock.reset();
     m_expected.clear();
     m_owed.clear();
@@ -79,21 +83,12 @@ std::string WarehouseShare::dump() const
 
 UObject* WarehouseShare::inventory(double now)
 {
-    if (UObject* cached = m_inventory.Get(); cached && !cached->IsUnreachable())
+    const bool known = m_inventory.cached() != nullptr;
+    UObject* inv = m_inventory.get(now, find_warehouse_inventory);
+    if (!inv || known)
     {
-        return cached;
+        return inv;
     }
-    if (now < m_next_search)
-    {
-        return nullptr;
-    }
-    m_next_search = now + k_search_interval;
-    UObject* inv = find_warehouse_inventory();
-    if (!inv)
-    {
-        return nullptr;
-    }
-    m_inventory = FWeakObjectPtr(inv);
     if (!std::exchange(m_owner_logged, true))
     {
         UObject* outer = inv->GetOuterPrivate();
@@ -115,10 +110,9 @@ UObject* find_warehouse_inventory()
         {
             continue;
         }
-        auto** inv = rack->GetValuePtrByPropertyNameInChain<UObject*>(STR("Inventory"));
-        if (inv && *inv && !(*inv)->IsUnreachable())
+        if (UObject* inv = k_rack_inventory.object(rack))
         {
-            return *inv;
+            return inv;
         }
     }
     return nullptr;
@@ -132,14 +126,14 @@ core::StockCounts WarehouseShare::read(UObject* inv)
 core::StockCounts inventory_counts(UObject* inv)
 {
     core::StockCounts counts;
-    const auto* slots = inv ? inv->GetValuePtrByPropertyNameInChain<RawArray>(STR("Slots")) : nullptr;
+    const RawArray* slots = k_slots.array(inv);
     if (!slots || !slots->data || slots->num <= 0 || slots->num > 10000)
     {
         return counts;
     }
     for (std::int32_t i = 0; i < slots->num; ++i)
     {
-        const std::uint8_t* slot = slots->data + i * k_slot_stride;
+        const std::uint8_t* slot = k_slots.entry(*slots, i);
         const auto& soft = *reinterpret_cast<const RawSoftPtr*>(slot);
         const auto quantity = *reinterpret_cast<const std::int32_t*>(slot + k_slot_quantity);
         const std::string path = narrow(soft_ptr_path(soft));
@@ -178,11 +172,11 @@ std::optional<std::int32_t> WarehouseShare::set_amount(UObject* inv, const std::
 void WarehouseShare::tick(SyncContext& ctx)
 {
     const double now = ctx.now;
-    if (!m_running || (now < m_next_poll && !m_stock.has_fresh()))
+    if (!m_running || (m_poll.waiting(now) && !m_stock.has_fresh()))
     {
         return;
     }
-    m_next_poll = now + k_poll_interval;
+    m_poll.wait(now);
     const auto due = m_stock.take_due(true);
     UObject* inv = inventory(now);
     if (!inv)

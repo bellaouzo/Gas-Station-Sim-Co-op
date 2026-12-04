@@ -1,6 +1,7 @@
 #include "StagedCustomer.h"
 
 #include "CashRegister.h"
+#include "CheckoutLayout.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -94,7 +95,7 @@ void StagedCustomer::unstage()
             clear_basket(station);
         }
     }
-    if (UObject* inventory = field_object(replica, STR("ItemInventory")))
+    if (UObject* inventory = k_item_inventory.object(replica))
     {
         FunctionCall(inventory, STR("CleanInventory")).invoke();
     }
@@ -139,25 +140,25 @@ void StagedCustomer::keep_at_head()
     }
     put_at_head(station, replica);
     m_replica = FWeakObjectPtr(replica);
-    if (auto* spawned = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("SpawnedActors")))
+    if (const RawArray* spawned = k_spawned_actors.array(station))
     {
         for (std::int32_t i = 0; spawned->data && i < spawned->num; ++i)
         {
-            set_object(reinterpret_cast<UObject* const*>(spawned->data)[i], STR("OwnerCharacter"), replica);
+            k_owner_character.set(reinterpret_cast<UObject* const*>(spawned->data)[i], replica);
         }
     }
 }
 
 void StagedCustomer::report_lost_head(UObject* station, UObject* replica, bool checkout)
 {
-    UObject* task = field_object(replica, STR("CurrentActiveTask"));
+    UObject* task = k_current_task.object(replica);
     log_warn(k_system,
              std::format("register {} lost host customer {} {}; queue [{}], replica {}, "
                          "its task {}, its target {}; putting it back",
                          narrow(station->GetName()), m_basket.customer,
                          checkout ? "during the checkout" : "while it waited", queue_text(station),
                          replica == m_replica.Get() ? "unchanged" : "respawned", task ? class_name(task) : "none",
-                         field_object(replica, STR("TargetActor")) == station ? "this register" : "other"));
+                         k_target_actor.object(replica) == station ? "this register" : "other"));
 }
 
 void StagedCustomer::watch()
@@ -171,8 +172,8 @@ void StagedCustomer::watch()
     if (minigame_active(station))
     {
         UObject* user = current_user(station);
-        const auto* timer = station->GetValuePtrByPropertyNameInChain<bool>(STR("bTimerStarted"));
-        const auto* spawned = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("SpawnedActors"));
+        const bool timer = k_timer_started.get(station).value_or(false);
+        const RawArray* spawned = k_spawned_actors.array(station);
         std::int32_t belt = 0;
         std::int32_t owned = 0;
         for (std::int32_t i = 0; spawned && spawned->data && i < spawned->num; ++i)
@@ -181,17 +182,16 @@ void StagedCustomer::watch()
             if (item)
             {
                 ++belt;
-                owned += user && field_object(item, STR("OwnerCharacter")) == user ? 1 : 0;
+                owned += user && k_owner_character.object(item) == user ? 1 : 0;
             }
         }
-        state =
-            std::format("checkout running, current user {} {}, belt {}, {} of {} belt products owned by the current "
-                        "user, to scan {}, on belt {}, scanned {}{}",
-                        user ? narrow(user->GetName()) : "none",
-                        user && user == m_replica.Get() ? "(the replica)" : "(NOT the replica)",
-                        timer && *timer ? "running" : "stopped", owned, belt,
-                        array_size(station, STR("ProductsToScan")), array_size(station, STR("ProductsOnBelt")),
-                        array_size(station, STR("ProductsAlreadyScanned")), m_leaving ? ", host customer left" : "");
+        state = std::format(
+            "checkout running, current user {} {}, belt {}, {} of {} belt products owned by the current "
+            "user, to scan {}, on belt {}, scanned {}{}",
+            user ? narrow(user->GetName()) : "none",
+            user && user == m_replica.Get() ? "(the replica)" : "(NOT the replica)", timer ? "running" : "stopped",
+            owned, belt, array_size(station, k_products_to_scan), array_size(station, k_products_on_belt),
+            array_size(station, k_products_scanned), m_leaving ? ", host customer left" : "");
     }
     if (state != m_watched)
     {
@@ -202,7 +202,7 @@ void StagedCustomer::watch()
 
 void StagedCustomer::give_basket(UObject* replica)
 {
-    UObject* inventory = field_object(replica, STR("ItemInventory"));
+    UObject* inventory = k_item_inventory.object(replica);
     if (!inventory)
     {
         return;
@@ -220,9 +220,10 @@ void StagedCustomer::give_basket(UObject* replica)
 }
 
 // Fills ProductsToScan with the host customer's basket and sets the product counter. Returns the item count.
+// The array is reallocated and written at a fixed stride, so it is only touched once its entry layout checked out.
 std::int32_t StagedCustomer::write_basket(UObject* station)
 {
-    auto* products = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("ProductsToScan"));
+    RawArray* products = k_products_to_scan.array(station);
     if (!products || !GMalloc || !*GMalloc)
     {
         return 0;
@@ -243,7 +244,8 @@ std::int32_t StagedCustomer::write_basket(UObject* station)
     if (products->max < count)
     {
         // The engine's own allocator, since the engine frees this array later.
-        void* data = (*GMalloc)->Realloc(products->data, static_cast<std::size_t>(count) * k_product_size, 8);
+        void* data =
+            (*GMalloc)->Realloc(products->data, static_cast<std::size_t>(count) * k_products_to_scan.stride(), 8);
         if (!data)
         {
             return 0;
@@ -254,14 +256,14 @@ std::int32_t StagedCustomer::write_basket(UObject* station)
     std::int32_t total = 0;
     for (std::int32_t i = 0; i < count; ++i)
     {
-        std::uint8_t* entry = products->data + static_cast<std::size_t>(i) * k_product_size;
+        std::uint8_t* entry = k_products_to_scan.entry(*products, i);
         *reinterpret_cast<UClass**>(entry) = lines[i].first;
         *reinterpret_cast<std::int32_t*>(entry + 0x8) = lines[i].second;
         *reinterpret_cast<std::int32_t*>(entry + 0xC) = 0;
         total += lines[i].second;
     }
     products->num = count;
-    set_int(station, STR("CurrentMinigameProducts"), total);
+    k_minigame_products.set(station, total);
     return total;
 }
 

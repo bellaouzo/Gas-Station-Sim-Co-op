@@ -1,5 +1,6 @@
 #include "CashRegister.h"
 
+#include "CheckoutLayout.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -21,10 +22,8 @@ using namespace RC::Unreal;
 namespace
 {
 
-constexpr const wchar_t* k_basket_arrays[] = {STR("ProductsToScan"), STR("ProductsOnBelt"),
-                                              STR("ProductsAlreadyScanned")};
-constexpr const wchar_t* k_basket_counters[] = {STR("CurrentMinigameProducts"), STR("CurrentMinigameScannedProducts"),
-                                                STR("CurrentMinigameFailedProducts")};
+const ArrayLayout* const k_basket_arrays[] = {&k_products_to_scan, &k_products_on_belt, &k_products_scanned};
+const Prop<std::int32_t>* const k_basket_counters[] = {&k_minigame_products, &k_minigame_scanned, &k_minigame_failed};
 
 } // namespace
 
@@ -38,14 +37,6 @@ std::vector<std::pair<core::NetId, UObject*>> registers(const EntityRegistry& en
     return stations_of(entities, STR("/Script/GSS2.CashShop"));
 }
 
-void set_object(UObject* obj, const wchar_t* field, UObject* value)
-{
-    if (auto** p = obj ? obj->GetValuePtrByPropertyNameInChain<UObject*>(field) : nullptr)
-    {
-        *p = value;
-    }
-}
-
 void set_waiting(UObject* station, bool waiting)
 {
     FunctionCall call(station, STR("SetCustomerWaitingToBeServed"));
@@ -55,33 +46,24 @@ void set_waiting(UObject* station, bool waiting)
     }
 }
 
-void set_int(UObject* obj, const wchar_t* field, std::int32_t value)
-{
-    if (auto* p = obj->GetValuePtrByPropertyNameInChain<std::int32_t>(field))
-    {
-        *p = value;
-    }
-}
-
 void clear_basket(UObject* station)
 {
-    for (const auto* field : k_basket_arrays)
+    for (const ArrayLayout* field : k_basket_arrays)
     {
-        if (auto* a = station->GetValuePtrByPropertyNameInChain<RawArray>(field))
+        if (RawArray* a = field->array(station))
         {
             a->num = 0;
         }
     }
     for (const auto* field : k_basket_counters)
     {
-        set_int(station, field, 0);
+        field->set(station, 0);
     }
 }
 
 bool minigame_active(UObject* station)
 {
-    const auto* busy = station ? station->GetValuePtrByPropertyNameInChain<bool>(STR("bMinigameActive")) : nullptr;
-    return busy && *busy;
+    return k_minigame_active.get(station).value_or(false);
 }
 
 UObject* current_user(UObject* station)
@@ -90,22 +72,16 @@ UObject* current_user(UObject* station)
     return user.invoke() ? user.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
 }
 
-std::int32_t array_size(UObject* obj, const wchar_t* field)
+std::int32_t array_size(UObject* obj, const PropBase& array)
 {
-    const auto* a = obj ? obj->GetValuePtrByPropertyNameInChain<RawArray>(field) : nullptr;
+    const auto* a = static_cast<const RawArray*>(array.address(obj));
     return a ? a->num : -1;
-}
-
-std::int32_t int_field(UObject* obj, const wchar_t* field)
-{
-    const auto* v = obj ? obj->GetValuePtrByPropertyNameInChain<std::int32_t>(field) : nullptr;
-    return v ? *v : -1;
 }
 
 std::int32_t carried(UObject* pawn)
 {
     std::int32_t total = 0;
-    for (const auto& [item, amount] : inventory_counts(field_object(pawn, STR("ItemInventory"))))
+    for (const auto& [item, amount] : inventory_counts(k_item_inventory.object(pawn)))
     {
         total += amount;
     }
@@ -114,16 +90,15 @@ std::int32_t carried(UObject* pawn)
 
 std::string register_state(UObject* station, UObject* replica)
 {
-    const auto* active = station->GetValuePtrByPropertyNameInChain<bool>(STR("bMinigameActive"));
-    UObject* started = field_object(station, STR("StartedMiniGameCharacter"));
+    UObject* started = k_started_character.object(station);
     return std::format(
         "to scan {}, on belt {}, scanned {}, in bag {}, belt actors {}, basket box {}, counters {}/{}/{}, "
         "minigame {}, started with {}, replica carries {}",
-        array_size(station, STR("ProductsToScan")), array_size(station, STR("ProductsOnBelt")),
-        array_size(station, STR("ProductsAlreadyScanned")), array_size(station, STR("ProductsInBag")),
-        array_size(station, STR("SpawnedActors")), carried(field_object(station, STR("CashBasket"))),
-        int_field(station, STR("CurrentMinigameProducts")), int_field(station, STR("CurrentMinigameScannedProducts")),
-        int_field(station, STR("CurrentMinigameFailedProducts")), active && *active ? "on" : "off",
+        array_size(station, k_products_to_scan), array_size(station, k_products_on_belt),
+        array_size(station, k_products_scanned), array_size(station, k_products_in_bag),
+        array_size(station, k_spawned_actors), carried(k_cash_basket.object(station)),
+        k_minigame_products.get(station).value_or(-1), k_minigame_scanned.get(station).value_or(-1),
+        k_minigame_failed.get(station).value_or(-1), minigame_active(station) ? "on" : "off",
         started ? narrow(started->GetName()) : "none", replica ? carried(replica) : -1);
 }
 
@@ -142,10 +117,10 @@ std::string class_name(UObject* obj)
 std::vector<core::BasketItem> register_lines(UObject* station)
 {
     std::vector<core::BasketItem> items;
-    const auto* products = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("ProductsToScan"));
+    const RawArray* products = k_products_to_scan.array(station);
     for (std::int32_t i = 0; products && products->data && i < products->num; ++i)
     {
-        const std::uint8_t* entry = products->data + static_cast<std::size_t>(i) * k_product_size;
+        const std::uint8_t* entry = k_products_to_scan.entry(*products, i);
         auto* cls = *reinterpret_cast<UClass* const*>(entry);
         const auto amount = *reinterpret_cast<const std::int32_t*>(entry + 0x8);
         if (cls && amount > 0)
@@ -159,7 +134,7 @@ std::vector<core::BasketItem> register_lines(UObject* station)
 std::vector<core::BasketItem> inventory_lines(UObject* pawn)
 {
     std::vector<core::BasketItem> items;
-    for (const auto& [item, amount] : inventory_counts(field_object(pawn, STR("ItemInventory"))))
+    for (const auto& [item, amount] : inventory_counts(k_item_inventory.object(pawn)))
     {
         items.push_back({item, amount});
     }

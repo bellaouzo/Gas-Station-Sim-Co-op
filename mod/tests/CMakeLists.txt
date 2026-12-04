@@ -70,8 +70,10 @@ add_executable(GSSCoopTests
     test_save_backups.cpp
     test_wall_paint.cpp
     test_mail.cpp
+    test_layout.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
+    "${COOP_SRC}/core/Layout.cpp"
     "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/protocol/Protocol.cpp"
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"

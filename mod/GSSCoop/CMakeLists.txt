@@ -7,6 +7,7 @@ add_library(${TARGET} SHARED
 
     src/core/Bytes.cpp
     src/core/HookTable.cpp
+    src/core/Layout.cpp
     src/core/UiState.cpp
 
     src/core/protocol/Protocol.cpp
@@ -119,11 +120,13 @@ add_library(${TARGET} SHARED
     src/game/economy/Wallet.cpp
 
     src/game/engine/ActorRead.cpp
+    src/game/engine/CachedObject.cpp
     src/game/engine/EntityRegistry.cpp
     src/game/engine/FunctionCall.cpp
     src/game/engine/HookProbe.cpp
     src/game/engine/HookRegistry.cpp
     src/game/engine/Log.cpp
+    src/game/engine/Prop.cpp
     src/game/engine/PropertyText.cpp
     src/game/engine/ReplicaSpawn.cpp
     src/game/engine/ScriptDump.cpp
@@ -181,6 +184,7 @@ add_library(${TARGET} SHARED
     src/game/shop/WarehouseShare.cpp
 
     src/game/shop/checkout/CashRegister.cpp
+    src/game/shop/checkout/CheckoutLayout.cpp
     src/game/shop/checkout/CheckoutClient.cpp
     src/game/shop/checkout/CheckoutHost.cpp
     src/game/shop/checkout/FuelClient.cpp

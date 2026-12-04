@@ -4,6 +4,7 @@
 #include "game/mirror/MirrorTargets.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace gsscoop::game
@@ -12,6 +13,8 @@ namespace gsscoop::game
 class Mail
 {
   public:
+    // False, after one error line, if the history isn't laid out as expected.
+    bool check_layout(std::string_view system) const;
     // Empty without a game state.
     std::vector<core::MailEntry> read(double now);
     // Marks these read in the history and in an open PC mail list. Returns how many entries changed.

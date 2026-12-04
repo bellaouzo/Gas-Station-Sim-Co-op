@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Every.h"
 #include "core/sync/MailSync.h"
 #include "game/SyncSystem.h"
 #include "Mail.h"
@@ -29,7 +30,7 @@ class MailShare final : public SyncSystem
 
     core::MailSync m_sync;
     Mail m_mail;
-    double m_next_poll{};
+    core::Every m_poll{0.5};
     bool m_send{};   // host: the set grew since it was last sent
     bool m_seeded{}; // host: mail read before the session is learned
     bool m_have_host{};

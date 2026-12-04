@@ -3,7 +3,6 @@
 // Game thread only.
 #include "core/protocol/CustomerMessages.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -17,7 +16,8 @@ class UObject;
 namespace gsscoop::game
 {
 class EntityRegistry;
-}
+class PropBase;
+} // namespace gsscoop::game
 
 namespace gsscoop::game::cash
 {
@@ -31,21 +31,13 @@ const char* result_text(std::uint8_t result);
 // The registers (ACashShop) among the registered stations.
 std::vector<std::pair<core::NetId, RC::Unreal::UObject*>> registers(const EntityRegistry& entities);
 
-// ACashShop's basket arrays are TArray<FCashShopProduct>: UClass* ProductClass, int32 ItemAmount, int32 scanned.
-inline constexpr std::size_t k_product_size = 0x10;
-// AInteractableActor.Waypoints is TArray<FWayPoint>: AAICharacterBase* AICharacterBase, UArrowComponent*
-// ArrowComponent.
-inline constexpr std::size_t k_waypoint_size = 0x10;
-
-void set_object(RC::Unreal::UObject* obj, const wchar_t* field, RC::Unreal::UObject* value);
 void set_waiting(RC::Unreal::UObject* station, bool waiting);
-void set_int(RC::Unreal::UObject* obj, const wchar_t* field, std::int32_t value);
 // Empties the basket a checkout works from. The entries hold no owned memory, so dropping them is enough.
 void clear_basket(RC::Unreal::UObject* station);
 bool minigame_active(RC::Unreal::UObject* station);
 RC::Unreal::UObject* current_user(RC::Unreal::UObject* station);
-std::int32_t array_size(RC::Unreal::UObject* obj, const wchar_t* field);
-std::int32_t int_field(RC::Unreal::UObject* obj, const wchar_t* field);
+// -1 if the object has no such array
+std::int32_t array_size(RC::Unreal::UObject* obj, const PropBase& array);
 std::int32_t carried(RC::Unreal::UObject* pawn);
 // Everything the register keeps about a checkout, to see what a finished one leaves behind.
 std::string register_state(RC::Unreal::UObject* station, RC::Unreal::UObject* replica);

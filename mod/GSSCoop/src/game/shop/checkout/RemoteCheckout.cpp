@@ -1,6 +1,7 @@
 #include "RemoteCheckout.h"
 
 #include "CashRegister.h"
+#include "CheckoutLayout.h"
 #include "core/sync/ServeClaims.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -66,14 +67,23 @@ void RemoteCheckout::start(SyncContext& ctx)
     stop();
     m_role = ctx.role;
     m_running = true;
+    const bool registers = check_layout(cash::k_system, cash::k_register_layout);
+    const bool pumps = check_layout(cash::k_system, cash::k_pump_layout);
     if (ctx.role == core::Role::Host)
     {
+        // The host only reads registers, and a register field that didn't check out reads as empty.
         m_host.start(ctx.entities, m_customers, m_puppets);
     }
     else
     {
-        m_client.start(ctx.entities, m_customers);
-        m_fuel.start(ctx.entities, m_customers);
+        if (registers)
+        {
+            m_client.start(ctx.entities, m_customers);
+        }
+        if (pumps)
+        {
+            m_fuel.start(ctx.entities, m_customers);
+        }
     }
 }
 
