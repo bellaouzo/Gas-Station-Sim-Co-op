@@ -16,6 +16,7 @@
 #include "game/players/PuppetManager.h"
 #include "game/shop/FuelPriceShare.h"
 #include "game/shop/checkout/RemoteCheckout.h"
+#include "game/shop/NozzleShare.h"
 #include "game/shop/ShelfShare.h"
 #include "game/shop/StationLocks.h"
 #include "game/shop/WarehouseShare.h"
@@ -87,6 +88,7 @@ class SyncSystems
     bool on(core::Session& session, const core::ev::LockClaim& e, double now);
     bool on(core::Session& session, const core::ev::LockRelease& e, double now);
     bool on(core::Session& session, const core::ev::LockState& e, double now);
+    bool on(core::Session& session, const core::ev::NozzlePose& e, double now);
     bool on(core::Session& session, const core::ev::CustomerSpawn& e, double now);
     bool on(core::Session& session, const core::ev::CustomerGone& e, double now);
     bool on(core::Session& session, const core::ev::AiTransforms& e, double now);
@@ -119,6 +121,7 @@ class SyncSystems
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;
     StationLocks m_locks;
+    NozzleShare m_nozzles;
     ItemShare m_items;
     CustomerShare m_customers;
     RemoteCheckout m_checkout;

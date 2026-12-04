@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Wire messages can list their fields once (`k_fields`) instead of having a hand-written encoder and decoder. Every message except `Hello` and `Welcome` uses it now; the bytes on the wire are unchanged.
 
 ### Added
+- **Other players' pump nozzles:** a nozzle another player picks up now moves with them for everyone, hose included, sits in the car's fuel cap while they fuel, and goes back to the pump when they put it down or leave. Visual only. Protocol 30 (`NozzlePose`).
 - **Clients can change the fuel price:** Set price and Reset on a price board now work for clients too. The host's board applies the change, so the pumps close and reopen only in the host's game, and the new price reaches everyone. Protocol 30 (action 13).
 - **Steam names:** name tags and the player list show each player's Steam name. A name set in `[Player] Name` still wins; leaving it at `Player` uses the Steam name.
 - **Join progress on the main menu:** joining from the menu now shows a status line under the co-op buttons: looking for the room or friend, connecting, downloading the host's world with a percentage and size, and loading it. Problems stay there for 20 s. While a join runs the other co-op buttons are hidden, so a second join can't start, and a Cancel button stops it until the world starts loading. A Steam lookup that never answers gives up after 30 s.

@@ -62,6 +62,8 @@ struct ShelfDelta { PlayerId from; ShelfDeltaMsg delta; }; // host only
 struct LockClaim { PlayerId from; NetId station; };   // host only
 struct LockRelease { PlayerId from; NetId station; }; // host only
 struct LockState { LockStateMsg state; };             // client only
+// On a client, from is the player the host relayed it for.
+struct NozzlePose { PlayerId from; NozzlePoseMsg pose; };
 struct WarehouseContents { WarehouseContentsMsg contents; };  // client only
 struct WarehouseStock { WarehouseStockMsg stock; };           // client only
 struct WarehouseDelta { PlayerId from; WarehouseDeltaMsg delta; }; // host only
@@ -97,7 +99,8 @@ struct Truncated { MsgType type; };
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
                                   ev::Ended, ev::EntityBound, ev::EntityGone, ev::MoneyState, ev::MoneyDelta,
                                   ev::TimeSync, ev::ShelfContents, ev::ShelfStock, ev::ShelfDelta, ev::LockClaim,
-                                  ev::LockRelease, ev::LockState, ev::WarehouseContents, ev::WarehouseStock,
+                                  ev::LockRelease, ev::LockState, ev::NozzlePose, ev::WarehouseContents,
+                                  ev::WarehouseStock,
                                   ev::WarehouseDelta, ev::ActionRequest, ev::ActionResult, ev::ActionApplied,
                                   ev::CustomerSpawn, ev::CustomerGone, ev::AiTransforms,
                                   ev::CustomerAnim, ev::CustomerMontage, ev::CustomerTask,

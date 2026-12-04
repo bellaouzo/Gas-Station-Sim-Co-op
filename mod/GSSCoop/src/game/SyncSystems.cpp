@@ -155,6 +155,10 @@ void SyncSystems::start(core::Role role, bool suppressed)
     {
         m_locks.start(role);
     }
+    if (m_config.sync_players)
+    {
+        m_nozzles.start(m_entities, m_locks);
+    }
     if (m_config.share_items)
     {
         m_items.start(role, m_entities);
@@ -202,6 +206,7 @@ void SyncSystems::stop()
     m_shelves.stop();
     m_warehouse.stop();
     m_locks.stop();
+    m_nozzles.stop();
     m_items.stop();
     m_customers.stop();
     m_field_mirror.stop();
@@ -216,6 +221,7 @@ void SyncSystems::update(RC::Unreal::UWorld* world, RC::Unreal::UObject* local_p
     m_puppets.update(world, local_pawn, now);
     m_customers.update(world, now);
     m_items.update(world, local_pawn, now);
+    m_nozzles.update(local_pawn, now);
 }
 
 void SyncSystems::tick(core::Session& session, double now)
@@ -230,6 +236,7 @@ void SyncSystems::tick(core::Session& session, double now)
     m_shelves.tick(session, m_entities, now);
     m_warehouse.tick(session, now);
     m_locks.tick(session, m_entities, now);
+    m_nozzles.tick(session);
     m_items.tick(session, now);
     m_customers.tick(session, now);
     // A client's checkout of a host customer never reaches the host's own count, so the host's lines are set too.
@@ -310,6 +317,7 @@ bool SyncSystems::on(core::Session& session, const core::ev::RemoteLeft& e, doub
 {
     m_checkout.on_player_left(e.id);  // before the puppet goes: it is the customer's assistant
     m_puppets.remove(e.id);
+    m_nozzles.on_left(e.id, now);
     if (session.role() != core::Role::Host)
     {
         return true;

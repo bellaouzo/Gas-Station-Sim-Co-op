@@ -1,6 +1,6 @@
 # Fuel pumps
 
-> **Status:** syncing (pump lock and client fills of host customers ship; the sell price follows the host: clients repeat the host's `SetFuelSellPrice` and copy `FuelSellPrices` every second; a client's price change is made by the host's board (protocol 30), and every machine redraws its signs from the price in use; tanker refill is traced, not synced; payout formula and `ForceStopFuel` are traced-pending).
+> **Status:** syncing (pump lock, nozzle visuals and client fills of host customers ship; the sell price follows the host: clients repeat the host's `SetFuelSellPrice` and copy `FuelSellPrices` every second; a client's price change is made by the host's board (protocol 30), and every machine redraws its signs from the price in use; tanker refill is traced, not synced; payout formula and `ForceStopFuel` are traced-pending).
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (9.68-11.6 s), `research/traces/2026-12-01_fuel-price-change_board.log`, `research/traces/2026-12-01_fuel-up-with-payment.log`, `research/traces/2026-12-02_fuel-order-tanker-pour.log`, `research/traces/2026-12-02_fuel-price-board-apply-reset.log`, dump build `research/dumps/build-22000268-full` (headers, bytecode).
 > **Needed by:** "Fuel tank levels and tanker refills", "Prices sync", "Host decides fill amount and price when a client fuels a host customer".
 
@@ -157,7 +157,7 @@ Natives called from Blueprint bytecode can't be skipped (ADR 0002); the table bl
 |---|---|---|
 | `FuelStation_Bp_C:SimpleInteraction` (S) | pre | **Shipped:** skipped for anyone else while the pump is held (`StationLocks`) |
 | `FuelPistol_C:PistolUse` / `PutDownPistol` (S) | post | Lock claim and release, read through `AFuelPistolBase.PistolUser` (shipped as a poll). `PistolUse` also runs inside `OpenFuelEnter` and `StopMiniGame` |
-| `FuelStation_Bp_C:OnPistolUserchanged` (S) | post | Nozzle visuals for remote holders (attach the nozzle to the puppet) |
+| `FuelStation_Bp_C:OnPistolUserchanged` (S) | post | Not hooked. Nozzle visuals read `PistolUser` as a poll instead (`NozzleShare`) |
 | `AICharacterBase:GetAICharacterState` (N) | post | **Shipped (client):** returns `Wait` for staged replicas so the fuel cap opens the minigame |
 | `FuelEnter_00_C:SimpleInteraction` (S) | pre | Start of a fill. Shipped: logged on both sides |
 | `FuelPistol_C:StartMiniGame` / `StopMiniGame` (S) | post | Mark a pump "fuelling car X" / free. Called from `FuelMiniGame_C:Construct` / `StopFuel` |
@@ -182,7 +182,7 @@ Natives called from Blueprint bytecode can't be skipped (ADR 0002); the table bl
 | Decision / change | Who decides | Clients do |
 |---|---|---|
 | Pump lock (who holds which nozzle) | **host-arbitrated**, first claim wins. Shipped (`StationLocks`, protocol 6) | Pick-up skipped while another player holds it |
-| Nozzle visuals for remote users | owner's input, relayed by the host | Attach the nozzle and cable to the puppet; no gameplay |
+| Nozzle visuals for remote users | owner's input, relayed by the host. Shipped (`NozzleShare`, `NozzlePose`) | Move the nozzle to the holder's streamed pose and back; no gameplay |
 | Minigame input (click, turbo, stop) | **client that holds the nozzle**; the whole minigame lives in its `FuelMiniGame_C` | Run it locally |
 | Which host customer a client may fuel | **host** (`CustomerTask` with `TakeFuel_C` at that pump, nobody assisting). Shipped (`FuelClient`, `CheckoutHost`) | Stage the replica at the pump; send Serve while the nozzle is out (protocol 26); report the result |
 | Fill amount and money earned | **host**. Shipped: the host pays what the client's `Task Result` reports (`CheckoutResult.money`), within sanity limits. Next: send `SpentFuel` too and have the host compute the money from its own price (blocked on the payout trace) | Report `CheckoutResult` (+ spent fuel) |
@@ -224,6 +224,15 @@ Natives called from Blueprint bytecode can't be skipped (ADR 0002); the table bl
 - **Not yet:** the money comes from the client's pump and fuel price, the client's own tank drains, and the host's tank doesn't.
 
 Pump ids: level pumps live in `Logic_Main` and keep their object path on every machine (`FuelStation_Bp_2`; `world.md`), and `EntityRegistry` registers them by class. Pumps from upgrade sublevels are an open question in `building.md`.
+
+### Implemented: nozzle visuals for remote users (`NozzlePose`, `game/shop/NozzleShare`)
+
+- **How the nozzle hangs (bytecode):** the `FuelPistol_C` is the `ChildActor` of the pump's `Pistolet` component. `FuelPistol_C`'s ubergraph moves it with `Actor:K2_AttachToComponent`: to the player (`GSSPlayerCharacter.FirstPersonCameraComponent`, `Character.Mesh`) on pick-up, to the car's `FuelEnter` while fuelling (`AddPistolOffsetWhenConnected`), and back to `FuelStation.Pistolet` with `K2_SetActorRelativeLocation` / `Rotation` on put-down. The hose is the pump's `FuelStation_Bp_C.FuelCable` (`UCableComponent`); the pump's ubergraph calls `CableComponent:SetAttachEndTo`, and the nozzle has a `PistolCableLocation` component for its end. `PistolUserChanged` turns the cable's tick on and a timer (`DisableCableTick`) turns it off again, so on other machines the hose is frozen.
+- **Sender:** every 1/20 s each side reads its pumps' nozzles. While `PistolUser` is the local pawn (in hand or in a car's fuel cap), it sends the nozzle's world pose as `NozzlePose` (unreliable, through `PoseGate`, so a still nozzle is resent once a second). When it is back, one reliable `NozzlePose` with `held = false`. A client sends to the host; the host shows it and relays it to the other clients with `sender` set.
+- **Receiver:** `NozzleTable` (core) keeps who holds which nozzle and drops a pose older than the last one from that player, so a late unreliable pose can't undo the reliable release. A held pose for a pump the lock gives to someone else is dropped. On the first pose the nozzle's world pose and collision are recorded, collision goes off and the hose's tick goes on. The nozzle stays attached to `Pistolet` and is placed at the interpolated pose every frame (`K2_SetActorLocationAndRotation`, teleport), so the hose follows it.
+- **Put back** on release, when the holder leaves, after 4 s without a pose, and at session end (also on map load): the recorded pose and collision come back. Its parent never changed, so this restores the relative transform exactly. The hose ticks 2 s more to hang down, then goes back to its old tick state; at session end it is left ticking.
+- A nozzle the local player holds is never touched. If the hose's end is not tied to the nozzle when it is first moved, it is tied with `SetAttachEndTo(nozzle, PistolCableLocation)` and logged.
+- Off when `ShowOtherPlayers` is off. Not tested in game yet.
 
 ### Next messages
 

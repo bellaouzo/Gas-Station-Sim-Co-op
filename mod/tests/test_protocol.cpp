@@ -77,6 +77,8 @@ std::vector<Message> every_message()
         WorldBeginMsg{1300000, 0xCAFEF00Du, "AutoSave12_DM.sav", "DemoMapka"},
         WorldChunkMsg{60000, Bytes{1, 2, 3}},
         WorldAckMsg{120000},
+        NozzlePoseMsg{2, 4, 9, 3.25, true, {1, 2, 3}, {0, 90, 0}},
+        NozzlePoseMsg{1, 4, 10, 3.5, false, {}, {}},
     };
 }
 
