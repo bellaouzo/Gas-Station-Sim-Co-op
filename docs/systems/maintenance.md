@@ -1,6 +1,6 @@
 # Maintenance: dirt, trash, graffiti and repairs
 
-> **Status:** syncing. Trash and dirt lying in the world ship (`game/maintenance`, message ids 150 to 153, action 40), and trash in hands goes through item sync; untested with two players. Bins, the register sponge, graffiti, wall paint and the car wash pump are mapped (static: dumps and bytecode) but not synced.
+> **Status:** syncing. Trash and dirt lying in the world ship (`game/maintenance`, message ids 150 to 153, action 40), trash in hands goes through item sync, bin fill and emptying are host-owned (messages 210 and 211, action 100), and graffiti copies carry the host's look; untested with two players. The register sponge, wall paint and the car wash pump are mapped (static: dumps and bytecode) but not synced.
 > **Sources:** dump build `research/dumps/build-22000268-full` (headers, bytecode, object dump); traces `2026-12-01_customer-visit-angry.log`, `close-station-sign.log`, `pc-order-and-delivery.log`, `register-checkout.log`, `register-checkout-params.log`, `probe-reads-shelf-trash-time.log`. Trash pickup, throws and bins are traced in `interaction.md` and not repeated here.
 > **Needed by:** the maintenance sync cards (litter and dirt, cleaning, register durability, graffiti, garbage truck) on the Shop, Stock & Checkout and Station Building & Upgrades lists; the RNG audit (`rng.md`).
 
@@ -125,7 +125,10 @@ Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` dr
 | `Dirty_Widget_C:OnDirtyLevelUpdated_Event_0` | post | Debug only: compare the percents on both sides after a sync |
 | `GSSGameState:GetDirtyStatus` | call | Read the three percents for logs and tests |
 | `InteractableDecal:SetBeingCleaned`, `TrashItemBase:SetBeingCleaned` | post | **Host:** a claim. Use it as the lock for employee targets, so a player can't sweep what an employee is cleaning |
-| `TrashBin:EmptyTrash` | pre (client) / post (host) | **Client:** turn into `EmptyBinRequest`. **Host:** broadcast `BinState`; the spawned bag goes out through the spawn watcher |
+| `TrashBin:EmptyTrash` | n/a | Native called from `TrashBinSmall_BP_C:SimpleInteraction`, `Employee_Cleaning_C` and `GoToGarbage_C`, so it can't be blocked; the bag is spawned by `SimpleInteraction` itself, after it (trace J.5). **Used** by the host for a client's action 100, and to apply a lower `BinState` |
+| `TrashBinSmall_BP_C:SimpleInteraction` | block (client) | **Used:** a client with the bag asks the host (action 100), then runs the click itself |
+| `TrashBin:UpdateTrashBinCapacity` | post (client) | **Used:** inside the local player's `Item:UseItem`, sent as `BinFill` |
+| `TrashBin_Base_BP_C:OnOnverlapedActor`, its `Box` begin-overlap | block | **Used:** skipped outside the local player's `Item:UseItem` |
 | `CashShop_BP_C:DurabilityUpdate` | post | **Register user:** report `CurrentCashDurability`. **Others:** apply `RegisterDurability` |
 | `Event_Denis_C:SpawnDenis`, `UDenisTask:FindWallToPaint` | pre | **Client:** block (host event) |
 | `CustomizationHousePart:OnTimeUpdated_Hours` | pre (client) | **Client:** block wall wear; apply `WallPaint` |
@@ -142,9 +145,9 @@ Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` dr
 | Customer reaction to dirt (anger, leaving) | host | Suppressed with the customer AI (`customers.md`) |
 | Sweeping a decal, picking or bagging trash | the cleaning player's machine claims, host confirms | Send `CleanRequest`; hide the decal locally at once; host replies with `DirtRemoved` or rejects |
 | Employee cleaning | host (employees are host AI) | Show replicas only |
-| Bin capacity, emptying, garbage truck | host | `interaction.md` `TrashDisposed`, plus `BinState`; truck order is a request |
+| Bin capacity, emptying, garbage truck | host | **Done:** `BinState`, `BinFill`, action 100; the truck order is still per machine |
 | Register durability | the player using the register (lock owner) runs the minigame; host clamps and stores | Others apply `RegisterDurability` |
-| Graffiti (Dennis event, wall, material) | host | Suppress the event; spawn the decal from `DirtSpawned` with the wall id |
+| Graffiti (Dennis event, wall, material) | host | **Done:** the event is blocked on clients (`events.md`); the decal comes as `LitterSpawn` with its look and wall |
 | Wall paint wear and repaint | host | Apply `WallPaint`; painting is a request (building doc) |
 | Car wash pressure and pump trash | host | Apply `CarWashState`; trash through `ItemSpawned` |
 
@@ -188,7 +191,48 @@ Hypotheses for the first two-player test:
 - The client's own cleaning employees (workers run on every machine, `rng.md`) also clean the host's trash through action 40. That is accepted until worker sync.
 - A piece of trash item sync has seen and that is then bagged on a client may flash back for up to a second: item sync spawns a destroyed copy again once (`check_copies`) until the host's `ItemGone` arrives.
 
-Not covered: bin fill (`ATrashBin.CurrentCapacity`) and emptying stay per machine, so two players can each empty the same bin and both bags are shared; the register sponge, graffiti on walls (`CustomizationHousePart.InteractableDecals`), wall paint and the car wash pump.
+Graffiti (`DenisDecal_C`, `BikerDecals_C`) rides the same messages: `LitterSpawn` carries the decal's look as an optional entry (below, "Implemented: graffiti look").
+
+Not covered: the register sponge, wall paint and the car wash pump.
+
+### Implemented: trash bins (`game/maintenance/BinShare`, `TrashBins`, `core/sync/BinSync`)
+
+`BinState` (210, host to all), `BinFill` (211, client to host) and action 100 (`k_action_bin_empty`). Bins are the `TrashBin` actors `EntityRegistry` already names. Runs with `[Sharing] ShareCustomers`, like the litter.
+
+- **Host owns the fill.** It reads `ATrashBin.CurrentCapacity` and `bIsFullTrashBin` of every named bin 4 times a second and broadcasts `BinState` on change; joiners get one per bin. Everything that fills or empties a bin on the host (its player, customers' `GoToTrashBin_C`, employees, the garbage truck) shows up in that read.
+- **Throws on a client.** A bin counts trash inside the thrower's `Item:UseItem` (flows G, H and J in `interaction.md`: `TrashBin_Base_BP_C:OnOnverlapedActor` and the `Box` begin-overlap, each calling `TrashBin:UpdateTrashBinCapacity`). The client watches `UpdateTrashBinCapacity` (post) while its own player's `UseItem` runs and sends each call as `BinFill` (amount, `IgnoreLimit`); the host makes the same call on its bin. Both calls of the double count are sent, so the host ends where the thrower's game did.
+- **Overlaps outside a throw are skipped on every machine.** `TrashBin_Base_BP_C:OnOnverlapedActor` and its `Box` begin-overlap event are blocked unless the local player's `UseItem` is running. Those are copies another player threw (item sync turns collision back on when a copy comes to rest) or litter copies, and the thrower's game has already counted them; without the block the host would count a client's throw twice.
+- **A client's own bins** are put back to the host's level when they have differed from it for 2 s (counted from the last `BinState` or the client's own report). That covers the client's own employees and garbage truck, which still run there.
+- **Emptying into a bag.** The client blocks `TrashBinSmall_BP_C:SimpleInteraction` when its player holds the trash bag (`HandleActor` is an `ABigTrashBag`) and the bin has trash, and asks with action 100. The host refuses a bin that is already empty, otherwise calls `TrashBin:EmptyTrash` on its own bin and answers with the level it had. The client then runs the click itself (writing the old level back first if the host's empty level already arrived), so its game spawns the `Trash_FinalProduct_C` bag and empties its bin as in flow H. The bag is made once, on that client, and reaches everyone as a `LitterAnnounce` (the same path as any trash a client makes). A refused click shows the toast "This bin was already emptied".
+- **The host's own click** is not gated: it empties its bin and spawns the bag locally, the next read sends the empty level, and a client asking for the same bin afterwards is refused.
+- **Applying the host's level** goes through the bin's own calls so it redraws: `EmptyTrash` when the level drops, `UpdateTrashBinCapacity(difference, IgnoreLimit=True)` when it rises, then the exact values are written.
+
+Hypotheses for the first two-player test:
+- Bins count trash only inside `Item:UseItem` (seen in G, H.5 and J.7; no later landing was ever credited). If a throw that lands later is counted in single player, the overlap block loses it on every machine.
+- A copy coming to rest inside a bin would otherwise be counted on that machine (not seen in a trace; the load-time recount of bags in the container at 6.814 in `continue-from-menu.log` shows that overlaps outside a throw do count).
+- Running `TrashBinSmall_BP_C:SimpleInteraction` a round trip after the press still works: the player holds the bag tool until it is put away (H.3, 0.7 s later).
+- `UpdateTrashBinCapacity` with `IgnoreLimit=True` and `EmptyTrash` redraw a small bin and the container the same way a throw does.
+
+### Implemented: graffiti look (`game/maintenance/Graffiti`)
+
+`LitterSpawn` ends with a list of at most one `LitterDecal`, filled for `DenisDecal_C` and its child `BikerDecals_C`. It holds what `FSavedInteractableDecals` keeps for a decal, plus what the Blueprint reads in `ReceiveBeginPlay`:
+
+| Field | From |
+|---|---|
+| `array_index` (i32, -1 to 999) | `ADirtyDecal.ArrayIndex`, the material pick (`DecalArrayIndex` in the save) |
+| `red`, `green`, `blue`, `alpha` (f32) | `ADirtyDecal.Wall_Colour` |
+| `decal_pos`, `decal_rot`, `decal_scale` | the `DecalComponent`'s `RelativeLocation`, `RelativeRotation`, `RelativeScale3D` (`DecalRelativeTransform` in the save) |
+| `decal_size` | `UDecalComponent.DecalSize` |
+| `sort_order` (i32) | `UDecalComponent.SortOrder` |
+| `on_wall`, `fake` | `ADirtyDecal.SpawnedOnWall`, `DenisDecal_C.Fake` |
+| `has_wall`, `wall_pos` | the `ACustomizationHousePart` whose `InteractableDecals` lists the decal, by its location |
+
+- **Host:** when a scan names a new graffiti decal it reads the look and searches the walls once; a joiner's snapshot reads them again. A look that would fail the message checks is left out, and the copy then rolls its own material.
+- **Client copy:** spawned deferred, with `ArrayIndex`, `Wall_Colour`, `SpawnedOnWall`, `Fake` and the decal component's relative transform, size and sort order written before `FinishSpawningActor`, so `DenisDecal_C:ReceiveBeginPlay` takes the host's material instead of rolling. Then `CustomizationHousePart:AddDecal(DennisDecal)` on the wall within 50 cm of `wall_pos`, so the wall lists it.
+- **Painting over:** `CameraSnapPoint_C` destroys every decal its wall lists. On a client the copy is then missing from the next scan and goes to the host as action 40, which removes the host's decal and sends `LitterGone` to the others; on the host the decal's removal is a normal `LitterGone`. So the decal clears everywhere without forwarding the painting itself. The wall's new colour is not synced (wall paint, `WallPaint` in the draft), which is why the paint minigame stays local.
+- **Fake decals:** a vanished copy whose `fake` is set is forgotten on the client without action 40; the host's own copy goes away by itself and is sent as `LitterGone`.
+
+Hypotheses: the Blueprint keeps the rolled pick in `ArrayIndex` and only rolls when it is -1 or less (`Greater_IntInt` in the ubergraph); nothing resets the decal component's transform after BeginPlay; Dennis's wall has `AddDecal` called within the first second (else the look goes out with no wall); what `Fake` marks is unknown (a decal that removes itself is the guess from `DestroySelf` and the timer in its ubergraph).
 
 ## Randomness
 
@@ -196,7 +240,7 @@ Not covered: bin fill (`ATrashBin.CurrentCapacity`) and emptying stay per machin
 - `AIHumanBase_BP_C:ExecuteUbergraph_AIHumanBase_BP`: `KismetMathLibrary:RandomIntegerInRange`, `KismetMathLibrary:RandomFloatInRange` (next to the footprint logic; which branch is unknown).
 - `Dirty_Feet_C:ExecuteUbergraph_Dirty_Feet`: `KismetMathLibrary:RandomIntegerInRange` (decal material, cosmetic but visible).
 - `Event_Denis_C:ExecuteUbergraph_Event_Denis`: `KismetMathLibrary:RandomIntegerInRange` (spawn choice); `UDenisTask:FindWallToPaint` (native, wall pick, hypothesis).
-- `DenisDecal_C:ExecuteUbergraph_DenisDecal`: `KismetMathLibrary:RandomIntegerInRange` (graffiti material).
+- `DenisDecal_C:ExecuteUbergraph_DenisDecal`: `KismetMathLibrary:RandomIntegerInRange` (graffiti material). A client copy gets the host's `ArrayIndex` before BeginPlay.
 - `CarWash_Trash_01_C:ExecuteUbergraph_CarWash_Trash_01`: `KismetMathLibrary:RandomIntegerInRange` (tint, cosmetic).
 - `ACarWash:SpawnTrash` (native): class and spawn location (hypothesis).
 - No `RandomStream` use in any maintenance class.
@@ -230,5 +274,6 @@ Not covered: bin fill (`ATrashBin.CurrentCapacity`) and emptying stay per machin
   - `GSS2.hpp`: `AGSSGameState`, `ACentralShop`, `AAICharacterBase`, `AInteractableDecal`, `ADirtyDecal`, `ATrashItemBase`, `ATrashBin`, `ABigTrashBag`, `ABroom`, `UBroomWidget`, `AVacuumGun`, `AVacuumProjectile`, `ACashShop`, `AToilet`, `UTakeTolietTask`, `UDenisTask`, `ACustomizationHousePart`, `ACarWash`, `ACarWashTrashVolume`, `ACarWashTrash`, `UPC_GarbageDeliveryTab`, `UTrashPenaltyDataAsset`, `UGlobalEventSubsystem`, `UEmployeeShiftsHelper`, `UGSSSaveGame`, structs `FCleanLevel`, `FCleanRange`, `FWallMaterialStruct`, `FSavedTrashItems`, `FSavedTrashBin`, `FSavedDecals`, `FSavedCashShop`
   - `GSS2_enums.hpp`: `ERenown_Reasons`, `EGSS_Stat`, `ECircularMenuChoice`, `EDecalType`, `EInteractableTaskType`
 - Bytecode (`research/dumps/build-22000268-full/bytecode/`): `AIHumanBase_BP_C`, `Dirty_Widget_C`, `00_DirtyActor_C`, `Dirty_Feet_C`, `DirtyActor_PaintColor_C`, `00_TrashItem_C`, `TrashBin_Base_BP_C`, `TrashBinSmall_BP_C`, `Container_BP_C`, `Employee_Cleaning_C`, `GoToTrashBin_C`, `GoToGarbage_C`, `CashShop_BP_C`, `Toilet_BP_C`, `TakeToilet_C`, `Event_Denis_C`, `DenisDecal_C`, `CustomizationHousePart_BP_C`, `CarWash_Building_BP_C`, `CarWash_Trash_01_C`, `BP_ClearTrashVolume_C`
-- Mod source: `mod/GSSCoop/src/game/SyncSystems.cpp` (`TrashBin` is a shared actor class), `core/sync/CustomerTasks.cpp` (`TakeToilet_C`). No trash or dirt sync yet.
+- Mod source: `mod/GSSCoop/src/game/SyncSystems.cpp` (`TrashBin` is a shared actor class), `core/sync/CustomerTasks.cpp` (`TakeToilet_C`), `game/maintenance/` (litter, bins, graffiti), `core/sync/LitterSync`, `core/sync/BinSync`.
+- Bin and graffiti research (2026-12-04): `bytecode/TrashBinSmall_BP_C.txt` (`SimpleInteraction` spawns the bag with `BeginDeferredActorSpawnFromClass` and calls `EmptyTrash`; `CanBeInteractable` reads `CurrentCapacity`), `TrashBin_Base_BP_C.txt`, `GoToTrashBin_C.txt`, `Employee_Cleaning_C.txt`, `DenisDecal_C.txt`, `CustomizationHousePart_BP_C.txt`, `CameraSnapPoint_C.txt`; trace `2026-12-02_item-drop-throw-litter.log` 24.768 (the bag is spawned inside `SimpleInteraction`, after `EmptyTrash`); `GSS2.hpp` `ATrashBin`, `ADirtyDecal`, `FSavedInteractableDecals`, `ACustomizationHousePart`; `Engine.hpp` `UDecalComponent`, `USceneComponent`.
 - Related docs: `interaction.md` (trash and bins), `customers.md` (spawns, replicas), `money.md` (popularity), `shop.md` (register), `orders.md` (paid orders)

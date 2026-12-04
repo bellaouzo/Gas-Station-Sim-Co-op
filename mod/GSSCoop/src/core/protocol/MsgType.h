@@ -73,6 +73,8 @@ enum class MsgType : std::uint8_t
     RuinState = 161,
     QuestState = 170,
     QuestReport = 171,
+    BinState = 210,
+    BinFill = 211,
 };
 
 } // namespace gsscoop::core

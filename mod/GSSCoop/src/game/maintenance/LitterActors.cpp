@@ -2,7 +2,11 @@
 
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Log.h"
+#include "Graffiti.h"
 
+#include <format>
+#include <functional>
 #include <Unreal/AActor.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -57,6 +61,17 @@ core::LitterRecord litter_record(UObject* actor)
     r.item_class = class_path(actor);
     read_pose(actor, r.pos, r.rot);
     r.scale = scale_of(actor);
+    r.decal = read_graffiti(actor);
+    return r;
+}
+
+core::LitterRecord describe_litter(UObject* actor)
+{
+    core::LitterRecord r = litter_record(actor);
+    if (r.decal)
+    {
+        find_wall(actor, *r.decal);
+    }
     return r;
 }
 
@@ -95,7 +110,12 @@ UObject* LitterActors::spawn(UWorld* world, const core::LitterRecord& record)
     {
         return nullptr;
     }
-    UObject* obj = m_spawner.spawn(world, record.item_class, core::Pose{record.pos, record.rot, {}});
+    std::function<void(UObject*)> look;
+    if (record.decal)
+    {
+        look = [&record](UObject* a) { set_graffiti(a, *record.decal); };
+    }
+    UObject* obj = m_spawner.spawn(world, record.item_class, core::Pose{record.pos, record.rot, {}}, look);
     if (!obj)
     {
         return nullptr;
@@ -103,6 +123,12 @@ UObject* LitterActors::spawn(UWorld* world, const core::LitterRecord& record)
     if (!unit_scale(record.scale))
     {
         set_scale(obj, record.scale);
+    }
+    if (record.decal && record.decal->has_wall && !add_to_wall(obj, *record.decal))
+    {
+        log_warn("litter", std::format("no wall here for the graffiti at ({:.0f}, {:.0f}, {:.0f}); painting over "
+                                       "this wall will not remove it",
+                                       record.pos.x, record.pos.y, record.pos.z));
     }
     m_actors.emplace(handle_of(obj), FWeakObjectPtr(obj));
     return obj;

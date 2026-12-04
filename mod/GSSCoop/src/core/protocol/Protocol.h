@@ -1,5 +1,6 @@
 #pragma once
 // Wire messages. Keep in sync with docs/protocol.md and bump k_protocol_version on any change.
+#include "BinMessages.h"
 #include "BuildingMessages.h"
 #include "Checks.h"
 #include "core/Types.h"
@@ -291,7 +292,7 @@ using Message = std::variant<
     ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg, ItemGoneMsg, BuildingLevelMsg, MapUnlockedMsg, LevelStateMsg,
     DeliveryTruckMsg, TruckDoorMsg, PalletDoneMsg, DeliveryOrderMsg, TankLevelMsg, TankDeltaMsg, PalletCarryMsg,
     FuelOrderMsg, DeliveryComingMsg, TankerHoseMsg, WorldTogglesMsg, QuestStateMsg, QuestReportMsg, LitterSpawnMsg,
-    LitterGoneMsg, LitterAnnounceMsg, LitterSyncedMsg, GameEventsMsg, RuinStateMsg>;
+    LitterGoneMsg, LitterAnnounceMsg, LitterSyncedMsg, GameEventsMsg, RuinStateMsg, BinStateMsg, BinFillMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

@@ -47,6 +47,7 @@ class LitterShare final : public SyncSystem
     void client_strangers(SyncContext& ctx, const std::vector<core::LitterSeen>& seen);
     void purge(const std::vector<core::LitterSeen>& strangers);
     void report_clean(SyncContext& ctx, core::NetId id);
+    void name_wall(core::EntityHandle handle, core::LitterDecal& decal); // host
 
     core::ActionReply on_clean(core::PlayerId from, core::NetId id);                             // host
     void on_announce(SyncContext& ctx, core::PlayerId from, const core::LitterAnnounceMsg& msg); // host

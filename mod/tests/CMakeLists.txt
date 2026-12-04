@@ -58,6 +58,7 @@ add_executable(GSSCoopTests
     test_tanker_hose.cpp
     test_toggles.cpp
     test_quest.cpp
+    test_bins.cpp
     test_litter.cpp
     test_events.cpp
     test_map_purchase.cpp
@@ -76,6 +77,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/Authority.cpp"
     "${COOP_SRC}/core/sync/BuildingSync.cpp"
     "${COOP_SRC}/core/sync/ClockSync.cpp"
+    "${COOP_SRC}/core/sync/BinSync.cpp"
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"
     "${COOP_SRC}/core/sync/CustomerTasks.cpp"
     "${COOP_SRC}/core/sync/DeliveryStatus.cpp"

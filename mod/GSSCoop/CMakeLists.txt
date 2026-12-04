@@ -21,6 +21,7 @@ add_library(${TARGET} SHARED
     src/core/session/WorldTransfer.cpp
 
     src/core/sync/Authority.cpp
+    src/core/sync/BinSync.cpp
     src/core/sync/BuildingSync.cpp
     src/core/sync/ClockSync.cpp
     src/core/sync/CustomerRoster.cpp
@@ -115,9 +116,13 @@ add_library(${TARGET} SHARED
     src/game/items/ItemReplicas.cpp
     src/game/items/ItemShare.cpp
 
+    src/game/maintenance/BinReceive.cpp
+    src/game/maintenance/BinShare.cpp
+    src/game/maintenance/Graffiti.cpp
     src/game/maintenance/LitterActors.cpp
     src/game/maintenance/LitterReceive.cpp
     src/game/maintenance/LitterShare.cpp
+    src/game/maintenance/TrashBins.cpp
 
     src/game/mirror/CallForward.cpp
     src/game/mirror/FieldMirror.cpp

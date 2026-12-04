@@ -35,5 +35,7 @@ class LitterActors
 };
 
 core::LitterRecord litter_record(RC::Unreal::UObject* actor);
+// litter_record plus the wall a graffiti decal is listed on, which takes a search of every wall.
+core::LitterRecord describe_litter(RC::Unreal::UObject* actor);
 
 } // namespace gsscoop::game

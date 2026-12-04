@@ -46,8 +46,7 @@ void LitterShare::on_join(SyncContext& ctx, core::PlayerId id)
         if (actor)
         {
             // Where it lies now: it may have been carried or knocked since it appeared.
-            const core::LitterRecord r = litter_record(actor);
-            ctx.out.to_player(id, core::LitterSpawnMsg{piece, r.item_class, r.pos, r.rot, r.scale, 0});
+            ctx.out.to_player(id, core::spawn_msg(piece, describe_litter(actor), 0));
             ++sent;
         }
     }
@@ -79,7 +78,7 @@ void LitterShare::on_announce(SyncContext& ctx, core::PlayerId from, const core:
     {
         return;
     }
-    const core::LitterRecord record{msg.item_class, msg.pos, msg.rot, msg.scale};
+    const core::LitterRecord record{msg.item_class, msg.pos, msg.rot, msg.scale, std::nullopt};
     const core::NetId id = ctx.entities.allocate_id();
     // Item sync may already have made a copy of it here, if the player picked it up.
     const auto seen = m_actors.scan();
@@ -99,7 +98,7 @@ void LitterShare::on_announce(SyncContext& ctx, core::PlayerId from, const core:
     }
     m_table.put(id, record);
     m_table.bind(id, handle);
-    ctx.out.broadcast(core::LitterSpawnMsg{id, msg.item_class, msg.pos, msg.rot, msg.scale, msg.token});
+    ctx.out.broadcast(core::spawn_msg(id, record, msg.token));
     log_info(k_system, std::format("player {}'s {} is {} now ({})", from, short_class_name(msg.item_class), id,
                                    match.empty() ? "spawned here" : "this game's copy"));
 }
@@ -110,7 +109,7 @@ void LitterShare::on_spawn(const core::LitterSpawnMsg& msg)
     {
         return;
     }
-    m_table.put(msg.id, core::LitterRecord{msg.item_class, msg.pos, msg.rot, msg.scale});
+    m_table.put(msg.id, core::record_of(msg));
     if (msg.token == 0)
     {
         return; // matched or spawned on the next scan

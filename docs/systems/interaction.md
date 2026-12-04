@@ -198,8 +198,8 @@ The generic pieces in `ADDING.md` cover most of this: spawn sync for actors crea
 | What each player holds | holder streams the item's pose, host relays | **Shipped for products**: the real item floats where the holder's hand is, interpolated, with physics and collision off. Nothing is attached to the puppet |
 | Released item motion | the releasing player simulates (it saw the throw) and streams the transform; host relays | **Shipped for products**: the item is kinematic and interpolated, like `AiTransforms` |
 | Final rest transform | releasing player reports when the item's pose stays put, host commits | **Shipped for products**: everyone snaps to it, collision on and physics off. The game turns physics on again for the next throw (hypothesis) |
-| Bin credited, `CurrentCapacity`, full state | host | Skip the local `UpdateTrashBinCapacity` result; apply the host's `ATrashBin.CurrentCapacity` with the field mirror |
-| Empty a small bin into a bag | host | Forward `TrashBinSmall_BP_C:SimpleInteraction` with call forwarding; the bag arrives by spawn sync |
+| Bin credited, `CurrentCapacity`, full state | host | **Done** (`maintenance.md`, "Implemented: trash bins"): the thrower's `UpdateTrashBinCapacity` calls go to the host as `BinFill`, and the host's level comes back as `BinState` |
+| Empty a small bin into a bag | host | **Done:** `TrashBinSmall_BP_C:SimpleInteraction` waits for the host's yes (action 100), then runs on the client, whose bag is shared by the litter sync |
 | Thrown trash hitting an NPC | host (hypothesis: the host checks the streamed item against its own NPCs) | Ignore local `OnAiCharacterOverlap` on puppets |
 | Bags inside the container, trash removal | host | Apply spawn sync's destroy; never destroy trash locally (`maintenance.md`) |
 | Station user (register, pump) | host lock table | **Shipped** (`game/shop/StationLocks`, protocol 6): `CashShop_BP_C:SimpleInteraction` and `FuelStation_Bp_C:SimpleInteraction` are skipped while another player holds the station |

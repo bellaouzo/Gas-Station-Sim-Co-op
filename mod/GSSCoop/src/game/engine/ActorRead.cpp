@@ -57,6 +57,27 @@ bool actor_hidden(UObject* actor)
     return hidden && hidden->GetPropertyValueInContainer(actor);
 }
 
+std::optional<bool> read_bool_property(UObject* obj, const wchar_t* name)
+{
+    auto* prop = obj ? obj->GetPropertyByNameInChain(name) : nullptr;
+    if (!prop || !prop->IsA<FBoolProperty>())
+    {
+        return std::nullopt;
+    }
+    return static_cast<FBoolProperty*>(prop)->GetPropertyValueInContainer(obj);
+}
+
+bool write_bool_property(UObject* obj, const wchar_t* name, bool value)
+{
+    auto* prop = obj ? obj->GetPropertyByNameInChain(name) : nullptr;
+    if (!prop || !prop->IsA<FBoolProperty>())
+    {
+        return false;
+    }
+    static_cast<FBoolProperty*>(prop)->SetPropertyValueInContainer(obj, value);
+    return true;
+}
+
 core::Vec3 actor_location(UObject* actor)
 {
     const auto l = static_cast<AActor*>(actor)->K2_GetActorLocation();
