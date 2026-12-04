@@ -1,6 +1,6 @@
 # Interaction & held items
 
-> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players. Trash, tools, the pallet and bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
+> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools, the pallet and bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log`, `research/traces/2026-12-01_probe-reads-shelf-trash-time.log`, `research/traces/2026-12-02_item-drop-throw-litter.log` (GSSTracer, with parameter values), dump builds `research/dumps/build-22000268` and `research/dumps/build-22000268-full` (bytecode).
 > **Needed by:** "Item pickup, drop and throw sync".
 
@@ -213,7 +213,7 @@ The generic pieces in `ADDING.md` cover most of this: spawn sync for actors crea
 
 ### Implemented: held items (protocol 27, `game/items`)
 
-`ItemSpawn` (110) to `ItemGone` (115) in `docs/protocol.md`, "Items". `[Sharing] ShareItems`. Covers shop products (`AGasStationProduct`): taken off a shelf or out of stock, carried, dropped, thrown, picked up again and put on a shelf. Trash (`ATrashItemBase`), tools (`AKeyItem`), the pallet and the register's belt products are left alone.
+`ItemSpawn` (110) to `ItemGone` (115) in `docs/protocol.md`, "Items". `[Sharing] ShareItems`. Covers shop products (`AGasStationProduct`): taken off a shelf or out of stock, carried, dropped, thrown, picked up again and put on a shelf. Trash (`ATrashItemBase`, full bags included) in hands goes through it too; where trash lies, appears and is cleaned up is `maintenance.md`'s litter sync. Tools (`AKeyItem`), the pallet and the register's belt products are left alone.
 
 - **`HeldItems`** reads the local pawn's `HandleActor` every frame. A product appearing there is a pickup, and it leaving is a release (the actor still exists: it was dropped or thrown) or the end of the item (the actor is gone or hidden: put on a shelf). A released item is watched until its pose stays put (`core/sync/ItemMotion`); there is no landing call (flow J).
 - **`ItemShare`** reports those changes (the host to its own `core::ItemTable`, a client to the host), streams the pose of every item this machine moves at 20 Hz, and applies other players' items. The host names new items; a client asks with `ItemAnnounce`.
