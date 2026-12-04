@@ -29,21 +29,27 @@ class EventClient
 {
   public:
     static constexpr int k_max_starts = 3;
+    // How long an event the host no longer runs may stay here (its own ending fades out) before it is
+    // finished by force.
+    static constexpr double k_end_grace = 20.0;
 
     struct Plan
     {
         std::vector<RunningEvent> start;
-        std::vector<std::string> end; // classes
+        std::vector<std::string> end;   // classes to end the game's own way
+        std::vector<std::string> force; // classes still here long after the host's ended
     };
 
     void on_events(const GameEventsMsg& msg);
-    // local: the mirrored classes running on this machine. Nothing is planned before the host's first list.
-    Plan plan(const std::set<std::string>& local);
+    // running: the mirrored classes running on this machine. present: the mirrored classes with anything
+    // left here, an event in any state or its visuals. Nothing is planned before the host's first list.
+    Plan plan(const std::set<std::string>& running, const std::set<std::string>& present, double now);
     void clear();
 
   private:
     std::map<std::string, RunningEvent> m_wanted;
     std::map<std::string, int> m_starts; // per class, reset when the host's event ends
+    std::map<std::string, double> m_unwanted_since;
     bool m_synced{};
 };
 

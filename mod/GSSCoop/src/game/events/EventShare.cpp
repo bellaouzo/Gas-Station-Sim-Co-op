@@ -161,17 +161,24 @@ void EventShare::client_events(SyncContext& ctx)
     {
         return;
     }
-    std::set<std::string> local;
+    // An event that is ending (Finish set) no longer counts as running but is still here until it finishes.
+    std::set<std::string> running;
+    std::set<std::string> present = events_showing();
     std::vector<std::pair<std::string, FWeakObjectPtr>> objects;
     for (UObject* e : active_events(gs))
     {
-        if (mirrored_event(short_class(e)) && read_event(e))
+        if (mirrored_event(short_class(e)))
         {
-            local.insert(class_path(e));
-            objects.emplace_back(class_path(e), FWeakObjectPtr(e));
+            const std::string path = class_path(e);
+            present.insert(path);
+            objects.emplace_back(path, FWeakObjectPtr(e));
+            if (read_event(e))
+            {
+                running.insert(path);
+            }
         }
     }
-    const auto plan = m_client.plan(local);
+    const auto plan = m_client.plan(running, present, ctx.now);
     for (const auto& e : plan.start)
     {
         const bool ok = spawn_event(m_classes, find_local_controller(), e);
@@ -182,12 +189,27 @@ void EventShare::client_events(SyncContext& ctx)
     {
         for (auto& [path, weak] : objects)
         {
-            if (path == cls && end_event(weak.Get()))
+            if (path == cls && read_event(weak.Get()) && end_event(weak.Get()))
             {
                 log_info(k_system,
                          std::format("host's {} ended; ending ours at the next game minute", short_class_name(cls)));
             }
         }
+    }
+    for (const auto& cls : plan.force)
+    {
+        int finished = 0;
+        for (auto& [path, weak] : objects)
+        {
+            if (path == cls && finish_event(weak.Get()))
+            {
+                ++finished;
+            }
+        }
+        const int stopped = stop_event_visuals(cls);
+        log_info(k_system, std::format("host's {} is over but ours was still here; finished {} event(s), stopped {} "
+                                       "storm spawner(s)",
+                                       short_class_name(cls), finished, stopped));
     }
 }
 

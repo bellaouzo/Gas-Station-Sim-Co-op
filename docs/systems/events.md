@@ -95,7 +95,7 @@ Generic pieces: neither table fits. `SpawnEvent` is static, its controller argum
 ### Implemented: sandstorm and ruins (`game/events/`)
 
 - `core/sync/EventSync` (`EventHost`, `EventClient`, `RuinHost`, `RuinClient`); tests in `mod/tests/test_events.cpp`.
-- `game/events/EventShare`: the host polls `ActiveEvents` and the ruin spawners (tracked in `EntityRegistry` as `RuinSpawner`) once a second. A client starts a missing host event with `SpawnEvent` (three tries at most per storm), ends an extra one by zeroing its `CurrentTime` and `MaxTime` so its own minute tick finishes it, calls `TrySpawnRuin` (three tries) and destroys ruins the host lacks.
+- `game/events/EventShare`: the host polls `ActiveEvents` and the ruin spawners (tracked in `EntityRegistry` as `RuinSpawner`) once a second. A client starts a missing host event with `SpawnEvent` (three tries at most per storm), ends an extra one by zeroing its `CurrentTime` and `MaxTime` so its own minute tick finishes it (with its fade and `EnableSandstorm(false)`, as on the host). If the event (in any state, `Finish` included) or a storm actor (`SandstormSpawner_BP_C.P_Sandstorm`) is still here 20 s after the host's list dropped it, the client calls `GSSEvent:FinishEvent` on it and `EnableSandstorm(false)` on the spawners still showing a storm. In the 2026-12-04 test the client's storm kept going after the host's ended and the zeroing never ran, because the client copy no longer read as running. It calls `TrySpawnRuin` (three tries) and destroys ruins the host lacks.
 - Runs with `[Sharing] ShareCustomers`, the setting that also blocks the clients' own rolls.
 
 ## Randomness

@@ -3,6 +3,8 @@
 #include "core/protocol/Protocol.h"
 
 #include <optional>
+#include <set>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -27,6 +29,12 @@ std::optional<core::RunningEvent> read_event(RC::Unreal::UObject* event);
 bool spawn_event(ReplicaSpawner& classes, RC::Unreal::UObject* controller, const core::RunningEvent& event);
 // Sets both of the event's times to zero, so its next minute tick finishes it the game's own way.
 bool end_event(RC::Unreal::UObject* event);
+// GSSEvent:FinishEvent at once, skipping the event's own ending.
+bool finish_event(RC::Unreal::UObject* event);
+// Mirrored event classes whose visuals show here (a sandstorm's storm actor), with or without the event.
+std::set<std::string> events_showing();
+// Takes down what an event of this class shows, the way its own ending does. Returns how many pieces.
+int stop_event_visuals(const std::string& event_class);
 
 // RuinSpawner.SpawnedRuin, if it holds a live ruin
 RC::Unreal::UObject* spawned_ruin(RC::Unreal::UObject* spawner);

@@ -21,6 +21,7 @@ using namespace RC::Unreal;
 
 // The sandstorm itself; Event_Sandstorm only rolls when to spawn it and stays blocked on clients.
 constexpr const wchar_t* k_mirrored[] = {L"Event_SandstormSpawn_C"};
+constexpr const char* k_storm_event = "/Game/Blueprints/Events/Events/Event_SandstormSpawn.Event_SandstormSpawn_C";
 
 constexpr std::int32_t k_max_events = 1000;
 
@@ -59,6 +60,22 @@ RawTime raw_of(const core::EventClock& c)
 RawEventTime* event_time(UObject* event)
 {
     return event ? event->GetValuePtrByPropertyNameInChain<RawEventTime>(STR("GSSEventTime")) : nullptr;
+}
+
+// The two placed SandstormSpawner_BP_C; P_Sandstorm is the storm actor EnableSandstorm(true) spawned.
+std::vector<UObject*> storm_spawners_showing()
+{
+    std::vector<UObject*> found;
+    UObjectGlobals::FindAllOf(STR("SandstormSpawner_BP_C"), found);
+    std::vector<UObject*> out;
+    for (UObject* spawner : found)
+    {
+        if (live_actor(spawner) && actor_field(spawner, STR("P_Sandstorm")))
+        {
+            out.push_back(spawner);
+        }
+    }
+    return out;
 }
 
 } // namespace
@@ -138,6 +155,40 @@ bool end_event(UObject* event)
     t->current = RawTime{};
     t->max = RawTime{};
     return true;
+}
+
+bool finish_event(UObject* event)
+{
+    FunctionCall call(event, STR("FinishEvent"));
+    return call.invoke();
+}
+
+std::set<std::string> events_showing()
+{
+    std::set<std::string> out;
+    if (!storm_spawners_showing().empty())
+    {
+        out.insert(k_storm_event);
+    }
+    return out;
+}
+
+int stop_event_visuals(const std::string& event_class)
+{
+    if (event_class != k_storm_event)
+    {
+        return 0;
+    }
+    int stopped = 0;
+    for (UObject* spawner : storm_spawners_showing())
+    {
+        FunctionCall call(spawner, STR("EnableSandstorm"));
+        if (call.set<bool>("Enable", false) && call.invoke())
+        {
+            ++stopped;
+        }
+    }
+    return stopped;
 }
 
 UObject* spawned_ruin(UObject* spawner)
