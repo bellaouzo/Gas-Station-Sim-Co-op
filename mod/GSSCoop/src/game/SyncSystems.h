@@ -10,6 +10,7 @@
 #include "game/economy/ClockShare.h"
 #include "game/economy/MoneyShare.h"
 #include "game/engine/EntityRegistry.h"
+#include "game/events/EventShare.h"
 #include "game/items/ItemShare.h"
 #include "game/maintenance/LitterShare.h"
 #include "game/mirror/CallForward.h"
@@ -125,6 +126,7 @@ class SyncSystems
     FuelPriceShare m_fuel_price{m_actions};
     ToggleShare m_toggles{m_actions};
     QuestShare m_quests;
+    EventShare m_events;
     // In tick order; stopped in reverse.
     std::vector<Entry> m_list;
     SyncRouter m_router;

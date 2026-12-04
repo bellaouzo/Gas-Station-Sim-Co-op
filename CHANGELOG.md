@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Doors, levers and switches:** the warehouse door lever and side door, the open sign, the car wash levers and the sewer doors and switches follow the host. A client's click is made in the host's game, so the host's delivery truck drives into the warehouse when a client opens it. Setting `ShareDoors`, on by default. Protocol 31 (`WorldToggles`, action 30).
 - **Shared quests:** clients follow the host's quest lines, objectives and counts. A client's own progress on a player objective goes to the host, and quest rewards are paid once, by the host. Protocol 31 (`QuestState`, `QuestReport`).
 - **Shared trash and dirt:** litter, footprints and full trash bags are the host's, and cleaning one up on any machine removes it everywhere. A joiner gets the host's current mess, and trash in hand shows for everyone. Protocol 31 (`LitterSpawn`, `LitterGone`, `LitterAnnounce`, `LitterSynced`, action 40).
+- **Sandstorms on clients:** the host's sandstorm now runs on clients too, and its sand ruins appear and go in the same places. A joiner gets a storm already running. Protocol 31 (`GameEvents`, `RuinState`).
 - **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
 
 ### Changed

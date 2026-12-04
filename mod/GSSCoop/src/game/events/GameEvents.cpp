@@ -1,0 +1,154 @@
+#include "GameEvents.h"
+
+#include "game/engine/ActorRead.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/RawTypes.h"
+#include "game/engine/ReplicaSpawn.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <Unreal/AActor.hpp>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+// The sandstorm itself; Event_Sandstorm only rolls when to spawn it and stays blocked on clients.
+constexpr const wchar_t* k_mirrored[] = {L"Event_SandstormSpawn_C"};
+
+constexpr std::int32_t k_max_events = 1000;
+
+struct RawTime
+{
+    std::int32_t minutes;
+    std::int32_t hours;
+    std::int32_t days;
+    float time_of_day;
+};
+
+// FGSSEventTime in UE 4.27. EventsProgress stays an empty array.
+struct RawEventTime
+{
+    UObject* event_class;
+    bool enabled;
+    RawTime current;
+    RawTime max;
+    RawArray progress;
+};
+static_assert(sizeof(RawEventTime) == 0x40);
+static_assert(offsetof(RawEventTime, current) == 0x0C);
+static_assert(offsetof(RawEventTime, max) == 0x1C);
+static_assert(offsetof(RawEventTime, progress) == 0x30);
+
+core::EventClock clock_of(const RawTime& t)
+{
+    return {t.days, t.hours, t.minutes, t.time_of_day};
+}
+
+RawTime raw_of(const core::EventClock& c)
+{
+    return {c.minutes, c.hours, c.days, c.time_of_day};
+}
+
+RawEventTime* event_time(UObject* event)
+{
+    return event ? event->GetValuePtrByPropertyNameInChain<RawEventTime>(STR("GSSEventTime")) : nullptr;
+}
+
+} // namespace
+
+bool mirrored_event(std::wstring_view class_name)
+{
+    for (const wchar_t* name : k_mirrored)
+    {
+        if (class_name == name)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::vector<UObject*> active_events(UObject* game_state)
+{
+    std::vector<UObject*> out;
+    const auto* arr =
+        game_state ? game_state->GetValuePtrByPropertyNameInChain<RawArray>(STR("ActiveEvents")) : nullptr;
+    if (!arr || arr->num < 0 || arr->num > k_max_events || arr->num > arr->max || (arr->num > 0 && !arr->data))
+    {
+        return out;
+    }
+    for (std::int32_t i = 0; i < arr->num; ++i)
+    {
+        UObject* e = reinterpret_cast<UObject**>(arr->data)[i];
+        if (e && !e->IsUnreachable() && !e->HasAnyFlags(RF_ClassDefaultObject))
+        {
+            out.push_back(e);
+        }
+    }
+    return out;
+}
+
+std::optional<core::RunningEvent> read_event(UObject* event)
+{
+    const RawEventTime* t = event_time(event);
+    if (!t)
+    {
+        return std::nullopt;
+    }
+    if (const auto* finish = event->GetValuePtrByPropertyNameInChain<bool>(STR("Finish")); finish && *finish)
+    {
+        return std::nullopt;
+    }
+    return core::RunningEvent{class_path(event), clock_of(t->current), clock_of(t->max)};
+}
+
+bool spawn_event(ReplicaSpawner& classes, UObject* controller, const core::RunningEvent& event)
+{
+    UClass* cls = classes.load_class(event.event_class);
+    UObject* library =
+        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/GSS2.Default__GSSFunctionLibrary"));
+    if (!cls || !library || !controller)
+    {
+        return false;
+    }
+    RawEventTime t{};
+    t.event_class = cls;
+    t.enabled = true;
+    t.current = raw_of(event.current);
+    t.max = raw_of(event.max);
+    FunctionCall spawn(library, STR("SpawnEvent"));
+    return spawn.set<UObject*>("PlayerController", controller) && spawn.set<RawEventTime>("GSSEventTime", t) &&
+           spawn.invoke();
+}
+
+bool end_event(UObject* event)
+{
+    RawEventTime* t = event_time(event);
+    if (!t)
+    {
+        return false;
+    }
+    t->current = RawTime{};
+    t->max = RawTime{};
+    return true;
+}
+
+UObject* spawned_ruin(UObject* spawner)
+{
+    return spawner ? actor_field(spawner, STR("SpawnedRuin")) : nullptr;
+}
+
+bool try_spawn_ruin(UObject* spawner)
+{
+    FunctionCall call(spawner, STR("TrySpawnRuin"));
+    return call.invoke();
+}
+
+} // namespace gsscoop::game

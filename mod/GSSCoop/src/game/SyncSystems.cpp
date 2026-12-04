@@ -54,6 +54,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_fuel_price, [](const Config& c) { return c.replay_host_calls; }, true},
         {&m_toggles, [](const Config& c) { return c.share_doors; }, false},
         {&m_quests, [](const Config&) { return true; }, false},
+        // Clients skip their own event rolls with shared customers.
+        {&m_events, [](const Config& c) { return c.share_customers; }, false},
         {&m_actions, [](const Config&) { return true; }, false},
     };
     m_router.on<core::EntityBindMsg>(

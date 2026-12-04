@@ -59,6 +59,7 @@ add_executable(GSSCoopTests
     test_toggles.cpp
     test_quest.cpp
     test_litter.cpp
+    test_events.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -79,6 +80,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/DeliveryStatus.cpp"
     "${COOP_SRC}/core/sync/DeliverySync.cpp"
     "${COOP_SRC}/core/sync/EntityTable.cpp"
+    "${COOP_SRC}/core/sync/EventSync.cpp"
     "${COOP_SRC}/core/sync/FieldSync.cpp"
     "${COOP_SRC}/core/sync/FuelPriceSync.cpp"
     "${COOP_SRC}/core/sync/FuelOrderSync.cpp"

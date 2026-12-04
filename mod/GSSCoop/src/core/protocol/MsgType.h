@@ -69,6 +69,8 @@ enum class MsgType : std::uint8_t
     LitterGone = 151,
     LitterAnnounce = 152,
     LitterSynced = 153,
+    GameEvents = 160,
+    RuinState = 161,
     QuestState = 170,
     QuestReport = 171,
 };
