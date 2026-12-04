@@ -1,0 +1,73 @@
+#pragma once
+// Trunk loot of the host's customer cars (docs/systems/customers.md, "Implemented: trunk loot"). The host
+// sends each car's trunk and decides who loots it; a client writes it onto its replica car and asks the host
+// before its player takes the loot. Game thread only.
+#include "core/session/Actions.h"
+#include "core/sync/TrunkSync.h"
+#include "game/engine/ReplicaSpawn.h"
+#include "game/SyncSystem.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <span>
+#include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
+#include <vector>
+
+namespace gsscoop::game
+{
+
+class CustomerShare;
+class HookCall;
+class Notices;
+class PlayerActions;
+
+class TrunkShare final : public SyncSystem
+{
+  public:
+    TrunkShare(PlayerActions& actions, CustomerShare& customers, Notices& notices)
+        : m_actions(actions), m_customers(customers), m_notices(notices)
+    {
+    }
+
+    void install(HookRegistry& hooks) override;
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
+    void tick(SyncContext& ctx) override;
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+    std::string dump() const override;
+
+  private:
+    static constexpr double k_poll_interval = 0.5;
+
+    // true skips the game's own open
+    bool on_open(HookCall& call);
+    void poll_host(SyncContext& ctx);
+    void write_replicas(SyncContext& ctx);
+    void ask(SyncContext& ctx, core::NetId vehicle);
+    void on_answer(core::NetId vehicle, core::ActionStatus status); // client
+    RC::Unreal::UObject* host_trunk(core::NetId vehicle) const;
+    RC::Unreal::UObject* replica_trunk(core::NetId vehicle) const;
+    core::NetId host_vehicle_of(RC::Unreal::UObject* trunk) const;
+    core::NetId replica_vehicle_of(RC::Unreal::UObject* trunk) const;
+
+    core::ActionReply on_loot(core::PlayerId from, core::NetId vehicle); // host
+    core::ActionReply on_lock(core::PlayerId from, core::NetId vehicle,
+                              std::span<const std::uint8_t> args); // host
+
+    PlayerActions& m_actions;
+    CustomerShare& m_customers;
+    Notices& m_notices;
+    core::TrunkHost m_host;
+    core::TrunkClient m_client;
+    ReplicaSpawner m_classes;                                    // client: card classes
+    std::map<core::NetId, RC::Unreal::FWeakObjectPtr> m_written; // client: the trunk each state went into
+    std::vector<core::NetId> m_to_ask;                           // client: opens skipped since the last tick
+    bool m_show{};                                               // client: shows the host's cars
+    double m_next_poll{};
+    std::size_t m_loots{};
+};
+
+} // namespace gsscoop::game

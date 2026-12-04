@@ -1,0 +1,102 @@
+#pragma once
+// Car trunks (docs/systems/customers.md, "Implemented: trunk loot"). The host rolls every trunk and decides
+// who loots it; clients show the host's trunks on their replica cars and ask before looting one.
+#include "core/protocol/Protocol.h"
+#include "core/Types.h"
+
+#include <map>
+#include <optional>
+#include <set>
+#include <span>
+#include <vector>
+
+namespace gsscoop::core
+{
+
+// A client opened a replica's trunk; the entity is the car's id. Accepted once per trunk.
+inline constexpr ActionId k_action_trunk_loot = 80;
+// A client's lockpicking changed a replica's lock; the entity is the car's id, args from encode_trunk_lock.
+inline constexpr ActionId k_action_trunk_lock = 81;
+
+struct TrunkLock
+{
+    std::int32_t picks{};
+    bool locked{};
+
+    bool operator==(const TrunkLock&) const = default;
+};
+
+Bytes encode_trunk_lock(const TrunkLock& lock);
+std::optional<TrunkLock> decode_trunk_lock(std::span<const std::uint8_t> data);
+
+TrunkLock lock_of(const TrunkLootMsg& trunk);
+bool has_loot(const TrunkLootMsg& trunk);
+// The trunk once looted: the lock as it is, nothing inside.
+TrunkLootMsg emptied(TrunkLootMsg trunk);
+// A client's lockpicking can use up picks and open the lock, never give picks back or lock it again.
+TrunkLock merge_lock(const TrunkLock& host, const TrunkLock& reported);
+
+class TrunkHost
+{
+  public:
+    // The message to broadcast when the trunk differs from what clients last got. A looted trunk goes out
+    // emptied, whatever the game left in it.
+    std::optional<TrunkLootMsg> observe(const TrunkLootMsg& read);
+    // Forgets the trunks of cars not in live.
+    void keep_only(const std::set<NetId>& live);
+    std::vector<TrunkLootMsg> snapshot() const;
+
+    // First one wins: false if the trunk was looted already or holds nothing.
+    bool grant(const TrunkLootMsg& current);
+    // The host's own player opened it.
+    void mark_looted(NetId vehicle) { m_looted.insert(vehicle); }
+    bool looted(NetId vehicle) const { return m_looted.contains(vehicle); }
+    std::size_t size() const { return m_sent.size(); }
+    void clear();
+
+  private:
+    std::map<NetId, TrunkLootMsg> m_sent;
+    std::set<NetId> m_looted;
+};
+
+class TrunkClient
+{
+  public:
+    void on_state(const TrunkLootMsg& msg);
+    const TrunkLootMsg* find(NetId vehicle) const;
+    std::vector<NetId> ids() const;
+    // The host's trunk still has to be written onto the replica.
+    bool dirty(NetId vehicle) const;
+    void written(NetId vehicle);
+    // Written again on the next pass (the replica car was spawned anew).
+    void rewrite(NetId vehicle);
+    void forget(NetId vehicle);
+
+    // A lock read off a written replica: the report to send when it differs from the host's lock, once per
+    // change.
+    std::optional<TrunkLock> lock_report(NetId vehicle, const TrunkLock& seen);
+
+    // One loot request per trunk at a time.
+    bool begin_ask(NetId vehicle) { return m_asking.insert(vehicle).second; }
+    void end_ask(NetId vehicle) { m_asking.erase(vehicle); }
+    // The host said yes: the game's own open of this trunk goes through once.
+    void allow_open(NetId vehicle) { m_allowed.insert(vehicle); }
+    bool take_open(NetId vehicle) { return m_allowed.erase(vehicle) > 0; }
+
+    std::size_t size() const { return m_trunks.size(); }
+    void clear();
+
+  private:
+    struct Entry
+    {
+        TrunkLootMsg state;
+        bool dirty{true};
+        std::optional<TrunkLock> reported;
+    };
+
+    std::map<NetId, Entry> m_trunks;
+    std::set<NetId> m_asking;
+    std::set<NetId> m_allowed;
+};
+
+} // namespace gsscoop::core

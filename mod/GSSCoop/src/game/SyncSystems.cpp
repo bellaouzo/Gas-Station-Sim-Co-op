@@ -38,6 +38,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         // Replicas only replace customers the client no longer spawns itself.
         {&m_customers, [](const Config& c) { return c.share_customers; }, false},
         {&m_notifications, [](const Config&) { return true; }, false},
+        // The trunks of the host's cars; a client's own trunk rolls are skipped with shared customers.
+        {&m_trunks, [](const Config& c) { return c.share_customers; }, false},
         {&m_checkout, [](const Config& c) { return c.share_customers && c.serve_host_customers; }, false},
         // Stopped before the customers, whose replica trucks it empties first.
         {&m_delivery, [](const Config& c) { return c.share_customers && c.share_warehouse; }, false},

@@ -155,6 +155,17 @@ inline std::vector<core::Message> every_message()
         GameEventsMsg{{}},
         RuinStateMsg{{12, 13, 40}},
         RuinStateMsg{{}},
+        TrunkLootMsg{14,
+                     2,
+                     3,
+                     1,
+                     4,
+                     true,
+                     false,
+                     8.09f,
+                     {TrunkItem{"/Game/Blueprints/Items/Food/Chips.Chips_C", 2}},
+                     {TrunkItem{"/Game/Blueprints/Collectibles/Cards/Card_07.Card_07_C", 1}}},
+        TrunkLootMsg{15, -1, 0, 0, 0, false, true, 0.f, {}, {}},
     };
 }
 
