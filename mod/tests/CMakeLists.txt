@@ -15,6 +15,7 @@ add_executable(GSSCoopTests
     TestMain.cpp
     test_bytes.cpp
     test_protocol.cpp
+    test_protocol_fuzz.cpp
     test_fields.cpp
     test_interpolator.cpp
     test_session.cpp
