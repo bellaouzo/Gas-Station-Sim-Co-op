@@ -32,6 +32,7 @@ class Overlay
 
   private:
     void draw(HookCall& call);
+    bool has_content() const;
     RC::Unreal::UObject* font();
     void check_draw_seen(double now);
 
@@ -47,6 +48,7 @@ class Overlay
     double m_waiting_since{-1.0};
     bool m_no_draw_logged{};
     double m_last_draw{-1.0};
+    bool m_had_content{};
     TextMetrics m_metrics;
     HudIcons m_icons;
     ToastStack m_toasts;

@@ -4,10 +4,13 @@
 #include "Log.h"
 
 #include <Unreal/AActor.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
+#include <Unreal/UnrealInitializer.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <map>
@@ -34,6 +37,64 @@ std::wstring short_class_name(std::string_view path)
 {
     const auto dot = path.rfind('.');
     return widen(dot == std::string_view::npos ? path : path.substr(dot + 1));
+}
+
+// FindAllOf for several class names at once. Through the engine's hash tables each FindAllOf is cheap,
+// far cheaper than one walk over every object, so those stay. Without the tables every FindAllOf walks
+// all objects; then the names share one walk that matches the way FindAllOf does.
+std::vector<std::vector<UObject*>> find_all_of(const std::vector<std::wstring>& names)
+{
+    std::vector<std::vector<UObject*>> found(names.size());
+    if (names.empty())
+    {
+        return found;
+    }
+    if (UnrealInitializer::ShouldUseHashTables())
+    {
+        for (std::size_t i = 0; i < names.size(); ++i)
+        {
+            UObjectGlobals::FindAllOf(names[i], found[i]);
+        }
+        return found;
+    }
+    std::vector<FName> fnames;
+    for (const auto& name : names)
+    {
+        fnames.emplace_back(name);
+    }
+    std::vector<char> hit(names.size());
+    UObjectGlobals::ForEachUObject([&](UObject* obj, int32, int32) {
+        UClass* cls = obj ? obj->GetClassPrivate() : nullptr;
+        if (!cls)
+        {
+            return RC::LoopAction::Continue;
+        }
+        std::fill(hit.begin(), hit.end(), 0);
+        bool any = false;
+        for (UStruct* s = cls; s; s = s->GetSuperStruct())
+        {
+            for (std::size_t i = 0; i < fnames.size(); ++i)
+            {
+                if (!hit[i] && s->GetNamePrivate().Equals(fnames[i]))
+                {
+                    hit[i] = 1;
+                    any = true;
+                }
+            }
+        }
+        if (any && UObjectGlobals::IsValidObjectForFindXOf(obj))
+        {
+            for (std::size_t i = 0; i < hit.size(); ++i)
+            {
+                if (hit[i])
+                {
+                    found[i].push_back(obj);
+                }
+            }
+        }
+        return RC::LoopAction::Continue;
+    });
+    return found;
 }
 
 core::EntityBindMsg bind_msg(core::NetId id, const core::EntityDesc& d)
@@ -95,8 +156,13 @@ std::size_t EntityRegistry::add_all_of(std::wstring_view class_name)
 {
     std::vector<UObject*> found;
     UObjectGlobals::FindAllOf(std::wstring(class_name), found);
+    return add_each(found);
+}
+
+std::size_t EntityRegistry::add_each(const std::vector<UObject*>& actors)
+{
     const std::size_t before = m_table.size();
-    for (UObject* obj : found)
+    for (UObject* obj : actors)
     {
         add(obj);
     }
@@ -117,9 +183,9 @@ void EntityRegistry::rescan()
 {
     const std::size_t first = m_outgoing.size();
     std::size_t added = 0;
-    for (const auto& cls : m_tracked)
+    for (const auto& found : find_all_of(m_tracked))
     {
-        added += add_all_of(cls);
+        added += add_each(found);
     }
     if (added == 0)
     {
@@ -218,23 +284,7 @@ void EntityRegistry::tick(double now)
     }
     else
     {
-        std::map<std::string, std::vector<core::NetId>> placed;
-        for (const core::NetId id : m_table.unbound())
-        {
-            const auto* d = m_table.desc(id);
-            if (d && d->kind == core::EntityKind::Placed)
-            {
-                placed[d->key].push_back(id);
-            }
-            else
-            {
-                resolve(id);
-            }
-        }
-        for (const auto& [key, ids] : placed)
-        {
-            resolve_placed(key, ids);
-        }
+        resolve_unbound();
     }
     log_progress();
 }
@@ -284,10 +334,37 @@ bool EntityRegistry::resolve(core::NetId id)
     return true;
 }
 
-void EntityRegistry::resolve_placed(const std::string& key, const std::vector<core::NetId>& ids)
+void EntityRegistry::resolve_unbound()
 {
-    std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(short_class_name(key), found);
+    std::map<std::string, std::vector<core::NetId>> placed;
+    for (const core::NetId id : m_table.unbound())
+    {
+        const auto* d = m_table.desc(id);
+        if (d && d->kind == core::EntityKind::Placed)
+        {
+            placed[d->key].push_back(id);
+        }
+        else
+        {
+            resolve(id);
+        }
+    }
+    std::vector<std::wstring> names;
+    for (const auto& [key, ids] : placed)
+    {
+        names.push_back(short_class_name(key));
+    }
+    const auto found = find_all_of(names);
+    std::size_t i = 0;
+    for (const auto& [key, ids] : placed)
+    {
+        resolve_placed(key, ids, found[i++]);
+    }
+}
+
+void EntityRegistry::resolve_placed(const std::string& key, const std::vector<core::NetId>& ids,
+                                    const std::vector<UObject*>& found)
+{
     std::vector<UObject*> objs;
     std::vector<core::Vec3> positions;
     for (UObject* obj : found)

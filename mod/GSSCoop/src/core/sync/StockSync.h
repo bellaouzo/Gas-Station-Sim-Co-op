@@ -28,6 +28,7 @@ class StockSync
     std::vector<StockChange> observe(NetId shelf, const StockCounts& counts);
     void set_known(NetId shelf, const std::string& item, std::int32_t amount);
     bool has_baseline(NetId shelf) const { return m_known.contains(shelf); }
+    std::int32_t known(NetId shelf, const std::string& item) const;
     std::vector<std::string> known_items(NetId shelf) const;
     void reset() { m_known.clear(); }
 

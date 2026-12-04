@@ -49,8 +49,11 @@ class EntityRegistry
     void tick(double now);
 
   private:
+    std::size_t add_each(const std::vector<RC::Unreal::UObject*>& actors);
     bool resolve(core::NetId id);
-    void resolve_placed(const std::string& key, const std::vector<core::NetId>& ids);
+    void resolve_unbound();
+    void resolve_placed(const std::string& key, const std::vector<core::NetId>& ids,
+                        const std::vector<RC::Unreal::UObject*>& found);
     void attach(core::NetId id, RC::Unreal::UObject* actor);
     void drop_dead();
     void rescan();
