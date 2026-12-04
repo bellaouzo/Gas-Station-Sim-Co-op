@@ -1,6 +1,7 @@
 #pragma once
-// Wall paint (docs/systems/maintenance.md, "Implemented: wall paint"). The host owns every wall side's
-// colour and durability; a client reports its player's repaints and keeps its walls at the host's values.
+// Wall paint (docs/systems/maintenance.md, "Implemented: wall paint"). A repaint is sent once, when it is
+// finished; wear is never sent. Every machine watches its own walls the same way: the host broadcasts
+// its finished repaints, a client reports its own.
 #include "core/protocol/WallMessages.h"
 #include "core/Types.h"
 
@@ -8,6 +9,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -24,35 +26,45 @@ struct WallSideKey
 
 using WallSides = std::map<WallSideKey, WallPaint>;
 
-bool same_paint(const WallPaint& a, const WallPaint& b);
-// A new colour, colour type or wallpaper, or durability that went up. Wear only takes durability away.
+// Colour, colour type and wallpaper; durability left out.
+bool same_look(const WallPaint& a, const WallPaint& b);
+// A new look, or durability that went up. Wear only takes durability away.
 bool repainted(const WallPaint& before, const WallPaint& after);
+// Whether another machine's paint should go on a side that shows local: a different look, or a fresh
+// coat over worn paint. A durability gap from wear alone never counts.
+bool worth_applying(const WallPaint& local, const WallPaint& remote);
 
 class WallPaintSync
 {
   public:
+    // A repaint is finished once its paint has not changed for this long, or has reached full durability.
+    static constexpr double k_settle = 1.5;
+
     void clear();
 
-    // Host: the sides whose paint is not the one last sent, which now count as sent.
-    std::vector<std::pair<WallSideKey, WallPaint>> changed(const WallSides& sides);
-    void resend(WallSideKey key) { m_sent.erase(key); }
+    // The sides this machine's game repainted that are now finished. painting holds the walls whose
+    // paint minigame is open here; they are only finished at full durability. The first look at a side
+    // and any wear are only remembered.
+    std::vector<std::pair<WallSideKey, WallPaint>> finished(const WallSides& local, double now,
+                                                            const std::set<NetId>& painting);
+    // A repaint here that is still going on.
+    bool pending(WallSideKey key) const;
+    // The game shows this now, after the mod applied another machine's paint.
+    void seen(WallSideKey key, const WallPaint& paint);
 
-    // Client: the host's paint arrived.
+    // Client: the host's paint for a side, or the client's own finished repaint, which the host takes.
     void on_host(WallSideKey key, const WallPaint& paint, double now);
     std::optional<WallPaint> host_paint(WallSideKey key) const;
-    // Client: false while this player's own repaint of the side is newer than grace seconds, so the
-    // host's older answer doesn't undo a painting still going on.
-    bool settled(WallSideKey key, double now, double grace) const;
-    // Client: the sides this player repainted since the last call. Each counts as reported. The first
-    // look at a side and any wear are only remembered.
-    std::vector<std::pair<WallSideKey, WallPaint>> painted(const WallSides& local, double now);
-    // Client: the game shows this now, after the mod applied the host's paint.
-    void seen(WallSideKey key, const WallPaint& paint) { m_seen[key] = paint; }
-    // Client: the host's paint when the local one has differed from it for grace seconds, counted from
-    // the last host paint or report. The wait starts again after it is returned.
-    std::optional<WallPaint> drift(WallSideKey key, const WallPaint& local, double now, double grace);
+    // Client: the host's paint when the local look has differed from it for grace seconds, counted from
+    // the last host paint. Never while the side is painted here. The wait starts again after a return.
+    std::optional<WallPaint> drift(WallSideKey key, const WallPaint& local, double now, double grace, bool painting);
 
   private:
+    struct Seen
+    {
+        WallPaint paint;
+        std::optional<double> changed_at; // a repaint not finished yet
+    };
     struct Remote
     {
         WallPaint paint;
@@ -60,10 +72,8 @@ class WallPaintSync
         std::optional<double> differs_from;
     };
 
-    WallSides m_sent;
+    std::map<WallSideKey, Seen> m_seen;
     std::map<WallSideKey, Remote> m_host;
-    WallSides m_seen;
-    std::map<WallSideKey, double> m_reported_at;
 };
 
 } // namespace gsscoop::core

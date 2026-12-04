@@ -10,6 +10,8 @@ namespace
 
 constexpr float k_durability_step = 0.5f;
 constexpr float k_colour_step = 0.002f;
+// A fresh coat over worn paint: more durability than this share of the maximum.
+constexpr float k_fresh_coat = 0.05f;
 
 bool same_colour(const WallPaint& a, const WallPaint& b)
 {
@@ -17,17 +19,16 @@ bool same_colour(const WallPaint& a, const WallPaint& b)
            std::abs(a.b - b.b) < k_colour_step && std::abs(a.a - b.a) < k_colour_step;
 }
 
-bool same_look(const WallPaint& a, const WallPaint& b)
+bool full(const WallPaint& p)
 {
-    return a.type == b.type && a.wallpaper == b.wallpaper && same_colour(a, b);
+    return p.max > 0.f && p.current >= p.max - k_durability_step;
 }
 
 } // namespace
 
-bool same_paint(const WallPaint& a, const WallPaint& b)
+bool same_look(const WallPaint& a, const WallPaint& b)
 {
-    return same_look(a, b) && std::abs(a.current - b.current) < k_durability_step &&
-           std::abs(a.max - b.max) < k_durability_step;
+    return a.type == b.type && a.wallpaper == b.wallpaper && same_colour(a, b);
 }
 
 bool repainted(const WallPaint& before, const WallPaint& after)
@@ -36,27 +37,58 @@ bool repainted(const WallPaint& before, const WallPaint& after)
            after.max >= before.max + k_durability_step;
 }
 
-void WallPaintSync::clear()
+bool worth_applying(const WallPaint& local, const WallPaint& remote)
 {
-    m_sent.clear();
-    m_host.clear();
-    m_seen.clear();
-    m_reported_at.clear();
+    return !same_look(local, remote) || remote.current > local.current + k_fresh_coat * std::max(remote.max, 1.f);
 }
 
-std::vector<std::pair<WallSideKey, WallPaint>> WallPaintSync::changed(const WallSides& sides)
+void WallPaintSync::clear()
+{
+    m_seen.clear();
+    m_host.clear();
+}
+
+std::vector<std::pair<WallSideKey, WallPaint>> WallPaintSync::finished(const WallSides& local, double now,
+                                                                       const std::set<NetId>& painting)
 {
     std::vector<std::pair<WallSideKey, WallPaint>> out;
-    for (const auto& [key, paint] : sides)
+    for (const auto& [key, paint] : local)
     {
-        auto it = m_sent.find(key);
-        if (it == m_sent.end() || !same_paint(it->second, paint))
+        auto it = m_seen.find(key);
+        if (it == m_seen.end())
         {
-            m_sent[key] = paint;
+            m_seen.emplace(key, Seen{paint, std::nullopt});
+            continue;
+        }
+        Seen& s = it->second;
+        if (repainted(s.paint, paint))
+        {
+            s.changed_at = now;
+        }
+        s.paint = paint;
+        if (!s.changed_at)
+        {
+            continue;
+        }
+        const bool open = painting.contains(key.wall);
+        if (full(paint) || (!open && now - *s.changed_at >= k_settle))
+        {
             out.emplace_back(key, paint);
+            s.changed_at.reset();
         }
     }
     return out;
+}
+
+bool WallPaintSync::pending(WallSideKey key) const
+{
+    auto it = m_seen.find(key);
+    return it != m_seen.end() && it->second.changed_at.has_value();
+}
+
+void WallPaintSync::seen(WallSideKey key, const WallPaint& paint)
+{
+    m_seen[key] = Seen{paint, std::nullopt};
 }
 
 void WallPaintSync::on_host(WallSideKey key, const WallPaint& paint, double now)
@@ -73,39 +105,8 @@ std::optional<WallPaint> WallPaintSync::host_paint(WallSideKey key) const
     return it == m_host.end() ? std::nullopt : std::optional<WallPaint>(it->second.paint);
 }
 
-bool WallPaintSync::settled(WallSideKey key, double now, double grace) const
-{
-    auto it = m_reported_at.find(key);
-    return it == m_reported_at.end() || now - it->second >= grace;
-}
-
-std::vector<std::pair<WallSideKey, WallPaint>> WallPaintSync::painted(const WallSides& local, double now)
-{
-    std::vector<std::pair<WallSideKey, WallPaint>> out;
-    for (const auto& [key, paint] : local)
-    {
-        auto seen = m_seen.find(key);
-        if (seen == m_seen.end())
-        {
-            m_seen.emplace(key, paint);
-            continue;
-        }
-        if (repainted(seen->second, paint))
-        {
-            out.emplace_back(key, paint);
-            m_reported_at[key] = now;
-            if (auto it = m_host.find(key); it != m_host.end())
-            {
-                it->second.quiet_from = now;
-                it->second.differs_from.reset();
-            }
-        }
-        seen->second = paint;
-    }
-    return out;
-}
-
-std::optional<WallPaint> WallPaintSync::drift(WallSideKey key, const WallPaint& local, double now, double grace)
+std::optional<WallPaint> WallPaintSync::drift(WallSideKey key, const WallPaint& local, double now, double grace,
+                                              bool painting)
 {
     auto it = m_host.find(key);
     if (it == m_host.end())
@@ -113,7 +114,7 @@ std::optional<WallPaint> WallPaintSync::drift(WallSideKey key, const WallPaint& 
         return std::nullopt;
     }
     Remote& r = it->second;
-    if (same_paint(r.paint, local))
+    if (same_look(r.paint, local) || painting || pending(key))
     {
         r.differs_from.reset();
         return std::nullopt;
@@ -122,7 +123,7 @@ std::optional<WallPaint> WallPaintSync::drift(WallSideKey key, const WallPaint& 
     {
         r.differs_from = now;
     }
-    if (now - std::max(*r.differs_from, r.quiet_from) < grace || !settled(key, now, grace))
+    if (now - std::max(*r.differs_from, r.quiet_from) < grace)
     {
         return std::nullopt;
     }

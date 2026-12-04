@@ -1,11 +1,14 @@
 #pragma once
-// Wall paint (docs/systems/maintenance.md, "Implemented: wall paint"). The host owns every wall side's
-// colour and durability: a client reports its player's repaints and keeps its walls at the host's values.
-// Walls are shared actors (EntityRegistry), named by their level path. Game thread only.
+// Wall paint (docs/systems/maintenance.md, "Implemented: wall paint"). Each machine's painting runs in
+// its own game and is sent once, when finished: the host broadcasts its own repaints and those clients
+// report, and never sends a repaint back to the player who made it. Wear is not sent. Walls are shared
+// actors (EntityRegistry), named by their level path. Game thread only.
 #include "core/sync/WallPaintSync.h"
 #include "game/SyncSystem.h"
 
 #include <cstddef>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -25,14 +28,22 @@ class WallPaintShare final : public SyncSystem
   private:
     static constexpr double k_poll_interval = 0.5;
     static constexpr double k_wall_refresh = 5.0;
-    // A client's wall may differ from the host's this long (its own painting on the way) before it is
-    // put back, and the host's answers wait this long after the client's last repaint of that side.
+    // A client puts a side back to the host's look after it has differed this long.
     static constexpr double k_drift_grace = 3.0;
+
+    struct Incoming
+    {
+        core::PlayerId from{};
+        core::WallPaint paint;
+    };
 
     bool host() const { return m_role == core::Role::Host; }
     void refresh_walls(SyncContext& ctx);
+    void refresh_painting();
+    bool busy(core::WallSideKey key) const;
     core::WallSides read_sides() const;
     void host_tick(SyncContext& ctx);
+    void take_incoming(SyncContext& ctx); // host
     void client_tick(SyncContext& ctx);
     bool apply(core::WallSideKey key, const core::WallPaint& paint);
 
@@ -42,11 +53,14 @@ class WallPaintShare final : public SyncSystem
     core::WallPaintSync m_sync;
     EntityRegistry* m_entities{};
     std::vector<core::NetId> m_walls;
+    std::set<core::NetId> m_painting; // walls whose paint minigame is open here
+    std::map<core::WallSideKey, Incoming> m_incoming;
     double m_now{};
     double m_next_poll{};
     double m_next_refresh{};
-    std::size_t m_reported{};
+    std::size_t m_sent{};
     std::size_t m_applied{};
+    std::size_t m_held{};
     std::size_t m_failed{};
 };
 
