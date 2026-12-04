@@ -1,7 +1,6 @@
 #include "QuestSync.h"
 
 #include <algorithm>
-#include <tuple>
 
 namespace gsscoop::core
 {
@@ -22,7 +21,7 @@ const QuestLine* find_line(std::span<const QuestLine> lines, const std::string& 
     return it == lines.end() ? nullptr : &*it;
 }
 
-QuestStep plan_line(const QuestLine& host, const QuestLine* local)
+QuestStep plan_line(const QuestLine& host, const QuestLine* local, bool host_done_here)
 {
     if (!local)
     {
@@ -38,19 +37,28 @@ QuestStep plan_line(const QuestLine& host, const QuestLine* local)
         return counts && (host.progress != local->progress || host.max != local->max) ? QuestStep::SetProgress
                                                                                       : QuestStep::None;
     }
-    const bool ordered =
-        host.quest_index >= 0 && host.objective_index >= 0 && local->quest_index >= 0 && local->objective_index >= 0;
-    if (!ordered)
+    if (host.quest == local->quest && host.objective_index >= 0 && local->objective_index >= 0 &&
+        host.objective_index != local->objective_index)
     {
-        return QuestStep::Unknown;
+        return local->objective_index < host.objective_index ? QuestStep::FinishLocal : QuestStep::Ahead;
     }
-    const auto here = std::tuple{local->quest_index, local->objective_index};
-    const auto there = std::tuple{host.quest_index, host.objective_index};
-    if (here < there)
+    return host_done_here ? QuestStep::Ahead : QuestStep::FinishLocal;
+}
+
+bool QuestCatchUp::allow(const std::string& line, const std::string& host_objective, const std::string& local_objective)
+{
+    Track& t = m_lines[line];
+    if (t.target != host_objective)
     {
-        return QuestStep::FinishLocal;
+        t = Track{host_objective, {}, 0};
     }
-    return here > there ? QuestStep::Ahead : QuestStep::Unknown;
+    if (t.last == local_objective || t.steps >= k_max_steps)
+    {
+        return false;
+    }
+    t.last = local_objective;
+    ++t.steps;
+    return true;
 }
 
 QuestVerdict judge_report(const QuestReportMsg& report, std::span<const QuestLine> lines)

@@ -33,12 +33,34 @@ enum class QuestStep
     SetProgress, // same objective, take the host's count
     FinishLocal, // the host is past this objective: finish it here without its rewards
     Ahead,       // this machine is past the host's objective; wait for the host
-    Unknown,     // different objectives with no order to compare them by
     Missing,     // this machine doesn't run the line
 };
 
-// Client: what to do to the local line to match the host's.
-QuestStep plan_line(const QuestLine& host, const QuestLine* local);
+// Client: what to do to the local line to match the host's. host_done_here is whether this game's
+// finished objectives hold the host's current one. Quest indices don't give the play order (a quest added
+// in an update sits early in QuestOrder but runs later), so only objectives of one quest are ordered by index.
+QuestStep plan_line(const QuestLine& host, const QuestLine* local, bool host_done_here);
+
+// Client: one finish per local objective, and a bounded number toward one host objective, so a line that
+// never reaches the host's objective doesn't run on.
+class QuestCatchUp
+{
+  public:
+    static constexpr int k_max_steps = 10;
+
+    bool allow(const std::string& line, const std::string& host_objective, const std::string& local_objective);
+    void reset() { m_lines.clear(); }
+
+  private:
+    struct Track
+    {
+        std::string target;
+        std::string last;
+        int steps{};
+    };
+    std::map<std::string, Track> m_lines;
+};
+
 const QuestLine* find_line(std::span<const QuestLine> lines, const std::string& line);
 
 struct QuestVerdict

@@ -36,7 +36,7 @@ class QuestShare final : public SyncSystem
     void on_state(const core::QuestStateMsg& state); // client
     void client_poll(SyncContext& ctx);
     void report_progress(SyncContext& ctx, const std::vector<Quests::Live>& local);
-    void follow(const core::QuestLine& host, const Quests::Live* local);
+    void follow(const core::QuestLine& host, const Quests::Live* local, double now);
     void note_once(const std::string& key, const std::string& message);
 
     Quests m_quests;
@@ -49,6 +49,7 @@ class QuestShare final : public SyncSystem
     std::vector<core::QuestLine> m_host_lines;
     bool m_have_host{};
     core::QuestProgressWatch m_watch;
+    core::QuestCatchUp m_catch_up;
     std::vector<core::QuestReportMsg> m_reports;
     std::set<std::string> m_noted;
     bool m_applying{};

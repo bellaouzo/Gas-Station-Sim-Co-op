@@ -84,6 +84,7 @@ void QuestShare::stop()
     m_watch.reset();
     m_reports.clear();
     m_noted.clear();
+    m_catch_up.reset();
     m_applying = false;
 }
 
@@ -238,7 +239,7 @@ void QuestShare::client_poll(SyncContext& ctx)
     }
     for (const auto& host : m_host_lines)
     {
-        follow(host, live_line(local, host.line));
+        follow(host, live_line(local, host.line), ctx.now);
     }
 }
 
@@ -259,9 +260,10 @@ void QuestShare::report_progress(SyncContext& ctx, const std::vector<Quests::Liv
     }
 }
 
-void QuestShare::follow(const core::QuestLine& host, const Quests::Live* local)
+void QuestShare::follow(const core::QuestLine& host, const Quests::Live* local, double now)
 {
-    const core::QuestStep step = core::plan_line(host, local ? &local->line : nullptr);
+    const bool host_done_here = local && m_quests.finished(host.objective, now);
+    const core::QuestStep step = core::plan_line(host, local ? &local->line : nullptr, host_done_here);
     switch (step)
     {
     case core::QuestStep::SetProgress: {
@@ -277,6 +279,13 @@ void QuestShare::follow(const core::QuestLine& host, const Quests::Live* local)
     }
     case core::QuestStep::FinishLocal: {
         const std::string name = short_name(local->line.objective);
+        if (!m_catch_up.allow(host.line, host.objective, local->line.objective))
+        {
+            note_once("stuck " + local->line.objective + " " + host.objective,
+                      std::format("finishing objectives here hasn't reached the host's {}; left on {}", describe(host),
+                                  name));
+            return;
+        }
         drop_rewards(local->objective);
         m_applying = true;
         const bool ok = Quests::finish(local->objective);
@@ -289,10 +298,6 @@ void QuestShare::follow(const core::QuestLine& host, const Quests::Live* local)
         note_once("ahead " + local->line.objective,
                   std::format("this game is past the host's {} on {}; waiting for the host", describe(host),
                               short_name(local->line.objective)));
-        return;
-    case core::QuestStep::Unknown:
-        note_once("unknown " + local->line.objective, std::format("can't order {} against the host's {}; left alone",
-                                                                  short_name(local->line.objective), describe(host)));
         return;
     case core::QuestStep::Missing:
         note_once("missing " + host.line,
