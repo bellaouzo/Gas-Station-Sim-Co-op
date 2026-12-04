@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Shared quests:** clients follow the host's quest lines, objectives and counts. A client's own progress on a player objective goes to the host, and quest rewards are paid once, by the host. Protocol 31 (`QuestState`, `QuestReport`).
 - **Shared trash and dirt:** litter, footprints and full trash bags are the host's, and cleaning one up on any machine removes it everywhere. A joiner gets the host's current mess, and trash in hand shows for everyone. Protocol 31 (`LitterSpawn`, `LitterGone`, `LitterAnnounce`, `LitterSynced`, action 40).
 - **Sandstorms on clients:** the host's sandstorm now runs on clients too, and its sand ruins appear and go in the same places. A joiner gets a storm already running. Protocol 31 (`GameEvents`, `RuinState`).
+- **Decorations and campers bought through the host:** a client's decoration or camper purchase is checked and paid by the host, so the same one can't be paid twice. Protocol 31 (actions 70 and 71).
 - **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
 
 ### Changed

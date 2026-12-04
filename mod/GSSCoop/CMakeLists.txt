@@ -38,6 +38,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ItemTable.cpp
     src/core/sync/LitterSync.cpp
     src/core/sync/LockTable.cpp
+    src/core/sync/MapPurchase.cpp
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
     src/core/sync/PuppetLooks.cpp
@@ -69,10 +70,12 @@ add_library(${TARGET} SHARED
     src/game/PlayerActions.cpp
     src/game/SyncSystems.cpp
 
+    src/game/building/BuildingBuy.cpp
     src/game/building/BuildingFollow.cpp
     src/game/building/Buildings.cpp
     src/game/building/BuildingShare.cpp
     src/game/building/LevelStreams.cpp
+    src/game/building/MapPurchases.cpp
     src/game/building/MapUnlocks.cpp
     src/game/building/ToggleShare.cpp
     src/game/building/ToggleTable.cpp

@@ -60,6 +60,7 @@ add_executable(GSSCoopTests
     test_quest.cpp
     test_litter.cpp
     test_events.cpp
+    test_map_purchase.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -90,6 +91,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ItemTable.cpp"
     "${COOP_SRC}/core/sync/LitterSync.cpp"
     "${COOP_SRC}/core/sync/LockTable.cpp"
+    "${COOP_SRC}/core/sync/MapPurchase.cpp"
     "${COOP_SRC}/core/sync/MoneySync.cpp"
     "${COOP_SRC}/core/sync/NozzleTable.cpp"
     "${COOP_SRC}/core/sync/PuppetLooks.cpp"

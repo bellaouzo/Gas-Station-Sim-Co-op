@@ -76,6 +76,7 @@ void BuildingShare::install(HookRegistry& hooks)
     {
         m_actions.listen(action, [this](const core::ActionAppliedMsg& a) { on_applied(a); });
     }
+    install_buys(hooks);
 }
 
 bool BuildingShare::blocks_upgrade(UObject* technology)
@@ -118,6 +119,7 @@ void BuildingShare::stop()
     m_waiting_states.clear();
     m_logged.clear();
     m_requests.clear();
+    m_pending.clear();
     m_next_poll = m_next_levels = m_next_track = 0.0;
 }
 
@@ -337,46 +339,23 @@ core::ActionReply BuildingShare::on_map_bought(core::PlayerId from, std::span<co
         return {core::ActionStatus::BadArgs, {}, std::nullopt};
     }
     UObject* gs = m_running && m_role == core::Role::Host ? m_buildings.game_state(m_now) : nullptr;
-    UObject* camera = gs ? MapUnlocks::camera_for(*map) : nullptr;
     std::string why;
-    if (!gs)
-    {
-        why = "the game state isn't readable";
-    }
-    else if (contains(MapUnlocks::unlocked(gs), *map))
+    if (gs && contains(MapUnlocks::unlocked(gs), *map))
     {
         why = "it is already bought here, so it may have been paid twice";
     }
-    else if (!camera && !m_streams.state(*map, m_now))
+    else
     {
-        why = "no decoration camera or sublevel has that name";
-    }
-    else if (!MapUnlocks::add(gs, *map))
-    {
-        why = "UnlockedMaps wouldn't take it";
+        why = unlock_map(*map);
     }
     if (!why.empty())
     {
         log_warn(k_system, std::format("player {} bought map {} in its own game, but {}", from, *map, why));
         return {core::ActionStatus::Denied, {}, std::nullopt};
     }
-    if (camera)
-    {
-        m_maps.load(camera, *map);
-        MapUnlocks::unload_colliding(camera);
-    }
-    else
-    {
-        m_streams.apply(*map, core::StreamState{true, true}, m_now);
-    }
-    MapUnlocks::notify(*map);
-    if (UObject* traffic = m_buildings.singleton(L"TrafficManagerSubsystem", m_now))
-    {
-        MapUnlocks::update_traffic(traffic);
-    }
-    log_info(k_system, std::format("player {} bought map {} in its own game; bought here too ({})", from, *map,
-                                   camera ? "loaded by its decoration camera" : "sublevel shown"));
-    m_tracker.open_window(m_now);
+    log_info(k_system,
+             std::format("player {} bought map {} in its own game; bought here too ({})", from, *map,
+                         MapUnlocks::camera_for(*map) ? "loaded by its decoration camera" : "sublevel shown"));
     return {core::ActionStatus::Accepted, {}, core::encode_name_arg(*map)};
 }
 
