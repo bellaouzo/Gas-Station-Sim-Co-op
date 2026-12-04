@@ -1,6 +1,7 @@
 #pragma once
 // The host's sandstorm and the ruins it leaves (docs/systems/events.md). Clients never roll their own
 // (ClientAuthority); they run the host's event and spawn or clear ruins to match. Game thread only.
+#include "core/Every.h"
 #include "core/sync/EventSync.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/mirror/MirrorTargets.h"
@@ -34,7 +35,7 @@ class EventShare final : public SyncSystem
     core::RuinClient m_ruin_client;
     SingletonCache m_singletons;
     ReplicaSpawner m_classes;
-    double m_next_check{};
+    core::Every m_check{1.0};
 };
 
 } // namespace gsscoop::game

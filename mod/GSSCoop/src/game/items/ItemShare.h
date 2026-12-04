@@ -2,6 +2,7 @@
 // Products in players' hands, dropped and thrown (docs/systems/interaction.md, "Implemented: held items").
 // The host names every item and decides who holds it; the machine that moves an item streams its pose.
 // Game thread only.
+#include "core/Every.h"
 #include "core/sync/ItemTable.h"
 #include "game/SyncSystem.h"
 #include "HeldItems.h"
@@ -81,8 +82,8 @@ class ItemShare final : public SyncSystem
     RC::Unreal::FWeakObjectPtr m_pawn;
     core::PlayerId m_local{core::k_no_player};
     double m_now{};
-    double m_next_send{};
-    double m_next_check{};
+    core::Every m_send{core::k_send_interval};
+    core::Every m_check{1.0};
     std::uint32_t m_next_token{};
     std::uint32_t m_seq{};
     // Host: where recently picked items lay, so a second player grabbing the same one at once gets that id.

@@ -2,6 +2,7 @@
 // Trunk loot of the host's customer cars (docs/systems/customers.md, "Implemented: trunk loot"). The host
 // sends each car's trunk and decides who loots it; a client writes it onto its replica car and asks the host
 // before its player takes the loot. Game thread only.
+#include "core/Every.h"
 #include "core/session/Actions.h"
 #include "core/sync/TrunkSync.h"
 #include "game/engine/ReplicaSpawn.h"
@@ -66,7 +67,7 @@ class TrunkShare final : public SyncSystem
     std::map<core::NetId, RC::Unreal::FWeakObjectPtr> m_written; // client: the trunk each state went into
     std::vector<core::NetId> m_to_ask;                           // client: opens skipped since the last tick
     bool m_show{};                                               // client: shows the host's cars
-    double m_next_poll{};
+    core::Every m_poll{k_poll_interval};
     std::size_t m_loots{};
 };
 

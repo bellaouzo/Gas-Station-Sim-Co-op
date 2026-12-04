@@ -19,8 +19,6 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_scan_interval = 5.0;
-
 std::string key_of(const std::string& level)
 {
     std::string key = core::short_level_name(level);
@@ -52,13 +50,13 @@ bool set_flag(UObject* obj, const wchar_t* function, const char* param, bool val
 void LevelStreams::reset()
 {
     m_levels.clear();
-    m_next_scan = 0.0;
+    m_scan.reset();
     m_last_found = 0;
 }
 
 void LevelStreams::rescan(double now)
 {
-    m_next_scan = now + k_scan_interval;
+    m_scan.wait(now);
     std::vector<UObject*> found;
     UObjectGlobals::FindAllOf(STR("LevelStreamingDynamic"), found);
     if (found.size() == m_last_found)
@@ -108,7 +106,7 @@ UObject* LevelStreams::find(const std::string& level, double now)
         }
         m_levels.erase(it);
     }
-    if (now < m_next_scan)
+    if (m_scan.waiting(now))
     {
         return nullptr;
     }

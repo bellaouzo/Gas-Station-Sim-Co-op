@@ -2,6 +2,7 @@
 // Host side of the remote checkout: sends the basket a customer puts on the counter, marks the customer
 // as served while a client checks it out (the Serve action), and pays and finishes it when that
 // checkout ends. Game thread only.
+#include "core/Every.h"
 #include "core/protocol/Protocol.h"
 #include "core/session/Actions.h"
 #include "core/session/Outbox.h"
@@ -58,7 +59,7 @@ class CheckoutHost
     std::set<core::NetId> m_served;                        // customers a client checked out
     core::ServeClaims m_claims;                            // customers a client is checking out now
     std::set<core::NetId> m_claim_logged;                  // claims whose assistant was lost, logged once
-    double m_next_poll{};
+    core::Every m_poll{0.5};
     double m_now{};
     SingletonCache m_singletons;
     EntityRegistry* m_entities{};

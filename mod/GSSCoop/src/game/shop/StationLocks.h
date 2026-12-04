@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Every.h"
 #include "core/sync/LockTable.h"
 #include "game/SyncSystem.h"
 
@@ -56,7 +57,7 @@ class StationLocks final : public SyncSystem
     EntityRegistry* m_entities{};
     std::set<core::NetId> m_using;
     std::set<core::NetId> m_block_logged;
-    double m_next_poll{};
+    core::Every m_poll{0.2};
     RC::Unreal::UClass* m_register_class{};
     RC::Unreal::UClass* m_pump_class{};
 };

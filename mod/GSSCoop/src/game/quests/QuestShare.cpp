@@ -16,7 +16,6 @@ namespace
 using RC::Unreal::UObject;
 
 constexpr const char* k_system = "quests";
-constexpr double k_poll_interval = 0.5;
 
 std::vector<core::QuestLine> lines_of(const std::vector<Quests::Live>& live)
 {
@@ -77,7 +76,7 @@ void QuestShare::stop()
 {
     SyncSystem::stop();
     m_quests.reset();
-    m_next_poll = 0.0;
+    m_poll.reset();
     m_broadcast.reset();
     m_host_lines.clear();
     m_have_host = false;
@@ -136,11 +135,11 @@ void QuestShare::tick(SyncContext& ctx)
     {
         ctx.out.to_host(std::move(report));
     }
-    if (ctx.now < m_next_poll)
+    if (m_poll.waiting(ctx.now))
     {
         return;
     }
-    m_next_poll = ctx.now + k_poll_interval;
+    m_poll.wait(ctx.now);
     if (m_role == core::Role::Host)
     {
         host_poll(ctx);
@@ -207,7 +206,7 @@ void QuestShare::on_report(SyncContext& ctx, core::PlayerId from, const core::Qu
         const bool ok = Quests::finish(it->objective);
         log_info(k_system, std::format("player {} finished {}; finished here{}", from, name, ok ? "" : " (failed)"));
     }
-    m_next_poll = 0.0;
+    m_poll.reset();
 }
 
 void QuestShare::on_state(const core::QuestStateMsg& state)
@@ -222,7 +221,7 @@ void QuestShare::on_state(const core::QuestStateMsg& state)
     }
     m_host_lines = state.lines;
     m_watch.host_state_arrived();
-    m_next_poll = 0.0;
+    m_poll.reset();
 }
 
 void QuestShare::client_poll(SyncContext& ctx)

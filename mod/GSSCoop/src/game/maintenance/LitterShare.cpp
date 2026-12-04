@@ -48,7 +48,7 @@ void LitterShare::stop()
     m_actors.clear();
     m_world = FWeakObjectPtr();
     m_local = core::k_no_player;
-    m_next_scan = 0.0;
+    m_scan.reset();
     m_cleaned.clear();
     m_synced = false;
     m_purge_due = false;
@@ -79,11 +79,11 @@ void LitterShare::tick(SyncContext& ctx)
         ctx.out.broadcast(core::LitterGoneMsg{id});
     }
     m_cleaned.clear();
-    if (ctx.now < m_next_scan || !m_world.Get())
+    if (m_scan.waiting(ctx.now) || !m_world.Get())
     {
         return;
     }
-    m_next_scan = ctx.now + k_scan_interval;
+    m_scan.wait(ctx.now);
     const auto seen = m_actors.scan();
     if (host())
     {

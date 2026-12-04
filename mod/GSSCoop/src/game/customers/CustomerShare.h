@@ -2,6 +2,7 @@
 // Host: announces every customer it spawns and every customer or car that goes away. Client: keeps
 // the host's roster and, while its own spawning is skipped, shows the host's cars (docs/systems/customers.md).
 // Game thread only.
+#include "core/Every.h"
 #include "core/sync/CustomerRoster.h"
 #include "core/sync/CustomerTasks.h"
 #include "core/sync/ItemMotion.h"
@@ -89,9 +90,9 @@ class CustomerShare final : public SyncSystem
     EntityRegistry* m_entities{};
     bool m_scanned{};
     bool m_show_cars{};
-    double m_next_check{};
-    double m_next_send{};
-    double m_next_task_poll{};
+    core::Every m_check{0.5};
+    core::Every m_send{core::k_send_interval};
+    core::Every m_task_poll{0.2};
     std::uint32_t m_seq{};
 };
 

@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -22,7 +23,6 @@ using namespace RC::Unreal;
 
 // FWallMaterialStruct (GSS2.hpp): DynamicMaterial at 0, CurrentDurability 0x8, MaxDurability 0xC,
 // WallSide 0x10, CurrentColour 0x14, ColorType 0x24; 0x28 per entry.
-constexpr std::size_t k_entry_size = 0x28;
 constexpr std::size_t k_current_offset = 0x8;
 constexpr std::size_t k_max_offset = 0xC;
 constexpr std::size_t k_side_offset = 0x10;
@@ -46,9 +46,20 @@ struct RawSoftPath
 };
 static_assert(sizeof(RawSoftPath) == 0x18);
 
+const ArrayLayout k_materials{L"DynamicMaterials",
+                              0x28,
+                              {{L"DynamicMaterial", 0x0, 8},
+                               {L"CurrentDurability", k_current_offset, 4},
+                               {L"MaxDurability", k_max_offset, 4},
+                               {L"WallSide", k_side_offset, 1},
+                               {L"CurrentColour", k_colour_offset, sizeof(RawLinearColor)},
+                               {L"ColorType", k_type_offset, 1}}};
+const Prop<RawSoftPath> k_wallpaper{L"MaterialWallpaper"};
+const LayoutTable k_layout{"wall paint", {{L"/Script/GSS2.CustomizationHousePart", {&k_materials, &k_wallpaper}}}};
+
 RawArray* materials(UObject* wall)
 {
-    return wall ? wall->GetValuePtrByPropertyNameInChain<RawArray>(STR("DynamicMaterials")) : nullptr;
+    return k_materials.array(wall);
 }
 
 std::uint8_t* entry_for(UObject* wall, std::uint8_t side)
@@ -60,7 +71,7 @@ std::uint8_t* entry_for(UObject* wall, std::uint8_t side)
     }
     for (std::int32_t i = 0; i < arr->num; ++i)
     {
-        std::uint8_t* entry = arr->data + i * k_entry_size;
+        std::uint8_t* entry = k_materials.entry(*arr, i);
         if (entry[k_side_offset] == side)
         {
             return entry;
@@ -71,7 +82,7 @@ std::uint8_t* entry_for(UObject* wall, std::uint8_t side)
 
 std::string wallpaper_field(UObject* wall)
 {
-    const auto* soft = wall->GetValuePtrByPropertyNameInChain<RawSoftPath>(STR("MaterialWallpaper"));
+    const RawSoftPath* soft = k_wallpaper.ptr(wall);
     if (!soft)
     {
         return {};
@@ -94,7 +105,7 @@ std::string wallpaper_path(UObject* wall, const std::uint8_t* entry)
 
 void write_wallpaper_field(UObject* wall, const std::string& path)
 {
-    auto* soft = wall->GetValuePtrByPropertyNameInChain<RawSoftPath>(STR("MaterialWallpaper"));
+    RawSoftPath* soft = k_wallpaper.ptr(wall);
     if (!soft || soft->sub_path_num > 0)
     {
         return;
@@ -119,6 +130,11 @@ std::uint8_t to_byte(float v)
 }
 
 } // namespace
+
+bool check_wall_layout(std::string_view system)
+{
+    return check_layout(system, k_layout);
+}
 
 bool is_wall(UObject* actor)
 {
@@ -153,7 +169,7 @@ std::vector<std::pair<std::uint8_t, core::WallPaint>> wall_paint(UObject* wall)
     }
     for (std::int32_t i = 0; i < arr->num; ++i)
     {
-        const std::uint8_t* entry = arr->data + i * k_entry_size;
+        const std::uint8_t* entry = k_materials.entry(*arr, i);
         const std::uint8_t side = entry[k_side_offset];
         core::WallPaint paint;
         RawLinearColor colour{};

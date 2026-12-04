@@ -23,7 +23,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "fuel";
-constexpr double k_poll_interval = 0.25;
 constexpr float k_max_distance = 1000.f; // cm between the client's target and the host's
 constexpr const char* k_use_pistol =
     "/Game/Blueprints/Buildings/FuelStation/FuelPistolMagazine.FuelPistolMagazine_C:UsePistol";
@@ -145,7 +144,7 @@ void TankerHose::start(SyncContext& ctx)
     m_role = ctx.role;
     m_running = true;
     m_show = ctx.role == core::Role::Client && ctx.suppressed;
-    m_next_poll = 0.0;
+    m_poll.reset();
 }
 
 void TankerHose::stop()
@@ -177,11 +176,11 @@ std::string TankerHose::dump() const
 void TankerHose::tick(SyncContext& ctx)
 {
     m_show = ctx.role == core::Role::Client && ctx.suppressed;
-    if (!m_running || ctx.now < m_next_poll)
+    if (!m_running || m_poll.waiting(ctx.now))
     {
         return;
     }
-    m_next_poll = ctx.now + k_poll_interval;
+    m_poll.wait(ctx.now);
     if (m_role == core::Role::Host)
     {
         poll(ctx);

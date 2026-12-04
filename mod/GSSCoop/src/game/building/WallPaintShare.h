@@ -3,6 +3,7 @@
 // its own game and is sent once, when finished: the host broadcasts its own repaints and those clients
 // report, and never sends a repaint back to the player who made it. Wear is not sent. Walls are shared
 // actors (EntityRegistry), named by their level path. Game thread only.
+#include "core/Every.h"
 #include "core/sync/WallPaintSync.h"
 #include "game/SyncSystem.h"
 
@@ -56,8 +57,8 @@ class WallPaintShare final : public SyncSystem
     std::set<core::NetId> m_painting; // walls whose paint minigame is open here
     std::map<core::WallSideKey, Incoming> m_incoming;
     double m_now{};
-    double m_next_poll{};
-    double m_next_refresh{};
+    core::Every m_poll{k_poll_interval};
+    core::Every m_refresh{k_wall_refresh};
     std::size_t m_sent{};
     std::size_t m_applied{};
     std::size_t m_held{};

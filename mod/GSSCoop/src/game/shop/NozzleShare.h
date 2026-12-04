@@ -2,6 +2,7 @@
 // Pump nozzles in other players' hands (docs/systems/fuel.md). Only the look: the game here still has
 // the nozzle on its pump with no user. The holder streams the nozzle's pose; the host relays it.
 // Game thread only.
+#include "core/Every.h"
 #include "core/sync/Interpolator.h"
 #include "core/sync/ItemMotion.h"
 #include "core/sync/NozzleTable.h"
@@ -74,8 +75,8 @@ class NozzleShare final : public SyncSystem
     RC::Unreal::UClass* m_pump_class{};
     bool m_looked_up{};
     std::vector<core::NetId> m_pumps;
-    double m_next_scan{};
-    double m_next_read{};
+    core::Every m_scan{2.0};
+    core::Every m_read{core::k_send_interval};
     std::map<core::NetId, core::PoseGate> m_mine;
     std::vector<core::NozzlePoseMsg> m_outgoing;
     std::uint32_t m_seq{};

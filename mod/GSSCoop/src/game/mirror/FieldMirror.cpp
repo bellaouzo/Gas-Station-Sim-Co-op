@@ -20,7 +20,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "mirror";
-constexpr double k_retry_interval = 1.0;
 
 } // namespace
 
@@ -63,7 +62,7 @@ void FieldMirror::stop()
     m_sync.clear();
     m_singletons.clear();
     m_problems.clear();
-    m_next_retry = 0.0;
+    m_retry.reset();
 }
 
 void FieldMirror::tick(SyncContext& ctx)
@@ -85,9 +84,9 @@ void FieldMirror::tick(SyncContext& ctx)
         }
         return;
     }
-    if (m_sync.holding() && now >= m_next_retry)
+    if (m_sync.holding() && !m_retry.waiting(now))
     {
-        m_next_retry = now + k_retry_interval;
+        m_retry.wait(now);
         for (const auto& msg : m_sync.take_held())
         {
             apply(entities, msg, now);

@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Every.h"
 #include "core/protocol/MirrorMessages.h"
 #include "core/sync/FieldSync.h"
 #include "game/SyncSystem.h"
@@ -67,7 +68,7 @@ class FieldMirror final : public SyncSystem
     core::FieldSync m_sync;
     SingletonCache m_singletons;
     ProblemLog m_problems;
-    double m_next_retry{};
+    core::Every m_retry{1.0};
 };
 
 } // namespace gsscoop::game

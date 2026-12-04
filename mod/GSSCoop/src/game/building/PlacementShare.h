@@ -2,6 +2,7 @@
 // Shelves and decorations placed, moved and removed in construction mode (docs/systems/building.md,
 // "Implemented: placing"). The host names every piece and tells everyone where it stands; a client's own
 // placing goes to the host as an action. Game thread only.
+#include "core/Every.h"
 #include "core/session/Actions.h"
 #include "core/sync/PlacementSync.h"
 #include "game/mirror/MirrorTargets.h"
@@ -79,7 +80,7 @@ class PlacementShare final : public SyncSystem
     RC::Unreal::FWeakObjectPtr m_pawn;
     core::PlayerId m_local{core::k_no_player};
     double m_now{};
-    double m_next_scan{};
+    core::Every m_scan{k_scan_interval};
     std::vector<core::Message> m_outgoing; // host: from action handlers, sent on the next tick
     std::set<core::NetId> m_spawn_failed;  // client: logged once each
     bool m_named{};                        // host: the pieces there at the start are named

@@ -182,7 +182,7 @@ void PlacementShare::on_spawn(const core::PieceSpawnMsg& msg)
         m_actors.place(*bound, record.pos, record.rot);
         return;
     }
-    m_next_scan = 0.0; // paired or spawned on the next scan
+    m_scan.reset(); // paired or spawned on the next scan
 }
 
 void PlacementShare::on_moved(const core::PieceMoveMsg& msg)
@@ -239,7 +239,7 @@ void PlacementShare::on_synced(const core::PiecesSyncedMsg& msg)
     }
     m_synced = true;
     m_settle_due = true;
-    m_next_scan = 0.0;
+    m_scan.reset();
     log_info(k_system,
              std::format("the host has {} shelves and decorations; pairing them on the next scan", msg.count));
 }

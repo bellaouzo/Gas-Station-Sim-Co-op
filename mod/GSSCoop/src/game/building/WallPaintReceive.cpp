@@ -96,7 +96,7 @@ void WallPaintShare::on_painted(core::PlayerId from, const core::WallPaintedMsg&
     if (m_running)
     {
         m_incoming[core::WallSideKey{msg.wall, msg.side}] = Incoming{from, msg.paint};
-        m_next_poll = 0.0;
+        m_poll.reset();
     }
 }
 

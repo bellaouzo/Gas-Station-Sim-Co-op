@@ -1,5 +1,6 @@
 #pragma once
 // The world's streaming sublevels, found by short package name. Game thread only.
+#include "core/Every.h"
 #include "core/sync/BuildingSync.h"
 
 #include <cstddef>
@@ -31,7 +32,7 @@ class LevelStreams
     void rescan(double now);
 
     std::map<std::string, RC::Unreal::FWeakObjectPtr> m_levels; // by lower-case short name
-    double m_next_scan{};
+    core::Every m_scan{5.0};
     std::size_t m_last_found{};
 };
 

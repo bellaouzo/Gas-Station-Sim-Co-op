@@ -23,8 +23,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "doors";
-constexpr double k_scan_period = 5.0;
-constexpr double k_read_period = 0.25;
 constexpr float k_max_distance = 100.f; // cm between the host's actor and the client's
 constexpr std::size_t k_max_per_message = 200;
 
@@ -110,8 +108,8 @@ void ToggleShare::stop()
     m_clicks.clear();
     m_singletons.clear();
     m_problems.clear();
-    m_next_scan = 0.0;
-    m_next_read = 0.0;
+    m_scan.reset();
+    m_read.reset();
     m_applying = false;
     m_mute = false;
     m_mute_customers = false;
@@ -124,7 +122,7 @@ void ToggleShare::tick(SyncContext& ctx)
         return;
     }
     m_now = ctx.now;
-    if (ctx.now >= m_next_scan)
+    if (!m_scan.waiting(ctx.now))
     {
         rescan(ctx.now);
     }
@@ -132,11 +130,11 @@ void ToggleShare::tick(SyncContext& ctx)
     {
         send_clicks(ctx);
     }
-    if (ctx.now < m_next_read)
+    if (m_read.waiting(ctx.now))
     {
         return;
     }
-    m_next_read = ctx.now + k_read_period;
+    m_read.wait(ctx.now);
     if (m_role == core::Role::Host)
     {
         send_changes(ctx);
@@ -173,7 +171,7 @@ std::string ToggleShare::dump() const
 
 void ToggleShare::rescan(double now)
 {
-    m_next_scan = now + k_scan_period;
+    m_scan.wait(now);
     m_placed.clear();
     const auto entries = toggle_entries();
     for (std::size_t i = 0; i < entries.size(); ++i)

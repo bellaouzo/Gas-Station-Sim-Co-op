@@ -59,7 +59,7 @@ void PlacementShare::stop()
     m_world = FWeakObjectPtr();
     m_pawn = FWeakObjectPtr();
     m_local = core::k_no_player;
-    m_next_scan = 0.0;
+    m_scan.reset();
     m_outgoing.clear();
     m_spawn_failed.clear();
     m_named = false;
@@ -107,11 +107,11 @@ void PlacementShare::tick(SyncContext& ctx)
         ctx.out.broadcast(std::move(msg));
     }
     m_outgoing.clear();
-    if (ctx.now < m_next_scan || !world())
+    if (m_scan.waiting(ctx.now) || !world())
     {
         return;
     }
-    m_next_scan = ctx.now + k_scan_interval;
+    m_scan.wait(ctx.now);
     if (!host() && !m_synced)
     {
         return;

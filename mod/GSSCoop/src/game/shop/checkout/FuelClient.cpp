@@ -34,7 +34,6 @@ const Prop<float> k_tank_fuel{L"CurrentFuelCapacity"}; // a car's tank inventory
 const Prop<float> k_tank_max{L"MaxFuelCapacity"};
 const Prop<float> k_wanted_fuel{L"FuelAmount"}; // AAICharacterBase
 const ObjectProp k_vehicle{L"Vehicle"};         // AAICharacterBase
-constexpr double k_refresh_interval = 0.5;
 constexpr const wchar_t* k_pump_class = STR("/Script/GSS2.FuelStation");
 constexpr const char* k_pump_click =
     "/Game/Blueprints/Buildings/FuelStation/FuelStation_Bp.FuelStation_Bp_C:SimpleInteraction";
@@ -181,7 +180,7 @@ void FuelClient::detach()
     m_failed.clear();
     m_outgoing.clear();
     m_serve.clear();
-    m_next_refresh = 0.0;
+    m_refresh.reset();
     m_running = false;
 }
 
@@ -199,9 +198,9 @@ void FuelClient::tick(double now, core::Outbox& out)
     {
         return;
     }
-    if (now >= m_next_refresh)
+    if (!m_refresh.waiting(now))
     {
-        m_next_refresh = now + k_refresh_interval;
+        m_refresh.wait(now);
         refresh();
     }
     for (auto& [pump, s] : m_staged)

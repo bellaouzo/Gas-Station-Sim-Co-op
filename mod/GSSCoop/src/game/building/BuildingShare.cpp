@@ -21,9 +21,7 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "building";
-constexpr double k_poll_interval = 0.5;
 constexpr double k_level_interval = 1.0;
-constexpr double k_track_interval = 2.0;
 
 bool contains(const std::vector<std::string>& names, const std::string& name)
 {
@@ -121,7 +119,9 @@ void BuildingShare::stop()
     m_upgraded_at.reset();
     m_requests.clear();
     m_pending.clear();
-    m_next_poll = m_next_levels = m_next_track = 0.0;
+    m_poll.reset();
+    m_track.reset();
+    m_next_levels = 0.0;
 }
 
 void BuildingShare::tick(SyncContext& ctx)
@@ -134,11 +134,11 @@ void BuildingShare::poll(SyncContext& ctx)
 {
     const double now = ctx.now;
     m_now = now;
-    if (!m_running || now < m_next_poll)
+    if (!m_running || m_poll.waiting(now))
     {
         return;
     }
-    m_next_poll = now + k_poll_interval;
+    m_poll.wait(now);
     if (m_role == core::Role::Client)
     {
         client_buildings(now);
@@ -148,9 +148,9 @@ void BuildingShare::poll(SyncContext& ctx)
     }
     host_buildings(ctx, now);
     host_maps(ctx, now);
-    if (now >= m_next_track)
+    if (!m_track.waiting(now))
     {
-        m_next_track = now + k_track_interval;
+        m_track.wait(now);
         track_levels(now);
     }
     if (now >= m_next_levels)
@@ -175,7 +175,7 @@ void BuildingShare::host_buildings(SyncContext& ctx, double now)
             ctx.out.broadcast(core::BuildingLevelMsg{id, *level, true});
             m_tracker.open_window(now);
             m_camera_maps = false;
-            m_next_track = 0.0;
+            m_track.reset();
             log_info(k_system, std::format("{} is now level {}; sent to everyone", object_name(building), *level));
         }
     }
@@ -192,7 +192,7 @@ void BuildingShare::host_maps(SyncContext& ctx, double now)
     {
         ctx.out.broadcast(core::MapUnlockedMsg{map, true});
         m_tracker.open_window(now);
-        m_next_track = 0.0;
+        m_track.reset();
         log_info(k_system, std::format("map {} was bought; sent to everyone", map));
     }
     // Purchases that hide other sublevels, and decorations hidden or shown again, change these.
@@ -201,7 +201,7 @@ void BuildingShare::host_maps(SyncContext& ctx, double now)
     if ((m_last_unload && *m_last_unload != unload) || (m_last_hidden && *m_last_hidden != hidden))
     {
         m_tracker.open_window(now);
-        m_next_track = 0.0;
+        m_track.reset();
     }
     m_last_unload = std::move(unload);
     m_last_hidden = hidden;

@@ -22,7 +22,6 @@ namespace
 using namespace RC::Unreal;
 using namespace cash;
 
-constexpr double k_watch_interval = 0.5;
 constexpr const char* k_register_click = "/Game/Blueprints/Buildings/CashShop_BP.CashShop_BP_C:SimpleInteraction";
 // The register's "can the player use me" check asks this about the player and the customer in line.
 // It refuses a replica (no AI controller), which shows "You can't use it right now".
@@ -100,7 +99,7 @@ void CheckoutClient::tick(double now, core::Outbox& out)
         out.to_host(std::move(msg));
     }
     settle_queues();
-    const bool watch = now >= m_next_watch;
+    const bool watch = !m_watch.waiting(now);
     for (auto& [station, s] : m_staged)
     {
         if (!s.queued() && !s.failed())
@@ -123,7 +122,7 @@ void CheckoutClient::tick(double now, core::Outbox& out)
     }
     if (watch)
     {
-        m_next_watch = now + k_watch_interval;
+        m_watch.wait(now);
     }
     track_serving();
 }

@@ -2,6 +2,7 @@
 // Trash and dirt lying in the world (docs/systems/maintenance.md, "Implemented: trash and dirt"). The host
 // names every piece and tells everyone when one appears or goes; a client's cleanup goes to the host as an
 // action. Game thread only.
+#include "core/Every.h"
 #include "core/session/Actions.h"
 #include "core/sync/LitterSync.h"
 #include "game/SyncSystem.h"
@@ -61,7 +62,7 @@ class LitterShare final : public SyncSystem
     RC::Unreal::FWeakObjectPtr m_world;
     core::PlayerId m_local{core::k_no_player};
     double m_now{};
-    double m_next_scan{};
+    core::Every m_scan{k_scan_interval};
     std::vector<core::NetId> m_cleaned; // host: removed by a client's action, still to announce
     bool m_synced{};                    // client: the host's snapshot has arrived
     bool m_purge_due{};                 // client: remove this game's own pieces the host doesn't have

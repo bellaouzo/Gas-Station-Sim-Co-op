@@ -95,7 +95,7 @@ void ProductTools::forget()
 {
     m_products.clear();
     m_loaded = false;
-    m_inventory = FWeakObjectPtr();
+    m_inventory.reset();
     m_singletons.clear();
     m_next_load = 0;
     m_next_locks = 0;
@@ -175,18 +175,7 @@ void ProductTools::check_locks(const ToolContext& ctx)
 
 UObject* ProductTools::inventory(double now)
 {
-    if (UObject* cached = m_inventory.Get(); cached && !cached->IsUnreachable())
-    {
-        return cached;
-    }
-    if (now < m_next_search)
-    {
-        return nullptr;
-    }
-    m_next_search = now + 2.0;
-    UObject* inv = find_warehouse_inventory();
-    m_inventory = FWeakObjectPtr(inv);
-    return inv;
+    return m_inventory.get(now, find_warehouse_inventory);
 }
 
 void ProductTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)

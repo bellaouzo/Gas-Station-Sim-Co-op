@@ -24,7 +24,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "fuel";
-constexpr double k_poll_interval = 1.0;
 constexpr float k_same_price = 0.001f;
 constexpr const char* k_apply_path =
     "/Game/Blueprints/TrafficSystem/WBP_FuelPriceBoardWidget.WBP_FuelPriceBoardWidget_C:ApplyPrice";
@@ -81,7 +80,7 @@ void FuelPriceShare::stop()
 {
     m_running = false;
     m_redraw = false;
-    m_next_poll = 0.0;
+    m_poll.reset();
     m_singletons.clear();
     m_requests.clear();
     m_drawn.clear();
@@ -157,9 +156,9 @@ void FuelPriceShare::tick(SyncContext& ctx)
 {
     const double now = ctx.now;
     m_now = now;
-    if (m_running && (now >= m_next_poll || m_redraw))
+    if (m_running && (!m_poll.waiting(now) || m_redraw))
     {
-        m_next_poll = now + k_poll_interval;
+        m_poll.wait(now);
         redraw_boards();
         m_redraw = false;
     }

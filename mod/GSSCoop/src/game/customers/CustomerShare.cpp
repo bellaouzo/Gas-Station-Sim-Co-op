@@ -23,8 +23,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "customers";
-constexpr double k_check_interval = 0.5;
-constexpr double k_task_poll_interval = 0.2;
 // Fires twice per customer, once the pawn, its car and its first task exist (customers.md, Spawn).
 constexpr const char* k_start_ai = "/Game/Blueprints/AI/Humans/AI_Human.AI_Human_C:StartAI";
 
@@ -167,19 +165,19 @@ void CustomerShare::tick(SyncContext& ctx)
         ctx.out.broadcast(msg);
     }
     m_outgoing.clear();
-    if (now >= m_next_check)
+    if (!m_check.waiting(now))
     {
-        m_next_check = now + k_check_interval;
+        m_check.wait(now);
         drop_dead(ctx);
     }
-    if (now >= m_next_task_poll)
+    if (!m_task_poll.waiting(now))
     {
-        m_next_task_poll = now + k_task_poll_interval;
+        m_task_poll.wait(now);
         poll_tasks(ctx);
     }
-    if (now >= m_next_send && ctx.session.has_clients())
+    if (!m_send.waiting(now) && ctx.session.has_clients())
     {
-        m_next_send = now + core::k_send_interval;
+        m_send.wait(now);
         send_transforms(ctx, now);
     }
 }

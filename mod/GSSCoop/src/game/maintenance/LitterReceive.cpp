@@ -145,7 +145,7 @@ void LitterShare::on_synced(const core::LitterSyncedMsg& msg)
     }
     m_synced = true;
     m_purge_due = true;
-    m_next_scan = 0.0;
+    m_scan.reset();
     log_info(k_system,
              std::format("the host has {} pieces of trash and dirt; matching them on the next scan", msg.count));
 }

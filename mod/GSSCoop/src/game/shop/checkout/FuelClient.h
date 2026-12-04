@@ -2,6 +2,7 @@
 // Client: lets the player fuel the host's customers at this game's pumps. The replica of the host
 // customer at a pump becomes the pump's queued customer, so the nozzle and the fill work as for a real
 // one; the result goes to the host, which pays. Game thread only.
+#include "core/Every.h"
 #include "core/protocol/Protocol.h"
 #include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"
@@ -68,7 +69,7 @@ class FuelClient
     std::set<core::NetId> m_failed;         // customers that couldn't be staged
     std::vector<core::Message> m_outgoing;
     core::ServeTracker m_serve;
-    double m_next_refresh{};
+    core::Every m_refresh{0.5};
     ReplicaSpawner m_classes;
     EntityRegistry* m_entities{};
     CustomerShare* m_customers{};

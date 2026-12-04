@@ -27,7 +27,6 @@ namespace
 using namespace RC::Unreal;
 using namespace cash;
 
-constexpr double k_poll_interval = 0.5;
 constexpr double k_basket_wait = 15.0; // seconds a customer may stand next in line before its own inventory is used
 constexpr std::uint8_t k_shop_customer_served = 0; // ERenown_Reasons::SHOP_CUSTOMER_SERVED
 constexpr std::uint8_t k_fuel_customer_served = 1; // ERenown_Reasons::FUEL_CUSTOMER_SERVED
@@ -82,16 +81,16 @@ void CheckoutHost::detach()
     m_claims.clear();
     m_claim_logged.clear();
     m_singletons.clear();
-    m_next_poll = 0.0;
+    m_poll.reset();
     m_running = false;
 }
 
 void CheckoutHost::tick(double now, core::Outbox& out)
 {
     m_now = now;
-    if (m_running && now >= m_next_poll)
+    if (m_running && !m_poll.waiting(now))
     {
-        m_next_poll = now + k_poll_interval;
+        m_poll.wait(now);
         poll_registers(now, out);
         poll_claims();
     }

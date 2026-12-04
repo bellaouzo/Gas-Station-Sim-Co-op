@@ -13,7 +13,6 @@ namespace
 {
 
 constexpr const char* k_system = "fuel";
-constexpr double k_poll_interval = 0.5;
 constexpr std::uint8_t k_gas_station = 0; // EFuelMagazine::GAS_STATION
 constexpr float k_epsilon = core::FuelTankSync::k_epsilon;
 
@@ -41,7 +40,7 @@ void FuelTankShare::stop()
     m_tank.forget();
     m_sent_capacity.reset();
     m_last_host.reset();
-    m_next_poll = 0.0;
+    m_poll.reset();
     m_watching = false;
     m_resend = false;
     m_first_level = true;
@@ -51,11 +50,11 @@ void FuelTankShare::stop()
 void FuelTankShare::tick(SyncContext& ctx)
 {
     // Nothing a client sends reaches the host before Welcome, and the host's level sets the tank anyway.
-    if (!m_running || (m_role == core::Role::Client && !ctx.session.active()) || ctx.now < m_next_poll)
+    if (!m_running || (m_role == core::Role::Client && !ctx.session.active()) || m_poll.waiting(ctx.now))
     {
         return;
     }
-    m_next_poll = ctx.now + k_poll_interval;
+    m_poll.wait(ctx.now);
     const auto local = m_tank.read(ctx.now);
     if (!local)
     {

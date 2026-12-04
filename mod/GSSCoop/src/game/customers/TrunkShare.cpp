@@ -71,7 +71,7 @@ void TrunkShare::stop()
     m_client.clear();
     m_written.clear();
     m_to_ask.clear();
-    m_next_poll = 0.0;
+    m_poll.reset();
     m_loots = 0;
 }
 
@@ -85,11 +85,11 @@ void TrunkShare::tick(SyncContext& ctx)
     {
         ask(ctx, vehicle);
     }
-    if (ctx.now < m_next_poll)
+    if (m_poll.waiting(ctx.now))
     {
         return;
     }
-    m_next_poll = ctx.now + k_poll_interval;
+    m_poll.wait(ctx.now);
     if (m_role == core::Role::Host)
     {
         poll_host(ctx);
