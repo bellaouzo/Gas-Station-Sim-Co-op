@@ -3,6 +3,8 @@
 #include "core/protocol/Protocol.h"
 #include "core/sync/StockSync.h"
 
+#include <cstdint>
+
 using namespace gsscoop::core;
 
 namespace
@@ -68,6 +70,20 @@ TEST(stock_warehouse_messages_roundtrip_and_reject_bad_values)
     CHECK(delta && std::get<WarehouseDeltaMsg>(*delta).delta == -5);
     CHECK(!decode(encode(WarehouseDeltaMsg{k_food, 0})).has_value());
     CHECK(!decode(encode(WarehouseStockMsg{"", 3})).has_value());
+}
+
+TEST(stock_deltas_past_the_limit_are_rejected)
+{
+    for (const std::int32_t d : {k_max_stock_delta, -k_max_stock_delta})
+    {
+        CHECK(decode(encode(ShelfDeltaMsg{12, k_food, d})).has_value());
+        CHECK(decode(encode(WarehouseDeltaMsg{k_food, d})).has_value());
+    }
+    for (const std::int32_t d : {k_max_stock_delta + 1, -k_max_stock_delta - 1, INT32_MAX, INT32_MIN})
+    {
+        CHECK(!decode(encode(ShelfDeltaMsg{12, k_food, d})).has_value());
+        CHECK(!decode(encode(WarehouseDeltaMsg{k_food, d})).has_value());
+    }
 }
 
 TEST(stock_messages_roundtrip_and_reject_bad_values)
