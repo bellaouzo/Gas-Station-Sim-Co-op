@@ -81,6 +81,13 @@ void WallPaintShare::refresh_painting()
             log_info(k_system, std::format("this player started painting wall {}", id));
         }
     }
+    for (const core::NetId id : m_painting)
+    {
+        if (!now.contains(id))
+        {
+            log_info(k_system, std::format("this player stopped painting wall {}", id));
+        }
+    }
     m_painting = std::move(now);
 }
 

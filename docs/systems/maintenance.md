@@ -263,6 +263,7 @@ Hypotheses for the first two-player test:
 - `LoadWallColor` redraws a wall that is already loaded, including a switch between paint, metallic and wallpaper.
 - The minigame writes the new colour into `DynamicMaterials` (seen in the first test: colour at once, durability rising from 1 to 75,000).
 - A finished coat applied with `LoadWallColor` shows the whole side painted, with no partial edge.
+- The jittering paint edge Joel saw after painting (2026-12-04) also happens in solo play with no session, so it is the game's own look, not the sync.
 - The side's MID parent is the wallpaper material instance for `WALLPAPER`.
 
 ## Randomness
