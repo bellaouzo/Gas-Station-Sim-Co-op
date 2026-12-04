@@ -150,8 +150,12 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
     {
         return;
     }
-    m_claims.forget(result.customer);
-    m_claim_logged.erase(result.customer);
+    if (!m_claims.may_finish(from, result.customer))
+    {
+        log_warn(k_system, std::format("player {} finished customer {}, but player {} is serving it; ignored", from,
+                                       result.customer, m_claims.find(result.customer)->player));
+        return;
+    }
     UObject* pawn = m_customers->host_customer(result.customer);
     UObject* station = m_entities->actor(result.station);
     UObject* task = task_at(result.customer, result.station);
@@ -169,6 +173,17 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
                                        result.customer, serving_text(by)));
         return;
     }
+    // A result can arrive before its own Serve claim, so with no claim the assistant must be nobody or the
+    // sender's puppet.
+    if (!m_claims.find(result.customer) && assistant_of(task) == Assistant::Other &&
+        field_object(task, STR("Assistant")) != m_puppets->character(from))
+    {
+        log_warn(k_system, std::format("player {} finished customer {}, but another player is serving it; ignored",
+                                       from, result.customer));
+        return;
+    }
+    m_claims.forget(result.customer);
+    m_claim_logged.erase(result.customer);
     FunctionCall finished(pawn, STR("OnFinishedTask"));
     const bool paid = finished.set<UObject*>("FinishedTaskClass", task->GetClassPrivate()) &&
                       finished.set<std::uint8_t>("RenownReason", fuel ? k_fuel_customer_served : k_shop_customer_served) &&
