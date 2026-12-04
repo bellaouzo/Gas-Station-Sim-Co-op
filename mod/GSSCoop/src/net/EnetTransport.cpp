@@ -49,6 +49,7 @@ bool EnetTransport::start_host(std::uint16_t port, int max_clients, std::string&
         stop();
         return false;
     }
+    host->maximumPacketSize = k_max_packet_size;
     if (!m_impl->launch(host, m_running, error))
     {
         stop();
@@ -74,6 +75,10 @@ bool EnetTransport::start_client(const std::string& host_name, std::uint16_t por
     }
     address.port = port;
     ENetHost* host = enet_host_create(nullptr, 1, core::k_channel_count, 0, 0);
+    if (host != nullptr)
+    {
+        host->maximumPacketSize = k_max_packet_size;
+    }
     ENetPeer* peer = host != nullptr ? enet_host_connect(host, &address, core::k_channel_count, 0) : nullptr;
     if (peer == nullptr)
     {
