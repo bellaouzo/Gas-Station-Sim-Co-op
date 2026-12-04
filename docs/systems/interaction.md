@@ -1,6 +1,6 @@
 # Interaction & held items
 
-> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools, the pallet and bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
+> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools in hand show on the holder's puppet as plain meshes (`game/items/ToolCarry`, message 200), untested with two players; what a tool does is not synced. The pallet shows the same way (`orders.md`); bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log`, `research/traces/2026-12-01_probe-reads-shelf-trash-time.log`, `research/traces/2026-12-02_item-drop-throw-litter.log` (GSSTracer, with parameter values), dump builds `research/dumps/build-22000268` and `research/dumps/build-22000268-full` (bytecode).
 > **Needed by:** "Item pickup, drop and throw sync".
 
@@ -21,7 +21,7 @@ Every hands-on action goes through one interface. The player looks at an actor (
 | `AItem` | native | Base of every interactable: implements the `IInteraction` set plus `SetItemPhysic(bIsSimulatedPhysic)`, `LockItemFromQuest`, `EditItemHandled` |
 | `AProduct : AItem` | native | Pickable and throwable prop: `PickUpProduct(Pawn)`, `PickUpProductInternal`, `SetThrowStatus`, `HandleLanding`, `GetProductLanded`, `BeginOverlapOnTrash`, `ActivatePhysicsOnObjectForFewSeconds`, `DeactivatePhysicsOnTimer`, `DestroySelfYolo` |
 | `AGasStationProduct : AProduct` | native | Shop goods (`SoftDrink_6_C`, `Food_1_C` and the other `Food_*` / `SoftDrink_*` classes); adds no members |
-| `AKeyItem : AItem` | native | Tools and keys (`AJerryCan`, `ALaptop`, `ABigTrashBag`); `KeyItemDescription`, `BindWidget` |
+| `AKeyItem : AItem` | native | Every tool on the tool wheel (see "Tools" below); `KeyItemDescription`, `BindWidget`, `BeginPlayDelayed`, `TutorialCreated` |
 | `AItemBox : AItem` | native | Box with its own `UInventoryComponent* InventoryComponent`. The only subclasses in play are the truck crate `SupBox_BP_C`, the carried pallet `LiftBox_C` (`orders.md`) and the register's `CashBasket` |
 | `ATrashItemBase : AProduct` | native | Trash: `SphereOverlap`, `bTrashFinalProduct`, `bBeingCleaned`, `TimedDestroyTrash(DestroyDelay)`, `SendGoogleAnalyticsDataAboutTrashClear` |
 | `00_TrashItem_C` (`/Game/Blueprints/Items/TrashItems/00_TrashItem`) | BP | Trash base: `SimpleInteraction`, `UseItem`, `ReceiveHit`, `FlyToBag(ABigTrashBag*)`, `OnAiCharacterOverlap`; fields `CanHit`, `StartLocation`, `Trashbag`. Children: `TrashItem_PrologueTrash_C`, `Trash_FinalProduct_C` (full bag, `bTrashFinalProduct`), `Trash_Cup_01_C` and the other `Trash_*` classes |
@@ -176,7 +176,7 @@ Every observed handle change fired `GSS_InteractionManager:OnHandleActorUpdated(
 | `Item:CanBeInteractable` | post | **Used** (`ItemShare`): returns `false` while another player holds the item, so no prompt shows |
 | `Item:UseItem` | pre + post | `Throw` and `AimingTime` are readable params. Post: if the handle cleared, read the item's transform and velocity and start the release stream |
 | `00_Stand_C:SimpleInteraction` | post | Shelf take (spawns a held product) or place (destroys it). Stock already syncs through `ShelfShare`; the spawned actor needs spawn sync |
-| `GSSPlayerCharacter:SpawnPlayerItem` | post | A tool actor was spawned into the hand (bag, broom). Spawn sync, or show a puppet-only copy |
+| `GSSPlayerCharacter:SpawnPlayerItem` | post | Not used: a tool spawned into the hand shows up in `HandleActor`, which `ToolCarry` polls |
 | `GSSCharacterBase:SetHandleActor` | pre | BP-driven handle changes (pistol, tool put away, pallet) with `NewHandleActor`. Not enough alone |
 | `Product:BeginOverlapOnTrash` | n/a | Fires while held too, so it is not a disposal signal |
 | `Product:DeactivatePhysicsOnTimer` / `Product:HandleLanding` | n/a | Not rest signals. `DeactivatePhysicsOnTimer` repeats every few seconds on a lying item and `HandleLanding` never fired for a thrown one (flow J). Detect rest from the actor's velocity or its root's physics state |
@@ -195,7 +195,7 @@ The generic pieces in `ADDING.md` cover most of this: spawn sync for actors crea
 |---|---|---|
 | Item identity | host | Level-placed items go through `EntityRegistry` by path (names match across machines). Runtime-spawned held items (shelf take, warehouse take, tools, bags from `EmptyTrash`) go through spawn sync: the host assigns the net id |
 | Who holds item X | host, first claim wins (`core::ItemTable`) | **Shipped for products** (protocol 27): pick up locally and report it. If the host says another player has it, let go (`SetHandleActor(None)` and a detach) and follow that player's stream |
-| What each player holds | holder streams the item's pose, host relays | **Shipped for products**: the real item floats where the holder's hand is, interpolated, with physics and collision off. Nothing is attached to the puppet |
+| What each player holds | holder streams the item's pose, host relays | **Shipped for products and trash**: the real item floats where the holder's hand is, interpolated, with physics and collision off. Nothing is attached to the puppet. **Tools**: mesh-only copies attached to the puppet (`ToolCarry`) |
 | Released item motion | the releasing player simulates (it saw the throw) and streams the transform; host relays | **Shipped for products**: the item is kinematic and interpolated, like `AiTransforms` |
 | Final rest transform | releasing player reports when the item's pose stays put, host commits | **Shipped for products**: everyone snaps to it, collision on and physics off. The game turns physics on again for the next throw (hypothesis) |
 | Bin credited, `CurrentCapacity`, full state | host | Skip the local `UpdateTrashBinCapacity` result; apply the host's `ATrashBin.CurrentCapacity` with the field mirror |
@@ -213,7 +213,7 @@ The generic pieces in `ADDING.md` cover most of this: spawn sync for actors crea
 
 ### Implemented: held items (protocol 27, `game/items`)
 
-`ItemSpawn` (110) to `ItemGone` (115) in `docs/protocol.md`, "Items". `[Sharing] ShareItems`. Covers shop products (`AGasStationProduct`): taken off a shelf or out of stock, carried, dropped, thrown, picked up again and put on a shelf. Trash (`ATrashItemBase`, full bags included) in hands goes through it too; where trash lies, appears and is cleaned up is `maintenance.md`'s litter sync. Tools (`AKeyItem`), the pallet and the register's belt products are left alone.
+`ItemSpawn` (110) to `ItemGone` (115) in `docs/protocol.md`, "Items". `[Sharing] ShareItems`. Covers shop products (`AGasStationProduct`): taken off a shelf or out of stock, carried, dropped, thrown, picked up again and put on a shelf. Trash (`ATrashItemBase`, full bags included) in hands goes through it too; where trash lies, appears and is cleaned up is `maintenance.md`'s litter sync. Tools (`AKeyItem`) go through `ToolCarry` below; the pallet and the register's belt products are left alone.
 
 - **`HeldItems`** reads the local pawn's `HandleActor` every frame. A product appearing there is a pickup, and it leaving is a release (the actor still exists: it was dropped or thrown) or the end of the item (the actor is gone or hidden: put on a shelf). A released item is watched until its pose stays put (`core/sync/ItemMotion`); there is no landing call (flow J).
 - **`ItemShare`** reports those changes (the host to its own `core::ItemTable`, a client to the host), streams the pose of every item this machine moves at 20 Hz, and applies other players' items. The host names new items; a client asks with `ItemAnnounce`.
@@ -229,6 +229,48 @@ Hypotheses this rests on, for the first two-player test:
 - Putting a product on a shelf destroys (or at least hides) the actor in the same frame the handle clears, so it reads as gone rather than dropped.
 - Save-loaded products lie at the same spot on both machines, so the 25 cm match finds the right copy. If not, a pickup leaves a duplicate behind on the other machine.
 - `SetHandleActor(None)` and a detach are enough to take a product out of a player's hands without breaking the hand or the HUD.
+
+### Implemented: tools in hand (`game/items/ToolCarry`)
+
+`ToolCarry` (message 200) in the reserved range; `docs/protocol.md` still needs its row. `[Sharing] ShareItems`. It works like the pallet's `PalletCarry`:
+- Each machine reads its own pawn's `HandleActor` every frame. If it is an `AKeyItem`, `ToolMeshes` lists the tool's visible mesh components that have a mesh (at most 4, found again every second because items load meshes in the background) and reads each one's world pose and scale. `core::part_in_facing` turns that into an offset in the pawn's facing and a rotation relative to its yaw.
+- `core::ToolReporter` sends it when the tool or its meshes change, and again when a part moves 5 cm or turns 8 degrees, at most 10 times a second. An empty `tool_class` means the tool was put away. The host relays it with `sender` set, and `core::ToolBoard` gives a joining player the current holders.
+- The others spawn a `StaticMeshActor` or `SkeletalMeshActor` per part with the same mesh and no collision, attach it to the holder's puppet and set the offset, rotation and scale. Nothing of the tool's own class runs there, so there are no widgets, markers or input on the wrong screen, and nobody can pick it up.
+
+Hypotheses for the first test:
+- A tool's world pose is what the holder sees in first person, so on the puppet it hangs in front of the chest at about eye height, like held products do.
+- A skeletal tool shows in its reference pose (no anim Blueprint on the copy). Material changes made at run time (a paint brush's colour) don't show.
+
+## Tools
+
+**How they are held** (flow H.1 and H.3, bytecode of `PlayerCharacter_BP_C`). The tool wheel is `ECircularMenuChoice`: `HAND`, `BROOM`, `VACUUM_GUN`, `TRASH_BAG`, `INVENTORY`, `LOCKPICK`, `DECAL_SPRAYING_TOOL`, `JERRY_CAN`, `HAMMER`, `PAINTBRUSH`, `HANDHELD_PC`, `COMMUNICATION_DEVICE`, `CANNON`, `JUNKYARD_STORAGE`, `BASE_STORAGE`, `WRENCH`, `GUEST_BOOK`, `TRAY`, `RAG`, `PLUNGER`, `DIRTY_MONEY_BAG`. `PlayerCharacter_BP_C:SpawnTool(ToolChoice)` (body in `Spawn Tool Old`) calls `GSSPlayerCharacter:ClearHandleActor`, `GSSFunctionLibrary:LoadAssetIfNeeded`, `GSSPlayerCharacter:SpawnPlayerItem(ItemClass, AsPublic, SpawnTransform)`, `Actor:K2_AttachToComponent` and `SetHandleActor`. So:
+- A tool is **never placed in the level**. Each player's game spawns its own on demand (a runtime `_2147...` name, no stable path), attached to the hand and held as `HandleActor`, not kept in an inventory slot.
+- Putting it away destroys it (`BigTrashBag_BP_C:ReceiveDestroyed`, then `SetHandleActor(NewHandleActor=None)`, flow H.3).
+- No trace shows a tool dropped or thrown; only products and trash leave the hand that way *(hypothesis: `Item:UseItem` on an `AKeyItem` never releases it)*. If one did, `ToolCarry` just stops showing it.
+
+**Why the copies are mesh-only.** A tool actor runs game logic on whatever machine spawns it:
+- `BigTrashBag_BP_C:ReceiveBeginPlay` creates an objective marker on every bin (`GSSFunctionLibrary:CreateObjectiveMarker`, 3.267 s in flow H).
+- `KeyItem:BeginPlayDelayed` adds the key hint widgets (`WBP_KeyBindedAction`, `WBP_PressInTutorial`).
+- `PaintBrush_BP_C:ReceiveBeginPlay` creates `PaintBrushWidget` and adds it to the viewport.
+- Tools take input themselves: `BigTrashBag_BP_C:InpActEvt_LPM_K2Node_InputActionEvent_0` (3.701 s, flow H) and `Picklock_C:InpActEvt_LPM_K2Node_InputActionEvent_0`.
+
+A real copy would put markers and widgets on the other player's screen and could act on that player's clicks, so no tool class passes through item sync.
+
+| Tool (native class) | What using it changes | Needs its own handling in |
+|---|---|---|
+| Trash bag (`ABigTrashBag`, `BigTrashBag_BP_C`) | Empties a small bin (`TrashBin:EmptyTrash`, a new `Trash_FinalProduct_C`), bags loose litter (`AddNewTrash`, `FlyToBag`) | `maintenance.md`: the new bag goes through litter sync; bin capacity is not synced |
+| Broom (`ABroom`) | Sweeps dirt decals | `maintenance.md` (broom trace still open) |
+| Vacuum gun (`AVacuumGun`) | `PullTrash`, cleans decals, can empty bins | `maintenance.md` |
+| Jerry can (`AJerryCan`) | Fuels a car (`SnapToFuelEnterAndFueling`, `SetFuel`) | `fuel.md` |
+| Hammer (`AHammer`) | Build mode: moves placeables, walls, floors and queue points | building (`building.md`) |
+| Paint brush (`APaintBrush`, `PaintBrush_BP_C`), decal spraying tool (`ADecalSprayingTool`) | Wall paint and painted decals | `maintenance.md` (wall paint, graffiti) |
+| Lock pick (`APicklockBase`, `Picklock_C`) | Lock picking; `Picklock_C:CalcChanceToOpenMask` and `RandomFloatInRange` roll the chance | not mapped; the roll belongs in `rng.md` |
+| Handheld PC (`AHandheldComputer`), laptop (`ALaptop`) | Open the PC screens | `orders.md` |
+| Communication device, cannon, wrench (`AJunkyardWrench`), guest book (`ARVGuestBook`), tray, rag, plunger (`ASD_Tool_*`), shovel (`AShovel`) | DLC maps and side activities *(hypothesis)* | not mapped |
+
+Things held that are not `AKeyItem` and so not tools here: the fuel nozzle (`NozzleShare`, `fuel.md`), the pallet (`PalletCarry`, `orders.md`), products and trash (item sync above), `APickableTool` (the junkyard multitool, a plain `AActor`), and props that only employees hold (`EmployeeBroom_C`, `PaintRollerNPC_Bp_C`, `Employee_Scanner_C`).
+
+**What a puppet shows in its hands.** Puppets have no hand attachment of their own (`PuppetManager`). Products and trash are the real actors following the holder's streamed pose, so they float where the holder's hand is rather than on the puppet, and the two streams can drift apart by a frame or two. The pallet (`PalletCarry`), tools (`ToolCarry`) and the nozzle (`NozzleShare`) are plain copies placed from the puppet or the holder's stream. None of them uses the puppet's hand bone.
 
 ## Open questions / next traces
 
@@ -247,6 +289,9 @@ Hypotheses this rests on, for the first two-player test:
 - [x] **Identity check.** Two instances on the same save: all 3786 level-placed actor names match. The ~330 differences per side are runtime spawns (`_2147...` suffix), which need ids from the host.
 - [x] **A released item until it rests.** There is no rest call (flow J): `HandleLanding`, `GetProductLanded` and `SetThrowStatus` never fire, and `DeactivatePhysicsOnTimer` repeats every few seconds while the item lies there. Trash adds `ReceiveHit` while it bounces. A dropped or thrown product stayed in the world for the 28 s to the end of the trace. Still open, needs a CoopProbe read: how long an item keeps moving, and whether `AItem.OwnerCharacter` clears on release.
 - [x] **Small litter into a small bin.** `Trash_Paper_2_C` into `Trashcan_BP2` is credited inside `Item:UseItem` at release, with `UpdateTrashBinCapacity(25)` twice like the bag (flow J.7). No destroy within 3 s; whether small litter is removed later is unconfirmed.
+- [ ] **Two-player test of tools.** Each player takes the broom, the bag tool and the jerry can from the wheel, walks and looks up and down, then puts it away. The other should see the tool on the puppet and see it go. The `[GSSCoop/items]` lines name each tool.
+- [ ] **Can a tool be dropped or thrown?** RMB with each tool in a GSSTracer run with `Item:UseItem` under `[Params] Functions`; watch whether `HandleActor` clears while the tool actor lives.
+- [ ] **Dump the tool Blueprints.** `scripts/dump-game.ps1 -Full` while holding each tool, so their BP classes and bytecode (BeginPlay, input) are in the dump.
 - [ ] **Trace:** thrown trash hitting a customer from a client. Which machine runs `OnAiCharacterOverlap` and the damage, and does the customer react on both?
 - [ ] **Trace:** a long arc throw that only reaches `Container_BP_2` in flight. Is it credited later (from the `Box` begin-overlap or `HandleLanding`) instead of inside `UseItem`?
 
@@ -259,6 +304,6 @@ Hypotheses this rests on, for the first two-player test:
 ## Sources
 
 - Traces: `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (216 unique functions), `2026-12-01_trash-throw-into-container.log`, `2026-12-01_trash-bag-empty-bin-throw-container.log`, `2026-12-01_probe-reads-shelf-trash-time.log` (parameters), `2026-12-02_item-drop-throw-litter.log` (parameters)
-- Headers: `research/dumps/build-22000268/CXXHeaderDump/GSS2.hpp`: `AItem`, `AProduct`, `AGasStationProduct`, `AKeyItem`, `AItemBox`, `ATrashItemBase`, `ATrashBin`, `AInteractableActor`, `AInteractableBuilding`, `IInteraction`, `IInteractionInfo`, `UInteractionDefines`, `UGSS_InteractionManager`, `UGSS_PlayerOverlay`, `AGSSCharacterBase`, `AGSSPlayerCharacter`, `AGSSGameState`, `UInventoryComponent`, `FItemStruct`, `FSlotStruct`, `FGameStateSave`, `ACashShop`
-- Bytecode (`research/dumps/build-22000268-full/bytecode/`): `PlayerCharacter_BP_C`, `00_TrashItem_C`, `Trash_FinalProduct_C`, `TrashBin_Base_BP_C`, `TrashBinSmall_BP_C`, `Container_BP_C`, `GoToGarbage_C`, `Employee_Cleaning_C`, `FuelPistol_C`, `SupBox_BP_C`, `LiftBox_C`, `DE_Base_C`, `Dirty_Widget_C`, `GSS_ThrowMiniGame_WBP_C`, `ThrowMiniGame_Score_WBP_C`
+- Headers: `research/dumps/build-22000268/CXXHeaderDump/GSS2.hpp`: `AItem`, `AProduct`, `AGasStationProduct`, `AKeyItem` and its subclasses, `ECircularMenuChoice` (`GSS2_enums.hpp`), `AItemBox`, `ATrashItemBase`, `ATrashBin`, `AInteractableActor`, `AInteractableBuilding`, `IInteraction`, `IInteractionInfo`, `UInteractionDefines`, `UGSS_InteractionManager`, `UGSS_PlayerOverlay`, `AGSSCharacterBase`, `AGSSPlayerCharacter`, `AGSSGameState`, `UInventoryComponent`, `FItemStruct`, `FSlotStruct`, `FGameStateSave`, `ACashShop`
+- Bytecode (`research/dumps/build-22000268-full/bytecode/`): `PlayerCharacter_BP_C`, `Picklock_C`, `PaintBrush_BP_C`, `BP_Sponge_C`, `EmployeeBroom_C`, `00_TrashItem_C`, `Trash_FinalProduct_C`, `TrashBin_Base_BP_C`, `TrashBinSmall_BP_C`, `Container_BP_C`, `GoToGarbage_C`, `Employee_Cleaning_C`, `FuelPistol_C`, `SupBox_BP_C`, `LiftBox_C`, `DE_Base_C`, `Dirty_Widget_C`, `GSS_ThrowMiniGame_WBP_C`, `ThrowMiniGame_Score_WBP_C`
 - Related: `docs/systems/shop.md`, `fuel.md`, `orders.md`, `maintenance.md`, `customers.md`, `docs/protocol.md`

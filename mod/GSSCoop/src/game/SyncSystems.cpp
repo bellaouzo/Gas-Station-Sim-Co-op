@@ -35,6 +35,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_locks, [](const Config& c) { return c.lock_stations; }, false},
         {&m_nozzles, [](const Config& c) { return c.sync_players; }, false},
         {&m_items, [](const Config& c) { return c.share_items; }, false},
+        {&m_tools, [](const Config& c) { return c.share_items; }, false},
         // Replicas only replace customers the client no longer spawns itself.
         {&m_customers, [](const Config& c) { return c.share_customers; }, false},
         {&m_notifications, [](const Config&) { return true; }, false},

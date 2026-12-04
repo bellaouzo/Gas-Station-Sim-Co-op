@@ -44,6 +44,7 @@ add_executable(GSSCoopTests
     test_logfiles.cpp
     test_serve.cpp
     test_items.cpp
+    test_tools.cpp
     test_nozzle.cpp
     test_building.cpp
     test_fuel_price.cpp
@@ -99,6 +100,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/StockSync.cpp"
     "${COOP_SRC}/core/sync/TankerHoseSync.cpp"
     "${COOP_SRC}/core/sync/ToggleSync.cpp"
+    "${COOP_SRC}/core/sync/ToolSync.cpp"
     "${COOP_SRC}/core/sync/VehicleCall.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"

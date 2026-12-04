@@ -47,6 +47,7 @@ add_library(${TARGET} SHARED
     src/core/sync/StockSync.cpp
     src/core/sync/TankerHoseSync.cpp
     src/core/sync/ToggleSync.cpp
+    src/core/sync/ToolSync.cpp
     src/core/sync/VehicleCall.cpp
 
     src/net/EnetThread.cpp
@@ -111,6 +112,8 @@ add_library(${TARGET} SHARED
     src/game/items/ItemReceive.cpp
     src/game/items/ItemReplicas.cpp
     src/game/items/ItemShare.cpp
+    src/game/items/ToolCarry.cpp
+    src/game/items/ToolMeshes.cpp
 
     src/game/maintenance/LitterActors.cpp
     src/game/maintenance/LitterReceive.cpp
