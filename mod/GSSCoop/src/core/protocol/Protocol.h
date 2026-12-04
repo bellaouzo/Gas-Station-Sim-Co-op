@@ -9,6 +9,7 @@
 #include "ItemMessages.h"
 #include "MirrorMessages.h"
 #include "MsgType.h"
+#include "QuestMessages.h"
 #include "StockMessages.h"
 #include "WorldMessages.h"
 
@@ -287,7 +288,7 @@ using Message =
                  WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg, ItemAnnounceMsg,
                  ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg, ItemGoneMsg, BuildingLevelMsg, MapUnlockedMsg,
                  LevelStateMsg, DeliveryTruckMsg, TruckDoorMsg, PalletDoneMsg, DeliveryOrderMsg, TankLevelMsg,
-                 TankDeltaMsg, PalletCarryMsg, FuelOrderMsg, DeliveryComingMsg>;
+                 TankDeltaMsg, PalletCarryMsg, FuelOrderMsg, DeliveryComingMsg, QuestStateMsg, QuestReportMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

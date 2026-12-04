@@ -120,6 +120,16 @@ inline std::vector<core::Message> every_message()
         PalletCarryMsg{3, false, "", {}, 0.f},
         DeliveryComingMsg{k_coming_products | k_coming_fuel},
         DeliveryComingMsg{0},
+        QuestStateMsg{
+            {QuestLine{"/Game/Quests/MainQuestLine/MainQuestLine.MainQuestLine",
+                       "/Game/Quests/MainQuestLine/Quest_46_BuyGarage/MainGame_Q_46_BuyGarage.MainGame_Q_46_BuyGarage",
+                       "/Game/Quests/MainQuestLine/Quest_46_BuyGarage/"
+                       "MainGame_Q_46_O_01_BuyGarage.MainGame_Q_46_O_01_BuyGarage_C",
+                       45, 0, 2, 5, true},
+             QuestLine{"/Game/Quests/Side/SideLine.SideLine", "", "", -1, -1, 0, 0, false}}},
+        QuestStateMsg{},
+        QuestReportMsg{"/Game/Quests/Q_01/Q_01_O_02_Trash.Q_01_O_02_Trash_C", 3, false},
+        QuestReportMsg{"/Game/Quests/Q_01/Q_01_O_03_Mail.Q_01_O_03_Mail_C", 0, true},
     };
 }
 

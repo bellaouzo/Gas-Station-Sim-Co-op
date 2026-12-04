@@ -1,6 +1,6 @@
 # Quests, events and the tutorial
 
-> **Status:** draft (static: dumps and bytecode; not traced). Existing traces only show the stat, challenge and achievement calls and the hourly event tick.
+> **Status:** mapped (static: dumps and bytecode; quest progress not traced yet). Existing traces only show the stat, challenge and achievement calls and the hourly event tick. Quest line sync is implemented (see "Implemented: quest lines"); events, challenges and unlock state are not.
 > **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump/GSS2.hpp`, `GSS2_enums.hpp`, `EOSManagers.hpp`, `bytecode/`), `research/traces/2026-12-01_fuel-up-with-payment.log`, `2026-12-01_register-checkout.log`, `2026-12-01_midnight-day-rollover.log`, `2026-12-01_shelf-restock_warehouse-and-hand.log`, the mod's `ClientAuthority`.
 > **Needed by:** the sync cards in the Trello list Quests, Progression & Achievements; the thief and new-employee rules in `ClientAuthority`; the RNG audit (`rng.md`).
 
@@ -117,7 +117,7 @@ Walking into an `ATutorialVolume` runs `TutorialVolume:OnOverlapBegin`, `MiniGam
 |---|---|---|
 | `QuestSubsystem:OnObjectiveStartedInternal`, `OnObjectiveFinishedInternal`, `OnQuestStartedInternal`, `OnQuestFinishedInternal` | post (host) / pre (client) | **Host:** broadcast `QuestState`. **Client:** block unless applying host state |
 | `CountableObjectiveBase:AddObjectiveProgress`, `SetObjectiveProgress` | post (host) / pre (client) | **Host:** `QuestProgress`. **Client:** block local progress; apply the host's with `SetObjectiveProgress` under a guard |
-| `ObjectiveBase:FinishObjective` | pre (client) | Block. The client follows with `Debug_FinishObjective` or by loading the host's quest state *(open)* |
+| `ObjectiveBase:FinishObjective` | pre (client) | **Implemented:** blocked on clients; the client finishes only to catch up with the host |
 | `ActionManagerSubsystem:HandleAction` | pre (client) | Block every game action on clients (money, events, unlocks, mail, quest lines) |
 | `ActionManagerSubsystem:SetUnlockableUIPartState`, `SetUnlockableGameplayStuffState`, `SetUnlockableUIUnlocked` | post (host) | Broadcast `UnlockState`; clients apply with the same calls |
 | `UInteractionObjective:OnInteraction`, `UOpenMailObjective:OnMailOpened`, `UUpgradeBuildingObjective:OnBuildingUpgraded`, `UBuyObjective:OnPlayerBought`, `UFinishGameActivityObjective:FOnGameActivityFinished` | pre (client) | The client's objective copy saw a player event. Send `ObjectiveEvent` to the host instead |
@@ -146,7 +146,7 @@ Walking into an `ATutorialVolume` runs `TutorialVolume:OnOverlapBegin`, `MiniGam
 
 ## Sync design (draft)
 
-The station starts in sync because joining loads the host's save. These messages keep it in sync afterwards. When implementing them, move them into `docs/protocol.md` and bump `k_protocol_version`.
+The station starts in sync because joining loads the host's save. These messages keep it in sync afterwards. When implementing them, move them into `docs/protocol.md` and bump `k_protocol_version`. `QuestState`, `QuestProgress` and `ObjectiveEvent` below were built as `QuestState` (170) and `QuestReport` (171); see "Implemented: quest lines". The rest are still plans.
 
 | Message | Dir | Channel | Fields |
 |---|---|---|---|
@@ -159,6 +159,29 @@ The station starts in sync because joining loads the host's save. These messages
 | `ThiefResult` | host to all | reliable | list of (item class path, quantity), destroyed decoration paths |
 | `EmployeeOffers` | host to all | reliable | candidate employee names (see the workers doc) |
 | `StatCredit` | host to one client | reliable | `EGSS_Stat`, amount |
+
+### How objectives advance (static, from the headers)
+
+- `UObjectiveBase:StartObjective` and `FinishObjective` are BlueprintNativeEvents (they have `_Implementation`), so even native callers go through ProcessEvent. The mod can block `FinishObjective` and see both before they run. No Blueprint overrides them: the objective Blueprints (`MainGame_Q_46_O_01_BuyGarage_C` and so on) have no bytecode, they are data-only children of the native classes.
+- The objective handlers (`UFuelCarsObjective:OnCustomerCarFueled`, `UInteractionObjective:OnInteraction`, ...) are bound to dynamic delegates and also run through ProcessEvent. They call `AddObjectiveProgress` (a plain UFunction, called natively, so it can't be hooked) or `FinishObjective`.
+- `UCountableObjectiveBase.bFinishObjectiveWhenMaxProgressIsReached` (0x90): a counting objective finishes itself when `CurrentProgress` reaches `MaxProgress` *(hypothesis: through `FinishObjective`)*.
+- Rewards are `UGameAction` objects in `StartActions` (0x28) / `FinishActions` (0x38). `UGameAction` has no UFunctions, so the actions run natively and can't be hooked one by one. The paying ones are `UAddMoneyGameAction` (`MoneyToAdd`), `UAddGasStationFuelGameAction`, and `USpawnEventGameAction` (starts a station event). There is no XP action; popularity goes through `RenownPopularity`, which the field mirror already copies from the host.
+- The quest panel (`WBP_QuestHolder_C`, `WBP_QuestInfo_C`) only listens to the `UQuestSubsystem` delegates, so driving the subsystem redraws it. Markers come from `USpawnObjectiveMarkerGameAction` in the start actions, so they follow once the objective starts locally.
+- Quest assets are data assets with fixed paths (`/Game/Quests/MainQuestLine/Quest_46_BuyGarage/MainGame_Q_46_BuyGarage.MainGame_Q_46_BuyGarage` in the object dump), the same on every machine. An objective's place is its quest's index in `UQuestLineBase.QuestOrder` and its class's index in `UQuestBase.ObjectiveOrder`.
+
+### Implemented: quest lines (game/quests)
+
+`core/sync/QuestSync`, `game/quests/QuestShare` and `game/quests/Quests`. Always on (no setting). Messages `QuestState` (170, host to clients) and `QuestReport` (171, client to host).
+
+- **Host:** reads `UQuestSubsystem.ActiveQuestLines` every 0.5 s. Per line it sends the line and quest asset paths, the active objective's class path, the quest and objective indices, and `CurrentProgress` / `MaxProgress` for counting objectives. Sent on any change and to each joiner. The host's game runs everything as in single player, so rewards are paid once, there.
+- **Client, own progress:** `ObjectiveBase:FinishObjective` is blocked during a client session unless the mod itself is catching up. A blocked objective that is a player action (anything not in the host list below, and not counting) is reported once as `QuestReport{objective, done}`. Counting player objectives are polled: a rise in `CurrentProgress` since the host's last value is reported as `QuestReport{objective, added}`.
+- **Host list** (events only the host's game sees, never reported by a client): `FuelCarsObjective`, `CharacterTasksFinishedObjective`, `GainRatingObjective`, `WaitObjective`, `ChallengeObjective`, `ReachFuelCapacityObjective`, `WatchSequanceObjective`, `WaitForDialogToFinishObjective`. A client serving a host customer counts through the host's own customer events.
+- **Host, reports:** applied only if the objective is the current one on one of its lines (`judge_report`). Counting: `AddObjectiveProgress`, capped at the maximum. Others: `FinishObjective`. Anything else is ignored, so a report that crosses the host's own finish can't count twice.
+- **Client, following:** per host line, `plan_line` compares the local line. Same objective: `SetObjectiveProgress` (and `SetObjectiveMaxProgress`) to the host's count. Behind (lower quest or objective index): `FinishObjective` on the local objective, one step per line per poll, which starts the next objective, its markers and the panel as in single player. Ahead, unordered (retroactive quests) or missing lines are logged once and left alone.
+- **Rewards on the client:** before any `StartObjective` or `FinishObjective` runs on a client, the paying actions are taken out of that objective's `StartActions` and `FinishActions` for good (the array count is lowered). Money, tank fuel and events come from the host through their own syncs.
+- **Saves:** clients' world saves are already set aside by `SaveGuard`, and the joiner loads the host's fresh save, so the host's quest progress wins.
+
+Hypotheses to confirm in game: the finish actions run inside `FinishObjective` (not a later frame); `SetObjectiveProgress` below the maximum doesn't finish; `FinishObjective` on the client starts the next objective in the same frame or soon after (async loads only delay the catch-up).
 
 ### Randomness
 
@@ -180,7 +203,7 @@ The station starts in sync because joining loads the host's save. These messages
 - [ ] **Trace: open a quest mail** on the PC. Watch `UOpenMailObjective:OnMailOpened` and the `QuestHistory` entry.
 - [ ] **Two-player check (Joel runs it):** host and client on the same save, client fuels a car and picks up a quest item. Pass: only the host's quest panel advances and the client shows the same count. Fail: the client's panel moves on its own, or nothing moves.
 - [ ] What does `GSSFunctionLibrary:GetStatKeeper` return on a joined client (its own character, or player 0)?
-- [ ] Can the client apply host progress through `SetObjectiveProgress` / `Debug_FinishObjective` without running `FinishActions`? If not, reload quest state another way (`OnQuestsLoadedFromSave` with host data).
+- [x] Can the client apply host progress without paying? Implemented with `SetObjectiveProgress` and `FinishObjective` with the paying actions taken out first; confirm in game.
 - [ ] Is the old `UGSSQuest` path dead in current saves (`AGSSGameState.QuestActive` null)? Only `CheckEvents` seems to use it.
 - [ ] Does `WriteAchievementToOnlineSubsystem` go to Steam or only EOS? It calls `EOSAchievmentsSubsystem:UnlockAchievmentsForLocalPlayer`; `OnlineSubsystemSteam` is also loaded.
 - [ ] Should a client earn stat achievements for customers it serves (via `StatCredit`), or only for its local minigames?
