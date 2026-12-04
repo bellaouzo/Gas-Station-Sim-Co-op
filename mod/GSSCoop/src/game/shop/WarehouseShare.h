@@ -8,6 +8,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 
 namespace RC::Unreal
 {
@@ -28,7 +29,7 @@ class WarehouseShare
 
     void tick(core::Session& session, double now);
     void on_join(core::Session& session, core::PlayerId id, double now);              // host
-    void on_delta(core::Session& session, const core::WarehouseDeltaMsg& d, double now); // host
+    void on_delta(core::Session& session, core::PlayerId from, const core::WarehouseDeltaMsg& d, double now); // host
     void on_contents(const core::WarehouseContentsMsg& contents);                   // client
     void on_stock(const core::WarehouseStockMsg& stock);                            // client
 
@@ -45,6 +46,7 @@ class WarehouseShare
                                            std::int32_t target);
     // false if some item could not be set; the caller keeps target and tries again
     bool apply(core::Session& session, RC::Unreal::UObject* inventory, const Pending& target);
+    void answer_owed(core::Session& session, RC::Unreal::UObject* inventory);
 
     core::StockSync m_sync;
     core::Role m_role{core::Role::Host};
@@ -55,6 +57,8 @@ class WarehouseShare
     RC::Unreal::FWeakObjectPtr m_inventory;
     std::optional<Pending> m_pending;
     std::set<std::string> m_failed_logged;
+    // host: deltas that arrived while the warehouse couldn't be found; each sender gets the real count later
+    std::set<std::pair<core::PlayerId, std::string>> m_owed;
 };
 
 // Item class path to quantity, summed over a UInventoryComponent's slots.

@@ -64,7 +64,7 @@ bool SyncSystems::on(core::Session&, const core::ev::ShelfStock& e, double)
 
 bool SyncSystems::on(core::Session& session, const core::ev::WarehouseDelta& e, double now)
 {
-    m_warehouse.on_delta(session, e.delta, now);
+    m_warehouse.on_delta(session, e.from, e.delta, now);
     return true;
 }
 
