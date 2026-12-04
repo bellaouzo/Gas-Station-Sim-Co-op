@@ -130,6 +130,7 @@ F9 worked in a normal session, so it is not debug only. `GSSFunctionLibrary:GetD
 
 ### What the mod relies on today
 
+- **Save folder:** `%LOCALAPPDATA%\GSS2\Saved\SaveGames`, or `Saved_<name>` when the game runs with `-saveddirsuffix=<name>` (read from the shipped exe: `FPaths::ProjectSavedDir` appends `_` and the suffix, keeping only letters, digits and `_`). `SaveGuard` reads the same flag, and `launch-two.ps1` uses it to keep the client's saves apart from the host's.
 - **File names** (`SaveGuard`, `WorldSave`): world saves are `SaveSlots.sav`, `AutoSave*.sav` and `GameSave_*.sav`; the level is the part after the last `_` (`DM`). Stats and achievement files are left alone.
 - **`SaveShare`** pre-hooks `GSSGameInstance:InitLoadGame` and reads its `USaveGame` FString to learn the loaded slot.
 - **Which file the host sends:** the newest world file written since its map loaded, else the loaded slot, else the newest. It is only as fresh as the last autosave (card 1). An overwrite deletes the loaded slot's file, so the remembered slot can vanish mid-session; the newest-file rule still finds the replacement.

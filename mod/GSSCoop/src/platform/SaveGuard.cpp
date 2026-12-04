@@ -4,6 +4,7 @@
 #define NOMINMAX
 #include <Windows.h>
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <cstdlib>
@@ -132,6 +133,41 @@ bool is_world_save(std::string_view name)
     return name.ends_with(".sav") && (name.starts_with("AutoSave") || name.starts_with("GameSave_"));
 }
 
+std::wstring saved_dir_name(std::wstring_view command_line)
+{
+    // Same rule as FPaths::ProjectSavedDir in the shipped exe. launch-two.ps1 gives the client its own folder.
+    constexpr std::wstring_view token = L"-saveddirsuffix=";
+    const auto lower = [](wchar_t c) { return c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c - L'A' + L'a') : c; };
+    const auto found = std::search(command_line.begin(), command_line.end(), token.begin(), token.end(),
+                                   [&](wchar_t a, wchar_t b) { return lower(a) == lower(b); });
+    std::wstring name = L"Saved";
+    if (found == command_line.end())
+    {
+        return name;
+    }
+    auto value = command_line.substr(static_cast<std::size_t>(found - command_line.begin()) + token.size());
+    std::wstring_view stops = L" \t\r\n,)";
+    if (value.starts_with(L'"'))
+    {
+        value.remove_prefix(1);
+        stops = L"\"";
+    }
+    value = value.substr(0, value.find_first_of(stops));
+    std::wstring suffix;
+    for (const wchar_t c : value)
+    {
+        if (c == L'_' || (c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z'))
+        {
+            suffix += c;
+        }
+    }
+    if (!suffix.empty())
+    {
+        name += L"_" + suffix;
+    }
+    return name;
+}
+
 fs::path default_save_dir()
 {
     wchar_t* value = nullptr;
@@ -140,7 +176,7 @@ fs::path default_save_dir()
     {
         return {};
     }
-    fs::path dir = fs::path(value) / "GSS2" / "Saved" / "SaveGames";
+    fs::path dir = fs::path(value) / "GSS2" / saved_dir_name(GetCommandLineW()) / "SaveGames";
     std::free(value);
     return dir;
 }
