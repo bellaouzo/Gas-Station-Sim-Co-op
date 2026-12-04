@@ -39,6 +39,8 @@ class BinShare final : public SyncSystem
     static constexpr double k_poll_interval = 0.25;
     // A client's bin may differ from the host's this long (a throw on its way) before it is put back.
     static constexpr double k_drift_grace = 2.0;
+    // An item this player let go of may land in a bin this long after its UseItem returned.
+    static constexpr double k_landing_window = 5.0;
 
     struct Ask
     {
@@ -56,7 +58,8 @@ class BinShare final : public SyncSystem
     void client_tick(SyncContext& ctx);
     void note_count(std::size_t named);
 
-    bool blocks_overlap(RC::Unreal::UObject* bin);
+    bool blocks_overlap(RC::Unreal::UObject* bin, RC::Unreal::UObject* other);
+    void apply_level(RC::Unreal::UObject* bin, core::NetId id, const core::BinLevel& level, const char* how);
     void on_fill(HookCall& call);        // client
     bool on_empty_click(HookCall& call); // client
 
@@ -72,7 +75,10 @@ class BinShare final : public SyncSystem
     RC::Unreal::FWeakObjectPtr m_pawn;
     double m_now{};
     double m_next_poll{};
-    int m_using{}; // depth of the local player's Item:UseItem calls this frame
+    int m_using{};                                     // depth of the local player's Item:UseItem calls this frame
+    int m_landing{};                                   // an item this player let go of is landing in a bin right now
+    std::map<RC::Unreal::UObject*, double> m_released; // compared by address only, never dereferenced
+    bool m_redrawn{};
     bool m_applying{};
     bool m_passing{}; // the bin click this mod runs itself
     std::vector<core::BinFillMsg> m_fills;

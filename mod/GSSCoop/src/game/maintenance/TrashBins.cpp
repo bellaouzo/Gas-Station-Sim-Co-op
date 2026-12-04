@@ -2,9 +2,11 @@
 
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Log.h"
 
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <vector>
@@ -58,20 +60,22 @@ void write_bin_level(UObject* bin, const core::BinLevel& level)
     write_bool_property(bin, STR("bIsFullTrashBin"), level.full);
 }
 
-void set_bin_level(UObject* bin, const core::BinLevel& level)
+std::optional<float> set_bin_level(UObject* bin, const core::BinLevel& level)
 {
     if (!bin || core::same_level(bin_level(bin), level))
     {
-        return;
+        return std::nullopt;
     }
-    // The Blueprint redraws (fill mesh, flies, sound) in OnTrashBinCapacityUpdated, which the native calls
+    // The Blueprint redraws (the fill mesh, flies, sound) in OnTrashBinCapacityUpdated, which the native calls
     // fire with the level they end on, so the last call has to land on the host's level. EmptyTrash is only
     // for an empty bin: on the container it also destroys the bags lying inside, which litter sync owns.
+    std::optional<float> percent;
     if (level.capacity <= k_step)
     {
         if (bin_level(bin).capacity > k_step)
         {
             empty_bin(bin);
+            percent = 0.f;
         }
     }
     else
@@ -82,9 +86,36 @@ void set_bin_level(UObject* bin, const core::BinLevel& level)
             from = 0.f;
         }
         write_bin_level(bin, core::BinLevel{from, level.full});
-        fill_bin(bin, level.capacity - from, true);
+        // Like a throw (IgnoreLimit off) unless the level is past what the bin holds.
+        const auto* max = bin->GetValuePtrByPropertyNameInChain<float>(STR("MaxCapacity"));
+        const bool past_max = max && level.capacity > *max;
+        FunctionCall fill(bin, STR("UpdateTrashBinCapacity"));
+        if (fill.set<float>("TrashCapacity", level.capacity - from) && fill.set<bool>("IgnoreLimit", past_max) &&
+            fill.invoke())
+        {
+            percent = fill.get<float>("TrashBinCapacityInPercent");
+        }
     }
     write_bin_level(bin, level);
+    return percent;
+}
+
+bool redraw_bin(UObject* bin, float capacity, float percent)
+{
+    FunctionCall call(bin, STR("OnTrashBinCapacityUpdated"));
+    return call.set<float>("TrashCapacity", capacity) && call.set<float>("TrashBinCapacityInPercent", percent) &&
+           call.invoke();
+}
+
+std::string bin_look(UObject* bin)
+{
+    UObject* component = nullptr;
+    if (auto** p = bin ? bin->GetValuePtrByPropertyNameInChain<UObject*>(STR("SM_Trashbin_open")) : nullptr)
+    {
+        component = *p;
+    }
+    auto** mesh = component ? component->GetValuePtrByPropertyNameInChain<UObject*>(STR("StaticMesh")) : nullptr;
+    return mesh && *mesh ? narrow((*mesh)->GetName()) : std::string{};
 }
 
 bool empty_bin(UObject* bin)

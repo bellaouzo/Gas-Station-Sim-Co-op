@@ -24,13 +24,22 @@ constexpr const char* k_system = "bins";
 
 } // namespace
 
-// A bin counts trash inside the thrower's Item:UseItem (interaction.md, flows G, H, J). Any other overlap
-// is a copy another player threw or the litter sync placed, and that player's game already counted it.
-bool BinShare::blocks_overlap(UObject* bin)
+// A bin counts trash inside the thrower's Item:UseItem (interaction.md, flows G, H, J), or when an item
+// thrown from further away lands in it a moment later. Any other overlap is a copy another player threw or
+// the litter sync placed, and that player's game already counted it.
+bool BinShare::blocks_overlap(UObject* bin, UObject* other)
 {
     if (!m_running || m_using > 0 || bin_id(bin) == core::k_no_entity)
     {
         return false;
+    }
+    if (const auto it = m_released.find(other); other && it != m_released.end())
+    {
+        if (m_now - it->second <= k_landing_window)
+        {
+            ++m_landing;
+            return false;
+        }
     }
     if (m_blocked++ == 0)
     {
@@ -41,7 +50,7 @@ bool BinShare::blocks_overlap(UObject* bin)
 
 void BinShare::on_fill(HookCall& call)
 {
-    if (!m_running || host() || m_applying || m_using == 0)
+    if (!m_running || host() || m_applying || (m_using == 0 && m_landing == 0))
     {
         return;
     }
@@ -93,16 +102,35 @@ void BinShare::on_state(const core::BinStateMsg& msg)
     {
         return;
     }
-    const core::BinLevel before = bin_level(bin);
-    if (core::same_level(before, level))
+    if (!core::same_level(bin_level(bin), level))
     {
-        return;
+        apply_level(bin, msg.bin, level, "set");
     }
+}
+
+// The fill mesh is picked in OnTrashBinCapacityUpdated, which the native call should fire; if it didn't, the
+// mod runs it with the native's percent so the bin still redraws.
+void BinShare::apply_level(UObject* bin, core::NetId id, const core::BinLevel& level, const char* how)
+{
+    const core::BinLevel before = bin_level(bin);
+    const std::string look = bin_look(bin);
     m_applying = true;
-    set_bin_level(bin, level);
+    m_redrawn = false;
+    const auto percent = set_bin_level(bin, level);
+    bool by_mod = false;
+    if (!m_redrawn)
+    {
+        by_mod = redraw_bin(bin, level.capacity, percent.value_or(0.f));
+    }
+    const bool game_redrew = m_redrawn && !by_mod;
     m_applying = false;
-    log_info(k_system, std::format("bin {} set to the host's {} (was {} here, now {})", msg.bin, bin_level_text(level),
-                                   bin_level_text(before), bin_level_text(bin_level(bin))));
+    const std::string after = bin_look(bin);
+    log_info(k_system,
+             std::format("bin {} {} to the host's {} (was {} here, now {}); percent {}, redrawn {}, fill mesh {} to {}",
+                         id, how, bin_level_text(level), bin_level_text(before), bin_level_text(bin_level(bin)),
+                         percent ? std::format("{:.3f}", *percent) : std::string("none"),
+                         game_redrew ? "by the game" : (by_mod ? "by the mod" : "no"), look.empty() ? "-" : look,
+                         after.empty() ? "-" : after));
 }
 
 void BinShare::on_remote_fill(core::PlayerId from, const core::BinFillMsg& msg)

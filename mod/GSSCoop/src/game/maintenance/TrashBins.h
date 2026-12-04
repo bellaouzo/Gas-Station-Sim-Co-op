@@ -3,6 +3,7 @@
 #include "core/sync/BinSync.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 
 namespace RC::Unreal
@@ -18,8 +19,13 @@ bool is_bin(RC::Unreal::UObject* actor);
 std::size_t count_bins();
 std::string bin_level_text(const core::BinLevel& level);
 core::BinLevel bin_level(RC::Unreal::UObject* bin);
-// Through the bin's own calls where it can, so it redraws (full mesh, sound), then the exact values.
-void set_bin_level(RC::Unreal::UObject* bin, const core::BinLevel& level);
+// Through the bin's own calls, so it redraws (fill mesh, sound), then the exact values. Returns the fill
+// percent the native call reported, if one was made.
+std::optional<float> set_bin_level(RC::Unreal::UObject* bin, const core::BinLevel& level);
+// Runs the Blueprint's redraw event, OnTrashBinCapacityUpdated, with the given values.
+bool redraw_bin(RC::Unreal::UObject* bin, float capacity, float percent);
+// The small bin's fill mesh (SM_Trashbin_open's mesh, SM_Trashbin_lvl1 to 4); empty for the container.
+std::string bin_look(RC::Unreal::UObject* bin);
 // Writes the values only, with no redraw.
 void write_bin_level(RC::Unreal::UObject* bin, const core::BinLevel& level);
 bool empty_bin(RC::Unreal::UObject* bin);

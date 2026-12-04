@@ -27,6 +27,10 @@ constexpr const char* k_bin_box =
     "BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
 constexpr const char* k_empty_click =
     "/Game/Blueprints/Buildings/A_Decoration/TrashBinSmall_BP.TrashBinSmall_BP_C:SimpleInteraction";
+constexpr const char* k_redraws[] = {
+    "/Game/Blueprints/Buildings/A_Decoration/TrashBinSmall_BP.TrashBinSmall_BP_C:OnTrashBinCapacityUpdated",
+    "/Game/Blueprints/Items/Container_BP.Container_BP_C:OnTrashBinCapacityUpdated",
+};
 
 } // namespace
 
@@ -46,12 +50,23 @@ void BinShare::install(HookRegistry& hooks)
             if (m_using > 0 && (!m_pawn.Get() || pawn == m_pawn.Get()))
             {
                 --m_using;
+                m_released[call.self()] = m_now;
             }
         });
     hooks.post(k_fill, k_system, [this](HookCall& call) { on_fill(call); });
+    hooks.block(k_bin_overlap, k_system, [this](HookCall& call) {
+        return blocks_overlap(call.self(), call.get<UObject*>("Actor").value_or(nullptr));
+    });
+    hooks.block(k_bin_box, k_system, [this](HookCall& call) {
+        return blocks_overlap(call.self(), call.get<UObject*>("OtherActor").value_or(nullptr));
+    });
     for (const char* path : {k_bin_overlap, k_bin_box})
     {
-        hooks.block(path, k_system, [this](HookCall& call) { return blocks_overlap(call.self()); });
+        hooks.post(path, k_system, [this](HookCall&) { m_landing = 0; });
+    }
+    for (const char* path : k_redraws)
+    {
+        hooks.post(path, k_system, [this](HookCall&) { m_redrawn = m_redrawn || m_applying; });
     }
     hooks.block(k_empty_click, k_system, [this](HookCall& call) { return on_empty_click(call); });
     m_actions.handle(core::k_action_bin_empty,
@@ -81,6 +96,9 @@ void BinShare::stop()
     m_pawn = FWeakObjectPtr();
     m_next_poll = 0.0;
     m_using = 0;
+    m_landing = 0;
+    m_released.clear();
+    m_redrawn = false;
     m_applying = false;
     m_passing = false;
     m_fills.clear();
@@ -102,6 +120,8 @@ void BinShare::update(UWorld*, UObject* pawn, double now)
     m_pawn = FWeakObjectPtr(pawn);
     m_now = now;
     m_using = 0; // UseItem never spans frames; a post hook that didn't run must not leave it counting
+    m_landing = 0;
+    std::erase_if(m_released, [now](const auto& r) { return now - r.second > k_landing_window; });
 }
 
 core::NetId BinShare::bin_id(UObject* bin) const
@@ -210,12 +230,10 @@ void BinShare::client_tick(SyncContext& ctx)
     {
         if (const auto fix = m_sync.drift(bin, level, ctx.now, k_drift_grace))
         {
-            m_applying = true;
-            set_bin_level(m_entities->actor(bin), *fix);
-            m_applying = false;
             ++m_fixed;
-            log_info(k_system, std::format("bin {} was at {} here; put back to the host's {}", bin,
+            log_info(k_system, std::format("bin {} was at {} here; putting it back to the host's {}", bin,
                                            bin_level_text(level), bin_level_text(*fix)));
+            apply_level(m_entities->actor(bin), bin, *fix, "put back");
         }
     }
 }
