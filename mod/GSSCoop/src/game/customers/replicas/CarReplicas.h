@@ -28,7 +28,8 @@ class CarReplicas
     void add(const core::CustomerSpawnMsg& spawn);
     void remove(core::NetId id);
     void push(const core::AiTransformsMsg& msg, double now);
-    void update(RC::Unreal::UWorld* world, double now);
+    // Spawns at most spawn_budget missing cars and takes what it used off it.
+    void update(RC::Unreal::UWorld* world, double now, int& spawn_budget);
     void clear();
 
     std::size_t count() const { return m_cars.size(); }
@@ -44,6 +45,7 @@ class CarReplicas
         core::Pose start;
         core::Interpolator interp;
         RC::Unreal::FWeakObjectPtr actor;
+        ActorPlacement placement;
         double next_spawn{};
         bool shown{};
         bool lost_logged{};

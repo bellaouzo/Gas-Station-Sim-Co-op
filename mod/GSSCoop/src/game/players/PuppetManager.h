@@ -3,6 +3,7 @@
 // A puppet is a customer character spawned without AI, animated from its speed. If that class can't
 // be loaded it falls back to a cube.
 #include "game/ui/hud/HudFrame.h"
+#include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "core/sync/Interpolator.h"
 #include "core/protocol/Protocol.h"
@@ -59,6 +60,8 @@ class PuppetManager
         double last_time{-1.0};
         float speed{};             // smoothed, horizontal
         bool running{};
+        float walk_rate{-1.f};     // last one set, -1 for none yet
+        AnimStateWriter anim;
     };
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose);

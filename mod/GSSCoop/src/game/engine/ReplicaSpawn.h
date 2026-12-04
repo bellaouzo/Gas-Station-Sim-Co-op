@@ -7,7 +7,6 @@
 
 #include <functional>
 #include <map>
-#include <set>
 #include <string>
 
 namespace RC::Unreal
@@ -25,17 +24,34 @@ class ReplicaSpawner
   public:
     // Spawns class_path at pose with AutoPossessAI disabled, so BeginPlay never adds an AI controller.
     // before_begin_play may set more of the actor's fields first. Null if the class can't be loaded
-    // (logged once per class) or the spawn fails.
+    // or the spawn fails.
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, const std::string& class_path, const core::Pose& pose,
                                const std::function<void(RC::Unreal::UObject*)>& before_begin_play = {});
 
-    // Finds the class, or loads it if no instance has loaded it yet. Cached.
+    // Finds the class, or loads it if no instance has loaded it yet. Cached. A class that fails to load
+    // is logged once and not tried again until clear_failed.
     RC::Unreal::UClass* load_class(const std::string& path);
 
-  private:
+    // Called before a map loads. Shared by every spawner.
+    static void clear_failed();
 
+  private:
     std::map<std::string, RC::Unreal::FWeakObjectPtr> m_classes;
-    std::set<std::string> m_failed;
+};
+
+// Teleports an actor to a pose only when the pose changed, plus a refresh now and then in case the
+// game moved it. reset() whenever the actor changes, so a new one always gets placed.
+class ActorPlacement
+{
+  public:
+    // False if the pose is the one placed last time.
+    bool place(RC::Unreal::UObject* actor, const core::Pose& pose, double now);
+    void reset() { m_placed = false; }
+
+  private:
+    core::Pose m_pose;
+    double m_refresh_at{};
+    bool m_placed{};
 };
 
 RC::Unreal::UObject* field_object(RC::Unreal::UObject* obj, const wchar_t* name);
