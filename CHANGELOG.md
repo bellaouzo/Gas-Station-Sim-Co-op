@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Host tools tab (testing):** a searchable "Host tools" tab in the UE4SS window for the host: money, popularity, products, tools, building levels, unlocks, fuel, customers and events, the clock, going to a player, and restoring a backed-up save. Off by default (`[Debug] HostTools`); `launch-two.ps1` turns it on. `[Debug] HostToolsBackup` names the save backup the restore row puts back.
 - **Shared fuel tank:** the gas station's fuel tank is one tank on the host. A client fuelling a car drains it for everyone, and a tanker's pour fills it for everyone. A client can turn the tank's valve for the host's tanker. Setting `ShareFuelTank`, on by default. Protocol 31 (`TankLevel`, `TankDelta`, action 14).
 - **Shared deliveries:** the host's products truck can be unloaded by anyone. Doors open for everyone, and the first player to click the crate gets the pallet, so the goods reach the shared warehouse once. A client's own order is sent to the host and comes with its next truck, or goes straight into the warehouse after 90 s. Protocol 31 (`DeliveryTruck`, `TruckDoor`, `PalletDone`, `DeliveryOrder`, action 20).
 - **Carried pallets show for everyone:** a player carrying a delivery pallet is seen carrying it on the other screens. Protocol 31 (`PalletCarry`).
