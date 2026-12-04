@@ -130,8 +130,8 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 #### `game/session/`
 - **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Connection] Method`). It also fills the handshake's game identity (Steam build id and installed DLCs). `stop()` also leaves the lobby; `stop_transports()` keeps a joined one between the save download and the join.
-- **`WorldJoin`:** a client's way into the host's world: a fetch-only session downloads the host's save, then it opens the main menu if needed, has `ClientSaves` write the save, runs the menu's Continue and, once the world is loaded, hands the host back for a normal join (`[Sharing] LoadHostStation`).
-- **`SaveShare`:** the host side: remembers the slot `GSSGameInstance:InitLoadGame` loads and when the world loaded, and reads the save to send.
+- **`WorldJoin`:** a client's way into the host's world: a fetch-only session downloads the host's save, then it opens the main menu if needed, has `ClientSaves` write the save, runs the menu's Continue and, once the world is loaded, hands the host back for a normal join (`[Sharing] LoadHostStation`). Once the host's save is written, any LoadMap that isn't the main menu counts as the join's load, so a Continue clicked by hand finishes the join; going back to the menu instead ends it. The map name comes from the LoadMap URL (`dllmain.cpp`).
+- **`SaveShare`:** the host side: remembers the slot `GSSGameInstance:InitLoadGame` loads and when the world loaded, and reads the save to send. Before sending, it saves the world the way F5 does (`GameManagerLibrary:AutoSave`) and waits up to 5 s for the new file, so loose items are where they are now; joiners asking meanwhile share that save.
 
 #### `game/players/`
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.

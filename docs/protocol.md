@@ -75,7 +75,7 @@
 A client loads the host's save before it joins, so everything the save holds (building, upgrades, trash, quests, tutorial) starts out the same.
 - **Fetch:** the client connects and sends `Hello` with purpose 1. The host runs the version, build, mod and room code checks but not the map check, answers `Reject` reason 3 when no player slot is free (so a full session refuses before the download), and never makes it a player (no `Welcome`, no `PlayerJoined`).
 - **Which save:** the newest world save written since the host's world loaded (an autosave of it); otherwise the slot the game loaded (`GSSGameInstance:InitLoadGame`); otherwise the newest. With none, the host sends `Reject` reason 7.
-- **Transfer:** `WorldBegin`, then `WorldChunk`s of 60000 bytes in order. The client answers every chunk with `WorldAck`; the host keeps at most 240000 bytes unacknowledged, well under Steam's 512 KB send buffer. Chunks out of order, too much data or a CRC mismatch end the transfer.
+- **Transfer:** the host first saves its world (normally within a frame, at most 5 s, inside the client's answer grace), then sends `WorldBegin`, then `WorldChunk`s of 60000 bytes in order. The client answers every chunk with `WorldAck`; the host keeps at most 240000 bytes unacknowledged, well under the 2 MiB Steam send buffer each socket gets. Chunks out of order, too much data or a CRC mismatch end the transfer.
 - **Load:** the client closes the connection, backs up its own saves, writes the file over each of its world saves for the same level (the `_DM` in `AutoSave12_DM.sav`) so the menu's Continue loads it whichever it picks, runs Continue (from the main menu, going there first if in game), and then joins again with purpose 0.
 
 ## Actions
