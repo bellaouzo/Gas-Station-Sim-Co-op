@@ -1,6 +1,7 @@
 #include "SyncSystems.h"
 
 #include "core/sync/BuildingSync.h"
+#include "core/sync/FuelPriceSync.h"
 #include "core/sync/ServeClaims.h"
 #include "game/building/Buildings.h"
 #include "game/engine/Log.h"
@@ -54,6 +55,20 @@ core::ActionDone purchase_done(std::string what, bool close_pc)
     };
 }
 
+core::ActionDone fuel_price_done(std::string what, FuelPriceShare& prices)
+{
+    return [what = std::move(what), &prices](const core::ActionOutcome& outcome) {
+        if (outcome.status == core::ActionStatus::Accepted)
+        {
+            log_info("fuel", std::format("the host set {}", what));
+            return;
+        }
+        log_warn("fuel", std::format("the host did not set {} (status {}); see the host's log", what,
+                                     static_cast<int>(outcome.status)));
+        prices.on_refused();
+    };
+}
+
 } // namespace
 
 void SyncSystems::install(HookRegistry& hooks, bool suppress_client_logic)
@@ -86,6 +101,10 @@ void SyncSystems::install(HookRegistry& hooks, bool suppress_client_logic)
         install_building(hooks);
     }
     m_call_forward.install(hooks, m_config);
+    m_fuel_price.install(hooks);
+    m_action_host.on(core::k_action_fuel_price, [this](core::PlayerId from, core::NetId, auto args) {
+        return m_fuel_price.on_request(from, args);
+    });
 }
 
 void SyncSystems::install_building(HookRegistry& hooks)
@@ -156,6 +175,7 @@ void SyncSystems::start(core::Role role, bool suppressed)
     if (m_config.replay_host_calls)
     {
         m_call_forward.start(role, m_entities);
+        m_fuel_price.start(role);  // a client's price reaches the others as the host's forwarded call
     }
     if (m_config.share_building)
     {
@@ -187,6 +207,7 @@ void SyncSystems::stop()
     m_field_mirror.stop();
     m_call_forward.stop();
     m_building.stop();
+    m_fuel_price.stop();
     m_action_client.fail_all();
 }
 
@@ -232,6 +253,12 @@ void SyncSystems::tick(core::Session& session, double now)
         const bool close_pc = r.action == core::k_action_upgrade;
         request_action(&session, r.action, r.entity, std::move(r.args), purchase_done(std::move(r.what), close_pc),
                        now);
+    }
+    m_fuel_price.tick(now);
+    for (auto& r : m_fuel_price.take_requests())
+    {
+        request_action(&session, core::k_action_fuel_price, core::k_no_entity, std::move(r.args),
+                       fuel_price_done(std::move(r.what), m_fuel_price), now);
     }
     m_action_client.expire(now, k_action_timeout);
 }

@@ -1,6 +1,6 @@
 # Fuel pumps
 
-> **Status:** syncing (pump lock and client fills of host customers ship; the sell price follows the host: clients repeat the host's `SetFuelSellPrice` and copy `FuelSellPrices` every second; a client's own price changes are skipped while sharing customers; tanker refill and price changes are traced, not synced; payout formula and `ForceStopFuel` are traced-pending).
+> **Status:** syncing (pump lock and client fills of host customers ship; the sell price follows the host: clients repeat the host's `SetFuelSellPrice` and copy `FuelSellPrices` every second; a client's price change is made by the host's board (protocol 30), and every machine redraws its signs from the price in use; tanker refill is traced, not synced; payout formula and `ForceStopFuel` are traced-pending).
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (9.68-11.6 s), `research/traces/2026-12-01_fuel-price-change_board.log`, `research/traces/2026-12-01_fuel-up-with-payment.log`, `research/traces/2026-12-02_fuel-order-tanker-pour.log`, `research/traces/2026-12-02_fuel-price-board-apply-reset.log`, dump build `research/dumps/build-22000268-full` (headers, bytecode).
 > **Needed by:** "Fuel tank levels and tanker refills", "Prices sync", "Host decides fill amount and price when a client fuels a host customer".
 
@@ -206,6 +206,13 @@ Natives called from Blueprint bytecode can't be skipped (ADR 0002); the table bl
 - Each side watches its registered pumps through the nozzle: `AFuelStation.Pistolet` (child actor component), its `ChildActor` (the `FuelPistol_C`), then `AFuelPistolBase.PistolUser`. Taking the nozzle claims the pump on the host (`LockClaim`); putting it back releases it.
 - The host keeps the lock table (first claim wins) and broadcasts `LockState`. Tested with two instances.
 - `FuelStation_Bp_C:SimpleInteraction` is skipped (ADR 0002) for anyone else while the pump is held. The skip is logged once; there is no in-game message.
+
+### Implemented: fuel price (protocol 30, `game/shop/FuelPriceShare`)
+
+- **A client's change:** `WBP_FuelPriceBoardWidget_C:ApplyPrice` and `ResetPrice` are skipped on clients (they replace the two `ClientAuthority` rules, so this holds with or without shared customers). The client sends action 13 with the widget's `Fuel Type` and `FuelSellPrice` (the price Set would apply), or reset.
+- **On the host:** the host finds its own board of that fuel type, writes the price into its sign widget's `FuelSellPrice` (`AFuelPriceBoard.PriceBoardWidgetRef`) and calls that widget's `ApplyPrice` (or `ResetPrice`). The host's pumps close and reopen and its queued fuel customers leave, exactly as for the host's own change. The `SetFuelSellPrice` inside reaches clients through call forwarding.
+- **Signs:** the forwarded `SetFuelSellPrice` did not redraw the client's signs (tested 2026-12-03: the host set 2.89, the client's sign kept 2.99). A likely cause is that the field mirror's copy of `FuelSellPrices` lands first, so the repeated call sees no change. Every machine now checks each board once a second, and right after a change. It compares `GetFuelSellPrice(FuelType)` with the board's `CurrentDisplayPrice` and with the price it last drew there. On a difference it sets `CurrentDisplayPrice` and the sign's `FuelSellPrice`, then calls `SetFuelPriceFromFloat(price, DoAnimation=false)` and `UpdateActivePrice`. A board whose `bMinigameActive` is set is left alone while it is being edited.
+- **Refused or timed out:** the client redraws its signs with the price in use, so the digits it typed don't stay up.
 
 ### Implemented: clients fuel host customers (protocols 21-22, `game/shop/checkout/FuelClient`, `CheckoutHost`)
 

@@ -42,11 +42,6 @@ constexpr RuleDef k_rules[] = {
     {"/Game/Blueprints/Vehicles/VehicleParts/BackMask/00_MaskBAck.00_MaskBack_C:RandomAwards", "trunk loot roll"},
     {"/Game/Blueprints/AI/ExitPoint_BP.ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
      "exit point removing a car"},
-    // Applying a fuel price closes and reopens the pumps, which sends the host's queued customers home here.
-    {"/Game/Blueprints/TrafficSystem/WBP_FuelPriceBoardWidget.WBP_FuelPriceBoardWidget_C:ApplyPrice",
-     "fuel price change"},
-    {"/Game/Blueprints/TrafficSystem/WBP_FuelPriceBoardWidget.WBP_FuelPriceBoardWidget_C:ResetPrice",
-     "fuel price reset"},
 };
 
 } // namespace

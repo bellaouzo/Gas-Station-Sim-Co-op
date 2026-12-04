@@ -14,6 +14,7 @@
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
 #include "game/players/PuppetManager.h"
+#include "game/shop/FuelPriceShare.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/ShelfShare.h"
 #include "game/shop/StationLocks.h"
@@ -125,6 +126,7 @@ class SyncSystems
     FieldMirror m_field_mirror;
     CallForward m_call_forward;
     BuildingShare m_building;
+    FuelPriceShare m_fuel_price;
     core::ActionHost m_action_host;
     core::ActionClient m_action_client;
 };

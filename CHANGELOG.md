@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Changed
+- **Price signs show the price in use:** every player's fuel price signs are redrawn whenever they show something other than the price customers pay. Before, a client's sign kept the old price after the host changed it.
 - **Easier to read menu status line:** the line under the co-op buttons on the main menu (join progress, why a session ended, problems) now looks like the in-game toasts: larger near-white text on a dark panel, with a coloured bar on the left for its kind (orange for progress, yellow for warnings, red for errors). The toasts and the menu line share one set of colours.
 - **Leaving a session as a client** now goes back to the main menu, as when the host leaves, instead of staying alone in the host's world. Quick load (F9) stays blocked until then. This closes a gap where loading after leaving could pick up an autosave of the host's world as your own.
 - **Fresh world for joiners:** the host saves its world (like F5) right before sending it, so items moved or shelved since the last autosave are where they are now on the joiner, instead of lying at their old spot (picking one up made a duplicate). Each join uses one of the host's autosave slots.
@@ -15,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Wire messages can list their fields once (`k_fields`) instead of having a hand-written encoder and decoder. Every message except `Hello` and `Welcome` uses it now; the bytes on the wire are unchanged.
 
 ### Added
+- **Clients can change the fuel price:** Set price and Reset on a price board now work for clients too. The host's board applies the change, so the pumps close and reopen only in the host's game, and the new price reaches everyone. Protocol 30 (action 13).
 - **Steam names:** name tags and the player list show each player's Steam name. A name set in `[Player] Name` still wins; leaving it at `Player` uses the Steam name.
 - **Join progress on the main menu:** joining from the menu now shows a status line under the co-op buttons: looking for the room or friend, connecting, downloading the host's world with a percentage and size, and loading it. Problems stay there for 20 s. While a join runs the other co-op buttons are hidden, so a second join can't start, and a Cancel button stops it until the world starts loading. A Steam lookup that never answers gives up after 30 s.
 - **Products in hand, dropped and thrown:** a shop product another player takes off a shelf or out of stock, carries, drops or throws now shows for everyone, moving with them and landing where it lands on their screen. Anyone can pick it up again, only one player can hold it at a time, and putting it on a shelf removes it everywhere. Trash, tools and the pallet are not included yet. `[Sharing] ShareItems`, protocol 27.

@@ -6,7 +6,7 @@ namespace gsscoop::core
 {
 
 inline constexpr const char* k_mod_version = "0.1.0-alpha";
-inline constexpr std::uint16_t k_protocol_version = 29;
+inline constexpr std::uint16_t k_protocol_version = 30;
 
 inline constexpr std::uint16_t k_default_port = 7777;
 inline constexpr int k_max_players = 4;
