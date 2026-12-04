@@ -1,6 +1,7 @@
 #include "CheckoutHost.h"
 
 #include "CashRegister.h"
+#include "core/DumpText.h"
 #include "core/sync/FuelTankSync.h"
 #include "game/customers/CustomerActors.h"
 #include "game/customers/CustomerShare.h"
@@ -364,6 +365,25 @@ void CheckoutHost::poll_claims()
                                  by == Assistant::None ? "set again" : std::string(serving_text(by)) + " took it"));
         }
     }
+}
+
+void CheckoutHost::dump_state(std::vector<std::string>& out, double now) const
+{
+    for (const auto& [station, basket] : m_sent)
+    {
+        out.push_back(std::format("checkout: register {} sent customer {} with {}", station, basket.customer,
+                                  describe(basket.items)));
+    }
+    for (const auto& [customer, since] : m_waiting_since)
+    {
+        out.push_back(std::format("checkout: customer {} next in line for {:.1f} s", customer, now - since));
+    }
+    for (const auto& [customer, claim] : m_claims.all())
+    {
+        out.push_back(std::format("checkout: player {} is serving customer {} at station {}", claim.player, customer,
+                                  claim.station));
+    }
+    out.push_back(std::format("checkout: served by clients [{}]", core::id_list(m_served)));
 }
 
 } // namespace gsscoop::game

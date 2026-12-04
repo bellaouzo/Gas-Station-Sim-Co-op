@@ -37,6 +37,7 @@ class RemoteCheckout final : public SyncSystem
     void on_join(SyncContext& ctx, core::PlayerId id) override { m_host.on_join(ctx.out, id); }
     // before the puppet goes: it is the customer's assistant
     void on_left(SyncContext&, core::PlayerId id) override { m_host.on_player_left(id); }
+    void dump_state(std::vector<std::string>& out, double now) const override;
 
   private:
     void on_customer_gone(core::NetId id) // before the replica goes

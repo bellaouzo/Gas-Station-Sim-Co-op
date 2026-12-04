@@ -52,7 +52,10 @@ bool StagedCustomer::stage()
                  std::format("can't give customer {} a register task; it can't be served here", m_basket.customer));
         return false;
     }
-    log_info(k_system, "register before staging: " + register_state(station, replica));
+    if (log_on(core::LogCat::Checkout))
+    {
+        log_verbose(k_system, "register before staging: " + register_state(station, replica));
+    }
     give_basket(replica);
     // Written directly rather than with ShowProducts, which merges the customer's inventory into
     // ProductsToScan but skips product classes that aren't loaded yet. Calling both doubled the basket.
@@ -71,7 +74,10 @@ bool StagedCustomer::stage()
     log_info(k_system,
              std::format("host customer {} is at register {} with {}{}", m_basket.customer, narrow(station->GetName()),
                          describe(m_basket.items), queued ? "" : " (AddToQueue failed)"));
-    log_info(k_system, "register after staging: " + register_state(station, replica));
+    if (log_on(core::LogCat::Checkout))
+    {
+        log_verbose(k_system, "register after staging: " + register_state(station, replica));
+    }
     return true;
 }
 
@@ -163,7 +169,7 @@ void StagedCustomer::report_lost_head(UObject* station, UObject* replica, bool c
 void StagedCustomer::watch()
 {
     UObject* station = this->station();
-    if (!station)
+    if (!station || !log_on(core::LogCat::Checkout))
     {
         return;
     }
@@ -195,7 +201,7 @@ void StagedCustomer::watch()
     }
     if (state != m_watched)
     {
-        log_info(k_system, std::format("register {}: {}", narrow(station->GetName()), state));
+        log_verbose(k_system, std::format("register {}: {}", narrow(station->GetName()), state));
         m_watched = std::move(state);
     }
 }

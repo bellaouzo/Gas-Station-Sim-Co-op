@@ -5,6 +5,7 @@
 #include "core/session/Session.h"
 
 #include <string>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -62,6 +63,14 @@ class SyncSystem
 
     // one line on what it still holds, logged when a session ends; empty for nothing to say
     virtual std::string dump() const { return {}; }
+    // Everything it holds, for the state dump (Co-op tab or Shift+F6). Game thread.
+    virtual void dump_state(std::vector<std::string>& out, double /*now*/) const
+    {
+        if (std::string line = dump(); !line.empty())
+        {
+            out.push_back(std::move(line));
+        }
+    }
 
     core::Role role() const { return m_role; }
     bool running() const { return m_running; }

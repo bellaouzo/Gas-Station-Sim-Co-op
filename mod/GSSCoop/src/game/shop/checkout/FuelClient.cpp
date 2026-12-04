@@ -1,6 +1,7 @@
 #include "FuelClient.h"
 
 #include "CashRegister.h"
+#include "core/DumpText.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -101,23 +102,23 @@ void FuelClient::install(HookRegistry& hooks)
     }
     hooks.pre(k_pump_click, k_fuel, [this](HookCall& call) {
         UObject* pump = call.self();
-        if (!m_running || !pump)
+        if (!m_running || !pump || !log_on(core::LogCat::Fuel))
         {
             return;
         }
         UObject* user = current_user(pump);
-        log_info(k_fuel, std::format("pump {} clicked: current user {} (host customer {}) with car {}, queue [{}], "
-                                     "nozzle held by {}",
-                                     narrow(pump->GetName()), name_of(user), m_customers->replica_id(user),
-                                     name_of(field_object(user, STR("Vehicle"))), queue_text(pump),
-                                     name_of(nozzle_user(pump))));
+        log_verbose(k_fuel, std::format("pump {} clicked: current user {} (host customer {}) with car {}, queue [{}], "
+                                        "nozzle held by {}",
+                                        narrow(pump->GetName()), name_of(user), m_customers->replica_id(user),
+                                        name_of(field_object(user, STR("Vehicle"))), queue_text(pump),
+                                        name_of(nozzle_user(pump))));
     });
     hooks.post(k_pump_click, k_fuel, [this](HookCall& call) {
-        if (m_running)
+        if (m_running && log_on(core::LogCat::Fuel))
         {
-            log_info(k_fuel,
-                     std::format("pump click returned {}, nozzle held by {}",
-                                 call.get<bool>("ReturnValue").value_or(false), name_of(nozzle_user(call.self()))));
+            log_verbose(k_fuel,
+                        std::format("pump click returned {}, nozzle held by {}",
+                                    call.get<bool>("ReturnValue").value_or(false), name_of(nozzle_user(call.self()))));
         }
     });
     hooks.post(k_ai_state, k_fuel, [this](HookCall& call) {
@@ -126,8 +127,11 @@ void FuelClient::install(HookRegistry& hooks)
             call.set_return(k_ai_wait);
         }
     });
-    // On both sides, so the host's own fill-ups show what a working one looks like.
     hooks.pre(k_cap_click, k_fuel, [this](HookCall& call) {
+        if (!m_in_session || !log_on(core::LogCat::Fuel))
+        {
+            return;
+        }
         UObject* cap = call.self();
         FunctionCall vehicle(cap, STR("GetOwnerVehicle"));
         UObject* car = vehicle.invoke() ? vehicle.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
@@ -140,15 +144,30 @@ void FuelClient::install(HookRegistry& hooks)
         const auto* fuel = tank ? tank->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuelCapacity")) : nullptr;
         const auto* max = tank ? tank->GetValuePtrByPropertyNameInChain<float>(STR("MaxFuelCapacity")) : nullptr;
         const auto* wanted = owner ? owner->GetValuePtrByPropertyNameInChain<float>(STR("FuelAmount")) : nullptr;
-        log_info(k_fuel, std::format("fuel cap clicked: car {}, its owner {} (host customer {}), task {}, state {}, "
-                                     "car fuel {:.1f} of {:.1f}, customer wants {:.1f}",
-                                     name_of(car), name_of(owner), m_running ? m_customers->replica_id(owner) : 0,
-                                     task ? class_name(task) : "none", ai_state, fuel ? *fuel : -1.f, max ? *max : -1.f,
-                                     wanted ? *wanted : -1.f));
+        log_verbose(k_fuel, std::format("fuel cap clicked: car {}, its owner {} (host customer {}), task {}, state {}, "
+                                        "car fuel {:.1f} of {:.1f}, customer wants {:.1f}",
+                                        name_of(car), name_of(owner), m_running ? m_customers->replica_id(owner) : 0,
+                                        task ? class_name(task) : "none", ai_state, fuel ? *fuel : -1.f,
+                                        max ? *max : -1.f, wanted ? *wanted : -1.f));
     });
-    hooks.post(k_cap_click, k_fuel, [](HookCall& call) {
-        log_info(k_fuel, std::format("fuel cap click returned {}", call.get<bool>("ReturnValue").value_or(false)));
+    hooks.post(k_cap_click, k_fuel, [this](HookCall& call) {
+        if (m_in_session && log_on(core::LogCat::Fuel))
+        {
+            log_verbose(k_fuel,
+                        std::format("fuel cap click returned {}", call.get<bool>("ReturnValue").value_or(false)));
+        }
     });
+}
+
+void FuelClient::dump_state(std::vector<std::string>& out) const
+{
+    for (const auto& [pump, staged] : m_staged)
+    {
+        out.push_back(std::format("fuel: host customer {} staged at pump {}, replica {}, car {}", staged.customer, pump,
+                                  staged.replica.Get() ? "alive" : "gone", staged.car.Get() ? "bound" : "not bound"));
+    }
+    out.push_back(std::format("fuel: {} staged at pumps, results sent for [{}], could not stage [{}]", m_staged.size(),
+                              core::id_list(m_reported), core::id_list(m_failed)));
 }
 
 void FuelClient::start(EntityRegistry& entities, CustomerShare& customers)

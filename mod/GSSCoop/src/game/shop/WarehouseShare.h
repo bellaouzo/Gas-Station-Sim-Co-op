@@ -30,6 +30,7 @@ class WarehouseShare final : public SyncSystem
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     std::string dump() const override;
+    void dump_state(std::vector<std::string>& out, double now) const override;
 
     // client: gains the host counts itself (a dropped delivery pallet), kept out of the deltas sent
     void expect_gain(const core::StockCounts& counts) { m_expected.expect(counts); }

@@ -46,6 +46,8 @@ class Transport
     virtual std::optional<int> round_trip_ms(PeerId peer) const = 0;
     // Sends what this tick queued, for transports that batch sends. Called once at the end of a tick.
     virtual void flush() {}
+    // Packets dropped because they could not be sent, since the transport was made.
+    virtual std::uint64_t send_failures() const { return 0; }
 };
 
 } // namespace gsscoop::core

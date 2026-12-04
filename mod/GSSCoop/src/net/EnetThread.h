@@ -60,6 +60,7 @@ struct EnetTransport::Impl
     std::mutex in_mutex;
     std::vector<core::TransportEvent> incoming;
     std::atomic<bool> quit{false};
+    std::atomic<std::uint64_t> send_failures{0};
     mutable std::mutex rtt_mutex;
     std::unordered_map<core::PeerId, int> rtt; // connected peers only
 

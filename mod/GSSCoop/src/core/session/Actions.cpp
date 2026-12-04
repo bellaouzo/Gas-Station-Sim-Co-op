@@ -1,5 +1,6 @@
 #include "Actions.h"
 
+#include <format>
 #include <utility>
 
 namespace gsscoop::core
@@ -116,6 +117,17 @@ void ActionClient::finish(RequestId id, Pending& p, ActionStatus status, Bytes d
     {
         p.done(ActionOutcome{id, p.action, p.entity, status, std::move(data)});
     }
+}
+
+std::vector<std::string> ActionClient::describe(double now) const
+{
+    std::vector<std::string> out;
+    for (const auto& [id, p] : m_pending)
+    {
+        out.push_back(std::format("action request {}: action {} on entity {}, unanswered for {:.1f} s", id, p.action,
+                                  p.entity, now - p.sent));
+    }
+    return out;
 }
 
 } // namespace gsscoop::core

@@ -1,5 +1,6 @@
 #include "SyncSystems.h"
 
+#include "core/DumpText.h"
 #include "game/engine/Log.h"
 
 #include <format>
@@ -237,6 +238,23 @@ void SyncSystems::left(SyncContext& ctx, const core::ev::RemoteLeft& e)
         entry.system->on_left(ctx, e.id);
     }
     m_puppets.remove(e.id);
+}
+
+void SyncSystems::dump_state(const core::Session* session, double now) const
+{
+    std::vector<std::string> lines =
+        core::entity_lines(m_entities.table(), [this](core::NetId id) { return m_entities.actor(id) != nullptr; });
+    for (const Entry& e : m_list)
+    {
+        if (session)
+        {
+            e.system->dump_state(lines, now);
+        }
+    }
+    for (const auto& line : lines)
+    {
+        log_info("dump", line);
+    }
 }
 
 } // namespace gsscoop::game

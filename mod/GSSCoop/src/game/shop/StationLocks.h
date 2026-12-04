@@ -3,6 +3,8 @@
 #include "game/SyncSystem.h"
 
 #include <set>
+#include <string>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -31,6 +33,7 @@ class StationLocks final : public SyncSystem
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     void on_left(SyncContext& ctx, core::PlayerId id) override; // host
     core::PlayerId holder(core::NetId station) const { return m_locks.holder(station); }
+    void dump_state(std::vector<std::string>& out, double now) const override;
 
   private:
     void on_claim(SyncContext& ctx, core::PlayerId from, core::NetId station);   // host

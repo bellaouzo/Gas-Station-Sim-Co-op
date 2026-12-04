@@ -64,6 +64,12 @@ class GSSCoopMod final : public RC::CppUserModBase
                 m_controller->request_join_toggle();
             }
         });
+        register_keydown_event(RC::Input::Key::F6, {RC::Input::ModifierKey::SHIFT}, [this] {
+            if (platform::own_window_has_focus())
+            {
+                m_controller->request_state_dump();
+            }
+        });
     }
 
     ~GSSCoopMod() override

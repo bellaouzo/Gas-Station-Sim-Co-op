@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace gsscoop::core
@@ -69,6 +70,8 @@ class ActionClient
     void on_applied(const ActionAppliedMsg& applied) const;
 
     std::size_t pending() const { return m_pending.size(); }
+    // One line per unanswered request, for the state dump.
+    std::vector<std::string> describe(double now) const;
 
   private:
     struct Pending

@@ -22,7 +22,7 @@ namespace
 
 constexpr std::size_t k_logs_kept = 20; // both instances of about ten test runs
 
-std::atomic<bool> g_verbose{false};
+std::atomic<core::LogMask> g_log_mask{core::k_log_none};
 std::mutex g_file_mutex;
 std::ofstream g_file;
 
@@ -92,8 +92,9 @@ void open_log_file(const std::filesystem::path& dir)
         }
         char date[32];
         std::strftime(date, sizeof date, "%Y-%m-%d %H:%M:%S", &started);
-        g_file << "GSSCoop " << core::k_mod_version << ", role " << (role.empty() ? "none" : role) << ", pid " << pid
-               << ", started " << date << "\n";
+        g_file << "GSSCoop " << core::k_mod_version << ", protocol " << core::k_protocol_version << ", role "
+               << (role.empty() ? "none" : role) << ", pid " << pid << ", started " << date
+               << "; the game build follows once Steam is up\n";
         g_file.flush();
     }
     platform::prune_logs(dir, k_logs_kept);
@@ -117,9 +118,14 @@ std::string narrow(std::wstring_view s)
     return out;
 }
 
-void set_verbose(bool enabled)
+void set_log_mask(core::LogMask mask)
 {
-    g_verbose = enabled;
+    g_log_mask = mask;
+}
+
+bool log_on(core::LogCat cat) noexcept
+{
+    return (g_log_mask.load(std::memory_order_relaxed) & core::log_bit(cat)) != 0;
 }
 
 void log(LogLevel level, std::string_view subsystem, std::string_view message) noexcept
@@ -129,7 +135,8 @@ void log(LogLevel level, std::string_view subsystem, std::string_view message) n
     using RC::LogLevel::Verbose;
     using RC::LogLevel::Warning;
 
-    if (level == LogLevel::Verbose && !g_verbose)
+    if (level == LogLevel::Verbose &&
+        (g_log_mask.load(std::memory_order_relaxed) == core::k_log_none || !log_on(core::log_cat_of(subsystem))))
     {
         return;
     }

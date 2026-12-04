@@ -12,6 +12,7 @@
 #include <map>
 #include <set>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -42,6 +43,7 @@ class CheckoutHost
     // The Serve action: a client's checkout of a host customer started or stopped.
     core::ActionReply on_serve(core::PlayerId from, core::NetId customer, std::span<const std::uint8_t> args);
     void on_player_left(core::PlayerId id);
+    void dump_state(std::vector<std::string>& out, double now) const;
 
   private:
     void poll_registers(double now, core::Outbox& out);

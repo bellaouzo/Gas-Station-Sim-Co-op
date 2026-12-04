@@ -184,7 +184,8 @@ void EnetTransport::Impl::execute(const Command& cmd)
     const auto it = peers.find(cmd.peer);
     if (it == peers.end())
     {
-        return; // peer already gone
+        send_failures += cmd.kind == Command::Kind::Send ? 1 : 0; // peer already gone
+        return;
     }
     if (cmd.kind == Command::Kind::Disconnect)
     {
@@ -196,11 +197,13 @@ void EnetTransport::Impl::execute(const Command& cmd)
     ENetPacket* packet = enet_packet_create(cmd.data.data(), cmd.data.size(), reliable ? ENET_PACKET_FLAG_RELIABLE : 0);
     if (packet == nullptr)
     {
+        ++send_failures;
         return;
     }
     if (enet_peer_send(it->second, reliable ? k_reliable_channel : k_unreliable_channel, packet) < 0)
     {
         enet_packet_destroy(packet); // not connected or too large
+        ++send_failures;
     }
 }
 

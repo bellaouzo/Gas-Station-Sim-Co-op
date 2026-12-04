@@ -1,0 +1,228 @@
+#include "NetStats.h"
+
+#include <algorithm>
+#include <format>
+
+namespace gsscoop::core
+{
+namespace
+{
+
+const char* known_name(MsgType type)
+{
+    switch (type)
+    {
+    case MsgType::Hello:
+        return "Hello";
+    case MsgType::Welcome:
+        return "Welcome";
+    case MsgType::Reject:
+        return "Reject";
+    case MsgType::PlayerJoined:
+        return "PlayerJoined";
+    case MsgType::PlayerLeft:
+        return "PlayerLeft";
+    case MsgType::Goodbye:
+        return "Goodbye";
+    case MsgType::PlayerTransform:
+        return "PlayerTransform";
+    case MsgType::EntityBind:
+        return "EntityBind";
+    case MsgType::EntityGone:
+        return "EntityGone";
+    case MsgType::MoneyState:
+        return "MoneyState";
+    case MsgType::MoneyDelta:
+        return "MoneyDelta";
+    case MsgType::TimeSync:
+        return "TimeSync";
+    case MsgType::ShelfContents:
+        return "ShelfContents";
+    case MsgType::ShelfStock:
+        return "ShelfStock";
+    case MsgType::ShelfDelta:
+        return "ShelfDelta";
+    case MsgType::WarehouseContents:
+        return "WarehouseContents";
+    case MsgType::WarehouseStock:
+        return "WarehouseStock";
+    case MsgType::WarehouseDelta:
+        return "WarehouseDelta";
+    case MsgType::LockClaim:
+        return "LockClaim";
+    case MsgType::LockRelease:
+        return "LockRelease";
+    case MsgType::LockState:
+        return "LockState";
+    case MsgType::NozzlePose:
+        return "NozzlePose";
+    case MsgType::TankLevel:
+        return "TankLevel";
+    case MsgType::TankDelta:
+        return "TankDelta";
+    case MsgType::FuelOrder:
+        return "FuelOrder";
+    case MsgType::TankerHose:
+        return "TankerHose";
+    case MsgType::ActionRequest:
+        return "ActionRequest";
+    case MsgType::ActionResult:
+        return "ActionResult";
+    case MsgType::ActionApplied:
+        return "ActionApplied";
+    case MsgType::CustomerSpawn:
+        return "CustomerSpawn";
+    case MsgType::CustomerGone:
+        return "CustomerGone";
+    case MsgType::AiTransforms:
+        return "AiTransforms";
+    case MsgType::CustomerAnim:
+        return "CustomerAnim";
+    case MsgType::CustomerMontage:
+        return "CustomerMontage";
+    case MsgType::CustomerTask:
+        return "CustomerTask";
+    case MsgType::CheckoutBasket:
+        return "CheckoutBasket";
+    case MsgType::CheckoutResult:
+        return "CheckoutResult";
+    case MsgType::WorldBegin:
+        return "WorldBegin";
+    case MsgType::WorldChunk:
+        return "WorldChunk";
+    case MsgType::WorldAck:
+        return "WorldAck";
+    case MsgType::FieldValues:
+        return "FieldValues";
+    case MsgType::ForwardedCall:
+        return "ForwardedCall";
+    case MsgType::ItemSpawn:
+        return "ItemSpawn";
+    case MsgType::ItemAnnounce:
+        return "ItemAnnounce";
+    case MsgType::ItemUpdate:
+        return "ItemUpdate";
+    case MsgType::ItemState:
+        return "ItemState";
+    case MsgType::ItemTransforms:
+        return "ItemTransforms";
+    case MsgType::ItemGone:
+        return "ItemGone";
+    case MsgType::BuildingLevel:
+        return "BuildingLevel";
+    case MsgType::MapUnlocked:
+        return "MapUnlocked";
+    case MsgType::LevelState:
+        return "LevelState";
+    case MsgType::DeliveryTruck:
+        return "DeliveryTruck";
+    case MsgType::TruckDoor:
+        return "TruckDoor";
+    case MsgType::PalletDone:
+        return "PalletDone";
+    case MsgType::DeliveryOrder:
+        return "DeliveryOrder";
+    case MsgType::PalletCarry:
+        return "PalletCarry";
+    case MsgType::DeliveryComing:
+        return "DeliveryComing";
+    case MsgType::WorldToggles:
+        return "WorldToggles";
+    case MsgType::LitterSpawn:
+        return "LitterSpawn";
+    case MsgType::LitterGone:
+        return "LitterGone";
+    case MsgType::LitterAnnounce:
+        return "LitterAnnounce";
+    case MsgType::LitterSynced:
+        return "LitterSynced";
+    case MsgType::GameEvents:
+        return "GameEvents";
+    case MsgType::RuinState:
+        return "RuinState";
+    case MsgType::QuestState:
+        return "QuestState";
+    case MsgType::QuestReport:
+        return "QuestReport";
+    case MsgType::MailRead:
+        return "MailRead";
+    case MsgType::MailOpened:
+        return "MailOpened";
+    case MsgType::TrunkLoot:
+        return "TrunkLoot";
+    case MsgType::ToolCarry:
+        return "ToolCarry";
+    case MsgType::BinState:
+        return "BinState";
+    case MsgType::BinFill:
+        return "BinFill";
+    case MsgType::WallPaint:
+        return "WallPaint";
+    case MsgType::WallPainted:
+        return "WallPainted";
+    case MsgType::PieceSpawn:
+        return "PieceSpawn";
+    case MsgType::PieceMove:
+        return "PieceMove";
+    case MsgType::PieceGone:
+        return "PieceGone";
+    case MsgType::PiecesSynced:
+        return "PiecesSynced";
+    }
+    return nullptr;
+}
+
+} // namespace
+
+void NetStats::record(std::span<const std::uint8_t> packet, bool in)
+{
+    if (packet.empty())
+    {
+        return;
+    }
+    NetTypeStats& row = m_types[packet[0]];
+    (in ? row.in : row.out).add(packet.size());
+    (in ? m_in : m_out).add(packet.size());
+}
+
+std::vector<NetTypeStats> NetStats::rows() const
+{
+    std::vector<NetTypeStats> out;
+    for (std::size_t i = 0; i < m_types.size(); ++i)
+    {
+        const NetTypeStats& row = m_types[i];
+        if (row.in.packets || row.out.packets)
+        {
+            out.push_back(row);
+            out.back().type = static_cast<std::uint8_t>(i);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const NetTypeStats& a, const NetTypeStats& b) {
+        return a.in.bytes + a.out.bytes > b.in.bytes + b.out.bytes;
+    });
+    return out;
+}
+
+std::string msg_type_name(std::uint8_t type)
+{
+    if (const char* name = known_name(static_cast<MsgType>(type)))
+    {
+        return name;
+    }
+    return std::format("type {}", type);
+}
+
+std::string byte_text(std::uint64_t bytes)
+{
+    if (bytes < 1024)
+    {
+        return std::format("{} B", bytes);
+    }
+    if (bytes < 1024 * 1024)
+    {
+        return std::format("{:.1f} KB", static_cast<double>(bytes) / 1024.0);
+    }
+    return std::format("{:.1f} MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+}
+
+} // namespace gsscoop::core

@@ -1,6 +1,7 @@
 #include "CoopPanel.h"
 
 #include "common/Ini.h"
+#include "core/session/NetStats.h"
 
 #include <algorithm>
 #include <cstring>
@@ -58,6 +59,7 @@ void CoopPanel::render()
     render_players(snap);
     render_toasts(snap);
     ImGui::Separator();
+    render_network(snap);
     render_footer(snap);
 }
 
@@ -268,6 +270,56 @@ void CoopPanel::render_footer(const UiSnapshot& snap)
     {
         m_bridge.push(cmd::OpenLogs{});
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Write state to log"))
+    {
+        m_bridge.push(cmd::DumpState{});
+    }
+    ImGui::TextDisabled("Extra logging: %s (ExtraLogging in GSSCoop.ini). Shift+F6 also writes the state.",
+                        snap.log_setting.c_str());
+}
+
+void CoopPanel::render_network(const UiSnapshot& snap)
+{
+    if (!ImGui::CollapsingHeader("Network"))
+    {
+        return;
+    }
+    if (snap.net_rows.empty())
+    {
+        ImGui::TextDisabled("Nothing sent or received in this session");
+        return;
+    }
+    ImGui::Text("In %llu packets, %s. Out %llu packets, %s. Failed sends: %llu",
+                static_cast<unsigned long long>(snap.net_in.packets), core::byte_text(snap.net_in.bytes).c_str(),
+                static_cast<unsigned long long>(snap.net_out.packets), core::byte_text(snap.net_out.bytes).c_str(),
+                static_cast<unsigned long long>(snap.send_failures));
+    const ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp;
+    if (!ImGui::BeginTable("network", 5, flags))
+    {
+        return;
+    }
+    ImGui::TableSetupColumn("Message");
+    ImGui::TableSetupColumn("In");
+    ImGui::TableSetupColumn("In bytes");
+    ImGui::TableSetupColumn("Out");
+    ImGui::TableSetupColumn("Out bytes");
+    ImGui::TableHeadersRow();
+    for (const auto& row : snap.net_rows)
+    {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(core::msg_type_name(row.type).c_str());
+        ImGui::TableNextColumn();
+        ImGui::Text("%llu", static_cast<unsigned long long>(row.in.packets));
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(core::byte_text(row.in.bytes).c_str());
+        ImGui::TableNextColumn();
+        ImGui::Text("%llu", static_cast<unsigned long long>(row.out.packets));
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(core::byte_text(row.out.bytes).c_str());
+    }
+    ImGui::EndTable();
 }
 
 } // namespace gsscoop::game

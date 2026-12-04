@@ -36,7 +36,7 @@ constexpr const char* k_quick_load =
 CoopController::CoopController(platform::Config config, UiBridge& bridge)
     : m_config(std::move(config)), m_ui(bridge), m_net(m_config), m_client_saves(m_config.protect_client_saves)
 {
-    set_verbose(m_config.verbose_log);
+    apply_log_setting();
     if (m_config.migrated)
     {
         log_info("config", "GSSCoop.ini moved to the new layout with your settings; the old file is GSSCoop.old.ini");
@@ -137,6 +137,7 @@ void CoopController::tick()
     {
         m_transport->flush();
     }
+    warn_send_failures(now);
 }
 
 void CoopController::check_join_deadline(double now)
@@ -163,6 +164,10 @@ void CoopController::request_action(core::ActionId action, core::NetId entity, c
 
 void CoopController::handle_requests(double now)
 {
+    if (m_dump_requested.exchange(false))
+    {
+        dump_state(now);
+    }
     const bool host = m_host_requested.exchange(false);
     const bool join = m_join_requested.exchange(false);
     if (!host && !join)
@@ -490,6 +495,10 @@ void CoopController::handle_commands(double now)
                 {
                     platform::open_folder(m_config.path.parent_path().parent_path());
                 }
+                else if constexpr (std::is_same_v<T, cmd::DumpState>)
+                {
+                    dump_state(now);
+                }
             },
             command);
     }
@@ -541,6 +550,7 @@ void CoopController::update_ui(double now)
     const auto& id = m_net.identity();
     settings.versions = std::format("mod {}, protocol {}, game build {}", id.mod_version, core::k_protocol_version,
                                     id.game_build ? std::to_string(id.game_build) : std::string("unknown"));
+    fill_net_stats(settings);
     m_ui.update(view, settings, now);
     m_menu.set_status(m_ui.menu_line(now));
 }

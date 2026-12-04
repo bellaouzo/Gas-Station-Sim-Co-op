@@ -44,6 +44,14 @@ std::string PlayerActions::dump() const
     return m_client.pending() ? std::format("{} action request(s) still unanswered", m_client.pending()) : "";
 }
 
+void PlayerActions::dump_state(std::vector<std::string>& out, double now) const
+{
+    for (auto& line : m_client.describe(now))
+    {
+        out.push_back(std::move(line));
+    }
+}
+
 void PlayerActions::request(SyncContext& ctx, core::ActionId action, core::NetId entity, core::Bytes args,
                             core::ActionDone done)
 {

@@ -152,6 +152,11 @@ std::vector<core::TransportEvent> EnetTransport::poll()
     return events;
 }
 
+std::uint64_t EnetTransport::send_failures() const
+{
+    return m_impl->send_failures.load();
+}
+
 std::optional<int> EnetTransport::round_trip_ms(core::PeerId peer) const
 {
     std::lock_guard lock(m_impl->rtt_mutex);

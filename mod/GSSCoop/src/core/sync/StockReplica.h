@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace gsscoop::core
@@ -46,9 +47,13 @@ class StockReplica
     bool has_baseline(NetId store) const { return m_sync.has_baseline(store); }
     std::int32_t known(NetId store, const std::string& item) const { return m_sync.known(store, item); }
     std::vector<std::string> known_items(NetId store) const { return m_sync.known_items(store); }
+    const std::map<NetId, StockCounts>& known_all() const { return m_sync.all(); }
 
     // host: the count a client's delta asks for, kept within what a count can hold
     static std::int32_t target(std::int32_t current, std::int32_t delta);
+
+    // For the state dump: each store's known counts, then the counts still waiting to be applied.
+    std::vector<std::string> describe(std::string_view store_name) const;
 
   private:
     struct Pending
@@ -73,6 +78,7 @@ class ExpectedGains
     // What never showed up; forgets it.
     StockCounts take_left();
     bool empty() const { return m_left.empty(); }
+    const StockCounts& left() const { return m_left; }
     void clear() { m_left.clear(); }
 
   private:

@@ -153,8 +153,10 @@ void SteamTransport::send(core::PeerId peer, core::Bytes data, core::Channel cha
     if (m_net.send(peer, data.data(), static_cast<std::uint32_t>(data.size()), flags))
     {
         m_unflushed.insert(peer);
+        return;
     }
-    else if (reliable && m_failed.insert(peer).second && m_warn)
+    ++m_send_failures;
+    if (reliable && m_failed.insert(peer).second && m_warn)
     {
         m_warn(std::format("a reliable send of {} bytes to Steam connection {} failed; dropping the connection",
                            data.size(), peer));

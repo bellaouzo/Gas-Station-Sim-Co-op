@@ -31,11 +31,11 @@ void Session::serve_world(PeerId peer, std::shared_ptr<const Bytes> data, std::s
         return;
     }
     const WorldBeginMsg begin{static_cast<std::uint32_t>(data->size()), crc32(*data), std::move(file), m_map};
-    m_transport.send(peer, encode(begin), Channel::Reliable);
+    transmit(peer, encode(begin), Channel::Reliable);
     client->sender.emplace(std::move(data));
     for (const auto& chunk : client->sender->start())
     {
-        m_transport.send(peer, encode(chunk), Channel::Reliable);
+        transmit(peer, encode(chunk), Channel::Reliable);
     }
 }
 
@@ -56,7 +56,7 @@ void Session::host_world_ack(Remote& client, const WorldAckMsg& ack)
     }
     for (const auto& chunk : client.sender->on_ack(ack.received))
     {
-        m_transport.send(client.peer, encode(chunk), Channel::Reliable);
+        transmit(client.peer, encode(chunk), Channel::Reliable);
     }
 }
 
@@ -82,7 +82,7 @@ bool Session::client_world(const Message& msg)
         m_transport.disconnect(m_host_peer);
         return true;
     }
-    m_transport.send(m_host_peer, encode(WorldAckMsg{m_world.received()}), Channel::Reliable);
+    transmit(m_host_peer, encode(WorldAckMsg{m_world.received()}), Channel::Reliable);
     if (step == WorldReceiver::Step::Done)
     {
         const WorldBeginMsg info = m_world.info();

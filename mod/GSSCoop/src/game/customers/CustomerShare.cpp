@@ -1,5 +1,6 @@
 #include "CustomerShare.h"
 
+#include "core/DumpText.h"
 #include "core/Version.h"
 #include "CustomerActors.h"
 #include "CustomerTaskRead.h"
@@ -147,6 +148,30 @@ void CustomerShare::stop()
     m_sent.clear();
     m_outgoing.clear();
     m_replicas.clear();
+}
+
+void CustomerShare::dump_state(std::vector<std::string>& out, double) const
+{
+    out.push_back(std::format("customers: {} known, {} with a task, showing the host's: {}", m_roster.customers(),
+                              m_tasks.snapshot().size(), m_show_cars ? "yes" : "no"));
+    for (const auto& [id, spawn] : m_roster.all())
+    {
+        std::string line = std::format("customer {} {}", id, core::short_path(spawn.character_class));
+        if (spawn.vehicle != core::k_no_entity)
+        {
+            line += std::format(", car {} {}", spawn.vehicle, core::short_path(spawn.vehicle_class));
+        }
+        if (m_role == core::Role::Client)
+        {
+            line += m_replicas.actor(id) ? ", replica shown" : ", no replica";
+        }
+        if (const auto* task = m_tasks.find(id))
+        {
+            line += std::format("; task {} at {}, served by player {}, result {}, fuel {:.1f}", task->task,
+                                task->target, task->assistant, task->result, task->fuel);
+        }
+        out.push_back(std::move(line));
+    }
 }
 
 void CustomerShare::tick(SyncContext& ctx)

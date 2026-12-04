@@ -6,13 +6,16 @@ add_library(${TARGET} SHARED
     src/dllmain.cpp
 
     src/core/Bytes.cpp
+    src/core/DumpText.cpp
     src/core/HookTable.cpp
+    src/core/LogCategories.cpp
     src/core/UiState.cpp
 
     src/core/protocol/Protocol.cpp
     src/core/protocol/SessionCodec.cpp
 
     src/core/session/Actions.cpp
+    src/core/session/NetStats.cpp
     src/core/session/Outbox.cpp
     src/core/session/RoomCode.cpp
     src/core/session/Session.cpp
@@ -79,6 +82,7 @@ add_library(${TARGET} SHARED
     src/platform/steam/SteamNetworking.cpp
 
     src/game/CoopController.cpp
+    src/game/CoopDebug.cpp
     src/game/CoopJoin.cpp
     src/game/CoopTools.cpp
     src/game/PlayerActions.cpp

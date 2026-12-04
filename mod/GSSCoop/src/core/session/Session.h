@@ -4,6 +4,7 @@
 #include "core/Transport.h"
 #include "core/Types.h"
 #include "core/Version.h"
+#include "NetStats.h"
 #include "WorldTransfer.h"
 
 #include <memory>
@@ -150,6 +151,11 @@ class Session
     // host: at least one client has been welcomed as a player
     bool has_clients() const;
 
+    // every packet this session sent or received
+    const NetStats& stats() const { return m_stats; }
+    // sends the transport dropped since this session began
+    std::uint64_t send_failures() const { return m_transport.send_failures() - m_failures_before; }
+
   private:
     struct Remote
     {
@@ -177,6 +183,7 @@ class Session
     void reject(PeerId peer, RejectReason reason, std::string message);
     void send_to_clients(const Message& msg, Channel channel, PeerId except);
     Bytes encode_checked(const Message& msg);
+    void transmit(PeerId peer, Bytes bytes, Channel channel);
     PlayerId next_free_id() const;
     Remote* find_by_peer(PeerId peer);
 
@@ -192,6 +199,8 @@ class Session
     WorldReceiver m_world; // client with fetch_world
     std::vector<SessionEvent> m_events;
     std::set<MsgType> m_truncated_types;
+    NetStats m_stats;
+    std::uint64_t m_failures_before{};
 };
 
 } // namespace gsscoop::core

@@ -137,6 +137,7 @@ class HookRegistry
     void detach_blueprint();
 
     std::size_t active_count() const { return m_table.count(core::HookState::Active); }
+    const core::HookTable& table() const { return m_table; }
 
     bool script_pre(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack);
     void script_post(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack, bool skipped, void* result);

@@ -9,6 +9,7 @@
 
 #include <map>
 #include <set>
+#include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
@@ -41,6 +42,9 @@ class FuelClient
     bool on_task_result(HookCall& call);
     // For the Serve action: holding this pump's nozzle while a host customer is its queued customer.
     std::vector<core::ServeChange> take_serve_changes() { return m_serve.take(); }
+    // The fuel cap's click is logged on the host too, so its own fill-ups show what a working one looks like.
+    void set_in_session(bool on) { m_in_session = on; }
+    void dump_state(std::vector<std::string>& out) const;
 
   private:
     struct Staged
@@ -73,6 +77,7 @@ class FuelClient
     EntityRegistry* m_entities{};
     CustomerShare* m_customers{};
     bool m_running{};
+    bool m_in_session{};
 };
 
 } // namespace gsscoop::game

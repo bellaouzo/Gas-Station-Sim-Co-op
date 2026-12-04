@@ -80,7 +80,9 @@ ShowHud=on
 ShowNameTags=on
 
 [Debug]
-; More detail in UE4SS.log.
+; More detail in the log: on, off, or only some parts, such as shelves,locks. The parts are net, entities,
+; shelves, warehouse, locks, customers, checkout, fuel, items, building, money, mirror, delivery,
+; maintenance, quests and general (everything else).
 ExtraLogging=off
 ; Log every money change and customer payout.
 LogMoney=off
@@ -242,7 +244,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.protect_client_saves = switch_on(path, L"Game", L"ProtectMySaves", c.protect_client_saves);
     c.show_overlay = switch_on(path, L"Screen", L"ShowHud", c.show_overlay);
     c.name_tags = switch_on(path, L"Screen", L"ShowNameTags", c.name_tags);
-    c.verbose_log = switch_on(path, L"Debug", L"ExtraLogging", c.verbose_log);
+    c.extra_logging = ini_string(path, L"Debug", L"ExtraLogging", c.extra_logging);
     c.hook_probe = switch_on(path, L"Debug", L"LogMoney", c.hook_probe);
     c.always_hide_own_customers = switch_on(path, L"Debug", L"AlwaysHideOwnCustomers", c.always_hide_own_customers);
     c.host_tools = switch_on(path, L"Debug", L"HostTools", c.host_tools) || env_is_one("GSSCOOP_HOST_TOOLS");

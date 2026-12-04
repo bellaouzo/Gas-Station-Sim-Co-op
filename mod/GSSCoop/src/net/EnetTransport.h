@@ -51,6 +51,7 @@ class EnetTransport final : public core::Transport
 
     // last value the network thread copied, so it can lag by one service loop
     std::optional<int> round_trip_ms(core::PeerId peer) const override;
+    std::uint64_t send_failures() const override;
 
   private:
     struct Impl;

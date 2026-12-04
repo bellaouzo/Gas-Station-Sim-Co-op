@@ -10,6 +10,7 @@ namespace gsscoop::core
 
 Session::Session(Transport& transport, SessionConfig config) : m_transport(transport), m_config(std::move(config))
 {
+    m_failures_before = m_transport.send_failures();
     m_config.identity.dlcs = normalize_dlcs(std::move(m_config.identity.dlcs));
     if (m_config.role == Role::Host)
     {
@@ -37,10 +38,10 @@ void Session::handle(const TransportEvent& event)
         m_connected = true;
         m_host_peer = event.peer;
         const auto purpose = m_config.fetch_world ? HelloPurpose::World : HelloPurpose::Play;
-        m_transport.send(event.peer,
-                         encode_checked(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity,
-                                                 purpose, m_config.room}),
-                         Channel::Reliable);
+        transmit(event.peer,
+                 encode_checked(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity, purpose,
+                                         m_config.room}),
+                 Channel::Reliable);
         return;
     }
 
@@ -57,6 +58,7 @@ void Session::handle(const TransportEvent& event)
         return;
     }
 
+    m_stats.received(event.data);
     const auto msg = decode(event.data);
     if (!msg)
     {
@@ -196,12 +198,12 @@ void Session::say_goodbye(LeaveReason reason)
     {
         for (const auto& r : m_remotes)
         {
-            m_transport.send(r.peer, bytes, Channel::Reliable);
+            transmit(r.peer, bytes, Channel::Reliable);
         }
     }
     else if (m_connected && !m_ended)
     {
-        m_transport.send(m_host_peer, bytes, Channel::Reliable);
+        transmit(m_host_peer, bytes, Channel::Reliable);
     }
 }
 
@@ -302,7 +304,7 @@ void Session::send_to_host(const Message& msg)
 {
     if (m_config.role == Role::Client && active())
     {
-        m_transport.send(m_host_peer, encode_checked(msg), Channel::Reliable);
+        transmit(m_host_peer, encode_checked(msg), Channel::Reliable);
     }
 }
 
@@ -310,7 +312,7 @@ void Session::send_to_host_unreliable(const Message& msg)
 {
     if (m_config.role == Role::Client && active())
     {
-        m_transport.send(m_host_peer, encode_checked(msg), Channel::Unreliable);
+        transmit(m_host_peer, encode_checked(msg), Channel::Unreliable);
     }
 }
 
@@ -362,7 +364,7 @@ void Session::send_to_player(PlayerId id, const Message& msg)
     {
         if (r.id == id)
         {
-            m_transport.send(r.peer, encode_checked(msg), Channel::Reliable);
+            transmit(r.peer, encode_checked(msg), Channel::Reliable);
             return;
         }
     }
@@ -381,13 +383,13 @@ void Session::send_local_pose(const Pose& pose, double time)
     }
     else
     {
-        m_transport.send(m_host_peer, encode_checked(msg), Channel::Unreliable);
+        transmit(m_host_peer, encode_checked(msg), Channel::Unreliable);
     }
 }
 
 void Session::reject(PeerId peer, RejectReason reason, std::string message)
 {
-    m_transport.send(peer, encode_checked(RejectMsg{reason, std::move(message)}), Channel::Reliable);
+    transmit(peer, encode_checked(RejectMsg{reason, std::move(message)}), Channel::Reliable);
     m_transport.disconnect(peer);
 }
 
@@ -398,7 +400,7 @@ void Session::send_to_clients(const Message& msg, Channel channel, PeerId except
     {
         if (r.id != k_no_player && r.peer != except)
         {
-            m_transport.send(r.peer, bytes, channel);
+            transmit(r.peer, bytes, channel);
         }
     }
 }
@@ -412,6 +414,12 @@ Bytes Session::encode_checked(const Message& msg)
         m_events.emplace_back(ev::Truncated{type_of(msg)});
     }
     return bytes;
+}
+
+void Session::transmit(PeerId peer, Bytes bytes, Channel channel)
+{
+    m_stats.sent(bytes);
+    m_transport.send(peer, std::move(bytes), channel);
 }
 
 PlayerId Session::next_free_id() const
