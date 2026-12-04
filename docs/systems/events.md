@@ -70,7 +70,7 @@ Static unless a trace is named. No trace yet has a storm, Dennis or a bus; Joel'
 | `RuinSpawner:TrySpawnRuin` | call (client) | Spawn the host's ruin on the same spawner |
 | `DenisDecal_C` actors | litter sync | Spawn and removal go through `LitterShare` with every `ADirtyDecal` |
 | `CustomizationHousePart:AddDecal` | call (client) | **Used:** lists a spawned copy on the wall nearest the host's (50 cm), so painting the wall removes it |
-| `CameraSnapPoint_C` (painting a wall) | none | Runs locally. The decals it destroys are reported like any cleaning (action 40), so they go everywhere; the wall colour stays local (wall paint isn't synced) |
+| `CameraSnapPoint_C` (painting a wall) | none | Runs locally. The decals it destroys are reported like any cleaning (action 40), so they go everywhere; the wall colour goes through the wall paint sync (`maintenance.md`) |
 
 ## Authority plan
 
@@ -116,7 +116,7 @@ Generic pieces: neither table fits. `SpawnEvent` is static, its controller argum
 - [ ] **Dennis himself:** spawned with `SpawnAIFromClass`; whether `StartAI` runs for him, so the customer sync shows him on clients, is unknown. Graffiti appears either way.
 - [ ] **Broom and employees on graffiti:** `maintenance.md` leaves open whether anything but painting removes it.
 - [ ] **Bus:** check that the bus, its driver and the tourists appear on a client (`host customer N (AmericanBUS...)` in the client log) and that no second bus comes.
-- [ ] **Wall paint:** painting over graffiti on a client removes the graffiti everywhere but changes only that client's wall colour and durability; wall paint isn't synced (`maintenance.md`, `WallPaint`). Forwarding the painting itself waits for that sync; `GlobalEventSubsystem.OnDenisDecalPaintedOver` also fires only on the painter's machine.
+- [x] **Wall paint:** the colour and durability now follow the host (`maintenance.md`, "Implemented: wall paint"). `GlobalEventSubsystem.OnDenisDecalPaintedOver` still fires only on the painter's machine.
 - [ ] `Event_Elvis_C` (Halloween) still runs on every machine; it spawns at a set time, so a client may show its own Elvis next to the host's replica *(hypothesis)*.
 
 ## Sources

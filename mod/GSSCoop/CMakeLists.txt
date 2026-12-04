@@ -53,6 +53,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ToolSync.cpp
     src/core/sync/TrunkSync.cpp
     src/core/sync/VehicleCall.cpp
+    src/core/sync/WallPaintSync.cpp
 
     src/core/tools/ClockJump.cpp
     src/core/tools/Pins.cpp
@@ -90,6 +91,9 @@ add_library(${TARGET} SHARED
     src/game/building/MapUnlocks.cpp
     src/game/building/ToggleShare.cpp
     src/game/building/ToggleTable.cpp
+    src/game/building/WallPaintReceive.cpp
+    src/game/building/WallPaintShare.cpp
+    src/game/building/Walls.cpp
 
     src/game/customers/ClientAuthority.cpp
     src/game/customers/CustomerActors.cpp

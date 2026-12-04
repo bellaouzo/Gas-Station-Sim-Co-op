@@ -4,6 +4,7 @@
 #include "core/session/Session.h"
 #include "game/building/BuildingShare.h"
 #include "game/building/ToggleShare.h"
+#include "game/building/WallPaintShare.h"
 #include "game/customers/ClientAuthority.h"
 #include "game/customers/CustomerShare.h"
 #include "game/customers/QueueNotifications.h"
@@ -133,6 +134,7 @@ class SyncSystems
     BuildingShare m_building{m_actions};
     FuelPriceShare m_fuel_price{m_actions};
     ToggleShare m_toggles{m_actions};
+    WallPaintShare m_walls;
     QuestShare m_quests;
     EventShare m_events;
     // In tick order; stopped in reverse.

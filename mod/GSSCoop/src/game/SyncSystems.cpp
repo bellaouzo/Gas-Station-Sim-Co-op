@@ -58,6 +58,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         // A client's price reaches the others as the host's forwarded call.
         {&m_fuel_price, [](const Config& c) { return c.replay_host_calls; }, true},
         {&m_toggles, [](const Config& c) { return c.share_doors; }, false},
+        {&m_walls, [](const Config& c) { return c.share_building; }, false},
         {&m_quests, [](const Config&) { return true; }, false},
         // Clients skip their own event rolls with shared customers.
         {&m_events, [](const Config& c) { return c.share_customers; }, false},
