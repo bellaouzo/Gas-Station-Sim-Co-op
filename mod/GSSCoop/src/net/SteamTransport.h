@@ -7,6 +7,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -46,7 +47,11 @@ class SteamTransport final : public core::Transport
     static constexpr std::chrono::milliseconds k_connect_timeout{15000};
     // close reason on every connection we end on purpose, so the other side can tell it from a drop
     static constexpr int k_goodbye = platform::steam::k_end_app_min + 1;
+    static constexpr int k_send_failed = platform::steam::k_end_app_min + 2;
     static constexpr int k_virtual_port = 0;
+
+    // called on the game thread for problems the log should show
+    void set_warn(std::function<void(const std::string&)> warn) { m_warn = std::move(warn); }
 
     bool start_host(std::string& error);
     // Connected/Disconnected come back through poll(); no answer within connect_timeout gives a lost Disconnected
@@ -67,7 +72,9 @@ class SteamTransport final : public core::Transport
 
   private:
     void subscribe();
+    void close_peer(core::PeerId peer, int reason, const char* debug, bool lost);
     void flush_sends();
+    void drop_failed();
     void on_host_status(const StatusChange& change);
     void on_client_status(const StatusChange& change);
     void accept_incoming(platform::steam::HSteamNetConnection conn);
@@ -96,9 +103,12 @@ class SteamTransport final : public core::Transport
 
     // Sends are Nagled so one tick's messages share packets, then flushed once at the next poll.
     std::unordered_set<platform::steam::HSteamNetConnection> m_unflushed;
+    // A reliable send failed; closed at the end of the next poll, never from inside send().
+    std::unordered_set<platform::steam::HSteamNetConnection> m_failed;
 
     std::vector<core::TransportEvent> m_events;
     std::string m_last_close;
+    std::function<void(const std::string&)> m_warn;
 };
 
 } // namespace gsscoop::net

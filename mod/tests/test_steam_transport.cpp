@@ -60,7 +60,7 @@ class FakeNet final : public platform::SteamNetworking
     {
         const auto* bytes = static_cast<const std::uint8_t*>(data);
         sent.push_back({conn, std::vector<std::uint8_t>(bytes, bytes + size), flags});
-        return true;
+        return send_ok;
     }
     void flush(HSteamNetConnection conn) override { flushed.push_back(conn); }
     void close(HSteamNetConnection conn, int reason, const char*, bool linger) override
@@ -84,6 +84,7 @@ class FakeNet final : public platform::SteamNetworking
     void run_callbacks() override {}
 
     bool listen_ok = true;
+    bool send_ok = true;
     std::uint64_t connected_to{};
     std::vector<HSteamNetConnection> accepted;
     std::vector<HSteamNetConnection> flushed;
@@ -247,6 +248,51 @@ TEST(steam_sends_are_flushed_once_at_the_next_poll)
     CHECK(net.flushed.size() == 1 && net.flushed[0] == k_client);
     transport.poll();
     CHECK(net.flushed.size() == 1);
+}
+
+TEST(steam_failed_reliable_send_drops_the_peer_at_the_next_poll)
+{
+    FakeNet net;
+    SteamTransport transport(net, nullptr);
+    std::vector<std::string> warnings;
+    transport.set_warn([&](const std::string& text) { warnings.push_back(text); });
+    std::string error;
+    transport.start_host(error);
+    connect_client(transport);
+    transport.poll();
+    net.send_ok = false;
+    transport.send(k_client, {1}, Channel::Unreliable);
+    CHECK(transport.poll().empty());
+    CHECK(warnings.empty());
+
+    transport.send(k_client, {2}, Channel::Reliable);
+    transport.send(k_client, {3}, Channel::Reliable);
+    CHECK(warnings.size() == 1);
+    CHECK(net.closes.empty());  // not from inside send()
+    const auto events = transport.poll();
+    CHECK(events.size() == 1 && events[0].kind == Kind::Disconnected && events[0].peer == k_client);
+    CHECK(events[0].lost);
+    CHECK(net.closes.size() == 1 && net.closes[0].reason == SteamTransport::k_send_failed);
+
+    const std::size_t attempts = net.sent.size();
+    transport.send(k_client, {4}, Channel::Reliable);
+    CHECK(net.sent.size() == attempts);
+    CHECK(transport.poll().empty());
+}
+
+TEST(steam_failed_send_then_remote_goodbye_reports_the_goodbye)
+{
+    FakeNet net;
+    SteamTransport transport(net, nullptr);
+    std::string error;
+    transport.start_client(76561198000000001ull, error);
+    transport.on_status_changed(status(k_server, ConnectionState::Connected));
+    transport.poll();
+    net.send_ok = false;
+    transport.send(k_server, {1}, Channel::Reliable);
+    transport.on_status_changed(status(k_server, ConnectionState::ClosedByPeer, SteamTransport::k_goodbye));
+    const auto events = transport.poll();
+    CHECK(events.size() == 1 && events[0].kind == Kind::Disconnected && !events[0].lost);
 }
 
 TEST(steam_client_connect_timeout_is_lost)
