@@ -3,6 +3,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookProbe.h"
 #include "game/engine/Log.h"
+#include "game/engine/ReplicaSpawn.h"
 #include "core/session/SessionPump.h"
 #include "core/sync/Authority.h"
 #include "core/Version.h"
@@ -244,6 +245,7 @@ void CoopController::on_game_quit()
 void CoopController::on_load_map()
 {
     FunctionCall::clear_cache();
+    ReplicaSpawner::clear_failed();
     m_menu.forget();
     m_save_share.on_load_map();
     m_world_join.on_load_map();
