@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <limits>
 
 namespace gsscoop::game
 {
@@ -21,14 +22,10 @@ namespace
 using namespace RC::Unreal;
 
 constexpr double k_poll_interval = 0.5;
+constexpr std::int64_t k_max_count = std::numeric_limits<std::int32_t>::max();
 
 // AShelf.Products is TArray<FProductsStruct>; each 0x10-byte entry starts with the product's UClass*.
 constexpr std::size_t k_product_stride = 0x10;
-
-std::string path_of(UClass* cls)
-{
-    return narrow(cls->GetPathName());
-}
 
 core::StockCounts to_counts(const std::vector<core::ShelfItem>& items)
 {
@@ -62,6 +59,9 @@ void ShelfShare::start(core::Role role)
     m_next_poll = 0.0;
     m_sync.reset();
     m_pending.clear();
+    m_fresh.clear();
+    m_paths.clear();
+    m_unknown_logged.clear();
 }
 
 void ShelfShare::stop()
@@ -69,6 +69,9 @@ void ShelfShare::stop()
     m_running = false;
     m_sync.reset();
     m_pending.clear();
+    m_fresh.clear();
+    m_paths.clear();
+    m_unknown_logged.clear();
 }
 
 std::vector<std::pair<core::NetId, UObject*>> ShelfShare::shelves(EntityRegistry& entities)
@@ -107,6 +110,17 @@ UClass* ShelfShare::item_class(const std::string& path)
         log_warn("shelves", std::format("product class '{}' isn't loaded here yet; its shelf update waits", path));
     }
     return cls;
+}
+
+const std::string& ShelfShare::path_of(UClass* cls)
+{
+    auto [it, added] = m_paths.try_emplace(cls);
+    // the address may belong to a newer class once the old one is collected
+    if (added || it->second.cls.Get() != cls)
+    {
+        it->second = ClassPath{FWeakObjectPtr(cls), narrow(cls->GetPathName())};
+    }
+    return it->second.path;
 }
 
 std::optional<std::int32_t> ShelfShare::amount(UObject* shelf, UClass* item)
@@ -165,12 +179,12 @@ std::optional<std::int32_t> ShelfShare::set_amount(UObject* shelf, const std::st
     {
         return std::nullopt;
     }
-    const std::int32_t diff = target - *current;
+    const std::int64_t diff = std::int64_t{target} - *current;
     if (diff != 0)
     {
+        const auto step = static_cast<std::int32_t>(std::min<std::int64_t>(diff > 0 ? diff : -diff, k_max_count));
         FunctionCall call(shelf, diff > 0 ? STR("AddProduct") : STR("RemoveProduct"));
-        const bool ok = call.set<UClass*>("ItemClass", cls) &&
-                        call.set<std::int32_t>("Amount", diff > 0 ? diff : -diff) && call.invoke();
+        const bool ok = call.set<UClass*>("ItemClass", cls) && call.set<std::int32_t>("Amount", step) && call.invoke();
         if (!ok)
         {
             if (m_failed_logged.insert(item).second)
@@ -187,17 +201,28 @@ std::optional<std::int32_t> ShelfShare::set_amount(UObject* shelf, const std::st
 
 void ShelfShare::tick(core::Session& session, EntityRegistry& entities, double now)
 {
-    if (!m_running || now < m_next_poll)
+    if (!m_running)
+    {
+        return;
+    }
+    const bool poll = now >= m_next_poll;
+    std::set<core::NetId> applied;
+    if (m_role == core::Role::Client && (poll || !m_fresh.empty()))
+    {
+        applied = apply_pending(session, entities, poll);
+    }
+    if (!poll)
     {
         return;
     }
     m_next_poll = now + k_poll_interval;
-    if (m_role == core::Role::Client)
-    {
-        apply_pending(session, entities);
-    }
     for (const auto& [id, shelf] : shelves(entities))
     {
+        // apply() has just read it and reported what changed
+        if (applied.contains(id))
+        {
+            continue;
+        }
         const bool first = !m_sync.has_baseline(id);
         const core::StockCounts counts = read(id, shelf);
         // A shelf that streamed in mid-session: players already here never got its contents.
@@ -231,22 +256,51 @@ void ShelfShare::on_join(core::Session& session, EntityRegistry& entities, core:
     }
 }
 
-void ShelfShare::on_delta(core::Session& session, EntityRegistry& entities, const core::ShelfDeltaMsg& d)
+void ShelfShare::on_delta(core::Session& session, EntityRegistry& entities, core::PlayerId from,
+                          const core::ShelfDeltaMsg& d)
 {
-    UObject* shelf = m_running ? entities.actor(d.shelf) : nullptr;
-    UClass* cls = shelf ? item_class(d.item) : nullptr;
-    const auto current = cls ? amount(shelf, cls) : std::nullopt;
-    if (!current)
+    if (!m_running)
     {
         return;
     }
-    // Clamped by the shelf itself: AddProduct stops at capacity, RemoveProduct at zero. The real count
-    // goes back out either way, which corrects the client.
-    const auto actual = set_amount(shelf, d.item, std::max(0, *current + d.delta));
-    if (actual)
+    UObject* shelf = entities.actor(d.shelf);
+    if (!shelf)
     {
-        m_sync.set_known(d.shelf, d.item, *actual);
-        session.broadcast(core::ShelfStockMsg{d.shelf, d.item, *actual});
+        if (m_unknown_logged.insert(d.shelf).second)
+        {
+            log_warn("shelves", std::format("a player changed shelf {}, which isn't loaded here; ignored", d.shelf));
+        }
+        return;
+    }
+    UClass* cls = item_class(d.item);
+    std::optional<std::int32_t> actual;
+    if (const auto current = cls ? amount(shelf, cls) : std::nullopt)
+    {
+        // Clamped by the shelf itself too: AddProduct stops at capacity, RemoveProduct at zero. The real
+        // count goes back out either way, which corrects the client.
+        const auto target = std::clamp<std::int64_t>(std::int64_t{*current} + d.delta, 0, k_max_count);
+        actual = set_amount(shelf, d.item, static_cast<std::int32_t>(target));
+    }
+    if (!actual)
+    {
+        correct(session, from, d.shelf, shelf, d.item);
+        return;
+    }
+    m_sync.set_known(d.shelf, d.item, *actual);
+    session.broadcast(core::ShelfStockMsg{d.shelf, d.item, *actual});
+}
+
+// The sender already changed its own shelf, so it gets the host's count back even when nothing changed here.
+void ShelfShare::correct(core::Session& session, core::PlayerId to, core::NetId id, UObject* shelf,
+                         const std::string& item)
+{
+    if (m_sync.has_baseline(id))
+    {
+        session.send_to_player(to, core::ShelfStockMsg{id, item, m_sync.known(id, item)});
+    }
+    else
+    {
+        session.send_to_player(to, contents_msg(id, read(id, shelf)));
     }
 }
 
@@ -255,7 +309,7 @@ void ShelfShare::on_contents(const core::ShelfContentsMsg& contents)
     if (m_running)
     {
         m_pending[contents.shelf] = Pending{true, to_counts(contents.items)};
-        m_next_poll = 0.0;
+        m_fresh.insert(contents.shelf);
     }
 }
 
@@ -265,15 +319,21 @@ void ShelfShare::on_stock(const core::ShelfStockMsg& stock)
     {
         // merged into a pending ShelfContents if there is one, otherwise it only touches this item
         m_pending[stock.shelf].counts[stock.item] = stock.amount;
-        m_next_poll = 0.0;
+        m_fresh.insert(stock.shelf);
     }
 }
 
-void ShelfShare::apply_pending(core::Session& session, EntityRegistry& entities)
+// Host updates apply on the next tick. Ones still waiting for a shelf or a product class retry on the poll.
+std::set<core::NetId> ShelfShare::apply_pending(core::Session& session, EntityRegistry& entities, bool all)
 {
+    std::set<core::NetId> applied;
     for (auto it = m_pending.begin(); it != m_pending.end();)
     {
-        UObject* shelf = entities.actor(it->first);
+        UObject* shelf = all || m_fresh.contains(it->first) ? entities.actor(it->first) : nullptr;
+        if (shelf)
+        {
+            applied.insert(it->first);
+        }
         if (shelf && apply(session, it->first, shelf, it->second))
         {
             it = m_pending.erase(it);
@@ -283,6 +343,8 @@ void ShelfShare::apply_pending(core::Session& session, EntityRegistry& entities)
             ++it;
         }
     }
+    m_fresh.clear();
+    return applied;
 }
 
 bool ShelfShare::apply(core::Session& session, core::NetId id, UObject* shelf, const Pending& target)

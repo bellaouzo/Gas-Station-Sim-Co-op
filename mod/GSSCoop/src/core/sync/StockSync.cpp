@@ -64,6 +64,12 @@ void StockSync::set_known(NetId shelf, const std::string& item, std::int32_t amo
     }
 }
 
+std::int32_t StockSync::known(NetId shelf, const std::string& item) const
+{
+    const auto it = m_known.find(shelf);
+    return it == m_known.end() ? 0 : count_of(it->second, item);
+}
+
 std::vector<std::string> StockSync::known_items(NetId shelf) const
 {
     std::vector<std::string> out;

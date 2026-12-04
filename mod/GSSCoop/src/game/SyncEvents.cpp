@@ -46,7 +46,7 @@ bool SyncSystems::on(core::Session&, const core::ev::TimeSync& e, double now)
 
 bool SyncSystems::on(core::Session& session, const core::ev::ShelfDelta& e, double)
 {
-    m_shelves.on_delta(session, m_entities, e.delta);
+    m_shelves.on_delta(session, m_entities, e.from, e.delta);
     return true;
 }
 

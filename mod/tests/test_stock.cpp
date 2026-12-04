@@ -54,6 +54,18 @@ TEST(stock_mod_writes_are_not_reported)
     CHECK(!s.has_baseline(7));
 }
 
+TEST(stock_known_counts)
+{
+    StockSync s;
+    CHECK_EQ(s.known(7, k_food), 0);
+    s.observe(7, {{k_food, 4}, {k_soda, 0}});
+    CHECK_EQ(s.known(7, k_food), 4);
+    CHECK_EQ(s.known(7, k_soda), 0);
+    s.set_known(7, k_food, 1);
+    CHECK_EQ(s.known(7, k_food), 1);
+    CHECK_EQ(s.known(8, k_food), 0);
+}
+
 TEST(stock_warehouse_messages_roundtrip_and_reject_bad_values)
 {
     const auto contents = decode(encode(WarehouseContentsMsg{{{k_food, 40}, {k_soda, 12}}}));
