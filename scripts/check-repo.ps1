@@ -3,8 +3,8 @@
   Repo consistency checks beyond file size: versions, the protocol table, CMake source lists,
   include layering, banned characters, README settings, line endings and clang-format.
 .DESCRIPTION
-  Exits 1 on any FAIL. Commit messages already on origin/main and clang-format differences are WARN,
-  and only fail with -Strict. -NoFormat skips clang-format (the slowest check).
+  Exits 1 on any FAIL. Commit messages already on origin/main are WARN and only fail with -Strict.
+  -NoFormat skips clang-format (the slowest check).
 #>
 param([switch] $Strict, [switch] $NoFormat, [string] $Root = (Join-Path $PSScriptRoot '..'))
 $ErrorActionPreference = 'Stop'
@@ -206,8 +206,7 @@ elseif ($clang) {
     }
     $total = ($places.Values | Measure-Object -Sum).Sum
     if (-not $places.Count) { Write-Ok "clang-format clean ($($sources.Count) files)" }
-    elseif ($Strict) { foreach ($k in $places.Keys | Sort-Object) { Write-Fail "clang-format: $k ($($places[$k]) places)" } }
-    else { Write-Warn "clang-format: $($places.Count) of $($sources.Count) files differ ($total places); -Strict lists them" }
+    else { foreach ($k in $places.Keys | Sort-Object) { Write-Fail "clang-format: $k ($($places[$k]) places)" } }
 }
 
 Write-Host ("{0} warn, {1} fail" -f $script:warns, $script:fails)
