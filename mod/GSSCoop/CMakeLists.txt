@@ -25,6 +25,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ClockSync.cpp
     src/core/sync/CustomerRoster.cpp
     src/core/sync/CustomerTasks.cpp
+    src/core/sync/DeliverySync.cpp
     src/core/sync/EntityTable.cpp
     src/core/sync/FieldSync.cpp
     src/core/sync/FuelPriceSync.cpp
@@ -129,6 +130,12 @@ add_library(${TARGET} SHARED
     src/game/shop/checkout/StagedCustomer.cpp
     src/game/shop/checkout/StationQueue.cpp
     src/game/shop/checkout/StationUse.cpp
+
+    src/game/shop/delivery/DeliveryReplicas.cpp
+    src/game/shop/delivery/DeliveryShare.cpp
+    src/game/shop/delivery/OrderForward.cpp
+    src/game/shop/delivery/OrderProbe.cpp
+    src/game/shop/delivery/TruckParts.cpp
 
     src/game/ui/CoopPanel.cpp
     src/game/ui/MainMenuButtons.cpp

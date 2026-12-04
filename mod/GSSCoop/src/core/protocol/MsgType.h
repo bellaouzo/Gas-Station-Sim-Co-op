@@ -56,6 +56,10 @@ enum class MsgType : std::uint8_t
     BuildingLevel = 120,
     MapUnlocked = 121,
     LevelState = 122,
+    DeliveryTruck = 130,
+    TruckDoor = 131,
+    PalletDone = 132,
+    DeliveryOrder = 133,
 };
 
 } // namespace gsscoop::core

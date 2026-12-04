@@ -106,6 +106,15 @@ inline std::vector<core::Message> every_message()
         LevelStateMsg{"Garage_Lvl", true, false},
         TankLevelMsg{1, 160.25f, 200.f},
         TankDeltaMsg{1, -12.5f},
+        DeliveryTruckMsg{77,
+                         k_truck_parked | k_truck_door_left,
+                         {ShelfItem{"/Game/Items/Soda.Soda_C", 24}, ShelfItem{"/Game/Items/Chips.Chips_C", 12}}},
+        DeliveryTruckMsg{78, k_truck_gone, {}},
+        TruckDoorMsg{77, 1, true},
+        TruckDoorMsg{77, 0, false},
+        PalletDoneMsg{77, true},
+        PalletDoneMsg{78, false},
+        DeliveryOrderMsg{{ShelfItem{"/Game/Items/Soda.Soda_C", 6}}},
     };
 }
 

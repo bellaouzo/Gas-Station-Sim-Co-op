@@ -14,6 +14,7 @@
 #include "game/mirror/FieldMirror.h"
 #include "game/players/PuppetManager.h"
 #include "game/shop/checkout/RemoteCheckout.h"
+#include "game/shop/delivery/DeliveryShare.h"
 #include "game/shop/FuelPriceShare.h"
 #include "game/shop/FuelTankShare.h"
 #include "game/shop/FuelValve.h"
@@ -103,6 +104,7 @@ class SyncSystems
     CustomerShare m_customers;
     QueueNotifications m_notifications{m_config, m_customers};
     RemoteCheckout m_checkout{m_actions, m_customers, m_puppets};
+    DeliveryShare m_delivery{m_actions, m_customers};
     FieldMirror m_field_mirror{m_config};
     CallForward m_call_forward{m_config};
     BuildingShare m_building{m_actions};

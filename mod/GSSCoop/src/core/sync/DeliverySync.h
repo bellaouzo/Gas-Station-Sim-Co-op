@@ -1,0 +1,103 @@
+#pragma once
+// Delivery trucks, their pallet and client orders (docs/systems/orders.md). The host decides who carries
+// each truck's pallet and tracks what clients were told; clients keep the host's truck states.
+#include "core/protocol/Protocol.h"
+#include "core/Types.h"
+#include "StockSync.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <set>
+#include <vector>
+
+namespace gsscoop::core
+{
+
+inline constexpr ActionId k_action_take_pallet = 20;
+
+struct TruckState
+{
+    std::uint8_t flags{};
+    StockCounts cargo; // positive amounts only
+
+    bool operator==(const TruckState&) const = default;
+};
+
+DeliveryTruckMsg truck_msg(NetId truck, const TruckState& state);
+TruckState truck_state(const DeliveryTruckMsg& msg);
+StockCounts counts_of(const std::vector<ShelfItem>& items);
+std::vector<ShelfItem> items_of(const StockCounts& counts);
+std::int32_t total(const StockCounts& counts);
+// What `after` holds more of than `before`.
+StockCounts gained(const StockCounts& before, const StockCounts& after);
+// The part of `wanted` that `available` still has.
+StockCounts overlap(const StockCounts& wanted, const StockCounts& available);
+
+class DeliveryHost
+{
+  public:
+    // The message to broadcast when the truck differs from what clients last got.
+    std::optional<DeliveryTruckMsg> observe(NetId truck, const TruckState& state);
+    // Every known truck missing from `live` is gone; returns the messages saying so.
+    std::vector<DeliveryTruckMsg> drop_missing(const std::set<NetId>& live);
+    std::vector<DeliveryTruckMsg> snapshot() const;
+
+    // First request wins: only a truck with goods and no carrier yet is granted.
+    bool grant(NetId truck, PlayerId player, const StockCounts& cargo);
+    PlayerId carrier(NetId truck) const;
+    // The carrier's pallet is gone. Returns its goods if they never reached a warehouse.
+    std::optional<StockCounts> finish(NetId truck, PlayerId player, bool dropped);
+    // A leaving player's pallets; the host places their goods itself.
+    std::vector<StockCounts> release_all(PlayerId player);
+    std::size_t carried() const { return m_grants.size(); }
+    void clear();
+
+  private:
+    struct Grant
+    {
+        PlayerId player{k_no_player};
+        StockCounts cargo;
+    };
+
+    std::map<NetId, TruckState> m_sent;
+    std::map<NetId, Grant> m_grants;
+};
+
+class DeliveryClient
+{
+  public:
+    void on_state(const DeliveryTruckMsg& msg);
+    const TruckState* find(NetId truck) const;
+    const std::map<NetId, TruckState>& trucks() const { return m_trucks; }
+    // The game takes one products delivery at a time.
+    bool truck_on_road() const { return !m_trucks.empty(); }
+    void clear() { m_trucks.clear(); }
+
+  private:
+    std::map<NetId, TruckState> m_trucks;
+};
+
+// Host: client orders put into the pending order, where the next truck takes them along. What is still
+// there when the order is due goes straight into the warehouse.
+class HeldOrders
+{
+  public:
+    struct Order
+    {
+        PlayerId player{k_no_player};
+        StockCounts items;
+        double due{};
+    };
+
+    void add(PlayerId player, const StockCounts& items, double due);
+    std::vector<Order> take_due(double now);
+    std::size_t size() const { return m_orders.size(); }
+    void clear() { m_orders.clear(); }
+
+  private:
+    std::vector<Order> m_orders;
+};
+
+} // namespace gsscoop::core

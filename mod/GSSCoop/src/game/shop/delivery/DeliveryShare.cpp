@@ -1,0 +1,323 @@
+#include "DeliveryShare.h"
+
+#include "game/customers/CustomerShare.h"
+#include "game/engine/ActorRead.h"
+#include "game/engine/HookRegistry.h"
+#include "game/engine/Log.h"
+#include "game/PlayerActions.h"
+#include "TruckParts.h"
+
+#include <format>
+#include <set>
+#include <Unreal/UObject.hpp>
+#include <utility>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "delivery";
+constexpr double k_poll_interval = 0.25;
+constexpr const char* k_crate_click = "/Game/Blueprints/Items/SupBox_BP.SupBox_BP_C:SimpleInteraction";
+constexpr const char* k_door_clicks[] = {
+    "/Game/Blueprints/Vehicles/VehicleParts/TruckDoor_L_BP.TruckDoor_L_BP_C:SimpleInteraction",
+    "/Game/Blueprints/Vehicles/VehicleParts/TruckDoor_R_BP.TruckDoor_R_BP_C:SimpleInteraction",
+};
+constexpr const char* k_interact_mode =
+    "/Game/Blueprints/Vehicles/ProductsTruck_BP.ProductsTruck_BP_C:VehicleInteractMode";
+constexpr const char* k_order = "/Script/GSS2.PC_OrderList:TryOrderProducts";
+
+std::string flags_text(std::uint8_t flags)
+{
+    return std::format("{}, left door {}, right door {}", flags & core::k_truck_parked ? "parked" : "driving",
+                       flags & core::k_truck_door_left ? "open" : "closed",
+                       flags & core::k_truck_door_right ? "open" : "closed");
+}
+
+} // namespace
+
+void DeliveryShare::install(HookRegistry& hooks)
+{
+    hooks.block(k_crate_click, k_system, [this](HookCall& call) { return on_crate_click(call); });
+    for (const char* path : k_door_clicks)
+    {
+        hooks.post(path, k_system, [this](HookCall& call) { on_door_click(call.self()); });
+    }
+    hooks.post(k_interact_mode, k_system, [this](HookCall& call) {
+        if (m_running && m_role == core::Role::Host && call.self())
+        {
+            m_parked[handle_of(call.self())] = call.get<bool>("bEnable").value_or(false);
+        }
+    });
+    hooks.block(k_order, k_system, [this](HookCall& call) {
+        if (!m_running)
+        {
+            return false;
+        }
+        if (m_role == core::Role::Host)
+        {
+            m_probe.before(m_orders.game_state(m_now), m_now);
+            return false;
+        }
+        return client_active() && m_orders.on_order(call.self(), m_client.truck_on_road(), m_now);
+    });
+    hooks.post(k_order, k_system, [this](HookCall&) {
+        if (m_running && m_role == core::Role::Host)
+        {
+            m_probe.after();
+        }
+    });
+    m_actions.handle(core::k_action_take_pallet,
+                     [this](core::PlayerId from, core::NetId truck, auto) { return on_take(from, truck); });
+}
+
+void DeliveryShare::routes(SyncRouter& router)
+{
+    router.on<core::DeliveryTruckMsg>(
+        [this](SyncContext&, core::PlayerId, const core::DeliveryTruckMsg& m) { on_state(m); });
+    router.on<core::TruckDoorMsg>([this](SyncContext&, core::PlayerId, const core::TruckDoorMsg& m) { on_door(m); });
+    router.on<core::PalletDoneMsg>(
+        [this](SyncContext&, core::PlayerId from, const core::PalletDoneMsg& m) { on_pallet_done(from, m); });
+    router.on<core::DeliveryOrderMsg>([this](SyncContext& ctx, core::PlayerId from, const core::DeliveryOrderMsg& m) {
+        if (m_running)
+        {
+            m_orders.on_forwarded(ctx, from, m);
+        }
+    });
+}
+
+void DeliveryShare::start(SyncContext& ctx)
+{
+    stop();
+    m_role = ctx.role;
+    m_running = true;
+    m_show = ctx.role == core::Role::Client && ctx.suppressed;
+    m_now = ctx.now;
+    m_orders.start(ctx.role);
+}
+
+void DeliveryShare::stop()
+{
+    if (m_running && m_role == core::Role::Client)
+    {
+        for (auto& [id, a] : m_applied)
+        {
+            if (UObject* actor = a.actor.Get())
+            {
+                set_counts(truck_parts(actor).cargo, {});
+            }
+        }
+    }
+    m_running = false;
+    m_show = false;
+    m_host.clear();
+    m_client.clear();
+    m_orders.stop();
+    m_probe.clear();
+    m_trucks.clear();
+    m_parked.clear();
+    m_applied.clear();
+    m_ask.reset();
+    m_carry.reset();
+    m_outgoing.clear();
+}
+
+std::string DeliveryShare::dump() const
+{
+    std::string out = m_orders.dump();
+    if (m_host.carried())
+    {
+        out += std::format("{}{} pallets still carried by clients", out.empty() ? "" : "; ", m_host.carried());
+    }
+    return out;
+}
+
+void DeliveryShare::tick(SyncContext& ctx)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    m_now = ctx.now;
+    for (auto& msg : std::exchange(m_outgoing, {}))
+    {
+        ctx.out.to_host(std::move(msg));
+    }
+    if (m_role == core::Role::Host)
+    {
+        m_probe.tick(ctx.now);
+    }
+    if (m_role == core::Role::Host || client_active())
+    {
+        m_orders.tick(ctx);
+    }
+    if (m_ask && !m_ask->sent)
+    {
+        ask(ctx);
+    }
+    watch_pallet(ctx.now);
+    if (ctx.now < m_next_poll)
+    {
+        return;
+    }
+    m_next_poll = ctx.now + k_poll_interval;
+    if (m_role == core::Role::Host)
+    {
+        poll_trucks(ctx);
+    }
+    else if (client_active())
+    {
+        apply_trucks();
+    }
+}
+
+void DeliveryShare::on_join(SyncContext& ctx, core::PlayerId id)
+{
+    for (const auto& msg : m_host.snapshot())
+    {
+        ctx.out.to_player(id, msg);
+    }
+}
+
+void DeliveryShare::on_left(SyncContext&, core::PlayerId id)
+{
+    if (!m_running || m_role != core::Role::Host)
+    {
+        return;
+    }
+    for (const auto& cargo : m_host.release_all(id))
+    {
+        log_info(k_system, std::format("player {} left while carrying a pallet", id));
+        give_back(core::k_no_entity, cargo, false);
+    }
+}
+
+void DeliveryShare::poll_trucks(SyncContext& ctx)
+{
+    std::set<core::NetId> live;
+    for (const auto& [id, car] : m_customers.host_cars())
+    {
+        if (!is_products_truck(car))
+        {
+            continue;
+        }
+        live.insert(id);
+        if (!m_trucks.contains(id))
+        {
+            m_parked.erase(handle_of(car)); // a new truck can reuse a gone one's address
+            log_info(k_system, std::format("products truck {} is on its way", id));
+        }
+        m_trucks[id] = FWeakObjectPtr(car);
+        const TruckParts parts = truck_parts(car);
+        const auto parked = m_parked.find(handle_of(car));
+        const bool is_parked = parked != m_parked.end() && parked->second;
+        const core::TruckState state{
+            static_cast<std::uint8_t>((is_parked ? core::k_truck_parked : 0) | open_doors(parts)),
+            read_counts(parts.cargo)};
+        if (auto msg = m_host.observe(id, state))
+        {
+            log_info(k_system,
+                     std::format("truck {}: {}; cargo {}", id, flags_text(state.flags), describe(state.cargo)));
+            ctx.out.broadcast(std::move(*msg));
+        }
+    }
+    for (auto& msg : m_host.drop_missing(live))
+    {
+        log_info(k_system, std::format("products truck {} is gone", msg.truck));
+        m_trucks.erase(msg.truck);
+        ctx.out.broadcast(std::move(msg));
+    }
+}
+
+core::ActionReply DeliveryShare::on_take(core::PlayerId from, core::NetId truck)
+{
+    const auto it = m_trucks.find(truck);
+    UObject* actor = m_running && it != m_trucks.end() ? it->second.Get() : nullptr;
+    if (!actor)
+    {
+        return core::ActionReply{core::ActionStatus::Denied};
+    }
+    const TruckParts parts = truck_parts(actor);
+    const core::StockCounts cargo = read_counts(parts.cargo);
+    if (!m_host.grant(truck, from, cargo))
+    {
+        log_info(k_system, std::format("player {} asked for the pallet of truck {}, but {}", from, truck,
+                                       cargo.empty() ? "it is already unloaded"
+                                                     : std::format("player {} has it", m_host.carrier(truck))));
+        return core::ActionReply{core::ActionStatus::Denied};
+    }
+    if (!remove_counts(parts.cargo, cargo) || !read_counts(parts.cargo).empty())
+    {
+        set_counts(parts.cargo, cargo);
+        m_host.finish(truck, from, true);
+        log_error(k_system,
+                  std::format("could not take the goods out of truck {}; player {} gets no pallet", truck, from));
+        return core::ActionReply{core::ActionStatus::Denied};
+    }
+    refresh_crate(parts);
+    log_info(k_system, std::format("player {} takes the pallet of truck {} ({}); the truck is empty now", from, truck,
+                                   describe(cargo)));
+    core::ActionReply reply;
+    reply.data = core::encode(core::truck_msg(truck, core::TruckState{0, cargo}));
+    return reply;
+}
+
+void DeliveryShare::on_door(const core::TruckDoorMsg& msg)
+{
+    const auto it = m_trucks.find(msg.truck);
+    UObject* actor = m_running && it != m_trucks.end() ? it->second.Get() : nullptr;
+    UObject* door = actor ? truck_parts(actor).doors[msg.door] : nullptr;
+    const auto open = door_open(door);
+    if (open && *open != msg.open)
+    {
+        toggle_door(door);
+        log_info(k_system, std::format("a client {} the {} door of truck {}", msg.open ? "opened" : "closed",
+                                       msg.door == 0 ? "left" : "right", msg.truck));
+    }
+}
+
+void DeliveryShare::on_pallet_done(core::PlayerId from, const core::PalletDoneMsg& msg)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    const auto back = m_host.finish(msg.truck, from, msg.dropped);
+    if (msg.dropped)
+    {
+        log_info(k_system, std::format("player {} dropped the pallet of truck {} into the warehouse", from, msg.truck));
+    }
+    else if (back)
+    {
+        log_info(k_system,
+                 std::format("player {} got no pallet from truck {}; taking the goods back", from, msg.truck));
+        give_back(msg.truck, *back, true);
+    }
+}
+
+void DeliveryShare::give_back(core::NetId truck, const core::StockCounts& cargo, bool to_truck)
+{
+    const auto it = m_trucks.find(truck);
+    UObject* actor = to_truck && it != m_trucks.end() ? it->second.Get() : nullptr;
+    if (actor)
+    {
+        const TruckParts parts = truck_parts(actor);
+        if (add_counts(parts.cargo, cargo))
+        {
+            refresh_crate(parts);
+            log_info(k_system, std::format("{} back on truck {}", describe(cargo), truck));
+            return;
+        }
+    }
+    if (add_counts(find_warehouse(), cargo))
+    {
+        log_info(k_system, std::format("{} went straight into the warehouse", describe(cargo)));
+        return;
+    }
+    log_error(k_system, std::format("could not place {} anywhere; those goods are lost", describe(cargo)));
+}
+
+} // namespace gsscoop::game

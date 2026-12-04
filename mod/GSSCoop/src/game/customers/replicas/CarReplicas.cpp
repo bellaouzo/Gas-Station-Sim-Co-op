@@ -39,6 +39,11 @@ void make_inert(UObject* actor)
 
 } // namespace
 
+void make_car_inert(UObject* car)
+{
+    make_inert(car);
+}
+
 void CarReplicas::add(const core::CustomerSpawnMsg& spawn)
 {
     if (spawn.vehicle == core::k_no_entity || spawn.vehicle_class.empty() || m_cars.contains(spawn.vehicle))

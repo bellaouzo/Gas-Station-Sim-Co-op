@@ -20,6 +20,9 @@ class UWorld;
 namespace gsscoop::game
 {
 
+// Turns physics and the vehicle movement off again, after a game call that may have turned them on.
+void make_car_inert(RC::Unreal::UObject* car);
+
 class CarReplicas
 {
   public:

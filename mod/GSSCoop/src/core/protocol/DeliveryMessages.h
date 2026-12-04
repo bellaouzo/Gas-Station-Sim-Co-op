@@ -1,0 +1,69 @@
+#pragma once
+// Delivery trucks, their pallet and orders placed on a client (docs/systems/orders.md); part of the Message
+// variant.
+#include "core/Types.h"
+#include "MsgType.h"
+#include "StockMessages.h"
+
+#include <cstdint>
+#include <tuple>
+#include <vector>
+
+namespace gsscoop::core
+{
+
+inline constexpr std::uint8_t k_truck_parked = 1; // stopped at the warehouse, doors and crate usable
+inline constexpr std::uint8_t k_truck_door_left = 2;
+inline constexpr std::uint8_t k_truck_door_right = 4;
+inline constexpr std::uint8_t k_truck_gone = 8;
+inline constexpr std::uint8_t k_truck_flags = 15;
+
+// The host's products truck: whether it is parked, its rear doors and the goods in its crate. Truck is
+// the car's id from CustomerSpawn. Sent on every change and to joiners.
+struct DeliveryTruckMsg
+{
+    static constexpr MsgType k_type = MsgType::DeliveryTruck;
+    NetId truck{k_no_entity};
+    std::uint8_t flags{};
+    std::vector<ShelfItem> cargo;
+
+    static constexpr auto k_fields =
+        std::tuple{&DeliveryTruckMsg::truck, &DeliveryTruckMsg::flags, &DeliveryTruckMsg::cargo};
+    bool valid() const { return truck != k_no_entity && flags <= k_truck_flags; }
+};
+
+// A client opened or closed a rear door of the host's truck; the host does the same.
+struct TruckDoorMsg
+{
+    static constexpr MsgType k_type = MsgType::TruckDoor;
+    NetId truck{k_no_entity};
+    std::uint8_t door{}; // 0 left, 1 right
+    bool open{};
+
+    static constexpr auto k_fields = std::tuple{&TruckDoorMsg::truck, &TruckDoorMsg::door, &TruckDoorMsg::open};
+    bool valid() const { return truck != k_no_entity && door <= 1; }
+};
+
+// The pallet a client was granted is gone: dropped into its warehouse, or never made (the host takes the
+// goods back).
+struct PalletDoneMsg
+{
+    static constexpr MsgType k_type = MsgType::PalletDone;
+    NetId truck{k_no_entity};
+    bool dropped{};
+
+    static constexpr auto k_fields = std::tuple{&PalletDoneMsg::truck, &PalletDoneMsg::dropped};
+    bool valid() const { return truck != k_no_entity; }
+};
+
+// Goods a client's own order left pending in its game; the client has taken them out, the host delivers them.
+struct DeliveryOrderMsg
+{
+    static constexpr MsgType k_type = MsgType::DeliveryOrder;
+    std::vector<ShelfItem> items;
+
+    static constexpr auto k_fields = std::tuple{&DeliveryOrderMsg::items};
+    bool valid() const { return !items.empty(); }
+};
+
+} // namespace gsscoop::core
