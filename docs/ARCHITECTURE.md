@@ -19,7 +19,8 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
                                       ├─ pump_network:  Transport::poll() ◀──queue── enet_host_service
                                       │                 (SteamTransport polls Steam sockets right here)
                                       │                 Session::handle() → SessionEvents
-                                      │                 SyncSystems::apply(): puppets, money, ...
+                                      │                 SyncSystems: MessageRouter hands each message to the
+                                      │                 systems that registered for it; Outbox flushed
                                       ├─ send_local_pose (20 Hz): LocalPlayer::sample()
                                       │                 Session::send_local_pose() ──queue──▶ enet send
                                       └─ SyncSystems::update / tick: Interpolator → move puppets and
@@ -46,9 +47,11 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - The host assigns player ids, checks the protocol version, game build, mod version and map, relays transforms, and overwrites spoofed ids. A differing DLC set only raises `DlcMismatch`.
   - `players()` lists everyone with ping; `kick()` rejects and drops a client.
   - `say_goodbye()` sends `Goodbye` before a deliberate close. A client ends on the host's `Goodbye` (with its reason), a close or a timeout, raising `Ended` once; a host drops a client that says goodbye at once.
-  - The hello and welcome checks are in `SessionHandshake.cpp`. `StateEvents` turns the synced-state messages into events.
+  - The hello and welcome checks are in `SessionHandshake.cpp`. Every synced-state message reaches the game layer as one `ev::Received{from, msg}`.
+- **`MessageRouter`:** per message type, the handlers systems registered, and `direction_of<M>()` (to host, to clients or both). A message arriving from the wrong side reaches no handler.
+- **`Outbox`:** `to_host`, `broadcast`, `broadcast_except` and `to_player`, with the channel. Systems queue sends here, from hooks too; it is flushed after every session event and at the end of each tick.
 - **`RoomCode`:** making, normalizing and matching room codes, and the hash a code-hosted Steam lobby is tagged with.
-- **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `SyncSystems` routes the messages; `CoopController` exposes `action_host()` / `request_action()`.
+- **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `game/PlayerActions` runs them as a system; checkout, building and fuel price register their own action handlers. `CoopController` exposes `action_host()` / `request_action()`.
 - **`WorldTransfer`:** CRC-32, `WorldSender` (the host's chunks, with a bounded unacknowledged window) and `WorldReceiver` (in-order assembly and the CRC check). `Session` uses them in fetch mode (`SessionWorld.cpp`): a client with `fetch_world` only downloads the host's save, and the host answers `WorldRequested` with `serve_world` or `refuse_world`.
 
 #### `core/sync/`
@@ -56,6 +59,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`EntityTable`:** net ids to opaque local handles and back, host id allocation, and `match_placed` (nearest candidate within a tolerance).
 - **`ClockSync`:** game-clock arithmetic: once-per-minute detection for the host, the 2-minute snap rule for clients, and repeated-snap detection.
 - **`MoneySync`:** spots wallet changes by comparing readings with the last known balance; `plausible_money_delta` rejects garbage deltas.
+- **`StockReplica`:** what shelves and the warehouse share: the host counts waiting to be applied, when a reading is due, applying them while reporting local changes first, and the clamped target for a delta.
 - **`StockSync`:** per-shelf, per-product counts; spots changes between readings (a missing product counts as 0).
 - **`LockTable`:** who holds which station; first claim wins, a leaving player's locks are freed.
 - **`ServeClaims`:** the Serve action's args, the host's record of which client is serving which of its customers (first claim wins, a leaving player's claims are freed, and only the holder's checkout result is paid), and `ServeTracker`, which turns a client's "serving now" set into start and stop requests.
@@ -95,7 +99,8 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 ### `game/`: the only layer that includes UE4SS/Unreal headers
 - **`CoopController`:** owns the hook registry, network stack, session, local player and `SyncSystems`. It's driven by `tick()`: starts and stops sessions, pumps the network, handles the session-level events (welcome, refusal, world requests, the end) and runs the panel's commands, lobby events and the main menu flow.
   - Stopping says goodbye with a reason (stopped, left the world, closing the game). A client whose session the host ended (goodbye, close, timeout, the host leaving the lobby, a refusal) goes through `leave_host`: it leaves the lobby, keeps the reason as the status for 20 s, and opens the main menu, since the world it is in is the host's.
-- **`SyncSystems`:** every synced game system. Installs their hooks once, starts and stops them with each session (per `[Sharing]` setting), ticks them, and takes the session events meant for them (one `on()` overload per event; the rest go back to `CoopController`). It also routes action requests and results. The `on()` overloads that only pass a message on to one system are in `SyncEvents.cpp`.
+- **`SyncSystem`:** the base every synced system derives from: `install`, `routes`, `start`, `stop`, `update`, `tick`, `on_join`, `on_left`, `dump`, all no-ops by default. Each call gets a `SyncContext` (session, entities, role, now, outbox).
+- **`SyncSystems`:** the list of synced systems with the `[Sharing]` setting that switches each one on. Installs their hooks and message routes once, then loops over the list to start, tick, update and stop them (stop in reverse order) and to tell them about joins and leaves. A new system is one class plus one line in the list.
   - Adding a system: `docs/systems/ADDING.md`.
 - **`CoopJoin.cpp`:** the part of `CoopController` that starts sessions and gets a client to a host: menu buttons, Steam invites and lobbies, the no-save check, and `GSSCOOP_AUTO` (`host`, `join` or `join:<address>`), which hosts or joins from the main menu by itself for scripted tests.
 

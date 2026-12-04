@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Changed
+- **Sync systems share one interface:** every synced system is a class on one list, takes the messages it registers for (checked for direction), and sends through one outbox. Shelves and the warehouse share their stock logic. Nothing changes on the wire.
 - **Players don't look like customers:** other players are shown with a character the game never uses for an NPC, read from the game's own NPC lists, so a stuck customer can't be mistaken for a player.
 - **Price signs show the price in use:** every player's fuel price signs are redrawn whenever they show something other than the price customers pay. Before, a client's sign kept the old price after the host changed it.
 - **Easier to read menu status line:** the line under the co-op buttons on the main menu (join progress, why a session ended, problems) now looks like the in-game toasts: larger near-white text on a dark panel, with a coloured bar on the left for its kind (orange for progress, yellow for warnings, red for errors). The toasts and the menu line share one set of colours.
