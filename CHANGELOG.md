@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Sandstorms on clients:** the host's sandstorm now runs on clients too, and its sand ruins appear and go in the same places. A joiner gets a storm already running. Protocol 31 (`GameEvents`, `RuinState`).
 - **Decorations and campers bought through the host:** a client's decoration or camper purchase is checked and paid by the host, so the same one can't be paid twice. Protocol 31 (actions 70 and 71).
 - **Tools in other players' hands:** the tool a player holds shows in their hands on everyone's screen. Protocol 31 (`ToolCarry`).
+- **Trunk loot on clients:** the trunks of the host's cars hold the same loot for clients, and each trunk can be looted once, by whoever opens it first. Protocol 31 (`TrunkLoot`, actions 80 and 81).
 - **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
 
 ### Changed
