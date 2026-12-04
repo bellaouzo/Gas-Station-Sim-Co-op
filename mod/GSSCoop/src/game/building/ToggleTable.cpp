@@ -1,0 +1,192 @@
+#include "ToggleTable.h"
+
+#include "game/engine/FunctionCall.h"
+
+#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
+#include <Unreal/UObject.hpp>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr std::string_view k_lever_clicks[] = {
+    "/Game/Blueprints/Buildings/OpenMagazine.OpenMagazine_C:SimpleInteraction"};
+constexpr std::string_view k_side_door_clicks[] = {
+    "/Game/Blueprints/Gameplay/MagazineDoor_BP.MagazineDoor_BP_C:SimpleInteraction"};
+constexpr std::string_view k_sign_clicks[] = {
+    "/Game/Blueprints/Buildings/OpenGasStation.OpenGasStation_C:SimpleInteraction"};
+constexpr std::string_view k_wash_lever_clicks[] = {
+    "/Game/Blueprints/Buildings/CarWashLever_BP.CarWashLever_BP_C:SimpleInteraction"};
+constexpr std::string_view k_generic_lever_clicks[] = {
+    "/Game/Blueprints/Buildings/GenericLever_BP.GenericLever_BP_C:SimpleInteraction"};
+constexpr std::string_view k_door_clicks[] = {
+    "/Game/Blueprints/Interactables/SewerDoor_01_BP.SewerDoor_01_BP_C:SimpleInteraction",
+    "/Game/Blueprints/Interactables/SewerDoor_02_BP.SewerDoor_02_BP_C:SimpleInteraction",
+    "/Game/Blueprints/Interactables/Sewer_LockedDoor_BP.Sewer_LockedDoor_BP_C:SimpleInteraction",
+    "/Game/Blueprints/Interactables/SewerManhole_01_BP.SewerManhole_01_BP_C:SimpleInteraction"};
+constexpr std::string_view k_switch_clicks[] = {
+    "/Game/Blueprints/Interactables/Sewer_SwitchElectro_BP.Sewer_SwitchElectro_BP_C:SimpleInteraction",
+    "/Game/Blueprints/Interactables/SewerValve_01_BP.SewerValve_01_BP_C:SimpleInteraction"};
+
+// Closing the station sends every customer home; replicas are the host's to send.
+constexpr std::string_view k_go_home = "/Game/Blueprints/AICharacters/AIHumanBase_BP.AIHumanBase_BP_C:GoToHome";
+
+// The warehouse lever toggles GSSGameState.bMagazineEnabled, which the big doors' anim Blueprint follows;
+// the delivery truck can only drive in on the host once the host's doors are open.
+constexpr ToggleEntry k_entries[] = {
+    {"warehouse door lever",
+     L"OpenMagazine_C",
+     k_lever_clicks,
+     L"bMagazineEnabled",
+     true,
+     L"ActiveStation",
+     ApplyArg::None,
+     true,
+     nullptr,
+     {}},
+    {"warehouse side door",
+     L"MagazineDoor_BP_C",
+     k_side_door_clicks,
+     L"bDoorOpened",
+     false,
+     L"OpenDoor",
+     ApplyArg::Instigator,
+     false,
+     L"bUnLocked",
+     {}},
+    {"station open sign", L"OpenGasStation_C", k_sign_clicks, L"bIsBuildingOpen", false, L"SimpleInteraction",
+     ApplyArg::Pawn, false, nullptr, k_go_home},
+    {"car wash lever",
+     L"CarWashLever_BP_C",
+     k_wash_lever_clicks,
+     L"LeverIsOn",
+     false,
+     L"SimpleInteraction",
+     ApplyArg::Pawn,
+     false,
+     nullptr,
+     {}},
+    {"car wash auto lever",
+     L"GenericLever_BP_C",
+     k_generic_lever_clicks,
+     L"LeverIsOn",
+     false,
+     L"SimpleInteraction",
+     ApplyArg::Pawn,
+     false,
+     nullptr,
+     {}},
+    {"sewer door",
+     L"Door",
+     k_door_clicks,
+     L"ActiveDoorState",
+     false,
+     L"SetDoorState",
+     ApplyArg::NewState,
+     true,
+     nullptr,
+     {}},
+    {"sewer switch",
+     L"Switch",
+     k_switch_clicks,
+     L"ActiveSwitchState",
+     false,
+     L"SetSwitchState",
+     ApplyArg::NewState,
+     true,
+     nullptr,
+     {}},
+};
+
+UObject* state_owner(const ToggleEntry& entry, UObject* actor, UObject* game_state)
+{
+    return entry.state_on_game_state ? game_state : actor;
+}
+
+} // namespace
+
+std::span<const ToggleEntry> toggle_entries()
+{
+    return k_entries;
+}
+
+std::optional<std::uint8_t> read_toggle(const ToggleEntry& entry, UObject* actor, UObject* game_state)
+{
+    UObject* owner = state_owner(entry, actor, game_state);
+    FProperty* prop = owner ? owner->GetPropertyByNameInChain(entry.state_field) : nullptr;
+    if (!prop)
+    {
+        return std::nullopt;
+    }
+    if (prop->IsA<FBoolProperty>())
+    {
+        return static_cast<std::uint8_t>(static_cast<FBoolProperty*>(prop)->GetPropertyValueInContainer(owner));
+    }
+    if (prop->GetSize() != 1)
+    {
+        return std::nullopt;
+    }
+    return *prop->ContainerPtrToValuePtr<std::uint8_t>(owner);
+}
+
+bool write_toggle(const ToggleEntry& entry, UObject* actor, UObject* game_state, std::uint8_t state)
+{
+    UObject* owner = state_owner(entry, actor, game_state);
+    FProperty* prop = owner ? owner->GetPropertyByNameInChain(entry.state_field) : nullptr;
+    if (!prop)
+    {
+        return false;
+    }
+    if (prop->IsA<FBoolProperty>())
+    {
+        static_cast<FBoolProperty*>(prop)->SetPropertyValueInContainer(owner, state != 0);
+        return true;
+    }
+    if (prop->GetSize() != 1)
+    {
+        return false;
+    }
+    *prop->ContainerPtrToValuePtr<std::uint8_t>(owner) = state;
+    return true;
+}
+
+bool apply_toggle(const ToggleEntry& entry, UObject* actor, UObject* pawn, std::uint8_t state)
+{
+    FunctionCall call(actor, entry.apply);
+    switch (entry.arg)
+    {
+    case ApplyArg::None:
+        break;
+    case ApplyArg::Pawn:
+        call.set<UObject*>("Pawn", pawn);
+        break;
+    case ApplyArg::Instigator:
+        call.set<UObject*>("Instigator", pawn);
+        break;
+    case ApplyArg::NewState:
+        call.set<std::uint8_t>("NewState", state);
+        break;
+    }
+    return call.valid() && call.invoke();
+}
+
+bool click_toggle(UObject* actor, UObject* pawn)
+{
+    FunctionCall click(actor, STR("SimpleInteraction"));
+    return click.set<UObject*>("Pawn", pawn) && click.invoke();
+}
+
+bool forwards_click(const ToggleEntry& entry, UObject* actor)
+{
+    if (!entry.forward_if)
+    {
+        return true;
+    }
+    auto* prop = actor ? actor->GetPropertyByNameInChain(entry.forward_if) : nullptr;
+    return prop && prop->IsA<FBoolProperty>() && static_cast<FBoolProperty*>(prop)->GetPropertyValueInContainer(actor);
+}
+
+} // namespace gsscoop::game

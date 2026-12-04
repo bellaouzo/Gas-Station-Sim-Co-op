@@ -118,6 +118,7 @@ inline std::vector<core::Message> every_message()
         DeliveryOrderMsg{{ShelfItem{"/Game/Items/Soda.Soda_C", 6}}},
         PalletCarryMsg{2, true, "/Game/Meshes/Pallet.Pallet", {90.f, 0.f, -20.f}, 5.f},
         PalletCarryMsg{3, false, "", {}, 0.f},
+        WorldTogglesMsg{{ToggleState{0, {120.f, -4500.5f, 30.f}, 1}, ToggleState{5, {-300.f, 20.f, 0.f}, 2}}},
     };
 }
 

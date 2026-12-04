@@ -1,0 +1,393 @@
+#include "ToggleShare.h"
+
+#include "game/engine/ActorRead.h"
+#include "game/engine/HookRegistry.h"
+#include "game/engine/Log.h"
+#include "game/engine/ReplicaSpawn.h"
+#include "game/PlayerActions.h"
+#include "game/players/LocalPlayer.h"
+#include "ToggleTable.h"
+
+#include <algorithm>
+#include <format>
+#include <set>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+#include <utility>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "doors";
+constexpr double k_scan_period = 5.0;
+constexpr double k_read_period = 0.25;
+constexpr float k_max_distance = 100.f; // cm between the host's actor and the client's
+constexpr std::size_t k_max_per_message = 200;
+
+enum Problem
+{
+    NotFound,
+    NoState,
+    Locked,
+    ApplyFailed,
+};
+
+const ToggleEntry* entry_at(std::uint8_t row)
+{
+    const auto entries = toggle_entries();
+    return row < entries.size() ? &entries[row] : nullptr;
+}
+
+std::string where(const core::Vec3& p)
+{
+    return std::format("({:.0f}, {:.0f}, {:.0f})", p.x, p.y, p.z);
+}
+
+float distance_squared(const core::Vec3& a, const core::Vec3& b)
+{
+    const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+UObject* local_pawn()
+{
+    return field_object(find_local_controller(), STR("Pawn"));
+}
+
+} // namespace
+
+void ToggleShare::install(HookRegistry& hooks)
+{
+    std::set<std::string_view> muted;
+    const auto entries = toggle_entries();
+    for (std::size_t i = 0; i < entries.size(); ++i)
+    {
+        const auto row = static_cast<std::uint8_t>(i);
+        for (const std::string_view path : entries[i].clicks)
+        {
+            hooks.block(path, k_system, [this, row](HookCall& call) { return blocks(row, call.self()); });
+        }
+        if (!entries[i].mute_while_applying.empty() && muted.insert(entries[i].mute_while_applying).second)
+        {
+            hooks.block(entries[i].mute_while_applying, k_system, [this](HookCall&) { return m_mute; });
+        }
+    }
+    m_actions.handle(core::k_action_world_toggle,
+                     [this](core::PlayerId from, core::NetId, auto args) { return on_request(from, args); });
+}
+
+void ToggleShare::routes(SyncRouter& router)
+{
+    router.on<core::WorldTogglesMsg>([this](SyncContext&, core::PlayerId, const core::WorldTogglesMsg& m) {
+        if (!m_running)
+        {
+            return;
+        }
+        for (const core::ToggleState& s : m.toggles)
+        {
+            m_targets.set(s);
+        }
+    });
+}
+
+void ToggleShare::start(SyncContext& ctx)
+{
+    stop();
+    m_role = ctx.role;
+    m_running = true;
+}
+
+void ToggleShare::stop()
+{
+    m_running = false;
+    m_sent.reset();
+    m_targets.reset();
+    m_placed.clear();
+    m_clicks.clear();
+    m_singletons.clear();
+    m_problems.clear();
+    m_next_scan = 0.0;
+    m_next_read = 0.0;
+    m_applying = false;
+    m_mute = false;
+    m_mute_customers = false;
+}
+
+void ToggleShare::tick(SyncContext& ctx)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    m_now = ctx.now;
+    if (ctx.now >= m_next_scan)
+    {
+        rescan(ctx.now);
+    }
+    if (m_role == core::Role::Client)
+    {
+        send_clicks(ctx);
+    }
+    if (ctx.now < m_next_read)
+    {
+        return;
+    }
+    m_next_read = ctx.now + k_read_period;
+    if (m_role == core::Role::Host)
+    {
+        send_changes(ctx);
+    }
+    else
+    {
+        m_mute_customers = ctx.suppressed;
+        follow_host(ctx.now);
+    }
+}
+
+void ToggleShare::on_join(SyncContext& ctx, core::PlayerId id)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    const std::vector<core::ToggleState> all = read_all(ctx.now);
+    for (std::size_t i = 0; i < all.size(); i += k_max_per_message)
+    {
+        const auto end = all.begin() + static_cast<std::ptrdiff_t>(std::min(all.size(), i + k_max_per_message));
+        ctx.out.to_player(id, core::WorldTogglesMsg{{all.begin() + static_cast<std::ptrdiff_t>(i), end}});
+    }
+}
+
+std::string ToggleShare::dump() const
+{
+    if (m_role == core::Role::Client && m_targets.size() > 0)
+    {
+        return std::format("followed {} door, lever and switch state(s) from the host", m_targets.size());
+    }
+    return {};
+}
+
+void ToggleShare::rescan(double now)
+{
+    m_next_scan = now + k_scan_period;
+    m_placed.clear();
+    const auto entries = toggle_entries();
+    for (std::size_t i = 0; i < entries.size(); ++i)
+    {
+        std::vector<UObject*> found;
+        UObjectGlobals::FindAllOf(entries[i].class_name, found);
+        for (UObject* obj : found)
+        {
+            if (live_actor(obj) && !obj->HasAnyFlags(RF_ArchetypeObject) && is_a(obj, entries[i].class_name))
+            {
+                m_placed.push_back({static_cast<std::uint8_t>(i), actor_location(obj), FWeakObjectPtr(obj)});
+            }
+        }
+    }
+}
+
+UObject* ToggleShare::find(std::uint8_t row, const core::Vec3& pos) const
+{
+    UObject* best = nullptr;
+    float best_d = k_max_distance * k_max_distance;
+    for (const Placed& p : m_placed)
+    {
+        UObject* actor = p.row == row ? p.actor.Get() : nullptr;
+        if (!live_actor(actor))
+        {
+            continue;
+        }
+        if (const float d = distance_squared(p.pos, pos); d <= best_d)
+        {
+            best = actor;
+            best_d = d;
+        }
+    }
+    return best;
+}
+
+std::vector<core::ToggleState> ToggleShare::read_all(double now)
+{
+    std::vector<core::ToggleState> out;
+    UObject* gs = game_state(now);
+    for (const Placed& p : m_placed)
+    {
+        UObject* actor = p.actor.Get();
+        const ToggleEntry* entry = entry_at(p.row);
+        if (!entry || !live_actor(actor))
+        {
+            continue;
+        }
+        if (const auto state = read_toggle(*entry, actor, gs))
+        {
+            out.push_back({p.row, p.pos, *state});
+        }
+        else if (first_problem(p.row, NoState))
+        {
+            log_warn(k_system, std::format("can't read {} on the {}", narrow(entry->state_field), entry->name));
+        }
+    }
+    return out;
+}
+
+void ToggleShare::send_changes(SyncContext& ctx)
+{
+    std::vector<core::ToggleState> changed;
+    for (const core::ToggleState& s : read_all(ctx.now))
+    {
+        if (m_sent.changed(s))
+        {
+            changed.push_back(s);
+            log_info(k_system,
+                     std::format("the {} at {} is now {}", entry_at(s.row)->name, where(s.pos), int{s.state}));
+        }
+    }
+    for (std::size_t i = 0; i < changed.size(); i += k_max_per_message)
+    {
+        const auto first = changed.begin() + static_cast<std::ptrdiff_t>(i);
+        const auto end = changed.begin() + static_cast<std::ptrdiff_t>(std::min(changed.size(), i + k_max_per_message));
+        ctx.out.broadcast(core::WorldTogglesMsg{{first, end}});
+    }
+}
+
+// Clicks are skipped while a client: the host's game makes them, and its state comes back to this one.
+bool ToggleShare::blocks(std::uint8_t row, UObject* actor)
+{
+    const ToggleEntry* entry = entry_at(row);
+    if (!m_running || m_role != core::Role::Client || m_applying || replaying() || !entry || !live_actor(actor))
+    {
+        return false;
+    }
+    if (!forwards_click(*entry, actor))
+    {
+        if (first_problem(row, Locked))
+        {
+            log_info(k_system, std::format("the {} is locked here; this click stays in this game", entry->name));
+        }
+        return false;
+    }
+    const core::Vec3 pos = actor_location(actor);
+    const bool queued = std::any_of(m_clicks.begin(), m_clicks.end(), [&](const core::ToggleClickArgs& c) {
+        return c.row == row && distance_squared(c.pos, pos) < 1.f;
+    });
+    if (!queued)
+    {
+        m_clicks.push_back({row, pos});
+        log_info(k_system, std::format("asked the host to use the {} at {}", entry->name, where(pos)));
+    }
+    return true;
+}
+
+void ToggleShare::send_clicks(SyncContext& ctx)
+{
+    for (const core::ToggleClickArgs& click : std::exchange(m_clicks, {}))
+    {
+        const std::string_view name = entry_at(click.row)->name;
+        m_actions.request(ctx, core::k_action_world_toggle, core::k_no_entity, core::encode_toggle_click(click),
+                          [name](const core::ActionOutcome& outcome) {
+                              if (outcome.status == core::ActionStatus::Accepted)
+                              {
+                                  log_info(k_system, std::format("the host used the {}", name));
+                              }
+                              else
+                              {
+                                  log_info(k_system, std::format("the host did not use the {} (status {})", name,
+                                                                 static_cast<int>(outcome.status)));
+                              }
+                          });
+    }
+}
+
+void ToggleShare::follow_host(double now)
+{
+    for (const core::ToggleState& target : m_targets.all())
+    {
+        follow_one(target, now);
+    }
+}
+
+void ToggleShare::follow_one(const core::ToggleState& target, double now)
+{
+    const ToggleEntry* entry = entry_at(target.row);
+    UObject* actor = entry ? find(target.row, target.pos) : nullptr;
+    if (!actor)
+    {
+        if (entry && first_problem(target.row, NotFound))
+        {
+            log_info(k_system, std::format("no {} near {} in this game yet", entry->name, where(target.pos)));
+        }
+        return;
+    }
+    UObject* gs = game_state(now);
+    const auto local = read_toggle(*entry, actor, gs);
+    if (!local)
+    {
+        return;
+    }
+    const core::ToggleKey key = core::toggle_key(target.row, target.pos);
+    switch (m_targets.step(key, *local, entry->write_fallback, now))
+    {
+    case core::ToggleStep::Done:
+    case core::ToggleStep::Wait:
+        return;
+    case core::ToggleStep::Apply: {
+        ReplayScope replay;
+        m_applying = true;
+        m_mute = m_mute_customers && !entry->mute_while_applying.empty();
+        const bool called = apply_toggle(*entry, actor, local_pawn(), target.state);
+        m_mute = false;
+        m_applying = false;
+        if (called)
+        {
+            log_info(k_system, std::format("set the {} to the host's state {}", entry->name, int{target.state}));
+        }
+        else if (first_problem(target.row, ApplyFailed))
+        {
+            log_warn(k_system, std::format("could not call {} on the {}", narrow(entry->apply), entry->name));
+        }
+        return;
+    }
+    case core::ToggleStep::Write:
+        if (write_toggle(*entry, actor, gs, target.state))
+        {
+            log_info(k_system, std::format("wrote the host's state {} into the {}", int{target.state}, entry->name));
+        }
+        return;
+    }
+}
+
+core::ActionReply ToggleShare::on_request(core::PlayerId from, std::span<const std::uint8_t> data)
+{
+    const auto args = core::decode_toggle_click(data);
+    const ToggleEntry* entry = args ? entry_at(args->row) : nullptr;
+    if (!entry)
+    {
+        return {core::ActionStatus::BadArgs, {}, std::nullopt};
+    }
+    UObject* actor = m_running && m_role == core::Role::Host ? find(args->row, args->pos) : nullptr;
+    if (!actor)
+    {
+        log_warn(k_system, std::format("player {} used a {} at {} that isn't in this world; ignored", from, entry->name,
+                                       where(args->pos)));
+        return {core::ActionStatus::Denied, {}, std::nullopt};
+    }
+    // As if the host's own player had clicked it, so the host's AI sees the change.
+    UObject* gs = game_state(m_now);
+    const auto before = read_toggle(*entry, actor, gs);
+    if (!click_toggle(actor, local_pawn()))
+    {
+        log_warn(k_system, std::format("could not call SimpleInteraction on the {}", entry->name));
+        return {core::ActionStatus::Denied, {}, std::nullopt};
+    }
+    const auto after = read_toggle(*entry, actor, gs);
+    log_info(k_system, std::format("player {} used the {}; {}", from, entry->name,
+                                   before != after && after ? std::format("it is now {}", int{*after})
+                                                            : std::string("no change yet")));
+    return {};
+}
+
+} // namespace gsscoop::game

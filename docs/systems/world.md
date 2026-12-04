@@ -1,6 +1,6 @@
 # World: map layout, streaming and actor path stability
 
-> **Status:** draft (static: dumps and bytecode; not traced).
+> **Status:** draft (static: dumps and bytecode; not traced). Doors, levers and switches: syncing (partly traced).
 > **Sources:** dump build `research/dumps/build-22000268-full` (object dump, CXX headers, bytecode, actor CSV), compared with the earlier dump `research/dumps/build-22000268` of a lower station level. No trace touches level streaming yet.
 > **Needed by:** Core Sync Framework (entity ids, including runtime-spawned actors), Station Building & Upgrades (expansions load sublevels), DLC content, map travel.
 
@@ -173,10 +173,59 @@ Notes:
 - [ ] Two clients with different DLC sets: which host entities stay unbound? Check the registry's "not found locally" log line.
 - [ ] Are the startup singleton names (`GlobalGameEventManager_2147481111`) the same on two machines? Expected no, as soon as anything else creates objects earlier.
 
+## Doors, levers and switches
+
+Placed interactables with an on/off state that a player sets by clicking (`SimpleInteraction`). Before co-op shared them, each machine kept its own copy. That mattered when AI on the host waits on one: a client pulled the warehouse lever and saw the big doors open, but the host's doors stayed shut, so the host's delivery truck could not drive in.
+
+### What toggles
+
+| Row | Class (instances in the full dump) | State | Click | Apply on a client | Sources |
+|---|---|---|---|---|---|
+| 0 warehouse door lever | `OpenMagazine_C : AInteractableBuilding` (`Logic_Main...OpenMagazine_2`) | **`GSSGameState.bMagazineEnabled`** (bool, 0x370) | `OpenMagazine_C:SimpleInteraction`, then `Item:SimpleInteraction` (N), then `OpenMagazine_C:ActiveStation`, which toggles the flag and plays the lever montage | `ActiveStation()`; writes the flag if that didn't change it | trace (below), bytecode |
+| 1 warehouse side door | `MagazineDoor_BP_C : MagazineDoor_Base_BP_C : AInteractableActor` (`DemoMapka...GarageDoor_2`, `GarageDoor2`) | `MagazineDoor_Base_BP_C.bDoorOpened` (bool); `bUnLocked` for the key lock | `MagazineDoor_BP_C:SimpleInteraction`: `TryUnlockDoor` (checks the local player's `ItemInventory` for the key), then `OpenDoor(Instigator)`; `Timeline_0` swings the `Door` mesh | `OpenDoor(Instigator = own pawn)` | trace (click), bytecode |
+| 2 station open sign | `OpenGasStation_C : AInteractableBuilding` (`DemoMapka...OpenGasStation_2`) | `InteractableBuilding.bIsBuildingOpen` *(hypothesis: the field `OpenCloseBuilding` sets and `GetIsBuildingOpen` reads)* | `OpenGasStation_C:SimpleInteraction`, `InteractableBuilding:OpenCloseBuilding` (N), `SpecialOpenCloseEvent`, `GSS_PlayerOverlay:GasSignOpenClose`, **`GSSGameState:SendAllNpcsHome`** on close, logo and lights | `SimpleInteraction(Pawn = own pawn)`, with `AIHumanBase_BP_C:GoToHome` skipped during the call when the host's customers are shown | `2026-12-01_close-station-sign.log` 4.400 / 52.768, bytecode |
+| 3 car wash lever | `CarWashLever_BP_C` (child actor `TurnOnOffStationLever` of `CarWashStation_BP_C`) | `LeverIsOn` (bool) | `SimpleInteraction` flips `LeverIsOn`, fires `LeverStateChanged` and `GlobalEventSubsystem.OnCarWashOpenStateChanged` | `SimpleInteraction(Pawn)` | bytecode |
+| 4 car wash auto lever | `GenericLever_BP_C` (child actor `AutomaticOnOffLever` of `CarWashStation_BP_C`) | `LeverIsOn` (bool) | `SimpleInteraction` flips `LeverIsOn`, fires `LeverStateChanged` | `SimpleInteraction(Pawn)` | bytecode |
+| 5 sewer doors | native `ADoor` (`SewerDoor_01_BP_C`, `SewerDoor_02_BP_C`, `Sewer_LockedDoor_BP_C`, `SewerManhole_01_BP_C`, in `Undergound_Chamber`) | `ADoor.ActiveDoorState` (`EDoorState`: OPEN 0, CLOSED 1, LOCKED 2); saved as `FSavedDoor` by path | each BP's `SimpleInteraction`, then `Item:SimpleInteraction` (the native door logic) | `SetDoorState(NewState)` (native) | headers, bytecode |
+| 6 sewer switches | native `ASwitch` (`Sewer_SwitchElectro_BP_C`, `SewerValve_01_BP_C`) | `ASwitch.ActiveSwitchState` (`ESwitchState`: ON 0, OFF 1); saved as `FSavedSwitch` | as above; `Sewer_SwitchElectro_BP_C` then calls `Door:SetDoorState` | `SetSwitchState(NewState)` (native) | headers, bytecode |
+
+Traced flow of the lever (`2026-12-01_pc-order-and-delivery.log` 103.289, `2026-12-03_products-truck-arrival-exit.log` 107.158): `OpenMagazine_C:SimpleInteraction`, `Item:SimpleInteraction`, `OpenMagazine_C:ActiveStation`, then in the same frame `GarageDoor_AnimBP_C:AnimNotify_CloseDoors` (first trace) or `AnimNotify_OpenDoors` (second) and `PlaySoundAttached`. So one pull toggles, and the flag changes inside `ActiveStation`.
+
+Not in the table:
+- **The big warehouse doors** `GarageDoor_BP_C` (`DemoMapka...GarageDoor_BP_2`, `GarageDoor_BP2_5`) have no state of their own. Their `GarageDoor_AnimBP_C` reads `GSSGameState.bMagazineEnabled` every update, opens or closes, and uses a sphere trace (`HasCollision`) so it doesn't close on something. They follow row 0.
+- **Toilet door** `BP_ToiletDoor_C`: opens from its own box overlap (`OpenDoorR`, two timelines) and closes again, on each machine. Left local; it looks the same wherever someone walks through *(hypothesis: puppets and replicas trigger the overlap; if not, other players' walk-ins don't swing it)*.
+- **Wall parts** `Customization_Door_BP_C`, `BP_Concrete_Door_C`, `Magazine_door_C`, `Magazine_door2_C`, `Magazine_BigDoor_C` are `ACustomizationHousePart` walls (paint, decals); no open state.
+- **Truck and car doors** sync with their vehicles (`orders.md`, `TruckDoor`).
+- **`Generator_BP_C`** (desert map, `Generator.HasElectrocity`): its click also starts an event (`ActivateEvent`), so it belongs with events (`quests.md`). **`CarLift_BP_C`** belongs to repairs. Buttons (`UfoResetButton_BP_C`, `DiggerResetButton_BP_C`, `GSS_Minigolf_StartButton_BP_C`) have no lasting state.
+- **Lights:** no player-clicked light switch exists. Lamps (`Light_Base_C`, `B_*Lamp*_C`) follow the clock and `EnableElectrocity`.
+
+### What the delivery driver waits on
+
+`GoToMagazine_C` reads none of these: its call list is `IsEmpty` on the truck's `ItemInventory`, `GetHandleActor`, `FindAndAddAsCustomer` and `CloseVehicleDoors` (`orders.md`). The only readers of `bMagazineEnabled` are `GarageDoor_AnimBP_C`, `OpenMagazine_C` and `Event_Thief_C`. So the truck is most likely held back physically by the closed doors' collision on the host *(hypothesis)*; a native check in `UAIManager` would read the same flag. Either way the fix is the host's flag.
+
+### Implemented: shared doors, levers and switches (protocol 31, `game/building/ToggleShare`)
+
+One table (`game/building/ToggleTable.cpp`, the rows above) and one module, under `[Sharing] ShareDoors` (on):
+- **Identity:** a row index plus the actor's location, matched to the nearest actor of the row's class within 1 m. Locations work for child actors too (the car wash levers), whose names differ between machines.
+- **Client click:** a block hook on each row's `SimpleInteraction` skips it while joined as a client and sends action 30 (`u8 row, Vec3 pos`) to the host. The side door is only forwarded while it is unlocked here; a locked door's click stays local (the key is in the clicking player's inventory).
+- **Host:** calls `SimpleInteraction` on its own actor with its own pawn, as if the host had clicked, so its AI sees the change. The host's own clicks just run.
+- **State:** the host reads every row's state 4 times a second and sends changes as `WorldToggles` (140: list of `u8 row, Vec3 pos, u8 state`). Joiners get every state.
+- **Client apply:** when its state differs from the host's, the client calls the row's apply function on its own actor (above), so animations and sounds play. If the state still differs 3 s later, rows 0, 5 and 6 write the field directly; the others call the function again every 10 s.
+- **Field mirror:** not used. It writes values and calls an update function, but these toggle functions flip the state, so writing first and calling after would undo it. Row 0's flag alone would mirror, but the lever's montage and the doors' sound only come from `ActiveStation`.
+
+### Open questions
+
+- [ ] **Trace: client opens the warehouse doors** (the main case). Host and client in a session with a products order on its way. Client pulls the warehouse lever. Expect in the client log `asked the host to use the warehouse door lever`, then `the host used the warehouse door lever`; in the host log `player 2 used the warehouse door lever; it is now 1` and `the warehouse door lever at (...) is now 1`. The host's doors open and the truck drives in.
+- [ ] **`OpenDoor` on the side door: toggle or open only?** `MagazineDoor_BP_C:ReceiveTick` uses `RetriggerableDelay` and `NavLinkProxy:HasMovingAgents` (`DoorLink`), so it may close by itself, and AI opens it through `OnSmartLinkReached_Event_0`. `OpenDoor` and the timeline didn't show in the products-truck trace (muted, or the door was locked). Trace: click the side door twice with `MagazineDoor_BP_C:OpenDoor`, `Timeline_0__FinishedFunc` and `TryUnlockDoor` under `[Params] Functions`, and read `bDoorOpened` (CoopProbe) before and after; note whether it closes by itself. Settles whether `bDoorOpened` flips at the start or the end of the swing.
+- [ ] **Station sign state field.** Is `bIsBuildingOpen` on `OpenGasStation_C` the open state, or `GSSGameState.bGasStationEnabled`? Probe both before and after a click. Also check that `SimpleInteraction` does nothing while the player holds something (`CanBeInteractable` reads `GetHandleActor`); the client then retries every 10 s.
+- [ ] **Locked side door.** If the host's door is locked and a client holds the key, the host's `TryUnlockDoor` checks the host's inventory. Rare after the tutorial; not handled.
+- [ ] **Sewer rows** are untested; the underground chamber may only load on some saves.
+
 ## Sources
 
 - Headers: `research/dumps/build-22000268-full/CXXHeaderDump/GSS2.hpp` (`AGSSWorldSettings`, `AGSS2GameMode`, `UGSSGameInstance`, `AInteractableActor`, `AGSSGameState`, `UGSSSaveGame`, `UDLCManagerSubsystem`), `GSS2_enums.hpp` (`EDLCName`), `DemoMapka.hpp`, `Logic_Main.hpp`
 - Object dumps: `research/dumps/build-22000268-full/UE4SS_ObjectDump.txt` (World, Level, LevelStreaming objects and `:PersistentLevel.` actor paths), compared with `research/dumps/build-22000268/UE4SS_ObjectDump.txt`
 - Bytecode: `research/dumps/build-22000268-full/bytecode/` (`DemoMapka_C`, `GSSGameState_BP_C`, `DecorationCamera_BP_C`, `UpgradeDecorationCamera_BP_C`, `Event_PromotionActivateParent_C`, `DarkPortal_BP_C`, `PC_OpenCloseDLC_C`, `WBP_CampersStatus_C`)
 - Actor CSV: `research/dumps/build-22000268-full/*-ue4ss_actor_data.csv` has class, transform and meshes but no object names, so it can't tell placed from spawned actors
-- Mod: `mod/GSSCoop/src/game/engine/EntityRegistry.cpp`, `mod/GSSCoop/src/game/SyncSystems.cpp`
+- Mod: `mod/GSSCoop/src/game/engine/EntityRegistry.cpp`, `mod/GSSCoop/src/game/SyncSystems.cpp`, `mod/GSSCoop/src/game/building/ToggleShare.cpp`, `ToggleTable.cpp`
+- Doors and levers: traces `2026-12-01_pc-order-and-delivery.log`, `2026-12-03_products-truck-arrival-exit.log`, `2026-12-01_close-station-sign.log`; bytecode `OpenMagazine_C`, `GarageDoor_AnimBP_C`, `MagazineDoor_BP_C`, `OpenGasStation_C`, `CarWashLever_BP_C`, `GenericLever_BP_C`, `Sewer*_BP_C`, `GoToMagazine_C`, `Event_Thief_C`, `BP_ToiletDoor_C`; headers `OpenMagazine.hpp`, `MagazineDoor_BP.hpp`, `MagazineDoor_Base_BP.hpp`, `GSS2.hpp` (`ADoor`, `ASwitch`, `AInteractableBuilding`, `FSavedDoor`, `FSavedSwitch`)
