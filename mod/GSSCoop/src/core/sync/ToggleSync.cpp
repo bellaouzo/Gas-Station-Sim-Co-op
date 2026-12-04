@@ -50,7 +50,7 @@ std::vector<ToggleState> ToggleTargets::all() const
     return out;
 }
 
-ToggleStep ToggleTargets::step(const ToggleKey& key, std::uint8_t local, bool can_write, double now)
+ToggleStep ToggleTargets::step(const ToggleKey& key, std::uint8_t local, bool can_write, double now, bool latched)
 {
     const auto it = m_targets.find(key);
     if (it == m_targets.end())
@@ -58,7 +58,7 @@ ToggleStep ToggleTargets::step(const ToggleKey& key, std::uint8_t local, bool ca
         return ToggleStep::Done;
     }
     Target& t = it->second;
-    if (local == t.state.state)
+    if (local == t.state.state || (latched && local != 0 && t.state.state == 0))
     {
         t.attempts = 0;
         t.next = 0.0;
@@ -89,6 +89,7 @@ Bytes encode_toggle_click(const ToggleClickArgs& args)
     ByteWriter w;
     w.u8(args.row);
     w.vec3(args.pos);
+    w.u8(args.unlock ? 1 : 0);
     return w.take();
 }
 
@@ -98,10 +99,12 @@ std::optional<ToggleClickArgs> decode_toggle_click(std::span<const std::uint8_t>
     ToggleClickArgs args;
     args.row = r.u8();
     args.pos = r.vec3();
-    if (!r.ok() || !r.at_end() || args.row >= k_max_toggle_rows || !plausible_pos(args.pos))
+    const std::uint8_t flags = r.u8();
+    if (!r.ok() || !r.at_end() || args.row >= k_max_toggle_rows || !plausible_pos(args.pos) || flags > 1)
     {
         return std::nullopt;
     }
+    args.unlock = flags != 0;
     return args;
 }
 

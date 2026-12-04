@@ -22,6 +22,7 @@ namespace gsscoop::game
 {
 
 class PlayerActions;
+struct ToggleEntry;
 
 class ToggleShare final : public SyncSystem
 {
@@ -48,8 +49,9 @@ class ToggleShare final : public SyncSystem
     void send_clicks(SyncContext& ctx);                        // client
     void follow_host(double now);                              // client
     void follow_one(const core::ToggleState& target, double now);
-    void send_changes(SyncContext& ctx);                                                   // host
-    core::ActionReply on_request(core::PlayerId from, std::span<const std::uint8_t> args); // host
+    void send_changes(SyncContext& ctx);                                                        // host
+    core::ActionReply on_request(core::PlayerId from, std::span<const std::uint8_t> args);      // host
+    bool unlock_for(core::PlayerId from, const ToggleEntry& entry, RC::Unreal::UObject* actor); // host
 
     void rescan(double now);
     RC::Unreal::UObject* find(std::uint8_t row, const core::Vec3& pos) const;

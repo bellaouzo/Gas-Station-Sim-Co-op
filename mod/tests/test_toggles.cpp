@@ -81,6 +81,9 @@ TEST(toggle_click_args_round_trip)
     CHECK(args->row == 4);
     CHECK_NEAR(args->pos.x, k_lever.x, 0.001);
     CHECK_NEAR(args->pos.z, k_lever.z, 0.001);
+    CHECK(!args->unlock);
+    const auto unlocked = decode_toggle_click(encode_toggle_click({1, k_lever, true}));
+    CHECK(unlocked.has_value() && unlocked->row == 1 && unlocked->unlock);
 }
 
 TEST(toggle_click_args_reject_bad_input)
@@ -93,6 +96,25 @@ TEST(toggle_click_args_reject_bad_input)
     CHECK(!decode_toggle_click(data).has_value());
     data.resize(5);
     CHECK(!decode_toggle_click(data).has_value());
+    data = encode_toggle_click({0, k_lever});
+    data.back() = 2;
+    CHECK(!decode_toggle_click(data).has_value());
+    data.pop_back();
+    CHECK(!decode_toggle_click(data).has_value());
+}
+
+TEST(toggle_latched_state_is_never_undone)
+{
+    ToggleTargets t;
+    const ToggleKey key = toggle_key(7, k_lever);
+    t.set({7, k_lever, 0});
+    // opened here by this player's key before the host's state caught up
+    CHECK(t.step(key, 1, true, 0.0, true) == ToggleStep::Done);
+    CHECK(t.step(key, 1, true, 20.0, true) == ToggleStep::Done);
+    CHECK(t.step(key, 1, true, 20.0) == ToggleStep::Apply);
+    t.set({7, k_lever, 1});
+    CHECK(t.step(key, 0, true, 21.0, true) == ToggleStep::Apply);
+    CHECK(t.step(key, 1, true, 22.0, true) == ToggleStep::Done);
 }
 
 TEST(world_toggles_msg_rejects_bad_entries)

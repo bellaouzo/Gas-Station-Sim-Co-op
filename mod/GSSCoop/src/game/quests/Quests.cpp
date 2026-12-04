@@ -17,12 +17,14 @@ namespace
 using namespace RC::Unreal;
 
 // docs/systems/quests.md: these listen to customer, rating, time, dialogue and tank events, which the
-// host's game sees for every player.
+// host's game sees for every player. The trash ones count the trash actors' OnDestroyed, and the host
+// destroys its copy of every piece anyone cleans.
 constexpr const wchar_t* k_host_objectives[] = {
-    L"FuelCarsObjective",      L"CharacterTasksFinishedObjective",
-    L"GainRatingObjective",    L"WaitObjective",
-    L"ChallengeObjective",     L"ReachFuelCapacityObjective",
-    L"WatchSequanceObjective", L"WaitForDialogToFinishObjective",
+    L"FuelCarsObjective",        L"CharacterTasksFinishedObjective",
+    L"GainRatingObjective",      L"WaitObjective",
+    L"ChallengeObjective",       L"ReachFuelCapacityObjective",
+    L"WatchSequanceObjective",   L"WaitForDialogToFinishObjective",
+    L"ClearSmallTrashObjective", L"ThrowBigTrashObjective",
 };
 
 // Money, fuel in the shared tank and station events come from the host.

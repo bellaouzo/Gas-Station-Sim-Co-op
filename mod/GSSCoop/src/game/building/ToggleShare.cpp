@@ -264,21 +264,31 @@ bool ToggleShare::blocks(std::uint8_t row, UObject* actor)
     }
     if (!forwards_click(*entry, actor))
     {
-        if (first_problem(row, Locked))
+        // The game checks the clicking player's own inventory for the key, so the check runs here.
+        if (!try_unlock(*entry, actor))
         {
-            log_info(k_system, std::format("the {} is locked here; this click stays in this game", entry->name));
+            if (first_problem(row, Locked))
+            {
+                log_info(k_system, std::format("the {} is locked here; this click stays in this game", entry->name));
+            }
+            return false;
         }
-        return false;
+        log_info(k_system,
+                 std::format("this player's key unlocked the {}; asking the host to unlock it too", entry->name));
     }
+    // Open here, by this player's key or the host's state, so the host opens its lock if it is still shut.
+    const bool unlock = entry->lock_row >= 0;
     const core::Vec3 pos = actor_location(actor);
-    const bool queued = std::any_of(m_clicks.begin(), m_clicks.end(), [&](const core::ToggleClickArgs& c) {
+    const auto queued = std::find_if(m_clicks.begin(), m_clicks.end(), [&](const core::ToggleClickArgs& c) {
         return c.row == row && distance_squared(c.pos, pos) < 1.f;
     });
-    if (!queued)
+    if (queued != m_clicks.end())
     {
-        m_clicks.push_back({row, pos});
-        log_info(k_system, std::format("asked the host to use the {} at {}", entry->name, where(pos)));
+        queued->unlock = queued->unlock || unlock;
+        return true;
     }
+    m_clicks.push_back({row, pos, unlock});
+    log_info(k_system, std::format("asked the host to use the {} at {}", entry->name, where(pos)));
     return true;
 }
 
@@ -329,7 +339,7 @@ void ToggleShare::follow_one(const core::ToggleState& target, double now)
         return;
     }
     const core::ToggleKey key = core::toggle_key(target.row, target.pos);
-    switch (m_targets.step(key, *local, entry->write_fallback, now))
+    switch (m_targets.step(key, *local, entry->write_fallback, now, !entry->lock_parts.empty()))
     {
     case core::ToggleStep::Done:
     case core::ToggleStep::Wait:
@@ -378,9 +388,19 @@ core::ActionReply ToggleShare::on_request(core::PlayerId from, std::span<const s
     // As if the host's own player had clicked it, so the host's AI sees the change.
     UObject* gs = game_state(m_now);
     const auto before = read_toggle(*entry, actor, gs);
-    if (!click_toggle(actor, local_pawn()))
+    bool done = false;
+    if (args->unlock && unlock_for(from, *entry, actor) && !try_unlock(*entry, actor))
     {
-        log_warn(k_system, std::format("could not call SimpleInteraction on the {}", entry->name));
+        // The click would check the host's own player for the key.
+        done = apply_toggle(*entry, actor, local_pawn(), 1);
+    }
+    else
+    {
+        done = click_toggle(actor, local_pawn());
+    }
+    if (!done)
+    {
+        log_warn(k_system, std::format("could not use the {} here", entry->name));
         return {core::ActionStatus::Denied, {}, std::nullopt};
     }
     const auto after = read_toggle(*entry, actor, gs);
@@ -388,6 +408,27 @@ core::ActionReply ToggleShare::on_request(core::PlayerId from, std::span<const s
                                    before != after && after ? std::format("it is now {}", int{*after})
                                                             : std::string("no change yet")));
     return {};
+}
+
+// The client's key opened its own copy; the host's opens without the host's key.
+bool ToggleShare::unlock_for(core::PlayerId from, const ToggleEntry& entry, UObject* actor)
+{
+    const ToggleEntry* lock = entry.lock_row >= 0 ? entry_at(static_cast<std::uint8_t>(entry.lock_row)) : nullptr;
+    if (!lock)
+    {
+        return false;
+    }
+    if (read_toggle(*lock, actor, nullptr).value_or(0) != 0)
+    {
+        return true;
+    }
+    if (!unlock_toggle(*lock, actor))
+    {
+        log_warn(k_system, std::format("could not unlock the {} for player {}", entry.name, from));
+        return false;
+    }
+    log_info(k_system, std::format("player {} unlocked the {} with their key; unlocked here too", from, entry.name));
+    return true;
 }
 
 } // namespace gsscoop::game

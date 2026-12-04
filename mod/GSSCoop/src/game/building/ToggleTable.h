@@ -36,6 +36,12 @@ struct ToggleEntry
                                           // host; nullptr for always
     std::string_view mute_while_applying; // a Blueprint function a client skips during its apply call while
                                           // the host's customers are shown; empty for none
+    // The Blueprint's key check (out bool "Unlocked"), run on a client whose copy is still locked.
+    const wchar_t* try_unlock{};
+    int lock_row{-1}; // the row holding this actor's lock state
+    // Set on a lock row: the components its unlock removes. Locks only open; apply sets the field and
+    // removes them.
+    std::span<const wchar_t* const> lock_parts{};
 };
 
 std::span<const ToggleEntry> toggle_entries();
@@ -49,5 +55,9 @@ bool apply_toggle(const ToggleEntry& entry, RC::Unreal::UObject* actor, RC::Unre
 // As if the player had clicked it.
 bool click_toggle(RC::Unreal::UObject* actor, RC::Unreal::UObject* pawn);
 bool forwards_click(const ToggleEntry& entry, RC::Unreal::UObject* actor);
+// The clicking player's key check; true when the lock is open now.
+bool try_unlock(const ToggleEntry& entry, RC::Unreal::UObject* actor);
+// Opens a lock row without a key: sets the field and removes the lock's meshes.
+bool unlock_toggle(const ToggleEntry& lock, RC::Unreal::UObject* actor);
 
 } // namespace gsscoop::game
