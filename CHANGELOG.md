@@ -5,6 +5,9 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Wall paint:** painting a wall, plain, metallic or wallpaper, shows for everyone, and joiners get the current colours. Protocol 31 (`WallPaint`, `WallPainted`), `ShareBuilding`.
+- **Placing shelves and decorations:** placing, moving and storing shelves and decorations shows for everyone; a client's placing is done by the host, and joiners get the layout. Protocol 31 (`PieceSpawn`, `PieceMove`, `PieceGone`, `PiecesSynced`, actions 130 to 132), `ShareBuilding`.
+- **Tool use:** other players see a tool move when it's used, with a sweeping body animation for the broom. Long tools stand working end down. Protocol 31 (`ToolCarry` use fields).
 - **Host tools tab (testing):** a searchable "Host tools" tab in the UE4SS window for the host: money, popularity, products, tools, building levels, unlocks, fuel, customers and events, the clock, going to a player, and restoring a backed-up save. Off by default (`[Debug] HostTools`); `launch-two.ps1` turns it on. `[Debug] HostToolsBackup` names the save backup the restore row puts back.
 - **Shared fuel tank:** the gas station's fuel tank is one tank on the host. A client fuelling a car drains it for everyone, and a tanker's pour fills it for everyone. A client can turn the tank's valve for the host's tanker. Setting `ShareFuelTank`, on by default. Protocol 31 (`TankLevel`, `TankDelta`, action 14).
 - **Shared deliveries:** the host's products truck can be unloaded by anyone. Doors open for everyone, and the first player to click the crate gets the pallet, so the goods reach the shared warehouse once. A client's own order is sent to the host and comes with its next truck, or goes straight into the warehouse after 90 s. Protocol 31 (`DeliveryTruck`, `TruckDoor`, `PalletDone`, `DeliveryOrder`, action 20).
@@ -25,6 +28,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
 
 ### Changed
+- **Fixed after the 2026-12-04 test:** trash bins show the host's fill without emptying the bags in them; a client behind the host's quest catches up instead of waiting; a sandstorm the host ends also ends for clients; an addon map that comes with a building upgrade is no longer reported as a client purchase; the host tools restore reloads the game's save list and loads the restored save.
 - **Fuel fills by clients are checked:** a client's fill now reports the litres it pumped, and the host caps the money at twice the litres times its own fuel price. The host logs both figures. Protocol 31.
 - **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
 
