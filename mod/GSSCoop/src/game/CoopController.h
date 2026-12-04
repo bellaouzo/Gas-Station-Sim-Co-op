@@ -80,6 +80,9 @@ class CoopController
     // A client's session ended without the player asking (the host left, refused or stopped answering).
     // Unless it never reached the host's world, it goes back to the main menu.
     void leave_host(const std::string& reason, bool joined, double now);
+    // The player left (Co-op tab or key). A client goes back to the main menu like in leave_host.
+    void leave(std::string_view reason, double now);
+    void return_to_menu(bool joined, double now);
     void update_ui(double now);
     void handle_menu(double now);
     // queues the lobby of a Steam friend who is hosting; false if none is
@@ -140,6 +143,7 @@ class CoopController
     std::string m_end_notice;     // why the host ended our session, shown as the status for a while
     double m_end_notice_until{};
     bool m_quitting{};
+    bool m_left_host_world{};  // a client left, but the host's world is still loaded: F9 stays blocked
     std::optional<double> m_loading_since;  // the player appeared while the save was still loading
     bool m_load_wait_warned{};
     bool m_load_flag_warned{};

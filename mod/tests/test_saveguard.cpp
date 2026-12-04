@@ -163,3 +163,26 @@ TEST(saveguard_survives_a_restart_and_restore_without_backup_is_a_no_op)
     CHECK(again.ok);
     CHECK_EQ(again.files, 0);
 }
+
+TEST(saveguard_leaving_then_loading_the_menu_keeps_own_saves)
+{
+    Dirs d("leave");
+    write(d.saves / "AutoSave6_DM.sav", "mine");
+    write(d.saves / "SaveSlots.sav", "slots");
+    SaveGuard guard(d.saves, d.backup);
+    CHECK(guard.arm().ok);
+    write(d.saves / "AutoSave6_DM.sav", "host world");  // written over for Continue
+
+    CHECK(guard.restore().ok);  // on leaving
+    CHECK(guard.arm().ok);
+    write(d.saves / "AutoSave7_DM.sav", "host world, autosaved after leaving");
+    write(d.saves / "SaveSlots.sav", "slots+1");
+
+    const auto r = guard.restore();  // the main menu loads
+    CHECK(r.ok);
+    CHECK_EQ(r.set_aside, 2);
+    CHECK(!guard.armed());
+    CHECK_EQ(read(d.saves / "AutoSave6_DM.sav"), std::string("mine"));
+    CHECK_EQ(read(d.saves / "SaveSlots.sav"), std::string("slots"));
+    CHECK(!fs::exists(d.saves / "AutoSave7_DM.sav"));
+}

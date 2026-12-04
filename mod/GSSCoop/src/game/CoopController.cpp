@@ -58,7 +58,12 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
         {
             log_info("save", "skipped the quick load (F9): loading a save while joined would leave the host's world");
         }
-        return client;
+        else if (m_left_host_world)
+        {
+            log_info("save", "skipped the quick load (F9): this is still the host's world; load your own save from "
+                             "the main menu");
+        }
+        return client || m_left_host_world;
     });
     if (m_config.no_pause_in_session)
     {
@@ -154,14 +159,9 @@ void CoopController::handle_requests(double now)
     {
         return;
     }
-    if (m_world_join.busy())
+    if (m_world_join.busy() || m_session)
     {
-        m_world_join.cancel("left by key press");
-        return;
-    }
-    if (m_session)
-    {
-        stop("left by key press");
+        leave("left by key press", now);
         return;
     }
     start(host ? core::Role::Host : core::Role::Client, now);
@@ -225,6 +225,7 @@ void CoopController::stop(std::string_view reason, core::LeaveReason why)
     if (was_client)
     {
         m_client_saves.after_leave();
+        m_left_host_world = true;
     }
 }
 
@@ -259,6 +260,7 @@ void CoopController::on_load_map(std::wstring_view map)
         stop("loading a map", core::LeaveReason::LeftWorld);
     }
     m_client_saves.before_map_load();
+    m_left_host_world = false;
 }
 
 void CoopController::pump_network(double now)
@@ -326,6 +328,32 @@ void CoopController::leave_host(const std::string& reason, bool joined, double n
     stop(reason);
     m_end_notice = sentence(reason);
     m_end_notice_until = now + k_end_notice_seconds;
+    return_to_menu(joined, now);
+}
+
+void CoopController::leave(std::string_view reason, double now)
+{
+    if (m_world_join.busy())
+    {
+        // The host's world may be half loaded, so it isn't left for the menu here; F9 stays blocked instead.
+        m_left_host_world = m_world_join.cancel(reason) || m_left_host_world;
+        return;
+    }
+    if (!m_session)
+    {
+        return;
+    }
+    const bool client = m_session->role() == core::Role::Client;
+    const bool joined = m_session->active();
+    stop(reason);
+    if (client)
+    {
+        return_to_menu(joined, now);
+    }
+}
+
+void CoopController::return_to_menu(bool joined, double now)
+{
     if ((!joined && !m_config.load_host_world) || !in_game_world(now))
     {
         return;  // still in its own untouched world, or already out of it
@@ -388,11 +416,7 @@ void CoopController::handle_commands(double now)
                 }
                 else if constexpr (std::is_same_v<T, cmd::Leave>)
                 {
-                    m_world_join.cancel("left from the co-op tab");
-                    if (m_session)
-                    {
-                        stop("left from the co-op tab");
-                    }
+                    leave("left from the co-op tab", now);
                 }
                 else if constexpr (std::is_same_v<T, cmd::Invite>)
                 {
