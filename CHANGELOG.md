@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0-alpha] - 2026-12-04
+
+Customers are now shared: clients see and serve the host's customers and cars. Products in hand, building upgrades and bought areas, fuel prices, popularity and other players' pump nozzles sync too, and money no longer doubles on join. Leaving or losing the host goes back to the main menu with your saves restored, settings use plain names, and joining shows its progress on the main menu. Protocol 30, so every player needs 0.2.0-alpha.
+
 ### Changed
 - **Sync systems share one interface:** every synced system is a class on one list, takes the messages it registers for (checked for direction), and sends through one outbox. Shelves and the warehouse share their stock logic. Nothing changes on the wire.
 - **Players don't look like customers:** other players are shown with a character the game never uses for an NPC, read from the game's own NPC lists, so a stuck customer can't be mistaken for a player.
