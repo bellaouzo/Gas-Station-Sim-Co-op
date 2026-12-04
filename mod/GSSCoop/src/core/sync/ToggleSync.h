@@ -55,8 +55,9 @@ class ToggleTargets
 
     void set(const ToggleState& s);
     std::vector<ToggleState> all() const;
-    // can_write: the field may be written when the function doesn't change it
-    ToggleStep step(const ToggleKey& key, std::uint8_t local, bool can_write, double now);
+    // can_write: the field may be written when the function doesn't change it.
+    // latched: a set state is never cleared here (a lock that was opened stays open).
+    ToggleStep step(const ToggleKey& key, std::uint8_t local, bool can_write, double now, bool latched = false);
     void reset() { m_targets.clear(); }
     std::size_t size() const { return m_targets.size(); }
 
@@ -74,6 +75,7 @@ struct ToggleClickArgs
 {
     std::uint8_t row{};
     Vec3 pos;
+    bool unlock{}; // the clicking player's key opened the lock in their game first
 };
 
 Bytes encode_toggle_click(const ToggleClickArgs& args);

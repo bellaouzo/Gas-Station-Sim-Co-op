@@ -1,6 +1,7 @@
 #include "ToggleTable.h"
 
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UObject.hpp>
@@ -31,6 +32,10 @@ constexpr std::string_view k_switch_clicks[] = {
     "/Game/Blueprints/Interactables/Sewer_SwitchElectro_BP.Sewer_SwitchElectro_BP_C:SimpleInteraction",
     "/Game/Blueprints/Interactables/SewerValve_01_BP.SewerValve_01_BP_C:SimpleInteraction"};
 
+// MagazineDoor_BP_C:TryUnlockDoor destroys these; a save with the door unlocked has none of them.
+constexpr const wchar_t* k_side_door_lock_parts[] = {L"LockUp", L"LockDown", L"StaticMesh", L"StaticMesh1",
+                                                     L"StaticMesh2"};
+
 // Closing the station sends every customer home; replicas are the host's to send.
 constexpr std::string_view k_go_home = "/Game/Blueprints/AICharacters/AIHumanBase_BP.AIHumanBase_BP_C:GoToHome";
 
@@ -56,7 +61,9 @@ constexpr ToggleEntry k_entries[] = {
      ApplyArg::Instigator,
      false,
      L"bUnLocked",
-     {}},
+     {},
+     L"TryUnlockDoor",
+     7},
     {"station open sign", L"OpenGasStation_C", k_sign_clicks, L"bIsBuildingOpen", false, L"SimpleInteraction",
      ApplyArg::Pawn, false, nullptr, k_go_home},
     {"car wash lever",
@@ -99,6 +106,19 @@ constexpr ToggleEntry k_entries[] = {
      true,
      nullptr,
      {}},
+    {"warehouse side door lock",
+     L"MagazineDoor_BP_C",
+     {},
+     L"bUnLocked",
+     false,
+     nullptr,
+     ApplyArg::None,
+     true,
+     nullptr,
+     {},
+     nullptr,
+     -1,
+     k_side_door_lock_parts},
 };
 
 UObject* state_owner(const ToggleEntry& entry, UObject* actor, UObject* game_state)
@@ -155,6 +175,10 @@ bool write_toggle(const ToggleEntry& entry, UObject* actor, UObject* game_state,
 
 bool apply_toggle(const ToggleEntry& entry, UObject* actor, UObject* pawn, std::uint8_t state)
 {
+    if (!entry.lock_parts.empty())
+    {
+        return state != 0 && unlock_toggle(entry, actor);
+    }
     FunctionCall call(actor, entry.apply);
     switch (entry.arg)
     {
@@ -187,6 +211,37 @@ bool forwards_click(const ToggleEntry& entry, UObject* actor)
     }
     auto* prop = actor ? actor->GetPropertyByNameInChain(entry.forward_if) : nullptr;
     return prop && prop->IsA<FBoolProperty>() && static_cast<FBoolProperty*>(prop)->GetPropertyValueInContainer(actor);
+}
+
+bool try_unlock(const ToggleEntry& entry, UObject* actor)
+{
+    if (!entry.try_unlock)
+    {
+        return false;
+    }
+    FunctionCall call(actor, entry.try_unlock);
+    return call.invoke() && call.get<bool>("Unlocked").value_or(false);
+}
+
+bool unlock_toggle(const ToggleEntry& lock, UObject* actor)
+{
+    if (!write_toggle(lock, actor, nullptr, 1))
+    {
+        return false;
+    }
+    for (const wchar_t* name : lock.lock_parts)
+    {
+        UObject* part = field_object(actor, name);
+        if (part && !part->HasAnyInternalFlags(EInternalObjectFlags::PendingKill))
+        {
+            FunctionCall destroy(part, STR("K2_DestroyComponent"));
+            if (destroy.set<UObject*>("Object", actor))
+            {
+                destroy.invoke();
+            }
+        }
+    }
+    return true;
 }
 
 } // namespace gsscoop::game
