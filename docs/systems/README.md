@@ -23,7 +23,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Save system | `save.md` | syncing (join loads the host's save; traced) | Save, Load & Join-in-Progress |
 | Building, expansion and the tech tree | `building.md` | draft (partly traced) | Station Building & Upgrades |
 | World: map layout, streaming and actor path stability | `world.md` | draft (static: dumps and bytecode; not traced) | Core Sync Framework |
-| Vehicles | `vehicles.md` | draft (partly traced) | Vehicles, Deliveries & Orders |
+| Vehicles | `vehicles.md` | draft (AI vehicles traced; Rudy static) | Vehicles, Deliveries & Orders |
 | Workers | `workers.md` | draft (static: dumps and bytecode; not traced) | Customers & AI |
 | Quests, events and the tutorial | `quests.md` | draft (static: dumps and bytecode; not traced) | Quests, Progression & Achievements |
 | Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` | draft (static: dumps and bytecode; not traced) | Shop, Stock & Checkout / Station Building & Upgrades |

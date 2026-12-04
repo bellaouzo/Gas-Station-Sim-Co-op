@@ -1,6 +1,6 @@
 # Vehicles
 
-> **Status:** draft (static: dumps and bytecode; customer car spawn and the delivery truck traced, truck spawn path traced 2026-12-02; tanker order and pour traced 2026-12-02; repair customer spawn partly traced; Rudy not traced).
+> **Status:** draft (static: dumps and bytecode; customer car spawn and the delivery truck traced, truck spawn path traced 2026-12-02; tanker order and pour traced 2026-12-02; repair customer spawn partly traced; delivery replicas and Rudy's entry checked statically 2026-12-03; Rudy, truck exit, stuck car and spawn trigger not traced).
 > **Sources:** `research/traces/2026-12-01_register-checkout-params.log` (car spawns 6.649, 7.582), `research/traces/2026-12-01_pc-order-and-delivery.log` (truck 11.8-99.1 s), `research/traces/2026-12-02_products-order-truck-spawn-second-order.log` (truck spawn 50.8 s), `research/traces/2026-12-02_fuel-order-tanker-pour.log` (tanker 20.7-356 s), `research/traces/2026-12-02_workshop-restore-upgrade.log` (repair customer 35.4 s), `research/dumps/build-22000268-full` (headers, bytecode, object dump).
 > **Needed by:** "Delivery truck arrival and unloading", "Fuel tank levels and tanker refills", and every card that shows a customer car (customers, fuel, car services).
 
@@ -110,6 +110,17 @@ Tank levels and the fuel price are in `fuel.md`; this is the vehicle side. 100 L
 
 Static only: `OilTruck_BP_C`'s event graph reads `AIManager.ComingVehicles` and `ItemInventory.CurrentFuelCapacity` and cleans up on `ReceiveDestroyed`; `GoToFuelMagazine_C` stops at `MaxFuelCapacity` *(not exercised: the tank had room)*.
 
+### Delivery vehicles on clients today (static, 2026-12-03)
+
+Read from the mod code and the truck bytecode; never seen in a session log.
+
+1. **They already go out as customer cars.** `Delivery_NBM_v02_C` and `Delivery_NBM_Gasoline_C` are `AI_Human_C` and run `StartAI`, and `CustomerShare` tracks every non-employee `AI_Human_C` after `StartAI`. So the host already sends the products truck and the tanker in a `CustomerSpawn` with `vehicle_class` `ProductsTruck_BP_C` / `OilTruck_BP_C`, and clients spawn an inert replica of the right class (`CarReplicas`: setup type before BeginPlay, `make_inert`, paint).
+2. **Replicas get no cargo.** `AIManager:SetupDeliveryCars` is only called from `AIManager_BP_C` on the native spawn path, so a replica truck has an empty `ItemInventory` and runs no `AddFuel`. That is right: unloading and pouring are host-side (`orders.md`, `fuel.md`).
+3. **Replicas still run their event graphs.** BeginPlay, `ReceiveTick` and `00_Vehicle_C:OnTimePassed` run, so a client gets the truck's objective marker, which is wanted. Both truck graphs also `Array_Add` to `AIManager.ComingVehicles` and touch `GSSGameState.ProductsInventory`, and both have `ReceiveDestroyed`. Reading `CurrentFuelCapacity` next to `AddFuel` on `ProductsInventory` looks like "give back what wasn't delivered" when a truck is destroyed early *(hypothesis)*. On a replica the inventory is empty, so the give-back is zero, but a re-added `ComingVehicles` entry could leave the client's delivery status saying a truck is coming *(hypothesis; check on a client after a delivery)*.
+4. **Client start removes local delivery drivers.** `remove_local_customers` on a client destroys every non-employee `AI_Human_C` and its car, delivery drivers included. That is correct while the host owns deliveries, and the client's spawn tick is blocked anyway.
+5. **Driver stays in the cab.** `GSSWheeledVehicle:StopDrivingNoExit` is referenced from `00_Vehicle_C` and `BTT_LeaveCar_C`, which fits the products driver staying seated (step 5 above). Walker replicas follow the host's `Vehicle` flag, so the seated pose should carry over.
+6. `AGSSGameState.bSpawnNewVehiclesIsBlocked` has no Blueprint reader or writer. If native code honours it, it would be a simpler client spawn switch than blocking `TrySpawnVehicle`; untested.
+
 ### Repair customer spawn (partly traced, `2026-12-02_workshop-restore-upgrade.log` 35.444)
 
 1. (35.444) `AIManager_BP_C:TrySpawnVehicle`, `AIManager:TrySpawnVehicle` (N), as for any customer.
@@ -120,7 +131,8 @@ Which parts really broke (`bIsBroken`) isn't in the trace; the repair minigame i
 
 ### Rudy, the player's digger (static only)
 
-1. The player looks at `Digger_BP_C` (`GetInteractionName`) and presses interact; `PlayerCharacter_BP_C`'s event graph calls `PlayerVehicle:PossesPlayerVehicle` and sets `PlayerVehicle.OriginalCharacter`.
+1. The player looks at `Digger_BP_C` (`GetInteractionName`) and presses interact (`PlayerCharacter_BP_C:InpActEvt_Interaction_F_K2Node_InputActionEvent_17` *(hypothesis: the F key event)*); `PlayerCharacter_BP_C:ExecuteUbergraph_PlayerCharacter_BP` calls `PlayerVehicle:PossesPlayerVehicle` and sets `PlayerVehicle.OriginalCharacter`. That ubergraph is the **only** caller of `PossesPlayerVehicle` in the bytecode, and the call is a native straight from bytecode, so it can't be blocked itself.
+   Rudy has the same path on every machine: `/Game/Maps/Sublevels/Logic/Logic_Main.Logic_Main:PersistentLevel.Digger_BP_3`. The dunes are world-placed too (for example `/Game/Maps/Demo_map_Environment.Demo_map_Environment:PersistentLevel.Ruins_10`, plus `Ruins_` actors in `DemoMapka` and `Junkyard`), so both can be named by path.
 2. The player controller possesses the digger: `Digger_BP_C:ReceivePossessed` (sets `GSS_InteractionManager:SetCurrentMode`, HUD widget, `GSSPlayerController:FlushPressedKeys`). `UGlobalEventSubsystem.OnPlayerEnterVehicle` fires *(hypothesis: from native `PossesPlayerVehicle`)*.
 3. Driving: `PlayerVehicle:InputActionMoveForward` and friends feed PhysX (`SetThrottleInput`, `SetHandbrakeInput`). Boost heats the engine (`OverheatHandling`, `EngineCrash`, `EngineFix`); `StopIfFuelEmpty` and `InventoryComponent:AddFuel` manage its tank.
 4. Digging: `HandleOverlappingSand` finds an `ARuins` (`Digger:SetOverlappedSandDune`); filling calls `Ruins:GetStageLevel` / `Ruins:SetStageLevel` and `Digger:SetIsFull`; emptying fires `OnExcavatorBucketEmptied`.
@@ -131,8 +143,9 @@ Which parts really broke (`bIsBroken`) isn't in the trace; the repair minigame i
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| `AI_Human_C:StartAI` | post (host) | Existing customer and car spawn detection (`CustomerShare`). Delivery drivers (`Delivery_NBM_v02_C`, `Delivery_NBM_Gasoline_C`) pass here too, right after `SetupDeliveryCars`, so check how `CustomerShare` treats them |
-| `AIManager:SetupDeliveryCars` | post (host) | **Delivery vehicle spawn detection.** Truck, driver and kind (`IsProductsDeliveryTruck`, `IsFuelDeliveryTruck`, ...) in one call. Send as a vehicle replica with a kind flag |
+| `AI_Human_C:StartAI` | post (host) | Existing customer and car spawn detection (`CustomerShare`). Delivery drivers (`Delivery_NBM_v02_C`, `Delivery_NBM_Gasoline_C`) pass here too, right after `SetupDeliveryCars`, and are already sent as customers with their truck |
+| `AIManager:SetupDeliveryCars` | post (host) | Not needed for spawning (see above). Only useful if clients ever need the cargo, which they don't |
+| `ProductsTruck_BP_C:ReceiveDestroyed`, `OilTruck_BP_C:ReceiveDestroyed` | skip (client), if the `ComingVehicles` hypothesis holds | Stop a replica's destroy from re-queuing a delivery in the client's game state |
 | `00_Vehicle_C:SetupCarColors` | post (host) | Read paint (done, `CarPaint`) |
 | `00_Vehicle_C:VehicleStartSetup`, `VehiclePart:TryBroke` | post (host) | Setup type and which parts broke; needed by car services |
 | `00_Vehicle_C:VehicleInteractMode` | post (host) | Parked flag. Clients need it so the replica's doors and fuel cap become interactable |
@@ -144,7 +157,8 @@ Which parts really broke (`bIsBroken`) isn't in the trace; the repair minigame i
 | `GoToFuelMagazine_C:StartTask` (second call, from `BTT_DoActionTask_C`) / `FinishBeginTask` | post (host) | Tanker at the magazine waiting for the valve; pour done. The tank level itself goes through `fuel.md` |
 | `FuelWheel_C:Timeline_0__FinishedFunc` | post (host) | Pour start. The per-frame `AddFuel` pairs and `SpawnPouringSound` / `FadePouringSound` are too hot to hook; send start and end only |
 | `FuelWheel_C:SimpleInteraction` (S) | pre (client) | Valve open. Needed in this save; probably skipped when an automatic-valve feature is owned (`CheckIfFeatureOwned`) *(hypothesis)*. A client's click goes to the host, which runs it on its own wheel |
-| `PlayerVehicle:PossesPlayerVehicle` | pre (client) | **Seat lock.** Block it and ask the host; run it when granted |
+| `PlayerCharacter_BP_C:InpActEvt_Interaction_F_K2Node_InputActionEvent_17` | pre (every machine) | **Seat lock.** `PlayerVehicle:PossesPlayerVehicle` is native and called straight from the player's ubergraph, so block the interact event instead, and only when the player's interact target is a `APlayerVehicle` someone else holds (or not yet granted). Ask the host; when granted, call `PossesPlayerVehicle` on the digger ourselves. Fallback if the target can't be read: post-hook `Digger_BP_C:ReceivePossessed` and give the pawn back at once when denied |
+| `PlayerVehicle:PossesPlayerVehicle` | post | Seat taken: start streaming the driver's transform |
 | `PlayerVehicle:UnPossesPlayerVehicle`, `Digger_BP_C:ReceiveUnpossessed` | post | Release the seat; stop streaming |
 | `Ruins:SetStageLevel`, `Ruins:AddRemoveRuinLevel` | pre (client) / post (host) | Dune changes are world state: the client asks, the host applies and broadcasts |
 | `GSSFunctionLibrary:ResetDigger` | pre (client) | Route to the host or to the current driver |
@@ -166,34 +180,34 @@ Which parts really broke (`bIsBroken`) isn't in the trace; the repair minigame i
 
 ## Sync design (draft)
 
-The customer car path (`CustomerSpawn` with a car, `AiTransforms`, `CustomerGone`) already covers spawn, motion and removal of any AI vehicle that has a driver. New messages:
+The customer car path (`CustomerSpawn` with a car, `AiTransforms`, `CustomerGone`) already covers spawn, motion and removal of any AI vehicle that has a driver, delivery trucks and the tanker included. No separate VehicleSpawn is needed: the client can tell the kind from `vehicle_class`. New messages, in order of need:
 
 | Message | Dir | Channel | Fields |
 |---|---|---|---|
-| VehicleSpawn (or a `kind` byte added to `CustomerSpawn`) | host to all | reliable | `u32 vehicleNetId`, `u32 driverNetId`, `u8 kind` (customer, products, fuel, parts, bus), `str vehicleClass`, `u8 setup`, pose, paint |
-| VehicleState | host to all | reliable | `u32 vehicleNetId`, `u8 flags` (interact mode, lamps, alarm, hood open, doors L/R), `u8 nBroken`, `nBroken x str partName` |
+| VehicleState | host to all | reliable | `u32 vehicleNetId`, `u8 flags` (interact mode, lamps, alarm, hood open, doors L/R), `u8 nBroken`, `nBroken x str partName`. Interact mode can go through the field mirror if the BP flag is a plain field; broken parts belong to car services |
 | AiTransforms (existing) | host to all | unreliable | add a snap bit for teleports |
 | TankerPour | host to all | reliable | `u32 vehicleNetId`, `u8 state` (waiting for valve, pouring, done), `f32 truckFuelLeft` |
 | SeatRequest / SeatResult | client to host / host to all | reliable | `str vehiclePath` (world-placed, e.g. `Digger_BP_3`) or `u32 netId`, `u8 playerId`, `u8 enter`, `u8 granted` |
 | PlayerVehicleTransform | driver to host, relayed | unreliable-sequenced | `u8 playerId`, `u32 seq`, `f64 time`, pos, rot, vel, `f32 bucket` (`CurrentHoldDistance`), `u8 flags` (boost, full, handbrake) |
 | RuinStage | host to all | reliable | `str ruinPath`, `i32 stage` (owned by `world.md` / `building.md` once written) |
 
-Identity: spawned vehicles use mod net ids; world-placed ones (Rudy) use their actor path. `AGSSWheeledVehicle.VehicleID` could map saved cars across save/load and join *(hypothesis)*.
+Identity: spawned vehicles use mod net ids; world-placed ones (Rudy, `Digger_BP_3`; the dunes, `Ruins_<n>`) use their actor path, which is the same on every machine. `AGSSWheeledVehicle.VehicleID` could map saved cars across save/load and join *(hypothesis)*.
 
 ## Open questions / next traces
 
 - [x] **Trace:** products delivery with the current tracer Keep list (`2026-12-02_products-order-truck-spawn-second-order.log`). The spawner is `AIManager:TrySpawnVehicle` on the normal tick, and `AI_Human_C:StartAI` runs for the driver. The trace ended before arrival; the drive calls (`PreStartDriving`, `BTT_Drive_C`, `StopDrivingNoExit`) stayed muted.
-- [ ] **Trace:** products truck arrival and exit. Unmute `GSSWheeledVehicle:PreStartDriving`, `BTT_Drive_C:ReceiveExecuteAI`, `GSSWheeledVehicle:StopDrivingNoExit`, unload, and follow the truck to `ExitPoint_BP_C`.
+- [ ] **Trace:** products truck arrival and exit (`YYYY-MM-DD_products-truck-arrival-exit.log`). Order a few products, wait for the truck, unload it, then follow it until it disappears. `[Params]`: `GSSWheeledVehicle:StopDrivingNoExit`, `GSSWheeledVehicle:PreStartDriving`, `ProductsTruck_BP_C:SetTruckDoorsOpen`, `ProductsTruck_BP_C:ReceiveDestroyed`, `ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature`. Settles the driver staying in the cab and what `ReceiveDestroyed` does with `ComingVehicles`.
 - [x] **Trace:** fuel order and tanker (`2026-12-02_fuel-order-tanker-pour.log`). Same spawn tick, `SetupDeliveryCars` moves 100 L from `ProductsInventory` to the truck, the driver gets out, the player turns `FuelWheel_C`, the pour runs 10 s, the driver walks back. `PC_FuelOrder:OrderFuel` never showed (native). Still open: the tanker reaching an exit, and a pour into a nearly full tank.
-- [ ] **Trace:** Rudy. Walk to the digger, enter, drive a few metres with and without boost, fill the bucket at a dune, empty it, exit, then press the reset button. Watch `PlayerVehicle:PossesPlayerVehicle`, `Digger_BP_C:ReceivePossessed` / `ReceiveUnpossessed`, `PlayerVehicle:UnPossesPlayerVehicle`, `Ruins:SetStageLevel`, `Ruins:AddRemoveRuinLevel`, `GSSFunctionLibrary:ResetDigger`. Does the player pawn stay in the world (hidden) while driving?
-- [ ] **Trace:** a stuck car. Stand in front of a car driving onto the forecourt for 20 s. Watch `GSSWheeledVehicle:TryProgressUnstuck`, `GSSWheeledVehicle:Unstuck`, `GSSWheeledVehicle:EnablePhysicsAfterUnstuck`, `NewVehicleMovementComponent:TeleportToLocation`, `CarHorn`.
+- [ ] **Trace:** Rudy (`YYYY-MM-DD_rudy-drive-dig.log`). Walk to the digger, enter, drive a few metres with and without boost, fill the bucket at a dune, empty it, exit, then press the reset button. Note the time of each step. `[Params]`: `PlayerCharacter_BP_C:InpActEvt_Interaction_F_K2Node_InputActionEvent_17`, `PlayerVehicle:PossesPlayerVehicle`, `PlayerVehicle:UnPossesPlayerVehicle`, `Digger_BP_C:ReceivePossessed`, `Digger_BP_C:ReceiveUnpossessed`, `Ruins:SetStageLevel`, `Ruins:AddRemoveRuinLevel`, `GSSFunctionLibrary:ResetDigger`. Settles the entry path for the seat lock, the exit path, and whether the walking pawn stays in the world (hidden) while driving.
+- [ ] **Trace:** a stuck car (`YYYY-MM-DD_stuck-car.log`). Stand in front of a car driving onto the forecourt for 20 s. `[Params]`: `GSSWheeledVehicle:TryProgressUnstuck`, `GSSWheeledVehicle:Unstuck`, `GSSWheeledVehicle:EnablePhysicsAfterUnstuck`, `NewVehicleMovementComponent:TeleportToLocation`, `CarHorn`.
 - [x] **Trace:** a repair customer, partly (`2026-12-02_workshop-restore-upgrade.log` 35.461). `00_Vehicle_C:IsRepairQuest`, `VehiclePart:TryBroke` on three parts, `UpdateVehiclePart` on every part, `GoToCarRepair_C`. Still open: `VehicleStartSetup` was muted, and which parts end up `bIsBroken` (read it after spawn).
-- [ ] **Trace:** spawn trigger. Unmute `AISpawnPoint_BP_C:ReceiveTick` and `AISpawnPoint_BP_C:SetTime` and confirm they precede `AIManager_BP_C:TrySpawnVehicle`; also watch `AISpawnPoint:OnTrafficImpactUpdated` after a fuel price change.
+- [ ] **Trace:** spawn trigger (`YYYY-MM-DD_spawn-trigger.log`, can be folded into any other trace). Unmute `AISpawnPoint_BP_C:ReceiveTick` and `AISpawnPoint_BP_C:SetTime` and confirm they precede `AIManager_BP_C:TrySpawnVehicle`; also watch `AISpawnPoint:OnTrafficImpactUpdated` after a fuel price change.
 - [ ] **Replica cars vanishing on clients** (`customers.md`): very likely `ExitPoint_BP_C`'s overlap destroying the client's replica, since replicas keep collision. `ClientAuthority` skips that overlap on clients since 2026-12-03; confirm with a client log (`skipped exit point removing a car`) that the cars stop vanishing.
-- [ ] **Client order trucks.** The truck comes from the spawn tick that `ClientAuthority` blocks on clients, so a client's order probably gets no truck today; confirm with a client order. The plan is the host's own tick (`orders.md`). Drivers are `AI_Human_C` (`StartAI` traced), so also check that `remove_local_customers` (client start) doesn't kill a client's delivery driver.
+- [ ] **Client order trucks.** The truck comes from the spawn tick that `ClientAuthority` blocks on clients, so a client's order probably gets no truck today; confirm with a client order. The plan is the host's own tick (`orders.md`). `remove_local_customers` does remove local delivery drivers on clients (static check above), which is what we want.
+- [ ] **Delivery replica check (no tracer needed).** Host orders products and fuel in a session with a client. On the client: does the truck and tanker show up, drive in with a seated driver, park, and leave? Does the client's PC delivery status go back to idle after the host's truck leaves? Send both GSSCoop logs. Settles the `ComingVehicles` side effect.
 - [ ] **Distance-based behaviour on the host.** `DriveFasterWhenFarAwayFromPlayer` and the significance flags use the host's player. Cars near a client but far from the host may drive faster or tick less. Check with two players far apart.
 - [ ] What removes classes from `UAIManager.ComingVehicles`? No BP removes them; probably native.
-- [ ] `AGSSGameState.bSpawnNewVehiclesIsBlocked` as a simpler client spawn switch.
+- [ ] `AGSSGameState.bSpawnNewVehiclesIsBlocked`: no Blueprint uses it; try it as a client spawn switch only if blocking `TrySpawnVehicle` causes trouble.
 
 ### Randomness
 
