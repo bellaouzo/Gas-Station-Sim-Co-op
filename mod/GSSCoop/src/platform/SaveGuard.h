@@ -11,7 +11,11 @@ namespace gsscoop::platform
 // Autosaves, manual saves and the slot list. Stats and achievement files are left alone.
 bool is_world_save(std::string_view file_name);
 
-// %LOCALAPPDATA%\GSS2\Saved\SaveGames, or empty if LOCALAPPDATA is not set.
+// The engine's Saved folder name for a command line: "Saved", or "Saved_<suffix>" with
+// -saveddirsuffix=<suffix>, keeping only letters, digits and _ as the engine does.
+std::wstring saved_dir_name(std::wstring_view command_line);
+
+// %LOCALAPPDATA%\GSS2\<saved_dir_name>\SaveGames, or empty if LOCALAPPDATA is not set.
 std::filesystem::path default_save_dir();
 
 struct SaveGuardResult

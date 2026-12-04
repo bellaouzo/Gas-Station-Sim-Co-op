@@ -9,6 +9,7 @@
 
 namespace fs = std::filesystem;
 using gsscoop::platform::is_world_save;
+using gsscoop::platform::saved_dir_name;
 using gsscoop::platform::SaveGuard;
 
 namespace
@@ -68,6 +69,17 @@ TEST(saveguard_world_saves_are_slots_autosaves_and_manual_saves)
     CHECK(!is_world_save("GSS_Stats_0.sav"));
     CHECK(!is_world_save("AchievementProfile0.sav"));
     CHECK(!is_world_save("AutoSave7_DM.sav.bak"));
+}
+
+TEST(saveguard_saved_dir_follows_the_engine_suffix)
+{
+    CHECK(saved_dir_name(L"\"D:/Games/GSS2-Win64-Shipping.exe\" -windowed -log") == L"Saved");
+    CHECK(saved_dir_name(L"game.exe -windowed -saveddirsuffix=Client -log") == L"Saved_Client");
+    CHECK(saved_dir_name(L"game.exe -SavedDirSuffix=\"Two Words\" -log") == L"Saved_TwoWords");
+    CHECK(saved_dir_name(L"game.exe -saveddirsuffix=a.b-c_2,x") == L"Saved_abc_2");
+    CHECK(saved_dir_name(L"game.exe -saveddirsuffix=!! -log") == L"Saved");
+    CHECK(saved_dir_name(L"game.exe -saveddirsuffix=") == L"Saved");
+    CHECK(saved_dir_name(L"game.exe -enginesaveddirsuffix=Client") == L"Saved");
 }
 
 TEST(saveguard_untouched_saves_round_trip)

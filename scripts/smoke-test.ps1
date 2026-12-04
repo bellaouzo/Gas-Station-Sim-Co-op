@@ -6,7 +6,7 @@
   127.0.0.1 from the main menu (with LoadHostStation on it loads the host's world first). Passes when
   the client's log says it joined and the host's log says the client's player arrived.
   Needs: the mod deployed, Steam running, a save to continue, Method Auto or Direct (the client joins
-  over ENet) and SyncPlayers on. Both instances share one save folder, as in any two-instance test.
+  over ENet) and SyncPlayers on. The client keeps its saves in Saved_Client (see launch-two.ps1).
   Closes both games at the end unless -KeepOpen. Exit code 0 on pass, 1 on fail.
 .EXAMPLE
   .\scripts\smoke-test.ps1

@@ -11,6 +11,11 @@
   a hidden watcher puts the windows back until every instance has closed.
   With -Auto the host loads its latest save and hosts by itself (GSSCOOP_AUTO=host). The client is
   started once the host's log says it is hosting, and joins 127.0.0.1 from the main menu.
+  Each client keeps its saves, settings and engine logs in its own folder,
+  %LOCALAPPDATA%\GSS2\Saved_Client (Saved_Client2, ...), through the engine's -saveddirsuffix flag,
+  so its save guard never touches the host's saves. A new folder starts as a copy of the host's
+  SaveGames and Config. The mod reads the same flag, so the deployed build must have that change.
+  -ClientSaves '' puts every instance back on the host's folder.
 .EXAMPLE
   .\scripts\launch-two.ps1               # start both instances, lay them out and keep them there
   .\scripts\launch-two.ps1 -Auto         # the same, then host and join without touching the menus
@@ -24,7 +29,9 @@ param(
     [switch] $Auto,
     [int] $HostWaitSeconds = 180,
     [switch] $LayoutOnly,
-    [switch] $Watch
+    [switch] $Watch,
+    [ValidatePattern('^[A-Za-z0-9_]*$')]
+    [string] $ClientSaves = 'Client'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -37,6 +44,25 @@ if (-not (Test-Path $exe)) { throw "Game exe not found: $exe" }
 
 Add-Type -AssemblyName System.Windows.Forms
 $main = ([System.Windows.Forms.Screen]::PrimaryScreen).WorkingArea
+
+# A new client folder gets the host's saves (so Continue has something to load) and settings.
+function Initialize-ClientSaved([string] $Suffix) {
+    $root = Join-Path $env:LOCALAPPDATA 'GSS2'
+    $dir = Join-Path $root "Saved_$Suffix"
+    $saves = Join-Path $dir 'SaveGames'
+    $hostSaves = Join-Path $root 'Saved\SaveGames'
+    if (-not (Test-Path (Join-Path $saves 'SaveSlots.sav')) -and (Test-Path $hostSaves)) {
+        New-Item -ItemType Directory -Force $saves | Out-Null
+        Copy-Item (Join-Path $hostSaves '*') $saves -Force
+        Write-Host "Copied the host's saves to $saves"
+    }
+    $config = Join-Path $dir 'Config'
+    $hostConfig = Join-Path $root 'Saved\Config'
+    if (-not (Test-Path $config) -and (Test-Path $hostConfig)) {
+        Copy-Item -Recurse $hostConfig $config
+    }
+    $dir
+}
 
 function Get-Running {
     @(Get-Process -Name 'GSS2*' -ErrorAction SilentlyContinue | Sort-Object StartTime)
@@ -112,15 +138,21 @@ $resY = [math]::Round($resX * 9 / 16)
 
 # UE4SS keybinds fire in every instance, so CoopProbe gates them on GSSCOOP_ROLE.
 $procs = @()
+$clientDirs = @()
 try {
     for ($i = 0; $i -lt $Count; $i++) {
         $role = if ($i -eq 0) { 'host' } else { 'client' }
         $env:GSSCOOP_ROLE = $role
         if ($Auto) { $env:GSSCOOP_AUTO = if ($i -eq 0) { 'host' } else { 'join:127.0.0.1' } }
         $x = $main.X + $i * $colW
+        $launchArgs = @('-windowed', "-ResX=$resX", "-ResY=$resY", "-WinX=$x", "-WinY=$($main.Y)", '-log')
+        if ($i -gt 0 -and $ClientSaves) {
+            $suffix = if ($i -eq 1) { $ClientSaves } else { "$ClientSaves$i" }
+            $clientDirs += [pscustomobject]@{ Dir = (Initialize-ClientSaved $suffix); Since = (Get-Date) }
+            $launchArgs += "-saveddirsuffix=$suffix"
+        }
         $started = Get-Date
-        $procs += Start-Process -FilePath $exe -WorkingDirectory $win64 -PassThru `
-            -ArgumentList '-windowed', "-ResX=$resX", "-ResY=$resY", "-WinX=$x", "-WinY=$($main.Y)", '-log'
+        $procs += Start-Process -FilePath $exe -WorkingDirectory $win64 -PassThru -ArgumentList $launchArgs
         Write-Host "Started instance $($i + 1) as $role"
         if ($i -ge $Count - 1) { break }
         if ($Auto -and $i -eq 0) {
@@ -148,6 +180,14 @@ do {
     $ready = @($procs | Where-Object { (Get-GameWindows $_.Id).Game }).Count
 } while ($ready -lt $procs.Count -and (Get-Date) -lt $deadline)
 if ($ready -lt $procs.Count) { Write-Warning "Only $ready of $($procs.Count) instances showed their windows; laying out what is there." }
+
+# The engine writes its log under the Saved folder at startup, so a fresh log shows the flag took.
+foreach ($c in $clientDirs) {
+    $fresh = Get-ChildItem (Join-Path $c.Dir 'Logs') -Filter '*.log' -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -ge $c.Since }
+    if (-not $fresh) { Write-Warning "No new engine log in $($c.Dir)\Logs; that client may be using the host's saves." }
+    else { Write-Host "Client saves: $($c.Dir)" }
+}
 
 [void](Set-Layout $procs)
 Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @(

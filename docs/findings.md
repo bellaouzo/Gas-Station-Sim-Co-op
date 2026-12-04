@@ -153,6 +153,7 @@ The `bIsUsingP2PSockets=False` override is no longer needed for B. Keep the scri
 - [x] Script package: `/Script/GSS2`
 - [x] Test actor spawn (F6) works with `/Engine/BasicShapes/Cube.Cube`.
 - [x] Two instances on one PC: yes, using `launch-two.ps1` (with `steam_appid.txt`).
+  - **Separate save folders:** the shipping exe keeps the engine's `-saveddirsuffix=` and `UserDir=` switches. Read from its code: the saved dir is the user dir plus `Saved`, then `_<suffix>` when the suffix is not empty after dropping everything but letters, digits and `_`, then `/`. The user dir is the `UserDir=` value when given, else `%LOCALAPPDATA%\GSS2\` (the installed-game path). So `-saveddirsuffix=Client` gives `%LOCALAPPDATA%\GSS2\Saved_Client\` for saves, config and logs. Not yet confirmed in a running game.
 - [x] **Native replication spike:** the client connects and gets a PC, then both crash (see attempt 4).
 - [x] **Architecture decision:** B (custom sync). See above.
 - [x] C++ build env:
