@@ -4,6 +4,7 @@
 
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
@@ -13,17 +14,135 @@ namespace gsscoop::game
 
 using namespace RC::Unreal;
 
+struct ResolvedFunction
+{
+    struct ParamSlot
+    {
+        int offset{-1};
+        int size{};
+    };
+
+    // Both are checked on every lookup: a streamed sublevel can free a Blueprint class without a map
+    // load, and a new class can then reuse its address.
+    FWeakObjectPtr owner;
+    FWeakObjectPtr weak;
+    UFunction* function{};
+    std::size_t parms_size{};
+    std::map<std::string, ParamSlot, std::less<>> params;
+};
+
+namespace
+{
+
+struct CacheKey
+{
+    const UStruct* owner;
+    std::wstring name;
+};
+
+struct CacheKeyView
+{
+    const UStruct* owner;
+    std::wstring_view name;
+};
+
+struct CacheKeyLess
+{
+    using is_transparent = void;
+
+    template <class A, class B> bool operator()(const A& a, const B& b) const
+    {
+        if (a.owner != b.owner)
+        {
+            return std::less<const UStruct*>{}(a.owner, b.owner);
+        }
+        return std::wstring_view(a.name) < std::wstring_view(b.name);
+    }
+};
+
+std::map<CacheKey, std::shared_ptr<ResolvedFunction>, CacheKeyLess> g_cache;
+
+// Where GetFunctionByNameInChain searches: the object itself when it is a struct, else its class.
+UStruct* function_owner(UObject* self)
+{
+    UClass* cls = self->GetClassPrivate();
+    if (cls && cls->HasAllCastFlags(static_cast<EClassCastFlags>(UStruct::StaticClassCastFlags())))
+    {
+        return static_cast<UStruct*>(self);
+    }
+    return cls;
+}
+
+bool still_valid(const ResolvedFunction& entry, const UStruct* owner)
+{
+    return entry.owner.Get() == owner && (!entry.function || entry.weak.Get() == entry.function);
+}
+
+std::shared_ptr<ResolvedFunction> resolve(UObject* self, UStruct* owner, const wchar_t* function_name)
+{
+    auto entry = std::make_shared<ResolvedFunction>();
+    entry->owner = FWeakObjectPtr(owner);
+    entry->function = self->GetFunctionByNameInChain(function_name);
+    if (entry->function)
+    {
+        entry->weak = FWeakObjectPtr(entry->function);
+        entry->parms_size = static_cast<std::size_t>(entry->function->GetParmsSize());
+    }
+    return entry;
+}
+
+std::shared_ptr<ResolvedFunction> lookup(UObject* self, const wchar_t* function_name)
+{
+    UStruct* owner = function_owner(self);
+    if (!owner)
+    {
+        return resolve(self, owner, function_name);
+    }
+    auto it = g_cache.find(CacheKeyView{owner, function_name});
+    if (it == g_cache.end())
+    {
+        it = g_cache.emplace(CacheKey{owner, function_name}, nullptr).first;
+    }
+    else if (still_valid(*it->second, owner))
+    {
+        return it->second;
+    }
+    it->second = resolve(self, owner, function_name);
+    return it->second;
+}
+
+ResolvedFunction::ParamSlot find_param(UFunction* function, std::string_view name)
+{
+    ResolvedFunction::ParamSlot slot;
+    const std::wstring wide = widen(name);
+    FProperty* prop = function->FindProperty(FName(wide.c_str(), FNAME_Find));
+    if (prop && prop->HasAnyPropertyFlags(CPF_Parm))
+    {
+        slot.offset = prop->GetOffset_Internal();
+        slot.size = prop->GetSize();
+    }
+    return slot;
+}
+
+} // namespace
+
 FunctionCall::FunctionCall(UObject* self, const wchar_t* function_name) : m_self(self)
 {
     if (!self)
     {
         return;
     }
-    m_function = self->GetFunctionByNameInChain(function_name);
+    m_resolved = lookup(self, function_name);
+    m_function = m_resolved->function;
     if (m_function)
     {
-        m_parms.assign(static_cast<std::size_t>(m_function->GetParmsSize()), 0);
+        m_parms.assign(m_resolved->parms_size, 0);
     }
+}
+
+void FunctionCall::clear_cache()
+{
+    g_cache.clear();
 }
 
 void* FunctionCall::slot(std::string_view param, std::size_t size) const
@@ -32,14 +151,19 @@ void* FunctionCall::slot(std::string_view param, std::size_t size) const
     {
         return nullptr;
     }
-    const std::wstring wide = widen(param);
-    FProperty* prop = m_function->FindProperty(FName(wide.c_str(), FNAME_Find));
-    if (!prop || !prop->HasAnyPropertyFlags(CPF_Parm) || static_cast<std::size_t>(prop->GetSize()) != size ||
-        prop->GetOffset_Internal() + size > m_parms.size())
+    auto& params = m_resolved->params;
+    auto it = params.find(param);
+    if (it == params.end())
+    {
+        it = params.emplace(std::string(param), find_param(m_function, param)).first;
+    }
+    const ResolvedFunction::ParamSlot& found = it->second;
+    if (found.offset < 0 || static_cast<std::size_t>(found.size) != size ||
+        static_cast<std::size_t>(found.offset) + size > m_parms.size())
     {
         return nullptr;
     }
-    return m_parms.data() + prop->GetOffset_Internal();
+    return m_parms.data() + found.offset;
 }
 
 bool FunctionCall::set_string(std::string_view param, std::wstring_view text)

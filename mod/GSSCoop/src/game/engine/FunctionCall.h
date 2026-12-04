@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -17,9 +18,12 @@ class UFunction;
 namespace gsscoop::game
 {
 
+struct ResolvedFunction;
+
 // Calls a UFunction through ProcessEvent. The parameter block is zeroed and never constructed or
 // destroyed, so only plain-data parameters work: numbers, bools, enums, object pointers, and FString
 // inputs through set_string. Out FStrings and return FStrings are allocated by the engine and leak.
+// Lookups are cached per class and function name, game thread only.
 class FunctionCall
 {
   public:
@@ -59,10 +63,14 @@ class FunctionCall
 
     bool invoke();
 
+    // Called before a map loads, when most Blueprint classes are about to go away.
+    static void clear_cache();
+
   private:
     void* slot(std::string_view param, std::size_t size) const;
 
     RC::Unreal::UObject* m_self;
+    std::shared_ptr<ResolvedFunction> m_resolved;
     RC::Unreal::UFunction* m_function{};
     mutable std::vector<std::uint8_t> m_parms;
     std::map<std::string, std::wstring, std::less<>> m_strings;  // map nodes keep the buffers in place
