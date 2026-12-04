@@ -1,15 +1,24 @@
 #include "Check.h"
+#include "ProtocolSamples.h"
 
 #include "core/Bytes.h"
 #include "core/protocol/Protocol.h"
 #include "core/Version.h"
 
-#include <initializer_list>
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <span>
+#include <string>
+#include <utility>
+#include <variant>
 #include <vector>
 
 using namespace gsscoop::core;
+using gsscoop::test::every_message;
+using gsscoop::test::sample_transform;
 
 namespace
 {
@@ -18,18 +27,6 @@ template <class T> const T* decode_as(const Bytes& bytes, std::optional<Message>
 {
     holder = decode(bytes);
     return holder ? std::get_if<T>(&*holder) : nullptr;
-}
-
-PlayerTransform sample_transform()
-{
-    PlayerTransform t;
-    t.id = 3;
-    t.seq = 0xFFFFFFF0u;
-    t.time = 12345.678;
-    t.pose.pos = {100.5f, -20.25f, 3.0f};
-    t.pose.rot = {-10.0f, 179.5f, 0.25f};
-    t.pose.vel = {600.0f, 0.0f, -980.0f};
-    return t;
 }
 
 bool same_vec(const Vec3& a, const Vec3& b)
@@ -44,42 +41,14 @@ bool same_transform(const PlayerTransform& a, const PlayerTransform& b)
            a.pose.rot.roll == b.pose.rot.roll && same_vec(a.pose.vel, b.pose.vel);
 }
 
-std::vector<Message> every_message()
+template <std::size_t... I> constexpr auto message_types(std::index_sequence<I...>)
 {
-    return {
-        HelloMsg{k_protocol_version, "Joel", "Station_01"},
-        HelloMsg{k_protocol_version, "Joel", "Station_01", GameIdentity{"0.1.0", 1234567, {10, 20, 4000000000u}}},
-        WelcomeMsg{2, {PlayerInfo{1, "Host"}, PlayerInfo{3, "Bob"}}},
-        WelcomeMsg{2, {PlayerInfo{1, "Host"}}, GameIdentity{"0.1.0", 7, {5}}},
-        WelcomeMsg{2, {}},
-        RejectMsg{RejectReason::Full, "session is full"},
-        PlayerJoinedMsg{PlayerInfo{4, "Alice"}},
-        PlayerLeftMsg{2},
-        GoodbyeMsg{LeaveReason::Quit},
-        TransformMsg{sample_transform()},
-        ActionRequestMsg{7, 3, 12, Bytes{1, 2, 3}},
-        ActionRequestMsg{8, 3, k_no_entity, {}},
-        ActionResultMsg{7, ActionStatus::BadArgs, Bytes{9}},
-        ActionAppliedMsg{3, 12, 2, Bytes{4, 5}},
-        CustomerSpawnMsg{5, 6, "/Game/C.C_C", "/Game/V.V_C", {1, 2, 3}, {0, 90, 0}, {4, 5, 6}, {0, 180, 0},
-                         {PaintColor{"Color", 1, 0, 0, 1}}, {PaintScalar{"Dirt", 0.25f}}},
-        CustomerSpawnMsg{7, k_no_entity, "/Game/C.C_C", "", {}, {}, {}, {}},
-        CustomerGoneMsg{6},
-        AiTransformsMsg{9, 12.5, {AiPose{5, {1, 2, 3}, {0, 90, 0}}, AiPose{6, {4, 5, 6}, {0, 180, 0}}}},
-        AiTransformsMsg{10, 13.0, {}},
-        AiTransformsMsg{11, 13.5, {AiPose{7, {1, 2, 3}, {0, 0, 0}, k_pose_hidden}}},
-        CustomerAnimMsg{7, CustomerAnimKind::Action, 3},
-        CustomerAnimMsg{7, CustomerAnimKind::Dialog, -1},
-        CustomerMontageMsg{7, "CharacterMesh0", "/Game/Anims/Enter.Enter", 1.f, 0.25f},
-        HelloMsg{k_protocol_version, "Joel", "Menu_Map4", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::World},
-        HelloMsg{k_protocol_version, "Joel", "Station_01", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::Play, "Pumps42"},
-        RejectMsg{RejectReason::NoWorld, "no save"},
-        WorldBeginMsg{1300000, 0xCAFEF00Du, "AutoSave12_DM.sav", "DemoMapka"},
-        WorldChunkMsg{60000, Bytes{1, 2, 3}},
-        WorldAckMsg{120000},
-        NozzlePoseMsg{2, 4, 9, 3.25, true, {1, 2, 3}, {0, 90, 0}},
-        NozzlePoseMsg{1, 4, 10, 3.5, false, {}, {}},
-    };
+    return std::array<MsgType, sizeof...(I)>{std::variant_alternative_t<I, Message>::k_type...};
+}
+
+constexpr auto message_types()
+{
+    return message_types(std::make_index_sequence<std::variant_size_v<Message>>{});
 }
 
 } // namespace
@@ -303,6 +272,25 @@ TEST(protocol_implausible_transforms_rejected)
     CHECK(!decode(encode(spawn)).has_value());
 }
 
+TEST(protocol_every_message_has_a_sample)
+{
+    constexpr auto types = message_types();
+    std::array<bool, types.size()> seen{};
+    for (const auto& msg : every_message())
+    {
+        seen[msg.index()] = true;
+    }
+    for (std::size_t i = 0; i < types.size(); ++i)
+    {
+        if (!seen[i])
+        {
+            gsscoop::test::fail(__FILE__, __LINE__,
+                                "every_message() has no sample of type " +
+                                    std::to_string(static_cast<int>(types[i])));
+        }
+    }
+}
+
 TEST(protocol_every_message_reencodes_identically)
 {
     for (const auto& msg : every_message())
@@ -342,10 +330,16 @@ TEST(protocol_trailing_bytes_rejected)
 
 TEST(protocol_unknown_types_rejected)
 {
-    for (const std::uint8_t type : std::initializer_list<std::uint8_t>{0, 6, 9, 11, 99, 255})
+    constexpr auto known = message_types();
+    for (int type = 0; type < 256; ++type)
     {
-        CHECK(!decode(Bytes{type, 0, 0, 0}).has_value());
-        CHECK(!decode(Bytes{type}).has_value());
+        if (std::find(known.begin(), known.end(), static_cast<MsgType>(type)) != known.end())
+        {
+            continue;
+        }
+        const auto t = static_cast<std::uint8_t>(type);
+        CHECK(!decode(Bytes{t, 0, 0, 0}).has_value());
+        CHECK(!decode(Bytes{t}).has_value());
     }
 }
 
