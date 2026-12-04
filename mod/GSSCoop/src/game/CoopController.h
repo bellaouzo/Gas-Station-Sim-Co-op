@@ -40,7 +40,8 @@ class CoopController
     // game thread only
     void tick();
     // Before the engine loads any map (menu, load game, reload). The old world is about to go.
-    void on_load_map();
+    // map is the URL's map, a short name or a package path.
+    void on_load_map(std::wstring_view map);
     // The game is closing. Says goodbye to peers and leaves the dying world alone.
     void on_game_quit();
 

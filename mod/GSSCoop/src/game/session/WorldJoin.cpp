@@ -106,7 +106,7 @@ void WorldJoin::tick(double now, std::string_view map, bool in_world, UObject* c
             log_info("world", "the host's world is loaded; joining");
             m_stage = Stage::Ready;
         }
-        else if (is_menu(map) && now - m_continue_at > k_continue_retry)
+        else if (!m_load_started && is_menu(map) && now - m_continue_at > k_continue_retry)
         {
             m_stage = Stage::Continue;
             m_deadline = now + k_continue_timeout;
@@ -201,21 +201,41 @@ void WorldJoin::tick_continue(double now)
     }
 }
 
-void WorldJoin::cancel(std::string_view reason)
+bool WorldJoin::cancel(std::string_view reason)
 {
-    if (busy())
+    if (!busy())
     {
-        log_info("world", std::format("stopped loading the host's world ({})", reason));
-        reset();
+        return false;
     }
+    const bool loaded = m_load_started;
+    log_info("world", std::format("stopped loading the host's world ({})", reason));
+    reset();
+    return loaded;
 }
 
-void WorldJoin::on_load_map()
+void WorldJoin::on_load_map(std::string_view map)
 {
-    if (m_stage == Stage::Loading)
+    if (!m_written || (m_stage != Stage::Continue && m_stage != Stage::Loading))
     {
-        m_load_started = true;
+        return;
     }
+    if (is_menu(map))
+    {
+        if (m_load_started)
+        {
+            // The player left the host's world before the join finished. The saves go back with this load.
+            log_info("world", "went back to the main menu while the host's world was loading; join stopped");
+            reset();
+        }
+        return;
+    }
+    if (m_stage == Stage::Continue)
+    {
+        log_info("world", "the game started loading a save before the mod pressed Continue; it holds the host's "
+                          "world, so the join goes on");
+    }
+    m_stage = Stage::Loading;
+    m_load_started = true;
 }
 
 void WorldJoin::fail(std::string_view why, double now)

@@ -138,6 +138,13 @@ F9 worked in a normal session, so it is not debug only. `GSSFunctionLibrary:GetD
 - **SaveGuard works on files** because autosaves and F5 reach `SaveGame` from C++, which no UFunction hook sees. The traces confirm it: only the save screen's calls show `SaveGame`.
 - **Size:** world files are about 1.3 MB; the transfer allows up to 64 MiB.
 
+### Client save guard (mod)
+
+- **Arm:** `ClientSaves::before_join` backs up the world saves. `write_host_world` backs them up too, writes the host's bytes over them and skips the restore at the next map load once, so that load reads the host's world.
+- **Restore** puts the backup back and moves anything written since to `GSSCoop\set-aside\<time>`. It runs before every map load (`before_map_load`) and when a client leaves (`after_leave`, which arms again since the world in memory is still the host's).
+- **LoadMap order** (`CoopController::on_load_map`, from the engine's LoadMap pre hook): clear cached UFunctions and failed spawns, forget the menu widgets, `WorldJoin::on_load_map(<map>)`, end any session, then `before_map_load`. The map comes from the load's URL.
+- **Which load is the join's:** once the host's save is written (stages Continue and Loading), any map but the menu counts as the join's load, even when the player clicked Continue before the mod did. Before this, a hand-clicked Continue used up the skipped restore, the join then timed out and put the player's saves back while the host's world was loaded, and later autosaves landed in the real save folder. A menu load after the join's load started (the player backed out mid-load) stops the join, and the saves go back in that same load.
+
 ## Hook points
 
 | Function | Pre/Post | Use |

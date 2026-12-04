@@ -246,13 +246,14 @@ void CoopController::on_game_quit()
     log_info("session", "session ended (the game is closing)");
 }
 
-void CoopController::on_load_map()
+void CoopController::on_load_map(std::wstring_view map)
 {
     FunctionCall::clear_cache();
     ReplicaSpawner::clear_failed();
     m_menu.forget();
     m_save_share.on_load_map();
-    m_world_join.on_load_map();
+    map = map.substr(map.find_last_of(L'/') + 1);
+    m_world_join.on_load_map(narrow(map.substr(0, map.find(L'.'))));
     if (m_session)
     {
         stop("loading a map", core::LeaveReason::LeftWorld);

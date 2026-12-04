@@ -44,9 +44,11 @@ class WorldJoin
     void begin(Host host, core::SessionConfig config, std::string_view map, double now);
     // map is the current world's short name; context is any object in it, for opening the menu
     void tick(double now, std::string_view map, bool in_world, RC::Unreal::UObject* context);
-    void cancel(std::string_view reason);
-    // before the engine loads any map
-    void on_load_map();
+    // true if the host's world had started loading, so it is what the player is in now
+    bool cancel(std::string_view reason);
+    // Before the engine loads any map; map is its short name, empty if unknown. Once the host's save is
+    // written, any map but the menu is taken to be the host's world, even when the player clicked Continue.
+    void on_load_map(std::string_view map);
 
     bool busy() const { return m_stage != Stage::Idle; }
     // true while the menu's buttons should be left alone
