@@ -61,6 +61,17 @@ TEST(serve_claims_release_all_frees_one_player)
     CHECK(claims.all().empty());
 }
 
+TEST(serve_claims_may_finish)
+{
+    ServeClaims claims;
+    CHECK(claims.may_finish(2, 100));
+    claims.claim(2, 100, 10);
+    CHECK(claims.may_finish(2, 100));
+    CHECK(!claims.may_finish(3, 100));
+    CHECK(claims.release(2, 100));
+    CHECK(claims.may_finish(3, 100));
+}
+
 TEST(serve_tracker_starts_and_stops)
 {
     ServeTracker t;

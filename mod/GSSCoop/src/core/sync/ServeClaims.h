@@ -40,6 +40,8 @@ class ServeClaims
     bool release(PlayerId player, NetId customer);
     // The customer was paid for or is gone.
     void forget(NetId customer) { m_claims.erase(customer); }
+    // True if nobody claimed the customer or the player did, so a result from the player may finish it.
+    bool may_finish(PlayerId player, NetId customer) const;
     // Frees everything a leaving player held and returns those customers.
     std::vector<NetId> release_all(PlayerId player);
 

@@ -51,6 +51,12 @@ bool ServeClaims::release(PlayerId player, NetId customer)
     return true;
 }
 
+bool ServeClaims::may_finish(PlayerId player, NetId customer) const
+{
+    const Claim* c = find(customer);
+    return !c || c->player == player;
+}
+
 std::vector<NetId> ServeClaims::release_all(PlayerId player)
 {
     std::vector<NetId> freed;
