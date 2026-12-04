@@ -17,6 +17,7 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "building";
+constexpr double k_upgrade_maps_window = 5.0;
 
 const char* shown_text(core::StreamState s)
 {
@@ -133,6 +134,10 @@ void BuildingShare::apply_level(const core::BuildingLevelMsg& msg)
                   std::format("could not set {} to level {}: SetActorLevel is missing", object_name(actor), msg.level));
         return;
     }
+    if (upgrade)
+    {
+        m_upgraded_at = m_now;
+    }
     log_info(k_system, std::format("{} is now level {} like the host's ({})", object_name(actor), msg.level,
                                    upgrade ? "upgraded" : "loaded like a save"));
 }
@@ -198,6 +203,13 @@ void BuildingShare::client_maps(double now)
     }
     for (const auto& map : m_map_follower.local(MapUnlocks::unlocked(gs)))
     {
+        // An upgrade unlocks the building's addon maps by itself, as the host's own upgrade did.
+        if (m_upgraded_at && now - *m_upgraded_at < k_upgrade_maps_window)
+        {
+            m_map_follower.on_host(map);
+            log_info(k_system, std::format("map {} came with the host's building upgrade; not reported", map));
+            continue;
+        }
         m_requests.push_back(
             Request{core::k_action_map_bought, core::k_no_entity, core::encode_name_arg(map), "map " + map});
         log_info(k_system, std::format("this game bought map {} by itself; sending it to the host", map));
