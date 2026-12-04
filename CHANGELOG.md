@@ -13,13 +13,14 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Client PCs show deliveries:** a client's office PC shows the host's products truck and tanker on the road, from the moment the host queues them until they are unloaded or have poured. Protocol 31 (`DeliveryComing`).
 - **Tanker hose on clients:** a client sees the host's tanker put its hose into the station tank and hears the pour, and someone joining mid-pour sees it too. Protocol 31 (`TankerHose`).
 - **Doors, levers and switches:** the warehouse door lever and side door, the open sign, the car wash levers and the sewer doors and switches follow the host. A client's click is made in the host's game, so the host's delivery truck drives into the warehouse when a client opens it. Setting `ShareDoors`, on by default. Protocol 31 (`WorldToggles`, action 30).
-- **Shared quests:** clients follow the host's quest lines, objectives and counts. A client's own progress on a player objective goes to the host, and quest rewards are paid once, by the host. Protocol 31 (`QuestState`, `QuestReport`).
+- **Shared quests:** clients follow the host's quest lines, objectives and counts. A client's own progress on a player objective goes to the host, and quest rewards are paid once, by the host. Trash objectives count once, whoever cleans. Protocol 31 (`QuestState`, `QuestReport`).
 - **Shared trash and dirt:** litter, footprints and full trash bags are the host's, and cleaning one up on any machine removes it everywhere. A joiner gets the host's current mess, and trash in hand shows for everyone. Protocol 31 (`LitterSpawn`, `LitterGone`, `LitterAnnounce`, `LitterSynced`, action 40).
 - **Sandstorms on clients:** the host's sandstorm now runs on clients too, and its sand ruins appear and go in the same places. A joiner gets a storm already running. Protocol 31 (`GameEvents`, `RuinState`).
 - **Decorations and campers bought through the host:** a client's decoration or camper purchase is checked and paid by the host, so the same one can't be paid twice. Protocol 31 (actions 70 and 71).
 - **Tools in other players' hands:** the tool a player holds shows in their hands on everyone's screen. Protocol 31 (`ToolCarry`).
 - **Trunk loot on clients:** the trunks of the host's cars hold the same loot for clients, and each trunk can be looted once, by whoever opens it first. Protocol 31 (`TrunkLoot`, actions 80 and 81).
 - **Shared trash bins and graffiti:** a bin shows the same fill on every machine and can only be emptied once, and graffiti looks the same for everyone and goes for everyone when a wall is painted over. Protocol 31 (`BinState`, `BinFill`, action 100, the graffiti look in `LitterSpawn`).
+- **Warehouse side door key:** a client holding the key unlocks the locked side door for everyone, not just the host. Protocol 31 (action 30's unlock flag, `WorldToggles` row 7).
 - **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
 
 ### Changed
