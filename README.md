@@ -24,6 +24,7 @@ Current as of protocol 31. Each row can be switched off in `GSSCoop.ini` with th
 | Fuel tank | One station fuel tank for everyone. Fuelling a car drains it on every screen, and a tanker fills it for everyone. A client can open the tank's valve for the host's tanker and sees its hose and pour. A client's own fuel order goes to the host, which sends a tanker for it (straight into the tank if none comes within 90 s). The airport tank isn't shared. | `ShareFuelTank` |
 | Doors and switches | The warehouse door lever, the warehouse side door, the station's open sign, the car wash levers and the sewer doors and switches follow the host's game. A client's click is made by the host's own door or lever, so a delivery truck drives in whoever opens the warehouse. A locked side door opens only with the host's key. | `ShareDoors` |
 | Quests | The host's quest lines, objectives and counts show for everyone. A client's own progress on a player objective (buying, clearing trash, reading a mail) is made in the host's game, and rewards are paid once, by the host. Customers served by a client count once, through the host's game. Always on. | none |
+| Tools in hand | The tool another player holds (trash bag, broom, jerry can, hammer and the rest) shows in their hands and follows where they look. Only its look is shared. | `ShareItems` |
 | Trash and dirt | Litter, footprints and other dirt, and full trash bags, are the host's: everyone sees the same pieces and the same dirt meters, and cleaning one up removes it for everyone. Trash and bags in hand show for everyone like products. Trash bins fill and empty separately on each machine. | `ShareCustomers` |
 | Random events | The host's sandstorm reaches clients, with its sand ruins in the same places, and a ruin dug away on the host goes for everyone. Tourist buses come as the host's customers. Clients never roll their own events. | `ShareCustomers` |
 | Popularity | The host's popularity level and progress, copied every second. The number by the cash on a client's HUD follows it. | `CopyHostValues` |
@@ -31,7 +32,7 @@ Current as of protocol 31. Each row can be switched off in `GSSCoop.ini` with th
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 
 **Not synced yet:**
-- **Tools in hand and trash bins.** Tools still show only in your own game, and each machine fills and empties its own trash bins.
+- **Trash bins and what tools do.** Each machine fills and empties its own trash bins. Other players' tools show in their hands, but sweeping, painting and other tool effects beyond trash and dirt stay in the user's own game.
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **Trunk loot and the graffiti artist.** Trunks of the host's cars are empty for clients. The host's graffiti shows for everyone as dirt, but the artist himself and painting over a wall aren't shared.
 - **Employees, extra features, moving or placing shelves and decorations, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
