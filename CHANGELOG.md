@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- **Shared fuel tank:** the gas station's fuel tank is one tank on the host. A client fuelling a car drains it for everyone, and a tanker's pour fills it for everyone. A client can turn the tank's valve for the host's tanker. Setting `ShareFuelTank`, on by default. Protocol 31 (`TankLevel`, `TankDelta`, action 14).
+
+### Changed
+- **Fuel fills by clients are checked:** a client's fill now reports the litres it pumped, and the host caps the money at twice the litres times its own fuel price. The host logs both figures. Protocol 31.
+- **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
+
 ## [0.2.0-alpha] - 2026-12-04
 
 Customers are now shared: clients see and serve the host's customers and cars. Products in hand, building upgrades and bought areas, fuel prices, popularity and other players' pump nozzles sync too, and money no longer doubles on join. Leaving or losing the host goes back to the main menu with your saves restored, settings use plain names, and joining shows its progress on the main menu. Protocol 30, so every player needs 0.2.0-alpha.

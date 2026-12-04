@@ -6,13 +6,13 @@ A co-op mod for **Gas Station Simulator** (Steam app 1149620, Unreal Engine 4.27
 
 ## What syncs
 
-Current as of protocol 30. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
+Current as of protocol 31. Each row can be switched off in `GSSCoop.ini` with the setting in its last column.
 
 | What | How it works | Setting |
 |---|---|---|
 | The station itself | Joining loads the host's save first, so the building, repairs, upgrades, decorations, trash, stock and quest or tutorial progress start out as the host's. Your own saves are backed up and put back when you leave. Changes made after that aren't synced yet (see below). | `LoadHostStation` |
 | Player positions | Remote players show up as characters that walk where they walk, in a look no customer uses. Each player gets a fixed look by player id. A pump nozzle another player holds moves with them, sits in the car while they fuel and goes back to the pump when they put it down. | `ShowOtherPlayers` |
-| Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. While a client checks out a host customer, the host's game marks that customer as being served by the client. The price of a client's fuel fill still comes from the client's game. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers` |
+| Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. While a client checks out a host customer, the host's game marks that customer as being served by the client. The money for a client's fuel fill still comes from the client's game, capped by the host at twice the litres times its own price. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers` |
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `ShareTime` |
 | Shelves | Restocking, placing items by hand and sales change the same shelves for everyone. | `ShareShelves` |
@@ -20,6 +20,7 @@ Current as of protocol 30. Each row can be switched off in `GSSCoop.ini` with th
 | Products in hand | A product someone takes off a shelf or out of stock moves with them on everyone's screen, and when they drop or throw it, it lands where it landed for them. Anyone can pick it up again, but only one player can hold it at a time. | `ShareItems` |
 | Upgrades and bought areas | Building upgrades from the PC tech tree happen in the host's game, paid once from the shared wallet, and everyone sees the new level, its rooms and its cutscene. Sectors, decorations and campers bought on the PC show for everyone with their sublevels. A player who joins later gets the host's current levels and areas, even ones bought since the host's last save. A client's decoration and camper purchases still run in its own game first and are then copied to the host. | `ShareBuilding` |
 | Fuel prices | One fuel price for everyone. Any player can change it on a price board: a client's change is made by the host's board, so the pumps close and reopen only in the host's game. Every player's price signs show the price in use, and clients are brought back to the host's prices every second. | `CopyHostValues`, `RepeatHostEvents` |
+| Fuel tank | One station fuel tank for everyone. Fuelling a car drains it on every screen, and a tanker fills it for everyone. A client can open the tank's valve for the host's tanker. The airport tank isn't shared yet. | `ShareFuelTank` |
 | Popularity | The host's popularity level and progress, copied every second. The number by the cash on a client's HUD follows it. | `CopyHostValues` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
@@ -27,7 +28,7 @@ Current as of protocol 30. Each row can be switched off in `GSSCoop.ini` with th
 **Not synced yet:**
 - **Orders.** Each player orders from their own PC. The cost comes out of the shared wallet and the goods land in the shared warehouse. The delivery truck isn't synced: while sharing customers, a client's own order may get no truck at all (not confirmed yet).
 - **Trash, tools and the delivery pallet in hand.** Picking up and throwing trash, bags and tools, and carrying the pallet, still happen only in your own game.
-- **Fuel tank levels.**
+- **Airport fuel tank.** Only the gas station tank is shared. A client's own fuel order may get no tanker while sharing customers (not confirmed yet).
 - **Random events and trunk loot.** Tourist buses come as the host's customers, but graffiti and sandstorms happen only in the host's game, and trunks of the host's cars are empty for clients.
 - **Employees, extra features, moving or placing shelves and decorations, hiding owned decorations, and quest progress** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
 - **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see Playing), and quick load (F9) is off for them while joined.
@@ -36,6 +37,7 @@ Current as of protocol 30. Each row can be switched off in `GSSCoop.ini` with th
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
+| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 31 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
 

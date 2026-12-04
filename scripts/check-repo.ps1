@@ -40,19 +40,25 @@ function Test-Same([string] $what, [hashtable] $found) {
 $versionH = Read-Text 'mod/GSSCoop/src/core/Version.h'
 $readme = Read-Text 'README.md'
 $protocol = Read-Text 'docs/protocol.md'
-$compat = [regex]::Match($readme, '^\| GSSCoop \|.*\r?\n\|[-| ]+\r?\n\| *([^|]+?) *\|[^|]*\|[^|]*\| *(\d+) *\|', 'Multiline')
-if (-not $compat.Success) { Write-Fail "can't find the README compatibility table" }
+# A "main (unreleased)" first row carries a protocol bump made since the last release; the mod version
+# then comes from the first released row.
+$table = [regex]::Match($readme, '(?m)^\| GSSCoop \|.*\r?\n\|[-| ]+\r?\n((?:\|.*\r?\n?)+)')
+$compatRows = @([regex]::Matches($table.Groups[1].Value, '(?m)^\| *([^|]+?) *\|[^|]*\|[^|]*\| *(\d+) *\|'))
+if (-not $compatRows.Count) { Write-Fail "can't find the README compatibility table" }
+$compatProtocol = if ($compatRows.Count) { $compatRows[0].Groups[2].Value } else { '' }
+$released = @($compatRows | Where-Object { $_.Groups[1].Value -notmatch '^main\b' })
+$compatMod = if ($released.Count) { $released[0].Groups[1].Value } else { '' }
 
 Test-Same 'protocol version' @{
     'Version.h' = Find-Value $versionH 'k_protocol_version\s*=\s*(\d+)' 'k_protocol_version'
     'README What syncs' = Find-Value $readme 'Current as of protocol (\d+)' 'README "Current as of protocol"'
-    'README compatibility' = $compat.Groups[2].Value
+    'README compatibility' = $compatProtocol
     'protocol.md' = Find-Value $protocol '\*\*Protocol version:\*\* *(\d+)' 'the protocol.md version line'
 }
 Test-Same 'mod version' @{
     'Version.h' = Find-Value $versionH 'k_mod_version\s*=\s*"([^"]+)"' 'k_mod_version'
     'README status' = Find-Value $readme '^\*\*Status: [^(]*\(([^)]+)\)' 'the README status line'
-    'README compatibility' = $compat.Groups[1].Value
+    'README compatibility' = $compatMod
     'GSSTracer' = Find-Value (Read-Text 'mod/GSSTracer/src/dllmain.cpp') 'ModVersion = STR\("([^"]+)"\)' 'the GSSTracer ModVersion'
 }
 
