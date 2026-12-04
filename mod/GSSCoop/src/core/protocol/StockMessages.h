@@ -1,5 +1,6 @@
 #pragma once
-// Shelf and warehouse stock and station locks (docs/protocol.md); part of the Message variant.
+// Shelf and warehouse stock, station locks and pump nozzles (docs/protocol.md); part of the Message variant.
+#include "Checks.h"
 #include "MsgType.h"
 #include "core/Types.h"
 
@@ -118,6 +119,28 @@ struct LockStateMsg
 
     static constexpr auto k_fields = std::tuple{&LockStateMsg::station, &LockStateMsg::holder};
     bool valid() const { return station != k_no_entity; }
+};
+
+// Where a pump's nozzle is while a player holds it, or held = false once it is back on the pump.
+// The holder sends it to the host, which relays it to everyone else with sender set.
+struct NozzlePoseMsg
+{
+    static constexpr MsgType k_type = MsgType::NozzlePose;
+    PlayerId sender{k_no_player};
+    NetId station{k_no_entity};
+    std::uint32_t seq{};
+    double time{};  // sender clock, seconds
+    bool held{};
+    Vec3 pos;
+    Rot3 rot;
+
+    static constexpr auto k_fields =
+        std::tuple{&NozzlePoseMsg::sender, &NozzlePoseMsg::station, &NozzlePoseMsg::seq, &NozzlePoseMsg::time,
+                   &NozzlePoseMsg::held,   &NozzlePoseMsg::pos,     &NozzlePoseMsg::rot};
+    bool valid() const
+    {
+        return station != k_no_entity && seq != 0 && plausible_time(time) && plausible_pos(pos) && finite_rot(rot);
+    }
 };
 
 } // namespace gsscoop::core

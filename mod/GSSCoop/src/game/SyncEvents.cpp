@@ -98,6 +98,12 @@ bool SyncSystems::on(core::Session&, const core::ev::LockState& e, double)
     return true;
 }
 
+bool SyncSystems::on(core::Session& session, const core::ev::NozzlePose& e, double now)
+{
+    m_nozzles.on_pose(session, e.from, e.pose, now);
+    return true;
+}
+
 bool SyncSystems::on(core::Session&, const core::ev::CustomerSpawn& e, double)
 {
     m_customers.on_spawn(e.spawn);

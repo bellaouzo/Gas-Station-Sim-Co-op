@@ -28,6 +28,7 @@ enum class MsgType : std::uint8_t
     LockClaim = 60,
     LockRelease = 61,
     LockState = 62,
+    NozzlePose = 63,
     ActionRequest = 70,
     ActionResult = 71,
     ActionApplied = 72,

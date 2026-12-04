@@ -32,6 +32,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ItemTable.cpp
     src/core/sync/LockTable.cpp
     src/core/sync/MoneySync.cpp
+    src/core/sync/NozzleTable.cpp
     src/core/sync/ServeClaims.cpp
     src/core/sync/StockSync.cpp
 
@@ -106,6 +107,7 @@ add_library(${TARGET} SHARED
     src/game/session/SaveShare.cpp
     src/game/session/WorldJoin.cpp
 
+    src/game/shop/NozzleShare.cpp
     src/game/shop/ShelfShare.cpp
     src/game/shop/StationLocks.cpp
     src/game/shop/WarehouseShare.cpp

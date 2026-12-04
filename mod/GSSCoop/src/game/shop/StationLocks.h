@@ -31,6 +31,7 @@ class StationLocks
     void on_claim(core::Session& session, core::PlayerId from, core::NetId station);            // host
     void on_release(core::Session& session, core::PlayerId from, core::NetId station);          // host
     void on_state(const core::LockStateMsg& state);                                             // client
+    core::PlayerId holder(core::NetId station) const { return m_locks.holder(station); }
 
   private:
     enum class Kind
