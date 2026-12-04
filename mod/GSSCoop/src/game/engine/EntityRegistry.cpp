@@ -26,9 +26,14 @@ constexpr double k_check_interval = 2.0;
 // Save-spawned actors land on identical positions on every machine; this only absorbs float noise.
 constexpr float k_match_tolerance_cm = 10.f;
 
-// A shelf or decoration a player is still positioning; it is named once it is put down.
+// A shelf or decoration a player is still positioning; it is named once it is put down. Only those two
+// kinds: every placeable actor has the flags, trash bins included.
 bool being_placed(UObject* obj)
 {
+    if (!is_a(obj, L"Shelf") && !is_a(obj, L"DecorationBase"))
+    {
+        return false;
+    }
     return read_bool_property(obj, L"bIsGhost").value_or(false) ||
            read_bool_property(obj, L"bConstructionMode").value_or(false);
 }

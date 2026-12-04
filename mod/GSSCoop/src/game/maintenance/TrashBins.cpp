@@ -3,8 +3,11 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 
+#include <algorithm>
 #include <format>
 #include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+#include <vector>
 
 namespace gsscoop::game
 {
@@ -20,6 +23,14 @@ constexpr float k_step = 0.01f;
 bool is_bin(UObject* actor)
 {
     return actor && is_a(actor, L"TrashBin");
+}
+
+std::size_t count_bins()
+{
+    std::vector<UObject*> found;
+    UObjectGlobals::FindAllOf(STR("TrashBin"), found);
+    return static_cast<std::size_t>(
+        std::count_if(found.begin(), found.end(), [](UObject* b) { return live_actor(b); }));
 }
 
 std::string bin_level_text(const core::BinLevel& level)

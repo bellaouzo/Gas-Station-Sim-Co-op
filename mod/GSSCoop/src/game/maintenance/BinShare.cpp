@@ -89,6 +89,8 @@ void BinShare::stop()
     m_reported = 0;
     m_fixed = 0;
     m_emptied = 0;
+    m_named = static_cast<std::size_t>(-1);
+    m_warned_unnamed = false;
 }
 
 void BinShare::update(UWorld*, UObject* pawn, double now)
@@ -148,7 +150,9 @@ void BinShare::host_tick(SyncContext& ctx)
         return;
     }
     m_next_poll = ctx.now + k_poll_interval;
-    const auto changed = m_sync.changed(levels());
+    const auto all = levels();
+    note_count(all.size());
+    const auto changed = m_sync.changed(all);
     for (const auto& [bin, level] : changed)
     {
         ctx.out.broadcast(core::BinStateMsg{bin, level.capacity, level.full});
@@ -160,6 +164,25 @@ void BinShare::host_tick(SyncContext& ctx)
     if (changed.size() > k_log_each)
     {
         log_info(k_system, std::format("{} trash bins read", changed.size()));
+    }
+}
+
+// Bins get their ids from EntityRegistry's scan every 2 s, which also finds bins in sublevels that stream in
+// later, so the count is logged whenever it changes, and once when the world has bins none of which are named.
+void BinShare::note_count(std::size_t named)
+{
+    if (named != m_named)
+    {
+        m_named = named;
+        log_info(k_system, std::format("{} trash bins have ids", named));
+    }
+    if (named == 0 && !m_warned_unnamed)
+    {
+        if (const std::size_t here = count_bins(); here > 0)
+        {
+            m_warned_unnamed = true;
+            log_warn(k_system, std::format("{} trash bins are in this world but none has an id yet", here));
+        }
     }
 }
 
@@ -181,7 +204,9 @@ void BinShare::client_tick(SyncContext& ctx)
         return;
     }
     m_next_poll = ctx.now + k_poll_interval;
-    for (const auto& [bin, level] : levels())
+    const auto all = levels();
+    note_count(all.size());
+    for (const auto& [bin, level] : all)
     {
         if (const auto fix = m_sync.drift(bin, level, ctx.now, k_drift_grace))
         {

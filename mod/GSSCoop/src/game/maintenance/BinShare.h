@@ -54,6 +54,7 @@ class BinShare final : public SyncSystem
     std::map<core::NetId, core::BinLevel> levels() const;
     void host_tick(SyncContext& ctx);
     void client_tick(SyncContext& ctx);
+    void note_count(std::size_t named);
 
     bool blocks_overlap(RC::Unreal::UObject* bin);
     void on_fill(HookCall& call);        // client
@@ -80,6 +81,8 @@ class BinShare final : public SyncSystem
     std::size_t m_reported{};
     std::size_t m_fixed{};
     std::size_t m_emptied{};
+    std::size_t m_named{static_cast<std::size_t>(-1)};
+    bool m_warned_unnamed{};
 };
 
 } // namespace gsscoop::game
