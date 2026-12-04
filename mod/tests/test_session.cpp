@@ -126,6 +126,42 @@ TEST(session_host_relays_transform_to_others_only)
     CHECK(events_of<ev::RemoteTransform>(lb.client(0).events).empty());
 }
 
+TEST(session_broadcast_except_skips_the_sender)
+{
+    Loopback lb;
+    for (const char* name : {"A", "B", "C"})
+    {
+        lb.connect(name);
+    }
+    clear_all(lb, 3);
+
+    lb.host().session.broadcast_except(2, ItemTransformsMsg{2, 1, 1.0, {ItemPose{7, {}, {}}}}, Channel::Unreliable);
+    const auto& sent = lb.host().transport.sent;
+    CHECK_EQ(sent.size(), std::size_t{2});
+    for (const auto& s : sent)
+    {
+        CHECK(s.peer != Loopback::peer_of(0));
+        CHECK_EQ(s.channel, Channel::Unreliable);
+    }
+    lb.pump();
+    CHECK(events_of<ev::ItemTransforms>(lb.client(0).events).empty());
+    for (const std::size_t i : {std::size_t{1}, std::size_t{2}})
+    {
+        const auto got = events_of<ev::ItemTransforms>(lb.client(i).events);
+        CHECK(got.size() == 1 && got[0].from == 2 && got[0].transforms.poses.size() == 1);
+    }
+}
+
+TEST(session_has_clients_counts_only_welcomed_players)
+{
+    Loopback lb;
+    CHECK(!lb.host().session.has_clients());
+    lb.host().session.handle({Kind::Connected, 77, {}});
+    CHECK(!lb.host().session.has_clients());
+    lb.connect("A");
+    CHECK(lb.host().session.has_clients());
+}
+
 TEST(session_host_pose_reaches_all_clients)
 {
     Loopback lb;
