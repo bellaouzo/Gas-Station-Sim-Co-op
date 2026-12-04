@@ -1,9 +1,10 @@
 #pragma once
-// Reads, spawns, moves and removes the shelves (AShelf) and movable decorations (ADecorationBase) players
-// place in construction mode. Game thread only.
+// Reads, spawns, moves and removes the shelves (AShelf), movable decorations (ADecorationBase) and trash bins
+// (ATrashBin) players place in construction mode. Game thread only.
 #include "core/sync/PlacementSync.h"
 #include "game/engine/ReplicaSpawn.h"
 
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <Unreal/FWeakObjectPtr.hpp>
@@ -21,10 +22,14 @@ namespace gsscoop::game
 class Placements
 {
   public:
-    void clear() { m_actors.clear(); }
+    void clear()
+    {
+        m_actors.clear();
+        m_last_pose.clear();
+    }
 
     // Every live piece. Remembers each actor for actor() until the next scan. pawn is the local player:
-    // what it holds or edits with the hammer is not settled.
+    // what it holds or edits with the hammer is not settled, nor a piece that moved since the last scan.
     std::vector<core::PieceSeen> scan(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn);
     RC::Unreal::UObject* actor(core::EntityHandle handle) const;
     // The same tests scan() makes, for one actor.
@@ -34,13 +39,22 @@ class Placements
     void place(core::EntityHandle handle, const core::Vec3& pos, const core::Rot3& rot);
     void destroy(core::EntityHandle handle);
 
-    // A class this system may spawn: content (not native) and a child of Shelf or DecorationBase.
+    // For the log: counts by class, and the flags of the first few pieces.
+    std::vector<std::string> report(const std::vector<core::PieceSeen>& seen, RC::Unreal::UObject* pawn) const;
+    // For the log: the placeable the local player holds or edits with the hammer, if any.
+    std::optional<std::string> hand(RC::Unreal::UObject* pawn) const;
+
+    // A class this system may spawn: content (not native) and a child of Shelf, DecorationBase or TrashBin.
     bool placeable_class(const std::string& path);
     // Stays in place for adding, so the actor can be named before the next scan.
     void remember(RC::Unreal::UObject* actor);
 
   private:
+    core::PieceSeen seen_of(RC::Unreal::UObject* actor, RC::Unreal::UObject* held, RC::Unreal::UObject* edited,
+                            const std::string& prefix) const;
+
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;
+    std::unordered_map<core::EntityHandle, core::PieceRecord> m_last_pose;
     ReplicaSpawner m_spawner;
 };
 

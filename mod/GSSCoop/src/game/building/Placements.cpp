@@ -4,6 +4,8 @@
 #include "game/engine/Log.h"
 
 #include <cmath>
+#include <format>
+#include <map>
 #include <Unreal/AActor.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
@@ -17,9 +19,11 @@ namespace
 
 using namespace RC::Unreal;
 
-// Native classes, subclasses included: every shop shelf (00_Stand_C and its children) and every movable
-// decoration (Decoration_Base_C and its children).
-constexpr const wchar_t* k_classes[] = {L"Shelf", L"DecorationBase"};
+// Native classes, subclasses included: the three kinds the save keeps with a transform (FSavedShelves,
+// FSavedDecorations, FSavedTrashBin), so the ones a player can move.
+constexpr const wchar_t* k_classes[] = {L"Shelf", L"DecorationBase", L"TrashBin"};
+// Details for this many pieces in the scan report.
+constexpr std::size_t k_report_each = 8;
 
 bool exists(UObject* obj)
 {
@@ -44,17 +48,16 @@ std::string world_prefix(UWorld* world)
     return world ? narrow(world->GetPathName()) + ":PersistentLevel." : std::string();
 }
 
-core::PieceSeen seen_of(UObject* actor, UObject* held, UObject* edited, const std::string& prefix)
+// bIsGhost and bConstructionMode are not used to decide: in game they stayed set on placed pieces.
+std::string flags_of(UObject* actor)
 {
-    core::PieceSeen s;
-    s.handle = handle_of(actor);
-    s.record.piece_class = class_path(actor);
-    read_pose(actor, s.record.pos, s.record.rot);
-    s.record.from_level = actor->HasAnyFlags(RF_WasLoaded);
-    s.settled =
-        actor != held && actor != edited && !flag_set(actor, L"bIsGhost") && !flag_set(actor, L"bConstructionMode");
-    s.persistent = !prefix.empty() && narrow(actor->GetPathName()).starts_with(prefix);
-    return s;
+    return std::format("ghost {}, construction {}", flag_set(actor, L"bIsGhost") ? 1 : 0,
+                       flag_set(actor, L"bConstructionMode") ? 1 : 0);
+}
+
+std::string short_name(UObject* obj)
+{
+    return obj ? narrow(obj->GetClassPrivate()->GetName()) : std::string("nothing");
 }
 
 bool child_of_piece(UClass* cls)
@@ -62,7 +65,7 @@ bool child_of_piece(UClass* cls)
     for (; cls; cls = cls->GetSuperClass())
     {
         const auto name = cls->GetName();
-        if (name == STR("Shelf") || name == STR("DecorationBase"))
+        if (name == STR("Shelf") || name == STR("DecorationBase") || name == STR("TrashBin"))
         {
             return true;
         }
@@ -74,7 +77,7 @@ bool child_of_piece(UClass* cls)
 
 bool is_piece(UObject* obj)
 {
-    return is_a(obj, L"Shelf") || is_a(obj, L"DecorationBase");
+    return is_a(obj, L"Shelf") || is_a(obj, L"DecorationBase") || is_a(obj, L"TrashBin");
 }
 
 bool is_decoration(UObject* obj)
@@ -88,6 +91,21 @@ float distance_cm(const core::Vec3& a, const core::Vec3& b)
     const float dy = a.y - b.y;
     const float dz = a.z - b.z;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+core::PieceSeen Placements::seen_of(UObject* actor, UObject* held, UObject* edited, const std::string& prefix) const
+{
+    core::PieceSeen s;
+    s.handle = handle_of(actor);
+    s.record.piece_class = class_path(actor);
+    read_pose(actor, s.record.pos, s.record.rot);
+    s.record.from_level = actor->HasAnyFlags(RF_WasLoaded);
+    // In the player's hand or the hammer's, or still moving since the last scan: not put down yet.
+    const auto last = m_last_pose.find(s.handle);
+    const bool steady = last == m_last_pose.end() || core::same_pose(last->second, s.record);
+    s.settled = actor != held && actor != edited && steady;
+    s.persistent = !prefix.empty() && narrow(actor->GetPathName()).starts_with(prefix);
+    return s;
 }
 
 core::PieceSeen Placements::describe(UObject* actor, UWorld* world, UObject* pawn) const
@@ -121,7 +139,57 @@ std::vector<core::PieceSeen> Placements::scan(UWorld* world, UObject* pawn)
             out.push_back(seen_of(obj, held, edited, prefix));
         }
     }
+    m_last_pose.clear();
+    for (const auto& s : out)
+    {
+        m_last_pose.emplace(s.handle, s.record);
+    }
     return out;
+}
+
+std::vector<std::string> Placements::report(const std::vector<core::PieceSeen>& seen, UObject* pawn) const
+{
+    std::map<std::string, int> counts;
+    for (const auto& s : seen)
+    {
+        ++counts[short_class_name(s.record.piece_class)];
+    }
+    std::string kinds;
+    for (const auto& [name, n] : counts)
+    {
+        kinds += std::format("{}{} {}", kinds.empty() ? "" : ", ", n, name);
+    }
+    std::vector<std::string> lines{std::format("scan found {} pieces ({}); {}", seen.size(),
+                                               kinds.empty() ? "none" : kinds, hand(pawn).value_or("hands empty"))};
+    for (std::size_t i = 0; i < seen.size() && i < k_report_each; ++i)
+    {
+        const auto& s = seen[i];
+        UObject* obj = actor(s.handle);
+        lines.push_back(std::format("  {} at ({:.0f}, {:.0f}, {:.0f}) yaw {:.0f}: {}, {}, {}, {}",
+                                    short_class_name(s.record.piece_class), s.record.pos.x, s.record.pos.y,
+                                    s.record.pos.z, s.record.rot.yaw, s.record.from_level ? "from a level" : "spawned",
+                                    s.persistent ? "persistent level" : "sublevel", s.settled ? "settled" : "busy",
+                                    obj ? flags_of(obj) : std::string("gone")));
+    }
+    return lines;
+}
+
+std::optional<std::string> Placements::hand(UObject* pawn) const
+{
+    UObject* held = nullptr;
+    UObject* edited = nullptr;
+    busy_actors(pawn, held, edited);
+    if (edited)
+    {
+        return std::format("{} is editing {} ({}{})", short_name(held), short_name(edited), flags_of(edited),
+                           is_piece(edited) ? "" : ", not a synced kind");
+    }
+    if (held && is_a(held, L"PlaceableActor"))
+    {
+        return std::format("holding {} ({}{})", short_name(held), flags_of(held),
+                           is_piece(held) ? "" : ", not a synced kind");
+    }
+    return std::nullopt;
 }
 
 UObject* Placements::actor(core::EntityHandle handle) const

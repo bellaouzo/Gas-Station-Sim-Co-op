@@ -49,6 +49,7 @@ class PlacementShare final : public SyncSystem
     bool host() const { return m_role == core::Role::Host; }
     RC::Unreal::UWorld* world() const;
     bool near_player(const core::PieceSeen& s) const;
+    void log_scan(const std::vector<core::PieceSeen>& seen);
     void host_scan(SyncContext& ctx, const std::vector<core::PieceSeen>& seen);
     void host_name(SyncContext& ctx, const std::vector<core::PieceSeen>& strangers);
     void client_scan(SyncContext& ctx, const std::vector<core::PieceSeen>& seen);
@@ -84,6 +85,8 @@ class PlacementShare final : public SyncSystem
     bool m_named{};                        // host: the pieces there at the start are named
     bool m_synced{};                       // client: the host's list has arrived
     bool m_settle_due{};                   // client: leave this game's own unnamed pieces alone
+    bool m_reported{};                     // the first scan is logged in detail
+    std::string m_hand;                    // what the player held last scan, for the log
     std::size_t m_placed{};
     std::size_t m_moved{};
     std::size_t m_removed{};

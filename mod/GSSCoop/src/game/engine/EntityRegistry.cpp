@@ -26,13 +26,6 @@ constexpr double k_check_interval = 2.0;
 // Save-spawned actors land on identical positions on every machine; this only absorbs float noise.
 constexpr float k_match_tolerance_cm = 10.f;
 
-// A shelf or decoration a player is still positioning; it is named once it is put down.
-bool being_placed(UObject* obj)
-{
-    return read_bool_property(obj, L"bIsGhost").value_or(false) ||
-           read_bool_property(obj, L"bConstructionMode").value_or(false);
-}
-
 bool usable(UObject* obj)
 {
     return obj && !obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) &&
@@ -138,10 +131,6 @@ core::NetId EntityRegistry::add(UObject* actor)
     if (const core::NetId known = id_of(actor); known != core::k_no_entity)
     {
         return known;
-    }
-    if (being_placed(actor))
-    {
-        return core::k_no_entity;
     }
     core::EntityDesc desc;
     desc.pos = actor_location(actor);

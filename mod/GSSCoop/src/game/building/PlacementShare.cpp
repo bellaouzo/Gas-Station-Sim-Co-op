@@ -65,6 +65,8 @@ void PlacementShare::stop()
     m_named = false;
     m_synced = false;
     m_settle_due = false;
+    m_reported = false;
+    m_hand.clear();
     m_placed = 0;
     m_moved = 0;
     m_removed = 0;
@@ -115,6 +117,7 @@ void PlacementShare::tick(SyncContext& ctx)
         return;
     }
     const auto seen = m_actors.scan(world(), m_pawn.Get());
+    log_scan(seen);
     if (host())
     {
         host_scan(ctx, seen);
@@ -122,6 +125,24 @@ void PlacementShare::tick(SyncContext& ctx)
     else
     {
         client_scan(ctx, seen);
+    }
+}
+
+void PlacementShare::log_scan(const std::vector<core::PieceSeen>& seen)
+{
+    if (!m_reported)
+    {
+        m_reported = true;
+        for (const auto& line : m_actors.report(seen, m_pawn.Get()))
+        {
+            log_info(k_system, line);
+        }
+    }
+    const std::string hand = m_actors.hand(m_pawn.Get()).value_or("");
+    if (hand != m_hand)
+    {
+        log_info(k_system, hand.empty() ? "the player put down what it was placing" : "the player " + hand);
+        m_hand = hand;
     }
 }
 
