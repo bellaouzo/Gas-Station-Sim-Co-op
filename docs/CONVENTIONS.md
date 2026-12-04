@@ -120,7 +120,9 @@ Count non-blank lines. **warn** means look at it in review. **fail** means split
 
 | File | Purpose |
 |---|---|
-| `README.md` | What it is, install/uninstall, compatibility table, quickstart |
+| `README.md` | For players first: what it is, install/uninstall, hosting and joining, what syncs, compatibility table, troubleshooting. A short contributors section links to the docs below |
+| `docs/BUILDING.md` | Building, testing, checks and packaging |
+| `docs/RESEARCH-TOOLS.md` | Dumps, FModel, GSSTracer and CoopProbe |
 | `CHANGELOG.md` | [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with an `Unreleased` section on top |
 | `docs/ARCHITECTURE.md` | Codemap and invariants ([matklad style](https://matklad.github.io/2021/02/06/ARCHITECTURE.md.html)): name the files, don't link them; keep it short |
 | `docs/CONVENTIONS.md` | This file |
