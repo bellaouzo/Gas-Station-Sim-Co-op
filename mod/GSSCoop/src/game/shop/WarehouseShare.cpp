@@ -7,7 +7,6 @@
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
-#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <utility>
@@ -22,7 +21,7 @@ using namespace RC::Unreal;
 
 constexpr double k_poll_interval = 0.5;
 constexpr double k_search_interval = 2.0;
-constexpr core::NetId k_store = 1;  // StockSync key; there is one warehouse
+constexpr core::NetId k_store = 1;  // StockReplica key; there is one warehouse
 
 // UInventoryComponent.Slots is TArray<FSlotStruct> (0x78 bytes): ItemClass soft pointer at 0, QuantityItem at 0x28.
 constexpr std::size_t k_slot_stride = 0x78;
@@ -61,16 +60,14 @@ void WarehouseShare::start(SyncContext& ctx)
     m_role = ctx.role;
     m_running = true;
     m_next_poll = 0.0;
-    m_sync.reset();
-    m_pending.reset();
+    m_stock.reset();
     m_owed.clear();
 }
 
 void WarehouseShare::stop()
 {
     m_running = false;
-    m_sync.reset();
-    m_pending.reset();
+    m_stock.reset();
     m_owed.clear();
 }
 
@@ -165,22 +162,28 @@ std::optional<std::int32_t> WarehouseShare::set_amount(UObject* inv, const std::
 void WarehouseShare::tick(SyncContext& ctx)
 {
     const double now = ctx.now;
-    if (!m_running || now < m_next_poll)
+    if (!m_running || (now < m_next_poll && !m_stock.has_fresh()))
     {
         return;
     }
     m_next_poll = now + k_poll_interval;
+    const auto due = m_stock.take_due(true);
     UObject* inv = inventory(now);
     if (!inv)
     {
         return;
     }
-    if (m_pending && apply(ctx, inv, *m_pending))
+    if (!due.empty())
     {
-        m_pending.reset();  // otherwise kept and retried, like shelves
+        // kept and retried if an item couldn't be set, like shelves
+        const auto set = [&](const std::string& item, std::int32_t target) { return set_amount(inv, item, target); };
+        for (const auto& change : m_stock.apply(k_store, read(inv), set).local)
+        {
+            ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
+        }
     }
     answer_owed(ctx, inv);
-    for (const auto& change : m_sync.observe(k_store, read(inv)))
+    for (const auto& change : m_stock.observe(k_store, read(inv)))
     {
         if (m_role == core::Role::Host)
         {
@@ -222,11 +225,10 @@ void WarehouseShare::on_delta(SyncContext& ctx, core::PlayerId from, const core:
         m_owed.emplace(from, d.item);
         return;
     }
-    const std::int64_t wanted = std::int64_t{amount_of(read(inv), d.item)} + d.delta;
-    const auto target = static_cast<std::int32_t>(std::clamp<std::int64_t>(wanted, 0, INT32_MAX));
+    const std::int32_t target = core::StockReplica::target(amount_of(read(inv), d.item), d.delta);
     if (const auto actual = set_amount(inv, d.item, target))
     {
-        m_sync.set_known(k_store, d.item, *actual);
+        m_stock.set_known(k_store, d.item, *actual);
         ctx.out.broadcast(core::WarehouseStockMsg{d.item, *actual});
     }
     else
@@ -252,8 +254,7 @@ void WarehouseShare::on_contents(const core::WarehouseContentsMsg& contents)
 {
     if (m_running)
     {
-        m_pending = Pending{true, to_counts(contents.items)};
-        m_next_poll = 0.0;
+        m_stock.set_contents(k_store, to_counts(contents.items));
     }
 }
 
@@ -261,43 +262,8 @@ void WarehouseShare::on_stock(const core::WarehouseStockMsg& stock)
 {
     if (m_running)
     {
-        if (!m_pending)
-        {
-            m_pending = Pending{};
-        }
-        m_pending->counts[stock.item] = stock.amount;
-        m_next_poll = 0.0;
+        m_stock.set_stock(k_store, stock.item, stock.amount);
     }
-}
-
-bool WarehouseShare::apply(SyncContext& ctx, UObject* inv, const Pending& target)
-{
-    // Report changes made here since the last poll before overwriting them, or they would be lost.
-    for (const auto& change : m_sync.observe(k_store, read(inv)))
-    {
-        ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
-    }
-    core::StockCounts wanted = target.counts;
-    if (target.full)
-    {
-        for (const auto& item : m_sync.known_items(k_store))
-        {
-            wanted.try_emplace(item, 0);
-        }
-    }
-    bool done = true;
-    for (const auto& [item, amount] : wanted)
-    {
-        if (const auto actual = set_amount(inv, item, amount))
-        {
-            m_sync.set_known(k_store, item, *actual);
-        }
-        else
-        {
-            done = false;
-        }
-    }
-    return done;
 }
 
 } // namespace gsscoop::game

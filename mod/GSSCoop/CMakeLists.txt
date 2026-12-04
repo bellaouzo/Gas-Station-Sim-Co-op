@@ -36,6 +36,7 @@ add_library(${TARGET} SHARED
     src/core/sync/NozzleTable.cpp
     src/core/sync/PuppetLooks.cpp
     src/core/sync/ServeClaims.cpp
+    src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
 
     src/net/EnetThread.cpp

@@ -1,10 +1,9 @@
 #pragma once
 #include "game/SyncSystem.h"
-#include "core/sync/StockSync.h"
+#include "core/sync/StockReplica.h"
 
 #include <Unreal/FWeakObjectPtr.hpp>
 
-#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -37,13 +36,6 @@ class ShelfShare final : public SyncSystem
     void on_delta(SyncContext& ctx, core::PlayerId from, const core::ShelfDeltaMsg& d);  // host
     void on_contents(const core::ShelfContentsMsg& contents);                            // client
     void on_stock(const core::ShelfStockMsg& stock);                                     // client
-    // Host counts waiting for the client's shelf to resolve, or for a product class to load.
-    struct Pending
-    {
-        bool full{};  // a complete ShelfContents: anything not listed is removed
-        core::StockCounts counts;
-    };
-
     struct ClassPath
     {
         RC::Unreal::FWeakObjectPtr cls;
@@ -60,9 +52,9 @@ class ShelfShare final : public SyncSystem
                  const std::string& item);
     // returns the shelves it read, so the poll in the same tick can skip them
     std::set<core::NetId> apply_pending(SyncContext& ctx, EntityRegistry& entities, bool all);
-    bool apply(SyncContext& ctx, core::NetId id, RC::Unreal::UObject* shelf, const Pending& target);
 
-    core::StockSync m_sync;
+    // Host counts wait in it for the client's shelf to resolve, or for a product class to load.
+    core::StockReplica m_stock;
     double m_next_poll{};
     RC::Unreal::UClass* m_shelf_class{};
     std::unordered_map<std::string, RC::Unreal::FWeakObjectPtr> m_classes;
@@ -70,8 +62,6 @@ class ShelfShare final : public SyncSystem
     std::set<std::string> m_missing_logged;
     std::set<std::string> m_failed_logged;
     std::set<core::NetId> m_unknown_logged;
-    std::map<core::NetId, Pending> m_pending;
-    std::set<core::NetId> m_fresh;  // got a host update since the last tick
 };
 
 } // namespace gsscoop::game

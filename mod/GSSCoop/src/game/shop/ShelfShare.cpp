@@ -66,9 +66,7 @@ void ShelfShare::start(SyncContext& ctx)
     m_role = ctx.role;
     m_running = true;
     m_next_poll = 0.0;
-    m_sync.reset();
-    m_pending.clear();
-    m_fresh.clear();
+    m_stock.reset();
     m_paths.clear();
     m_unknown_logged.clear();
 }
@@ -76,9 +74,7 @@ void ShelfShare::start(SyncContext& ctx)
 void ShelfShare::stop()
 {
     m_running = false;
-    m_sync.reset();
-    m_pending.clear();
-    m_fresh.clear();
+    m_stock.reset();
     m_paths.clear();
     m_unknown_logged.clear();
 }
@@ -159,7 +155,7 @@ core::StockCounts ShelfShare::read(core::NetId id, UObject* shelf)
         }
     }
     // Items that just sold out may already be gone from Products; ask for them by name.
-    for (const auto& known : m_sync.known_items(id))
+    for (const auto& known : m_stock.known_items(id))
     {
         if (UClass* cls = item_class(known); cls && std::find(classes.begin(), classes.end(), cls) == classes.end())
         {
@@ -218,7 +214,7 @@ void ShelfShare::tick(SyncContext& ctx)
     }
     const bool poll = now >= m_next_poll;
     std::set<core::NetId> applied;
-    if (m_role == core::Role::Client && (poll || !m_fresh.empty()))
+    if (m_role == core::Role::Client && (poll || m_stock.has_fresh()))
     {
         applied = apply_pending(ctx, entities, poll);
     }
@@ -234,14 +230,14 @@ void ShelfShare::tick(SyncContext& ctx)
         {
             continue;
         }
-        const bool first = !m_sync.has_baseline(id);
+        const bool first = !m_stock.has_baseline(id);
         const core::StockCounts counts = read(id, shelf);
         // A shelf that streamed in mid-session: players already here never got its contents.
         if (first && m_role == core::Role::Host)
         {
             ctx.out.broadcast(contents_msg(id, counts));
         }
-        for (const auto& change : m_sync.observe(id, counts))
+        for (const auto& change : m_stock.observe(id, counts))
         {
             if (m_role == core::Role::Host)
             {
@@ -288,15 +284,14 @@ void ShelfShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::She
     {
         // Clamped by the shelf itself too: AddProduct stops at capacity, RemoveProduct at zero. The real
         // count goes back out either way, which corrects the client.
-        const auto target = std::clamp<std::int64_t>(std::int64_t{*current} + d.delta, 0, k_max_count);
-        actual = set_amount(shelf, d.item, static_cast<std::int32_t>(target));
+        actual = set_amount(shelf, d.item, core::StockReplica::target(*current, d.delta));
     }
     if (!actual)
     {
         correct(ctx, from, d.shelf, shelf, d.item);
         return;
     }
-    m_sync.set_known(d.shelf, d.item, *actual);
+    m_stock.set_known(d.shelf, d.item, *actual);
     ctx.out.broadcast(core::ShelfStockMsg{d.shelf, d.item, *actual});
 }
 
@@ -304,9 +299,9 @@ void ShelfShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::She
 void ShelfShare::correct(SyncContext& ctx, core::PlayerId to, core::NetId id, UObject* shelf,
                          const std::string& item)
 {
-    if (m_sync.has_baseline(id))
+    if (m_stock.has_baseline(id))
     {
-        ctx.out.to_player(to, core::ShelfStockMsg{id, item, m_sync.known(id, item)});
+        ctx.out.to_player(to, core::ShelfStockMsg{id, item, m_stock.known(id, item)});
     }
     else
     {
@@ -318,8 +313,7 @@ void ShelfShare::on_contents(const core::ShelfContentsMsg& contents)
 {
     if (m_running)
     {
-        m_pending[contents.shelf] = Pending{true, to_counts(contents.items)};
-        m_fresh.insert(contents.shelf);
+        m_stock.set_contents(contents.shelf, to_counts(contents.items));
     }
 }
 
@@ -327,9 +321,7 @@ void ShelfShare::on_stock(const core::ShelfStockMsg& stock)
 {
     if (m_running)
     {
-        // merged into a pending ShelfContents if there is one, otherwise it only touches this item
-        m_pending[stock.shelf].counts[stock.item] = stock.amount;
-        m_fresh.insert(stock.shelf);
+        m_stock.set_stock(stock.shelf, stock.item, stock.amount);
     }
 }
 
@@ -337,54 +329,21 @@ void ShelfShare::on_stock(const core::ShelfStockMsg& stock)
 std::set<core::NetId> ShelfShare::apply_pending(SyncContext& ctx, EntityRegistry& entities, bool all)
 {
     std::set<core::NetId> applied;
-    for (auto it = m_pending.begin(); it != m_pending.end();)
+    for (const core::NetId id : m_stock.take_due(all))
     {
-        UObject* shelf = all || m_fresh.contains(it->first) ? entities.actor(it->first) : nullptr;
-        if (shelf)
+        UObject* shelf = entities.actor(id);
+        if (!shelf)
         {
-            applied.insert(it->first);
+            continue;
         }
-        if (shelf && apply(ctx, it->first, shelf, it->second))
+        applied.insert(id);
+        const auto set = [&](const std::string& item, std::int32_t target) { return set_amount(shelf, item, target); };
+        for (const auto& change : m_stock.apply(id, read(id, shelf), set).local)
         {
-            it = m_pending.erase(it);
-        }
-        else
-        {
-            ++it;
+            ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
         }
     }
-    m_fresh.clear();
     return applied;
-}
-
-bool ShelfShare::apply(SyncContext& ctx, core::NetId id, UObject* shelf, const Pending& target)
-{
-    // Report changes made here since the last poll before overwriting them, or they would be lost.
-    for (const auto& change : m_sync.observe(id, read(id, shelf)))
-    {
-        ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
-    }
-    core::StockCounts wanted = target.counts;
-    if (target.full)
-    {
-        for (const auto& item : m_sync.known_items(id))
-        {
-            wanted.try_emplace(item, 0);
-        }
-    }
-    bool done = true;
-    for (const auto& [item, amount] : wanted)
-    {
-        if (const auto actual = set_amount(shelf, item, amount))
-        {
-            m_sync.set_known(id, item, *actual);
-        }
-        else
-        {
-            done = false;
-        }
-    }
-    return done;
 }
 
 } // namespace gsscoop::game

@@ -1,6 +1,6 @@
 #pragma once
 #include "game/SyncSystem.h"
-#include "core/sync/StockSync.h"
+#include "core/sync/StockReplica.h"
 
 #include <Unreal/FWeakObjectPtr.hpp>
 
@@ -35,26 +35,17 @@ class WarehouseShare final : public SyncSystem
     void on_contents(const core::WarehouseContentsMsg& contents);                            // client
     void on_stock(const core::WarehouseStockMsg& stock);                                     // client
 
-    struct Pending
-    {
-        bool full{};
-        core::StockCounts counts;
-    };
-
     RC::Unreal::UObject* inventory(double now);
     core::StockCounts read(RC::Unreal::UObject* inventory);
     std::optional<std::int32_t> set_amount(RC::Unreal::UObject* inventory, const std::string& item,
                                            std::int32_t target);
-    // false if some item could not be set; the caller keeps target and tries again
-    bool apply(SyncContext& ctx, RC::Unreal::UObject* inventory, const Pending& target);
     void answer_owed(SyncContext& ctx, RC::Unreal::UObject* inventory);
 
-    core::StockSync m_sync;
+    core::StockReplica m_stock;
     double m_next_poll{};
     double m_next_search{};
     bool m_owner_logged{};
     RC::Unreal::FWeakObjectPtr m_inventory;
-    std::optional<Pending> m_pending;
     std::set<std::string> m_failed_logged;
     // host: deltas that arrived while the warehouse couldn't be found; each sender gets the real count later
     std::set<std::pair<core::PlayerId, std::string>> m_owed;
