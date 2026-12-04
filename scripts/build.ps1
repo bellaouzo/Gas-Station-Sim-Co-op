@@ -5,12 +5,14 @@
   .\scripts\build.ps1                  # build GSSCoop.dll (Game__Shipping__Win64)
   .\scripts\build.ps1 -Target UE4SS    # build only UE4SS (toolchain smoke test)
   .\scripts\build.ps1 -Tests           # build + run core unit tests (no UE4SS needed)
+  .\scripts\build.ps1 -Tests -Asan     # the same with AddressSanitizer, in build\tests-asan
   .\scripts\build.ps1 -Reconfigure     # force the CMake configure step
 #>
 param(
     [string] $Target = 'GSSCoop',
     [string] $Config = 'Game__Shipping__Win64',
     [switch] $Tests,
+    [switch] $Asan,
     [switch] $Reconfigure
 )
 $ErrorActionPreference = 'Stop'
@@ -31,16 +33,25 @@ function Invoke-Checked([string[]] $cmdArgs) {
 
 # Configuring the UE4SS tree takes ~40 s. Once a build dir exists, the VS generator's ZERO_CHECK
 # project re-runs CMake by itself when a CMakeLists.txt changes, so only configure a fresh dir.
-function Initialize-BuildDir([string] $src, [string] $bin) {
+function Initialize-BuildDir([string] $src, [string] $bin, [string[]] $extra = @()) {
     if ($Reconfigure -or -not (Test-Path (Join-Path $bin 'CMakeCache.txt'))) {
-        Invoke-Checked @('-S', $src, '-B', $bin, '-G', $generator, '-A', 'x64')
+        Invoke-Checked (@('-S', $src, '-B', $bin, '-G', $generator, '-A', 'x64') + $extra)
     }
 }
 
 if ($Tests) {
     $src = Join-Path $root 'mod\tests'
-    $bin = Join-Path $root 'build\tests'
-    Initialize-BuildDir $src $bin
+    if ($Asan) {
+        $bin = Join-Path $root 'build\tests-asan'
+        Initialize-BuildDir $src $bin @('-DGSS_ASAN=ON')
+        # The ASan runtime DLL sits next to cl.exe and must match it, so take the compiler CMake picked.
+        $found = Select-String -Path (Join-Path $bin 'CMakeFiles\*\CMakeCXXCompiler.cmake') `
+            -Pattern 'set\(CMAKE_CXX_COMPILER "(.+)"\)' | Select-Object -First 1
+        if ($found) { $env:PATH = "$(Split-Path $found.Matches[0].Groups[1].Value);$env:PATH" }
+    } else {
+        $bin = Join-Path $root 'build\tests'
+        Initialize-BuildDir $src $bin
+    }
     Invoke-Checked @('--build', $bin, '--config', 'Debug')
     & (Join-Path $bin 'Debug\GSSCoopTests.exe')
     exit $LASTEXITCODE

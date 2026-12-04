@@ -54,11 +54,12 @@ inline void fail(const char* file, int line, const std::string& what)
             ::gsscoop::test::fail(__FILE__, __LINE__, #expr);                                                          \
     } while (0)
 
+// Copies both sides, since a or b may refer into a temporary that is gone before the compare.
 #define CHECK_EQ(a, b)                                                                                                 \
     do                                                                                                                 \
     {                                                                                                                  \
-        const auto& va_ = (a);                                                                                         \
-        const auto& vb_ = (b);                                                                                         \
+        const auto va_ = (a);                                                                                          \
+        const auto vb_ = (b);                                                                                          \
         if (!(va_ == vb_))                                                                                             \
             ::gsscoop::test::fail(__FILE__, __LINE__, std::string(#a " == " #b));                                      \
     } while (0)
