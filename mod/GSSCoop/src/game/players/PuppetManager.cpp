@@ -167,16 +167,24 @@ void PuppetManager::sweep_leftovers(double now)
     std::size_t removed = 0;
     for (const auto& name : classes)
     {
+        const auto wide = widen(name);
         std::vector<UObject*> found;
-        RC::Unreal::UObjectGlobals::FindAllOf(widen(name), found);
+        RC::Unreal::UObjectGlobals::FindAllOf(wide, found);
         for (UObject* obj : found)
         {
-            if (!live_actor(obj) || is_puppet(obj))
+            // FindAllOf also returns subclasses, and every NBM customer derives from the bare NBM bodies.
+            if (!live_actor(obj) || is_puppet(obj) || obj->GetClassPrivate()->GetName() != wide)
             {
                 continue;
             }
+            // The game's own despawn ends its tasks and frees any queue spot; a car it had goes too.
+            RC::Unreal::FWeakObjectPtr car(actor_field(obj, STR("Vehicle")));
             RC::Unreal::FWeakObjectPtr weak(obj);
-            destroy_actor(weak);
+            if (!FunctionCall(obj, STR("DestroySelf")).invoke())
+            {
+                destroy_actor(weak);
+            }
+            destroy_actor(car);
             ++removed;
         }
     }
