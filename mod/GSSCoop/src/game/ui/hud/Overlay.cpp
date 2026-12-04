@@ -88,6 +88,13 @@ void Overlay::check_draw_seen(double now)
     }
 }
 
+bool Overlay::has_content() const
+{
+    const auto& status = m_frame.status;
+    return (status.mode != core::UiState::Mode::Off && !status.primary.empty()) || !m_frame.toasts.empty() ||
+           (m_show_tags && !m_frame.name_tags.empty()) || m_list.rect(m_frame, 0.f).has_value();
+}
+
 UObject* Overlay::font()
 {
     if (UObject* font = m_font.Get())
@@ -124,6 +131,17 @@ void Overlay::draw(HookCall& call)
     {
         log_info("ui", std::format("first HUD draw: {}x{}, {} font", *size_x, *size_y, hud_font ? "Roboto" : "default"));
     }
+    const double now = platform::now_seconds();
+    const double dt = m_last_draw < 0 ? 0.0 : std::clamp(now - m_last_draw, 0.0, 0.25);
+    m_last_draw = now;
+    m_list.tick(!m_frame.players.empty() && list_key_held(), dt);
+    // One more frame after the last thing goes, so the toast stack forgets its positions.
+    const bool content = has_content();
+    if (!std::exchange(m_had_content, content) && !content)
+    {
+        return;
+    }
+
     const auto w = static_cast<float>(*size_x);
     const auto h = static_cast<float>(*size_y);
     const float ui = std::max(0.75f, h / 1080.f);
@@ -136,12 +154,7 @@ void Overlay::draw(HookCall& call)
         return;
     }
     m_icons.load(call.self());
-    const double now = platform::now_seconds();
-    const double dt = m_last_draw < 0 ? 0.0 : std::clamp(now - m_last_draw, 0.0, 0.25);
-    m_last_draw = now;
-
     const Point screen{w / ui, h / ui};
-    m_list.tick(!m_frame.players.empty() && list_key_held(), dt);
     if (m_show_tags)
     {
         draw_name_tags(canvas, m_icons, m_frame.name_tags, m_frame.players, screen, m_list.rect(m_frame, screen.x));
