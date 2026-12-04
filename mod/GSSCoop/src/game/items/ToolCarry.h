@@ -1,10 +1,12 @@
 #pragma once
 // Tools in other players' hands (docs/systems/interaction.md, "Tools in hand"). Each machine reports the
-// meshes of the tool its player holds (HandleActor is an AKeyItem) and where they sit; the others show
-// mesh-only copies on that player's puppet. A real tool actor would add HUD widgets and take input there,
-// so what a tool does is left to the systems it affects. Game thread only.
+// meshes of the tool its player holds (HandleActor is an AKeyItem) and how they sit in the tool; the others
+// show mesh-only copies in that player's puppet's right hand. A real tool actor would add HUD widgets and take input
+// there, so what a tool does is left to the systems it affects. Game thread only.
+#include "core/sync/ToolHold.h"
 #include "core/sync/ToolSync.h"
 #include "game/SyncSystem.h"
+#include "ToolHand.h"
 
 #include <map>
 #include <string>
@@ -42,8 +44,10 @@ class ToolCarry final : public SyncSystem
         std::vector<RC::Unreal::FWeakObjectPtr> parts; // one per state part; empty where the mesh won't load
         bool spawned{};
         RC::Unreal::FWeakObjectPtr puppet; // the one they are attached to
-        bool placed{};                     // the state's offsets are applied
+        bool scaled{};                     // the state's scales are applied
         bool failed{};                     // logged once per tool
+        core::ToolHold hold;
+        core::Box bounds; // of all parts, from the tool's root
     };
 
     // Meshes are found again now and then: items load theirs in the background.
@@ -52,6 +56,8 @@ class ToolCarry final : public SyncSystem
     void on_carry(SyncContext& ctx, core::PlayerId from, const core::ToolCarryMsg& msg);
     void read_local(RC::Unreal::UObject* pawn, double now);
     void show(RC::Unreal::UWorld* world, core::PlayerId id, Copy& copy);
+    void spawn_copy(RC::Unreal::UWorld* world, core::PlayerId id, Copy& copy);
+    void place(core::PlayerId id, RC::Unreal::UObject* puppet, Copy& copy);
     void clear_parts(Copy& copy);
     void remove(core::PlayerId id);
 
@@ -62,8 +68,10 @@ class ToolCarry final : public SyncSystem
     RC::Unreal::FWeakObjectPtr m_local_tool;
     std::vector<RC::Unreal::FWeakObjectPtr> m_local_meshes;
     double m_rescan_at{};
+    std::size_t m_described{}; // meshes the last tool log line covered
     std::string m_logged_tool;
     std::map<core::PlayerId, Copy> m_copies;
+    PuppetHands m_hands;
 };
 
 } // namespace gsscoop::game

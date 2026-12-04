@@ -1,13 +1,13 @@
 #include "ToolSync.h"
 
+#include "ToolHold.h"
+
 #include <cmath>
 
 namespace gsscoop::core
 {
 namespace
 {
-
-constexpr float k_deg = 3.14159265f / 180.f;
 
 float wrap_degrees(float deg)
 {
@@ -20,6 +20,12 @@ float angle_between(float a, float b)
     return std::abs(wrap_degrees(a - b));
 }
 
+bool turned(const Rot3& a, const Rot3& b, float deg)
+{
+    return angle_between(a.pitch, b.pitch) >= deg || angle_between(a.yaw, b.yaw) >= deg ||
+           angle_between(a.roll, b.roll) >= deg;
+}
+
 } // namespace
 
 bool same_meshes(const ToolCarryMsg& a, const ToolCarryMsg& b)
@@ -30,7 +36,8 @@ bool same_meshes(const ToolCarryMsg& a, const ToolCarryMsg& b)
     }
     for (std::size_t i = 0; i < a.parts.size(); ++i)
     {
-        if (a.parts[i].mesh != b.parts[i].mesh || a.parts[i].skeletal != b.parts[i].skeletal)
+        if (a.parts[i].mesh != b.parts[i].mesh || a.parts[i].skeletal != b.parts[i].skeletal ||
+            a.parts[i].anim != b.parts[i].anim)
         {
             return false;
         }
@@ -38,22 +45,22 @@ bool same_meshes(const ToolCarryMsg& a, const ToolCarryMsg& b)
     return true;
 }
 
-ToolPart part_in_facing(const Pose& mesh, const Vec3& scale, const Pose& pawn)
+ToolPart part_in_tool(const Pose& mesh, const Vec3& scale, const Pose& tool)
 {
-    const float c = std::cos(pawn.rot.yaw * k_deg);
-    const float s = std::sin(pawn.rot.yaw * k_deg);
-    const float dx = mesh.pos.x - pawn.pos.x;
-    const float dy = mesh.pos.y - pawn.pos.y;
     ToolPart part;
-    part.offset = {dx * c + dy * s, dy * c - dx * s, mesh.pos.z - pawn.pos.z};
-    // The pawn only turns about z, and a rotator applies yaw last, so only the yaw is relative.
-    part.rot = {wrap_degrees(mesh.rot.pitch), wrap_degrees(mesh.rot.yaw - pawn.rot.yaw), wrap_degrees(mesh.rot.roll)};
+    part.offset = unrotate(tool.rot, {mesh.pos.x - tool.pos.x, mesh.pos.y - tool.pos.y, mesh.pos.z - tool.pos.z});
+    const Rot3 rot = relative(tool.rot, mesh.rot);
+    part.rot = {wrap_degrees(rot.pitch), wrap_degrees(rot.yaw), wrap_degrees(rot.roll)};
     part.scale = scale;
     return part;
 }
 
 bool ToolReporter::moved(const ToolCarryMsg& msg) const
 {
+    if (turned(msg.grip, m_sent.grip, k_turn_deg))
+    {
+        return true;
+    }
     for (std::size_t i = 0; i < msg.parts.size(); ++i)
     {
         const ToolPart& a = msg.parts[i];
@@ -61,9 +68,7 @@ bool ToolReporter::moved(const ToolCarryMsg& msg) const
         const float dx = a.offset.x - b.offset.x;
         const float dy = a.offset.y - b.offset.y;
         const float dz = a.offset.z - b.offset.z;
-        if (dx * dx + dy * dy + dz * dz >= k_move_cm * k_move_cm ||
-            angle_between(a.rot.pitch, b.rot.pitch) >= k_turn_deg ||
-            angle_between(a.rot.yaw, b.rot.yaw) >= k_turn_deg || angle_between(a.rot.roll, b.rot.roll) >= k_turn_deg)
+        if (dx * dx + dy * dy + dz * dz >= k_move_cm * k_move_cm || turned(a.rot, b.rot, k_turn_deg))
         {
             return true;
         }

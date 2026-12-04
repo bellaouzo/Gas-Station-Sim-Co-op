@@ -1,6 +1,6 @@
 # Interaction & held items
 
-> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools in hand show on the holder's puppet as plain meshes (`game/items/ToolCarry`, message 200), untested with two players; what a tool does is not synced. The pallet shows the same way (`orders.md`); bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
+> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools in hand show in the holder's puppet's right hand as plain meshes, skeletal ones animated (`game/items/ToolCarry`, message 200), untested with two players; what a tool does is not synced. The pallet shows the same way (`orders.md`); bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log`, `research/traces/2026-12-01_probe-reads-shelf-trash-time.log`, `research/traces/2026-12-02_item-drop-throw-litter.log` (GSSTracer, with parameter values), dump builds `research/dumps/build-22000268` and `research/dumps/build-22000268-full` (bytecode).
 > **Needed by:** "Item pickup, drop and throw sync".
 
@@ -233,13 +233,32 @@ Hypotheses this rests on, for the first two-player test:
 ### Implemented: tools in hand (`game/items/ToolCarry`)
 
 `ToolCarry` (message 200) in the reserved range; `docs/protocol.md` still needs its row. `[Sharing] ShareItems`. It works like the pallet's `PalletCarry`:
-- Each machine reads its own pawn's `HandleActor` every frame. If it is an `AKeyItem`, `ToolMeshes` lists the tool's visible mesh components that have a mesh (at most 4, found again every second because items load meshes in the background) and reads each one's world pose and scale. `core::part_in_facing` turns that into an offset in the pawn's facing and a rotation relative to its yaw.
-- `core::ToolReporter` sends it when the tool or its meshes change, and again when a part moves 5 cm or turns 8 degrees, at most 10 times a second. An empty `tool_class` means the tool was put away. The host relays it with `sender` set, and `core::ToolBoard` gives a joining player the current holders.
-- The others spawn a `StaticMeshActor` or `SkeletalMeshActor` per part with the same mesh and no collision, attach it to the holder's puppet and set the offset, rotation and scale. Nothing of the tool's own class runs there, so there are no widgets, markers or input on the wrong screen, and nobody can pick it up.
+- Each machine reads its own pawn's `HandleActor` every frame. If it is an `AKeyItem`, `ToolMeshes` lists the tool's visible mesh components that have a mesh (at most 4, found again every second because items load meshes in the background). Each part is sent relative to the tool actor's root (`core::part_in_tool`), and the root's turn relative to the holder's view (`GetControlRotation`) goes in `grip`. Looking up or down no longer changes anything; only the tool's own animation or a turn in view does.
+- A skeletal part also sends its animation: the component's `AnimClass` in Blueprint mode, or the animation it plays in single-node mode (`AnimSingleNodeInstance:GetAnimationAsset`, else `AnimationData`). The bag tool's mesh is `TrashBag_SK` with `/Game/Assets/Characters/Props/TrashBag_SK/TrashBagAnimBp.TrashBagAnimBp_C` (flow H trace).
+- `core::ToolReporter` sends it when the tool, its meshes or their animations change, and again when a part moves 5 cm or a part or the grip turns 8 degrees, at most 10 times a second. An empty `tool_class` means the tool was put away. The host relays it with `sender` set, and `core::ToolBoard` gives a joining player the current holders.
+- The others spawn a `StaticMeshActor` or `SkeletalMeshActor` per part with the same mesh and no collision, and attach it to the holder's puppet. A skeletal copy gets the animation: `SetAnimClass` for an anim Blueprint, `PlayAnimation` (looping) for a single animation. An anim Blueprint that reads its owner finds a `SkeletalMeshActor` there, its casts fail and it keeps its default values. If no anim instance comes up, the copy stays in its reference pose and one warning is logged. Nothing of the tool's own class runs there, so there are no widgets, markers or input on the wrong screen, and nobody can pick it up.
+- **In the hand.** `PuppetHands` (`game/items/ToolHand`) finds the right hand on the puppet's `Mesh` once per puppet: first a socket for held things (`RightHandSocket`, `hand_rSocket`, `Hand_R_Socket`, `RHandSocket`, `hand_r_socket`, `Hand_RSocket`), then the bones through `GetNumBones` / `GetBoneName` and `core::pick_hand_bone` (known names such as `hand_r`, `RightHand`, `Bip01 R Hand`, then any name with "hand" and a right-side marker that isn't a finger, twist or IK bone). The bone names of the NPC skeletons aren't in the dumps, so which one wins is logged. Without one (or for the fallback cube) the hand is taken as 15 cm ahead and 25 cm right of the puppet's centre.
+- Every frame `core::tool_root` puts the tool's root at the hand from the hand's position and the puppet's yaw only. The hand bone's own axes are unknown, so its rotation isn't used. The parts follow the root at their sent offsets.
+- The copy's box (`GetActorBounds` with every part placed from a root at the origin) is taken once at spawn for the upright holds.
+
+**Hold table** (`core::hold_for`, `core/sync/ToolHold.cpp`). The first entry whose name is part of the tool's class name or one of its parents' (Blueprint or native) wins. Offsets are from the hand in the puppet's facing (x forward, y right, z up, cm). The values are guesses from what the tools are, not measured on their meshes.
+
+| Name | Hold | Offset | Turn | Grip height |
+|---|---|---|---|---|
+| `BigTrashBag` (bag tool) | upright | 0, 0, -6 | none | 1 (hangs from the top of its box) |
+| `MoneyBag` (dirty money bag) | upright | 0, 0, -6 | none | 1 |
+| `JerryCan` | upright | 0, 0, -6 | none | 1 (by the handle on top) |
+| `Broom` | upright | 10, 0, 0 | pitch 15 (bottom forward) | 0.75 |
+| `Shovel` | upright | 10, 0, 0 | pitch 15 | 0.75 |
+| `Plunger` | upright | 8, 0, 0 | pitch 10 | 0.8 |
+| anything else (hammer, vacuum gun, lock pick, spray, brush...) | as seen | 0, 0, 0 | the holder's `grip` | n/a |
+
+- **Upright:** the tool stands on its longest side when that is clearly (1.5 times) longer than its height, so a broom modelled lying down stands up; the point `grip height` of the way up that side, in the middle of the box, sits at the hand. With no box it is placed like "as seen" without the grip turn.
+- **As seen:** the root is at the hand, turned the way the holder sees the tool in first person (relative to the view) but about the puppet's yaw, so it doesn't tilt when the holder looks up or down.
 
 Hypotheses for the first test:
-- A tool's world pose is what the holder sees in first person, so on the puppet it hangs in front of the chest at about eye height, like held products do.
-- A skeletal tool shows in its reference pose (no anim Blueprint on the copy). Material changes made at run time (a paint brush's colour) don't show.
+- The tool's root is where the first-person hand holds it (`SpawnTool` attaches it with `K2_AttachToComponent`). The holder logs what the root is attached to and at which socket, so the first test shows it.
+- A broom stood on its long side may come out brush up; the box can't tell which end is which. Material changes made at run time (a paint brush's colour) don't show.
 
 ## Tools
 
@@ -270,7 +289,7 @@ A real copy would put markers and widgets on the other player's screen and could
 
 Things held that are not `AKeyItem` and so not tools here: the fuel nozzle (`NozzleShare`, `fuel.md`), the pallet (`PalletCarry`, `orders.md`), products and trash (item sync above), `APickableTool` (the junkyard multitool, a plain `AActor`), and props that only employees hold (`EmployeeBroom_C`, `PaintRollerNPC_Bp_C`, `Employee_Scanner_C`).
 
-**What a puppet shows in its hands.** Puppets have no hand attachment of their own (`PuppetManager`). Products and trash are the real actors following the holder's streamed pose, so they float where the holder's hand is rather than on the puppet, and the two streams can drift apart by a frame or two. The pallet (`PalletCarry`), tools (`ToolCarry`) and the nozzle (`NozzleShare`) are plain copies placed from the puppet or the holder's stream. None of them uses the puppet's hand bone.
+**What a puppet shows in its hands.** Puppets have no hand attachment of their own (`PuppetManager`). Products and trash are the real actors following the holder's streamed pose, so they float where the holder's hand is rather than on the puppet, and the two streams can drift apart by a frame or two. The pallet (`PalletCarry`) and the nozzle (`NozzleShare`) are plain copies placed from the puppet or the holder's stream. Tools (`ToolCarry`) are the only copies placed at the puppet's right hand bone (position only, see "Implemented: tools in hand").
 
 ## Open questions / next traces
 
@@ -289,7 +308,7 @@ Things held that are not `AKeyItem` and so not tools here: the fuel nozzle (`Noz
 - [x] **Identity check.** Two instances on the same save: all 3786 level-placed actor names match. The ~330 differences per side are runtime spawns (`_2147...` suffix), which need ids from the host.
 - [x] **A released item until it rests.** There is no rest call (flow J): `HandleLanding`, `GetProductLanded` and `SetThrowStatus` never fire, and `DeactivatePhysicsOnTimer` repeats every few seconds while the item lies there. Trash adds `ReceiveHit` while it bounces. A dropped or thrown product stayed in the world for the 28 s to the end of the trace. Still open, needs a CoopProbe read: how long an item keeps moving, and whether `AItem.OwnerCharacter` clears on release.
 - [x] **Small litter into a small bin.** `Trash_Paper_2_C` into `Trashcan_BP2` is credited inside `Item:UseItem` at release, with `UpdateTrashBinCapacity(25)` twice like the bag (flow J.7). No destroy within 3 s; whether small litter is removed later is unconfirmed.
-- [ ] **Two-player test of tools.** Each player takes the broom, the bag tool and the jerry can from the wheel, walks and looks up and down, then puts it away. The other should see the tool on the puppet and see it go. The `[GSSCoop/items]` lines name each tool.
+- [ ] **Two-player test of tools.** Each player takes the broom, the bag tool, the jerry can, the hammer and the vacuum gun from the wheel, walks and looks up and down, then puts it away. The other should see the tool in the puppet's right hand, the bag animated, and see it go. The `[GSSCoop/items]` lines name each tool, the hand bone and each copy's animation; tune the hold table from them.
 - [ ] **Can a tool be dropped or thrown?** RMB with each tool in a GSSTracer run with `Item:UseItem` under `[Params] Functions`; watch whether `HandleActor` clears while the tool actor lives.
 - [ ] **Dump the tool Blueprints.** `scripts/dump-game.ps1 -Full` while holding each tool, so their BP classes and bytecode (BeginPlay, input) are in the dump.
 - [ ] **Trace:** thrown trash hitting a customer from a client. Which machine runs `OnAiCharacterOverlap` and the damage, and does the customer react on both?

@@ -1,8 +1,10 @@
 #pragma once
 // Reads the meshes of a held tool and builds plain mesh copies of them for ToolCarry. Game thread only.
 #include "core/protocol/Protocol.h"
+#include "core/sync/ToolHold.h"
 #include "core/Types.h"
 
+#include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
@@ -21,15 +23,25 @@ bool is_tool(RC::Unreal::UObject* actor);
 // The tool's visible mesh components that have a mesh set, at most k_max_tool_parts.
 std::vector<RC::Unreal::FWeakObjectPtr> tool_meshes(RC::Unreal::UObject* tool);
 
-// The component's mesh and where it is from the pawn. False if it is gone, hidden or has no mesh.
-bool read_part(RC::Unreal::UObject* component, const core::Pose& pawn, core::ToolPart& out);
+// The component's mesh, animation and where it is from the tool actor's root at tool. False if it is gone,
+// hidden or has no mesh.
+bool read_part(RC::Unreal::UObject* component, const core::Pose& tool, core::ToolPart& out);
+// Where the pawn looks; its rotation if it has no controller.
+core::Rot3 view_rotation(RC::Unreal::UObject* pawn);
+// What the tool is attached to and how its meshes animate, for the log.
+std::string describe_tool(RC::Unreal::UObject* tool, const std::vector<RC::Unreal::FWeakObjectPtr>& meshes);
 
 // A StaticMeshActor or SkeletalMeshActor showing the part's mesh, without collision. Null if the mesh
 // can't be loaded.
 RC::Unreal::UObject* spawn_part(RC::Unreal::UWorld* world, const core::ToolPart& part);
+// Gives a skeletal copy the part's anim Blueprint or animation. False if there is one and it didn't take.
+bool animate_part(RC::Unreal::UObject* actor, const core::ToolPart& part);
+// The copy's box once placed at its part's offset from a root at the origin.
+core::Box part_bounds(RC::Unreal::UObject* actor, const core::ToolPart& part);
 
-// Hangs the copy on the puppet at the part's offset, rotation and scale.
-void attach_part(RC::Unreal::UObject* actor, RC::Unreal::UObject* puppet, const core::ToolPart& part);
-void place_part(RC::Unreal::UObject* actor, const core::ToolPart& part);
+// Hangs the copy on the puppet so it moves with it between placements.
+void attach_part(RC::Unreal::UObject* actor, RC::Unreal::UObject* puppet);
+void set_part_scale(RC::Unreal::UObject* actor, const core::Vec3& scale);
+void set_world_pose(RC::Unreal::UObject* actor, const core::Pose& at);
 
 } // namespace gsscoop::game

@@ -8,8 +8,10 @@
 #include "game/engine/ReplicaSpawn.h"
 
 #include <cstdint>
+#include <format>
 #include <Unreal/AActor.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
+#include <Unreal/NameTypes.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -22,7 +24,6 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr std::uint8_t k_snap = 2;       // EAttachmentRule::SnapToTarget
 constexpr std::uint8_t k_keep_world = 1; // EAttachmentRule::KeepWorld
 constexpr std::uint8_t k_movable = 2;    // EComponentMobility::Movable
 
@@ -63,6 +64,40 @@ template <class T> T read_component(UObject* component, const wchar_t* function,
 {
     FunctionCall call(component, function);
     return call.invoke() ? call.get<T>("ReturnValue").value_or(fallback) : fallback;
+}
+
+std::string path_of(UObject* obj)
+{
+    return obj ? narrow(obj->GetPathName()) : std::string();
+}
+
+// The anim Blueprint class in Blueprint mode, or the animation a single-node component plays.
+std::string anim_of(UObject* component)
+{
+    constexpr std::uint8_t k_single_node = 1; // EAnimationMode::AnimationSingleNode
+    const auto* mode = component->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AnimationMode"));
+    if (!mode || *mode != k_single_node)
+    {
+        return path_of(field_object(component, STR("AnimClass")));
+    }
+    FunctionCall instance(component, STR("GetAnimInstance"));
+    UObject* single = instance.invoke() ? instance.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    FunctionCall asset(single, STR("GetAnimationAsset"));
+    if (single && asset.valid() && asset.invoke())
+    {
+        if (UObject* playing = asset.get<UObject*>("ReturnValue").value_or(nullptr))
+        {
+            return path_of(playing);
+        }
+    }
+    // FSingleAnimationPlayData starts with AnimToPlay.
+    auto* const* data = component->GetValuePtrByPropertyNameInChain<UObject*>(STR("AnimationData"));
+    return path_of(data ? *data : nullptr);
+}
+
+UObject* actor_mesh(UObject* actor, bool skeletal)
+{
+    return field_object(actor, skeletal ? STR("SkeletalMeshComponent") : STR("StaticMeshComponent"));
 }
 
 void set_mobility(UObject* component)
@@ -113,7 +148,7 @@ std::vector<FWeakObjectPtr> tool_meshes(UObject* tool)
     return out;
 }
 
-bool read_part(UObject* component, const core::Pose& pawn, core::ToolPart& out)
+bool read_part(UObject* component, const core::Pose& tool, core::ToolPart& out)
 {
     if (!component || component->IsUnreachable() || !shown(component))
     {
@@ -128,10 +163,50 @@ bool read_part(UObject* component, const core::Pose& pawn, core::ToolPart& out)
     at.pos = read_component<core::Vec3>(component, STR("K2_GetComponentLocation"), {});
     at.rot = read_component<core::Rot3>(component, STR("K2_GetComponentRotation"), {});
     const core::Vec3 scale = read_component<core::Vec3>(component, STR("K2_GetComponentScale"), {1.f, 1.f, 1.f});
-    out = core::part_in_facing(at, scale, pawn);
+    out = core::part_in_tool(at, scale, tool);
     out.mesh = narrow(mesh->GetPathName());
     out.skeletal = skeletal(component);
+    out.anim = out.skeletal ? anim_of(component) : std::string();
     return true;
+}
+
+core::Rot3 view_rotation(UObject* pawn)
+{
+    FunctionCall call(pawn, STR("GetControlRotation"));
+    if (call.invoke())
+    {
+        if (const auto rot = call.get<core::Rot3>("ReturnValue"))
+        {
+            return *rot;
+        }
+    }
+    core::Vec3 pos;
+    core::Rot3 rot;
+    read_pose(pawn, pos, rot);
+    return rot;
+}
+
+std::string describe_tool(UObject* tool, const std::vector<FWeakObjectPtr>& meshes)
+{
+    FunctionCall root(tool, STR("K2_GetRootComponent"));
+    UObject* root_component = root.invoke() ? root.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    FunctionCall parent(root_component, STR("GetAttachParent"));
+    UObject* on = root_component && parent.invoke() ? parent.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    FunctionCall socket(root_component, STR("GetAttachSocketName"));
+    const FName socket_name =
+        root_component && socket.invoke() ? socket.get<FName>("ReturnValue").value_or(FName()) : FName();
+    std::string text = std::format("attached to {} at '{}'", on ? narrow(on->GetName()) : std::string("nothing"),
+                                   narrow(socket_name.ToString()));
+    for (const auto& weak : meshes)
+    {
+        UObject* component = weak.Get();
+        if (component && skeletal(component))
+        {
+            const std::string anim = anim_of(component);
+            text += std::format("; {} animates with '{}'", narrow(component->GetName()), anim);
+        }
+    }
+    return text;
 }
 
 UObject* spawn_part(UWorld* world, const core::ToolPart& part)
@@ -151,8 +226,7 @@ UObject* spawn_part(UWorld* world, const core::ToolPart& part)
         return nullptr;
     }
     actor->SetActorEnableCollision(false);
-    UObject* component = field_object(actor, part.skeletal ? STR("SkeletalMeshComponent") : STR("StaticMeshComponent"));
-    if (component)
+    if (UObject* component = actor_mesh(actor, part.skeletal))
     {
         set_mobility(component);
         FunctionCall set_mesh(component, part.skeletal ? STR("SetSkeletalMesh") : STR("SetStaticMesh"));
@@ -164,33 +238,75 @@ UObject* spawn_part(UWorld* world, const core::ToolPart& part)
     return actor;
 }
 
-void attach_part(UObject* actor, UObject* puppet, const core::ToolPart& part)
+bool animate_part(UObject* actor, const core::ToolPart& part)
+{
+    if (!part.skeletal || part.anim.empty())
+    {
+        return true;
+    }
+    UObject* component = actor_mesh(actor, true);
+    UObject* anim = find_or_load_object(part.anim);
+    if (!component || !anim)
+    {
+        return false;
+    }
+    // An anim Blueprint that reads its owner finds a SkeletalMeshActor there; its casts fail and it keeps
+    // its defaults, which for a held tool is the idle look.
+    if (anim->IsA<UClass>())
+    {
+        FunctionCall set_class(component, STR("SetAnimClass"));
+        if (!set_class.set<UObject*>("NewClass", anim) || !set_class.invoke())
+        {
+            return false;
+        }
+        FunctionCall instance(component, STR("GetAnimInstance"));
+        return instance.invoke() && instance.get<UObject*>("ReturnValue").value_or(nullptr) != nullptr;
+    }
+    FunctionCall play(component, STR("PlayAnimation"));
+    return play.set<UObject*>("NewAnimToPlay", anim) && play.set<bool>("bLooping", true) && play.invoke();
+}
+
+core::Box part_bounds(UObject* actor, const core::ToolPart& part)
+{
+    set_part_scale(actor, part.scale);
+    set_world_pose(actor, core::Pose{part.offset, part.rot, {}});
+    FunctionCall call(actor, STR("GetActorBounds"));
+    if (!call.set<bool>("bOnlyCollidingComponents", false) || !call.invoke())
+    {
+        return {};
+    }
+    const core::Vec3 origin = call.get<core::Vec3>("Origin").value_or(core::Vec3{});
+    const core::Vec3 extent = call.get<core::Vec3>("BoxExtent").value_or(core::Vec3{});
+    return {{origin.x - extent.x, origin.y - extent.y, origin.z - extent.z},
+            {origin.x + extent.x, origin.y + extent.y, origin.z + extent.z}};
+}
+
+void attach_part(UObject* actor, UObject* puppet)
 {
     FunctionCall call(actor, STR("K2_AttachToActor"));
-    if (call.set<UObject*>("ParentActor", puppet) && call.set<std::uint8_t>("LocationRule", k_snap) &&
-        call.set<std::uint8_t>("RotationRule", k_snap) && call.set<std::uint8_t>("ScaleRule", k_keep_world))
+    if (call.set<UObject*>("ParentActor", puppet) && call.set<std::uint8_t>("LocationRule", k_keep_world) &&
+        call.set<std::uint8_t>("RotationRule", k_keep_world) && call.set<std::uint8_t>("ScaleRule", k_keep_world))
     {
         call.invoke();
     }
-    place_part(actor, part);
 }
 
-void place_part(UObject* actor, const core::ToolPart& part)
+void set_part_scale(UObject* actor, const core::Vec3& scale)
 {
-    FunctionCall location(actor, STR("K2_SetActorRelativeLocation"));
-    if (location.set<core::Vec3>("NewRelativeLocation", part.offset) && location.set<bool>("bTeleport", true))
+    FunctionCall call(actor, STR("SetActorScale3D"));
+    if (call.set<core::Vec3>("NewScale3D", scale))
     {
-        location.invoke();
+        call.invoke();
     }
-    FunctionCall rotation(actor, STR("K2_SetActorRelativeRotation"));
-    if (rotation.set<core::Rot3>("NewRelativeRotation", part.rot) && rotation.set<bool>("bTeleport", true))
+}
+
+void set_world_pose(UObject* actor, const core::Pose& at)
+{
+    FunctionCall call(actor, STR("K2_SetActorLocationAndRotation"));
+    if (call.set<core::Vec3>("NewLocation", at.pos) && call.set<core::Rot3>("NewRotation", at.rot) &&
+        call.set<bool>("bTeleport", true))
     {
-        rotation.invoke();
-    }
-    FunctionCall scale(actor, STR("SetActorScale3D"));
-    if (scale.set<core::Vec3>("NewScale3D", part.scale))
-    {
-        scale.invoke();
+        call.invoke();
     }
 }
 

@@ -49,6 +49,7 @@ add_library(${TARGET} SHARED
     src/core/sync/StockSync.cpp
     src/core/sync/TankerHoseSync.cpp
     src/core/sync/ToggleSync.cpp
+    src/core/sync/ToolHold.cpp
     src/core/sync/ToolSync.cpp
     src/core/sync/TrunkSync.cpp
     src/core/sync/VehicleCall.cpp
@@ -120,6 +121,7 @@ add_library(${TARGET} SHARED
     src/game/items/ItemReplicas.cpp
     src/game/items/ItemShare.cpp
     src/game/items/ToolCarry.cpp
+    src/game/items/ToolHand.cpp
     src/game/items/ToolMeshes.cpp
 
     src/game/maintenance/BinReceive.cpp
