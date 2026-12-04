@@ -27,7 +27,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Workers | `workers.md` | draft (static: dumps and bytecode; not traced) | Customers & AI |
 | Quests, events and the tutorial | `quests.md` | draft (static: dumps and bytecode; not traced) | Quests, Progression & Achievements |
 | Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` | draft (static: dumps and bytecode; not traced) | Shop, Stock & Checkout / Station Building & Upgrades |
-| Randomness audit (collects every RNG site from the files above) | `rng.md` | draft (static; the top client-side rolls are blocked) | Research & Reverse Engineering |
+| Randomness audit (collects every RNG site from the files above) | `rng.md` | mapped (open: replica rolls on a client, traffic events, lottery) | Research & Reverse Engineering |
 
 ## Cross-cutting patterns found so far
 

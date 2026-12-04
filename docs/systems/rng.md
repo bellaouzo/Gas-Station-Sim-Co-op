@@ -1,6 +1,6 @@
 # Randomness audit
 
-> **Status:** draft (static: bytecode and headers).
+> **Status:** mapped (open: what replicas roll on a client, traffic events, the lottery; one client trace settles the first, see the open questions).
 > **Sources:** `research/dumps/build-22000268-full/bytecode/` (every `call` to `KismetMathLibrary:Random*`, `KismetArrayLibrary:Array_Shuffle` / `Array_Random`, `NavigationSystemV1:K2_GetRandomLocationInNavigableRadius`, and BP calls to native functions with Random/Chance in the name), `CXXHeaderDump/GSS2.hpp` and `GSS2_enums.hpp` (native names and fields), `research/traces/*.log` (timing), `mod/GSSCoop/src/game/customers/ClientAuthority.cpp` (`k_rules`), the "Randomness" sections of the other files in this folder.
 > **Needed by:** every sync card that touches a random outcome; the client suppression list (`docs/adr/0002-client-suppression.md`).
 
@@ -60,7 +60,7 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 | Site | Rolls / decides | When | Reaches clients today | Plan |
 |---|---|---|---|---|
 | `00_Vehicle_C:SetupCarColors` (`AWashableCarMesh.RandomCoatVal`) | Paint colour and coat | car BeginPlay (57 hits) | Replicas roll, then `CarPaint` overwrites them from `CustomerSpawn` | (a) done |
-| `00_Vehicle_C:ExecuteUbergraph_00_Vehicle` calling `VehiclePart:TryBroke(ChanceToBroke, RequirmentGarageLevel)` (native) | Which parts are broken on a repair car (`AVehiclePart.bIsBroken`) | BeginPlay or `VehicleStartSetup` (hypothesis; 0 hits, no repair car was traced) | **Not blocked, not sent.** The client sets `VehicleOptymalizeType` before BeginPlay, so a repair replica rolls its own broken parts | (a) field mirror: `VehicleState.nBroken` |
+| `00_Vehicle_C:ExecuteUbergraph_00_Vehicle` calling `VehiclePart:TryBroke(ChanceToBroke, RequirmentGarageLevel)` (native) | Which parts are broken on a repair car (`AVehiclePart.bIsBroken`) | spawn, after `00_Vehicle_C:IsRepairQuest`, one `TryBroke` per candidate part (traced on the host: `2026-12-02_workshop-restore-upgrade.log` 35.461; the parent was muted, probably `VehicleStartSetup`) | **Not blocked, not sent.** The client sets `VehicleOptymalizeType` before BeginPlay, so a repair replica rolls its own broken parts | (a) field mirror: `VehicleState.nBroken` |
 | `PathManager_BP_C:ExecuteUbergraph_PathManager_BP` | `RandomIntegerInRange` next to `DrawDebugLine` and `GenerateNavLinks` | debug | Local | (b) debug |
 
 ### Random events (`quests.md`, `time.md`)
@@ -68,7 +68,7 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 | Site | Rolls / decides | When | Reaches clients today | Plan |
 |---|---|---|---|---|
 | `Event_Thief_C:ExecuteUbergraph_Event_Thief` | Whether the thief comes | hour (23 hits) | Blocked (`Event_Thief_C:CustomEvent`). The theft is not sent | (a) done for the roll |
-| `WBP_MagazineThief_C:StealProducts` | What and how much is stolen from `GSSPlayerState.ItemInventory` | thief widget (host only) | Blocked with the event. Reaches clients only if that inventory is the warehouse (`WarehouseStock`, hypothesis) | (a) check the inventory |
+| `WBP_MagazineThief_C:StealProducts` | What and how much is stolen from `GSSPlayerState.ItemInventory` | thief widget (host only) | Blocked with the event. `StealProducts` calls `InventoryComponent:RemoveSoftItem` on `GSSPlayerState.ItemInventory`, which is the warehouse (`shop.md`, confirmed at runtime). `WarehouseShare` polls it, so the loss reaches clients as `WarehouseStock` | (a) done |
 | `Event_NewEmployee_C:RandomEmployees` | Offered job candidates | midnight (2 hits) | Blocked (`CustomEvent_0`). Offers are not sent, so clients can't hire | (a) send offers with worker sync |
 | `Event_Bus_C:SpawnBus` | Whether a tourist bus comes; writes `AIManager.ComingVehicles` | game minute (`OnGameTimeUpdated`) | **Not blocked.** The client's own queued bus never spawns (spawns are blocked), but `ComingVehicles` diverges (hypothesis) | (a) block |
 | `Event_Denis_C:ExecuteUbergraph_Event_Denis`, `UDenisTask:FindWallToPaint` (native) | When the graffiti NPC comes, which house, which wall | game minute | **Not blocked.** A client probably spawns its own Denis and graffiti (hypothesis) | (a) block; spawn sync of the NPC and the decal |
@@ -76,7 +76,7 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 | `Event_Sandstorm_C:ExecuteUbergraph_Event_Sandstorm` | When a sandstorm starts; calls `SpawnEvent` for `Event_SandstormSpawn_C` | game minute | **Not blocked** | (a) block; call forwarding of `SpawnEvent` |
 | `P_Sandstorm_BP_C:SelectSandPiles`, ubergraph `RandomIntegerInRange`, `RuinSpawner:TrySpawnRuin` (native) | Which sand piles and ruins appear | during a sandstorm | **Not blocked** (follows the client's own sandstorm). Ruins are saved state | (a) block; spawn sync of ruins |
 | `URushHourEvent:PickRandomHour` (`SelectedHour`), `UTrendingEvent:PickMoviesToEvent`, `UDA_CinemaEvents.TrendingEventChance` / `RushhourEventChance` (native, Drive-in DLC) | Rush hour and trending movies | daily (hypothesis) | Unknown | (a) hypothesis; field mirror |
-| `UTrafficManagerSubsystem:TryScheduleNextTrafficEvent` (native; `FTrafficEventData.ChancesToOccur`) | Next traffic event, which changes spawn rate | hour (hypothesis) | **Not blocked** (hypothesis). The host's event drives spawns; the client's traffic meter shows its own | (a) block; mirror `CurrentTrafficEventID`, `UpcomingTrafficEventID` |
+| `UTrafficManagerSubsystem:TryScheduleNextTrafficEvent` (native; `FTrafficEventData.ChancesToOccur`) | Next traffic event, which changes spawn rate | native only: no Blueprint calls it (only `StationTrafficMeter_Widget_C`, `WBP_TrafficStats_C` and `WBP_FactorRow_C` read the result), and it appears in no trace, midnight included, so it is called from C++ where hooks can't see it | **Not blocked** (hypothesis). The host's event drives spawns; the client's traffic meter may show its own | (a) can't be blocked from a hook; mirror `CurrentTrafficEventID`, `UpcomingTrafficEventID` and both start times (subsystem 0x0060 to 0x0088) host to client, overwriting the client's own pick |
 | `URenownTidalWave.ChanceToAngerVolcano`, `ChanceToPleaseVolcano` (native) | Renown swings | renown events | Unknown | (c) |
 | `UPostGameChallengesDataAsset` (`Min/MaxTimeBetweenPostGameChallenges`, `LateGameChallengesLowPopularity` / `HighPopularity`) (native) | Post-game challenge timing and choice | late game | Unknown | (c), likely (a) |
 | `UActionManagerSubsystem:TriggerRandomNPCDialogue`, `UDialogueGraph:GetRandomDialogueIDByType` (native) | Which NPC line plays | NPC talk | Unknown | (c), likely (b) |
@@ -112,7 +112,7 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 | Site | Rolls / decides | When | Reaches clients today | Plan |
 |---|---|---|---|---|
 | `ACashShop` belt (`Min/MaxBeltTimeToSpawnNextItem`, `FindSpawnTransformForItem`) (native, hypothesis) | Belt timing and item position in the checkout minigame | per item | Local to the serving player | (b) the minigame; (a) its result (`CheckoutResult`) |
-| `GSSGameState:GetProductBuyPrice(Curve, DayOffset)`, `GetFuelBuyPrice(FuelType, DayOffset)` | Buy prices from curves keyed by day; no random call found | on read | Same on every machine once the day matches (`TimeSync`) (hypothesis) | none, confirm determinism |
+| `GSSGameState:GetProductBuyPrice(Curve, DayOffset)`, `GetFuelBuyPrice(FuelType, DayOffset)` | Buy prices from curves keyed by day; no random call found | on read | Same on every machine once the day matches: it samples the item's `ProductBuyPriceCurve` (`UCurveFloat`) at the day, and no random price field exists (`orders.md`) | none |
 | Sell prices (`SetFuelSellPrice`, shelf prices) | Player-set, not random | interaction | Covered by their own syncs | none |
 | `ULevelTeleporterDataAsset.AverageIncomeRecievedFluctuation` (native) | Income fluctuation for a teleporter event (hypothesis) | event | Unknown | (c) |
 
@@ -162,7 +162,7 @@ The rolled results that must match. Field names and offsets live in the system f
 | `Event_Bus_C:SpawnBus`, `Event_Denis_C:ExecuteUbergraph_Event_Denis`, `Event_Sandstorm_C:ExecuteUbergraph_Event_Sandstorm` | pre (client) | Block. Blocking the ubergraph also blocks the event's other logic, so prefer the minute handler once a trace names it |
 | `GSSFunctionLibrary:SpawnEvent` | post (host) / pre (client) | Forward host spawns; block local ones |
 | `RuinSpawner:TrySpawnRuin` | pre (client) / post (host) | Block on clients; send ruins |
-| `UTrafficManagerSubsystem:TryScheduleNextTrafficEvent`, `StartSpecificEvent` | pre (client) / post (host) | Block on clients; mirror the event ids |
+| `UTrafficManagerSubsystem` fields `CurrentTrafficEventID` .. `UpcomingTrafficEventStartTime` | poll (host) | No hook reaches `TryScheduleNextTrafficEvent` (called from C++). Poll the fields on the host and write them on clients |
 | `LotteryMachine:BuyTicket` | post (host) | Mirror the machine's state |
 
 ## Authority plan
@@ -185,7 +185,7 @@ Ranked by impact:
 3. **Sandstorm and its ruins** (blocked at `Event_Sandstorm_C:OnGameTimeUpdated` since 2026-12-03) (`Event_Sandstorm_C`, `P_Sandstorm_BP_C:SelectSandPiles`, `RuinSpawner:TrySpawnRuin`). A client starts its own storms and spawns its own rubble (desert map).
 4. **Customer trash on replicas** (`AICharacterBase:SpawnTrashByCustomer` from `AIHumanBase_BP_C:ReceiveTick`). Replicas keep their actor tick, so they may drop client-only trash (hypothesis).
 5. **Broken parts on replica repair cars** (`VehiclePart:TryBroke`). Each client rolls which parts are broken. It matters once clients can repair.
-6. **Traffic events** (`UTrafficManagerSubsystem:TryScheduleNextTrafficEvent`). The client's traffic meter shows events that don't drive any spawn (hypothesis).
+6. **Traffic events** (`UTrafficManagerSubsystem:TryScheduleNextTrafficEvent`, native only). The client's traffic meter shows events that don't drive any spawn (hypothesis). Fixed by mirroring the fields, not by a block.
 7. **Employee work delays and moods** (`Employee_*_C`, `FEmployeeStatByLevelStruct`). Employees run on every machine. This is part of worker sync, not a one-line block.
 8. **Tourist bus** (blocked at `Event_Bus_C:OnGameTimeUpdated` since 2026-12-03) (`Event_Bus_C:SpawnBus`). No bus appears, but the client's `ComingVehicles` diverges (hypothesis).
 
@@ -195,13 +195,13 @@ DLC schedulers (cinema events, airstrip, junkyard contracts, RV bookings, rental
 
 ## Open questions / next traces
 
-- [ ] **Client trace while joined to a host** (`ShareCustomers=on`): confirm which of `00_MaskBack_C:RandomAwards`, `VehiclePart:TryBroke`, `AICharacterBase:SpawnTrashByCustomer` and the `AIHumanBase_BP_C` ubergraph run on replicas. `SpawnTrashByCustomer` is per frame, so lower the mute threshold for it.
-- [ ] **Event trace:** wait for a bus, Denis and a sandstorm (desert map) with parameters on `Event_*_C` minute handlers, `GSSFunctionLibrary:SpawnEvent`, `RuinSpawner:TrySpawnRuin`, `UDenisTask:FindWallToPaint`. Find the minute handler names to block instead of the whole ubergraph.
-- [ ] **Repair customer trace:** `00_Vehicle_C:VehicleStartSetup`, `VehiclePart:TryBroke` (shared with `vehicles.md`).
-- [ ] **Traffic trace:** `UTrafficManagerSubsystem:TryScheduleNextTrafficEvent` and `StartSpecificEvent` on the hour tick.
-- [ ] **Lottery trace:** `LotteryMachine:BuyTicket`, `OnLotteryWin`, `FinishLottery` with parameters.
-- [ ] **Price determinism:** call `GetProductBuyPrice` and `GetFuelBuyPrice` for the same day on two machines and compare.
-- [ ] **Thief:** is `GSSPlayerState.ItemInventory` the warehouse that `WarehouseContents` already syncs?
+- [ ] **Client trace while joined to a host:** record on the client window, station open, about 5 minutes near the shop, including a repair customer. Parameters on `GSSGameState:GetRandomTrashItemClass` and `GetRandomToiletTrashItemClass` (only the local litter roll calls them, so any hit on the client is a replica littering), `AICharacterBase:SpawnDirtyActorByCustomer`, `00_TrashItem_C:ReceiveBeginPlay`, `Dirty_Feet_C:ReceiveBeginPlay`, `00_Vehicle_C:IsRepairQuest`, `VehiclePart:TryBroke`, `00_MaskBack_C:RandomAwards` (should be blocked) and `CollectibleItemsManager:RandomCards`. Line the trash hits up against the client mod log's `[items] spawned item` lines: a trash BeginPlay with no matching line was rolled locally.
+- [x] **Event minute handlers:** `Event_Bus_C`, `Event_Denis_C` and `Event_Sandstorm_C` all roll in `OnGameTimeUpdated`, which clients now block. Still to trace on the host for their spawn sync: `GSSFunctionLibrary:SpawnEvent`, `RuinSpawner:TrySpawnRuin`, `UDenisTask:FindWallToPaint`.
+- [x] **Repair customer:** `TryBroke` runs per part after `IsRepairQuest` (`2026-12-02_workshop-restore-upgrade.log` 35.461). Whether replicas also roll it is part of the client trace above.
+- [ ] **Traffic events:** scheduled in C++ only, so no trace shows them (none in any trace so far, midnight included). Settle it by eye instead: host and client side by side for a game day with the station traffic meter open; if the meters ever show different events, the field mirror is needed.
+- [ ] **Lottery trace:** `LotteryMachine:BuyTicket`, `OnLotteryWin`, `FinishLottery` with parameters. Needs a save with the lottery machine built; the traced saves only show `TakeLotteryTicket_C` tasks that end at once.
+- [x] **Price determinism:** buy prices sample a fixed curve at the synced day (`orders.md`), with no random field. Clients only display them; the order sync has the host recompute.
+- [x] **Thief:** `StealProducts` removes from `GSSPlayerState.ItemInventory`, the warehouse that `WarehouseShare` polls.
 - [ ] **DLC maps:** one trace each on the Airstrip, Drive-in, Junkyard and RV maps to see which schedulers tick on their own.
 
 ## Sources
