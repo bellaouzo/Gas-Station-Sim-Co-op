@@ -79,6 +79,11 @@ void ShelfShare::stop()
     m_unknown_logged.clear();
 }
 
+std::string ShelfShare::dump() const
+{
+    return m_stock.waiting() ? std::format("{} shelf update(s) from the host never applied", m_stock.waiting()) : "";
+}
+
 std::vector<std::pair<core::NetId, UObject*>> ShelfShare::shelves(EntityRegistry& entities)
 {
     if (!m_shelf_class)

@@ -3,6 +3,7 @@
 #include "game/engine/Log.h"
 
 #include <format>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -104,6 +105,13 @@ void SyncSystems::start(core::Session& session, bool suppressed, double now)
 
 void SyncSystems::stop()
 {
+    for (const Entry& e : m_list)
+    {
+        if (const std::string line = e.system->dump(); !line.empty())
+        {
+            log_verbose("session", line);
+        }
+    }
     // The checkout goes before the customers: it takes the replicas out of the register queues.
     for (auto it = m_list.rbegin(); it != m_list.rend(); ++it)
     {

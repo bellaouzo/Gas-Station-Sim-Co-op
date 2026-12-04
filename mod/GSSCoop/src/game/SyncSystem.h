@@ -4,6 +4,8 @@
 #include "core/session/Outbox.h"
 #include "core/session/Session.h"
 
+#include <string>
+
 namespace RC::Unreal
 {
 class UObject;
@@ -57,6 +59,9 @@ class SyncSystem
     virtual void on_join(SyncContext&, core::PlayerId) {}
     // on both sides
     virtual void on_left(SyncContext&, core::PlayerId) {}
+
+    // one line on what it still holds, logged when a session ends; empty for nothing to say
+    virtual std::string dump() const { return {}; }
 
     core::Role role() const { return m_role; }
     bool running() const { return m_running; }

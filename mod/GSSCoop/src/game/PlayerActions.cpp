@@ -1,5 +1,6 @@
 #include "PlayerActions.h"
 
+#include <format>
 #include <utility>
 
 namespace gsscoop::game
@@ -36,6 +37,11 @@ void PlayerActions::stop()
 {
     m_running = false;
     m_client.fail_all();
+}
+
+std::string PlayerActions::dump() const
+{
+    return m_client.pending() ? std::format("{} action request(s) still unanswered", m_client.pending()) : "";
 }
 
 void PlayerActions::request(SyncContext& ctx, core::ActionId action, core::NetId entity, core::Bytes args,

@@ -27,6 +27,7 @@ class PlayerActions final : public SyncSystem
                  core::Bytes args, core::ActionDone done, double now);
 
     core::ActionHost& host() { return m_host; }
+    std::string dump() const override;
 
   private:
     core::ActionHost m_host;

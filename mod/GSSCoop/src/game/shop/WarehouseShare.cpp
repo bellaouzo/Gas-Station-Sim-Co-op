@@ -71,6 +71,11 @@ void WarehouseShare::stop()
     m_owed.clear();
 }
 
+std::string WarehouseShare::dump() const
+{
+    return m_stock.waiting() ? std::string("warehouse counts from the host never applied") : "";
+}
+
 UObject* WarehouseShare::inventory(double now)
 {
     if (UObject* cached = m_inventory.Get(); cached && !cached->IsUnreachable())

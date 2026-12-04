@@ -29,6 +29,7 @@ class WarehouseShare final : public SyncSystem
     void stop() override;
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+    std::string dump() const override;
 
   private:
     void on_delta(SyncContext& ctx, core::PlayerId from, const core::WarehouseDeltaMsg& d);  // host

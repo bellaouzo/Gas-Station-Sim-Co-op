@@ -2,6 +2,7 @@
 #include "StockSync.h"
 #include "core/Types.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -33,6 +34,7 @@ class StockReplica
     void set_contents(NetId store, StockCounts counts);
     void set_stock(NetId store, const std::string& item, std::int32_t amount);
     bool has_fresh() const { return !m_fresh.empty(); }
+    std::size_t waiting() const { return m_pending.size(); }
     // Stores with counts waiting: all of them, or only those the host updated since the last call.
     std::vector<NetId> take_due(bool all);
     // Applies the store's waiting counts to a game that holds current.
