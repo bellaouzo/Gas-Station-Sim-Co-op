@@ -128,11 +128,27 @@ bool run_block(HookEntry& entry, UObject* self, std::uint8_t* locals)
     }
 }
 
-bool any_blocks(const std::vector<HookEntry*>& entries, UObject* self, std::uint8_t* locals)
+// The maps are keyed by address, and a function loaded after an unload can get a freed one's address
+// before validate() notices. The weak pointer's serial number tells them apart.
+bool live(const HookEntry& entry, UFunction* fn)
+{
+    return entry.weak.Get() == fn;
+}
+
+struct Dispatch
+{
+    explicit Dispatch(int& depth) : m_depth(depth) { ++m_depth; }
+    ~Dispatch() { --m_depth; }
+    Dispatch(const Dispatch&) = delete;
+    Dispatch& operator=(const Dispatch&) = delete;
+    int& m_depth;
+};
+
+bool any_blocks(const std::vector<HookEntry*>& entries, UFunction* fn, UObject* self, std::uint8_t* locals)
 {
     for (HookEntry* entry : entries)
     {
-        if (run_block(*entry, self, locals))
+        if (live(*entry, fn) && run_block(*entry, self, locals))
         {
             return true;
         }
@@ -209,6 +225,11 @@ std::optional<core::HookId> HookRegistry::add(std::string_view path, std::string
 
 void HookRegistry::tick(double now)
 {
+    m_now = now;
+    if (std::exchange(m_detach_pending, false))
+    {
+        detach_blueprint_now();
+    }
     for (const core::HookId id : m_table.due(now))
     {
         resolve(id, now);
@@ -341,6 +362,34 @@ void HookRegistry::validate(double now)
     }
 }
 
+void HookRegistry::detach_blueprint()
+{
+    if (m_dispatching > 0)
+    {
+        m_detach_pending = true;  // a callback is iterating the maps; tick() does it
+        return;
+    }
+    detach_blueprint_now();
+}
+
+void HookRegistry::detach_blueprint_now()
+{
+    std::size_t count = 0;
+    for (auto& entry : m_entries)
+    {
+        if (!entry->native && m_table.state(entry->id) == core::HookState::Active)
+        {
+            detach(*entry);
+            m_table.lost(entry->id, m_now);
+            ++count;
+        }
+    }
+    if (count > 0)
+    {
+        log_info("hooks", std::format("map change: {} Blueprint hook(s) will be looked up again", count));
+    }
+}
+
 void HookRegistry::ensure_script_callbacks()
 {
     if (std::exchange(m_script_callbacks, true))
@@ -383,7 +432,9 @@ void HookRegistry::ensure_event_callbacks()
         k_options));
 }
 
-// Safe to iterate the maps below: a callback can declare hooks, but only tick() changes the maps.
+// Safe to iterate the maps below: a callback can declare hooks, but only tick() changes the maps
+// (detach_blueprint() waits for it while a callback runs). A stale entry is skipped here until
+// validate() detaches it.
 
 bool HookRegistry::script_pre(UObject* self, FFrame& stack)
 {
@@ -391,18 +442,23 @@ bool HookRegistry::script_pre(UObject* self, FFrame& stack)
     {
         return false;
     }
-    auto it = m_script.find(stack.Node());
+    UFunction* fn = stack.Node();
+    auto it = m_script.find(fn);
     if (it == m_script.end())
     {
         return false;
     }
-    if (any_blocks(it->second, self, stack.Locals()))
+    Dispatch dispatch(m_dispatching);
+    if (any_blocks(it->second, fn, self, stack.Locals()))
     {
         return true;
     }
     for (HookEntry* entry : it->second)
     {
-        run_callback(*entry, entry->pre, self, stack.Locals(), false, nullptr, &stack);
+        if (live(*entry, fn))
+        {
+            run_callback(*entry, entry->pre, self, stack.Locals(), false, nullptr, &stack);
+        }
     }
     return false;
 }
@@ -413,11 +469,16 @@ void HookRegistry::script_post(UObject* self, FFrame& stack, bool skipped)
     {
         return;
     }
-    if (auto it = m_script.find(stack.Node()); it != m_script.end())
+    UFunction* fn = stack.Node();
+    if (auto it = m_script.find(fn); it != m_script.end())
     {
+        Dispatch dispatch(m_dispatching);
         for (HookEntry* entry : it->second)
         {
-            run_callback(*entry, entry->post, self, stack.Locals(), true, nullptr, &stack);
+            if (live(*entry, fn))
+            {
+                run_callback(*entry, entry->post, self, stack.Locals(), true, nullptr, &stack);
+            }
         }
     }
 }
@@ -429,7 +490,12 @@ bool HookRegistry::event_pre(UObject* self, UFunction* function, void* parms)
         return false;
     }
     auto it = m_event.find(function);
-    return it != m_event.end() && any_blocks(it->second, self, static_cast<std::uint8_t*>(parms));
+    if (it == m_event.end())
+    {
+        return false;
+    }
+    Dispatch dispatch(m_dispatching);
+    return any_blocks(it->second, function, self, static_cast<std::uint8_t*>(parms));
 }
 
 } // namespace gsscoop::game
