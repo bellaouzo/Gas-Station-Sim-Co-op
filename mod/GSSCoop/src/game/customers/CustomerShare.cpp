@@ -259,6 +259,21 @@ UObject* CustomerShare::replica_car(core::NetId id) const
     return spawn && spawn->vehicle != core::k_no_entity ? m_replicas.car(spawn->vehicle) : nullptr;
 }
 
+std::vector<std::pair<core::NetId, UObject*>> CustomerShare::host_cars() const
+{
+    std::vector<std::pair<core::NetId, UObject*>> out;
+    for (const auto& [handle, weak] : m_actors)
+    {
+        const core::NetId id = m_roster.id_of(handle);
+        UObject* actor = weak.Get();
+        if (actor && id != core::k_no_entity && !m_roster.find(id))
+        {
+            out.emplace_back(id, actor);
+        }
+    }
+    return out;
+}
+
 UObject* CustomerShare::host_customer(core::NetId id) const
 {
     for (const auto& [handle, weak] : m_actors)

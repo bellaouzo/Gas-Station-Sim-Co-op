@@ -13,6 +13,7 @@
 #include <string>
 #include <unordered_map>
 #include <Unreal/FWeakObjectPtr.hpp>
+#include <utility>
 #include <vector>
 
 namespace RC::Unreal
@@ -53,6 +54,10 @@ class CustomerShare final : public SyncSystem
     core::NetId replica_id(RC::Unreal::UObject* actor) const { return m_replicas.id_of(actor); }
     // Client: the replica of a host customer's car, if it came by car.
     RC::Unreal::UObject* replica_car(core::NetId id) const;
+    // Host: every live car with the id clients know it by.
+    std::vector<std::pair<core::NetId, RC::Unreal::UObject*>> host_cars() const;
+    // Client: a car's replica by the car's own id.
+    RC::Unreal::UObject* replica_vehicle(core::NetId vehicle) const { return m_replicas.car(vehicle); }
 
   private:
     void on_spawn(const core::CustomerSpawnMsg& spawn);               // client

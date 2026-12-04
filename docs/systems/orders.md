@@ -1,6 +1,6 @@
 # Product orders & delivery
 
-> **Status:** syncing (shared wallet and shared warehouse ship; the truck, its cargo and the pallet are still per machine; truck spawn path and second orders traced 2026-12-02, host-side spawn probe and pallet edge cases still pending).
+> **Status:** syncing (shared wallet and warehouse; the host's products truck is shared: cargo, doors, parking and a host-arbitrated pallet; a client's own order goes through the host's pending order, with a warehouse fallback; the host-side spawn probe and pallet edge cases are still pending).
 > **Sources:** `research/traces/2026-12-01_pc-order-and-delivery.log` (level 2 save, 0.3-144.6 s), `research/traces/2026-12-02_products-order-truck-spawn-second-order.log` (day 9 save, order 48.7 s, truck spawn 50.8 s, refused second order 71.7 s), dump build `research/dumps/build-22000268-full` (headers, bytecode).
 > **Needed by:** "Delivery truck arrival and unloading".
 
@@ -178,6 +178,28 @@ Each player orders and unloads in their own game, as in solo play. Money is one 
 - Items are addressed by soft class path, so a client applies them even when it hasn't loaded that product class. `[Sharing] ShareWarehouse` (default on) turns it off.
 
 Still per player: the delivery truck (only the ordering player sees it, and on a client probably not even that, see Hook points), the pending order and the PC delivery status.
+
+### Implemented: shared delivery truck and client orders (game/shop/delivery)
+
+Untested in game. Switched on with `ShareCustomers` and `ShareWarehouse` together; no new setting.
+
+**The host's truck** (`DeliveryShare`, `DeliveryReplicas.cpp`, `TruckParts`). The truck already reaches clients as a customer car, so it is named by that car's id (`CustomerShare::host_cars`).
+- Host polls every products truck 4 times a second: parked (post hook on `ProductsTruck_BP_C:VehicleInteractMode`, `bEnable`), `TruckDoor_L_BP_C` / `TruckDoor_R_BP_C.bOpen`, and the truck's `ItemInventory` slots. Every change goes out as `DeliveryTruck` (type 130: truck, flags parked / left / right / gone, cargo list); joiners get the same message for each live truck.
+- Client applies it to the replica: `VehicleInteractMode(bEnable)` on a parking change (then physics off again), `OpenDoorR` where a door differs, and the replica's own `ItemInventory` set to the cargo with `AddSoftItem` / `RemoveSoftItem`, then `SupBox_BP_C:ChangeInventory` and `UpdateItemBox`, so the crate looks loaded.
+- A client clicking a replica door lets the click run and sends `TruckDoor` (131: truck, door, open); the host does the same on its truck and the poll tells everyone.
+- **The pallet, host-arbitrated.** On a client, `SupBox_BP_C:SimpleInteraction` on a replica is blocked and becomes action 20 (take pallet, entity = truck id, no args). The host grants the first request for a truck with goods: it removes the goods from its truck (its driver sees an empty truck and leaves) and answers with an encoded `DeliveryTruck` holding the cargo. The client sets its replica's inventory to exactly that cargo and runs the blocked `SimpleInteraction` itself, so the game builds the pallet from it as in solo play. The drop goes into the client's warehouse, and `WarehouseShare` sends the delta. A second request, or one for an empty truck, is denied.
+- **Why the client builds the pallet:** the pallet is made by the game's own interaction from an inventory, not from static data, so the only thing the mod supplies is the cargo list. The goods leave the host's truck once (on the grant) and enter the shared warehouse once (the carrier's drop). Moving goods straight into the warehouse on the host would also be exactly-once, but would take the carry away from clients.
+- The carrier tells the host when its pallet is gone (`PalletDone`, 132: truck, dropped), one second after the drop so the warehouse delta goes first. `dropped = 0` (the pallet could not be made) puts the goods back on the truck. A carrier that leaves with an open grant has its goods put into the host's warehouse; a carrier that leaves within that one second can double them.
+- A client empties its replica trucks when a session stops, so a destroyed replica gives nothing back to its pending order.
+
+**A client's own order** (`OrderForward`). A client's order pays from the shared wallet, but its spawn tick is skipped, so no truck comes.
+- Client: a block hook on `PC_OrderList:TryOrderProducts` logs the basket and remembers the client's `ProductsInventory`; for 30 s anything new there is removed and sent to the host as `DeliveryOrder` (133: item list). An order while a host products truck exists is refused there (the game takes one delivery at a time); the refusal shows only in the log.
+- Host: adds the goods to its own `ProductsInventory`, so its next truck takes them along, and holds the order for 90 s. Whatever of it is still pending then moves straight into the warehouse (added there first, then removed from the pending order, item by item). Held orders survive a session end in the host's pending order and leave with the next truck.
+- *Unknown:* whether a client's `ProductsInventory` fills at all without a truck (probe 2 saw it fill together with the spawn). If not, the client logs `client order: nothing reached this game's pending order (ProductsInventory) within 30 s` and the goods are paid but not delivered.
+
+**Host order probe** (`OrderProbe`). On every host `TryOrderProducts` the host logs each changed property of `AGSSGameState`, its `AIManager` and `ProductsInventory` (engine base classes left out) as the call returns and 1.5 s and 4 s later (`order probe N: ... was X, now Y`). This is the "host-side truck for a client's order" probe below.
+
+Not done: the carried pallet is not shown on the carrier's puppet; the PC delivery status on a client is not overridden.
 
 ### Next messages
 

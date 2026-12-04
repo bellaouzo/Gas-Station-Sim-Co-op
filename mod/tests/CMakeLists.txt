@@ -50,6 +50,7 @@ add_executable(GSSCoopTests
     test_puppet_looks.cpp
     test_router.cpp
     test_stock_replica.cpp
+    test_delivery.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -67,6 +68,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ClockSync.cpp"
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"
     "${COOP_SRC}/core/sync/CustomerTasks.cpp"
+    "${COOP_SRC}/core/sync/DeliverySync.cpp"
     "${COOP_SRC}/core/sync/EntityTable.cpp"
     "${COOP_SRC}/core/sync/FieldSync.cpp"
     "${COOP_SRC}/core/sync/FuelPriceSync.cpp"
