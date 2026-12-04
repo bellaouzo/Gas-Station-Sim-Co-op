@@ -1,6 +1,7 @@
 #pragma once
 // Colours and sizes of the co-op HUD. Sizes are pixels at 1080p; HudCanvas scales them.
 #include "core/Types.h"
+#include "core/UiState.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -52,6 +53,24 @@ inline constexpr Color k_ink = hex(0x141417FF);
 inline constexpr Color k_host_chip = hex(0xF88F1433);
 inline constexpr Color k_you_chip = hex(0xFFFFFF1F);
 inline constexpr Color k_you_label = hex(0xE4E4E7FF);
+
+// The accent bar of a toast, and of the main menu's status line.
+constexpr Color toast_color(core::ToastKind kind)
+{
+    switch (kind)
+    {
+    case core::ToastKind::Join:
+        return k_good;
+    case core::ToastKind::Leave:
+        return k_leave;
+    case core::ToastKind::Warning:
+        return k_fair;
+    case core::ToastKind::Error:
+        return k_error;
+    default:
+        return k_orange;
+    }
+}
 
 constexpr Color player_color(core::PlayerId id)
 {

@@ -235,10 +235,9 @@ void MainMenuButtons::apply_status()
     {
         set_visible(m_items[CancelJoin].Get(), m_status.can_cancel);
     }
-    UObject* label = m_status_label.Get();
-    if (label && (m_status.text != m_shown.text || m_status.kind != m_shown.kind))
+    if (m_status.text != m_shown.text || m_status.kind != m_shown.kind)
     {
-        set_status_text(label, m_status.text, m_status.kind);
+        set_status_text(m_status_line, m_status.text, m_status.kind);
     }
     m_shown = m_status;
 }
@@ -254,7 +253,7 @@ void MainMenuButtons::forget()
     m_overview = FWeakObjectPtr();
     m_items.fill(FWeakObjectPtr());
     m_code_box = FWeakObjectPtr();
-    m_status_label = FWeakObjectPtr();
+    m_status_line = {};
     m_shown = {};
     m_page = Page::Main;
     m_pressed.reset();
@@ -281,10 +280,9 @@ bool MainMenuButtons::attach(UObject* overview)
         }
         if (i == CancelJoin)
         {
-            if (UObject* label = add_status_label(overview))
+            if (UObject* line = add_status_line(overview))
             {
-                added.push_back(label);
-                m_status_label = FWeakObjectPtr(label);
+                added.push_back(line);
             }
         }
         items[i] = add_button(overview, k_labels[i]);
@@ -295,7 +293,7 @@ bool MainMenuButtons::attach(UObject* overview)
                 remove_from_parent(widget);
             }
             m_code_box = FWeakObjectPtr();
-            m_status_label = FWeakObjectPtr();
+            m_status_line = {};
             if (++m_attempts >= k_max_attempts)
             {
                 m_failed = true;
@@ -385,21 +383,19 @@ UObject* MainMenuButtons::add_code_box(UObject* overview)
     return text_box;
 }
 
-UObject* MainMenuButtons::add_status_label(UObject* overview)
+UObject* MainMenuButtons::add_status_line(UObject* overview)
 {
-    UObject* tree = field_object(overview, STR("WidgetTree"));
     UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
     UObject* templ = field_object(overview, STR("LoadGameButton"));
-    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/UMG.TextBlock"));
-    UObject* label = tree && box && cls ? UObjectGlobals::NewObject<UObject>(tree, cls) : nullptr;
-    if (!label)
+    StatusLine line = box ? make_status_line(field_object(overview, STR("WidgetTree")), templ) : StatusLine{};
+    UObject* panel = line.panel.Get();
+    if (!panel || !add_to_box(box, panel, templ))
     {
         log_warn("menu", "no status line on the main menu; join progress shows in the Co-op tab only");
         return nullptr;
     }
-    style_status_label(label, templ);
-    set_visible(label, false);
-    return add_to_box(box, label, templ) ? label : nullptr;
+    m_status_line = line;
+    return panel;
 }
 
 bool MainMenuButtons::continue_latest_save()

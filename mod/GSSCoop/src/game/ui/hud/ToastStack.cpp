@@ -21,23 +21,6 @@ constexpr float k_spacing = 6.f;
 constexpr double k_enter_seconds = 0.2;
 constexpr float k_reflow_rate = 14.f;
 
-Color kind_color(core::ToastKind kind)
-{
-    switch (kind)
-    {
-    case core::ToastKind::Join:
-        return k_good;
-    case core::ToastKind::Leave:
-        return k_leave;
-    case core::ToastKind::Warning:
-        return k_fair;
-    case core::ToastKind::Error:
-        return k_error;
-    default:
-        return k_orange;
-    }
-}
-
 std::vector<std::string> words_of(const std::string& text)
 {
     std::vector<std::string> words;
@@ -123,7 +106,7 @@ void ToastStack::draw(HudCanvas& canvas, const std::vector<core::ToastView>& toa
         const float alpha = enter * exit;
         const float x = std::round((screen_w - w) / 2);
         const float top_y = std::round(y - 8 * (1 - enter));
-        const Color accent = kind_color(toast.kind);
+        const Color accent = toast_color(toast.kind);
 
         canvas.rect(x, top_y, w, h, faded(k_panel, alpha));
         canvas.rect(x, top_y, 3, h, faded(accent, alpha));

@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Changed
+- **Easier to read menu status line:** the line under the co-op buttons on the main menu (join progress, why a session ended, problems) now looks like the in-game toasts: larger near-white text on a dark panel, with a coloured bar on the left for its kind (orange for progress, yellow for warnings, red for errors). The toasts and the menu line share one set of colours.
 - **Leaving a session as a client** now goes back to the main menu, as when the host leaves, instead of staying alone in the host's world. Quick load (F9) stays blocked until then. This closes a gap where loading after leaving could pick up an autosave of the host's world as your own.
 - **Fresh world for joiners:** the host saves its world (like F5) right before sending it, so items moved or shelved since the last autosave are where they are now on the joiner, instead of lying at their old spot (picking one up made a duplicate). Each join uses one of the host's autosave slots.
 - **Shared customers by default:** a joined client now shows and serves the host's customers instead of spawning its own, with no setting to change.
