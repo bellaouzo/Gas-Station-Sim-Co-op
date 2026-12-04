@@ -1,4 +1,4 @@
-﻿# Off-game unit tests for every mod's pure code (no UE4SS). Build+run: .\scripts\build.ps1 -Tests
+# Off-game unit tests for every mod's pure code (no UE4SS). Build+run: .\scripts\build.ps1 -Tests
 #   GSSCoop: core/ + net/ (ENet loopback, Steam faked) + platform/   GSSTracer: TraceFilter, TraceText
 cmake_minimum_required(VERSION 3.22)
 project(GSSCoopTests LANGUAGES C CXX)
