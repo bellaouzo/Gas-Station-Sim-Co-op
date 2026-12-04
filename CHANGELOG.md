@@ -27,8 +27,12 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Shared trash bins and graffiti:** a bin shows the same fill on every machine and can only be emptied once, and graffiti looks the same for everyone and goes for everyone when a wall is painted over. Protocol 31 (`BinState`, `BinFill`, action 100, the graffiti look in `LitterSpawn`).
 - **Warehouse side door key:** a client holding the key unlocks the locked side door for everyone, not just the host. Protocol 31 (action 30's unlock flag, `WorldToggles` row 7).
 - **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
+- **Logging by part:** `[Debug] ExtraLogging` takes a list of parts, such as `shelves,warehouse,locks`, as well as on and off. Shelves, the warehouse and station locks log every change they send, receive and apply.
+- **State dump:** "Write state to log" in the Co-op tab, or Shift+F6, writes the session, hooks, entity table, locks, customers, staged checkouts, pending stock and unanswered actions to the log.
+- **Network counters:** the Co-op tab's Network section shows packets and bytes in and out per message type, and failed sends. A failed send is now logged.
 
 ### Changed
+- **Quieter logs:** the register and fuel investigation output only appears with `checkout` or `fuel` extra logging, and the fuel cap hooks only run in a session. Each log starts with the mod version, protocol and role, and logs the game build once Steam is up.
 - **README:** rewritten for players first, with install, hosting and joining, saves, settings and troubleshooting up front. Build steps moved to `docs/BUILDING.md` and the research tools to `docs/RESEARCH-TOOLS.md`.
 - **Fixed after the 2026-12-04 test:** trash bins show the host's fill without emptying the bags in them; a client behind the host's quest catches up instead of waiting; a sandstorm the host ends also ends for clients; an addon map that comes with a building upgrade is no longer reported as a client purchase; the host tools restore reloads the game's save list and loads the restored save.
 - **Fixed after the second test:** trash bins are shared again (they were skipped as pieces being placed); a storm the host ends is removed on clients at once; a wall repaint is sent once when finished, never back to the painter, and paint wear no longer resets walls; placed shelves and decorations are found by whether they are held or moving instead of the game's ghost flags, and trash bins moved with the hammer are followed too.

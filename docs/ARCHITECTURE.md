@@ -33,7 +33,9 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`Types`:** `Pose`, `PlayerTransform`, ids.
 - **`Version`:** the mod version, `k_protocol_version`, and tuning constants.
 - **`Bytes`:** `ByteWriter` and `ByteReader`, the little-endian primitives the wire format is built from.
-- **`Transport`:** the abstract send/disconnect interface, plus `TransportEvent`.
+- **`Transport`:** the abstract send/disconnect interface, plus `TransportEvent`. `send_failures()` counts sends the transport couldn't make.
+- **`LogCategories`:** the extra-logging parts as a bitmask, the parser for `[Debug] ExtraLogging`, and which part each log subsystem belongs to.
+- **`DumpText`:** the text lines of the state dump for hooks, entities, stock and actions.
 - **`UiState`:** the status (as one line for the panel, and in pieces for the overlay's status bar), the toast queue with a kind and lifetime per toast, and the player rows.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 
@@ -48,6 +50,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - `players()` lists everyone with ping; `kick()` rejects and drops a client.
   - `say_goodbye()` sends `Goodbye` before a deliberate close. A client ends on the host's `Goodbye` (with its reason), a close or a timeout, raising `Ended` once; a host drops a client that says goodbye at once.
   - The hello and welcome checks are in `SessionHandshake.cpp`. Every synced-state message reaches the game layer as one `ev::Received{from, msg}`.
+  - Every send goes through `transmit()`, and every received packet is counted before it's decoded, in `NetStats` (packets and bytes in and out per message type). `send_failures()` is the transport's count since the session started.
 - **`MessageRouter`:** per message type, the handlers systems registered, and `direction_of<M>()` (to host, to clients or both). A message arriving from the wrong side reaches no handler.
 - **`Outbox`:** `to_host`, `broadcast`, `broadcast_except` and `to_player`, with the channel. Systems queue sends here, from hooks too; it is flushed after every session event and at the end of each tick.
 - **`RoomCode`:** making, normalizing and matching room codes, and the hash a code-hosted Steam lobby is tagged with.
@@ -103,9 +106,10 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 ### `game/`: the only layer that includes UE4SS/Unreal headers
 - **`CoopController`:** owns the hook registry, network stack, session, local player and `SyncSystems`. It's driven by `tick()`: starts and stops sessions, pumps the network, handles the session-level events (welcome, refusal, world requests, the end) and runs the panel's commands, lobby events and the main menu flow. Notices a sync system raises for the player (`game/Notices.h`, taken with `SyncSystems::take_notices`) become toasts.
   - Stopping says goodbye with a reason (stopped, left the world, closing the game). A client whose session the host ended (goodbye, close, timeout, the host leaving the lobby, a refusal) goes through `leave_host`: it leaves the lobby, keeps the reason as the status for 20 s, and opens the main menu, since the world it is in is the host's.
-- **`SyncSystem`:** the base every synced system derives from: `install`, `routes`, `start`, `stop`, `update`, `tick`, `on_join`, `on_left`, `dump`, all no-ops by default. Each call gets a `SyncContext` (session, entities, role, now, outbox).
+- **`SyncSystem`:** the base every synced system derives from: `install`, `routes`, `start`, `stop`, `update`, `tick`, `on_join`, `on_left`, `dump`, `dump_state`, all no-ops by default (`dump_state` falls back to `dump`). Each call gets a `SyncContext` (session, entities, role, now, outbox).
 - **`SyncSystems`:** the list of synced systems with the `[Sharing]` setting that switches each one on. Installs their hooks and message routes once, then loops over the list to start, tick, update and stop them (stop in reverse order) and to tell them about joins and leaves. A new system is one class plus one line in the list.
   - Adding a system: `docs/systems/ADDING.md`.
+- **`CoopDebug.cpp`:** the part of `CoopController` that writes the state dump (Shift+F6 or the Co-op tab's button): the session and players, `NetStats`, every hook, the entity table and each system's `dump_state`, between `state dump` and `end of state dump` lines.
 - **`CoopJoin.cpp`:** the part of `CoopController` that starts sessions and gets a client to a host: menu buttons, Steam invites and lobbies, the no-save check, and `GSSCOOP_AUTO` (`host`, `join` or `join:<address>`), which hosts or joins from the main menu by itself for scripted tests.
 
 #### `game/engine/`
@@ -115,7 +119,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - Every call checks the hook's weak pointer against the called function, so a freed function's reused address can't fire the wrong hook, and `detach_blueprint()` drops all Blueprint hooks before each map load so they are found again after it.
   - `block()` skips the original call: Blueprint functions in the `ProcessLocalScriptFunction` pre-callback, natives in a `ProcessEvent` pre-callback. A native called straight from Blueprint bytecode can't be skipped (ADR 0002).
 - **`HookProbe`:** with `[Debug] LogMoney=on`, logs every wallet change and customer payout with its values.
-- **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix. Every line also goes to this instance's own file, `Mods/GSSCoop/logs/gsscoop-<GSSCOOP_ROLE or pid>-<start time>.log`, since two instances share `UE4SS.log` and it starts over on every launch.
+- **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix. `trace(part, ...)` only formats when that extra-logging part is on, and `log_on(part)` guards costly arguments. Every line also goes to this instance's own file, `Mods/GSSCoop/logs/gsscoop-<GSSCOOP_ROLE or pid>-<start time>.log`, since two instances share `UE4SS.log` and it starts over on every launch.
 - **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").
   - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
   - Every 2 s the host drops dead actors, then rescans those classes, so actors that stream in with an upgrade, or come back with their sublevel, get a fresh id. Pending-kill actors are skipped.

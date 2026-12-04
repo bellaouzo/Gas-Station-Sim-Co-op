@@ -85,6 +85,7 @@ Joining downloads the host's save, puts it in place of yours, goes to the main m
 | **F6** | As host: open Steam's invite dialog. Press again to end the session. |
 | **F8** | Join `HostAddress` without Steam. Press again to end the session. |
 | **Ctrl+O** | The UE4SS window. Its **Co-op** tab hosts, joins, leaves, sets your name and room code, and lets the host kick players. |
+| **Shift+F6** | Write the session's state to the log, for bug reports. The Co-op tab's **Write state to log** button does the same. |
 
 ### Playing without Steam
 
@@ -247,6 +248,8 @@ Check [Not synced yet](#not-synced-yet). Some changes, such as hiring employees,
 ### Reporting a problem
 
 Right-click `ue4ss\Mods\GSSCoop\collect-logs.ps1` and choose *Run with PowerShell*. It zips the UE4SS, GSSCoop and game logs (and the newest crash report) into `gsscoop-logs-<date>.zip` on your Desktop. Attach that zip to a new [issue](https://github.com/bellaouzo/Gas-Station-Sim-Co-op/issues) with the steps that led to the problem.
+
+For things that get out of step, such as shelf stock, press **Shift+F6** on every machine while it's wrong, before collecting the logs. More detail can be turned on with `ExtraLogging` under `[Debug]` in `GSSCoop.ini`: `on`, or a list of parts such as `shelves,warehouse,locks`.
 
 ## Uninstall
 
