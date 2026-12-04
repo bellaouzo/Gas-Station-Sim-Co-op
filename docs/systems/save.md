@@ -190,11 +190,25 @@ No new messages are needed for either card. The transfer stays `WorldBegin` / `W
 
 - **What Continue picks:** `GetLastSaveGame`, then `InitLoadGame` of the newest slot (traced, `AutoSave13_DM`), both native and both from the in-memory list.
 - **Where `SaveSlots.sav` is read:** no Blueprint loads it (`USaveSlot` never appears with `LoadGameFromSlot` in `bytecode/`), and `GSSGameInstance_BP_C:ReceiveInit` only touches sound and the loading screen. So native startup code loads it into `UGSSGameInstance.SaveSlots` *(hypothesis)*, once per process. `SaveGame` and `DeleteSaveGame` update that copy; nothing re-reads the file.
-- **Fix used:** option 2. After every restore, `ClientSaves` calls `GameplayStatics:LoadGameFromSlot(SlotName="SaveSlots", UserIndex=0)` and stores the result in `UGSSGameInstance.SaveSlots`. Not yet confirmed in game (card in Waiting for Test).
+- **Fix used:** option 2. After every restore, `ClientSaves` calls `GameplayStatics:LoadGameFromSlot(SlotName="SaveSlots", UserIndex=0)` and stores the result in `UGSSGameInstance.SaveSlots` (`game/session/SaveSlotList`). The engine's generic PC save system ignores the user index. Not yet confirmed in game (card in Waiting for Test).
+- **Only one holder:** `UGSSGameInstance.SaveSlots` is the only `USaveSlot*` in the dump (`GSS2.hpp`), and the save screens (`WBP_SaveScreen_C:CreateSaveSlots`, `DarkPortal_WBP_C:CreateSaveSlots`) read it from the game instance each time. So swapping the pointer is enough: the old list is collected, and the next `SaveGame` or `DeleteSaveGame` writes the reloaded list, not the stale one, over `SaveSlots.sav`.
 - **Can it be reloaded?** Three options, in order of preference:
   1. Restore in the `ClientSaves` constructor, before the game instance starts (check what the deferral protects, e.g. a second running instance; `SaveGuard::held_by_other_instance` already covers that).
   2. After a restore, call `GameplayStatics:LoadGameFromSlot(SlotName="SaveSlots", UserIndex=0)` and store the result in `UGSSGameInstance.SaveSlots` (0x220), then `MainMenuOverviewWidgetBP_C:UpdateContinueButton`. The user index is a guess (the file has no suffix).
   3. `GSSGameInstance:TryRegenerateSaveSlots`: native, returns bool, no BP caller. The name suggests it rebuilds the list *(hypothesis; maybe from the files on disk)*.
+
+### Host tools test save restore (mod)
+
+The Host tools' "Restore test save" row (`SaveTools`, `CoopTools.cpp`) puts a `SaveGames_backup_*` folder back as `SaveGames` and loads it.
+
+- **The bug it hit:** the copy was right, but Continue loaded `AutoSave19_DM`, the newest slot before the restore and no longer on disk. The game still had its startup copy of the slot list, so Joel landed in an empty world at the tutorial spawn. A later save would also have written that stale list over the restored `SaveSlots.sav`.
+- **Now:** back up the current saves, end the session, go to the main menu, copy the backup over `SaveGames`, then in the same tick:
+  1. Reload the slot list as above. If that fails, close the game after a toast (`KismetSystemLibrary:QuitGame`); the files are already in place, so the next start's Continue loads them.
+  2. Read the reloaded rows (`USaveSlot.SavedSlotStruct`, rows of 0xC8 with `IndexSlot` 0x10, `GameMapName` 0x30, `RealTime` 0x40) and work out the expected slot (`platform::pick_restored_slot`: the newest row by `RealTime` whose file exists, else the newest world file by file time).
+  3. Ask the game which slot Continue would load (`GSSGameInstance:GetLastSaveGame`, read `GameMapName` from the returned struct). If its file isn't on disk, close the game as in step 1. If it differs from the expected slot, a warning is logged and Continue's pick is used, since it is what the game itself loads.
+  4. Run the menu's own Continue handler and check that `InitLoadGame` (`SaveShare`'s hook) got that slot.
+- **Not used:** `GSSGameInstance:TryRegenerateSaveSlots`. It is private, native and has no Blueprint caller; it may rebuild the list from the files and write `SaveSlots.sav`, which would lose the restored list's order and names. Loading the file is the known engine path.
+- **Not verified in game** yet: that `GetLastSaveGame` picks the newest row by `RealTime` (it may use `IndexSlot` or the last row), and that the Continue button is enabled when the old list was empty.
 
 ## Randomness
 

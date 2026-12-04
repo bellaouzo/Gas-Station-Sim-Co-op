@@ -1,5 +1,7 @@
 #include "SaveBackups.h"
 
+#include "WorldSave.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -141,6 +143,37 @@ std::string replace_saves(const fs::path& save_dir, const fs::path& backup)
     }
     fs::remove_all(outgoing, ec);
     return {};
+}
+
+std::optional<SlotPick> pick_restored_slot(const fs::path& save_dir, const std::vector<SlotRow>& rows)
+{
+    const SlotRow* best = nullptr;
+    int missing = 0;
+    std::error_code ec;
+    for (const auto& row : rows)
+    {
+        if (row.name.empty() || !fs::is_regular_file(save_dir / (row.name + ".sav"), ec))
+        {
+            ++missing;
+            continue;
+        }
+        if (!best || row.real_time > best->real_time || (row.real_time == best->real_time && row.index > best->index))
+        {
+            best = &row;
+        }
+    }
+    if (best)
+    {
+        return SlotPick{best->name, std::format("newest of {} slots in the save list", rows.size())};
+    }
+    const auto newest = pick_host_save(save_dir, fs::file_time_type::min(), {});
+    if (!newest)
+    {
+        return std::nullopt;
+    }
+    return SlotPick{newest->stem().string(),
+                    std::format("newest file; none of the {} slots in the save list has its file ({} missing)",
+                                rows.size(), missing)};
 }
 
 } // namespace gsscoop::platform

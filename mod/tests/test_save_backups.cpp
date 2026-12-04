@@ -1,10 +1,12 @@
 #include "Check.h"
 #include "platform/SaveBackups.h"
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 using namespace gsscoop::platform;
@@ -102,4 +104,41 @@ TEST(save_restore_from_a_missing_backup_changes_nothing)
     write(s.saves / "AutoSave1_DM.sav", "current");
     CHECK(!replace_saves(s.saves, s.root / "SaveGames_backup_nope").empty());
     CHECK_EQ(read(s.saves / "AutoSave1_DM.sav"), std::string("current"));
+}
+
+TEST(restored_slot_is_the_newest_listed_one_on_disk)
+{
+    Saved s("pick");
+    write(s.saves / "AutoSave12_DM.sav", "a");
+    write(s.saves / "AutoSave13_DM.sav", "b");
+    write(s.saves / "GameSave_5_DM.sav", "c");
+    write(s.saves / "SaveSlots.sav", "list");
+    const std::vector<SlotRow> rows{
+        {"GameSave_5_DM", 5, 300}, {"AutoSave13_DM", 13, 500}, {"AutoSave12_DM", 12, 400}, {"AutoSave19_DM", 19, 900}};
+    const auto pick = pick_restored_slot(s.saves, rows);
+    CHECK(pick.has_value());
+    CHECK_EQ(pick->name, std::string("AutoSave13_DM"));
+
+    const std::vector<SlotRow> same_time{{"AutoSave12_DM", 12, 400}, {"AutoSave13_DM", 13, 400}};
+    CHECK_EQ(pick_restored_slot(s.saves, same_time)->name, std::string("AutoSave13_DM"));
+}
+
+TEST(restored_slot_falls_back_to_the_newest_file)
+{
+    Saved s("pick-files");
+    write(s.saves / "AutoSave9_DM.sav", "old");
+    write(s.saves / "GameSave_27_DM.sav", "new");
+    write(s.saves / "SaveSlots.sav", "list");
+    const auto now = fs::file_time_type::clock::now();
+    fs::last_write_time(s.saves / "AutoSave9_DM.sav", now - std::chrono::hours(2));
+    fs::last_write_time(s.saves / "GameSave_27_DM.sav", now - std::chrono::hours(1));
+    fs::last_write_time(s.saves / "SaveSlots.sav", now);
+    const auto pick = pick_restored_slot(s.saves, {{"AutoSave19_DM", 19, 900}});
+    CHECK(pick.has_value());
+    CHECK_EQ(pick->name, std::string("GameSave_27_DM"));
+    CHECK(pick->why.find("1 missing") != std::string::npos);
+
+    Saved empty("pick-empty");
+    write(empty.saves / "SaveSlots.sav", "list");
+    CHECK(!pick_restored_slot(empty.saves, {}).has_value());
 }

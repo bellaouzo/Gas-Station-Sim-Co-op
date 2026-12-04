@@ -154,6 +154,7 @@ add_library(${TARGET} SHARED
     src/game/session/ClientSaves.cpp
     src/game/session/NetStack.cpp
     src/game/session/SaveShare.cpp
+    src/game/session/SaveSlotList.cpp
     src/game/session/WorldJoin.cpp
 
     src/game/shop/FuelOrderForward.cpp

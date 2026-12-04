@@ -30,6 +30,8 @@ class SaveShare
     // remembers which slot the game loads (GSSGameInstance:InitLoadGame)
     void install(HookRegistry& hooks);
     void on_load_map();
+    // the slot the game last started loading
+    const std::string& loaded_slot() const { return m_loaded_slot; }
     std::optional<Save> load(std::string& error) const;
 
     // Saves the world the way F5 does, so a joiner gets it as it is now rather than as of the last

@@ -1,6 +1,7 @@
 #pragma once
 // Whole-folder copies of SaveGames kept beside it as SaveGames_backup_<yyyymmdd>-<label>, and putting
 // one of them back. The Host tools' test save restore uses these.
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -37,5 +38,23 @@ SaveCopy back_up_saves(const std::filesystem::path& save_dir, std::string_view d
 // Makes save_dir a copy of the backup folder. The backup is only read. The old saves are removed only
 // after the copy is in place; on failure save_dir is left as it was. Returns why not, or empty.
 std::string replace_saves(const std::filesystem::path& save_dir, const std::filesystem::path& backup);
+
+// One row of the game's slot list (USaveSlot.SavedSlotStruct).
+struct SlotRow
+{
+    std::string name;         // GameMapName, the file stem: AutoSave13_DM
+    std::int32_t index{};     // IndexSlot
+    std::int64_t real_time{}; // RealTime, FDateTime ticks
+};
+
+struct SlotPick
+{
+    std::string name;
+    std::string why;
+};
+
+// The save Continue should load from save_dir: the newest row of the slot list whose file is there, else
+// the newest world file on disk. None when there is no world save at all.
+std::optional<SlotPick> pick_restored_slot(const std::filesystem::path& save_dir, const std::vector<SlotRow>& rows);
 
 } // namespace gsscoop::platform

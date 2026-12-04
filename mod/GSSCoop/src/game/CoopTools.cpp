@@ -1,10 +1,15 @@
 // CoopController's part for the Host tools tab and its test save restore.
 #include "CoopController.h"
+#include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/session/SaveSlotList.h"
 #include "platform/SaveBackups.h"
 #include "platform/SaveGuard.h"
 
+#include <cstdint>
+#include <filesystem>
 #include <format>
+#include <Unreal/UObjectGlobals.hpp>
 #include <Unreal/World.hpp>
 
 namespace gsscoop::game
@@ -15,6 +20,21 @@ namespace
 constexpr double k_menu_timeout = 60.0;
 constexpr double k_guard_timeout = 10.0;
 constexpr double k_continue_timeout = 20.0;
+constexpr double k_quit_delay = 4.0; // long enough to read the toast
+
+bool quit_game(RC::Unreal::UObject* context)
+{
+    auto* kismet = RC::Unreal::UObjectGlobals::StaticFindObject<RC::Unreal::UObject*>(
+        nullptr, nullptr, STR("/Script/Engine.Default__KismetSystemLibrary"));
+    if (!kismet || !context)
+    {
+        return false;
+    }
+    FunctionCall quit(kismet, STR("QuitGame"));
+    quit.set("WorldContextObject", context);
+    quit.set<std::uint8_t>("QuitPreference", 0); // EQuitPreference::Quit
+    return quit.invoke();
+}
 
 } // namespace
 
@@ -149,20 +169,85 @@ void CoopController::tick_restore(double now)
             return;
         }
         log_info("tools", "copied " + r.folder + " over SaveGames");
-        r = Restore{Restore::Stage::Continue, r.folder, now};
+        after_restore_copy(now);
         return;
     }
     case Restore::Stage::Continue:
         if (on_menu && m_menu.continue_latest_save())
         {
-            end_restore("Test save restored, loading it", now, false);
+            const std::string loaded = m_save_share.loaded_slot();
+            if (loaded == r.slot)
+            {
+                end_restore("Test save restored, loading " + r.slot, now, false);
+            }
+            else
+            {
+                end_restore(std::format("Continue loaded {}, not the restored {}. Close the game and use Continue "
+                                        "after starting it again",
+                                        loaded.empty() ? std::string("nothing") : loaded, r.slot),
+                            now, true);
+            }
         }
         else if (now - r.since > k_continue_timeout)
         {
-            end_restore("Test save restored. Press Continue to load it", now, false);
+            end_restore("Test save restored. Press Continue to load " + r.slot, now, false);
+        }
+        return;
+    case Restore::Stage::Quit:
+        if (now - r.since > k_quit_delay)
+        {
+            m_restore.reset();
+            if (!quit_game(m_local.world(now)))
+            {
+                log_error("tools", "couldn't close the game; close it yourself before loading a save");
+            }
         }
         return;
     }
+}
+
+void CoopController::after_restore_copy(double now)
+{
+    auto& r = *m_restore;
+    const auto save_dir = platform::default_save_dir();
+    // Until the list is read again the game still lists the old saves: Continue would ask for a file that
+    // is gone, and the next save would write the old list over the restored SaveSlots.sav.
+    if (!reload_slot_list())
+    {
+        log_error("tools", "couldn't read the restored SaveSlots.sav into the game; closing it so the next start "
+                           "reads it");
+        r = Restore{Restore::Stage::Quit, r.folder, now};
+        m_ui.toast("Test save copied. Closing the game: start it again and press Continue", now,
+                   core::ToastKind::Error);
+        return;
+    }
+    const auto rows = read_slot_list();
+    const auto pick = platform::pick_restored_slot(save_dir, rows);
+    const std::string next = continue_slot();
+    log_info("tools", std::format("reloaded the save list ({} slots); Continue now picks {}", rows.size(),
+                                  next.empty() ? std::string("nothing") : next));
+    if (!pick)
+    {
+        end_restore("Test save restored, but it has no world save to load", now, true);
+        return;
+    }
+    log_info("tools", std::format("expected slot {} ({})", pick->name, pick->why));
+    std::error_code ec;
+    if (next.empty() || !std::filesystem::is_regular_file(save_dir / (next + ".sav"), ec))
+    {
+        log_error("tools", "Continue would load a save that isn't on disk; closing the game so the next start "
+                           "reads the restored list");
+        r = Restore{Restore::Stage::Quit, r.folder, now};
+        m_ui.toast("Test save copied. Closing the game: start it again and press Continue", now,
+                   core::ToastKind::Error);
+        return;
+    }
+    if (next != pick->name)
+    {
+        log_warn("tools", "Continue picks a different slot than the newest in the list; loading Continue's");
+    }
+    log_info("tools", "loading slot " + next + " through the menu's Continue");
+    r = Restore{Restore::Stage::Continue, r.folder, now, next};
 }
 
 void CoopController::restore_at_quit()

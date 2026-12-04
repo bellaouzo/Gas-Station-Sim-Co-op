@@ -111,6 +111,8 @@ class CoopController
     void tick_restore(double now);
     void end_restore(const std::string& text, double now, bool error);
     void restore_at_quit();
+    // After the copy: reads the save list again and picks the slot to load, or closes the game.
+    void after_restore_copy(double now);
     void check_join_deadline(double now);
     std::string host_address() const;
 
@@ -170,10 +172,12 @@ class CoopController
             ToMenu,
             Copy,
             Continue,
+            Quit, // the copy is in place but the game's save list is stale: close so a restart reads it
         };
         Stage stage{Stage::ToMenu};
         std::string folder; // the SaveGames_backup_* folder being put back
         double since{};     // when the stage began
+        std::string slot;   // the save Continue is expected to load
     };
     std::optional<Restore> m_restore;
     std::string m_restore_at_quit; // a backup to copy over the saves when the game closes
