@@ -30,8 +30,8 @@ struct Config
     bool serve_host_customers{true};
     bool lock_stations{true};
     bool load_host_world{true};
-    bool share_building{true};     // upgrades, bought sectors and decorations, their sublevels, and wall paint
-    bool share_doors{true};        // doors, levers and switches placed in the world
+    bool share_building{true}; // upgrades, bought sectors and decorations, their sublevels, wall paint, placed pieces
+    bool share_doors{true};    // doors, levers and switches placed in the world
     bool mirror_host_values{true}; // the field mirror table (game/mirror/MirrorTables.cpp)
     bool replay_host_calls{true};  // the call forwarding table
     // [Game]

@@ -206,6 +206,18 @@ inline std::vector<core::Message> every_message()
         WallPaintMsg{41, 0,
                      WallPaint{12.f, 100.f, 1.f, 1.f, 1.f, 1.f, 2, "/Game/Materials/MI_Wallpaper_03.MI_Wallpaper_03"}},
         WallPaintedMsg{40, 1, WallPaint{100.f, 100.f, 0.9f, 0.1f, 0.2f, 1.f, 0, ""}},
+        PieceSpawnMsg{41, "/Game/Blueprints/Buildings/Shelf/SmallStandFood_lvl1.SmallStandFood_lvl1_C", pos, rot,
+                      0x02000001u, false},
+        PieceSpawnMsg{42,
+                      "/Game/Blueprints/Buildings/A_Decoration/InDoorElements/Decoration_Clock.Decoration_Clock_C",
+                      origin,
+                      {},
+                      0,
+                      true},
+        PieceMoveMsg{41, origin, rot},
+        PieceGoneMsg{42},
+        PiecesSyncedMsg{57},
+        PiecesSyncedMsg{0},
     };
 }
 

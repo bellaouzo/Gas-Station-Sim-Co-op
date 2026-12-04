@@ -3,6 +3,7 @@
 // and fed the session's events. Game thread only.
 #include "core/session/Session.h"
 #include "game/building/BuildingShare.h"
+#include "game/building/PlacementShare.h"
 #include "game/building/ToggleShare.h"
 #include "game/building/WallPaintShare.h"
 #include "game/customers/ClientAuthority.h"
@@ -132,6 +133,7 @@ class SyncSystems
     FieldMirror m_field_mirror{m_config};
     CallForward m_call_forward{m_config};
     BuildingShare m_building{m_actions};
+    PlacementShare m_placing{m_actions};
     FuelPriceShare m_fuel_price{m_actions};
     ToggleShare m_toggles{m_actions};
     WallPaintShare m_walls;

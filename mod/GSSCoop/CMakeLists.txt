@@ -42,6 +42,7 @@ add_library(${TARGET} SHARED
     src/core/sync/MapPurchase.cpp
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
+    src/core/sync/PlacementSync.cpp
     src/core/sync/PuppetLooks.cpp
     src/core/sync/QuestSync.cpp
     src/core/sync/ServeClaims.cpp
@@ -89,6 +90,9 @@ add_library(${TARGET} SHARED
     src/game/building/LevelStreams.cpp
     src/game/building/MapPurchases.cpp
     src/game/building/MapUnlocks.cpp
+    src/game/building/PlacementReceive.cpp
+    src/game/building/Placements.cpp
+    src/game/building/PlacementShare.cpp
     src/game/building/ToggleShare.cpp
     src/game/building/ToggleTable.cpp
     src/game/building/WallPaintReceive.cpp

@@ -79,6 +79,10 @@ enum class MsgType : std::uint8_t
     BinFill = 211,
     WallPaint = 230,
     WallPainted = 231,
+    PieceSpawn = 240,
+    PieceMove = 241,
+    PieceGone = 242,
+    PiecesSynced = 243,
 };
 
 } // namespace gsscoop::core
