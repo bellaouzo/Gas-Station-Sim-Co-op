@@ -121,7 +121,8 @@ Read from the mod code and the truck bytecode; never seen in a session log.
 3. **Replicas still run their event graphs.** BeginPlay, `ReceiveTick` and `00_Vehicle_C:OnTimePassed` run, so a client gets the truck's objective marker, which is wanted. Both truck graphs also `Array_Add` to `AIManager.ComingVehicles` and touch `GSSGameState.ProductsInventory`, and both have `ReceiveDestroyed`. Reading `CurrentFuelCapacity` next to `AddFuel` on `ProductsInventory` looks like "give back what wasn't delivered" when a truck is destroyed early *(hypothesis)*. On a replica the inventory is empty, so the give-back is zero, but a re-added `ComingVehicles` entry could leave the client's delivery status saying a truck is coming *(hypothesis; check on a client after a delivery)*. The mod now removes any such entry on a client and keeps exactly one while the host's vehicle is coming (`orders.md`, "The PC delivery status on a client").
 4. **Client start removes local delivery drivers.** `remove_local_customers` on a client destroys every non-employee `AI_Human_C` and its car, delivery drivers included. That is correct while the host owns deliveries, and the client's spawn tick is blocked anyway.
 5. **Driver stays in the cab.** `GSSWheeledVehicle:StopDrivingNoExit` is referenced from `00_Vehicle_C` and `BTT_LeaveCar_C`, which fits the products driver staying seated (step 5 above). Walker replicas follow the host's `Vehicle` flag, so the seated pose should carry over.
-6. `AGSSGameState.bSpawnNewVehiclesIsBlocked` has no Blueprint reader or writer. If native code honours it, it would be a simpler client spawn switch than blocking `TrySpawnVehicle`; untested.
+6. **The tanker's hose and pour sound** come from the driver's `GoToFuelMagazine_C`, which replicas don't run. `TankerHose` (`fuel.md`) sends the host's `FuelPistolMagazine_C:UsePistol` target and `SpawnPouringSound` arguments keyed by the car's id, and clients repeat the calls on the replica.
+7. `AGSSGameState.bSpawnNewVehiclesIsBlocked` has no Blueprint reader or writer. If native code honours it, it would be a simpler client spawn switch than blocking `TrySpawnVehicle`; untested.
 
 ### Repair customer spawn (partly traced, `2026-12-02_workshop-restore-upgrade.log` 35.444)
 
@@ -194,7 +195,7 @@ The customer car path (`CustomerSpawn` with a car, `AiTransforms`, `CustomerGone
 |---|---|---|---|
 | VehicleState | host to all | reliable | `u32 vehicleNetId`, `u8 flags` (interact mode, lamps, alarm, hood open, doors L/R), `u8 nBroken`, `nBroken x str partName`. Interact mode can go through the field mirror if the BP flag is a plain field; broken parts belong to car services |
 | AiTransforms (existing) | host to all | unreliable | add a snap bit for teleports |
-| TankerPour | host to all | reliable | `u32 vehicleNetId`, `u8 state` (waiting for valve, pouring, done), `f32 truckFuelLeft` |
+| TankerHose (shipped, 67) | host to all | reliable | The hose and pour sound only (`fuel.md`). The tank level already comes through `TankLevel`; a state for "waiting for the valve" isn't sent |
 | SeatRequest / SeatResult | client to host / host to all | reliable | `str vehiclePath` (world-placed, e.g. `Digger_BP_3`) or `u32 netId`, `u8 playerId`, `u8 enter`, `u8 granted` |
 | PlayerVehicleTransform | driver to host, relayed | unreliable-sequenced | `u8 playerId`, `u32 seq`, `f64 time`, pos, rot, vel, `f32 bucket` (`CurrentHoldDistance`), `u8 flags` (boost, full, handbrake) |
 | RuinStage | host to all | reliable | `str ruinPath`, `i32 stage` (owned by `world.md` / `building.md` once written) |

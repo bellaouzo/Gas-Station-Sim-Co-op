@@ -47,6 +47,23 @@ UObject* gameplay_statics()
 
 } // namespace
 
+UObject* find_or_load_object(const std::string& path)
+{
+    const std::wstring wide = widen(path);
+    if (auto* obj = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, wide.c_str()))
+    {
+        return obj;
+    }
+    UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
+                                                                 STR("/Script/Engine.Default__KismetSystemLibrary"));
+    FunctionCall load(kismet, STR("LoadAsset_Blocking"));
+    if (load.set<RawSoftPtr>("Asset", soft_ptr(wide)) && load.invoke())
+    {
+        return load.get<UObject*>("ReturnValue").value_or(nullptr);
+    }
+    return nullptr;
+}
+
 UObject* field_object(UObject* obj, const wchar_t* name)
 {
     auto** p = obj ? obj->GetValuePtrByPropertyNameInChain<UObject*>(name) : nullptr;

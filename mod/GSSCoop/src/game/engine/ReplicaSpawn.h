@@ -53,6 +53,8 @@ class ActorPlacement
     bool m_placed{};
 };
 
+// An asset by its object path, loaded (blocking) if nothing has loaded it yet. Null if it can't be.
+RC::Unreal::UObject* find_or_load_object(const std::string& path);
 RC::Unreal::UObject* field_object(RC::Unreal::UObject* obj, const wchar_t* name);
 void set_component_tick(RC::Unreal::UObject* component, bool enabled);
 void place_actor(RC::Unreal::UObject* actor, const core::Pose& pose);

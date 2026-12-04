@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <tuple>
 
 namespace gsscoop::core
@@ -53,6 +54,35 @@ struct FuelOrderMsg
 
     static constexpr auto k_fields = std::tuple{&FuelOrderMsg::magazine, &FuelOrderMsg::litres};
     bool valid() const { return magazine < k_fuel_magazine_count && plausible_tank_delta(litres) && litres > 0.f; }
+};
+
+inline constexpr std::uint8_t k_hose_out = 1;     // the nozzle is in the station tank, the hose drawn to it
+inline constexpr std::uint8_t k_hose_pouring = 2; // fuel is flowing; the pour sound plays
+inline constexpr std::uint8_t k_hose_gone = 4;    // the tanker is gone
+inline constexpr std::uint8_t k_hose_flags = 7;
+
+// The host's tanker hose. Tanker is the car's id from CustomerSpawn. Target is what the host's
+// UsePistol got: the actor the nozzle went to (class path and place); empty with the hose stowed.
+// Sound and sound_pos are the host's SpawnPouringSound arguments while pouring. Sent on every change
+// and to joiners.
+struct TankerHoseMsg
+{
+    static constexpr MsgType k_type = MsgType::TankerHose;
+    NetId tanker{k_no_entity};
+    std::uint8_t flags{};
+    std::string target;
+    Vec3 target_pos;
+    std::string sound;
+    Vec3 sound_pos;
+
+    static constexpr auto k_fields =
+        std::tuple{&TankerHoseMsg::tanker,     &TankerHoseMsg::flags, &TankerHoseMsg::target,
+                   &TankerHoseMsg::target_pos, &TankerHoseMsg::sound, &TankerHoseMsg::sound_pos};
+    bool valid() const
+    {
+        return tanker != k_no_entity && flags <= k_hose_flags && target.size() <= 512 && sound.size() <= 512 &&
+               plausible_pos(target_pos) && plausible_pos(sound_pos);
+    }
 };
 
 } // namespace gsscoop::core

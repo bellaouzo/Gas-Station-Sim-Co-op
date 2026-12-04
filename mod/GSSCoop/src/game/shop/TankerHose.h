@@ -1,0 +1,78 @@
+#pragma once
+// The host's fuel tanker hose for everyone (docs/systems/fuel.md). The hose goes out and back and the pour
+// sound plays from the tanker driver's task, which only the host runs, so clients make the same calls on
+// their replica tanker. Game thread only.
+#include "core/sync/EntityTable.h"
+#include "core/sync/TankerHoseSync.h"
+#include "game/SyncSystem.h"
+
+#include <map>
+#include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
+
+namespace RC::Unreal
+{
+class UObject;
+}
+
+namespace gsscoop::game
+{
+
+class CustomerShare;
+
+class TankerHose final : public SyncSystem
+{
+  public:
+    explicit TankerHose(CustomerShare& customers) : m_customers(customers) {}
+
+    void install(HookRegistry& hooks) override;
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
+    void tick(SyncContext& ctx) override;
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+    std::string dump() const override;
+
+  private:
+    // what the game last did to a nozzle or a tanker, seen by the hooks
+    struct Use
+    {
+        RC::Unreal::FWeakObjectPtr pistol;
+        RC::Unreal::FWeakObjectPtr target;
+    };
+    struct Sound
+    {
+        RC::Unreal::FWeakObjectPtr tanker;
+        std::string path;
+        core::Vec3 pos;
+    };
+    struct Applied
+    {
+        RC::Unreal::FWeakObjectPtr actor;
+        bool out{};
+        std::string target;
+        bool pouring{};
+        bool warned{};
+    };
+
+    bool recording() const;
+    // host
+    void poll(SyncContext& ctx);
+    core::HoseState read(RC::Unreal::UObject* tanker, core::NetId id, double now);
+    // client
+    void apply();
+    void apply_one(core::NetId id, const core::HoseState& want, Applied& a);
+    void stow(Applied& a);
+
+    CustomerShare& m_customers;
+    std::map<core::EntityHandle, Use> m_uses;     // per nozzle
+    std::map<core::EntityHandle, Sound> m_sounds; // per tanker
+    std::map<core::NetId, core::PourWatch> m_pours;
+    core::HoseHost m_host;
+    core::HoseClient m_client;
+    std::map<core::NetId, Applied> m_applied; // client: what each replica shows
+    bool m_show{};
+    double m_next_poll{};
+};
+
+} // namespace gsscoop::game

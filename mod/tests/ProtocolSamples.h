@@ -120,6 +120,10 @@ inline std::vector<core::Message> every_message()
         PalletCarryMsg{3, false, "", {}, 0.f},
         DeliveryComingMsg{k_coming_products | k_coming_fuel},
         DeliveryComingMsg{0},
+        TankerHoseMsg{90, k_hose_out | k_hose_pouring,
+                      "/Game/Blueprints/Buildings/FuelStation/FuelMagazine.FuelMagazine_C", pos,
+                      "/Game/Sounds/Pour.Pour", origin},
+        TankerHoseMsg{91, k_hose_gone, "", {}, "", {}},
     };
 }
 
