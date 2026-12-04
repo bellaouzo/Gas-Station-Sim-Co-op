@@ -175,7 +175,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`SessionUi`:** turns session events into toasts, and feeds `Overlay` and the ImGui panel (through `UiBridge`) every tick, from `core/UiState`.
 
 #### `game/ui/hud/`
-- **`Overlay`:** the co-op HUD on the game's canvas. It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` and hides while F1 or photo mode hides the game's HUD (`GSS_NewHud:ToggleHudWidgets`). Each frame it draws name tags, the status bar, toasts and the player list, in that order. Sizes are 1080p pixels scaled by `max(0.75, height / 1080)`.
+- **`Overlay`:** the co-op HUD on the game's canvas. It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` and hides while F1 or photo mode hides the game's HUD (`GSS_NewHud:ToggleHudWidgets`). Each frame it draws name tags, the status bar, toasts and the player list, in that order; with none of them to show it builds no canvas, so solo play costs next to nothing. Sizes are 1080p pixels scaled by `max(0.75, height / 1080)`.
 - **`HudCanvas`:** the HUD's `DrawText`, `DrawRect`, `DrawLine`, `DrawTexture`, `GetTextSize`, `Project` and `Deproject`, called through `FunctionCall` (`docs/systems/ui.md`). Colours are picked as sRGB and converted to linear, since the canvas applies display gamma. Text sizes are cached across frames in `TextMetrics`.
 - **`HudStyle`:** colours, player colours and ping quality. **`HudFrame`:** what the overlay draws, set once per tick by `SessionUi`.
 - **`HudIcons`:** the icon PNGs in `Mods/GSSCoop/ui/`, imported once with `KismetRenderingLibrary:ImportFileAsTexture2D` and kept in the root set. Missing icons fall back to text or nothing.
