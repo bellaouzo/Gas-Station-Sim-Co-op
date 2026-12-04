@@ -20,10 +20,12 @@ std::size_t count_bins();
 std::string bin_level_text(const core::BinLevel& level);
 core::BinLevel bin_level(RC::Unreal::UObject* bin);
 // Through the bin's own calls, so it redraws (fill mesh, sound), then the exact values. Returns the fill
-// percent the native call reported, if one was made.
+// percent the native call reported, if it took the change.
 std::optional<float> set_bin_level(RC::Unreal::UObject* bin, const core::BinLevel& level);
 // Runs the Blueprint's redraw event, OnTrashBinCapacityUpdated, with the given values.
 bool redraw_bin(RC::Unreal::UObject* bin, float capacity, float percent);
+// The fill percent (0 to 100) the native would report for this capacity.
+float bin_percent(RC::Unreal::UObject* bin, float capacity);
 // The small bin's fill mesh (SM_Trashbin_open's mesh, SM_Trashbin_lvl1 to 4); empty for the container.
 std::string bin_look(RC::Unreal::UObject* bin);
 // Writes the values only, with no redraw.

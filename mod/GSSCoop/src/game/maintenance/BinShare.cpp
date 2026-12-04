@@ -20,6 +20,9 @@ constexpr const char* k_system = "bins";
 constexpr std::size_t k_log_each = 3;
 constexpr const char* k_use_item = "/Script/GSS2.Item:UseItem";
 constexpr const char* k_fill = "/Script/GSS2.TrashBin:UpdateTrashBinCapacity";
+constexpr const char* k_empty = "/Script/GSS2.TrashBin:EmptyTrash";
+constexpr const char* k_bag_click =
+    "/Game/Blueprints/KeyItems/BigTrashBag_BP.BigTrashBag_BP_C:InpActEvt_LPM_K2Node_InputActionEvent_0";
 constexpr const char* k_bin_overlap =
     "/Game/Blueprints/Buildings/A_Decoration/TrashBin_Base_BP.TrashBin_Base_BP_C:OnOnverlapedActor";
 constexpr const char* k_bin_box =
@@ -69,6 +72,12 @@ void BinShare::install(HookRegistry& hooks)
         hooks.post(path, k_system, [this](HookCall&) { m_redrawn = m_redrawn || m_applying; });
     }
     hooks.block(k_empty_click, k_system, [this](HookCall& call) { return on_empty_click(call); });
+    hooks.on(
+        k_bag_click, k_system, [this](HookCall&) { ++m_bagging; },
+        [this](HookCall&) { m_bagging = m_bagging > 0 ? m_bagging - 1 : 0; });
+    hooks.on(
+        k_empty, k_system, [this](HookCall& call) { m_empty_before = bin_level(call.self()).capacity; },
+        [this](HookCall& call) { on_local_empty(call.self()); });
     m_actions.handle(core::k_action_bin_empty,
                      [this](core::PlayerId from, core::NetId bin, auto) { return on_empty(from, bin); });
 }
@@ -101,6 +110,8 @@ void BinShare::stop()
     m_redrawn = false;
     m_applying = false;
     m_passing = false;
+    m_bagging = 0;
+    m_empty_before = 0.f;
     m_fills.clear();
     m_ask.reset();
     m_blocked = 0;
@@ -121,6 +132,7 @@ void BinShare::update(UWorld*, UObject* pawn, double now)
     m_now = now;
     m_using = 0; // UseItem never spans frames; a post hook that didn't run must not leave it counting
     m_landing = 0;
+    m_bagging = 0;
     std::erase_if(m_released, [now](const auto& r) { return now - r.second > k_landing_window; });
 }
 

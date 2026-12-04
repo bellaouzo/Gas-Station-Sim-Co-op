@@ -49,6 +49,7 @@ class BinShare final : public SyncSystem
         RC::Unreal::FWeakObjectPtr pawn;
         RC::Unreal::FWeakObjectPtr component;
         bool sent{};
+        bool done{}; // this game already emptied the bin and made the bag; only the host is left
     };
 
     bool host() const { return m_role == core::Role::Host; }
@@ -60,8 +61,9 @@ class BinShare final : public SyncSystem
 
     bool blocks_overlap(RC::Unreal::UObject* bin, RC::Unreal::UObject* other);
     void apply_level(RC::Unreal::UObject* bin, core::NetId id, const core::BinLevel& level, const char* how);
-    void on_fill(HookCall& call);        // client
-    bool on_empty_click(HookCall& call); // client
+    void on_fill(HookCall& call);                  // client
+    bool on_empty_click(HookCall& call);           // client
+    void on_local_empty(RC::Unreal::UObject* bin); // client
 
     void on_state(const core::BinStateMsg& msg);                           // client
     void on_remote_fill(core::PlayerId from, const core::BinFillMsg& msg); // host
@@ -81,6 +83,8 @@ class BinShare final : public SyncSystem
     bool m_redrawn{};
     bool m_applying{};
     bool m_passing{}; // the bin click this mod runs itself
+    int m_bagging{};  // inside the trash bag tool's click, which empties the bin it points at
+    float m_empty_before{};
     std::vector<core::BinFillMsg> m_fills;
     std::optional<Ask> m_ask;
     std::size_t m_blocked{};

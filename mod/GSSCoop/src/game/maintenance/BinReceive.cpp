@@ -67,6 +67,8 @@ void BinShare::on_fill(HookCall& call)
     log_info(k_system, std::format("this player put {:.0f} into bin {}; telling the host", msg.amount, bin));
 }
 
+// The bag tool's click runs SimpleInteraction from Blueprint, and the Blueprint finds the player itself
+// (GetGSSPlayerCharacter), so Pawn may be empty: the local player stands in for it.
 bool BinShare::on_empty_click(HookCall& call)
 {
     if (!m_running || host() || m_passing)
@@ -75,18 +77,56 @@ bool BinShare::on_empty_click(HookCall& call)
     }
     UObject* bin = call.self();
     const core::NetId id = bin_id(bin);
-    UObject* pawn = call.get<UObject*>("Pawn").value_or(nullptr);
-    if (id == core::k_no_entity || !holds_trash_bag(pawn) || bin_level(bin).capacity <= 0.f)
+    UObject* given = call.get<UObject*>("Pawn").value_or(nullptr);
+    UObject* pawn = given ? given : m_pawn.Get();
+    const float capacity = bin_level(bin).capacity;
+    const bool bag = m_bagging > 0 || holds_trash_bag(pawn);
+    if (id == core::k_no_entity || !bag || capacity <= 0.f)
     {
-        return false; // not an emptying; the game shows its own hint
+        if (id != core::k_no_entity)
+        {
+            log_info(k_system, std::format("bin {} clicked at {:.0f}: trash bag {}, pawn {}; not an emptying", id,
+                                           capacity, bag ? "yes" : "no", given ? "given" : "empty"));
+        }
+        return false; // the game shows its own hint
     }
     if (!m_ask)
     {
-        m_ask = Ask{id, FWeakObjectPtr(bin), FWeakObjectPtr(pawn),
-                    FWeakObjectPtr(call.get<UObject*>("UPrimitiveComponent").value_or(nullptr)), false};
+        m_ask = Ask{id,
+                    FWeakObjectPtr(bin),
+                    FWeakObjectPtr(pawn),
+                    FWeakObjectPtr(call.get<UObject*>("UPrimitiveComponent").value_or(nullptr)),
+                    false,
+                    false};
         log_info(k_system, std::format("asking the host to empty bin {}", id));
     }
     return true;
+}
+
+// The click wasn't caught, so this game emptied its bin and made the bag already. The host is asked to
+// empty its bin too, rather than this bin being put back to the host's level.
+void BinShare::on_local_empty(UObject* bin)
+{
+    const float before = std::exchange(m_empty_before, 0.f);
+    if (!m_running || host() || m_applying || m_passing || before <= 0.f)
+    {
+        return;
+    }
+    const core::NetId id = bin_id(bin);
+    if (id == core::k_no_entity || (m_bagging == 0 && !holds_trash_bag(m_pawn.Get())))
+    {
+        return;
+    }
+    m_sync.reported(id, m_now);
+    if (m_ask)
+    {
+        log_warn(k_system, std::format("bin {} was emptied here while bin {} waits for the host", id, m_ask->bin));
+        return;
+    }
+    m_ask = Ask{id, FWeakObjectPtr(bin), m_pawn, FWeakObjectPtr(), false, true};
+    log_info(k_system,
+             std::format("this player emptied bin {} ({:.0f}) into the bag here; asking the host to empty it too", id,
+                         before));
 }
 
 void BinShare::on_state(const core::BinStateMsg& msg)
@@ -109,28 +149,29 @@ void BinShare::on_state(const core::BinStateMsg& msg)
 }
 
 // The fill mesh is picked in OnTrashBinCapacityUpdated, which the native call should fire; if it didn't, the
-// mod runs it with the native's percent so the bin still redraws.
+// mod runs it with the native's percent, or the bin's own percent when the native turned the change down.
 void BinShare::apply_level(UObject* bin, core::NetId id, const core::BinLevel& level, const char* how)
 {
     const core::BinLevel before = bin_level(bin);
     const std::string look = bin_look(bin);
     m_applying = true;
     m_redrawn = false;
-    const auto percent = set_bin_level(bin, level);
+    const auto native = set_bin_level(bin, level);
+    const float percent = native.value_or(bin_percent(bin, level.capacity));
     bool by_mod = false;
     if (!m_redrawn)
     {
-        by_mod = redraw_bin(bin, level.capacity, percent.value_or(0.f));
+        by_mod = redraw_bin(bin, level.capacity, percent);
     }
     const bool game_redrew = m_redrawn && !by_mod;
     m_applying = false;
     const std::string after = bin_look(bin);
-    log_info(k_system,
-             std::format("bin {} {} to the host's {} (was {} here, now {}); percent {}, redrawn {}, fill mesh {} to {}",
-                         id, how, bin_level_text(level), bin_level_text(before), bin_level_text(bin_level(bin)),
-                         percent ? std::format("{:.3f}", *percent) : std::string("none"),
-                         game_redrew ? "by the game" : (by_mod ? "by the mod" : "no"), look.empty() ? "-" : look,
-                         after.empty() ? "-" : after));
+    log_info(k_system, std::format("bin {} {} to the host's {} (was {} here, now {}); percent {:.1f} ({}), redrawn {}, "
+                                   "fill mesh {} to {}",
+                                   id, how, bin_level_text(level), bin_level_text(before),
+                                   bin_level_text(bin_level(bin)), percent, native ? "the game's" : "worked out",
+                                   game_redrew ? "by the game" : (by_mod ? "by the mod" : "no"),
+                                   look.empty() ? "-" : look, after.empty() ? "-" : after));
 }
 
 void BinShare::on_remote_fill(core::PlayerId from, const core::BinFillMsg& msg)
@@ -180,6 +221,21 @@ void BinShare::on_empty_answer(const core::ActionOutcome& outcome)
     const std::optional<Ask> ask = std::exchange(m_ask, std::nullopt);
     if (!ask || !m_running)
     {
+        return;
+    }
+    if (ask->done)
+    {
+        if (outcome.status == core::ActionStatus::Accepted)
+        {
+            ++m_emptied;
+            log_info(k_system, std::format("the host emptied bin {} too", ask->bin));
+        }
+        else
+        {
+            log_warn(k_system,
+                     std::format("the host did not empty bin {} ({}); it is put back to the host's level", ask->bin,
+                                 outcome.status == core::ActionStatus::TimedOut ? "no answer" : "already empty there"));
+        }
         return;
     }
     if (outcome.status != core::ActionStatus::Accepted)

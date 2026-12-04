@@ -86,14 +86,25 @@ std::optional<float> set_bin_level(UObject* bin, const core::BinLevel& level)
             from = 0.f;
         }
         write_bin_level(bin, core::BinLevel{from, level.full});
-        // Like a throw (IgnoreLimit off) unless the level is past what the bin holds.
+        // Like a throw (IgnoreLimit off) when one throw could add this much. The native turns down more than
+        // SingleTrashMax at once, or a level past MaxCapacity, and then neither fills nor redraws.
+        const float amount = level.capacity - from;
         const auto* max = bin->GetValuePtrByPropertyNameInChain<float>(STR("MaxCapacity"));
-        const bool past_max = max && level.capacity > *max;
-        FunctionCall fill(bin, STR("UpdateTrashBinCapacity"));
-        if (fill.set<float>("TrashCapacity", level.capacity - from) && fill.set<bool>("IgnoreLimit", past_max) &&
-            fill.invoke())
+        const auto* single = bin->GetValuePtrByPropertyNameInChain<float>(STR("SingleTrashMax"));
+        const bool over = (max && level.capacity > *max) || (single && amount > *single);
+        for (const bool ignore_limit : {over, true})
         {
-            percent = fill.get<float>("TrashBinCapacityInPercent");
+            FunctionCall fill(bin, STR("UpdateTrashBinCapacity"));
+            if (fill.set<float>("TrashCapacity", amount) && fill.set<bool>("IgnoreLimit", ignore_limit) &&
+                fill.invoke() && fill.get<bool>("ReturnValue").value_or(true))
+            {
+                percent = fill.get<float>("TrashBinCapacityInPercent");
+                break;
+            }
+            if (ignore_limit)
+            {
+                break;
+            }
         }
     }
     write_bin_level(bin, level);
@@ -105,6 +116,12 @@ bool redraw_bin(UObject* bin, float capacity, float percent)
     FunctionCall call(bin, STR("OnTrashBinCapacityUpdated"));
     return call.set<float>("TrashCapacity", capacity) && call.set<float>("TrashBinCapacityInPercent", percent) &&
            call.invoke();
+}
+
+float bin_percent(UObject* bin, float capacity)
+{
+    const auto* max = bin ? bin->GetValuePtrByPropertyNameInChain<float>(STR("MaxCapacity")) : nullptr;
+    return max && *max > 0.f ? std::clamp(capacity / *max * 100.f, 0.f, 100.f) : 0.f;
 }
 
 std::string bin_look(UObject* bin)
