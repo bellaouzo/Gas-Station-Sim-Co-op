@@ -1,0 +1,52 @@
+#pragma once
+// Decoration and camper purchases read from this machine's game: the price table (GSSWorldSettings.DT_Cameras),
+// what is next to unlock, and the local wallet. Game thread only.
+#include "core/sync/MapPurchase.h"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+namespace RC::Unreal
+{
+class UObject;
+}
+
+namespace gsscoop::game
+{
+
+class Buildings;
+
+class MapPurchases
+{
+  public:
+    explicit MapPurchases(Buildings& buildings) : m_buildings(buildings) {}
+
+    // Ownership, price row, tag and DLC of one map.
+    core::MapOffer offer(const std::string& map, double now);
+    // The camera's next map to unlock (ADecorationCamera:GetNextDecorationMapToUnlock); map is empty if there
+    // is none.
+    core::MapOffer decoration(RC::Unreal::UObject* camera, double now);
+    // A camper map; next is false if GSSWorldSettings.CampersData doesn't list it.
+    core::MapOffer camper(const std::string& map, double now);
+
+    std::int32_t shop_level(double now);
+    std::optional<float> money();
+    // Host: AddMoney on the local player state, as the purchase screens do. Negative money refunds.
+    bool pay(float price, bool camper);
+
+    // The camera an open decoration screen shows (PC_DecorationBase_WBP_C.CurrentDecorationCamera).
+    static RC::Unreal::UObject* screen_camera(RC::Unreal::UObject* widget);
+    // The camper an open camper screen offers (WBP_CampersStatus_C.CurrentMap).
+    static std::string screen_camper(RC::Unreal::UObject* widget);
+    // Redraws open decoration and camper screens after a map arrives from the host.
+    static void refresh_screens();
+
+  private:
+    bool read_row(core::MapOffer& offer, double now);
+    bool unlocked(const std::string& tag, std::uint8_t dlc, double now);
+
+    Buildings& m_buildings;
+};
+
+} // namespace gsscoop::game

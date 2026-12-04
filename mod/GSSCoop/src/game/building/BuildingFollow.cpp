@@ -59,7 +59,15 @@ void BuildingShare::send_requests(SyncContext& ctx)
     for (auto& r : std::exchange(m_requests, {}))
     {
         const bool close_pc = r.action == core::k_action_upgrade;
-        m_actions.request(ctx, r.action, r.entity, std::move(r.args), purchase_done(std::move(r.what), close_pc));
+        core::ActionDone done = purchase_done(std::move(r.what), close_pc);
+        if (!r.map.empty())
+        {
+            done = [this, map = std::move(r.map), inner = std::move(done)](const core::ActionOutcome& outcome) {
+                m_pending.done(map);
+                inner(outcome);
+            };
+        }
+        m_actions.request(ctx, r.action, r.entity, std::move(r.args), std::move(done));
     }
 }
 
@@ -165,6 +173,10 @@ bool BuildingShare::apply_map(const std::string& map, bool live, double now)
         m_maps.load(camera, map);
     }
     MapUnlocks::notify(map);
+    if (live)
+    {
+        MapPurchases::refresh_screens();
+    }
     log_info(k_system, std::format("map {} {} like the host's ({})", map, live ? "bought" : "added",
                                    camera ? "loaded by its decoration camera" : "its sublevel follows the host's"));
     return true;
@@ -242,6 +254,11 @@ void BuildingShare::on_applied(const core::ActionAppliedMsg& applied)
     else if (applied.action == core::k_action_map_bought && name)
     {
         log_info(k_system, std::format("player {} bought map {}", applied.by, *name));
+    }
+    else if ((applied.action == core::k_action_buy_decoration || applied.action == core::k_action_buy_camper) && name)
+    {
+        log_info(k_system, std::format("player {} bought {} {} through the host", applied.by,
+                                       applied.action == core::k_action_buy_camper ? "camper" : "decoration", *name));
     }
     else if (applied.action == core::k_action_building_bought && level)
     {

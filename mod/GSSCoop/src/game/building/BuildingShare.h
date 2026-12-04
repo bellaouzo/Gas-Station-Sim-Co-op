@@ -2,8 +2,10 @@
 #include "Buildings.h"
 #include "core/session/Actions.h"
 #include "core/sync/BuildingSync.h"
+#include "core/sync/MapPurchase.h"
 #include "game/SyncSystem.h"
 #include "LevelStreams.h"
+#include "MapPurchases.h"
 #include "MapUnlocks.h"
 
 #include <cstdint>
@@ -23,8 +25,8 @@ class HookRegistry;
 class PlayerActions;
 
 // Building upgrades, bought maps and their sublevels (docs/systems/building.md, "Implemented"). The host's
-// game decides every purchase; clients ask the host or, for purchase screens without a hook, report what
-// their own game bought.
+// game decides every purchase; clients ask the host (tech tree, decorations, campers) or, for purchase
+// screens without a hook, report what their own game bought.
 class BuildingShare final : public SyncSystem
 {
   public:
@@ -34,6 +36,7 @@ class BuildingShare final : public SyncSystem
         core::NetId entity{core::k_no_entity};
         core::Bytes args;
         std::string what; // for the log
+        std::string map;  // a decoration or camper being bought, until the host answers
     };
 
     explicit BuildingShare(PlayerActions& actions) : m_actions(actions) {}
@@ -57,6 +60,16 @@ class BuildingShare final : public SyncSystem
     core::ActionReply on_upgrade(core::PlayerId from, std::span<const std::uint8_t> args);
     core::ActionReply on_building_bought(core::PlayerId from, core::NetId building, std::span<const std::uint8_t> args);
     core::ActionReply on_map_bought(core::PlayerId from, std::span<const std::uint8_t> args);
+    core::ActionReply on_buy(core::PlayerId from, std::span<const std::uint8_t> args, bool camper);
+    // Adds the map on the host and streams it in. Returns an empty string when done, else why not.
+    std::string unlock_map(const std::string& map);
+    bool can_unlock(const std::string& map);
+
+    void install_buys(HookRegistry& hooks);
+    // client: true skips the screen's own purchase
+    bool blocks_decoration(RC::Unreal::UObject* screen);
+    bool blocks_camper(RC::Unreal::UObject* screen);
+    bool ask_to_buy(const core::MapOffer& offer, bool camper);
 
     bool blocks_upgrade(RC::Unreal::UObject* technology);
     void poll(SyncContext& ctx);
@@ -78,6 +91,7 @@ class BuildingShare final : public SyncSystem
     EntityRegistry* m_entities{};
     Buildings m_buildings;
     MapUnlocks m_maps;
+    MapPurchases m_purchases{m_buildings};
     LevelStreams m_streams;
     double m_now{};
     double m_next_poll{};
@@ -100,6 +114,7 @@ class BuildingShare final : public SyncSystem
     std::map<std::string, core::StreamState> m_waiting_states;
     std::set<std::string> m_logged;
     std::vector<Request> m_requests;
+    core::PendingBuys m_pending;
 };
 
 } // namespace gsscoop::game
