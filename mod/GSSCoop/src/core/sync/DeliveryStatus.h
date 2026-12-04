@@ -1,0 +1,51 @@
+#pragma once
+// The office PC's delivery status on a client (docs/systems/orders.md). The game shows a delivery while
+// the vehicle class is in AIManager.ComingVehicles or its driver runs the delivery task; a client's
+// replicas have no driver task, so the client puts the class into its own ComingVehicles while the
+// host's vehicle is queued or on its way.
+#include "CustomerRoster.h"
+#include "CustomerTasks.h"
+#include "DeliverySync.h"
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+namespace gsscoop::core
+{
+
+struct DeliveryVehicle
+{
+    std::uint8_t bit;
+    std::string_view vehicle_class; // short class name
+    std::string_view task;          // the driver's task until the delivery is done
+};
+
+inline constexpr std::array<DeliveryVehicle, 2> k_delivery_vehicles{{
+    {k_coming_products, "ProductsTruck_BP_C", "GoToMagazine_C"},
+    {k_coming_fuel, "OilTruck_BP_C", "GoToFuelMagazine_C"},
+}};
+
+// By short class name or full path; null for any other class.
+const DeliveryVehicle* delivery_vehicle(std::string_view vehicle_class);
+
+// What the host's PC would show as on its way: what it queued, a products truck that still has its
+// goods, and a tanker whose driver still runs the delivery task (or has no task yet).
+std::uint8_t coming_kinds(std::uint8_t queued, const DeliveryClient& trucks, const CustomerRoster& roster,
+                          const CustomerTasks& tasks);
+
+// Holds each kind a few seconds after its reason ends, so the step from queued to on the road (the
+// host's queue empties a moment before the truck is reported) doesn't take the entry out and back in.
+class ComingHold
+{
+  public:
+    static constexpr double k_hold = 3.0;
+
+    std::uint8_t update(std::uint8_t wanted, double now);
+    void clear() { m_until = {}; }
+
+  private:
+    std::array<double, k_delivery_vehicles.size()> m_until{};
+};
+
+} // namespace gsscoop::core

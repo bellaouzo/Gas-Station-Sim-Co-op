@@ -34,6 +34,7 @@ class CustomerRoster
     void on_gone(NetId id);
 
     const CustomerSpawnMsg* find(NetId id) const;
+    const std::map<NetId, CustomerSpawnMsg>& all() const { return m_customers; }
     std::size_t customers() const { return m_customers.size(); }
     void clear();
 

@@ -5,8 +5,10 @@
 // carrier's pallet is gone or the carrier leaves. Orders placed on a client go through OrderForward.
 // Game thread only.
 #include "core/session/Actions.h"
+#include "core/sync/DeliveryStatus.h"
 #include "core/sync/DeliverySync.h"
 #include "core/sync/EntityTable.h"
+#include "DeliveryStatusShow.h"
 #include "game/SyncSystem.h"
 #include "OrderForward.h"
 #include "OrderProbe.h"
@@ -76,6 +78,7 @@ class DeliveryShare final : public SyncSystem
 
     // host
     void poll_trucks(SyncContext& ctx);
+    void report_queue(SyncContext& ctx);
     bool parked(RC::Unreal::UObject* truck, core::NetId id);
     core::ActionReply on_take(core::PlayerId from, core::NetId truck);
     void on_door(const core::TruckDoorMsg& msg);
@@ -93,6 +96,8 @@ class DeliveryShare final : public SyncSystem
     void on_answer(const core::ActionOutcome& outcome);
     void watch_pallet(double now);
     void end_expected();
+    void on_coming(const core::DeliveryComingMsg& msg);
+    void show_status();
 
     PlayerActions& m_actions;
     CustomerShare& m_customers;
@@ -108,6 +113,9 @@ class DeliveryShare final : public SyncSystem
     std::optional<Ask> m_ask;                                   // client: a crate click waiting for the host
     std::optional<Carry> m_carry;                               // client: the pallet this player carries
     double m_expect_until{};                                    // client: the dropped pallet's goods settle
+    std::uint8_t m_queued{};                                    // host: last sent; client: last received
+    core::ComingHold m_hold;                                    // client
+    DeliveryStatusShow m_status;                                // client: the office PC's delivery status
     std::vector<core::Message> m_outgoing;                      // client: sent to the host next tick
     bool m_passing{};                                           // the crate interaction this mod runs itself
     bool m_show{};

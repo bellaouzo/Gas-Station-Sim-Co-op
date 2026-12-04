@@ -1,0 +1,116 @@
+#include "Check.h"
+#include "core/protocol/Protocol.h"
+#include "core/sync/DeliveryStatus.h"
+
+#include <string>
+#include <variant>
+
+using namespace gsscoop::core;
+
+namespace
+{
+
+const std::string k_tanker = "/Game/Blueprints/Vehicles/OilTruck_BP.OilTruck_BP_C";
+
+CustomerSpawnMsg driver(NetId id, NetId car, const std::string& vehicle_class)
+{
+    CustomerSpawnMsg s;
+    s.id = id;
+    s.vehicle = car;
+    s.character_class = "/Game/Blueprints/AI/Delivery_NBM_Gasoline.Delivery_NBM_Gasoline_C";
+    s.vehicle_class = vehicle_class;
+    return s;
+}
+
+CustomerTaskMsg task(NetId id, const std::string& name)
+{
+    CustomerTaskMsg t;
+    t.id = id;
+    t.task = name;
+    return t;
+}
+
+} // namespace
+
+TEST(delivery_vehicle_by_short_name_or_path)
+{
+    CHECK(delivery_vehicle("ProductsTruck_BP_C")->bit == k_coming_products);
+    CHECK(delivery_vehicle(k_tanker)->bit == k_coming_fuel);
+    CHECK(delivery_vehicle("/Game/Blueprints/Vehicles/00_Vehicle.00_Vehicle_C") == nullptr);
+    CHECK(delivery_vehicle("") == nullptr);
+}
+
+TEST(coming_kinds_takes_the_host_queue)
+{
+    DeliveryClient trucks;
+    CustomerRoster roster;
+    CustomerTasks tasks;
+    CHECK(coming_kinds(0, trucks, roster, tasks) == 0);
+    CHECK(coming_kinds(k_coming_products, trucks, roster, tasks) == k_coming_products);
+    CHECK(coming_kinds(k_coming_kinds, trucks, roster, tasks) == k_coming_kinds);
+    CHECK(coming_kinds(0xFF, trucks, roster, tasks) == k_coming_kinds);
+}
+
+TEST(coming_kinds_shows_a_products_truck_until_unloaded)
+{
+    DeliveryClient trucks;
+    CustomerRoster roster;
+    CustomerTasks tasks;
+    trucks.on_state(truck_msg(7, TruckState{0, {{"/Game/Items/Soda.Soda_C", 24}}}));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == k_coming_products);
+    trucks.on_state(truck_msg(7, TruckState{k_truck_parked, {{"/Game/Items/Soda.Soda_C", 24}}}));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == k_coming_products); // parked, not unloaded yet
+    trucks.on_state(truck_msg(7, TruckState{k_truck_parked, {}}));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == 0);
+    trucks.on_state(truck_msg(7, TruckState{k_truck_gone, {}}));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == 0);
+}
+
+TEST(coming_kinds_shows_a_tanker_while_its_driver_delivers)
+{
+    DeliveryClient trucks;
+    CustomerRoster roster;
+    CustomerTasks tasks;
+    roster.on_spawn(driver(40, 41, k_tanker));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == k_coming_fuel); // no task heard yet
+    tasks.apply(task(40, "GoToFuelMagazine_C"));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == k_coming_fuel);
+    tasks.apply(task(40, "GoToHome_C"));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == 0);
+    tasks.apply(task(40, "GoToFuelMagazine_C"));
+    roster.on_gone(40);
+    CHECK(coming_kinds(0, trucks, roster, tasks) == 0);
+}
+
+TEST(coming_kinds_ignores_customer_cars_and_products_drivers)
+{
+    DeliveryClient trucks;
+    CustomerRoster roster;
+    CustomerTasks tasks;
+    roster.on_spawn(driver(50, 51, "/Game/Blueprints/Vehicles/Car_01.Car_01_C"));
+    roster.on_spawn(driver(52, 53, "/Game/Blueprints/Vehicles/ProductsTruck_BP.ProductsTruck_BP_C"));
+    tasks.apply(task(52, "GoToMagazine_C"));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == 0); // a products truck goes by its cargo
+}
+
+TEST(coming_hold_bridges_a_short_gap)
+{
+    ComingHold h;
+    CHECK(h.update(0, 0.0) == 0);
+    CHECK(h.update(k_coming_products, 1.0) == k_coming_products);
+    CHECK(h.update(0, 2.0) == k_coming_products);
+    CHECK(h.update(k_coming_products | k_coming_fuel, 3.0) == (k_coming_products | k_coming_fuel));
+    CHECK(h.update(0, 3.0 + ComingHold::k_hold - 0.01) == (k_coming_products | k_coming_fuel));
+    CHECK(h.update(0, 3.0 + ComingHold::k_hold) == 0);
+    h.update(k_coming_fuel, 10.0);
+    h.clear();
+    CHECK(h.update(0, 10.5) == 0);
+}
+
+TEST(delivery_coming_round_trips)
+{
+    const auto r = decode(encode(Message{DeliveryComingMsg{k_coming_fuel}}));
+    const auto* m = r ? std::get_if<DeliveryComingMsg>(&*r) : nullptr;
+    CHECK(m && m->queued == k_coming_fuel);
+    CHECK(!decode(encode(Message{DeliveryComingMsg{4}})).has_value());
+}

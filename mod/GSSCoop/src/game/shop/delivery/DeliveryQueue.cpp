@@ -1,12 +1,10 @@
 #include "DeliveryQueue.h"
 
+#include "ComingVehicles.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
-#include "game/engine/RawTypes.h"
 
-#include <cstring>
 #include <format>
-#include <Unreal/FMemory.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <vector>
@@ -17,64 +15,6 @@ namespace
 {
 
 using namespace RC::Unreal;
-
-constexpr std::int32_t k_max_entries = 10'000;
-
-bool sane(const RawArray* arr)
-{
-    return arr && arr->num >= 0 && arr->num <= arr->max && arr->max < k_max_entries && (arr->num == 0 || arr->data);
-}
-
-// TArray<TSubclassOf<AGSSWheeledVehicle>>: one UClass* per entry.
-RawArray* coming(UObject* ai_manager)
-{
-    auto* arr = ai_manager ? ai_manager->GetValuePtrByPropertyNameInChain<RawArray>(STR("ComingVehicles")) : nullptr;
-    return sane(arr) ? arr : nullptr;
-}
-
-UObject* coming_at(const RawArray& arr, std::int32_t i)
-{
-    return reinterpret_cast<UObject**>(arr.data)[i];
-}
-
-std::string name_of(UObject* cls)
-{
-    return cls ? narrow(cls->GetName()) : std::string("null");
-}
-
-std::int32_t find_entry(const RawArray& arr, const std::wstring& name)
-{
-    for (std::int32_t i = 0; i < arr.num; ++i)
-    {
-        if (UObject* cls = coming_at(arr, i); cls && cls->GetName() == name)
-        {
-            return i;
-        }
-    }
-    return -1;
-}
-
-// The engine's own allocator, since the engine frees this array later.
-bool append(RawArray& arr, UObject* cls)
-{
-    if (arr.num == arr.max)
-    {
-        if (!GMalloc || !*GMalloc)
-        {
-            return false;
-        }
-        const std::int32_t max = arr.max < 4 ? 4 : arr.max * 2;
-        void* data = (*GMalloc)->Realloc(arr.data, static_cast<std::size_t>(max) * sizeof(UObject*), 8);
-        if (!data)
-        {
-            return false;
-        }
-        arr.data = static_cast<std::uint8_t*>(data);
-        arr.max = max;
-    }
-    reinterpret_cast<UObject**>(arr.data)[arr.num++] = cls;
-    return true;
-}
 
 bool any_live(const std::wstring& name)
 {
@@ -110,10 +50,10 @@ void DeliveryQueue::clear()
 core::VehicleCall::Seen DeliveryQueue::seen(UObject* game_state)
 {
     core::VehicleCall::Seen out;
-    const RawArray* queue = coming(field_object(game_state, STR("AIManager")));
-    out.queued = queue && find_entry(*queue, m_name) >= 0;
+    const RawArray* queue = coming_vehicles(field_object(game_state, STR("AIManager")));
+    out.queued = queue && find_coming(*queue, m_name) >= 0;
     const auto* vehicles = game_state->GetValuePtrByPropertyNameInChain<RawArray>(STR("Vehicles"));
-    if (!sane(vehicles))
+    if (!sane_array(vehicles))
     {
         if (!m_told_road)
         {
@@ -176,7 +116,7 @@ void DeliveryQueue::tick(UObject* game_state, double now)
 void DeliveryQueue::queue(UObject* game_state, double now)
 {
     UObject* ai_manager = field_object(game_state, STR("AIManager"));
-    RawArray* queue = coming(ai_manager);
+    RawArray* queue = coming_vehicles(ai_manager);
     if (!queue)
     {
         m_call.failed(now);
@@ -198,7 +138,7 @@ void DeliveryQueue::queue(UObject* game_state, double now)
     }
     UClass* cls = m_loader.load_class(m_path);
     const std::string before = coming_vehicles_text(ai_manager);
-    if (!cls || !append(*queue, cls))
+    if (!cls || !append_coming(*queue, cls))
     {
         m_call.failed(now);
         log_error(m_system, std::format("can't queue a {} ({}); ComingVehicles stays {}", m_what,
@@ -218,16 +158,14 @@ void DeliveryQueue::cancel(UObject* game_state)
         return;
     }
     UObject* ai_manager = field_object(game_state, STR("AIManager"));
-    RawArray* queue = coming(ai_manager);
-    const std::int32_t at = queue ? find_entry(*queue, m_name) : -1;
+    RawArray* queue = coming_vehicles(ai_manager);
+    const std::int32_t at = queue ? find_coming(*queue, m_name) : -1;
     if (at < 0)
     {
         return;
     }
     const std::string before = coming_vehicles_text(ai_manager);
-    std::memmove(queue->data + at * sizeof(UObject*), queue->data + (at + 1) * sizeof(UObject*),
-                 static_cast<std::size_t>(queue->num - at - 1) * sizeof(UObject*));
-    --queue->num;
+    remove_coming(*queue, at);
     log_info(m_system, std::format("nothing left for the queued {}; taken out of ComingVehicles (was {}, now {})",
                                    m_what, before, coming_vehicles_text(ai_manager)));
 }
@@ -244,39 +182,6 @@ std::string DeliveryQueue::status(double now) const
         return std::format("a {} was still on the road or couldn't be queued", m_what);
     }
     return std::format("no {} took it", m_what);
-}
-
-std::string coming_vehicles_text(UObject* ai_manager)
-{
-    const RawArray* arr = coming(ai_manager);
-    if (!arr)
-    {
-        return "unreadable";
-    }
-    std::string out;
-    for (std::int32_t i = 0; i < arr->num; ++i)
-    {
-        out += (out.empty() ? "" : ", ") + name_of(coming_at(*arr, i));
-    }
-    return out.empty() ? "empty" : out;
-}
-
-// TArray<TSoftClassPtr<AGSSWheeledVehicle>>
-std::string vehicles_to_spawn_text(UObject* ai_manager)
-{
-    const auto* arr =
-        ai_manager ? ai_manager->GetValuePtrByPropertyNameInChain<RawArray>(STR("VehiclesToSpawn")) : nullptr;
-    if (!sane(arr))
-    {
-        return "unreadable";
-    }
-    std::string out;
-    for (std::int32_t i = 0; i < arr->num; ++i)
-    {
-        const auto& soft = reinterpret_cast<const RawSoftPtr*>(arr->data)[i];
-        out += (out.empty() ? "" : ", ") + short_class_name(narrow(soft_ptr_path(soft)));
-    }
-    return std::format("{} entries{}{}", arr->num, out.empty() ? "" : ": ", out);
 }
 
 } // namespace gsscoop::game

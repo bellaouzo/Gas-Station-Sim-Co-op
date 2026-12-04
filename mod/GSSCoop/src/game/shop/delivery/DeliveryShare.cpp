@@ -88,6 +88,8 @@ void DeliveryShare::routes(SyncRouter& router)
     router.on<core::TruckDoorMsg>([this](SyncContext&, core::PlayerId, const core::TruckDoorMsg& m) { on_door(m); });
     router.on<core::PalletDoneMsg>(
         [this](SyncContext&, core::PlayerId from, const core::PalletDoneMsg& m) { on_pallet_done(from, m); });
+    router.on<core::DeliveryComingMsg>(
+        [this](SyncContext&, core::PlayerId, const core::DeliveryComingMsg& m) { on_coming(m); });
     router.on<core::DeliveryOrderMsg>([this](SyncContext& ctx, core::PlayerId from, const core::DeliveryOrderMsg& m) {
         if (m_running)
         {
@@ -108,6 +110,10 @@ void DeliveryShare::start(SyncContext& ctx)
 
 void DeliveryShare::stop()
 {
+    if (m_running && m_show)
+    {
+        m_status.clear(m_orders.game_state(m_now));
+    }
     if (m_running && m_role == core::Role::Client)
     {
         for (auto& [id, a] : m_applied)
@@ -131,6 +137,8 @@ void DeliveryShare::stop()
     m_carry.reset();
     m_expect_until = 0.0;
     m_outgoing.clear();
+    m_queued = 0;
+    m_hold.clear();
 }
 
 std::string DeliveryShare::dump() const
@@ -179,6 +187,7 @@ void DeliveryShare::tick(SyncContext& ctx)
     else if (client_active())
     {
         apply_trucks();
+        show_status();
     }
 }
 
@@ -188,6 +197,7 @@ void DeliveryShare::on_join(SyncContext& ctx, core::PlayerId id)
     {
         ctx.out.to_player(id, msg);
     }
+    ctx.out.to_player(id, core::DeliveryComingMsg{m_queued});
 }
 
 void DeliveryShare::on_left(SyncContext&, core::PlayerId id)
@@ -236,6 +246,22 @@ void DeliveryShare::poll_trucks(SyncContext& ctx)
         m_trucks.erase(msg.truck);
         ctx.out.broadcast(std::move(msg));
     }
+    report_queue(ctx);
+}
+
+// What the host's own PC shows before the vehicle spawns.
+void DeliveryShare::report_queue(SyncContext& ctx)
+{
+    const std::uint8_t queued = queued_kinds(m_orders.game_state(m_now));
+    if (queued == m_queued)
+    {
+        return;
+    }
+    m_queued = queued;
+    log_info(k_system, std::format("delivery queue: products truck {}, fuel tanker {}",
+                                   queued & core::k_coming_products ? "queued" : "not queued",
+                                   queued & core::k_coming_fuel ? "queued" : "not queued"));
+    ctx.out.broadcast(core::DeliveryComingMsg{queued});
 }
 
 // The hook only sees VehicleInteractMode calls made during the session.

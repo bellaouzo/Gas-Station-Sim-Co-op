@@ -34,6 +34,21 @@ struct DeliveryTruckMsg
     bool valid() const { return truck != k_no_entity && flags <= k_truck_flags; }
 };
 
+inline constexpr std::uint8_t k_coming_products = 1;
+inline constexpr std::uint8_t k_coming_fuel = 2;
+inline constexpr std::uint8_t k_coming_kinds = 3;
+
+// The delivery vehicles in the host's AIManager.ComingVehicles, queued but not spawned yet, as k_coming_*
+// bits. Sent on every change and to joiners, for the clients' PC delivery status.
+struct DeliveryComingMsg
+{
+    static constexpr MsgType k_type = MsgType::DeliveryComing;
+    std::uint8_t queued{};
+
+    static constexpr auto k_fields = std::tuple{&DeliveryComingMsg::queued};
+    bool valid() const { return queued <= k_coming_kinds; }
+};
+
 // A client opened or closed a rear door of the host's truck; the host does the same.
 struct TruckDoorMsg
 {

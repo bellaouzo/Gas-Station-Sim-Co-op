@@ -44,8 +44,4 @@ class DeliveryQueue
     bool m_told_live{};
 };
 
-// "ProductsTruck_BP_C, Bus_C", or "empty" / "unreadable", for logs and the order probe.
-std::string coming_vehicles_text(RC::Unreal::UObject* ai_manager);
-std::string vehicles_to_spawn_text(RC::Unreal::UObject* ai_manager);
-
 } // namespace gsscoop::game
