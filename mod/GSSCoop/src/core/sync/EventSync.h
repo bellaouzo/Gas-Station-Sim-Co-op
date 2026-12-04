@@ -36,7 +36,8 @@ class EventClient
     struct Plan
     {
         std::vector<RunningEvent> start;
-        std::vector<std::string> end;   // classes to end the game's own way
+        // classes to end now: dropped from the host's list since the last plan, or running here unwanted
+        std::vector<std::string> end;
         std::vector<std::string> force; // classes still here long after the host's ended
     };
 
@@ -50,6 +51,8 @@ class EventClient
     std::map<std::string, RunningEvent> m_wanted;
     std::map<std::string, int> m_starts; // per class, reset when the host's event ends
     std::map<std::string, double> m_unwanted_since;
+    std::set<std::string> m_started; // started here for the host and not yet dropped by it
+    std::set<std::string> m_dropped;
     bool m_synced{};
 };
 

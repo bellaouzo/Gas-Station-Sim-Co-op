@@ -33,7 +33,8 @@ bool end_event(RC::Unreal::UObject* event);
 bool finish_event(RC::Unreal::UObject* event);
 // Mirrored event classes whose visuals show here (a sandstorm's storm actor), with or without the event.
 std::set<std::string> events_showing();
-// Takes down what an event of this class shows, the way its own ending does. Returns how many pieces.
+// Takes down what an event of this class shows: EnableSandstorm(false), then destroys the storm actors.
+// Returns how many storm actors were removed.
 int stop_event_visuals(const std::string& event_class);
 
 // RuinSpawner.SpawnedRuin, if it holds a live ruin

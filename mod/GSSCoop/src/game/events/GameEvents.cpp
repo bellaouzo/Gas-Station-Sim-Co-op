@@ -8,9 +8,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <Unreal/AActor.hpp>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
+#include <vector>
 
 namespace gsscoop::game
 {
@@ -62,20 +64,12 @@ RawEventTime* event_time(UObject* event)
     return event ? event->GetValuePtrByPropertyNameInChain<RawEventTime>(STR("GSSEventTime")) : nullptr;
 }
 
-// The two placed SandstormSpawner_BP_C; P_Sandstorm is the storm actor EnableSandstorm(true) spawned.
-std::vector<UObject*> storm_spawners_showing()
+std::vector<UObject*> live_actors_of(const wchar_t* class_name)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("SandstormSpawner_BP_C"), found);
-    std::vector<UObject*> out;
-    for (UObject* spawner : found)
-    {
-        if (live_actor(spawner) && actor_field(spawner, STR("P_Sandstorm")))
-        {
-            out.push_back(spawner);
-        }
-    }
-    return out;
+    UObjectGlobals::FindAllOf(class_name, found);
+    std::erase_if(found, [](UObject* a) { return !live_actor(a); });
+    return found;
 }
 
 } // namespace
@@ -166,29 +160,40 @@ bool finish_event(UObject* event)
 std::set<std::string> events_showing()
 {
     std::set<std::string> out;
-    if (!storm_spawners_showing().empty())
+    if (!live_actors_of(STR("P_Sandstorm_BP_C")).empty())
     {
         out.insert(k_storm_event);
     }
     return out;
 }
 
+// EnableSandstorm(false) takes the sound mix off; the storm actor it spawned is destroyed here as well,
+// since one was seen to stay after it.
 int stop_event_visuals(const std::string& event_class)
 {
     if (event_class != k_storm_event)
     {
         return 0;
     }
-    int stopped = 0;
-    for (UObject* spawner : storm_spawners_showing())
+    for (UObject* spawner : live_actors_of(STR("SandstormSpawner_BP_C")))
     {
-        FunctionCall call(spawner, STR("EnableSandstorm"));
-        if (call.set<bool>("Enable", false) && call.invoke())
+        if (actor_field(spawner, STR("P_Sandstorm")))
         {
-            ++stopped;
+            FunctionCall call(spawner, STR("EnableSandstorm"));
+            if (call.set<bool>("Enable", false))
+            {
+                call.invoke();
+            }
         }
     }
-    return stopped;
+    int removed = 0;
+    for (UObject* storm : live_actors_of(STR("P_Sandstorm_BP_C")))
+    {
+        FWeakObjectPtr weak(storm);
+        destroy_actor(weak);
+        ++removed;
+    }
+    return removed;
 }
 
 UObject* spawned_ruin(UObject* spawner)

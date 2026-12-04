@@ -187,13 +187,20 @@ void EventShare::client_events(SyncContext& ctx)
     }
     for (const auto& cls : plan.end)
     {
+        int ended = 0;
         for (auto& [path, weak] : objects)
         {
-            if (path == cls && read_event(weak.Get()) && end_event(weak.Get()))
+            if (path == cls && end_event(weak.Get()))
             {
-                log_info(k_system,
-                         std::format("host's {} ended; ending ours at the next game minute", short_class_name(cls)));
+                ++ended;
             }
+        }
+        const int removed = stop_event_visuals(cls);
+        if (ended > 0 || removed > 0)
+        {
+            log_info(k_system, std::format("host's {} ended; ended ours ({} event(s) set to finish, {} storm actor(s) "
+                                           "removed)",
+                                           short_class_name(cls), ended, removed));
         }
     }
     for (const auto& cls : plan.force)
@@ -206,10 +213,10 @@ void EventShare::client_events(SyncContext& ctx)
                 ++finished;
             }
         }
-        const int stopped = stop_event_visuals(cls);
-        log_info(k_system, std::format("host's {} is over but ours was still here; finished {} event(s), stopped {} "
-                                       "storm spawner(s)",
-                                       short_class_name(cls), finished, stopped));
+        const int removed = stop_event_visuals(cls);
+        log_info(k_system, std::format("host's {} is over but ours was still here; finished {} event(s), removed {} "
+                                       "storm actor(s)",
+                                       short_class_name(cls), finished, removed));
     }
 }
 

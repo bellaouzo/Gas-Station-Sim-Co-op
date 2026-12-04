@@ -44,6 +44,23 @@ void EventClient::on_events(const GameEventsMsg& msg)
     {
         it = wanted.contains(it->first) ? std::next(it) : m_starts.erase(it);
     }
+    for (const auto& [cls, e] : m_wanted)
+    {
+        if (!wanted.contains(cls))
+        {
+            m_dropped.insert(cls);
+        }
+    }
+    for (auto it = m_started.begin(); it != m_started.end();)
+    {
+        if (wanted.contains(*it))
+        {
+            ++it;
+            continue;
+        }
+        m_dropped.insert(*it);
+        it = m_started.erase(it);
+    }
     m_wanted = std::move(wanted);
 }
 
@@ -60,16 +77,27 @@ EventClient::Plan EventClient::plan(const std::set<std::string>& running, const 
         if (!running.contains(cls) && m_starts[cls] < k_max_starts)
         {
             ++m_starts[cls];
+            m_started.insert(cls);
             plan.start.push_back(e);
         }
     }
+    std::set<std::string> ending;
+    for (const auto& cls : m_dropped)
+    {
+        if (!m_wanted.contains(cls))
+        {
+            ending.insert(cls);
+        }
+    }
+    m_dropped.clear();
     for (const auto& cls : running)
     {
         if (!m_wanted.contains(cls))
         {
-            plan.end.push_back(cls);
+            ending.insert(cls);
         }
     }
+    plan.end.assign(ending.begin(), ending.end());
     for (auto it = m_unwanted_since.begin(); it != m_unwanted_since.end();)
     {
         const bool left = present.contains(it->first) && !m_wanted.contains(it->first);
@@ -96,6 +124,8 @@ void EventClient::clear()
     m_wanted.clear();
     m_starts.clear();
     m_unwanted_since.clear();
+    m_started.clear();
+    m_dropped.clear();
     m_synced = false;
 }
 

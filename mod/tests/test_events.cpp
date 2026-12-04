@@ -64,6 +64,32 @@ TEST(event_client_leaves_a_running_event_alone)
     CHECK(plan.start.empty() && plan.end.empty() && plan.force.empty());
 }
 
+TEST(event_client_ends_what_the_host_dropped_at_once)
+{
+    EventClient client;
+    client.on_events(GameEventsMsg{{storm(12)}});
+    CHECK(client.plan({}, {}, 0.0).start.size() == 1);
+    CHECK(client.plan({k_storm}, {k_storm}, 1.0).end.empty());
+    client.on_events(GameEventsMsg{});
+    // Ending by itself already, so not running and not seen here: it is still ended, once.
+    auto plan = client.plan({}, {}, 2.0);
+    CHECK(plan.end.size() == 1 && plan.end[0] == k_storm);
+    CHECK(client.plan({}, {}, 3.0).end.empty());
+    client.on_events(GameEventsMsg{});
+    CHECK(client.plan({}, {}, 4.0).end.empty());
+}
+
+TEST(event_client_ends_a_started_event_the_host_never_listed_again)
+{
+    EventClient client;
+    client.on_events(GameEventsMsg{{storm(12)}});
+    client.on_events(GameEventsMsg{{storm(12)}});
+    CHECK(client.plan({}, {}, 0.0).start.size() == 1);
+    client.on_events(GameEventsMsg{});
+    const auto plan = client.plan({}, {}, 1.0);
+    CHECK(plan.end.size() == 1);
+}
+
 TEST(event_client_forces_an_ended_event_that_stays)
 {
     EventClient client;
@@ -72,7 +98,7 @@ TEST(event_client_forces_an_ended_event_that_stays)
     client.on_events(GameEventsMsg{});
     // Ending (Finish set): no longer running, but the event and its storm are still here.
     auto plan = client.plan({}, {k_storm}, 1.0);
-    CHECK(plan.end.empty() && plan.force.empty());
+    CHECK(plan.end.size() == 1 && plan.force.empty());
     CHECK(client.plan({}, {k_storm}, 1.0 + EventClient::k_end_grace - 0.5).force.empty());
     plan = client.plan({}, {k_storm}, 1.0 + EventClient::k_end_grace);
     CHECK(plan.force.size() == 1 && plan.force[0] == k_storm);
