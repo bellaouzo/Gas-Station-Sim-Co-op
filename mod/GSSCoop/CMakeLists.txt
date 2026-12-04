@@ -43,6 +43,7 @@ add_library(${TARGET} SHARED
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
     src/core/sync/TankerHoseSync.cpp
+    src/core/sync/ToggleSync.cpp
     src/core/sync/VehicleCall.cpp
 
     src/net/EnetThread.cpp
@@ -70,6 +71,8 @@ add_library(${TARGET} SHARED
     src/game/building/BuildingShare.cpp
     src/game/building/LevelStreams.cpp
     src/game/building/MapUnlocks.cpp
+    src/game/building/ToggleShare.cpp
+    src/game/building/ToggleTable.cpp
 
     src/game/customers/ClientAuthority.cpp
     src/game/customers/CustomerActors.cpp

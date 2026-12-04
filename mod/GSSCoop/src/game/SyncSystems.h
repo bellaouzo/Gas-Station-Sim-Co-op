@@ -3,6 +3,7 @@
 // and fed the session's events. Game thread only.
 #include "core/session/Session.h"
 #include "game/building/BuildingShare.h"
+#include "game/building/ToggleShare.h"
 #include "game/customers/ClientAuthority.h"
 #include "game/customers/CustomerShare.h"
 #include "game/customers/QueueNotifications.h"
@@ -119,6 +120,7 @@ class SyncSystems
     CallForward m_call_forward{m_config};
     BuildingShare m_building{m_actions};
     FuelPriceShare m_fuel_price{m_actions};
+    ToggleShare m_toggles{m_actions};
     // In tick order; stopped in reverse.
     std::vector<Entry> m_list;
     SyncRouter m_router;

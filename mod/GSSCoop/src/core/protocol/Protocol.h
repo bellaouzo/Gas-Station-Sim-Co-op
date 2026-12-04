@@ -10,6 +10,7 @@
 #include "MirrorMessages.h"
 #include "MsgType.h"
 #include "StockMessages.h"
+#include "ToggleMessages.h"
 #include "WorldMessages.h"
 
 #include <cmath>
@@ -287,7 +288,7 @@ using Message =
                  WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg, ItemAnnounceMsg,
                  ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg, ItemGoneMsg, BuildingLevelMsg, MapUnlockedMsg,
                  LevelStateMsg, DeliveryTruckMsg, TruckDoorMsg, PalletDoneMsg, DeliveryOrderMsg, TankLevelMsg,
-                 TankDeltaMsg, PalletCarryMsg, FuelOrderMsg, DeliveryComingMsg, TankerHoseMsg>;
+                 TankDeltaMsg, PalletCarryMsg, FuelOrderMsg, DeliveryComingMsg, TankerHoseMsg, WorldTogglesMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

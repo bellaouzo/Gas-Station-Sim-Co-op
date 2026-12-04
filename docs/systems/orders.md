@@ -39,7 +39,7 @@ The first trace covers the whole flow: one order, the truck arrives, both doors 
 | `MagazineShelf_C` (`/Game/Blueprints/Buildings/`) | BP | Warehouse rack visuals (`Inventory`, `RefreshShelvs`), same as `shop.md` |
 | `GoToMagazine_C : UIteractableActorTask` (`/Game/Blueprints/AI/Humans/Task/`) | BP AI task | The driver's task. Waits until the truck's `ItemInventory` is empty, then `CloseVehicleDoors` and finishes |
 | `DeliveryMarker_BP_C : AObjectiveMarker`, `ObjectiveMarker_BP_C` (`/Game/Blueprints/Events/`) | BP | HUD markers for the truck and the pallet's drop target (`GSSFunctionLibrary:CreateObjectiveMarker`) |
-| `OpenMagazine_C : AInteractableBuilding` | BP | The warehouse door lever. Used after the unload (103.3 s); not part of the delivery |
+| `OpenMagazine_C : AInteractableBuilding` | BP | The warehouse door lever. Used after the unload (103.3 s). It toggles `GSSGameState.bMagazineEnabled`, which opens the big doors; the truck only drives in when the host's are open. Shared by `ToggleShare` (`world.md`, "Doors, levers and switches") |
 | `UEconomyTracker` (`ProductBought`, `AddNewDailyEconomyInfoOrder`), `UQuestChallengeManager:StatUpdated` | native | Economy and quest stats. `StatUpdated` fires on the order |
 | Same pattern, not traced: `UPC_FuelOrder` (`fuel.md`), `UPC_GarbageDeliveryTab`, car-parts and ice-cream orders (`EOrdersType`), airport storage (`IsAirplane`) | native / BP | Other PC orders using the same delivery-vehicle mechanism (`AIManager_BP_C:SetupDeliveryCars` branches on every truck type) |
 
