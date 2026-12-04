@@ -5,6 +5,7 @@
 #include "core/sync/WallPaintSync.h"
 
 #include <limits>
+#include <set>
 #include <string>
 
 using namespace gsscoop::core;
@@ -24,25 +25,6 @@ bool decodes(const Message& m)
 
 } // namespace
 
-TEST(wall_paint_host_sends_each_change_once)
-{
-    WallPaintSync s;
-    WallSides sides{{{1, 0}, paint(0.1f, 100.f)}, {{1, 1}, paint(0.2f, 100.f)}, {{2, 0}, paint(0.3f, 50.f)}};
-    CHECK_EQ(s.changed(sides).size(), std::size_t{3});
-    CHECK(s.changed(sides).empty());
-    sides[{1, 1}] = paint(0.9f, 100.f);
-    const auto c = s.changed(sides);
-    CHECK_EQ(c.size(), std::size_t{1});
-    CHECK(c.front().first == (WallSideKey{1, 1}));
-    // A little wear is no change until it adds up.
-    sides[{2, 0}].current -= 0.2f;
-    CHECK(s.changed(sides).empty());
-    sides[{2, 0}].current -= 0.4f;
-    CHECK_EQ(s.changed(sides).size(), std::size_t{1});
-    s.resend({1, 0});
-    CHECK_EQ(s.changed(sides).size(), std::size_t{1});
-}
-
 TEST(wall_paint_repaint_is_a_new_look_or_more_durability)
 {
     CHECK(repainted(paint(0.1f, 50.f), paint(0.6f, 50.f)));
@@ -52,65 +34,102 @@ TEST(wall_paint_repaint_is_a_new_look_or_more_durability)
     CHECK(!repainted(paint(0.1f, 50.f), paint(0.1001f, 50.f)));
 }
 
-TEST(wall_paint_client_reports_repaints_not_wear)
+TEST(wall_paint_wear_is_never_worth_applying)
 {
-    WallPaintSync s;
-    WallSides local{{{5, 0}, paint(0.1f, 80.f)}};
-    CHECK(s.painted(local, 0.0).empty()); // the first look is only remembered
-    local[{5, 0}].current = 70.f;
-    CHECK(s.painted(local, 1.0).empty());
-    local[{5, 0}] = paint(0.8f, 100.f);
-    const auto p = s.painted(local, 2.0);
-    CHECK_EQ(p.size(), std::size_t{1});
-    CHECK(p.front().second.r == 0.8f);
-    CHECK(s.painted(local, 3.0).empty());
-    CHECK(!s.settled({5, 0}, 4.0, 3.0));
-    CHECK(s.settled({5, 0}, 5.0, 3.0));
-    CHECK(s.settled({6, 0}, 0.0, 3.0));
+    CHECK(!worth_applying(paint(0.1f, 64.4f), paint(0.1f, 64.3f)));
+    CHECK(!worth_applying(paint(0.1f, 64.3f), paint(0.1f, 64.4f)));
+    CHECK(worth_applying(paint(0.1f, 100.f), paint(0.6f, 100.f)));
+    // A fresh coat of the same colour over worn paint.
+    CHECK(worth_applying(paint(0.1f, 40.f), paint(0.1f, 100.f)));
+    CHECK(!worth_applying(paint(0.1f, 100.f), paint(0.1f, 40.f)));
 }
 
-TEST(wall_paint_applied_host_paint_is_not_reported_back)
+TEST(wall_paint_is_sent_once_when_settled)
 {
     WallPaintSync s;
-    WallSides local{{{5, 1}, paint(0.1f, 80.f)}};
-    CHECK(s.painted(local, 0.0).empty());
-    s.on_host({5, 1}, paint(0.7f, 100.f), 1.0);
-    local[{5, 1}] = paint(0.7f, 100.f);
-    s.seen({5, 1}, local[{5, 1}]);
-    CHECK(s.painted(local, 1.5).empty());
-    CHECK(!s.drift({5, 1}, local[{5, 1}], 10.0, 3.0).has_value());
+    const WallSideKey k{30, 0};
+    WallSides local{{k, paint(0.7f, 92.f)}};
+    CHECK(s.finished(local, 0.0, {}).empty()); // the first look is only remembered
+    local[k].current = 91.f;
+    CHECK(s.finished(local, 0.5, {}).empty()); // wear
+    CHECK(!s.pending(k));
+    // Painting: a new colour, then durability rising every poll.
+    local[k] = paint(0.1f, 1.f);
+    CHECK(s.finished(local, 1.0, {}).empty());
+    CHECK(s.pending(k));
+    for (int i = 1; i <= 10; ++i)
+    {
+        local[k].current = 1.f + 8.f * static_cast<float>(i);
+        CHECK(s.finished(local, 1.0 + 0.5 * i, {}).empty());
+    }
+    CHECK_EQ(s.finished(local, 7.6, {}).size(), std::size_t{1}); // stable past the settle time
+    CHECK(!s.pending(k));
+    CHECK(s.finished(local, 9.0, {}).empty());
 }
 
-TEST(wall_paint_client_puts_a_drifted_side_back_after_the_grace)
+TEST(wall_paint_open_minigame_waits_for_full_durability)
+{
+    WallPaintSync s;
+    const WallSideKey k{30, 1};
+    WallSides local{{k, paint(0.7f, 92.f)}};
+    s.finished(local, 0.0, {});
+    local[k] = paint(0.1f, 40.f);
+    const std::set<NetId> painting{30};
+    CHECK(s.finished(local, 1.0, painting).empty());
+    CHECK(s.finished(local, 10.0, painting).empty()); // paused, but the minigame is open
+    local[k].current = 100.f;
+    const auto done = s.finished(local, 10.5, painting);
+    CHECK_EQ(done.size(), std::size_t{1});
+    CHECK(done.front().second.current == 100.f);
+}
+
+TEST(wall_paint_applied_paint_is_not_sent_back)
+{
+    WallPaintSync s;
+    const WallSideKey k{5, 1};
+    WallSides local{{k, paint(0.1f, 80.f)}};
+    s.finished(local, 0.0, {});
+    local[k] = paint(0.7f, 100.f);
+    s.seen(k, local[k]);
+    CHECK(s.finished(local, 1.0, {}).empty());
+    CHECK(s.finished(local, 5.0, {}).empty());
+    CHECK(!s.pending(k));
+}
+
+TEST(wall_paint_client_puts_a_different_look_back_after_the_grace)
 {
     WallPaintSync s;
     const WallSideKey k{3, 0};
-    CHECK(!s.drift(k, paint(0.1f, 50.f), 0.0, 3.0).has_value()); // nothing from the host yet
+    CHECK(!s.drift(k, paint(0.1f, 50.f), 0.0, 3.0, false).has_value()); // nothing from the host yet
     s.on_host(k, paint(0.4f, 90.f), 0.0);
-    CHECK(!s.drift(k, paint(0.4f, 90.f), 1.0, 3.0).has_value());
-    CHECK(!s.drift(k, paint(0.1f, 50.f), 5.0, 3.0).has_value()); // first seen different
-    CHECK(!s.drift(k, paint(0.1f, 50.f), 7.0, 3.0).has_value());
-    const auto fix = s.drift(k, paint(0.1f, 50.f), 8.0, 3.0);
+    CHECK(!s.drift(k, paint(0.4f, 20.f), 10.0, 3.0, false).has_value()); // wear alone never
+    CHECK(!s.drift(k, paint(0.1f, 50.f), 11.0, 3.0, false).has_value());
+    CHECK(!s.drift(k, paint(0.1f, 50.f), 13.0, 3.0, false).has_value());
+    const auto fix = s.drift(k, paint(0.1f, 50.f), 14.0, 3.0, false);
     CHECK(fix.has_value() && fix->r == 0.4f);
-    CHECK(!s.drift(k, paint(0.1f, 50.f), 9.0, 3.0).has_value());
+    CHECK(!s.drift(k, paint(0.1f, 50.f), 15.0, 3.0, false).has_value());
+    // Never while it is painted here.
+    CHECK(!s.drift(k, paint(0.1f, 50.f), 30.0, 3.0, true).has_value());
+    CHECK(!s.drift(k, paint(0.1f, 50.f), 40.0, 3.0, true).has_value());
     CHECK(s.host_paint(k).has_value());
     CHECK(!s.host_paint({3, 1}).has_value());
 }
 
-TEST(wall_paint_own_repaint_holds_off_the_fix)
+TEST(wall_paint_own_repaint_is_not_put_back)
 {
     WallPaintSync s;
     const WallSideKey k{3, 0};
-    WallSides local{{k, paint(0.1f, 50.f)}};
-    s.painted(local, 0.0);
-    s.on_host(k, paint(0.1f, 50.f), 0.0);
-    local[k] = paint(0.9f, 60.f);
-    CHECK_EQ(s.painted(local, 10.0).size(), std::size_t{1});
-    // The host's older paint must not undo the painting while it goes on.
-    CHECK(!s.drift(k, local[k], 11.0, 3.0).has_value());
-    CHECK(!s.drift(k, local[k], 12.9, 3.0).has_value());
-    s.on_host(k, local[k], 11.5);
-    CHECK(!s.drift(k, local[k], 30.0, 3.0).has_value());
+    WallSides local{{k, paint(0.1f, 100.f)}};
+    s.finished(local, 0.0, {});
+    s.on_host(k, paint(0.1f, 100.f), 0.0);
+    local[k] = paint(0.9f, 10.f);
+    s.finished(local, 1.0, {});
+    CHECK(!s.drift(k, local[k], 20.0, 3.0, false).has_value()); // still pending
+    local[k].current = 100.f;
+    const auto done = s.finished(local, 21.0, {});
+    CHECK_EQ(done.size(), std::size_t{1});
+    s.on_host(k, done.front().second, 21.0); // what the client does after reporting
+    CHECK(!s.drift(k, local[k], 40.0, 3.0, false).has_value());
 }
 
 TEST(wall_paint_messages_reject_bad_values)

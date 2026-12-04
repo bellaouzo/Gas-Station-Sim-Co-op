@@ -23,5 +23,7 @@ std::vector<std::pair<std::uint8_t, core::WallPaint>> wall_paint(RC::Unreal::UOb
 // Through LoadWallColor, which the game uses when a save loads, then the exact values. False if the
 // call failed or a wallpaper's material can't be found here.
 bool paint_wall(RC::Unreal::UObject* wall, std::uint8_t side, const core::WallPaint& paint);
+// The walls whose paint minigame (a CameraSnapPoint_C) is open on this machine.
+std::vector<RC::Unreal::UObject*> walls_being_painted();
 
 } // namespace gsscoop::game

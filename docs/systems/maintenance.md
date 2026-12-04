@@ -251,14 +251,17 @@ Hypotheses: the Blueprint keeps the rolled pick in `ArrayIndex` and only rolls w
 `WallPaint` (230, host to all) and `WallPainted` (231, client to host), each one wall side: the wall's `NetId`, `u8 side`, and the side's paint (durability, max, colour, colour type, wallpaper path). Runs with `[Sharing] ShareBuilding`.
 
 - **Walls are shared actors.** The host tracks every `CustomizationHousePart` in `EntityRegistry` while the sync runs; level walls bind by path, run-time ones (hammer edits) by class and position.
-- **Host owns the paint.** It reads each wall's `DynamicMaterials` twice a second and broadcasts a side whose colour, type or wallpaper changed, or whose durability moved by 0.5 or more; joiners get every side.
-- **A client's painting** runs in its own game (the minigame is local). Its poll reports a side as `WallPainted` when the colour, type or wallpaper changed or durability went up; wear (durability going down) isn't reported. The host applies it and the next read broadcasts it.
-- **Applying:** `LoadWallColor(Side, Current, Max, Colour, Type, WallpaperInstance)`, the call a save load makes, then the exact values are written into the side's entry. A wallpaper's material comes from the side's `DynamicMaterial.Parent` (falling back to `MaterialWallpaper`) and is loaded by path on the other machine; `MaterialWallpaper` is written too.
-- **Painting still going on:** a client doesn't take the host's paint for a side it repainted in the last 3 s, and puts a side back to the host's paint only after it has differed for 3 s.
+- **Each machine paints in its own game** and sends a repaint once, when it is finished: its paint hasn't changed for 1.5 s with no paint minigame open on that wall, or it reached full durability. A repaint is a new colour, type or wallpaper, or durability going up. The host broadcasts its own (`WallPaint`); a client reports its own (`WallPainted`), and the host applies it and sends it to everyone but that client.
+- **Wear isn't sent.** Durability falls by about 100 of 75,000 a game hour on every machine alike. Paint is applied only for a different look or a fresh coat (more durability than 5 percent of the maximum), never for a wear gap.
+- **Durability is the paint progress.** During the minigame (`CameraSnapPoint_C`) durability climbs from 1 to the maximum, and it seems to drive the painted area in the shader (Joel's first test, 2026-12-04: re-applying it every 0.5 s made the edge jitter). So nothing is applied to a wall while a `CameraSnapPoint_C` targets it on that machine (`TargetCustomizationPart`), or while a repaint there isn't finished: a client holds the host's paint, and the host holds a client's report until its own painting ends.
+- **Joiners** get every side not being repainted; the joiner applies only sides whose look differs.
+- **Applying:** the finished values are written into the side's entry, then `LoadWallColor(Side, Current, Max, Colour, Type, WallpaperInstance)`, the call a save load makes, then the values again. A wallpaper's material comes from the side's `DynamicMaterial.Parent` (falling back to `MaterialWallpaper`) and is loaded by path on the other machine; `MaterialWallpaper` is written too.
+- **A client's look** is put back to the host's when it has differed for 3 s and isn't being painted there.
 
 Hypotheses for the first two-player test:
 - `LoadWallColor` redraws a wall that is already loaded, including a switch between paint, metallic and wallpaper.
-- The minigame writes the new colour into `DynamicMaterials` (else nothing is reported).
+- The minigame writes the new colour into `DynamicMaterials` (seen in the first test: colour at once, durability rising from 1 to 75,000).
+- A finished coat applied with `LoadWallColor` shows the whole side painted, with no partial edge.
 - The side's MID parent is the wallpaper material instance for `WALLPAPER`.
 
 ## Randomness

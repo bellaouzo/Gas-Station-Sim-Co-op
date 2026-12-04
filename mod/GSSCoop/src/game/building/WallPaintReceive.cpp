@@ -55,12 +55,9 @@ bool WallPaintShare::apply(core::WallSideKey key, const core::WallPaint& paint)
         return false;
     }
     ++m_applied;
-    if (!host())
+    if (const auto now = side_paint(wall, key.side))
     {
-        if (const auto now = side_paint(wall, key.side))
-        {
-            m_sync.seen(key, *now);
-        }
+        m_sync.seen(key, *now);
     }
     return true;
 }
@@ -75,9 +72,16 @@ void WallPaintShare::on_state(const core::WallPaintMsg& msg)
     m_sync.on_host(key, msg.paint, m_now);
     UObject* wall = m_entities ? m_entities->actor(msg.wall) : nullptr;
     const auto before = is_wall(wall) ? side_paint(wall, msg.side) : std::nullopt;
-    // A wall not bound yet, or one this player is painting, is put right by the drift check later.
-    if (!before || core::same_paint(*before, msg.paint) || !m_sync.settled(key, m_now, k_drift_grace))
+    // A wall not bound yet gets the host's look from the drift check later.
+    if (!before || !core::worth_applying(*before, msg.paint))
     {
+        return;
+    }
+    if (busy(key))
+    {
+        ++m_held;
+        log_info(k_system, std::format("wall {} {} is being painted here; the host's {} waits", msg.wall,
+                                       wall_side_name(msg.side), paint_text(msg.paint)));
         return;
     }
     if (apply(key, msg.paint))
@@ -89,23 +93,42 @@ void WallPaintShare::on_state(const core::WallPaintMsg& msg)
 
 void WallPaintShare::on_painted(core::PlayerId from, const core::WallPaintedMsg& msg)
 {
-    if (!m_running)
+    if (m_running)
     {
-        return;
-    }
-    UObject* wall = m_entities ? m_entities->actor(msg.wall) : nullptr;
-    const auto before = is_wall(wall) ? side_paint(wall, msg.side) : std::nullopt;
-    if (!before)
-    {
-        log_warn(k_system, std::format("player {} painted wall {} {}, which this game doesn't have", from, msg.wall,
-                                       wall_side_name(msg.side)));
-        return;
-    }
-    if (apply({msg.wall, msg.side}, msg.paint))
-    {
+        m_incoming[core::WallSideKey{msg.wall, msg.side}] = Incoming{from, msg.paint};
         m_next_poll = 0.0;
-        log_info(k_system, std::format("player {} painted wall {} {}: {} to {}", from, msg.wall,
-                                       wall_side_name(msg.side), paint_text(*before), paint_text(msg.paint)));
+    }
+}
+
+// Host: a client's finished repaints, once this player isn't painting the same side.
+void WallPaintShare::take_incoming(SyncContext& ctx)
+{
+    for (auto it = m_incoming.begin(); it != m_incoming.end();)
+    {
+        const core::WallSideKey key = it->first;
+        const Incoming in = it->second;
+        UObject* wall = m_entities ? m_entities->actor(key.wall) : nullptr;
+        const auto before = is_wall(wall) ? side_paint(wall, key.side) : std::nullopt;
+        if (!before)
+        {
+            log_warn(k_system, std::format("player {} painted wall {} {}, which this game doesn't have", in.from,
+                                           key.wall, wall_side_name(key.side)));
+            it = m_incoming.erase(it);
+            continue;
+        }
+        if (busy(key))
+        {
+            ++it;
+            continue;
+        }
+        it = m_incoming.erase(it);
+        if (core::worth_applying(*before, in.paint) && !apply(key, in.paint))
+        {
+            continue;
+        }
+        ctx.out.broadcast_except(in.from, core::WallPaintMsg{key.wall, key.side, in.paint}, core::Channel::Reliable);
+        log_info(k_system, std::format("player {} painted wall {} {}: {} to {}; sent to the others", in.from, key.wall,
+                                       wall_side_name(key.side), paint_text(*before), paint_text(in.paint)));
     }
 }
 

@@ -11,6 +11,7 @@
 #include <format>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 namespace gsscoop::game
 {
@@ -192,6 +193,8 @@ bool paint_wall(UObject* wall, std::uint8_t side, const core::WallPaint& paint)
             return false;
         }
     }
+    // The final durability goes in first, so a redraw starts from the finished coat.
+    write_entry(entry, paint);
     FunctionCall load(wall, STR("LoadWallColor"));
     const bool called = load.set<std::uint8_t>("CheckWallSide", side) &&
                         load.set<float>("NewCurrentDurability", paint.current) &&
@@ -209,6 +212,25 @@ bool paint_wall(UObject* wall, std::uint8_t side, const core::WallPaint& paint)
         write_wallpaper_field(wall, paint.wallpaper);
     }
     return called;
+}
+
+std::vector<UObject*> walls_being_painted()
+{
+    std::vector<UObject*> found;
+    UObjectGlobals::FindAllOf(STR("CameraSnapPoint_C"), found);
+    std::vector<UObject*> out;
+    for (UObject* snap : found)
+    {
+        if (!live_actor(snap))
+        {
+            continue;
+        }
+        if (UObject* wall = field_object(snap, STR("TargetCustomizationPart")); is_wall(wall))
+        {
+            out.push_back(wall);
+        }
+    }
+    return out;
 }
 
 } // namespace gsscoop::game
