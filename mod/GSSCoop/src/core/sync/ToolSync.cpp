@@ -2,6 +2,7 @@
 
 #include "ToolHold.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace gsscoop::core
@@ -84,7 +85,7 @@ std::optional<ToolCarryMsg> ToolReporter::next(const ToolCarryMsg& state, double
     {
         msg = ToolCarryMsg{};
     }
-    bool due = !same_meshes(msg, m_sent);
+    bool due = !same_meshes(msg, m_sent) || msg.in_use != m_sent.in_use || msg.uses != m_sent.uses;
     if (!due && msg.holding() && now >= m_next)
     {
         due = moved(msg);
@@ -102,6 +103,48 @@ void ToolReporter::reset()
 {
     m_sent = ToolCarryMsg{};
     m_next = 0.0;
+}
+
+void ToolUseClock::update(bool in_use, std::uint8_t uses, double now)
+{
+    const bool pressed = (m_seen && uses != m_uses) || (in_use && !m_in_use);
+    if (pressed)
+    {
+        if (m_start < 0.0)
+        {
+            m_start = now;
+        }
+        m_until = std::max(m_until, now + k_min_use);
+    }
+    if (m_in_use && !in_use)
+    {
+        m_released = now;
+    }
+    m_seen = true;
+    m_uses = uses;
+    m_in_use = in_use;
+}
+
+std::optional<ToolUseClock::Phase> ToolUseClock::at(double now)
+{
+    if (m_start < 0.0)
+    {
+        return std::nullopt;
+    }
+    const double t = now - m_start;
+    double weight = std::clamp(t / k_ease_in, 0.0, 1.0);
+    const double end = std::max(m_until, m_released);
+    if (!m_in_use && now > end)
+    {
+        const double out = 1.0 - (now - end) / k_ease_out;
+        if (out <= 0.0)
+        {
+            m_start = -1.0;
+            return std::nullopt;
+        }
+        weight = std::min(weight, out);
+    }
+    return Phase{static_cast<float>(t), static_cast<float>(weight)};
 }
 
 void ToolBoard::set(PlayerId player, const ToolCarryMsg& msg)

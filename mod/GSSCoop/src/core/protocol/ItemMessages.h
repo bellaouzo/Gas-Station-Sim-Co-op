@@ -184,14 +184,16 @@ struct ToolCarryMsg
     std::string tool_class;
     Rot3 grip; // the tool actor's rotation relative to the holder's view
     std::vector<ToolPart> parts;
+    bool in_use{};       // the holder holds the use button
+    std::uint8_t uses{}; // counts presses, so a click too short to be sent as in_use still shows
 
-    static constexpr auto k_fields =
-        std::tuple{&ToolCarryMsg::sender, &ToolCarryMsg::tool_class, &ToolCarryMsg::grip, &ToolCarryMsg::parts};
+    static constexpr auto k_fields = std::tuple{&ToolCarryMsg::sender, &ToolCarryMsg::tool_class, &ToolCarryMsg::grip,
+                                                &ToolCarryMsg::parts,  &ToolCarryMsg::in_use,     &ToolCarryMsg::uses};
     bool holding() const { return !tool_class.empty(); }
     bool valid() const
     {
         const auto angle = [](float v) { return std::isfinite(v) && std::abs(v) <= 1000.f; };
-        if (tool_class.size() > 512 || parts.size() > k_max_tool_parts || (!holding() && !parts.empty()) ||
+        if (tool_class.size() > 512 || parts.size() > k_max_tool_parts || (!holding() && (!parts.empty() || in_use)) ||
             !angle(grip.pitch) || !angle(grip.yaw) || !angle(grip.roll))
         {
             return false;

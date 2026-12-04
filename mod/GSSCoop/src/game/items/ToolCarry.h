@@ -6,8 +6,10 @@
 #include "core/sync/ToolHold.h"
 #include "core/sync/ToolSync.h"
 #include "game/SyncSystem.h"
+#include "ToolBodyAnim.h"
 #include "ToolHand.h"
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
@@ -48,6 +50,9 @@ class ToolCarry final : public SyncSystem
         bool failed{};                     // logged once per tool
         core::ToolHold hold;
         core::Box bounds; // of all parts, from the tool's root
+        int down{-1};     // core::down_end
+        core::ToolUseClock use;
+        bool use_logged{};
     };
 
     // Meshes are found again now and then: items load theirs in the background.
@@ -55,9 +60,10 @@ class ToolCarry final : public SyncSystem
 
     void on_carry(SyncContext& ctx, core::PlayerId from, const core::ToolCarryMsg& msg);
     void read_local(RC::Unreal::UObject* pawn, double now);
-    void show(RC::Unreal::UWorld* world, core::PlayerId id, Copy& copy);
+    void read_use(RC::Unreal::UObject* pawn, RC::Unreal::UObject* tool);
+    void show(RC::Unreal::UWorld* world, core::PlayerId id, Copy& copy, double now);
     void spawn_copy(RC::Unreal::UWorld* world, core::PlayerId id, Copy& copy);
-    void place(core::PlayerId id, RC::Unreal::UObject* puppet, Copy& copy);
+    void place(core::PlayerId id, RC::Unreal::UObject* puppet, Copy& copy, double now);
     void clear_parts(Copy& copy);
     void remove(core::PlayerId id);
 
@@ -70,8 +76,12 @@ class ToolCarry final : public SyncSystem
     double m_rescan_at{};
     std::size_t m_described{}; // meshes the last tool log line covered
     std::string m_logged_tool;
+    bool m_pressed{};
+    std::uint8_t m_uses{};
+    RC::Unreal::FWeakObjectPtr m_use_logged; // the last tool whose first use was logged
     std::map<core::PlayerId, Copy> m_copies;
     PuppetHands m_hands;
+    ToolBodyAnim m_body;
 };
 
 } // namespace gsscoop::game
