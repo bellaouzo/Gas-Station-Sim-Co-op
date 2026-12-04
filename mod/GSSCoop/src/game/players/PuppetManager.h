@@ -46,6 +46,8 @@ class PuppetManager
 
     // The player's spawned character, or null (not spawned yet, or only the fallback cube).
     RC::Unreal::UObject* character(core::PlayerId id) const;
+    // The player's puppet actor, the fallback cube included; null until spawned.
+    RC::Unreal::UObject* actor(core::PlayerId id) const;
 
     // Above each spawned puppet's head.
     std::vector<NameTag> name_tags() const;

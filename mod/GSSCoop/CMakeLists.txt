@@ -135,6 +135,7 @@ add_library(${TARGET} SHARED
     src/game/shop/delivery/DeliveryShare.cpp
     src/game/shop/delivery/OrderForward.cpp
     src/game/shop/delivery/OrderProbe.cpp
+    src/game/shop/delivery/PalletCarry.cpp
     src/game/shop/delivery/TruckParts.cpp
 
     src/game/ui/CoopPanel.cpp

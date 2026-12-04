@@ -115,6 +115,8 @@ inline std::vector<core::Message> every_message()
         PalletDoneMsg{77, true},
         PalletDoneMsg{78, false},
         DeliveryOrderMsg{{ShelfItem{"/Game/Items/Soda.Soda_C", 6}}},
+        PalletCarryMsg{2, true, "/Game/Meshes/Pallet.Pallet", {90.f, 0.f, -20.f}, 5.f},
+        PalletCarryMsg{3, false, "", {}, 0.f},
     };
 }
 

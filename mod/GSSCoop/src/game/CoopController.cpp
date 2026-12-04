@@ -13,6 +13,7 @@
 #include <format>
 #include <type_traits>
 #include <Unreal/World.hpp>
+#include <utility>
 #include <variant>
 
 namespace gsscoop::game
@@ -126,6 +127,10 @@ void CoopController::tick()
         m_pause.tick(m_local.world(now), m_local.pawn(now));
         m_sync.update(m_local.world(now), m_local.pawn(now), now);
         m_sync.tick(*m_session, now);
+        for (auto& notice : m_sync.take_notices())
+        {
+            m_ui.toast(std::move(notice.text), now, notice.kind);
+        }
     }
     if (m_transport)
     {

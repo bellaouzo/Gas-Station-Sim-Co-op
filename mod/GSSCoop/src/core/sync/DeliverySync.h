@@ -47,8 +47,10 @@ class DeliveryHost
     // First request wins: only a truck with goods and no carrier yet is granted.
     bool grant(NetId truck, PlayerId player, const StockCounts& cargo);
     PlayerId carrier(NetId truck) const;
-    // The carrier's pallet is gone. Returns its goods if they never reached a warehouse.
-    std::optional<StockCounts> finish(NetId truck, PlayerId player, bool dropped);
+    // The carrier's pallet is gone; returns its goods, which the host places itself (into the warehouse if
+    // dropped, else back on the truck). Nullopt if the player holds no pallet of that truck, so the goods
+    // are placed once whether this or release_all comes first.
+    std::optional<StockCounts> finish(NetId truck, PlayerId player);
     // A leaving player's pallets; the host places their goods itself.
     std::vector<StockCounts> release_all(PlayerId player);
     std::size_t carried() const { return m_grants.size(); }
@@ -98,6 +100,38 @@ class HeldOrders
 
   private:
     std::vector<Order> m_orders;
+};
+
+// The carrier's side of PalletCarry: says when the local player starts or stops carrying a pallet, and
+// sends the pallet's offset again once it moved enough (it follows the camera), at most every interval.
+class CarryReporter
+{
+  public:
+    static constexpr double k_interval = 0.25;
+    static constexpr float k_move_cm = 15.f;
+    static constexpr float k_turn_deg = 10.f;
+
+    std::optional<PalletCarryMsg> next(const PalletCarryMsg& state, double now);
+    void reset();
+
+  private:
+    PalletCarryMsg m_sent;
+    double m_next{};
+};
+
+// Host: who carries a pallet now, for joiners.
+class CarryBoard
+{
+  public:
+    // A message saying the player stopped carrying clears its entry.
+    void set(PlayerId player, const PalletCarryMsg& msg);
+    void remove(PlayerId player) { m_carrying.erase(player); }
+    // Each with sender set.
+    std::vector<PalletCarryMsg> snapshot() const;
+    void clear() { m_carrying.clear(); }
+
+  private:
+    std::map<PlayerId, PalletCarryMsg> m_carrying;
 };
 
 } // namespace gsscoop::core

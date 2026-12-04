@@ -4,7 +4,9 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/Notices.h"
 #include "game/PlayerActions.h"
+#include "game/shop/WarehouseShare.h"
 #include "TruckParts.h"
 
 #include <format>
@@ -62,7 +64,12 @@ void DeliveryShare::install(HookRegistry& hooks)
             m_probe.before(m_orders.game_state(m_now), m_now);
             return false;
         }
-        return client_active() && m_orders.on_order(call.self(), m_client.truck_on_road(), m_now);
+        if (!client_active() || !m_orders.on_order(call.self(), m_client.truck_on_road(), m_now))
+        {
+            return false;
+        }
+        m_notices.add("Order refused: the delivery truck is still on its way", core::ToastKind::Warning);
+        return true;
     });
     hooks.post(k_order, k_system, [this](HookCall&) {
         if (m_running && m_role == core::Role::Host)
@@ -122,6 +129,7 @@ void DeliveryShare::stop()
     m_applied.clear();
     m_ask.reset();
     m_carry.reset();
+    m_expect_until = 0.0;
     m_outgoing.clear();
 }
 
@@ -212,10 +220,8 @@ void DeliveryShare::poll_trucks(SyncContext& ctx)
         }
         m_trucks[id] = FWeakObjectPtr(car);
         const TruckParts parts = truck_parts(car);
-        const auto parked = m_parked.find(handle_of(car));
-        const bool is_parked = parked != m_parked.end() && parked->second;
         const core::TruckState state{
-            static_cast<std::uint8_t>((is_parked ? core::k_truck_parked : 0) | open_doors(parts)),
+            static_cast<std::uint8_t>((parked(car, id) ? core::k_truck_parked : 0) | open_doors(parts)),
             read_counts(parts.cargo)};
         if (auto msg = m_host.observe(id, state))
         {
@@ -230,6 +236,27 @@ void DeliveryShare::poll_trucks(SyncContext& ctx)
         m_trucks.erase(msg.truck);
         ctx.out.broadcast(std::move(msg));
     }
+}
+
+// The hook only sees VehicleInteractMode calls made during the session.
+bool DeliveryShare::parked(UObject* truck, core::NetId id)
+{
+    const core::EntityHandle handle = handle_of(truck);
+    if (const auto it = m_parked.find(handle); it != m_parked.end())
+    {
+        return it->second;
+    }
+    const std::optional<bool> mode = interact_mode(truck);
+    m_parked[handle] = mode.value_or(false);
+    if (!mode)
+    {
+        log_warn(k_system, std::format("truck {}: GetVehicleInteractMode can't be called; counted as driving", id));
+    }
+    else if (*mode)
+    {
+        log_info(k_system, std::format("products truck {} is already parked", id));
+    }
+    return m_parked[handle];
 }
 
 core::ActionReply DeliveryShare::on_take(core::PlayerId from, core::NetId truck)
@@ -252,7 +279,7 @@ core::ActionReply DeliveryShare::on_take(core::PlayerId from, core::NetId truck)
     if (!remove_counts(parts.cargo, cargo) || !read_counts(parts.cargo).empty())
     {
         set_counts(parts.cargo, cargo);
-        m_host.finish(truck, from, true);
+        m_host.finish(truck, from);
         log_error(k_system,
                   std::format("could not take the goods out of truck {}; player {} gets no pallet", truck, from));
         return core::ActionReply{core::ActionStatus::Denied};
@@ -285,17 +312,22 @@ void DeliveryShare::on_pallet_done(core::PlayerId from, const core::PalletDoneMs
     {
         return;
     }
-    const auto back = m_host.finish(msg.truck, from, msg.dropped);
+    const auto cargo = m_host.finish(msg.truck, from);
+    if (!cargo)
+    {
+        return;
+    }
     if (msg.dropped)
     {
-        log_info(k_system, std::format("player {} dropped the pallet of truck {} into the warehouse", from, msg.truck));
-    }
-    else if (back)
-    {
+        // The carrier's game has the goods already, but its warehouse poll keeps them out of the deltas, so
+        // they count once whether this or the carrier leaving comes first.
         log_info(k_system,
-                 std::format("player {} got no pallet from truck {}; taking the goods back", from, msg.truck));
-        give_back(msg.truck, *back, true);
+                 std::format("player {} dropped the pallet of truck {}; the host counts it", from, msg.truck));
+        give_back(msg.truck, *cargo, false);
+        return;
     }
+    log_info(k_system, std::format("player {} got no pallet from truck {}; taking the goods back", from, msg.truck));
+    give_back(msg.truck, *cargo, true);
 }
 
 void DeliveryShare::give_back(core::NetId truck, const core::StockCounts& cargo, bool to_truck)

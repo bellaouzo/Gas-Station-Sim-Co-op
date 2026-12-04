@@ -1,8 +1,12 @@
 #include "Check.h"
 #include "core/protocol/Protocol.h"
 #include "core/sync/DeliverySync.h"
+#include "core/sync/StockReplica.h"
 
+#include <cmath>
 #include <set>
+#include <string>
+#include <vector>
 
 using namespace gsscoop::core;
 
@@ -61,22 +65,24 @@ TEST(delivery_first_pallet_request_wins)
     CHECK_EQ(h.carrier(8), k_no_player);
 }
 
-TEST(delivery_dropped_pallet_returns_nothing)
+TEST(delivery_finished_pallet_returns_its_goods_once)
 {
     DeliveryHost h;
     h.grant(7, 2, loaded().cargo);
-    CHECK(!h.finish(7, 3, true).has_value()); // not the carrier
+    CHECK(!h.finish(7, 3).has_value()); // not the carrier
     CHECK_EQ(h.carrier(7), PlayerId{2});
-    CHECK(!h.finish(7, 2, true).has_value());
+    const auto goods = h.finish(7, 2);
+    CHECK(goods.has_value());
+    CHECK_EQ(total(*goods), 36);
     CHECK_EQ(h.carrier(7), k_no_player);
-    CHECK(!h.finish(7, 2, false).has_value()); // already finished
+    CHECK(!h.finish(7, 2).has_value()); // already finished
 }
 
 TEST(delivery_failed_pallet_gives_the_goods_back)
 {
     DeliveryHost h;
     h.grant(7, 2, loaded().cargo);
-    const auto back = h.finish(7, 2, false);
+    const auto back = h.finish(7, 2);
     CHECK(back.has_value());
     CHECK_EQ(total(*back), 36);
     CHECK(h.grant(7, 3, *back)); // the truck can be unloaded again
@@ -155,4 +161,131 @@ TEST(delivery_messages_reject_bad_values)
     CHECK(!(DeliveryOrderMsg{{}}.valid()));
     CHECK(!decode(encode(Message{DeliveryTruckMsg{7, 16, {}}})).has_value());
     CHECK(!decode(encode(Message{TruckDoorMsg{7, 3, false}})).has_value());
+}
+
+namespace
+{
+
+// What the host's warehouse gains from one pallet, for each order its done message, the carrier leaving
+// and the carrier's warehouse delta can come in. The carrier's game drops the goods, and its warehouse
+// poll keeps them out of the deltas.
+std::int32_t credited(bool done_first, bool done_arrives, bool dropped)
+{
+    DeliveryHost host;
+    ExpectedGains carrier;
+    std::int32_t warehouse = 0;
+    host.grant(7, 2, loaded().cargo);
+    carrier.expect(loaded().cargo);
+    if (dropped)
+    {
+        std::vector<StockChange> polled{{k_soda, 24, 30}, {k_chips, 12, 12}};
+        carrier.absorb(polled);
+        for (const auto& change : polled)
+        {
+            warehouse += change.delta; // the WarehouseDelta sent
+        }
+    }
+    const auto done = [&] {
+        if (done_arrives)
+        {
+            if (const auto goods = host.finish(7, 2))
+            {
+                warehouse += total(*goods);
+            }
+        }
+    };
+    const auto left = [&] {
+        for (const auto& goods : host.release_all(2))
+        {
+            warehouse += total(goods);
+        }
+    };
+    if (done_first)
+    {
+        done();
+        left();
+    }
+    else
+    {
+        left();
+        done();
+    }
+    return warehouse;
+}
+
+} // namespace
+
+TEST(delivery_pallet_goods_count_once_in_every_order)
+{
+    for (const bool dropped : {false, true})
+    {
+        CHECK_EQ(credited(true, true, dropped), 36);   // normal play, then the carrier leaves
+        CHECK_EQ(credited(false, true, dropped), 36);  // leaves before its done message is handled
+        CHECK_EQ(credited(true, false, dropped), 36);  // leaves before sending it
+        CHECK_EQ(credited(false, false, dropped), 36); // leaves while carrying
+    }
+}
+
+TEST(delivery_expected_gains_are_not_reported)
+{
+    ExpectedGains e;
+    e.expect({{k_soda, 24}, {k_chips, 0}});
+    CHECK(!e.empty());
+    std::vector<StockChange> changes{{k_soda, 10, 10}, {k_chips, 3, 3}, {k_soda, -2, 8}};
+    const StockCounts taken = e.absorb(changes);
+    CHECK((taken == StockCounts{{k_soda, 10}}));
+    CHECK_EQ(changes.size(), std::size_t{2}); // chips and the loss stay
+    std::vector<StockChange> more{{k_soda, 20, 28}};
+    e.absorb(more);
+    CHECK_EQ(more.size(), std::size_t{1});
+    CHECK_EQ(more[0].delta, 6); // only 14 were still expected
+    CHECK(e.empty());
+    e.expect({{k_soda, 5}});
+    CHECK((e.take_left() == StockCounts{{k_soda, 5}}));
+    CHECK(e.empty());
+}
+
+TEST(delivery_carry_reporter_sends_changes_only)
+{
+    CarryReporter r;
+    CHECK(!r.next(PalletCarryMsg{}, 0.0).has_value()); // nothing carried yet
+    PalletCarryMsg carry{9, true, "/Game/Pallet.Pallet", {100.f, 0.f, -20.f}, 0.f};
+    const auto first = r.next(carry, 1.0);
+    CHECK(first.has_value());
+    CHECK_EQ(first->sender, k_no_player);
+    CHECK(!r.next(carry, 2.0).has_value());
+    carry.offset.z = -25.f; // under the threshold
+    CHECK(!r.next(carry, 3.0).has_value());
+    carry.offset.z = -40.f;
+    CHECK(!r.next(carry, 1.1).has_value()); // too soon
+    CHECK(r.next(carry, 3.0).has_value());
+    carry.yaw = 15.f;
+    CHECK(r.next(carry, 4.0).has_value());
+    const auto stopped = r.next(PalletCarryMsg{0, false, "/Game/Pallet.Pallet", {1.f, 2.f, 3.f}, 4.f}, 4.01);
+    CHECK(stopped.has_value());
+    CHECK(!stopped->carrying);
+    CHECK(stopped->mesh.empty());
+    CHECK(!r.next(PalletCarryMsg{}, 5.0).has_value());
+}
+
+TEST(delivery_carry_board_keeps_current_carriers)
+{
+    CarryBoard b;
+    b.set(2, PalletCarryMsg{0, true, "/Game/Pallet.Pallet", {}, 0.f});
+    b.set(3, PalletCarryMsg{0, true, "/Game/Pallet.Pallet", {}, 0.f});
+    b.set(k_no_player, PalletCarryMsg{0, true, "", {}, 0.f});
+    b.set(3, PalletCarryMsg{});
+    const auto now = b.snapshot();
+    CHECK_EQ(now.size(), std::size_t{1});
+    CHECK_EQ(now[0].sender, PlayerId{2});
+    b.remove(2);
+    CHECK(b.snapshot().empty());
+}
+
+TEST(delivery_pallet_carry_rejects_bad_values)
+{
+    CHECK((PalletCarryMsg{2, true, "/Game/Pallet.Pallet", {90.f, 0.f, -20.f}, 5.f}.valid()));
+    CHECK(!(PalletCarryMsg{2, true, "", {5000.f, 0.f, 0.f}, 0.f}.valid()));
+    CHECK(!(PalletCarryMsg{2, true, "", {0.f, 0.f, 0.f}, std::nanf("")}.valid()));
+    CHECK(!(PalletCarryMsg{2, true, std::string(600, 'a'), {}, 0.f}.valid()));
 }

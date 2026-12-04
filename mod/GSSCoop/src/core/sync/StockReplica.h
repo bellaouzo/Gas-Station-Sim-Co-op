@@ -62,4 +62,21 @@ class StockReplica
     std::set<NetId> m_fresh;
 };
 
+// Gains this machine's game is about to make that the host counts itself, such as a delivery pallet the
+// host puts into the warehouse when the carrier drops it. They are taken out of what this machine reports.
+class ExpectedGains
+{
+  public:
+    void expect(const StockCounts& counts);
+    // Takes the expected part out of positive changes and drops changes left at 0; returns what it took.
+    StockCounts absorb(std::vector<StockChange>& changes);
+    // What never showed up; forgets it.
+    StockCounts take_left();
+    bool empty() const { return m_left.empty(); }
+    void clear() { m_left.clear(); }
+
+  private:
+    StockCounts m_left;
+};
+
 } // namespace gsscoop::core

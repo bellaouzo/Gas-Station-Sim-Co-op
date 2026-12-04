@@ -83,4 +83,42 @@ std::int32_t StockReplica::target(std::int32_t current, std::int32_t delta)
     return static_cast<std::int32_t>(std::clamp<std::int64_t>(std::int64_t{current} + delta, 0, k_max));
 }
 
+void ExpectedGains::expect(const StockCounts& counts)
+{
+    for (const auto& [item, amount] : counts)
+    {
+        if (amount > 0)
+        {
+            m_left[item] += amount;
+        }
+    }
+}
+
+StockCounts ExpectedGains::absorb(std::vector<StockChange>& changes)
+{
+    StockCounts taken;
+    for (auto& change : changes)
+    {
+        const auto it = m_left.find(change.item);
+        if (change.delta <= 0 || it == m_left.end())
+        {
+            continue;
+        }
+        const std::int32_t n = std::min(change.delta, it->second);
+        change.delta -= n;
+        taken[change.item] += n;
+        if ((it->second -= n) <= 0)
+        {
+            m_left.erase(it);
+        }
+    }
+    std::erase_if(changes, [](const StockChange& c) { return c.delta == 0; });
+    return taken;
+}
+
+StockCounts ExpectedGains::take_left()
+{
+    return std::exchange(m_left, {});
+}
+
 } // namespace gsscoop::core

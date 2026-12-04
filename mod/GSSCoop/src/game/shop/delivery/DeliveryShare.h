@@ -1,8 +1,9 @@
 #pragma once
 // The host's products truck for everyone (docs/systems/orders.md): clients see its crate, doors and
 // parking, any player opens the doors, and the host decides who takes the pallet. The goods leave the
-// host's truck once, on the grant, and reach the shared warehouse when the carrier drops them. Orders
-// placed on a client go through OrderForward. Game thread only.
+// host's truck once, on the grant, and the host puts them into the shared warehouse once, when the
+// carrier's pallet is gone or the carrier leaves. Orders placed on a client go through OrderForward.
+// Game thread only.
 #include "core/session/Actions.h"
 #include "core/sync/DeliverySync.h"
 #include "core/sync/EntityTable.h"
@@ -27,13 +28,18 @@ namespace gsscoop::game
 
 class CustomerShare;
 class HookCall;
+class Notices;
 class PlayerActions;
+class WarehouseShare;
 struct TruckParts;
 
 class DeliveryShare final : public SyncSystem
 {
   public:
-    DeliveryShare(PlayerActions& actions, CustomerShare& customers) : m_actions(actions), m_customers(customers) {}
+    DeliveryShare(PlayerActions& actions, CustomerShare& customers, WarehouseShare& warehouse, Notices& notices)
+        : m_actions(actions), m_customers(customers), m_warehouse(warehouse), m_notices(notices)
+    {
+    }
 
     void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
@@ -66,11 +72,11 @@ class DeliveryShare final : public SyncSystem
     {
         core::NetId truck{core::k_no_entity};
         RC::Unreal::FWeakObjectPtr pallet;
-        double done_at{};
     };
 
     // host
     void poll_trucks(SyncContext& ctx);
+    bool parked(RC::Unreal::UObject* truck, core::NetId id);
     core::ActionReply on_take(core::PlayerId from, core::NetId truck);
     void on_door(const core::TruckDoorMsg& msg);
     void on_pallet_done(core::PlayerId from, const core::PalletDoneMsg& msg);
@@ -86,9 +92,12 @@ class DeliveryShare final : public SyncSystem
     void ask(SyncContext& ctx);
     void on_answer(const core::ActionOutcome& outcome);
     void watch_pallet(double now);
+    void end_expected();
 
     PlayerActions& m_actions;
     CustomerShare& m_customers;
+    WarehouseShare& m_warehouse;
+    Notices& m_notices;
     core::DeliveryHost m_host;
     core::DeliveryClient m_client;
     OrderForward m_orders;
@@ -98,6 +107,7 @@ class DeliveryShare final : public SyncSystem
     std::map<core::NetId, Applied> m_applied;                   // client: what each replica shows
     std::optional<Ask> m_ask;                                   // client: a crate click waiting for the host
     std::optional<Carry> m_carry;                               // client: the pallet this player carries
+    double m_expect_until{};                                    // client: the dropped pallet's goods settle
     std::vector<core::Message> m_outgoing;                      // client: sent to the host next tick
     bool m_passing{};                                           // the crate interaction this mod runs itself
     bool m_show{};

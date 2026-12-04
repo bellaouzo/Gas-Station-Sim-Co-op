@@ -1,6 +1,7 @@
 #include "DeliverySync.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <utility>
 
@@ -140,7 +141,7 @@ PlayerId DeliveryHost::carrier(NetId truck) const
     return it == m_grants.end() ? k_no_player : it->second.player;
 }
 
-std::optional<StockCounts> DeliveryHost::finish(NetId truck, PlayerId player, bool dropped)
+std::optional<StockCounts> DeliveryHost::finish(NetId truck, PlayerId player)
 {
     const auto it = m_grants.find(truck);
     if (it == m_grants.end() || it->second.player != player)
@@ -149,10 +150,6 @@ std::optional<StockCounts> DeliveryHost::finish(NetId truck, PlayerId player, bo
     }
     StockCounts cargo = std::move(it->second.cargo);
     m_grants.erase(it);
-    if (dropped)
-    {
-        return std::nullopt;
-    }
     return cargo;
 }
 
@@ -212,6 +209,63 @@ std::vector<HeldOrders::Order> HeldOrders::take_due(double now)
     std::move(split, m_orders.end(), std::back_inserter(due));
     m_orders.erase(split, m_orders.end());
     return due;
+}
+
+std::optional<PalletCarryMsg> CarryReporter::next(const PalletCarryMsg& state, double now)
+{
+    PalletCarryMsg msg = state;
+    msg.sender = k_no_player;
+    if (!msg.carrying)
+    {
+        msg = PalletCarryMsg{};
+    }
+    bool due = msg.carrying != m_sent.carrying || msg.mesh != m_sent.mesh;
+    if (!due && msg.carrying && now >= m_next)
+    {
+        const float dx = msg.offset.x - m_sent.offset.x;
+        const float dy = msg.offset.y - m_sent.offset.y;
+        const float dz = msg.offset.z - m_sent.offset.z;
+        due = dx * dx + dy * dy + dz * dz >= k_move_cm * k_move_cm || std::abs(msg.yaw - m_sent.yaw) >= k_turn_deg;
+    }
+    if (!due)
+    {
+        return std::nullopt;
+    }
+    m_sent = msg;
+    m_next = now + k_interval;
+    return msg;
+}
+
+void CarryReporter::reset()
+{
+    m_sent = PalletCarryMsg{};
+    m_next = 0.0;
+}
+
+void CarryBoard::set(PlayerId player, const PalletCarryMsg& msg)
+{
+    if (player == k_no_player)
+    {
+        return;
+    }
+    if (!msg.carrying)
+    {
+        m_carrying.erase(player);
+        return;
+    }
+    PalletCarryMsg& entry = m_carrying[player];
+    entry = msg;
+    entry.sender = player;
+}
+
+std::vector<PalletCarryMsg> CarryBoard::snapshot() const
+{
+    std::vector<PalletCarryMsg> out;
+    for (const auto& [player, msg] : m_carrying)
+    {
+        out.push_back(msg);
+    }
+    return out;
 }
 
 } // namespace gsscoop::core

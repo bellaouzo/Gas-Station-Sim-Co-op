@@ -197,6 +197,13 @@ UObject* PuppetManager::character(core::PlayerId id) const
     return actor && !actor->IsUnreachable() ? actor : nullptr;
 }
 
+UObject* PuppetManager::actor(core::PlayerId id) const
+{
+    const auto it = m_puppets.find(id);
+    UObject* actor = it == m_puppets.end() ? nullptr : it->second.actor.Get();
+    return actor && !actor->IsUnreachable() ? actor : nullptr;
+}
+
 std::vector<NameTag> PuppetManager::name_tags() const
 {
     std::vector<NameTag> tags;

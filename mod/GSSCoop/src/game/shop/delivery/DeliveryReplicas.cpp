@@ -6,6 +6,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/PlayerActions.h"
+#include "game/shop/WarehouseShare.h"
 #include "TruckParts.h"
 
 #include <format>
@@ -21,7 +22,7 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "delivery";
-constexpr double k_done_delay = 1.0; // after the drop, so the warehouse delta goes out first
+constexpr double k_settle_time = 5.0; // after the drop, for the warehouse poll to see the goods arrive
 constexpr std::uint8_t k_door_bits[] = {core::k_truck_door_left, core::k_truck_door_right};
 
 } // namespace
@@ -237,6 +238,8 @@ void DeliveryShare::on_answer(const core::ActionOutcome& outcome)
         {
             m_carry = Carry{ask->truck, FWeakObjectPtr(pallet)};
             m_applied[ask->truck].cargo = {};
+            end_expected();
+            m_warehouse.expect_gain(cargo);
             log_info(k_system, std::format("carrying the pallet of truck {}: {}", ask->truck, describe(cargo)));
             return;
         }
@@ -250,22 +253,34 @@ void DeliveryShare::on_answer(const core::ActionOutcome& outcome)
                                    ask->truck));
 }
 
+// The host puts the goods into the shared warehouse itself, so the drop's gain here is never sent as a
+// warehouse delta: a carrier leaving at any point leaves them counted once.
 void DeliveryShare::watch_pallet(double now)
 {
+    if (m_expect_until > 0.0 && now >= m_expect_until)
+    {
+        end_expected();
+    }
     if (!m_carry || m_carry->pallet.Get())
     {
         return;
     }
-    if (m_carry->done_at == 0.0)
+    m_outgoing.push_back(core::PalletDoneMsg{m_carry->truck, true});
+    log_info(k_system,
+             std::format("the pallet of truck {} is gone; the host puts its goods into the warehouse", m_carry->truck));
+    m_carry.reset();
+    m_expect_until = now + k_settle_time;
+}
+
+void DeliveryShare::end_expected()
+{
+    m_expect_until = 0.0;
+    const core::StockCounts left = m_warehouse.end_expected();
+    if (!left.empty())
     {
-        m_carry->done_at = now + k_done_delay;
-        return;
-    }
-    if (now >= m_carry->done_at)
-    {
-        m_outgoing.push_back(core::PalletDoneMsg{m_carry->truck, true});
-        log_info(k_system, std::format("the pallet of truck {} is in the warehouse", m_carry->truck));
-        m_carry.reset();
+        log_info(k_system, std::format("{} of the last pallet never showed up in this warehouse; the host's count "
+                                       "stands",
+                                       describe(left)));
     }
 }
 

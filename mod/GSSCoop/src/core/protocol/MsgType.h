@@ -60,6 +60,7 @@ enum class MsgType : std::uint8_t
     TruckDoor = 131,
     PalletDone = 132,
     DeliveryOrder = 133,
+    PalletCarry = 134,
 };
 
 } // namespace gsscoop::core

@@ -5,7 +5,9 @@
 #include "MsgType.h"
 #include "StockMessages.h"
 
+#include <cmath>
 #include <cstdint>
+#include <string>
 #include <tuple>
 #include <vector>
 
@@ -64,6 +66,27 @@ struct DeliveryOrderMsg
 
     static constexpr auto k_fields = std::tuple{&DeliveryOrderMsg::items};
     bool valid() const { return !items.empty(); }
+};
+
+// A player carries a delivery pallet, or no longer does. The carrier sends it to the host, which relays it
+// to everyone else with sender set; the others show a copy with that player's puppet.
+struct PalletCarryMsg
+{
+    static constexpr MsgType k_type = MsgType::PalletCarry;
+    PlayerId sender{k_no_player};
+    bool carrying{};
+    std::string mesh; // the pallet's static mesh path; empty when not carrying
+    Vec3 offset;      // from the carrier's pawn in its facing: x forward, y right, z up (cm)
+    float yaw{};      // the pallet's yaw minus the pawn's
+
+    static constexpr auto k_fields = std::tuple{&PalletCarryMsg::sender, &PalletCarryMsg::carrying,
+                                                &PalletCarryMsg::mesh, &PalletCarryMsg::offset, &PalletCarryMsg::yaw};
+    bool valid() const
+    {
+        constexpr float k_reach = 1000.f;
+        const auto near = [](float v) { return std::isfinite(v) && std::abs(v) <= k_reach; };
+        return mesh.size() <= 512 && near(offset.x) && near(offset.y) && near(offset.z) && near(yaw);
+    }
 };
 
 } // namespace gsscoop::core

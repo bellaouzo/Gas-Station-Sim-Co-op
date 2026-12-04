@@ -60,6 +60,7 @@ void WarehouseShare::start(SyncContext& ctx)
     m_running = true;
     m_next_poll = 0.0;
     m_stock.reset();
+    m_expected.clear();
     m_owed.clear();
 }
 
@@ -67,6 +68,7 @@ void WarehouseShare::stop()
 {
     m_running = false;
     m_stock.reset();
+    m_expected.clear();
     m_owed.clear();
 }
 
@@ -181,22 +183,32 @@ void WarehouseShare::tick(SyncContext& ctx)
     {
         // kept and retried if an item couldn't be set, like shelves
         const auto set = [&](const std::string& item, std::int32_t target) { return set_amount(inv, item, target); };
-        for (const auto& change : m_stock.apply(k_store, read(inv), set).local)
-        {
-            ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
-        }
+        send_deltas(ctx, m_stock.apply(k_store, read(inv), set).local);
     }
     answer_owed(ctx, inv);
-    for (const auto& change : m_stock.observe(k_store, read(inv)))
+    auto changes = m_stock.observe(k_store, read(inv));
+    if (m_role != core::Role::Host)
     {
-        if (m_role == core::Role::Host)
-        {
-            ctx.out.broadcast(core::WarehouseStockMsg{change.item, change.amount});
-        }
-        else
-        {
-            ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
-        }
+        send_deltas(ctx, std::move(changes));
+        return;
+    }
+    for (const auto& change : changes)
+    {
+        ctx.out.broadcast(core::WarehouseStockMsg{change.item, change.amount});
+    }
+}
+
+void WarehouseShare::send_deltas(SyncContext& ctx, std::vector<core::StockChange> changes)
+{
+    const core::StockCounts kept = m_expected.absorb(changes);
+    for (const auto& [item, amount] : kept)
+    {
+        log_info("warehouse",
+                 std::format("+{} {} came from a delivery pallet the host counts itself; not sent", amount, item));
+    }
+    for (const auto& change : changes)
+    {
+        ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
     }
 }
 

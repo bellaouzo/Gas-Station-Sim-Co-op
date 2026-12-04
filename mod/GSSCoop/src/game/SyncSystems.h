@@ -12,9 +12,11 @@
 #include "game/items/ItemShare.h"
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
+#include "game/Notices.h"
 #include "game/players/PuppetManager.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/delivery/DeliveryShare.h"
+#include "game/shop/delivery/PalletCarry.h"
 #include "game/shop/FuelPriceShare.h"
 #include "game/shop/FuelTankShare.h"
 #include "game/shop/FuelValve.h"
@@ -67,6 +69,8 @@ class SyncSystems
     EntityRegistry& entities() { return m_entities; }
     core::ActionHost& action_host() { return m_actions.host(); }
     std::vector<NameTag> name_tags() const { return m_puppets.name_tags(); }
+    // messages for the local player raised since the last call
+    std::vector<Notice> take_notices() { return m_notices.take(); }
 
     // puppets a loaded save brought back; runs with or without a session
     void on_load_map() { m_puppets.sweep_after_load(); }
@@ -88,6 +92,7 @@ class SyncSystems
     void left(SyncContext& ctx, const core::ev::RemoteLeft& e);
 
     const platform::Config& m_config;
+    Notices m_notices;
     ClientAuthority m_authority;
     EntityRegistry m_entities;
     PuppetManager m_puppets;
@@ -104,7 +109,8 @@ class SyncSystems
     CustomerShare m_customers;
     QueueNotifications m_notifications{m_config, m_customers};
     RemoteCheckout m_checkout{m_actions, m_customers, m_puppets};
-    DeliveryShare m_delivery{m_actions, m_customers};
+    DeliveryShare m_delivery{m_actions, m_customers, m_warehouse, m_notices};
+    PalletCarry m_pallets{m_puppets};
     FieldMirror m_field_mirror{m_config};
     CallForward m_call_forward{m_config};
     BuildingShare m_building{m_actions};

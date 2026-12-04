@@ -8,6 +8,7 @@
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <utility>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -30,6 +31,11 @@ class WarehouseShare final : public SyncSystem
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     std::string dump() const override;
 
+    // client: gains the host counts itself (a dropped delivery pallet), kept out of the deltas sent
+    void expect_gain(const core::StockCounts& counts) { m_expected.expect(counts); }
+    // client: what of them never showed up; stops expecting it
+    core::StockCounts end_expected() { return m_expected.take_left(); }
+
   private:
     void on_delta(SyncContext& ctx, core::PlayerId from, const core::WarehouseDeltaMsg& d); // host
     void on_contents(const core::WarehouseContentsMsg& contents);                           // client
@@ -41,7 +47,10 @@ class WarehouseShare final : public SyncSystem
                                            std::int32_t target);
     void answer_owed(SyncContext& ctx, RC::Unreal::UObject* inventory);
 
+    void send_deltas(SyncContext& ctx, std::vector<core::StockChange> changes); // client
+
     core::StockReplica m_stock;
+    core::ExpectedGains m_expected;
     double m_next_poll{};
     double m_next_search{};
     bool m_owner_logged{};

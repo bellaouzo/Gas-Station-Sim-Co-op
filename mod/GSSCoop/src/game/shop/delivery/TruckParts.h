@@ -31,6 +31,9 @@ std::optional<bool> door_open(RC::Unreal::UObject* door);
 // Opens a closed door and closes an open one, with the game's animation.
 bool toggle_door(RC::Unreal::UObject* door);
 bool set_interact_mode(RC::Unreal::UObject* truck, bool enable);
+// What VehicleInteractMode last set (GetVehicleInteractMode; saved with the vehicle), for a truck that
+// parked before this session hooked the call. Nullopt if the getter can't be called.
+std::optional<bool> interact_mode(RC::Unreal::UObject* truck);
 // Redraws the crate from the truck's inventory.
 void refresh_crate(const TruckParts& parts);
 
