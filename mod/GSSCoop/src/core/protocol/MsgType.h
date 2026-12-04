@@ -63,6 +63,10 @@ enum class MsgType : std::uint8_t
     DeliveryOrder = 133,
     PalletCarry = 134,
     DeliveryComing = 135,
+    LitterSpawn = 150,
+    LitterGone = 151,
+    LitterAnnounce = 152,
+    LitterSynced = 153,
 };
 
 } // namespace gsscoop::core

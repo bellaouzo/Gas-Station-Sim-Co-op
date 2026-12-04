@@ -10,6 +10,7 @@
 #include "game/economy/MoneyShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/items/ItemShare.h"
+#include "game/maintenance/LitterShare.h"
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
 #include "game/Notices.h"
@@ -113,6 +114,7 @@ class SyncSystems
     RemoteCheckout m_checkout{m_actions, m_customers, m_puppets};
     DeliveryShare m_delivery{m_actions, m_customers, m_warehouse, m_notices};
     PalletCarry m_pallets{m_puppets};
+    LitterShare m_litter{m_actions};
     FieldMirror m_field_mirror{m_config};
     CallForward m_call_forward{m_config};
     BuildingShare m_building{m_actions};

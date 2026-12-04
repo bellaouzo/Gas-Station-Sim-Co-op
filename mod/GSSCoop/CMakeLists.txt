@@ -35,6 +35,7 @@ add_library(${TARGET} SHARED
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
     src/core/sync/ItemTable.cpp
+    src/core/sync/LitterSync.cpp
     src/core/sync/LockTable.cpp
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
@@ -101,6 +102,10 @@ add_library(${TARGET} SHARED
     src/game/items/ItemReceive.cpp
     src/game/items/ItemReplicas.cpp
     src/game/items/ItemShare.cpp
+
+    src/game/maintenance/LitterActors.cpp
+    src/game/maintenance/LitterReceive.cpp
+    src/game/maintenance/LitterShare.cpp
 
     src/game/mirror/CallForward.cpp
     src/game/mirror/FieldMirror.cpp

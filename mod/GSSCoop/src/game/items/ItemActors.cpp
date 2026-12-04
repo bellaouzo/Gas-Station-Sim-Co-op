@@ -109,12 +109,17 @@ bool ItemActors::is_shared(UObject* obj)
     {
         m_looked_up = true;
         m_product = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.GasStationProduct"));
+        m_trash = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.TrashItemBase"));
         if (!m_product)
         {
-            log_error("items", "can't find /Script/GSS2.GasStationProduct; items in hand won't sync");
+            log_error("items", "can't find /Script/GSS2.GasStationProduct; products in hand won't sync");
+        }
+        if (!m_trash)
+        {
+            log_error("items", "can't find /Script/GSS2.TrashItemBase; trash in hand won't sync");
         }
     }
-    return m_product && obj && obj->IsA(m_product);
+    return obj && ((m_product && obj->IsA(m_product)) || (m_trash && obj->IsA(m_trash)));
 }
 
 UObject* ItemActors::in_hand(UObject* pawn)

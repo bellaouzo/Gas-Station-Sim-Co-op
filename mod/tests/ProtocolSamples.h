@@ -120,6 +120,21 @@ inline std::vector<core::Message> every_message()
         PalletCarryMsg{3, false, "", {}, 0.f},
         DeliveryComingMsg{k_coming_products | k_coming_fuel},
         DeliveryComingMsg{0},
+        LitterSpawnMsg{120,
+                       "/Game/Blueprints/Items/TrashItems/Trash_Cup_01.Trash_Cup_01_C",
+                       pos,
+                       rot,
+                       {1.5f, 1.5f, 0.75f},
+                       0x02000003u},
+        LitterSpawnMsg{121, "/Game/Blueprints/Dirty/Dirty_Feet.Dirty_Feet_C", origin, {}, {1.f, 1.f, 1.f}, 0},
+        LitterGoneMsg{120},
+        LitterAnnounceMsg{0x02000004u,
+                          "/Game/Blueprints/Items/TrashItems/Trash_FinalProduct.Trash_FinalProduct_C",
+                          pos,
+                          rot,
+                          {2.f, 2.f, 2.f}},
+        LitterSyncedMsg{412},
+        LitterSyncedMsg{0},
     };
 }
 
