@@ -102,6 +102,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/StockSync.cpp"
     "${COOP_SRC}/core/sync/TankerHoseSync.cpp"
     "${COOP_SRC}/core/sync/ToggleSync.cpp"
+    "${COOP_SRC}/core/sync/ToolHold.cpp"
     "${COOP_SRC}/core/sync/ToolSync.cpp"
     "${COOP_SRC}/core/sync/VehicleCall.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"

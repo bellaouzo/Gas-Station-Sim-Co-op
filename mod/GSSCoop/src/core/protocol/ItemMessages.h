@@ -149,44 +149,50 @@ struct ItemGoneMsg
     bool valid() const { return id != k_no_entity; }
 };
 
-// One mesh of a held tool, placed from the holder's pawn in its facing: x forward, y right, z up (cm).
+// One mesh of a held tool, placed from the tool actor's root (cm, degrees).
 struct ToolPart
 {
     std::string mesh; // static or skeletal mesh path
     bool skeletal{};
+    std::string anim; // skeletal only: the anim Blueprint class or the single animation playing, or empty
     Vec3 offset;
-    Rot3 rot; // yaw minus the pawn's
+    Rot3 rot;
     Vec3 scale{1.f, 1.f, 1.f};
 
-    static constexpr auto k_fields =
-        std::tuple{&ToolPart::mesh, &ToolPart::skeletal, &ToolPart::offset, &ToolPart::rot, &ToolPart::scale};
+    static constexpr auto k_fields = std::tuple{&ToolPart::mesh,   &ToolPart::skeletal, &ToolPart::anim,
+                                                &ToolPart::offset, &ToolPart::rot,      &ToolPart::scale};
     bool valid() const
     {
         constexpr float k_reach = 1000.f;
         constexpr float k_max_scale = 100.f;
         const auto near = [](float v) { return std::isfinite(v) && std::abs(v) <= k_reach; };
         const auto sized = [](float v) { return std::isfinite(v) && std::abs(v) <= k_max_scale; };
-        return !mesh.empty() && mesh.size() <= 512 && near(offset.x) && near(offset.y) && near(offset.z) &&
-               near(rot.pitch) && near(rot.yaw) && near(rot.roll) && sized(scale.x) && sized(scale.y) && sized(scale.z);
+        return !mesh.empty() && mesh.size() <= 512 && anim.size() <= 512 && near(offset.x) && near(offset.y) &&
+               near(offset.z) && near(rot.pitch) && near(rot.yaw) && near(rot.roll) && sized(scale.x) &&
+               sized(scale.y) && sized(scale.z);
     }
 };
 
 inline constexpr std::size_t k_max_tool_parts = 4;
 
-// The tool in a player's hands, shown as plain meshes on its puppet. No tool: tool_class empty, no parts.
+// The tool in a player's hands, shown as plain meshes in its puppet's hand. No tool: tool_class empty, no parts.
 // Any player to the host, which relays it with sender set.
 struct ToolCarryMsg
 {
     static constexpr MsgType k_type = MsgType::ToolCarry;
     PlayerId sender{k_no_player};
     std::string tool_class;
+    Rot3 grip; // the tool actor's rotation relative to the holder's view
     std::vector<ToolPart> parts;
 
-    static constexpr auto k_fields = std::tuple{&ToolCarryMsg::sender, &ToolCarryMsg::tool_class, &ToolCarryMsg::parts};
+    static constexpr auto k_fields =
+        std::tuple{&ToolCarryMsg::sender, &ToolCarryMsg::tool_class, &ToolCarryMsg::grip, &ToolCarryMsg::parts};
     bool holding() const { return !tool_class.empty(); }
     bool valid() const
     {
-        if (tool_class.size() > 512 || parts.size() > k_max_tool_parts || (!holding() && !parts.empty()))
+        const auto angle = [](float v) { return std::isfinite(v) && std::abs(v) <= 1000.f; };
+        if (tool_class.size() > 512 || parts.size() > k_max_tool_parts || (!holding() && !parts.empty()) ||
+            !angle(grip.pitch) || !angle(grip.yaw) || !angle(grip.roll))
         {
             return false;
         }
