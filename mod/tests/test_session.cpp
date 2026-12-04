@@ -265,7 +265,7 @@ TEST(session_client_unreachable_host_ends)
     Session client(transport, SessionConfig{Role::Client, "A"});
     client.handle({Kind::Disconnected, 9, {}});  // connect failed before Connected
     const auto ended = events_of<ev::Ended>(client.take_events());
-    CHECK(ended.size() == 1 && ended[0].reason == "could not reach host" && !ended[0].reached_host);
+    CHECK(ended.size() == 1 && ended[0].reason == "could not reach the host" && !ended[0].reached_host);
     CHECK(ended.size() == 1 && !ended[0].was_joined);
 }
 

@@ -95,7 +95,7 @@ void SessionUi::on_event(const core::SessionEvent& event, bool is_host, double n
                 }
                 else
                 {
-                    toast("Could not reach the host", now, core::ToastKind::Error);
+                    toast(sentence(e.reason), now, core::ToastKind::Error);
                 }
             }
         },

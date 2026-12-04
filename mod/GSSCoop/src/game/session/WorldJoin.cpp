@@ -143,7 +143,7 @@ void WorldJoin::tick_fetch(double now, bool on_menu)
         }
         if (const auto* ended = std::get_if<core::ev::Ended>(&event))
         {
-            fail(ended->reached_host ? ended->reason : std::string("could not reach the host"), now);
+            fail(ended->reason, now);
             return;
         }
     }

@@ -253,6 +253,7 @@ void CoopController::on_load_map(std::wstring_view map)
 {
     FunctionCall::clear_cache();
     ReplicaSpawner::clear_failed();
+    m_hooks.detach_blueprint();
     m_menu.forget();
     m_save_share.on_load_map();
     map = map.substr(map.find_last_of(L'/') + 1);

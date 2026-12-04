@@ -169,7 +169,7 @@ void Session::client_disconnected(bool lost, const std::string& reason)
     }
     if (!m_connected)
     {
-        client_end(reason.empty() ? "could not reach host" : reason, false, lost);
+        client_end(reason.empty() ? "could not reach the host" : reason, false, lost);
         return;
     }
     client_end(lost ? "lost the connection to the host (timed out)" : host_leave_text(LeaveReason::LeftWorld), true,
