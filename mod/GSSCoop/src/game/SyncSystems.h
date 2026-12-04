@@ -73,6 +73,8 @@ class SyncSystems
                         core::ActionDone done, double now);
 
     EntityRegistry& entities() { return m_entities; }
+    BuildingShare& building() { return m_building; }
+    const PuppetManager& puppets() const { return m_puppets; }
     core::ActionHost& action_host() { return m_actions.host(); }
     std::vector<NameTag> name_tags() const { return m_puppets.name_tags(); }
     // messages for the local player raised since the last call

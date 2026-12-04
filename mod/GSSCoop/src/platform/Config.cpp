@@ -2,6 +2,7 @@
 
 #include "common/Ini.h"
 
+#include <cstdlib>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -83,6 +84,12 @@ ExtraLogging=off
 LogMoney=off
 ; Never spawn this game's own customers, even when not playing together (to test with one game).
 AlwaysHideOwnCustomers=off
+; The Host tools tab in the UE4SS window: money, items, upgrades and more for testing. Also on when the
+; GSSCOOP_HOST_TOOLS environment variable is 1.
+HostTools=off
+; The SaveGames_backup_ folder beside SaveGames that the Host tools' restore button puts back. Leave it
+; empty to pick from every backup.
+HostToolsBackup=
 )";
 
 constexpr const char* k_missing = "\x01";
@@ -184,6 +191,15 @@ bool migrate(const std::filesystem::path& path)
     return true;
 }
 
+bool env_is_one(const char* name)
+{
+    char* value = nullptr;
+    std::size_t size = 0;
+    const bool one = _dupenv_s(&value, &size, name) == 0 && value && std::string_view(value) == "1";
+    std::free(value);
+    return one;
+}
+
 bool switch_on(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, bool fallback)
 {
     return parse_switch(ini_string(path, section, key, "")).value_or(fallback);
@@ -227,6 +243,8 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.verbose_log = switch_on(path, L"Debug", L"ExtraLogging", c.verbose_log);
     c.hook_probe = switch_on(path, L"Debug", L"LogMoney", c.hook_probe);
     c.always_hide_own_customers = switch_on(path, L"Debug", L"AlwaysHideOwnCustomers", c.always_hide_own_customers);
+    c.host_tools = switch_on(path, L"Debug", L"HostTools", c.host_tools) || env_is_one("GSSCOOP_HOST_TOOLS");
+    c.host_tools_backup = ini_string(path, L"Debug", L"HostToolsBackup", c.host_tools_backup);
     return c;
 }
 

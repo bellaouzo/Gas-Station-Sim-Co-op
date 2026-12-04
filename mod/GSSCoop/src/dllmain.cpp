@@ -4,6 +4,7 @@
 #include "game/CoopController.h"
 #include "game/engine/Log.h"
 #include "game/ui/CoopPanel.h"
+#include "game/ui/HostToolsPanel.h"
 #include "game/ui/UiBridge.h"
 #include "platform/Config.h"
 
@@ -11,6 +12,7 @@
 #include <filesystem>
 #include <memory>
 #include <Mod/CppUserModBase.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <UE4SSProgram.hpp>
@@ -37,8 +39,16 @@ class GSSCoopMod final : public RC::CppUserModBase
         const auto mod_dir = std::filesystem::path(RC::UE4SSProgram::get_program().get_mods_directory()) / "GSSCoop";
         game::open_log_file(mod_dir / "logs");
         const auto config_path = mod_dir / "config" / "GSSCoop.ini";
-        m_controller = std::make_unique<game::CoopController>(platform::load_or_create_config(config_path), m_bridge);
+        auto config = platform::load_or_create_config(config_path);
+        const bool host_tools = config.host_tools;
+        m_controller = std::make_unique<game::CoopController>(std::move(config), m_bridge);
         register_tab(STR("Co-op"), &GSSCoopMod::render_coop_tab);
+        if (host_tools)
+        {
+            m_tools_panel.emplace(m_tools_bridge, mod_dir / "config" / "HostToolsPins.txt");
+            m_controller->attach_host_tools(m_tools_bridge);
+            register_tab(STR("Host tools"), &GSSCoopMod::render_tools_tab);
+        }
 
         // keybinds fire on the UE4SS update thread, so just set request flags.
         // The game owns F1, F5 (quick save), F7 (bug report) and F9 (quick load), and Windows owns F10.
@@ -137,10 +147,33 @@ class GSSCoopMod final : public RC::CppUserModBase
         }
     }
 
-    // Declared before the controller and the panel so it outlives both.
+    static void render_tools_tab(RC::CppUserModBase* mod)
+    {
+        UE4SS_ENABLE_IMGUI()
+        auto* self = static_cast<GSSCoopMod*>(mod);
+        try
+        {
+            if (self->m_tools_panel)
+            {
+                self->m_tools_panel->render();
+            }
+        }
+        catch (const std::exception& e)
+        {
+            if (!std::exchange(self->m_tools_threw, true))
+            {
+                game::log_error("ui", std::string("host tools tab failed: ") + e.what());
+            }
+        }
+    }
+
+    // Declared before the controller and the panels so they outlive them.
     game::UiBridge m_bridge;
     game::CoopPanel m_panel{m_bridge};
+    game::HostToolsBridge m_tools_bridge;
+    std::optional<game::HostToolsPanel> m_tools_panel;
     bool m_panel_threw{};
+    bool m_tools_threw{};
     bool m_tick_threw{};
     bool m_load_map_threw{};
     bool m_quit_threw{};

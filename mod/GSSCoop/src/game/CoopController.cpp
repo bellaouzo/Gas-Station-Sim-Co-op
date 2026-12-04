@@ -96,6 +96,7 @@ void CoopController::tick()
     m_sync.set_suppressing(core::suppression_active(m_suppress_mode, m_session != nullptr,
                                                     m_session ? m_session->role() : core::Role::Host));
     update_ui(now);
+    tick_host_tools(now);
     if (m_sync.puppet_sweep_due() && in_game_world(now))
     {
         m_sync.sweep_puppets(now);
@@ -246,6 +247,7 @@ void CoopController::on_game_quit()
         return;
     }
     m_quitting = true;
+    restore_at_quit();
     if (!m_session)
     {
         return;
@@ -265,6 +267,10 @@ void CoopController::on_load_map(std::wstring_view map)
     m_menu.forget();
     m_save_share.on_load_map();
     m_sync.on_load_map();
+    if (m_tools)
+    {
+        m_tools->on_load_map();
+    }
     map = map.substr(map.find_last_of(L'/') + 1);
     m_world_join.on_load_map(narrow(map.substr(0, map.find(L'.'))));
     if (m_session)

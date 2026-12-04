@@ -17,6 +17,11 @@ namespace gsscoop::game
 
 class Buildings;
 
+// The game's own check for a gameplay tag (ActionManagerSubsystem:IsGameplayStuffUnlocked) and a DLC. An
+// empty or None tag and DLC 0 always pass.
+bool gameplay_unlocked(RC::Unreal::UObject* action_manager, RC::Unreal::UObject* game_state, const std::string& tag,
+                       std::uint8_t dlc);
+
 class MapPurchases
 {
   public:

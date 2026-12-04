@@ -9,6 +9,7 @@
 #include "game/session/NetStack.h"
 #include "game/session/SaveShare.h"
 #include "game/session/WorldJoin.h"
+#include "game/tools/HostTools.h"
 #include "game/ui/MainMenuButtons.h"
 #include "game/ui/PauseGuard.h"
 #include "game/ui/SessionUi.h"
@@ -34,6 +35,9 @@ class CoopController
     // bridge must outlive the controller; the ImGui panel shares it
     CoopController(platform::Config config, UiBridge& bridge);
     ~CoopController();
+
+    // Turns on the Host tools tab's game side. bridge must outlive the controller.
+    void attach_host_tools(HostToolsBridge& bridge);
 
     // safe from any thread, applied on the next tick
     void request_host_toggle() { m_host_requested = true; }
@@ -101,6 +105,12 @@ class CoopController
     void serve_world(core::PeerId peer, const std::string& name, double now);
     void serve_waiting_worlds(double now);
     void send_local_pose(double now);
+    // CoopTools.cpp: the Host tools and their test save restore
+    void tick_host_tools(double now);
+    void start_restore(const std::string& folder, double now);
+    void tick_restore(double now);
+    void end_restore(const std::string& text, double now, bool error);
+    void restore_at_quit();
     void check_join_deadline(double now);
     std::string host_address() const;
 
@@ -152,6 +162,21 @@ class CoopController
     std::optional<double> m_loading_since; // the player appeared while the save was still loading
     bool m_load_wait_warned{};
     bool m_load_flag_warned{};
+    std::unique_ptr<HostTools> m_tools;
+    struct Restore
+    {
+        enum class Stage
+        {
+            ToMenu,
+            Copy,
+            Continue,
+        };
+        Stage stage{Stage::ToMenu};
+        std::string folder; // the SaveGames_backup_* folder being put back
+        double since{};     // when the stage began
+    };
+    std::optional<Restore> m_restore;
+    std::string m_restore_at_quit; // a backup to copy over the saves when the game closes
     std::atomic<bool> m_host_requested{false};
     std::atomic<bool> m_join_requested{false};
 };

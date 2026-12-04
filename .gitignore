@@ -16,7 +16,7 @@ research/extracted/
 *.ucas
 
 # Downloaded third-party tools (UE4SS zips, FModel, etc.)
-tools/
+/tools/
 
 # Editor / OS
 .vs/

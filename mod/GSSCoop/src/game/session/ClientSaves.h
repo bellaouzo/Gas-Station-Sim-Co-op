@@ -25,6 +25,8 @@ class ClientSaves
 
     // What the menu's Continue needs. True when the save folder is unknown, so it never blocks a join.
     bool has_save_to_join() const;
+    // A backup of this player's own saves still waits to be put back.
+    bool guarding() const { return m_guard && m_guard->armed(); }
     // Backs up the saves (even with ProtectMySaves=off, as they are about to be overwritten), then writes
     // the host's save over them for Continue to load.
     bool write_host_world(std::span<const std::uint8_t> data, std::string_view host_file);

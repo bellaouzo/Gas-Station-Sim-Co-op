@@ -50,6 +50,11 @@ add_library(${TARGET} SHARED
     src/core/sync/ToggleSync.cpp
     src/core/sync/VehicleCall.cpp
 
+    src/core/tools/ClockJump.cpp
+    src/core/tools/Pins.cpp
+    src/core/tools/ToolLog.cpp
+    src/core/tools/ToolRows.cpp
+
     src/net/EnetThread.cpp
     src/net/EnetTransport.cpp
     src/net/MultiTransport.cpp
@@ -58,6 +63,7 @@ add_library(${TARGET} SHARED
 
     src/platform/Config.cpp
     src/platform/LogFiles.cpp
+    src/platform/SaveBackups.cpp
     src/platform/SaveGuard.cpp
     src/platform/WorldSave.cpp
 
@@ -67,6 +73,7 @@ add_library(${TARGET} SHARED
 
     src/game/CoopController.cpp
     src/game/CoopJoin.cpp
+    src/game/CoopTools.cpp
     src/game/PlayerActions.cpp
     src/game/SyncSystems.cpp
 
@@ -166,7 +173,18 @@ add_library(${TARGET} SHARED
     src/game/shop/delivery/PalletCarry.cpp
     src/game/shop/delivery/TruckParts.cpp
 
+    src/game/tools/BuildingTools.cpp
+    src/game/tools/EconomyTools.cpp
+    src/game/tools/EventTools.cpp
+    src/game/tools/HostTools.cpp
+    src/game/tools/ProductTools.cpp
+    src/game/tools/SaveTools.cpp
+    src/game/tools/WorldTools.cpp
+
     src/game/ui/CoopPanel.cpp
+    src/game/ui/HostToolsPanel.cpp
+    src/game/ui/HostToolsSide.cpp
+    src/game/ui/HostToolsStyle.cpp
     src/game/ui/MainMenuButtons.cpp
     src/game/ui/MenuStyle.cpp
     src/game/ui/MenuWidgets.cpp

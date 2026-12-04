@@ -49,6 +49,10 @@ class BuildingShare final : public SyncSystem
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
 
+    // Host or no session: the Host tools' unlock, the same as a bought map. Returns why not, or empty.
+    std::string unlock_for_host_tools(const std::string& map, double now);
+    bool can_unlock_now(const std::string& map, double now);
+
   private:
     // client, from the host
     void on_level(const core::BuildingLevelMsg& msg, double now);

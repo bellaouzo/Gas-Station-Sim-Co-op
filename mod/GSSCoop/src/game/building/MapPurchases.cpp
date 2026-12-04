@@ -112,9 +112,15 @@ bool MapPurchases::read_row(core::MapOffer& offer, double now)
 
 bool MapPurchases::unlocked(const std::string& tag, std::uint8_t dlc, double now)
 {
+    return gameplay_unlocked(m_buildings.singleton(L"ActionManagerSubsystem", now), m_buildings.game_state(now), tag,
+                             dlc);
+}
+
+bool gameplay_unlocked(UObject* action_manager, UObject* game_state, const std::string& tag, std::uint8_t dlc)
+{
     if (!tag.empty() && tag != "None")
     {
-        FunctionCall call(m_buildings.singleton(L"ActionManagerSubsystem", now), STR("IsGameplayStuffUnlocked"));
+        FunctionCall call(action_manager, STR("IsGameplayStuffUnlocked"));
         if (!call.set<FName>("GameplayStuffTag", to_name(tag)) || !call.invoke() ||
             !call.get<bool>("ReturnValue").value_or(false))
         {
@@ -126,8 +132,8 @@ bool MapPurchases::unlocked(const std::string& tag, std::uint8_t dlc, double now
         UObject* library = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
                                                                       STR("/Script/GSS2.Default__GSSFunctionLibrary"));
         FunctionCall call(library, STR("IsDLCEnabled"));
-        if (!call.set<UObject*>("WorldContextObject", m_buildings.game_state(now)) ||
-            !call.set<std::uint8_t>("DLCName", dlc) || !call.invoke() || !call.get<bool>("ReturnValue").value_or(false))
+        if (!call.set<UObject*>("WorldContextObject", game_state) || !call.set<std::uint8_t>("DLCName", dlc) ||
+            !call.invoke() || !call.get<bool>("ReturnValue").value_or(false))
         {
             return false;
         }
