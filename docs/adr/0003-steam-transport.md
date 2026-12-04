@@ -24,6 +24,6 @@ The game ships Steamworks SDK v155 (`Engine\Binaries\ThirdParty\Steamworks\Steam
 - Nothing extra to install or ship, and no Steamworks license terms to carry in a public repo.
 
 **Bad:**
-- Our declarations must match SDK v155. A game update that changes the SDK version needs the exports and struct sizes checked again (see `docs/CONVENTIONS.md`, game updates).
+- Our declarations must match SDK v155. A game update that changes the SDK version needs the exports and struct sizes checked again: the size checks in `platform/steam/SteamTypes.h`, and the `Steamv155` path in `scripts/package.ps1`.
 - Steam can't be tested on one PC with one account; it needs a friend or a second account on another machine.
 - The game owns Steam's lifetime. If Steam isn't up yet when the mod starts, the mod retries every 2 s and uses ENet meanwhile.
