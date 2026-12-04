@@ -41,9 +41,15 @@ std::string text(const core::TimeSyncMsg& t)
 
 } // namespace
 
-void ClockShare::start(core::Role role)
+void ClockShare::routes(SyncRouter& router)
 {
-    m_role = role;
+    router.on<core::TimeSyncMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::TimeSyncMsg& m) { on_sync(m, ctx.now); });
+}
+
+void ClockShare::start(SyncContext& ctx)
+{
+    m_role = ctx.role;
     m_running = true;
     m_first_sync = true;
     m_sync.reset();
@@ -123,27 +129,29 @@ void ClockShare::write(const core::TimeSyncMsg& t)
     }
 }
 
-void ClockShare::tick(core::Session& session, double now)
+void ClockShare::tick(SyncContext& ctx)
 {
+    const double now = ctx.now;
     if (!m_running || m_role != core::Role::Host)
     {
         return;
     }
     if (const auto t = read(now); t && m_sync.minute_changed(clock_of(*t)))
     {
-        session.broadcast(*t);
+        ctx.out.broadcast(*t);
     }
 }
 
-void ClockShare::on_join(core::Session& session, core::PlayerId id, double now)
+void ClockShare::on_join(SyncContext& ctx, core::PlayerId id)
 {
+    const double now = ctx.now;
     if (!m_running)
     {
         return;
     }
     if (const auto t = read(now))
     {
-        session.send_to_player(id, *t);
+        ctx.out.to_player(id, *t);
     }
 }
 

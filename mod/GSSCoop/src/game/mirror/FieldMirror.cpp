@@ -25,9 +25,18 @@ constexpr double k_retry_interval = 1.0;
 
 } // namespace
 
-void FieldMirror::start(core::Role role, const platform::Config& config)
+void FieldMirror::routes(SyncRouter& router)
+{
+    router.on<core::FieldValuesMsg>([this](SyncContext& ctx, core::PlayerId, const core::FieldValuesMsg& m) {
+        on_values(ctx.entities, m, ctx.now);
+    });
+}
+
+void FieldMirror::start(SyncContext& ctx)
 {
     stop();
+    const core::Role role = ctx.role;
+    const platform::Config& config = m_config;
     m_role = role;
     m_running = true;
     for (const FieldEntry& entry : field_entries())
@@ -58,8 +67,10 @@ void FieldMirror::stop()
     m_next_retry = 0.0;
 }
 
-void FieldMirror::tick(core::Session& session, EntityRegistry& entities, double now)
+void FieldMirror::tick(SyncContext& ctx)
 {
+    EntityRegistry& entities = ctx.entities;
+    const double now = ctx.now;
     if (!m_running)
     {
         return;
@@ -70,7 +81,7 @@ void FieldMirror::tick(core::Session& session, EntityRegistry& entities, double 
         {
             if (m_active[i] && m_sync.due(i, now, field_entries()[i].period))
             {
-                read_entry(session, entities, i, now);
+                read_entry(ctx, entities, i, now);
             }
         }
         return;
@@ -85,7 +96,7 @@ void FieldMirror::tick(core::Session& session, EntityRegistry& entities, double 
     }
 }
 
-void FieldMirror::on_join(core::Session& session, core::PlayerId id)
+void FieldMirror::on_join(SyncContext& ctx, core::PlayerId id)
 {
     if (!m_running)
     {
@@ -93,7 +104,7 @@ void FieldMirror::on_join(core::Session& session, core::PlayerId id)
     }
     for (const auto& msg : m_sync.snapshot())
     {
-        session.send_to_player(id, msg);
+        ctx.out.to_player(id, msg);
     }
 }
 
@@ -116,14 +127,14 @@ void FieldMirror::on_values(EntityRegistry& entities, const core::FieldValuesMsg
     apply(entities, msg, now);
 }
 
-void FieldMirror::read_entry(core::Session& session, EntityRegistry& entities, std::uint16_t index, double now)
+void FieldMirror::read_entry(SyncContext& ctx, EntityRegistry& entities, std::uint16_t index, double now)
 {
     const FieldEntry& entry = field_entries()[index];
     if (entry.target == Target::Singleton)
     {
         if (UObject* obj = m_singletons.find(entry.class_name, now))
         {
-            send_changes(session, index, core::k_no_entity, obj);
+            send_changes(ctx, index, core::k_no_entity, obj);
         }
         return;
     }
@@ -134,13 +145,13 @@ void FieldMirror::read_entry(core::Session& session, EntityRegistry& entities, s
         if (actor && is_a(actor, entry.class_name))
         {
             live.push_back(id);
-            send_changes(session, index, id, actor);
+            send_changes(ctx, index, id, actor);
         }
     }
     m_sync.prune(index, live);
 }
 
-void FieldMirror::send_changes(core::Session& session, std::uint16_t index, core::NetId entity, UObject* obj)
+void FieldMirror::send_changes(SyncContext& ctx, std::uint16_t index, core::NetId entity, UObject* obj)
 {
     const auto& names = m_fields[index];
     std::vector<std::optional<std::string>> texts;
@@ -158,7 +169,7 @@ void FieldMirror::send_changes(core::Session& session, std::uint16_t index, core
     }
     if (!values.empty())
     {
-        session.broadcast(core::FieldValuesMsg{index, entity, std::move(values)});
+        ctx.out.broadcast(core::FieldValuesMsg{index, entity, std::move(values)});
     }
 }
 

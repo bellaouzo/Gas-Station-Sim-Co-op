@@ -43,7 +43,7 @@ One row each:
 - Run `.\scripts\new-system.ps1 -Name <X> [-Folder <game subfolder>]` (`-Folder` is the `game/` subfolder, such as `shop`, and defaults to the name in snake case). It writes:
   - `core/sync/<X>Sync.h` and `.cpp`, an empty class for the bookkeeping;
   - `mod/tests/test_<x>.cpp` with one passing test;
-  - `game/<folder>/<X>Share.h` and `.cpp`, the game module from step 3 with `start`, `stop`, `tick`, `on_join`, `on_report` and `on_state` stubs;
+  - `game/<folder>/<X>Share.h` and `.cpp`, the game module from step 3: a `SyncSystem` with `routes`, `start`, `stop`, `tick` and `on_join` stubs;
   - all three `.cpp` files in `mod/GSSCoop/CMakeLists.txt` and `mod/tests/CMakeLists.txt`.
 
   It then prints the steps left to do by hand with their file paths. `-WhatIf` shows what it would change, and `-Remove` deletes the files and CMake lines again.
@@ -74,40 +74,43 @@ One row each:
   - A message that needs something the field list can't say (a list capped below 255, a different count size, a check that stops reading early) gets a hand-written `write`/`read` pair declared in `core/protocol/Codec.h` and implemented in `SessionCodec.cpp` or a new `<X>Codec.cpp` added to both CMake lists. Leave out `k_fields` then.
 - Add every struct to the `Message` variant in `Protocol.h`. `Protocol.cpp` fails to compile if two messages share a type, and decodes through the variant, so nothing else needs a switch.
 - `test_fields.cpp` already round-trips every field-list message in the variant with sample values, and checks that truncated and padded copies are rejected. Add a test for each value `valid()` should reject, to `test_protocol.cpp` or your own test file.
-- Add an event struct in `namespace ev` in `core/session/Session.h`, with a `// host only` or `// client only` comment, and add it to the `SessionEvent` variant.
-- Map the message to the event in `core/session/StateEvents.cpp`: `event_from_client` for client to host messages, `event_from_host` for host to client ones. A message that isn't listed there is dropped on arrival.
+- Give each message its direction in `direction_of` in `core/session/MessageRouter.h`: `ToHost` for client reports, `ToClient` for host state, `Both` for streams the host relays. A message that arrives the other way is dropped, and so is one no system takes.
 - Bump `k_protocol_version` in `core/Version.h`.
 - Update `docs/protocol.md`: a row in the message table (type, name, direction, channel, fields with their limits), the version history sentence under "Protocol version", and a short paragraph if the system has rules a reader needs.
 
 ## 3. The game module
 
-Fill in `game/<folder>/<X>Share.h` and `.cpp` from the scaffold. Model it on `MoneyShare`:
+Fill in `game/<folder>/<X>Share.h` and `.cpp` from the scaffold. It derives from `SyncSystem` (`game/SyncSystem.h`), whose methods all default to doing nothing. Model it on `MoneyShare`:
 
-- `start(core::Role role)` and `stop()`: reset state and set `m_running`. Every other method returns early when not running.
-- `tick(core::Session& session, double now)`: read the local game state, ask the core class what changed, then
-  - host: `session.broadcast(...)` the new state,
-  - client: `session.send_to_host(...)` the change.
-- `on_join(core::Session& session, core::PlayerId id, ...)`: host sends the joiner a full snapshot with `session.send_to_player(id, ...)`.
-- `on_<event>(...)` handlers:
+- `routes(SyncRouter&)`: take each message the system handles, with a handler that gets the context, the sender and the message:
+
+  ```cpp
+  router.on<core::MoneyDeltaMsg>(
+      [this](SyncContext& ctx, core::PlayerId from, const core::MoneyDeltaMsg& m) { on_delta(ctx, from, m.delta); });
+  ```
+
+  The router checks the direction, so a handler only runs on the side the message is for. `from` is the sending client on the host and `k_host_player` on a client; messages the host relays carry their player inside (`NozzlePoseMsg::sender`). Several systems may take the same message; they run in list order.
+- `start(SyncContext&)` and `stop()`: reset state. The base keeps `m_role` and `m_running`; every other method returns early when not running.
+- `tick(SyncContext& ctx)`: read the local game state, ask the core class what changed, then
+  - host: `ctx.out.broadcast(...)` the new state,
+  - client: `ctx.out.to_host(...)` the change.
+- `on_join(SyncContext& ctx, core::PlayerId id)`: host only; send the joiner a full snapshot with `ctx.out.to_player(id, ...)`. `on_left` runs on both sides.
+- Handlers:
   - host, for client reports: validate, apply to its own game, broadcast the result (`MoneyShare::on_delta`);
   - client, for host state: report any local change made since the last tick first so it isn't lost, then apply the host's value (`MoneyShare::on_state`).
+- `ctx.out` is the one outbox. Everything queued there is sent in order after the event or tick, so it is also the way to send from a hook callback or the UI.
 - Touch the game only through helpers in `game/engine/`: `FunctionCall` to call a UFunction through ProcessEvent with named parameters (plain-data parameters only, see its header), `ActorRead` for common reads. Keep the game calls in their own small class when there are several (`Wallet` for money).
-- Use `broadcast_unreliable` only for high-rate streams where a lost packet is replaced by the next one (`AiTransforms`).
+- Pass `core::Channel::Unreliable` only for high-rate streams where a lost packet is replaced by the next one (`AiTransforms`).
 - Log through `game/engine/Log.h` with a short subsystem name (`log_info("money", ...)`). Log a failure once, then disable the feature and keep the game running.
 - Never keep a `UObject*` across frames without a weak pointer that is checked on every use.
+- Counts the host owns and clients change (shelves, the warehouse) can use `core/sync/StockReplica` for the pending, apply and report logic.
 
 ## 4. Wire it into `game/SyncSystems`
 
-In `game/SyncSystems.h` and `.cpp`:
-
-- Add the include and the member (`MoneyShare m_money;`).
-- Add one `bool on(core::Session&, const core::ev::<Event>&, double now)` overload per new event that forwards to your handler and returns true. Events without an overload fall through to the template and go back to `CoopController`.
-- `install()`: register hooks behind the config flag. Hooks are installed once when the mod loads, not per session, so their callbacks must check that the system is running.
-- `start()`: start the module behind the config flag.
-- `stop()`: stop it unconditionally.
-- `tick()`: call its `tick`.
-- `on(RemoteJoined)`: after the `role != Host` check, call its `on_join` so joiners get the snapshot.
-- `update()` is the per-frame hook for work that needs the world or local pawn (moving replicas); most systems don't need it.
+- Add the member to `game/SyncSystems.h` (`MoneyShare m_money;`), after anything it takes in its constructor.
+- Add one line to the list in the `SyncSystems` constructor with the config flag that starts it. The list is the tick order and is stopped in reverse. Set the last field when its hooks must be installed even while it is switched off.
+- Hooks are installed once when the mod loads, not per session, so their callbacks must check that the system is running.
+- `update(world, pawn, now)` is the per-frame hook for work that needs the world or local pawn (moving replicas); most systems don't need it.
 
 ## 5. Config flag
 
@@ -136,7 +139,7 @@ If the client's game would make the same decision itself (spawning, rolling dice
 ## 8. Shared actors and player actions
 
 - **Actors both sides refer to** go through `game/engine/EntityRegistry`. Station actors by native class are listed in `k_shared_actor_classes` in `SyncSystems.cpp`; the host registers them at session start and sends joiners a snapshot. Systems that spawn their own actors take ids with `allocate_id()`. On the wire, refer to these actors by `NetId`, never by path.
-- **Actions the host must approve** (buying, claiming, anything that can fail) use the request and result pattern in `core/session/Actions.h`. Register a handler with `SyncSystems::action_host().on(action, ...)` on the host; the client calls `SyncSystems::request_action(...)` and gets the outcome, or `TimedOut` after 10 s. An accepted action can broadcast `ActionApplied` to everyone. This needs no new message types.
+- **Actions the host must approve** (buying, claiming, anything that can fail) use the request and result pattern in `core/session/Actions.h`, through `game/PlayerActions`. Take it in the constructor, register the host's handler with `handle(action, ...)` in `install`, and on the client call `request(ctx, ...)`; `done` gets the outcome, or `TimedOut` after 10 s. An accepted action can broadcast `ActionApplied`, which `listen` hears on every client. This needs no new message types.
 
 ## 9. Docs and finish
 

@@ -3,7 +3,7 @@
 #include "LevelStreams.h"
 #include "MapUnlocks.h"
 #include "core/session/Actions.h"
-#include "core/session/Session.h"
+#include "game/SyncSystem.h"
 #include "core/sync/BuildingSync.h"
 
 #include <cstdint>
@@ -20,11 +20,12 @@ namespace gsscoop::game
 
 class EntityRegistry;
 class HookRegistry;
+class PlayerActions;
 
 // Building upgrades, bought maps and their sublevels (docs/systems/building.md, "Implemented"). The host's
 // game decides every purchase; clients ask the host or, for purchase screens without a hook, report what
 // their own game bought.
-class BuildingShare
+class BuildingShare final : public SyncSystem
 {
   public:
     struct Request
@@ -35,13 +36,17 @@ class BuildingShare
         std::string what;  // for the log
     };
 
-    void install(HookRegistry& hooks);
-    void start(core::Role role, EntityRegistry& entities);
-    void stop();
+    explicit BuildingShare(PlayerActions& actions) : m_actions(actions) {}
 
-    void tick(core::Session& session, double now);
-    void on_join(core::Session& session, core::PlayerId id, double now);  // host
+    void install(HookRegistry& hooks) override;
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
 
+    void tick(SyncContext& ctx) override;
+    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+
+  private:
     // client, from the host
     void on_level(const core::BuildingLevelMsg& msg, double now);
     void on_map(const core::MapUnlockedMsg& msg, double now);
@@ -53,15 +58,14 @@ class BuildingShare
     core::ActionReply on_building_bought(core::PlayerId from, core::NetId building, std::span<const std::uint8_t> args);
     core::ActionReply on_map_bought(core::PlayerId from, std::span<const std::uint8_t> args);
 
-    // client: requests for SyncSystems to send
-    std::vector<Request> take_requests() { return std::exchange(m_requests, {}); }
-
-  private:
     bool blocks_upgrade(RC::Unreal::UObject* technology);
+    void poll(SyncContext& ctx);
+    // client: asks the host for what this machine's game tried to buy
+    void send_requests(SyncContext& ctx);
 
-    void host_buildings(core::Session& session, double now);
-    void host_maps(core::Session& session, double now);
-    void host_levels(core::Session& session, double now);
+    void host_buildings(SyncContext& ctx, double now);
+    void host_maps(SyncContext& ctx, double now);
+    void host_levels(SyncContext& ctx, double now);
     void track_levels(double now);
 
     void client_buildings(double now);
@@ -70,12 +74,11 @@ class BuildingShare
     bool apply_map(const std::string& map, bool live, double now);
     void apply_level_states(double now);
 
+    PlayerActions& m_actions;
     EntityRegistry* m_entities{};
     Buildings m_buildings;
     MapUnlocks m_maps;
     LevelStreams m_streams;
-    core::Role m_role{core::Role::Host};
-    bool m_running{};
     double m_now{};
     double m_next_poll{};
     double m_next_levels{};

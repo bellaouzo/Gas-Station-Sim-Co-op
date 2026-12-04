@@ -1,5 +1,6 @@
 #include "QueueNotifications.h"
 
+#include "CustomerShare.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
@@ -50,6 +51,7 @@ UObject* find_line(UObject* manager, std::uint8_t type)
 
 void QueueNotifications::stop()
 {
+    m_running = false;
     m_manager = FWeakObjectPtr();
     m_next_tick = 0.0;
     m_next_search = 0.0;
@@ -79,7 +81,18 @@ UObject* QueueNotifications::manager(double now)
     return nullptr;
 }
 
-void QueueNotifications::tick(const core::CustomerTasks& tasks, double now)
+void QueueNotifications::tick(SyncContext& ctx)
+{
+    // A client's checkout of a host customer never reaches the host's own count, so the host's lines are set too.
+    const bool host_counts =
+        ctx.role == core::Role::Host && m_config.share_customers && m_config.serve_host_customers;
+    if (host_counts || (ctx.role == core::Role::Client && m_customers.showing_replicas()))
+    {
+        count(m_customers.tasks(), ctx.now);
+    }
+}
+
+void QueueNotifications::count(const core::CustomerTasks& tasks, double now)
 {
     if (now < m_next_tick)
     {

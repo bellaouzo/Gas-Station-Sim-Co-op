@@ -215,12 +215,12 @@ TEST(items_session_routes_item_messages)
     lb.client(0).session.send_to_host(ItemGoneMsg{7});
     lb.pump();
     const auto& events = lb.host().events;
-    const auto announces = events_of<ev::ItemAnnounce>(events);
-    CHECK(announces.size() == 1 && announces[0].from == 2 && announces[0].announce.token == 5);
-    const auto moves = events_of<ev::ItemTransforms>(events);
+    const auto announces = received_of<ItemAnnounceMsg>(events);
+    CHECK(announces.size() == 1 && announces[0].from == 2 && announces[0].msg.token == 5);
+    const auto moves = received_of<ItemTransformsMsg>(events);
     CHECK(moves.size() == 1 && moves[0].from == 2);  // not the sender the client claimed
-    const auto gone = events_of<ev::ItemGone>(events);
-    CHECK(gone.size() == 1 && gone[0].from == 2 && gone[0].id == 7);
+    const auto gone = received_of<ItemGoneMsg>(events);
+    CHECK(gone.size() == 1 && gone[0].from == 2 && gone[0].msg.id == 7);
 }
 
 TEST(items_client_gets_host_item_events)
@@ -235,10 +235,10 @@ TEST(items_client_gets_host_item_events)
     lb.host().session.broadcast(ItemGoneMsg{7});
     lb.pump();
     const auto& events = lb.client(0).events;
-    CHECK_EQ(events_of<ev::ItemSpawn>(events).size(), std::size_t{1});
-    CHECK_EQ(events_of<ev::ItemState>(events).size(), std::size_t{1});
-    const auto moves = events_of<ev::ItemTransforms>(events);
-    CHECK(moves.size() == 1 && moves[0].from == k_host_player);
-    const auto gone = events_of<ev::ItemGone>(events);
-    CHECK(gone.size() == 1 && gone[0].id == 7 && gone[0].from == k_host_player);
+    CHECK_EQ(received_of<ItemSpawnMsg>(events).size(), std::size_t{1});
+    CHECK_EQ(received_of<ItemStateMsg>(events).size(), std::size_t{1});
+    const auto moves = received_of<ItemTransformsMsg>(events);
+    CHECK(moves.size() == 1 && moves[0].from == k_host_player && moves[0].msg.sender == 1);
+    const auto gone = received_of<ItemGoneMsg>(events);
+    CHECK(gone.size() == 1 && gone[0].msg.id == 7 && gone[0].from == k_host_player);
 }

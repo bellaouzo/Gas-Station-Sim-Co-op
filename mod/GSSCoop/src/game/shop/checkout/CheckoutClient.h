@@ -2,6 +2,7 @@
 // Client side of the remote checkout: stages the host's customers at this game's registers and reports
 // each checkout's result instead of paying locally. Game thread only.
 #include "core/protocol/Protocol.h"
+#include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "StagedCustomer.h"
@@ -33,7 +34,7 @@ class CheckoutClient
     // Like stop(), without touching game objects.
     void detach();
 
-    void tick(double now, std::vector<core::Message>& out);
+    void tick(double now, core::Outbox& out);
     void on_basket(const core::CheckoutBasketMsg& basket);
     void on_task(const core::CustomerTaskMsg& task);
     void on_customer_gone(core::NetId id);  // before the replica goes

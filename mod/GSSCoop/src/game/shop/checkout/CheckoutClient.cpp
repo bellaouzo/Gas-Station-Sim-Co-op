@@ -12,7 +12,6 @@
 #include <Unreal/UObject.hpp>
 
 #include <format>
-#include <iterator>
 #include <utility>
 
 namespace gsscoop::game
@@ -86,7 +85,7 @@ void CheckoutClient::detach()
     m_running = false;
 }
 
-void CheckoutClient::tick(double now, std::vector<core::Message>& out)
+void CheckoutClient::tick(double now, core::Outbox& out)
 {
     if (!m_running)
     {
@@ -96,8 +95,10 @@ void CheckoutClient::tick(double now, std::vector<core::Message>& out)
     {
         reset_registers();
     }
-    std::move(m_outgoing.begin(), m_outgoing.end(), std::back_inserter(out));
-    m_outgoing.clear();
+    for (auto& msg : std::exchange(m_outgoing, {}))
+    {
+        out.to_host(std::move(msg));
+    }
     settle_queues();
     const bool watch = now >= m_next_watch;
     for (auto& [station, s] : m_staged)

@@ -182,7 +182,7 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     core::SessionConfig config{role, shown_name(), m_net.identity()};
     config.room = room;
     m_session = std::make_unique<core::Session>(*m_transport, std::move(config));
-    m_sync.start(role, core::suppression_active(m_suppress_mode, true, role));
+    m_sync.start(*m_session, core::suppression_active(m_suppress_mode, true, role), now);
     m_session->set_map(map);
     m_session_map = map;
     m_next_send = now;

@@ -4,7 +4,7 @@
 // checkout ends. Game thread only.
 #include "core/protocol/Protocol.h"
 #include "core/session/Actions.h"
-#include "core/session/Session.h"
+#include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"
 
 #include <cstdint>
@@ -35,15 +35,15 @@ class CheckoutHost
     // Like stop(), without touching game objects.
     void detach();
 
-    void tick(double now, std::vector<core::Message>& out);
-    void on_join(core::Session& session, core::PlayerId id) const;
+    void tick(double now, core::Outbox& out);
+    void on_join(core::Outbox& out, core::PlayerId id) const;
     void on_result(core::PlayerId from, const core::CheckoutResultMsg& result);
     // The Serve action: a client's checkout of a host customer started or stopped.
     core::ActionReply on_serve(core::PlayerId from, core::NetId customer, std::span<const std::uint8_t> args);
     void on_player_left(core::PlayerId id);
 
   private:
-    void poll_registers(double now, std::vector<core::Message>& out);
+    void poll_registers(double now, core::Outbox& out);
     core::ActionReply claim(core::PlayerId from, core::NetId customer, core::NetId station);
     void release(core::PlayerId player, core::NetId customer, std::string_view why);
     // Puts a client's puppet back as the assistant if the host's game cleared it.

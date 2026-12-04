@@ -1,5 +1,6 @@
 #include "BuildingShare.h"
 
+#include "game/PlayerActions.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
@@ -64,6 +65,18 @@ void BuildingShare::install(HookRegistry& hooks)
 {
     hooks.block("/Game/UI/BuildingUpgradeCoast/BP_TechTreeManager.BP_TechTreeManager_C:TryToUnlockTechnology", k_system,
                 [this](HookCall& call) { return blocks_upgrade(call.get<UObject*>("Technology").value_or(nullptr)); });
+    m_actions.handle(core::k_action_upgrade,
+                     [this](core::PlayerId from, core::NetId, auto args) { return on_upgrade(from, args); });
+    m_actions.handle(core::k_action_building_bought, [this](core::PlayerId from, core::NetId building, auto args) {
+        return on_building_bought(from, building, args);
+    });
+    m_actions.handle(core::k_action_map_bought,
+                     [this](core::PlayerId from, core::NetId, auto args) { return on_map_bought(from, args); });
+    for (const core::ActionId action :
+         {core::k_action_upgrade, core::k_action_building_bought, core::k_action_map_bought})
+    {
+        m_actions.listen(action, [this](const core::ActionAppliedMsg& a) { on_applied(a); });
+    }
 }
 
 bool BuildingShare::blocks_upgrade(UObject* technology)
@@ -80,11 +93,11 @@ bool BuildingShare::blocks_upgrade(UObject* technology)
     return true;
 }
 
-void BuildingShare::start(core::Role role, EntityRegistry& entities)
+void BuildingShare::start(SyncContext& ctx)
 {
     stop();
-    m_role = role;
-    m_entities = &entities;
+    m_role = ctx.role;
+    m_entities = &ctx.entities;
     m_running = true;
 }
 
@@ -109,8 +122,15 @@ void BuildingShare::stop()
     m_next_poll = m_next_levels = m_next_track = 0.0;
 }
 
-void BuildingShare::tick(core::Session& session, double now)
+void BuildingShare::tick(SyncContext& ctx)
 {
+    poll(ctx);
+    send_requests(ctx);
+}
+
+void BuildingShare::poll(SyncContext& ctx)
+{
+    const double now = ctx.now;
     m_now = now;
     if (!m_running || now < m_next_poll)
     {
@@ -124,8 +144,8 @@ void BuildingShare::tick(core::Session& session, double now)
         apply_level_states(now);
         return;
     }
-    host_buildings(session, now);
-    host_maps(session, now);
+    host_buildings(ctx, now);
+    host_maps(ctx, now);
     if (now >= m_next_track)
     {
         m_next_track = now + k_track_interval;
@@ -134,11 +154,11 @@ void BuildingShare::tick(core::Session& session, double now)
     if (now >= m_next_levels)
     {
         m_next_levels = now + k_level_interval;
-        host_levels(session, now);
+        host_levels(ctx, now);
     }
 }
 
-void BuildingShare::host_buildings(core::Session& session, double now)
+void BuildingShare::host_buildings(SyncContext& ctx, double now)
 {
     for (UObject* building : m_buildings.all(now))
     {
@@ -150,7 +170,7 @@ void BuildingShare::host_buildings(core::Session& session, double now)
         }
         if (m_levels.observe(id, *level) == core::BuildingLevels::Seen::Changed)
         {
-            session.broadcast(core::BuildingLevelMsg{id, *level, true});
+            ctx.out.broadcast(core::BuildingLevelMsg{id, *level, true});
             m_tracker.open_window(now);
             m_camera_maps = false;
             m_next_track = 0.0;
@@ -159,7 +179,7 @@ void BuildingShare::host_buildings(core::Session& session, double now)
     }
 }
 
-void BuildingShare::host_maps(core::Session& session, double now)
+void BuildingShare::host_maps(SyncContext& ctx, double now)
 {
     UObject* gs = m_buildings.game_state(now);
     if (!gs)
@@ -168,7 +188,7 @@ void BuildingShare::host_maps(core::Session& session, double now)
     }
     for (const auto& map : m_unlocked.added(MapUnlocks::unlocked(gs)))
     {
-        session.broadcast(core::MapUnlockedMsg{map, true});
+        ctx.out.broadcast(core::MapUnlockedMsg{map, true});
         m_tracker.open_window(now);
         m_next_track = 0.0;
         log_info(k_system, std::format("map {} was bought; sent to everyone", map));
@@ -214,7 +234,7 @@ void BuildingShare::track_levels(double now)
     }
 }
 
-void BuildingShare::host_levels(core::Session& session, double now)
+void BuildingShare::host_levels(SyncContext& ctx, double now)
 {
     for (const auto& name : m_tracker.tracked())
     {
@@ -225,36 +245,37 @@ void BuildingShare::host_levels(core::Session& session, double now)
         }
         if (const auto msg = m_tracker.observe(name, *state, now))
         {
-            session.broadcast(*msg);
+            ctx.out.broadcast(*msg);
             log_verbose(k_system, std::format("sublevel {}: loaded {}, shown {}; sent to everyone", name,
                                               msg->loaded, msg->visible));
         }
     }
 }
 
-void BuildingShare::on_join(core::Session& session, core::PlayerId id, double now)
+void BuildingShare::on_join(SyncContext& ctx, core::PlayerId id)
 {
+    const double now = ctx.now;
     if (!m_running || m_role != core::Role::Host)
     {
         return;
     }
-    host_buildings(session, now);
-    host_maps(session, now);
+    host_buildings(ctx, now);
+    host_maps(ctx, now);
     track_levels(now);
     for (const auto& msg : m_levels.snapshot())
     {
-        session.send_to_player(id, msg);
+        ctx.out.to_player(id, msg);
     }
     for (const auto& map : m_unlocked.all())
     {
-        session.send_to_player(id, core::MapUnlockedMsg{map, false});
+        ctx.out.to_player(id, core::MapUnlockedMsg{map, false});
     }
     std::size_t levels = 0;
     for (const auto& name : m_tracker.tracked())
     {
         if (const auto state = m_streams.state(name, now))
         {
-            session.send_to_player(id, core::LevelStateMsg{name, state->loaded, state->visible});
+            ctx.out.to_player(id, core::LevelStateMsg{name, state->loaded, state->visible});
             ++levels;
         }
     }

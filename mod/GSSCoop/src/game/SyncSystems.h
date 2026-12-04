@@ -1,7 +1,8 @@
 #pragma once
 // Every synced game system: hooks installed once, started and stopped with each session, ticked
 // and fed the session's events. Game thread only.
-#include "core/session/Actions.h"
+#include "PlayerActions.h"
+#include "SyncSystem.h"
 #include "core/session/Session.h"
 #include "game/building/BuildingShare.h"
 #include "game/customers/ClientAuthority.h"
@@ -15,11 +16,11 @@
 #include "game/mirror/FieldMirror.h"
 #include "game/players/PuppetManager.h"
 #include "game/shop/FuelPriceShare.h"
-#include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/NozzleShare.h"
 #include "game/shop/ShelfShare.h"
 #include "game/shop/StationLocks.h"
 #include "game/shop/WarehouseShare.h"
+#include "game/shop/checkout/RemoteCheckout.h"
 #include "platform/Config.h"
 
 #include <vector>
@@ -39,14 +40,14 @@ class SyncSystems
 {
   public:
     // config must outlive this; only its feature flags are read
-    explicit SyncSystems(const platform::Config& config) : m_config(config) {}
+    explicit SyncSystems(const platform::Config& config);
 
     void install(HookRegistry& hooks, bool suppress_client_logic);
     // before the hooks go: the lock callbacks read the registry, and the world may already be gone
     void detach();
 
     // suppressed: this client skips its own customers and shows the host's instead
-    void start(core::Role role, bool suppressed);
+    void start(core::Session& session, bool suppressed, double now);
     void stop();
     void set_suppressing(bool active) { m_authority.set_active(active); }
 
@@ -61,77 +62,47 @@ class SyncSystems
                         core::ActionDone done, double now);
 
     EntityRegistry& entities() { return m_entities; }
-    core::ActionHost& action_host() { return m_action_host; }
+    core::ActionHost& action_host() { return m_actions.host(); }
     std::vector<NameTag> name_tags() const { return m_puppets.name_tags(); }
 
   private:
-    void install_building(HookRegistry& hooks);
+    using Gate = bool (*)(const platform::Config&);
 
-    template <class Event> bool on(core::Session&, const Event&, double)
+    struct Entry
     {
-        return false;
-    }
-    bool on(core::Session& session, const core::ev::RemoteJoined& e, double now);
-    bool on(core::Session& session, const core::ev::RemoteLeft& e, double now);
-    bool on(core::Session& session, const core::ev::RemoteTransform& e, double now);
-    bool on(core::Session& session, const core::ev::EntityBound& e, double now);
-    bool on(core::Session& session, const core::ev::EntityGone& e, double now);
-    bool on(core::Session& session, const core::ev::MoneyDelta& e, double now);
-    bool on(core::Session& session, const core::ev::MoneyState& e, double now);
-    bool on(core::Session& session, const core::ev::TimeSync& e, double now);
-    bool on(core::Session& session, const core::ev::ShelfDelta& e, double now);
-    bool on(core::Session& session, const core::ev::ShelfContents& e, double now);
-    bool on(core::Session& session, const core::ev::ShelfStock& e, double now);
-    bool on(core::Session& session, const core::ev::WarehouseDelta& e, double now);
-    bool on(core::Session& session, const core::ev::WarehouseContents& e, double now);
-    bool on(core::Session& session, const core::ev::WarehouseStock& e, double now);
-    bool on(core::Session& session, const core::ev::LockClaim& e, double now);
-    bool on(core::Session& session, const core::ev::LockRelease& e, double now);
-    bool on(core::Session& session, const core::ev::LockState& e, double now);
-    bool on(core::Session& session, const core::ev::NozzlePose& e, double now);
-    bool on(core::Session& session, const core::ev::CustomerSpawn& e, double now);
-    bool on(core::Session& session, const core::ev::CustomerGone& e, double now);
-    bool on(core::Session& session, const core::ev::AiTransforms& e, double now);
-    bool on(core::Session& session, const core::ev::CustomerAnim& e, double now);
-    bool on(core::Session& session, const core::ev::CustomerMontage& e, double now);
-    bool on(core::Session& session, const core::ev::CustomerTask& e, double now);
-    bool on(core::Session& session, const core::ev::CheckoutBasket& e, double now);
-    bool on(core::Session& session, const core::ev::CheckoutResult& e, double now);
-    bool on(core::Session& session, const core::ev::FieldValues& e, double now);
-    bool on(core::Session& session, const core::ev::ForwardedCall& e, double now);
-    bool on(core::Session& session, const core::ev::ActionRequest& e, double now);
-    bool on(core::Session& session, const core::ev::ActionResult& e, double now);
-    bool on(core::Session& session, const core::ev::ActionApplied& e, double now);
-    bool on(core::Session& session, const core::ev::ItemSpawn& e, double now);
-    bool on(core::Session& session, const core::ev::ItemAnnounce& e, double now);
-    bool on(core::Session& session, const core::ev::ItemUpdate& e, double now);
-    bool on(core::Session& session, const core::ev::ItemState& e, double now);
-    bool on(core::Session& session, const core::ev::ItemTransforms& e, double now);
-    bool on(core::Session& session, const core::ev::ItemGone& e, double now);
-    bool on(core::Session& session, const core::ev::BuildingLevel& e, double now);
-    bool on(core::Session& session, const core::ev::MapUnlocked& e, double now);
-    bool on(core::Session& session, const core::ev::LevelState& e, double now);
+        SyncSystem* system;
+        Gate on;                // started only while this is true
+        bool always_installed;  // hooks installed even while switched off
+    };
+
+    SyncContext context(const core::Session& session, double now);
+    void joined(SyncContext& ctx, const core::PlayerInfo& player);
+    void left(SyncContext& ctx, const core::ev::RemoteLeft& e);
 
     const platform::Config& m_config;
     ClientAuthority m_authority;
     EntityRegistry m_entities;
     PuppetManager m_puppets;
+    PlayerActions m_actions;
     MoneyShare m_money;
     ClockShare m_clock;
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;
     StationLocks m_locks;
-    NozzleShare m_nozzles;
+    NozzleShare m_nozzles{m_locks};
     ItemShare m_items;
     CustomerShare m_customers;
-    RemoteCheckout m_checkout;
-    QueueNotifications m_notifications;
-    FieldMirror m_field_mirror;
-    CallForward m_call_forward;
-    BuildingShare m_building;
-    FuelPriceShare m_fuel_price;
-    core::ActionHost m_action_host;
-    core::ActionClient m_action_client;
+    QueueNotifications m_notifications{m_config, m_customers};
+    RemoteCheckout m_checkout{m_actions, m_customers, m_puppets};
+    FieldMirror m_field_mirror{m_config};
+    CallForward m_call_forward{m_config};
+    BuildingShare m_building{m_actions};
+    FuelPriceShare m_fuel_price{m_actions};
+    // In tick order; stopped in reverse.
+    std::vector<Entry> m_list;
+    SyncRouter m_router;
+    core::Outbox m_out;
+    bool m_suppressed{};
 };
 
 } // namespace gsscoop::game

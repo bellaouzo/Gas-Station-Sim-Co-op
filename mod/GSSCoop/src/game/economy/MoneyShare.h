@@ -1,31 +1,29 @@
 #pragma once
 #include "Wallet.h"
 #include "core/sync/MoneySync.h"
-#include "core/session/Session.h"
+#include "game/SyncSystem.h"
 
 namespace gsscoop::game
 {
 
 // One wallet for the whole session, owned by the host (docs/systems/money.md). Clients send every local
 // change as a delta; the host adds it to its own wallet and broadcasts the result, which clients copy.
-class MoneyShare
+class MoneyShare final : public SyncSystem
 {
   public:
-    void start(core::Role role);
-    void stop();
-
-    void tick(core::Session& session, double now);
-    void on_join(core::Session& session, core::PlayerId id, double now);           // host
-    void on_delta(core::Session& session, core::PlayerId from, float delta, double now);  // host
-    void on_state(core::Session& session, float balance, double now);              // client
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
+    void tick(SyncContext& ctx) override;
+    void on_join(SyncContext& ctx, core::PlayerId id) override;
 
   private:
-    void apply_state(core::Session& session, float balance, float local, double now);
+    void on_delta(SyncContext& ctx, core::PlayerId from, float delta);  // host
+    void on_state(SyncContext& ctx, float balance);                     // client
+    void apply_state(SyncContext& ctx, float balance, float local, double now);
 
     Wallet m_wallet;
     core::MoneySync m_sync;
-    core::Role m_role{core::Role::Host};
-    bool m_running{};
     bool m_first_state{true};
     bool m_watching{};
     bool m_mismatch_warned{};

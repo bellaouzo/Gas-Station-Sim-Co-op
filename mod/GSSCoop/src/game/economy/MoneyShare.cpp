@@ -9,9 +9,17 @@
 namespace gsscoop::game
 {
 
-void MoneyShare::start(core::Role role)
+void MoneyShare::routes(SyncRouter& router)
 {
-    m_role = role;
+    router.on<core::MoneyDeltaMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::MoneyDeltaMsg& m) { on_delta(ctx, from, m.delta); });
+    router.on<core::MoneyStateMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::MoneyStateMsg& m) { on_state(ctx, m.balance); });
+}
+
+void MoneyShare::start(SyncContext& ctx)
+{
+    m_role = ctx.role;
     m_running = true;
     m_sync.reset();
     m_first_state = true;
@@ -25,9 +33,10 @@ void MoneyShare::stop()
     m_sync.reset();
 }
 
-void MoneyShare::tick(core::Session& session, double now)
+void MoneyShare::tick(SyncContext& ctx)
 {
-    if (!m_running || !core::watch_wallet(m_role == core::Role::Host, session.active()))
+    const double now = ctx.now;
+    if (!m_running || !core::watch_wallet(m_role == core::Role::Host, ctx.session.active()))
     {
         return;
     }
@@ -43,7 +52,7 @@ void MoneyShare::tick(core::Session& session, double now)
     if (const auto held = m_sync.take_held())
     {
         log_info("money", std::format("wallet readable again, applying the host's {:.2f}", *held));
-        apply_state(session, *held, *local, now);
+        apply_state(ctx, *held, *local, now);
         return;
     }
     const auto delta = m_sync.observe(*local);
@@ -53,28 +62,29 @@ void MoneyShare::tick(core::Session& session, double now)
     }
     if (m_role == core::Role::Host)
     {
-        session.broadcast(core::MoneyStateMsg{*local});
+        ctx.out.broadcast(core::MoneyStateMsg{*local});
     }
     else
     {
-        session.send_to_host(core::MoneyDeltaMsg{*delta});
+        ctx.out.to_host(core::MoneyDeltaMsg{*delta});
         log_verbose("money", std::format("sent local change {:+.2f}", *delta));
     }
 }
 
-void MoneyShare::on_join(core::Session& session, core::PlayerId id, double now)
+void MoneyShare::on_join(SyncContext& ctx, core::PlayerId id)
 {
     if (m_running)
     {
-        if (const auto local = m_wallet.read(now))
+        if (const auto local = m_wallet.read(ctx.now))
         {
-            session.send_to_player(id, core::MoneyStateMsg{*local});
+            ctx.out.to_player(id, core::MoneyStateMsg{*local});
         }
     }
 }
 
-void MoneyShare::on_delta(core::Session& session, core::PlayerId from, float delta, double now)
+void MoneyShare::on_delta(SyncContext& ctx, core::PlayerId from, float delta)
 {
+    const double now = ctx.now;
     if (!m_running || !core::plausible_money_delta(delta))
     {
         return;
@@ -85,13 +95,14 @@ void MoneyShare::on_delta(core::Session& session, core::PlayerId from, float del
     if (const auto actual = m_wallet.read(now))
     {
         m_sync.set_known(*actual);
-        session.broadcast(core::MoneyStateMsg{*actual});
+        ctx.out.broadcast(core::MoneyStateMsg{*actual});
         log_verbose("money", std::format("player {} {:+.2f}, shared balance {:.2f}", from, delta, *actual));
     }
 }
 
-void MoneyShare::on_state(core::Session& session, float balance, double now)
+void MoneyShare::on_state(SyncContext& ctx, float balance)
 {
+    const double now = ctx.now;
     if (!m_running)
     {
         return;
@@ -107,15 +118,15 @@ void MoneyShare::on_state(core::Session& session, float balance, double now)
         return;
     }
     m_sync.take_held();  // this one is newer
-    apply_state(session, balance, *local, now);
+    apply_state(ctx, balance, *local, now);
 }
 
-void MoneyShare::apply_state(core::Session& session, float balance, float local, double now)
+void MoneyShare::apply_state(SyncContext& ctx, float balance, float local, double now)
 {
     // Report a change made since the last tick before overwriting it, or it would be lost.
     if (const auto pending = m_sync.observe(local))
     {
-        session.send_to_host(core::MoneyDeltaMsg{*pending});
+        ctx.out.to_host(core::MoneyDeltaMsg{*pending});
     }
     const float adjust = balance - local;
     if (std::fabs(adjust) >= core::MoneySync::k_epsilon)

@@ -3,6 +3,7 @@
 // customer at a pump becomes the pump's queued customer, so the nozzle and the fill work as for a real
 // one; the result goes to the host, which pays. Game thread only.
 #include "core/protocol/Protocol.h"
+#include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -35,7 +36,7 @@ class FuelClient
     // Like stop(), without touching game objects.
     void detach();
 
-    void tick(double now, std::vector<core::Message>& out);
+    void tick(double now, core::Outbox& out);
     void on_customer_gone(core::NetId id);  // before the replica goes
     // A replica's task ended here. Reports it if it was fuelled at a pump; true for any replica.
     bool on_task_result(HookCall& call);

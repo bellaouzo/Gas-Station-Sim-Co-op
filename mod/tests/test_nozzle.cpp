@@ -118,13 +118,13 @@ TEST(nozzle_session_routes_poses)
     lb.client(0).session.send_to_host_unreliable(pose(9, 4, 1, true));
     lb.client(0).session.send_to_host(pose(9, 4, 2, false));
     lb.pump();
-    const auto at_host = events_of<ev::NozzlePose>(lb.host().events);
+    const auto at_host = received_of<NozzlePoseMsg>(lb.host().events);
     CHECK_EQ(at_host.size(), std::size_t{2});
     CHECK(at_host.size() == 2 && at_host[0].from == 2 && at_host[1].from == 2);  // not the sender it claimed
-    CHECK(at_host.size() == 2 && at_host[0].pose.held && !at_host[1].pose.held);
+    CHECK(at_host.size() == 2 && at_host[0].msg.held && !at_host[1].msg.held);
 
     lb.host().session.broadcast_unreliable(pose(k_host_player, 4, 3, true));
     lb.pump();
-    const auto at_client = events_of<ev::NozzlePose>(lb.client(0).events);
-    CHECK(at_client.size() == 1 && at_client[0].from == k_host_player && at_client[0].pose.station == 4);
+    const auto at_client = received_of<NozzlePoseMsg>(lb.client(0).events);
+    CHECK(at_client.size() == 1 && at_client[0].msg.sender == k_host_player && at_client[0].msg.station == 4);
 }

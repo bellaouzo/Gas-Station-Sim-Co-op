@@ -111,12 +111,28 @@ void CustomerShare::install(HookRegistry& hooks)
     }
 }
 
-void CustomerShare::start(core::Role role, EntityRegistry& entities, bool show_cars)
+void CustomerShare::routes(SyncRouter& router)
+{
+    router.on<core::CustomerSpawnMsg>(
+        [this](SyncContext&, core::PlayerId, const core::CustomerSpawnMsg& m) { on_spawn(m); });
+    router.on<core::CustomerGoneMsg>(
+        [this](SyncContext&, core::PlayerId, const core::CustomerGoneMsg& m) { on_gone(m.id); });
+    router.on<core::AiTransformsMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::AiTransformsMsg& m) { on_transforms(m, ctx.now); });
+    router.on<core::CustomerAnimMsg>(
+        [this](SyncContext&, core::PlayerId, const core::CustomerAnimMsg& m) { on_anim(m); });
+    router.on<core::CustomerMontageMsg>(
+        [this](SyncContext&, core::PlayerId, const core::CustomerMontageMsg& m) { on_montage(m); });
+    router.on<core::CustomerTaskMsg>(
+        [this](SyncContext&, core::PlayerId, const core::CustomerTaskMsg& m) { on_task(m); });
+}
+
+void CustomerShare::start(SyncContext& ctx)
 {
     stop();
-    m_role = role;
-    m_entities = &entities;
-    m_show_cars = role == core::Role::Client && show_cars;
+    m_role = ctx.role;
+    m_entities = &ctx.entities;
+    m_show_cars = ctx.role == core::Role::Client && ctx.suppressed;
     m_running = true;
 }
 
@@ -133,8 +149,9 @@ void CustomerShare::stop()
     m_replicas.clear();
 }
 
-void CustomerShare::tick(core::Session& session, double now)
+void CustomerShare::tick(SyncContext& ctx)
 {
+    const double now = ctx.now;
     if (!m_running || m_role != core::Role::Host)
     {
         return;
@@ -146,27 +163,27 @@ void CustomerShare::tick(core::Session& session, double now)
     }
     for (const auto& msg : m_outgoing)
     {
-        session.broadcast(msg);
+        ctx.out.broadcast(msg);
     }
     m_outgoing.clear();
     if (now >= m_next_check)
     {
         m_next_check = now + k_check_interval;
-        drop_dead(session);
+        drop_dead(ctx);
     }
     if (now >= m_next_task_poll)
     {
         m_next_task_poll = now + k_task_poll_interval;
-        poll_tasks(session);
+        poll_tasks(ctx);
     }
-    if (now >= m_next_send && session.has_clients())
+    if (now >= m_next_send && ctx.session.has_clients())
     {
         m_next_send = now + core::k_send_interval;
-        send_transforms(session, now);
+        send_transforms(ctx, now);
     }
 }
 
-void CustomerShare::on_join(core::Session& session, core::PlayerId id)
+void CustomerShare::on_join(SyncContext& ctx, core::PlayerId id)
 {
     if (!m_running)
     {
@@ -174,13 +191,13 @@ void CustomerShare::on_join(core::Session& session, core::PlayerId id)
     }
     for (const auto& spawn : m_roster.snapshot())
     {
-        session.send_to_player(id, spawn);
+        ctx.out.to_player(id, spawn);
     }
     m_sent.clear();  // parked customers and cars would otherwise wait for the keepalive
-    poll_tasks(session);
+    poll_tasks(ctx);
     for (const auto& task : m_tasks.snapshot())
     {
-        session.send_to_player(id, task);
+        ctx.out.to_player(id, task);
     }
 }
 
@@ -287,7 +304,7 @@ void CustomerShare::on_transforms(const core::AiTransformsMsg& msg, double now)
     }
 }
 
-void CustomerShare::update(UWorld* world, double now)
+void CustomerShare::update(UWorld* world, UObject*, double now)
 {
     if (m_show_cars)
     {
@@ -360,7 +377,7 @@ void CustomerShare::scan_existing()
     log_info(k_system, std::format("{} customers already on the map", m_roster.customers()));
 }
 
-void CustomerShare::drop_dead(core::Session& session)
+void CustomerShare::drop_dead(SyncContext& ctx)
 {
     std::vector<core::EntityHandle> dead;
     for (const auto& [handle, weak] : m_actors)
@@ -377,13 +394,13 @@ void CustomerShare::drop_dead(core::Session& session)
         {
             m_sent.erase(id);
             m_tasks.forget(id);
-            session.broadcast(core::CustomerGoneMsg{id});
+            ctx.out.broadcast(core::CustomerGoneMsg{id});
             log_verbose(k_system, std::format("{} gone, {} customers left", id, m_roster.customers()));
         }
     }
 }
 
-void CustomerShare::send_transforms(core::Session& session, double now)
+void CustomerShare::send_transforms(SyncContext& ctx, double now)
 {
     core::AiTransformsMsg msg;
     msg.seq = ++m_seq;
@@ -423,12 +440,12 @@ void CustomerShare::send_transforms(core::Session& session, double now)
     }
     for (const auto& part : core::split_transforms(msg))
     {
-        session.broadcast_unreliable(part);
+        ctx.out.broadcast(part, core::Channel::Unreliable);
     }
 }
 
 // Polled rather than hooked: the task functions are natives the game also calls from C++.
-void CustomerShare::poll_tasks(core::Session& session)
+void CustomerShare::poll_tasks(SyncContext& ctx)
 {
     for (const auto& [handle, weak] : m_actors)
     {
@@ -443,7 +460,7 @@ void CustomerShare::poll_tasks(core::Session& session)
         {
             continue;
         }
-        session.broadcast(task);
+        ctx.out.broadcast(task);
         log_verbose(k_system, std::format("customer {}: {} ({}), target {} (station {}), served by player {}", id,
                                           task.task, core::stage_name(core::stage_of(task.task)), target_name(pawn),
                                           task.target, task.assistant));

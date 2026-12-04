@@ -164,8 +164,10 @@ TEST(entity_session_host_targets_one_player_and_client_emits_events)
     client.handle(received(1, EntityGoneMsg{5}));
     const auto events = client.take_events();
     CHECK_EQ(events.size(), std::size_t{2});
-    CHECK(std::holds_alternative<ev::EntityBound>(events[0]));
-    CHECK(std::holds_alternative<ev::EntityGone>(events[1]));
+    const auto* bound = std::get_if<ev::Received>(&events[0]);
+    const auto* gone = std::get_if<ev::Received>(&events[1]);
+    CHECK(bound && bound->from == k_host_player && std::holds_alternative<EntityBindMsg>(bound->msg));
+    CHECK(gone && std::holds_alternative<EntityGoneMsg>(gone->msg));
     client.broadcast(EntityGoneMsg{1});  // clients can't broadcast
     CHECK(client_net.sent.size() == 1);   // only the Hello
 }

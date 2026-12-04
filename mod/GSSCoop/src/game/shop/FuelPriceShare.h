@@ -5,7 +5,7 @@
 // host's price reaches clients as a copied value and a repeated call, and neither redraws the signs.
 // Game thread only.
 #include "core/session/Actions.h"
-#include "core/session/Session.h"
+#include "game/SyncSystem.h"
 #include "game/mirror/MirrorTargets.h"
 
 #include <map>
@@ -23,8 +23,9 @@ namespace gsscoop::game
 {
 
 class HookRegistry;
+class PlayerActions;
 
-class FuelPriceShare
+class FuelPriceShare final : public SyncSystem
 {
   public:
     struct Request
@@ -33,24 +34,24 @@ class FuelPriceShare
         std::string what;  // for the log
     };
 
-    void install(HookRegistry& hooks);
-    void start(core::Role role);
-    void stop();
-    void tick(double now);
+    explicit FuelPriceShare(PlayerActions& actions) : m_actions(actions) {}
 
+    void install(HookRegistry& hooks) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
+    void tick(SyncContext& ctx) override;
+
+  private:
     // host
     core::ActionReply on_request(core::PlayerId from, std::span<const std::uint8_t> args);
     // client: the host didn't apply this player's change, so the boards go back to the real price
     void on_refused() { m_redraw = true; }
-    std::vector<Request> take_requests() { return std::exchange(m_requests, {}); }
-
-  private:
+    void send_requests(SyncContext& ctx);
     bool blocks(RC::Unreal::UObject* widget, bool reset);
     void redraw_boards();
     float sell_price(std::uint8_t fuel_type);
 
-    core::Role m_role{core::Role::Host};
-    bool m_running{};
+    PlayerActions& m_actions;
     bool m_redraw{};
     double m_now{};
     double m_next_poll{};

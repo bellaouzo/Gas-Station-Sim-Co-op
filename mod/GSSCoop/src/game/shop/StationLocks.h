@@ -1,6 +1,6 @@
 #pragma once
 #include "core/sync/LockTable.h"
-#include "core/session/Session.h"
+#include "game/SyncSystem.h"
 
 #include <set>
 
@@ -18,22 +18,25 @@ class HookRegistry;
 
 // One player per register and per pump (docs/systems/shop.md, fuel.md). Each side watches its own
 // stations; using one claims it on the host, and the game's interaction is skipped for everyone else.
-class StationLocks
+class StationLocks final : public SyncSystem
 {
   public:
-    void install(HookRegistry& hooks);
-    void start(core::Role role);
-    void stop();
-
-    void tick(core::Session& session, EntityRegistry& entities, double now);
-    void on_join(core::Session& session, core::PlayerId id);                                    // host
-    void on_left(core::Session& session, core::PlayerId id);                                    // host
-    void on_claim(core::Session& session, core::PlayerId from, core::NetId station);            // host
-    void on_release(core::Session& session, core::PlayerId from, core::NetId station);          // host
-    void on_state(const core::LockStateMsg& state);                                             // client
+    void install(HookRegistry& hooks) override;
+    void routes(SyncRouter& router) override;
+    // the lock callbacks read the registry, and the world may already be gone
+    void detach() override { stop(); }
+    void start(SyncContext& ctx) override;
+    void stop() override;
+    void tick(SyncContext& ctx) override;
+    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+    void on_left(SyncContext& ctx, core::PlayerId id) override;  // host
     core::PlayerId holder(core::NetId station) const { return m_locks.holder(station); }
 
   private:
+    void on_claim(SyncContext& ctx, core::PlayerId from, core::NetId station);    // host
+    void on_release(SyncContext& ctx, core::PlayerId from, core::NetId station);  // host
+    void on_state(const core::LockStateMsg& state);                               // client
+
     enum class Kind
     {
         None,
@@ -44,13 +47,11 @@ class StationLocks
     Kind kind_of(RC::Unreal::UObject* obj);
     bool in_use(RC::Unreal::UObject* obj, Kind kind);
     bool blocks(RC::Unreal::UObject* station);
-    bool claim_local(core::Session& session, core::NetId id);  // false if the host lost the race
+    bool claim_local(SyncContext& ctx, core::NetId id);  // false if the host lost the race
     void give_up(core::NetId id);
-    void release_local(core::Session& session, core::NetId id);
+    void release_local(SyncContext& ctx, core::NetId id);
 
     core::LockTable m_locks;
-    core::Role m_role{core::Role::Host};
-    bool m_running{};
     core::PlayerId m_local{core::k_no_player};
     EntityRegistry* m_entities{};
     std::set<core::NetId> m_using;

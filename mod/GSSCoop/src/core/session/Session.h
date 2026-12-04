@@ -51,45 +51,9 @@ struct DlcMismatch
     std::vector<std::uint32_t> only_host;
     std::vector<std::uint32_t> only_client;
 };
-struct EntityBound { EntityBindMsg bind; };        // client only
-struct EntityGone { NetId id; };                   // client only
-struct MoneyState { float balance; };              // client only
-struct MoneyDelta { PlayerId from; float delta; }; // host only
-struct TimeSync { TimeSyncMsg time; };             // client only
-struct ShelfContents { ShelfContentsMsg contents; }; // client only
-struct ShelfStock { ShelfStockMsg stock; };        // client only
-struct ShelfDelta { PlayerId from; ShelfDeltaMsg delta; }; // host only
-struct LockClaim { PlayerId from; NetId station; };   // host only
-struct LockRelease { PlayerId from; NetId station; }; // host only
-struct LockState { LockStateMsg state; };             // client only
-// On a client, from is the player the host relayed it for.
-struct NozzlePose { PlayerId from; NozzlePoseMsg pose; };
-struct WarehouseContents { WarehouseContentsMsg contents; };  // client only
-struct WarehouseStock { WarehouseStockMsg stock; };           // client only
-struct WarehouseDelta { PlayerId from; WarehouseDeltaMsg delta; }; // host only
-struct ActionRequest { PlayerId from; ActionRequestMsg request; };  // host only
-struct ActionResult { ActionResultMsg result; };                    // client only
-struct ActionApplied { ActionAppliedMsg applied; };                 // client only
-struct CustomerSpawn { CustomerSpawnMsg spawn; };                   // client only
-struct CustomerGone { NetId id; };                                  // client only
-struct AiTransforms { AiTransformsMsg transforms; };                // client only
-struct CustomerAnim { CustomerAnimMsg anim; };                      // client only
-struct CustomerMontage { CustomerMontageMsg montage; };             // client only
-struct CustomerTask { CustomerTaskMsg task; };                      // client only
-struct CheckoutBasket { CheckoutBasketMsg basket; };                // client only
-struct CheckoutResult { PlayerId from; CheckoutResultMsg result; }; // host only
-struct FieldValues { FieldValuesMsg values; };                      // client only
-struct ForwardedCall { ForwardedCallMsg call; };                    // client only
-struct ItemSpawn { ItemSpawnMsg spawn; };                           // client only
-struct ItemAnnounce { PlayerId from; ItemAnnounceMsg announce; };   // host only
-struct ItemUpdate { PlayerId from; ItemUpdateMsg update; };         // host only
-struct ItemState { ItemStateMsg state; };                           // client only
-// On a client, from is the player the host relayed it for.
-struct ItemTransforms { PlayerId from; ItemTransformsMsg transforms; };
-struct ItemGone { PlayerId from; NetId id; };  // from a client on the host, from the host on a client
-struct BuildingLevel { BuildingLevelMsg level; };                   // client only
-struct MapUnlocked { MapUnlockedMsg map; };                         // client only
-struct LevelState { LevelStateMsg state; };                         // client only
+// A shared-state message for the sync systems, which check its direction. from: the sending client on the
+// host, k_host_player on a client (relayed messages name their player inside).
+struct Received { PlayerId from; Message msg; };
 struct WorldRequested { PeerId peer; std::string name; };          // host only; answer with serve_world
 struct WorldReceived { Bytes data; std::string file; std::string map; }; // client with fetch_world
 // A message of this type was sent with a string or list cut short. Raised once per type and session.
@@ -97,19 +61,8 @@ struct Truncated { MsgType type; };
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
-                                  ev::Ended, ev::EntityBound, ev::EntityGone, ev::MoneyState, ev::MoneyDelta,
-                                  ev::TimeSync, ev::ShelfContents, ev::ShelfStock, ev::ShelfDelta, ev::LockClaim,
-                                  ev::LockRelease, ev::LockState, ev::NozzlePose, ev::WarehouseContents,
-                                  ev::WarehouseStock,
-                                  ev::WarehouseDelta, ev::ActionRequest, ev::ActionResult, ev::ActionApplied,
-                                  ev::CustomerSpawn, ev::CustomerGone, ev::AiTransforms,
-                                  ev::CustomerAnim, ev::CustomerMontage, ev::CustomerTask,
-                                  ev::CheckoutBasket, ev::CheckoutResult, ev::FieldValues,
-                                  ev::ForwardedCall, ev::BuildingLevel, ev::MapUnlocked,
-                                  ev::LevelState, ev::DlcMismatch,
-                                  ev::WorldRequested, ev::WorldReceived, ev::Truncated, ev::ItemSpawn,
-                                  ev::ItemAnnounce, ev::ItemUpdate, ev::ItemState, ev::ItemTransforms,
-                                  ev::ItemGone>;
+                                  ev::Ended, ev::DlcMismatch, ev::WorldRequested, ev::WorldReceived, ev::Truncated,
+                                  ev::Received>;
 
 class Session
 {

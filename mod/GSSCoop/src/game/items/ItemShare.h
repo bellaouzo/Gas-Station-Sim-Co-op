@@ -4,7 +4,7 @@
 // Game thread only.
 #include "HeldItems.h"
 #include "ItemReplicas.h"
-#include "core/session/Session.h"
+#include "game/SyncSystem.h"
 #include "core/sync/ItemTable.h"
 
 #include <Unreal/FWeakObjectPtr.hpp>
@@ -26,36 +26,37 @@ namespace gsscoop::game
 class EntityRegistry;
 class HookRegistry;
 
-class ItemShare
+class ItemShare final : public SyncSystem
 {
   public:
-    void install(HookRegistry& hooks);
-    void start(core::Role role, EntityRegistry& entities);
-    void stop();
+    void install(HookRegistry& hooks) override;
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
 
-    void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now);
-    void tick(core::Session& session, double now);
-    void on_join(core::Session& session, core::PlayerId id);                                          // host
-    void on_left(core::Session& session, core::PlayerId id, double now);                              // host
-    void on_announce(core::Session& session, core::PlayerId from, const core::ItemAnnounceMsg& msg);  // host
-    void on_update(core::Session& session, core::PlayerId from, const core::ItemUpdateMsg& msg);      // host
-    void on_spawn(const core::ItemSpawnMsg& msg);                                                     // client
-    void on_state(const core::ItemStateMsg& msg);                                                     // client
-    void on_transforms(core::Session& session, core::PlayerId from, const core::ItemTransformsMsg& msg,
-                       double now);
-    void on_gone(core::Session& session, core::PlayerId from, core::NetId id);
+    void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
+    void tick(SyncContext& ctx) override;
+    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+    void on_left(SyncContext& ctx, core::PlayerId id) override;  // host
 
   private:
+    void on_announce(SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& msg);  // host
+    void on_update(SyncContext& ctx, core::PlayerId from, const core::ItemUpdateMsg& msg);      // host
+    void on_spawn(const core::ItemSpawnMsg& msg);                                               // client
+    void on_state(const core::ItemStateMsg& msg);                                               // client
+    void on_transforms(SyncContext& ctx, core::PlayerId from, const core::ItemTransformsMsg& msg);
+    void on_gone(SyncContext& ctx, core::PlayerId from, core::NetId id);
+
     // Save-loaded items lie at the same spot on every machine; this allows for a small nudge.
     static constexpr float k_origin_tolerance_cm = 25.f;
 
     bool host() const { return m_role == core::Role::Host; }
     bool refuses(RC::Unreal::UObject* item);
-    void report(core::Session& session, OwnedItem& item);
-    void report_new(core::Session& session, OwnedItem& item);
-    void report_phase(core::Session& session, OwnedItem& item);
-    void send_poses(core::Session& session, double now);
-    void check_copies(core::Session& session);
+    void report(SyncContext& ctx, OwnedItem& item);
+    void report_new(SyncContext& ctx, OwnedItem& item);
+    void report_phase(SyncContext& ctx, OwnedItem& item);
+    void send_poses(SyncContext& ctx, double now);
+    void check_copies(SyncContext& ctx);
     // This machine's copy: the one lying at origin if from_world and there is one, else a new one.
     void make_copy(core::NetId id, const core::ItemRecord& record, bool from_world, const core::Vec3& origin);
     // Sets up this machine's copy of an item it doesn't move.
@@ -64,7 +65,7 @@ class ItemShare
     core::ItemSpawnMsg spawn_msg(core::NetId id, std::uint32_t token, bool from_world, const core::Vec3& origin) const;
     core::NetId twin_of(const core::ItemAnnounceMsg& msg) const;
     void spawn_test(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now);
-    void claim_twin(core::Session& session, core::PlayerId from, core::NetId id, const core::ItemAnnounceMsg& msg);
+    void claim_twin(SyncContext& ctx, core::PlayerId from, core::NetId id, const core::ItemAnnounceMsg& msg);
 
     struct Origin
     {
@@ -79,9 +80,7 @@ class ItemShare
     EntityRegistry* m_entities{};
     RC::Unreal::FWeakObjectPtr m_world;
     RC::Unreal::FWeakObjectPtr m_pawn;
-    core::Role m_role{core::Role::Host};
     core::PlayerId m_local{core::k_no_player};
-    bool m_running{};
     double m_now{};
     double m_next_send{};
     double m_next_check{};

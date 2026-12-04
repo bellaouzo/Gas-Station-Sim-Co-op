@@ -1,9 +1,12 @@
 #include "RemoteCheckout.h"
 
 #include "CashRegister.h"
+#include "core/sync/ServeClaims.h"
+#include "game/PlayerActions.h"
 #include "game/engine/HookRegistry.h"
+#include "game/engine/Log.h"
 
-#include <vector>
+#include <format>
 
 namespace gsscoop::game
 {
@@ -11,6 +14,22 @@ namespace
 {
 
 constexpr const char* k_task_result = "/Game/Blueprints/AICharacters/AIHumanBase_BP.AIHumanBase_BP_C:Task Result";
+
+core::ActionDone serve_done(const core::ServeChange& change)
+{
+    if (!change.serving)
+    {
+        return {};
+    }
+    return [customer = change.customer](const core::ActionOutcome& outcome) {
+        if (outcome.status != core::ActionStatus::Accepted)
+        {
+            log_warn("checkout", std::format("the host did not mark customer {} as served by you (status {}); "
+                                             "the host or an employee may take it",
+                                             customer, static_cast<int>(outcome.status)));
+        }
+    };
+}
 
 } // namespace
 
@@ -25,26 +44,42 @@ void RemoteCheckout::install(HookRegistry& hooks)
         const bool fuel = m_fuel.on_task_result(call);
         return checkout || fuel;
     });
+    m_actions.handle(core::k_action_serve, [this](core::PlayerId from, core::NetId customer, auto args) {
+        return m_host.on_serve(from, customer, args);
+    });
 }
 
-void RemoteCheckout::start(core::Role role, EntityRegistry& entities, CustomerShare& customers,
-                           const PuppetManager& puppets)
+void RemoteCheckout::routes(SyncRouter& router)
+{
+    router.on<core::CheckoutResultMsg>(
+        [this](SyncContext&, core::PlayerId from, const core::CheckoutResultMsg& m) { m_host.on_result(from, m); });
+    router.on<core::CheckoutBasketMsg>(
+        [this](SyncContext&, core::PlayerId, const core::CheckoutBasketMsg& m) { m_client.on_basket(m); });
+    router.on<core::CustomerTaskMsg>(
+        [this](SyncContext&, core::PlayerId, const core::CustomerTaskMsg& m) { m_client.on_task(m); });
+    router.on<core::CustomerGoneMsg>(
+        [this](SyncContext&, core::PlayerId, const core::CustomerGoneMsg& m) { on_customer_gone(m.id); }, true);
+}
+
+void RemoteCheckout::start(SyncContext& ctx)
 {
     stop();
-    m_role = role;
-    if (role == core::Role::Host)
+    m_role = ctx.role;
+    m_running = true;
+    if (ctx.role == core::Role::Host)
     {
-        m_host.start(entities, customers, puppets);
+        m_host.start(ctx.entities, m_customers, m_puppets);
     }
     else
     {
-        m_client.start(entities, customers);
-        m_fuel.start(entities, customers);
+        m_client.start(ctx.entities, m_customers);
+        m_fuel.start(ctx.entities, m_customers);
     }
 }
 
 void RemoteCheckout::stop()
 {
+    m_running = false;
     m_client.stop();
     m_fuel.stop();
     m_host.stop();
@@ -57,22 +92,20 @@ void RemoteCheckout::detach()
     m_host.detach();
 }
 
-void RemoteCheckout::tick(core::Session& session, double now)
+void RemoteCheckout::tick(SyncContext& ctx)
 {
-    std::vector<core::Message> out;
-    m_host.tick(now, out);
-    m_client.tick(now, out);
-    m_fuel.tick(now, out);
-    for (const auto& msg : out)
+    m_host.tick(ctx.now, ctx.out);
+    m_client.tick(ctx.now, ctx.out);
+    m_fuel.tick(ctx.now, ctx.out);
+    auto changes = m_client.take_serve_changes();
+    for (const auto& change : m_fuel.take_serve_changes())
     {
-        if (m_role == core::Role::Host)
-        {
-            session.broadcast(msg);
-        }
-        else
-        {
-            session.send_to_host(msg);
-        }
+        changes.push_back(change);
+    }
+    for (const auto& change : changes)
+    {
+        m_actions.request(ctx, core::k_action_serve, change.customer,
+                          core::encode_serve({change.station, change.serving}), serve_done(change));
     }
 }
 

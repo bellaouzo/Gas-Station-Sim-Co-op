@@ -1,6 +1,7 @@
 #include "FuelPriceShare.h"
 
 #include "core/sync/FuelPriceSync.h"
+#include "game/PlayerActions.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <format>
 #include <string>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -61,12 +63,14 @@ void FuelPriceShare::install(HookRegistry& hooks)
 {
     hooks.block(k_apply_path, k_system, [this](HookCall& call) { return blocks(call.self(), false); });
     hooks.block(k_reset_path, k_system, [this](HookCall& call) { return blocks(call.self(), true); });
+    m_actions.handle(core::k_action_fuel_price,
+                     [this](core::PlayerId from, core::NetId, auto args) { return on_request(from, args); });
 }
 
-void FuelPriceShare::start(core::Role role)
+void FuelPriceShare::start(SyncContext& ctx)
 {
     stop();
-    m_role = role;
+    m_role = ctx.role;
     m_running = true;
 }
 
@@ -152,16 +156,35 @@ core::ActionReply FuelPriceShare::on_request(core::PlayerId from, std::span<cons
     return {core::ActionStatus::Denied, {}, std::nullopt};
 }
 
-void FuelPriceShare::tick(double now)
+void FuelPriceShare::tick(SyncContext& ctx)
 {
+    const double now = ctx.now;
     m_now = now;
-    if (!m_running || (now < m_next_poll && !m_redraw))
+    if (m_running && (now >= m_next_poll || m_redraw))
     {
-        return;
+        m_next_poll = now + k_poll_interval;
+        redraw_boards();
+        m_redraw = false;
     }
-    m_next_poll = now + k_poll_interval;
-    redraw_boards();
-    m_redraw = false;
+    send_requests(ctx);
+}
+
+void FuelPriceShare::send_requests(SyncContext& ctx)
+{
+    for (auto& r : std::exchange(m_requests, {}))
+    {
+        auto done = [this, what = r.what](const core::ActionOutcome& outcome) {
+            if (outcome.status == core::ActionStatus::Accepted)
+            {
+                log_info(k_system, std::format("the host set {}", what));
+                return;
+            }
+            log_warn(k_system, std::format("the host did not set {} (status {}); see the host's log", what,
+                                           static_cast<int>(outcome.status)));
+            on_refused();
+        };
+        m_actions.request(ctx, core::k_action_fuel_price, core::k_no_entity, std::move(r.args), std::move(done));
+    }
 }
 
 float FuelPriceShare::sell_price(std::uint8_t fuel_type)

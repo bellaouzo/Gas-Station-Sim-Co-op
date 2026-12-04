@@ -13,11 +13,11 @@ add_library(${TARGET} SHARED
     src/core/protocol/SessionCodec.cpp
 
     src/core/session/Actions.cpp
+    src/core/session/Outbox.cpp
     src/core/session/RoomCode.cpp
     src/core/session/Session.cpp
     src/core/session/SessionHandshake.cpp
     src/core/session/SessionWorld.cpp
-    src/core/session/StateEvents.cpp
     src/core/session/WorldTransfer.cpp
 
     src/core/sync/Authority.cpp
@@ -36,6 +36,7 @@ add_library(${TARGET} SHARED
     src/core/sync/NozzleTable.cpp
     src/core/sync/PuppetLooks.cpp
     src/core/sync/ServeClaims.cpp
+    src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
 
     src/net/EnetThread.cpp
@@ -55,7 +56,7 @@ add_library(${TARGET} SHARED
 
     src/game/CoopController.cpp
     src/game/CoopJoin.cpp
-    src/game/SyncEvents.cpp
+    src/game/PlayerActions.cpp
     src/game/SyncSystems.cpp
 
     src/game/building/BuildingFollow.cpp

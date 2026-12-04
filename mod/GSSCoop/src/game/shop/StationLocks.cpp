@@ -34,9 +34,19 @@ void StationLocks::install(HookRegistry& hooks)
     }
 }
 
-void StationLocks::start(core::Role role)
+void StationLocks::routes(SyncRouter& router)
 {
-    m_role = role;
+    router.on<core::LockClaimMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::LockClaimMsg& m) { on_claim(ctx, from, m.station); });
+    router.on<core::LockReleaseMsg>([this](SyncContext& ctx, core::PlayerId from, const core::LockReleaseMsg& m) {
+        on_release(ctx, from, m.station);
+    });
+    router.on<core::LockStateMsg>([this](SyncContext&, core::PlayerId, const core::LockStateMsg& m) { on_state(m); });
+}
+
+void StationLocks::start(SyncContext& ctx)
+{
+    m_role = ctx.role;
     m_running = true;
     m_local = core::k_no_player;
     m_locks.clear();
@@ -100,11 +110,11 @@ bool StationLocks::blocks(UObject* station)
     return true;
 }
 
-bool StationLocks::claim_local(core::Session& session, core::NetId id)
+bool StationLocks::claim_local(SyncContext& ctx, core::NetId id)
 {
     if (m_role == core::Role::Client)
     {
-        session.send_to_host(core::LockClaimMsg{id});
+        ctx.out.to_host(core::LockClaimMsg{id});
         return true;
     }
     const bool had = m_locks.holder(id) == m_local;
@@ -114,7 +124,7 @@ bool StationLocks::claim_local(core::Session& session, core::NetId id)
     }
     if (!had)
     {
-        session.broadcast(core::LockStateMsg{id, m_local});
+        ctx.out.broadcast(core::LockStateMsg{id, m_local});
     }
     return true;
 }
@@ -148,23 +158,25 @@ void StationLocks::give_up(core::NetId id)
                                    obj ? narrow(obj->GetName()) : std::format("station {}", id), done));
 }
 
-void StationLocks::release_local(core::Session& session, core::NetId id)
+void StationLocks::release_local(SyncContext& ctx, core::NetId id)
 {
     if (m_role == core::Role::Client)
     {
-        session.send_to_host(core::LockReleaseMsg{id});
+        ctx.out.to_host(core::LockReleaseMsg{id});
         return;
     }
     if (m_locks.release(id, m_local))
     {
-        session.broadcast(core::LockStateMsg{id, core::k_no_player});
+        ctx.out.broadcast(core::LockStateMsg{id, core::k_no_player});
     }
 }
 
-void StationLocks::tick(core::Session& session, EntityRegistry& entities, double now)
+void StationLocks::tick(SyncContext& ctx)
 {
+    EntityRegistry& entities = ctx.entities;
+    const double now = ctx.now;
     m_entities = &entities;
-    m_local = session.local_id();
+    m_local = ctx.session.local_id();
     if (!m_running || m_local == core::k_no_player || now < m_next_poll)
     {
         return;
@@ -183,7 +195,7 @@ void StationLocks::tick(core::Session& session, EntityRegistry& entities, double
         if (using_now && !was_using)
         {
             m_using.insert(id);
-            if (!claim_local(session, id))
+            if (!claim_local(ctx, id))
             {
                 give_up(id);
             }
@@ -192,28 +204,32 @@ void StationLocks::tick(core::Session& session, EntityRegistry& entities, double
         {
             m_using.erase(id);
             m_block_logged.erase(id);
-            release_local(session, id);
+            release_local(ctx, id);
         }
     }
 }
 
-void StationLocks::on_join(core::Session& session, core::PlayerId id)
+void StationLocks::on_join(SyncContext& ctx, core::PlayerId id)
 {
     for (const auto& [station, holder] : m_locks.held())
     {
-        session.send_to_player(id, core::LockStateMsg{station, holder});
+        ctx.out.to_player(id, core::LockStateMsg{station, holder});
     }
 }
 
-void StationLocks::on_left(core::Session& session, core::PlayerId id)
+void StationLocks::on_left(SyncContext& ctx, core::PlayerId id)
 {
+    if (ctx.role != core::Role::Host)
+    {
+        return;
+    }
     for (const core::NetId station : m_locks.release_all(id))
     {
-        session.broadcast(core::LockStateMsg{station, core::k_no_player});
+        ctx.out.broadcast(core::LockStateMsg{station, core::k_no_player});
     }
 }
 
-void StationLocks::on_claim(core::Session& session, core::PlayerId from, core::NetId station)
+void StationLocks::on_claim(SyncContext& ctx, core::PlayerId from, core::NetId station)
 {
     if (!m_running)
     {
@@ -224,23 +240,23 @@ void StationLocks::on_claim(core::Session& session, core::PlayerId from, core::N
     {
         if (before != from)
         {
-            session.broadcast(core::LockStateMsg{station, from});
+            ctx.out.broadcast(core::LockStateMsg{station, from});
         }
     }
     else
     {
         // Two players started within one round trip; the loser learns who has it.
-        session.send_to_player(from, core::LockStateMsg{station, m_locks.holder(station)});
+        ctx.out.to_player(from, core::LockStateMsg{station, m_locks.holder(station)});
         log_info(k_system, std::format("player {} also started station {} that player {} holds", from, station,
                                        m_locks.holder(station)));
     }
 }
 
-void StationLocks::on_release(core::Session& session, core::PlayerId from, core::NetId station)
+void StationLocks::on_release(SyncContext& ctx, core::PlayerId from, core::NetId station)
 {
     if (m_running && m_locks.release(station, from))
     {
-        session.broadcast(core::LockStateMsg{station, core::k_no_player});
+        ctx.out.broadcast(core::LockStateMsg{station, core::k_no_player});
     }
 }
 
