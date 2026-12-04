@@ -45,27 +45,12 @@ constexpr float k_walk_rate_step = 0.01f;  // smaller changes aren't visible
 constexpr std::uint8_t k_ground_walk = 0;
 constexpr std::uint8_t k_ground_run = 2;
 
-// Customers with the newer base mesh, the same kind the client's replicas already show.
-// Picked by player id, so everyone sees a given player as the same person.
-constexpr const char* k_character_classes[] = {
-    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_30.Customer_NBM_Ma_30_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_FE_12.Customer_NBM_FE_12_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_49.Customer_NBM_Ma_49_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_FE_34.Customer_NBM_FE_34_C",
-};
-
 // Engine meshes that are usually cooked into shipping games; first one found wins.
 constexpr const RC::CharType* k_cube_meshes[] = {
     STR("/Engine/BasicShapes/Cube.Cube"),
     STR("/Engine/BasicShapes/Cylinder.Cylinder"),
     STR("/Engine/EngineMeshes/Sphere.Sphere"),
 };
-
-const char* character_class(core::PlayerId id)
-{
-    const auto count = std::size(k_character_classes);
-    return k_character_classes[(id + count - 1) % count];
-}
 
 float float_field(UObject* obj, const wchar_t* name)
 {
@@ -137,6 +122,7 @@ void PuppetManager::clear()
         destroy_actor(p.actor);
     }
     m_puppets.clear();
+    m_looks.clear();
 }
 
 UObject* PuppetManager::character(core::PlayerId id) const
@@ -191,7 +177,7 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
                 continue;
             }
             p.next_spawn_attempt = now + k_spawn_retry;
-            actor = spawn(world, id, p, *pose);
+            actor = spawn(world, id, p, *pose, now);
             if (!actor)
             {
                 continue;
@@ -211,9 +197,18 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
     }
 }
 
-UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose)
+UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose,
+                              double now)
 {
-    UObject* actor = spawn_character(world, id, p, pose);
+    if (p.look.empty())
+    {
+        p.look = m_looks.for_player(id, m_spawner, now);
+        if (p.look.empty())
+        {
+            return nullptr;  // the game's AI manager isn't there yet
+        }
+    }
+    UObject* actor = spawn_character(world, p, pose);
     if (!actor)
     {
         actor = spawn_cube(world, pose);
@@ -228,14 +223,13 @@ UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Pupp
     p.actor = RC::Unreal::FWeakObjectPtr(actor);
     p.last_time = -1.0;
     log_info("game", std::format("spawned puppet for '{}' ({})", p.name,
-                                 p.character ? short_class_name(character_class(id)) : "cube"));
+                                 p.character ? short_class_name(p.look) : "cube"));
     return actor;
 }
 
-UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p,
-                                        const core::Pose& pose)
+UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, Puppet& p, const core::Pose& pose)
 {
-    UObject* actor = m_spawner.spawn(world, character_class(id), pose);
+    UObject* actor = m_spawner.spawn(world, p.look, pose);
     if (!actor)
     {
         return nullptr;

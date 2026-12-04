@@ -1,10 +1,11 @@
 #pragma once
 // game thread only. puppets are held weakly so a map change just respawns them.
-// A puppet is a customer character spawned without AI, animated from its speed. If that class can't
+// A puppet is a character spawned without AI, animated from its speed. Its look is one no NPC uses (PuppetLooks). If that class can't
 // be loaded it falls back to a cube.
 #include "game/ui/hud/HudFrame.h"
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "game/players/PuppetLooks.h"
 #include "core/sync/Interpolator.h"
 #include "core/protocol/Protocol.h"
 #include "core/Types.h"
@@ -50,6 +51,7 @@ class PuppetManager
     struct Puppet
     {
         std::string name;
+        std::string look;  // character class path, empty until picked
         core::Interpolator interp;
         RC::Unreal::FWeakObjectPtr actor;
         double next_spawn_attempt{};
@@ -64,15 +66,16 @@ class PuppetManager
         AnimStateWriter anim;
     };
 
-    RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose);
-    RC::Unreal::UObject* spawn_character(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p,
-                                         const core::Pose& pose);
+    RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose,
+                               double now);
+    RC::Unreal::UObject* spawn_character(RC::Unreal::UWorld* world, Puppet& p, const core::Pose& pose);
     RC::Unreal::UObject* spawn_cube(RC::Unreal::UWorld* world, const core::Pose& pose);
     void animate(RC::Unreal::UObject* actor, Puppet& p, const core::Pose& pose, double now);
     float player_walk_speed();
 
     std::map<core::PlayerId, Puppet> m_puppets;
     ReplicaSpawner m_spawner;
+    PuppetLooks m_looks;
     RC::Unreal::UObject* m_cube_class{};
     RC::Unreal::UObject* m_cube_mesh{};
     bool m_cube_resolved{};

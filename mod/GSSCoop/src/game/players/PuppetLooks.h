@@ -1,0 +1,33 @@
+#pragma once
+// Game thread only. Finds the characters remote players are shown as: classes the game's AI manager
+// never spawns as an NPC, so a player can't be mistaken for a customer.
+#include "game/mirror/MirrorTargets.h"
+#include "core/Types.h"
+
+#include <functional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace gsscoop::game
+{
+
+class ReplicaSpawner;
+
+class PuppetLooks
+{
+  public:
+    // The class path for this player, or empty while the game's AI manager isn't there yet.
+    std::string for_player(core::PlayerId id, ReplicaSpawner& spawner, double now);
+    void clear();
+
+  private:
+    bool resolve(ReplicaSpawner& spawner, double now);
+
+    bool m_ready{};
+    std::vector<std::string> m_usable;
+    std::set<std::string, std::less<>> m_npc_classes;
+    SingletonCache m_singletons;
+};
+
+} // namespace gsscoop::game

@@ -46,6 +46,7 @@ add_executable(GSSCoopTests
     test_nozzle.cpp
     test_building.cpp
     test_fuel_price.cpp
+    test_puppet_looks.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -72,6 +73,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/LockTable.cpp"
     "${COOP_SRC}/core/sync/MoneySync.cpp"
     "${COOP_SRC}/core/sync/NozzleTable.cpp"
+    "${COOP_SRC}/core/sync/PuppetLooks.cpp"
     "${COOP_SRC}/core/sync/ServeClaims.cpp"
     "${COOP_SRC}/core/sync/StockSync.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"

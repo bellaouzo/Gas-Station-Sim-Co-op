@@ -34,6 +34,7 @@ add_library(${TARGET} SHARED
     src/core/sync/LockTable.cpp
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
+    src/core/sync/PuppetLooks.cpp
     src/core/sync/ServeClaims.cpp
     src/core/sync/StockSync.cpp
 
@@ -101,6 +102,7 @@ add_library(${TARGET} SHARED
     src/game/mirror/MirrorTargets.cpp
 
     src/game/players/LocalPlayer.cpp
+    src/game/players/PuppetLooks.cpp
     src/game/players/PuppetManager.cpp
 
     src/game/session/ClientSaves.cpp
