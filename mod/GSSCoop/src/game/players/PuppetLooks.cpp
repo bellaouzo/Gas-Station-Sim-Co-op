@@ -17,25 +17,13 @@ namespace
 
 using RC::Unreal::UObject;
 
-// Older customer models and the bare base bodies first, since the AI manager's lists don't name them,
-// then rarely seen customers in case none of those load. Ones the game can spawn are only used when
-// nothing else is left; ones that don't load are skipped.
+// Older customer models and the bare base bodies, which the AI manager's lists mostly don't name. Ones the
+// game can spawn are only used when nothing else is left; ones that don't load are skipped.
 constexpr const char* k_candidates[] = {
     "/Game/Blueprints/AICharacters/Customer_ma_Hoodie01_v01.Customer_ma_Hoodie01_v01_C",
     "/Game/Blueprints/AICharacters/Customer_fe_Tshirt02_v01.Customer_fe_Tshirt02_v01_C",
     "/Game/Blueprints/AICharacters/AIHuman_NBM_Male_BP.AIHuman_NBM_Male_BP_C",
     "/Game/Blueprints/AICharacters/AIHuman_NBM_Female_BP.AIHuman_NBM_Female_BP_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_13.Customer_NBM_Ma_13_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_FE_10.Customer_NBM_FE_10_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_17.Customer_NBM_Ma_17_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_FE_20.Customer_NBM_FE_20_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_18.Customer_NBM_Ma_18_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_FE_40.Customer_NBM_FE_40_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_27.Customer_NBM_Ma_27_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_FE_50.Customer_NBM_FE_50_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_37.Customer_NBM_Ma_37_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_53.Customer_NBM_Ma_53_C",
-    "/Game/Blueprints/AICharacters/Customer_NBM_Ma_54.Customer_NBM_Ma_54_C",
 };
 
 // Used only if none of the candidates load: the looks players had before, which customers share.
