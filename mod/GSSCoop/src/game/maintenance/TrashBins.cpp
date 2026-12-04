@@ -53,14 +53,25 @@ void set_bin_level(UObject* bin, const core::BinLevel& level)
     {
         return;
     }
-    if (level.capacity < bin_level(bin).capacity - k_step)
+    // The Blueprint redraws (fill mesh, flies, sound) in OnTrashBinCapacityUpdated, which the native calls
+    // fire with the level they end on, so the last call has to land on the host's level. EmptyTrash is only
+    // for an empty bin: on the container it also destroys the bags lying inside, which litter sync owns.
+    if (level.capacity <= k_step)
     {
-        empty_bin(bin);
+        if (bin_level(bin).capacity > k_step)
+        {
+            empty_bin(bin);
+        }
     }
-    const float more = level.capacity - bin_level(bin).capacity;
-    if (more > k_step)
+    else
     {
-        fill_bin(bin, more, true);
+        float from = bin_level(bin).capacity;
+        if (from > level.capacity - k_step)
+        {
+            from = 0.f;
+        }
+        write_bin_level(bin, core::BinLevel{from, level.full});
+        fill_bin(bin, level.capacity - from, true);
     }
     write_bin_level(bin, level);
 }
