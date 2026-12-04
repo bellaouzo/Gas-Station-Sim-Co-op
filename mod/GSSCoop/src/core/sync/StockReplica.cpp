@@ -1,6 +1,9 @@
 #include "StockReplica.h"
 
+#include "core/DumpText.h"
+
 #include <algorithm>
+#include <format>
 #include <limits>
 #include <utility>
 
@@ -73,6 +76,21 @@ StockReplica::Applied StockReplica::apply(NetId store, const StockCounts& curren
     if (out.done)
     {
         m_pending.erase(it);
+    }
+    return out;
+}
+
+std::vector<std::string> StockReplica::describe(std::string_view store_name) const
+{
+    std::vector<std::string> out;
+    for (const auto& [store, counts] : m_sync.all())
+    {
+        out.push_back(std::format("{} {}: {}", store_name, store, counts_text(counts)));
+    }
+    for (const auto& [store, pending] : m_pending)
+    {
+        out.push_back(std::format("{} {} waits for the host's {}: {}", store_name, store,
+                                  pending.full ? "contents" : "counts", counts_text(pending.counts)));
     }
     return out;
 }

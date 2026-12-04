@@ -46,6 +46,7 @@ class EntityRegistry
     std::vector<core::NetId> ids() const { return m_table.ids(); }
     RC::Unreal::UObject* actor(core::NetId id) const;
     core::NetId id_of(RC::Unreal::UObject* actor) const;
+    const core::EntityTable& table() const { return m_table; }
 
     void tick(double now);
 

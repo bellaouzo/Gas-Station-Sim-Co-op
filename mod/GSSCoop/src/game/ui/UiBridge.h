@@ -1,6 +1,7 @@
 #pragma once
 // The ImGui panel renders on the UE4SS GUI thread, so it only sees copies made here and talks back
 // through queued commands that the game thread applies on its next tick.
+#include "core/session/NetStats.h"
 #include "core/Types.h"
 #include "core/UiState.h"
 
@@ -28,6 +29,11 @@ struct UiSnapshot
     std::string room_code;
     std::string transport; // Auto, Steam or Direct, as in the ini
     std::string versions;
+    std::string log_setting; // ExtraLogging, as parsed
+    core::NetCount net_in;
+    core::NetCount net_out;
+    std::vector<core::NetTypeStats> net_rows;
+    std::uint64_t send_failures{};
 };
 
 namespace cmd
@@ -72,10 +78,13 @@ struct SetTransport
 struct OpenLogs
 {
 };
+struct DumpState
+{
+};
 } // namespace cmd
 
 using UiCommand = std::variant<cmd::Host, cmd::Join, cmd::JoinCode, cmd::Leave, cmd::Invite, cmd::Kick, cmd::SetName,
-                               cmd::SetJoinAddress, cmd::SetRoomCode, cmd::SetTransport, cmd::OpenLogs>;
+                               cmd::SetJoinAddress, cmd::SetRoomCode, cmd::SetTransport, cmd::OpenLogs, cmd::DumpState>;
 
 class UiBridge
 {

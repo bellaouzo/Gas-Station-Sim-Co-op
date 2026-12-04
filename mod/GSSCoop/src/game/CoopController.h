@@ -42,6 +42,7 @@ class CoopController
     // safe from any thread, applied on the next tick
     void request_host_toggle() { m_host_requested = true; }
     void request_join_toggle() { m_join_requested = true; }
+    void request_state_dump() { m_dump_requested = true; }
 
     // game thread only
     void tick();
@@ -115,6 +116,12 @@ class CoopController
     void after_restore_copy(double now);
     void check_join_deadline(double now);
     std::string host_address() const;
+    // CoopDebug.cpp
+    void apply_log_setting();
+    // Writes the session, network counters, hooks, entities and every system's state to the log.
+    void dump_state(double now);
+    void warn_send_failures(double now);
+    void fill_net_stats(UiSnapshot& snap) const;
 
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
@@ -183,6 +190,9 @@ class CoopController
     std::string m_restore_at_quit; // a backup to copy over the saves when the game closes
     std::atomic<bool> m_host_requested{false};
     std::atomic<bool> m_join_requested{false};
+    std::atomic<bool> m_dump_requested{false};
+    std::uint64_t m_failures_warned{};
+    double m_next_failure_warn{};
 };
 
 } // namespace gsscoop::game

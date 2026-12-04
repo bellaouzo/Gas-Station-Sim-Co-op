@@ -66,6 +66,7 @@ void RemoteCheckout::start(SyncContext& ctx)
     stop();
     m_role = ctx.role;
     m_running = true;
+    m_fuel.set_in_session(true);
     if (ctx.role == core::Role::Host)
     {
         m_host.start(ctx.entities, m_customers, m_puppets);
@@ -80,6 +81,7 @@ void RemoteCheckout::start(SyncContext& ctx)
 void RemoteCheckout::stop()
 {
     m_running = false;
+    m_fuel.set_in_session(false);
     m_client.stop();
     m_fuel.stop();
     m_host.stop();
@@ -90,6 +92,17 @@ void RemoteCheckout::detach()
     m_client.detach();
     m_fuel.detach();
     m_host.detach();
+}
+
+void RemoteCheckout::dump_state(std::vector<std::string>& out, double now) const
+{
+    if (m_role == core::Role::Host)
+    {
+        m_host.dump_state(out, now);
+        return;
+    }
+    m_client.dump_state(out);
+    m_fuel.dump_state(out);
 }
 
 void RemoteCheckout::tick(SyncContext& ctx)

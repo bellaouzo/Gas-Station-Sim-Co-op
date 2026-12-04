@@ -30,6 +30,7 @@ class StockSync
     bool has_baseline(NetId shelf) const { return m_known.contains(shelf); }
     std::int32_t known(NetId shelf, const std::string& item) const;
     std::vector<std::string> known_items(NetId shelf) const;
+    const std::map<NetId, StockCounts>& all() const { return m_known; }
     void reset() { m_known.clear(); }
 
   private:

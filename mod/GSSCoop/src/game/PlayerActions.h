@@ -28,6 +28,7 @@ class PlayerActions final : public SyncSystem
 
     core::ActionHost& host() { return m_host; }
     std::string dump() const override;
+    void dump_state(std::vector<std::string>& out, double now) const override;
 
   private:
     core::ActionHost m_host;

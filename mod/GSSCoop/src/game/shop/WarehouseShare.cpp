@@ -1,5 +1,6 @@
 #include "WarehouseShare.h"
 
+#include "core/DumpText.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
@@ -18,6 +19,8 @@ namespace
 
 using namespace RC::Unreal;
 
+constexpr const char* k_system = "warehouse";
+constexpr auto k_cat = core::LogCat::Warehouse;
 constexpr double k_poll_interval = 0.5;
 constexpr double k_search_interval = 2.0;
 constexpr core::NetId k_store = 1; // StockReplica key; there is one warehouse
@@ -75,6 +78,17 @@ void WarehouseShare::stop()
 std::string WarehouseShare::dump() const
 {
     return m_stock.waiting() ? std::string("warehouse counts from the host never applied") : "";
+}
+
+void WarehouseShare::dump_state(std::vector<std::string>& out, double) const
+{
+    out.push_back(std::format("warehouse: inventory {}, {} delta(s) owed an answer, expected pallet gains: {}",
+                              m_inventory.Get() ? "found" : "not found", m_owed.size(),
+                              core::counts_text(m_expected.left())));
+    for (auto& line : m_stock.describe("warehouse"))
+    {
+        out.push_back(std::move(line));
+    }
 }
 
 UObject* WarehouseShare::inventory(double now)
@@ -192,8 +206,25 @@ void WarehouseShare::tick(SyncContext& ctx)
     if (!due.empty())
     {
         // kept and retried if an item couldn't be set, like shelves
-        const auto set = [&](const std::string& item, std::int32_t target) { return set_amount(inv, item, target); };
-        send_deltas(ctx, m_stock.apply(k_store, read(inv), set).local);
+        const auto set = [&](const std::string& item, std::int32_t target) {
+            const auto actual = set_amount(inv, item, target);
+            if (actual)
+            {
+                trace(k_cat, k_system, "warehouse {}: applied the host's {}, now {}", core::short_path(item), target,
+                      *actual);
+            }
+            else
+            {
+                trace(k_cat, k_system, "warehouse {}: could not apply the host's {}", core::short_path(item), target);
+            }
+            return actual;
+        };
+        auto result = m_stock.apply(k_store, read(inv), set);
+        if (!result.done)
+        {
+            trace(k_cat, k_system, "some of the host's warehouse counts could not be set; retrying");
+        }
+        send_deltas(ctx, std::move(result.local));
     }
     answer_owed(ctx, inv);
     auto changes = m_stock.observe(k_store, read(inv));
@@ -204,6 +235,8 @@ void WarehouseShare::tick(SyncContext& ctx)
     }
     for (const auto& change : changes)
     {
+        trace(k_cat, k_system, "warehouse {} changed here by {:+}; sent {}", core::short_path(change.item),
+              change.delta, change.amount);
         ctx.out.broadcast(core::WarehouseStockMsg{change.item, change.amount});
     }
 }
@@ -218,6 +251,8 @@ void WarehouseShare::send_deltas(SyncContext& ctx, std::vector<core::StockChange
     }
     for (const auto& change : changes)
     {
+        trace(k_cat, k_system, "warehouse {} changed here by {:+} to {}; sent to the host",
+              core::short_path(change.item), change.delta, change.amount);
         ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
     }
 }
@@ -234,6 +269,10 @@ void WarehouseShare::on_join(SyncContext& ctx, core::PlayerId id)
     {
         msg.items.push_back(core::ShelfItem{item, amount});
     }
+    if (log_on(k_cat))
+    {
+        trace(k_cat, k_system, "sent the warehouse to player {}: {}", id, core::counts_text(to_counts(msg.items)));
+    }
     ctx.out.to_player(id, msg);
 }
 
@@ -248,17 +287,23 @@ void WarehouseShare::on_delta(SyncContext& ctx, core::PlayerId from, const core:
     UObject* inv = inventory(ctx.now);
     if (!inv)
     {
+        trace(k_cat, k_system, "player {} changed warehouse {} by {:+}; the warehouse isn't found yet, answered later",
+              from, core::short_path(d.item), d.delta);
         m_owed.emplace(from, d.item);
         return;
     }
     const std::int32_t target = core::StockReplica::target(amount_of(read(inv), d.item), d.delta);
     if (const auto actual = set_amount(inv, d.item, target))
     {
+        trace(k_cat, k_system, "player {} changed warehouse {} by {:+}; applied, now {}", from,
+              core::short_path(d.item), d.delta, *actual);
         m_stock.set_known(k_store, d.item, *actual);
         ctx.out.broadcast(core::WarehouseStockMsg{d.item, *actual});
     }
     else
     {
+        trace(k_cat, k_system, "player {} changed warehouse {} by {:+}; could not apply it, so it gets the count back",
+              from, core::short_path(d.item), d.delta);
         ctx.out.to_player(from, core::WarehouseStockMsg{d.item, amount_of(read(inv), d.item)});
     }
 }
@@ -280,6 +325,10 @@ void WarehouseShare::on_contents(const core::WarehouseContentsMsg& contents)
 {
     if (m_running)
     {
+        if (log_on(k_cat))
+        {
+            trace(k_cat, k_system, "host sent the warehouse: {}", core::counts_text(to_counts(contents.items)));
+        }
         m_stock.set_contents(k_store, to_counts(contents.items));
     }
 }
@@ -288,6 +337,7 @@ void WarehouseShare::on_stock(const core::WarehouseStockMsg& stock)
 {
     if (m_running)
     {
+        trace(k_cat, k_system, "host set warehouse {} to {}", core::short_path(stock.item), stock.amount);
         m_stock.set_stock(k_store, stock.item, stock.amount);
     }
 }

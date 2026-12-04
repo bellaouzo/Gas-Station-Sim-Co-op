@@ -1,6 +1,7 @@
 #include "CheckoutClient.h"
 
 #include "CashRegister.h"
+#include "core/DumpText.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -328,9 +329,9 @@ bool CheckoutClient::on_task_result(HookCall& call)
             }
             log_info(k_system, std::format("checked out host customer {}: {}, {:.2f}; the host pays", id,
                                            result_text(msg.result), msg.money));
-            if (UObject* obj = s.station())
+            if (UObject* obj = s.station(); obj && log_on(core::LogCat::Checkout))
             {
-                log_info(k_system, "register at the end: " + register_state(obj, call.self()));
+                log_verbose(k_system, "register at the end: " + register_state(obj, call.self()));
             }
             m_outgoing.push_back(msg);
         }
@@ -338,10 +339,28 @@ bool CheckoutClient::on_task_result(HookCall& call)
     return true;
 }
 
+void CheckoutClient::dump_state(std::vector<std::string>& out) const
+{
+    for (const auto& [station, s] : m_staged)
+    {
+        out.push_back(std::format("checkout: host customer {} staged at register {}, {}{}{}; basket {}",
+                                  s.basket().customer, station, s.queued() ? "queued" : "not queued yet",
+                                  s.failed() ? ", failed" : "", s.leaving() ? ", leaving" : "",
+                                  describe(s.basket().items)));
+    }
+    for (const auto& [station, basket] : m_pending)
+    {
+        out.push_back(
+            std::format("checkout: next basket at register {} waits for host customer {}", station, basket.customer));
+    }
+    out.push_back(
+        std::format("checkout: {} staged, results sent for [{}]", m_staged.size(), core::id_list(m_reported)));
+}
+
 // What the register thinks of its queue, to see why a checkout does or doesn't start.
 void CheckoutClient::log_register(UObject* station, const char* when)
 {
-    if (!m_running || !station)
+    if (!m_running || !station || !log_on(core::LogCat::Checkout))
     {
         return;
     }
@@ -350,11 +369,11 @@ void CheckoutClient::log_register(UObject* station, const char* when)
     const auto count = people.invoke() ? people.get<std::int32_t>("ReturnValue").value_or(-1) : -1;
     const auto* waiting = station->GetValuePtrByPropertyNameInChain<bool>(STR("bCustomerWaitingToBeServed"));
     const core::NetId id = m_customers->replica_id(current);
-    log_info(k_system,
-             std::format("register {} {}: current user {} (host customer {}), {} in queue, waiting {}, "
-                         "{} host customer(s) placed at registers here; {}",
-                         narrow(station->GetName()), when, current ? narrow(current->GetName()) : "none", id, count,
-                         waiting && *waiting ? "yes" : "no", m_staged.size(), register_state(station, current)));
+    log_verbose(k_system,
+                std::format("register {} {}: current user {} (host customer {}), {} in queue, waiting {}, "
+                            "{} host customer(s) placed at registers here; {}",
+                            narrow(station->GetName()), when, current ? narrow(current->GetName()) : "none", id, count,
+                            waiting && *waiting ? "yes" : "no", m_staged.size(), register_state(station, current)));
 }
 
 } // namespace gsscoop::game

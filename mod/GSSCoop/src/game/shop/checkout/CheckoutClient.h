@@ -9,6 +9,7 @@
 
 #include <map>
 #include <set>
+#include <string>
 #include <vector>
 
 namespace RC::Unreal
@@ -42,6 +43,7 @@ class CheckoutClient
     bool on_task_result(HookCall& call);
     // For the Serve action: this client's checkout of a host customer started or stopped without a result.
     std::vector<core::ServeChange> take_serve_changes() { return m_serve.take(); }
+    void dump_state(std::vector<std::string>& out) const;
 
   private:
     void reset_registers();

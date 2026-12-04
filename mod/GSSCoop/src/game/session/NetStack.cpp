@@ -119,8 +119,8 @@ void NetStack::try_steam(double now)
     m_steam->set_warn([](const std::string& text) { log_warn("steam", text); });
     m_identity.game_build = static_cast<std::uint32_t>(std::max(platform::steam::app_build_id(), 0));
     m_identity.dlcs = core::normalize_dlcs(platform::steam::installed_dlcs());
-    log_info("steam",
-             std::format("Steam ready as {} ({})", platform::steam::persona_name(), platform::steam::local_steam_id()));
+    log_info("steam", std::format("Steam ready as {} ({}); game build {}, {} DLC(s)", platform::steam::persona_name(),
+                                  platform::steam::local_steam_id(), m_identity.game_build, m_identity.dlcs.size()));
 }
 
 void NetStack::tick(double now)

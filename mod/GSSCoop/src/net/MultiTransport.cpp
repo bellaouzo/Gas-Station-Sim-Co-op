@@ -79,6 +79,16 @@ void MultiTransport::stop()
     m_ids.clear();
 }
 
+std::uint64_t MultiTransport::send_failures() const
+{
+    std::uint64_t total = 0;
+    for (const auto* inner : m_inner)
+    {
+        total += inner->send_failures();
+    }
+    return total;
+}
+
 void MultiTransport::flush()
 {
     for (auto* inner : m_inner)

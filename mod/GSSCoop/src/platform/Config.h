@@ -41,7 +41,7 @@ struct Config
     bool show_overlay{true};
     bool name_tags{true};
     // [Debug]
-    bool verbose_log{false};
+    std::string extra_logging{"off"}; // ExtraLogging: on, off or a list of categories (core/LogCategories.h)
     bool hook_probe{false};
     bool always_hide_own_customers{false};
     bool host_tools{false};        // HostTools, or GSSCOOP_HOST_TOOLS=1

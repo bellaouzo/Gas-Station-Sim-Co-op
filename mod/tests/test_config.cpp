@@ -44,7 +44,7 @@ TEST(config_new_file_has_the_defaults)
     CHECK_EQ(c.join_address, std::string("127.0.0.1"));
     CHECK(c.share_customers && c.serve_host_customers && c.load_host_world && c.show_overlay && c.share_items);
     CHECK_EQ(ini_string(path, L"Sharing", L"ShareItems", ""), std::string("on"));
-    CHECK(!c.verbose_log && !c.hook_probe && !c.always_hide_own_customers);
+    CHECK(c.extra_logging == "off" && !c.hook_probe && !c.always_hide_own_customers);
 }
 
 TEST(config_reads_readable_switches)
@@ -54,10 +54,11 @@ TEST(config_reads_readable_switches)
     ini_write(path, L"Sharing", L"ShareMoney", "off");
     ini_write(path, L"Sharing", L"ShareItems", "off");
     ini_write(path, L"Screen", L"ShowNameTags", "no");
-    ini_write(path, L"Debug", L"ExtraLogging", "yes");
+    ini_write(path, L"Debug", L"ExtraLogging", "shelves, locks");
     ini_write(path, L"Sharing", L"ShareTime", "nonsense"); // falls back to the default
     const Config c = load_or_create_config(path);
-    CHECK(!c.share_money && !c.share_items && !c.name_tags && c.verbose_log && c.sync_time);
+    CHECK(!c.share_money && !c.share_items && !c.name_tags && c.sync_time);
+    CHECK_EQ(c.extra_logging, std::string("shelves, locks"));
 }
 
 TEST(config_old_file_is_moved_to_the_new_layout)
@@ -76,7 +77,8 @@ TEST(config_old_file_is_moved_to_the_new_layout)
     CHECK_EQ(c.join_address, std::string("192.168.1.20"));
     CHECK_EQ(c.port, std::uint16_t{7778});
     CHECK_EQ(c.room_code, std::string("K7P2QX"));
-    CHECK(c.sync_players && !c.share_money && !c.lock_stations && !c.name_tags && c.verbose_log);
+    CHECK(c.sync_players && !c.share_money && !c.lock_stations && !c.name_tags);
+    CHECK_EQ(c.extra_logging, std::string("on"));
     CHECK(c.always_hide_own_customers);
     CHECK_EQ(ini_string(path, L"Sharing", L"ShareMoney", ""), std::string("off"));
     CHECK_EQ(ini_string(path, L"Features", L"ShareMoney", "gone"), std::string("gone"));

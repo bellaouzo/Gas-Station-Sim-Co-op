@@ -65,6 +65,7 @@ class SteamTransport final : public core::Transport
     bool running() const override { return m_running; }
     std::optional<int> round_trip_ms(core::PeerId peer) const override;
     void flush() override { flush_sends(); }
+    std::uint64_t send_failures() const override { return m_send_failures; }
 
     void on_status_changed(const StatusChange& change);
 
@@ -109,6 +110,7 @@ class SteamTransport final : public core::Transport
 
     std::vector<core::TransportEvent> m_events;
     std::string m_last_close;
+    std::uint64_t m_send_failures{};
     std::function<void(const std::string&)> m_warn;
 };
 

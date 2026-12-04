@@ -91,6 +91,9 @@ class SyncSystems
     bool puppet_sweep_due() const { return m_puppets.sweep_due(); }
     void sweep_puppets(double now) { m_puppets.sweep_leftovers(now); }
 
+    // Writes the entity table and every system's state to the log. session is null without one.
+    void dump_state(const core::Session* session, double now) const;
+
   private:
     using Gate = bool (*)(const platform::Config&);
 

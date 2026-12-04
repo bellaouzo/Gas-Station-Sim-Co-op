@@ -22,6 +22,7 @@ class CoopPanel
     void render_actions(const UiSnapshot& snap);
     void render_players(const UiSnapshot& snap);
     void render_toasts(const UiSnapshot& snap);
+    void render_network(const UiSnapshot& snap);
     void render_footer(const UiSnapshot& snap);
 
     UiBridge& m_bridge;

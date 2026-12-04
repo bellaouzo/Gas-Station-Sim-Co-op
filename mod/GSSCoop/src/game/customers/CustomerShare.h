@@ -41,6 +41,7 @@ class CustomerShare final : public SyncSystem
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     // client: move the replicas
     void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
+    void dump_state(std::vector<std::string>& out, double now) const override;
 
     const core::CustomerRoster& roster() const { return m_roster; }
     // What each customer is doing, and who is at which station.

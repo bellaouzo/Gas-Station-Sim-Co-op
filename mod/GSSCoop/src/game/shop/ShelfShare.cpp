@@ -1,5 +1,6 @@
 #include "ShelfShare.h"
 
+#include "core/DumpText.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -20,6 +21,8 @@ namespace
 
 using namespace RC::Unreal;
 
+constexpr const char* k_system = "shelves";
+constexpr auto k_cat = core::LogCat::Shelves;
 constexpr double k_poll_interval = 0.5;
 constexpr std::int64_t k_max_count = std::numeric_limits<std::int32_t>::max();
 
@@ -81,6 +84,16 @@ void ShelfShare::stop()
 std::string ShelfShare::dump() const
 {
     return m_stock.waiting() ? std::format("{} shelf update(s) from the host never applied", m_stock.waiting()) : "";
+}
+
+void ShelfShare::dump_state(std::vector<std::string>& out, double) const
+{
+    out.push_back(std::format("shelves: {} with known counts, {} waiting for the host's counts",
+                              m_stock.known_all().size(), m_stock.waiting()));
+    for (auto& line : m_stock.describe("shelf"))
+    {
+        out.push_back(std::move(line));
+    }
 }
 
 std::vector<std::pair<core::NetId, UObject*>> ShelfShare::shelves(EntityRegistry& entities)
@@ -239,16 +252,24 @@ void ShelfShare::tick(SyncContext& ctx)
         // A shelf that streamed in mid-session: players already here never got its contents.
         if (first && m_role == core::Role::Host)
         {
+            if (log_on(k_cat))
+            {
+                trace(k_cat, k_system, "sent shelf {} as it streamed in: {}", id, core::counts_text(counts));
+            }
             ctx.out.broadcast(contents_msg(id, counts));
         }
         for (const auto& change : m_stock.observe(id, counts))
         {
             if (m_role == core::Role::Host)
             {
+                trace(k_cat, k_system, "shelf {} {} changed here by {:+}; sent {}", id, core::short_path(change.item),
+                      change.delta, change.amount);
                 ctx.out.broadcast(core::ShelfStockMsg{id, change.item, change.amount});
             }
             else
             {
+                trace(k_cat, k_system, "shelf {} {} changed here by {:+} to {}; sent to the host", id,
+                      core::short_path(change.item), change.delta, change.amount);
                 ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
             }
         }
@@ -261,10 +282,12 @@ void ShelfShare::on_join(SyncContext& ctx, core::PlayerId player)
     {
         return;
     }
-    for (const auto& [id, shelf] : shelves(ctx.entities))
+    const auto all = shelves(ctx.entities);
+    for (const auto& [id, shelf] : all)
     {
         ctx.out.to_player(player, contents_msg(id, read(id, shelf)));
     }
+    trace(k_cat, k_system, "sent the contents of {} shelves to player {}", all.size(), player);
 }
 
 void ShelfShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::ShelfDeltaMsg& d)
@@ -292,9 +315,13 @@ void ShelfShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::She
     }
     if (!actual)
     {
+        trace(k_cat, k_system, "player {} changed shelf {} {} by {:+}; could not apply it, so it gets the count back",
+              from, d.shelf, core::short_path(d.item), d.delta);
         correct(ctx, from, d.shelf, shelf, d.item);
         return;
     }
+    trace(k_cat, k_system, "player {} changed shelf {} {} by {:+}; applied, now {}", from, d.shelf,
+          core::short_path(d.item), d.delta, *actual);
     m_stock.set_known(d.shelf, d.item, *actual);
     ctx.out.broadcast(core::ShelfStockMsg{d.shelf, d.item, *actual});
 }
@@ -316,6 +343,11 @@ void ShelfShare::on_contents(const core::ShelfContentsMsg& contents)
 {
     if (m_running)
     {
+        if (log_on(k_cat))
+        {
+            trace(k_cat, k_system, "host sent shelf {}: {}", contents.shelf,
+                  core::counts_text(to_counts(contents.items)));
+        }
         m_stock.set_contents(contents.shelf, to_counts(contents.items));
     }
 }
@@ -324,6 +356,7 @@ void ShelfShare::on_stock(const core::ShelfStockMsg& stock)
 {
     if (m_running)
     {
+        trace(k_cat, k_system, "host set shelf {} {} to {}", stock.shelf, core::short_path(stock.item), stock.amount);
         m_stock.set_stock(stock.shelf, stock.item, stock.amount);
     }
 }
@@ -340,10 +373,30 @@ std::set<core::NetId> ShelfShare::apply_pending(SyncContext& ctx, EntityRegistry
             continue;
         }
         applied.insert(id);
-        const auto set = [&](const std::string& item, std::int32_t target) { return set_amount(shelf, item, target); };
-        for (const auto& change : m_stock.apply(id, read(id, shelf), set).local)
+        const auto set = [&](const std::string& item, std::int32_t target) {
+            const auto actual = set_amount(shelf, item, target);
+            if (actual)
+            {
+                trace(k_cat, k_system, "shelf {} {}: applied the host's {}, now {}", id, core::short_path(item), target,
+                      *actual);
+            }
+            else
+            {
+                trace(k_cat, k_system, "shelf {} {}: could not apply the host's {}", id, core::short_path(item),
+                      target);
+            }
+            return actual;
+        };
+        const auto result = m_stock.apply(id, read(id, shelf), set);
+        for (const auto& change : result.local)
         {
+            trace(k_cat, k_system, "shelf {} {} changed here by {:+} before the host's counts; sent to the host", id,
+                  core::short_path(change.item), change.delta);
             ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
+        }
+        if (!result.done)
+        {
+            trace(k_cat, k_system, "shelf {}: some of the host's counts could not be set; retrying", id);
         }
     }
     return applied;

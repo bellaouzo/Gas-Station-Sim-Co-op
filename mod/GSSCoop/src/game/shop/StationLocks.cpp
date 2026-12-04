@@ -1,5 +1,6 @@
 #include "StationLocks.h"
 
+#include "core/DumpText.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -19,9 +20,20 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "locks";
+constexpr auto k_cat = core::LogCat::Locks;
 constexpr double k_poll_interval = 0.2;
 
 } // namespace
+
+void StationLocks::dump_state(std::vector<std::string>& out, double) const
+{
+    out.push_back(std::format("locks: {} held, this player {} using [{}]", m_locks.held().size(), m_local,
+                              core::id_list(m_using)));
+    for (const auto& [station, holder] : m_locks.held())
+    {
+        out.push_back(std::format("lock: station {} held by player {}", station, holder));
+    }
+}
 
 void StationLocks::install(HookRegistry& hooks)
 {
@@ -103,6 +115,7 @@ bool StationLocks::blocks(UObject* station)
     {
         return false;
     }
+    trace(k_cat, k_system, "blocked station {}: player {} holds it", id, m_locks.holder(id));
     if (m_block_logged.insert(id).second)
     {
         log_info(k_system, std::format("{} is in use by player {}", narrow(station->GetName()), m_locks.holder(id)));
@@ -114,14 +127,17 @@ bool StationLocks::claim_local(SyncContext& ctx, core::NetId id)
 {
     if (m_role == core::Role::Client)
     {
+        trace(k_cat, k_system, "started using station {}; claim sent to the host", id);
         ctx.out.to_host(core::LockClaimMsg{id});
         return true;
     }
     const bool had = m_locks.holder(id) == m_local;
     if (!m_locks.claim(id, m_local))
     {
+        trace(k_cat, k_system, "started using station {}, but player {} holds it", id, m_locks.holder(id));
         return false;
     }
+    trace(k_cat, k_system, "started using station {}; claimed it{}", id, had ? " (already held)" : ", sent");
     if (!had)
     {
         ctx.out.broadcast(core::LockStateMsg{id, m_local});
@@ -162,10 +178,13 @@ void StationLocks::release_local(SyncContext& ctx, core::NetId id)
 {
     if (m_role == core::Role::Client)
     {
+        trace(k_cat, k_system, "stopped using station {}; release sent to the host", id);
         ctx.out.to_host(core::LockReleaseMsg{id});
         return;
     }
-    if (m_locks.release(id, m_local))
+    const bool released = m_locks.release(id, m_local);
+    trace(k_cat, k_system, "stopped using station {}{}", id, released ? "; released, sent" : ", which it didn't hold");
+    if (released)
     {
         ctx.out.broadcast(core::LockStateMsg{id, core::k_no_player});
     }
@@ -215,6 +234,7 @@ void StationLocks::on_join(SyncContext& ctx, core::PlayerId id)
     {
         ctx.out.to_player(id, core::LockStateMsg{station, holder});
     }
+    trace(k_cat, k_system, "sent {} held lock(s) to player {}", m_locks.held().size(), id);
 }
 
 void StationLocks::on_left(SyncContext& ctx, core::PlayerId id)
@@ -225,6 +245,7 @@ void StationLocks::on_left(SyncContext& ctx, core::PlayerId id)
     }
     for (const core::NetId station : m_locks.release_all(id))
     {
+        trace(k_cat, k_system, "player {} left; released station {}, sent", id, station);
         ctx.out.broadcast(core::LockStateMsg{station, core::k_no_player});
     }
 }
@@ -238,6 +259,8 @@ void StationLocks::on_claim(SyncContext& ctx, core::PlayerId from, core::NetId s
     const core::PlayerId before = m_locks.holder(station);
     if (m_locks.claim(station, from))
     {
+        trace(k_cat, k_system, "player {} claimed station {}; granted{}", from, station,
+              before != from ? ", sent" : " (already held)");
         if (before != from)
         {
             ctx.out.broadcast(core::LockStateMsg{station, from});
@@ -254,7 +277,10 @@ void StationLocks::on_claim(SyncContext& ctx, core::PlayerId from, core::NetId s
 
 void StationLocks::on_release(SyncContext& ctx, core::PlayerId from, core::NetId station)
 {
-    if (m_running && m_locks.release(station, from))
+    const bool released = m_running && m_locks.release(station, from);
+    trace(k_cat, k_system, "player {} released station {}{}", from, station,
+          released ? ", sent" : "; it didn't hold it");
+    if (released)
     {
         ctx.out.broadcast(core::LockStateMsg{station, core::k_no_player});
     }
@@ -264,6 +290,7 @@ void StationLocks::on_state(const core::LockStateMsg& state)
 {
     if (m_running)
     {
+        trace(k_cat, k_system, "host: station {} is held by player {}", state.station, state.holder);
         m_locks.set(state.station, state.holder);
         if (state.holder == core::k_no_player)
         {
