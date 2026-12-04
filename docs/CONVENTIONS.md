@@ -71,6 +71,7 @@ Count non-blank lines. **warn** means look at it in review. **fail** means split
 - **Function lengths** are a review rule. Google suggests splitting functions over about 40 lines, and the C++ Core Guidelines say about 60 lines or "fits on a screen".
 - **Exceptions** go in `scripts/size-allowlist.txt` as `path<TAB>reason`. Don't raise the limits.
 - **Not checked:** `external/`, `build/`, `research/` and generated files.
+- **Consistency:** `.\scripts\check-repo.ps1` checks what has to agree across files: the protocol and mod versions, the protocol message table, the CMake lists, the include rules from section 1, the characters from section 3, README settings against `Config.cpp`, line endings and clang-format. Run it with `check-size.ps1`. It exits non-zero on any FAIL; clang-format differences and commit messages already pushed are WARN unless `-Strict`.
 
 ## 3. C++ style
 
@@ -94,6 +95,7 @@ Count non-blank lines. **warn** means look at it in review. **fail** means split
 - **Comments:** only where the code can't say it: a workaround, an engine quirk, a threading rule, a non-obvious why. Short and plain.
   - No comments that restate the code, no section banners (`// ---- Foo ----`), no usage examples or essays at the top of headers.
   - No references to the roadmap, cards, tickets or "for now" plans. That belongs in Trello or the docs.
+- **Plain characters:** no arrows, em dashes, box drawing or emoji in code, scripts or commit messages. Docs (`*.md`) are exempt.
 
 ## 4. Mod practices
 
