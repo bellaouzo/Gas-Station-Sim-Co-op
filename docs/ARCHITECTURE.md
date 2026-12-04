@@ -83,7 +83,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`). Switches read `on`/`off` (`1`/`0` too). A file in the 0.1.0-alpha layout (`[Network]`, `[Features]`) is rewritten in the current one with its values, keeping the old file as `GSSCoop.old.ini`.
 - **`WorldSave`:** save file helpers for joining: picking the host's save (newest since its world loaded, else the slot it loaded), the "has a save Continue can load" check, and writing the host's save over a client's saves for the same level.
 - **`LogFiles`:** the per-instance log file name and pruning (the newest 20 are kept). Unit-tested.
-- **`SaveGuard`:** backs up a client's world saves (`AutoSave*`, `GameSave_*`, `SaveSlots.sav`) to `Saved/GSSCoop/` on join and puts them back later. It works on the files because the game saves from native code that no hook sees. The "armed" marker lives on disk, so a crash mid-session is recovered on the next start. Unit-tested.
+- **`SaveGuard`:** backs up a client's world saves (`AutoSave*`, `GameSave_*`, `SaveSlots.sav`) to `Saved/GSSCoop/` on join and puts them back later. The save folder follows the engine's `-saveddirsuffix=<name>` flag (`Saved_<name>`) like the game does. It works on the files because the game saves from native code that no hook sees. The "armed" marker lives on disk, so a crash mid-session is recovered on the next start. Unit-tested.
 
 #### `platform/steam/`
 - **`SteamApi`, `SteamNetworking`, `SteamCallbacks`:** the Steamworks flat API resolved at run time from the `steam_api64.dll` the game already loaded (SDK v155), with our own minimal declarations in `SteamTypes.h`. Nothing works until the game has a Steam user, and then only from the game thread. Steam runs callbacks on the engine's thread; `SteamCallbacks` copies them into a queue that `drain()` dispatches on the game thread.
@@ -202,6 +202,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 ### `scripts/launch-two.ps1` and `scripts/smoke-test.ps1`
 - `launch-two.ps1` starts two windowed instances with `GSSCOOP_ROLE` set, side by side. With `-Auto` it also sets `GSSCOOP_AUTO`, and starts the client once the host's log says it is hosting.
+- The client gets `-saveddirsuffix=Client`, so the game and the mod both use `%LOCALAPPDATA%\GSS2\Saved_Client` for it. A new folder starts as a copy of the host's `SaveGames` and `Config`. `-ClientSaves ''` shares the host's folder again.
 - `smoke-test.ps1` runs `launch-two.ps1 -Auto`, waits for the client's `joined ... as player` line and the host's `player ... joined` line, prints both logs' errors, closes the games and exits 0 or 1. Log reading is in `scripts/lib/CoopLogs.ps1`.
 
 ### `scripts/new-system.ps1`

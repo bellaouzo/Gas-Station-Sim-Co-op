@@ -85,6 +85,10 @@ try {
         Copy-Matching (Join-Path $modsRoot 'CoopProbe') 'probe-*.log' 'CoopProbe'
     }
     Copy-Matching (Join-Path $saved 'Logs') '*.log' 'Saved-Logs'
+    # launch-two.ps1 gives each client instance its own Saved_<name> folder.
+    foreach ($other in Get-ChildItem (Split-Path $saved) -Directory -Filter 'Saved_*' -ErrorAction SilentlyContinue) {
+        Copy-Matching (Join-Path $other.FullName 'Logs') '*.log' "$($other.Name)-Logs"
+    }
 
     $crashes = Join-Path $saved 'Crashes'
     if (Test-Path $crashes) {
