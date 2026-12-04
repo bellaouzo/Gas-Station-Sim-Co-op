@@ -43,7 +43,8 @@ class StationLocks
     Kind kind_of(RC::Unreal::UObject* obj);
     bool in_use(RC::Unreal::UObject* obj, Kind kind);
     bool blocks(RC::Unreal::UObject* station);
-    void claim_local(core::Session& session, core::NetId id);
+    bool claim_local(core::Session& session, core::NetId id);  // false if the host lost the race
+    void give_up(core::NetId id);
     void release_local(core::Session& session, core::NetId id);
 
     core::LockTable m_locks;

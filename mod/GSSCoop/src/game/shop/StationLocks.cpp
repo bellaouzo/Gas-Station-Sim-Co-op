@@ -3,12 +3,14 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/shop/checkout/StationUse.h"
 
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
 #include <format>
+#include <string>
 
 namespace gsscoop::game
 {
@@ -69,12 +71,6 @@ StationLocks::Kind StationLocks::kind_of(UObject* obj)
     return Kind::None;
 }
 
-static UObject* object_field(UObject* obj, const wchar_t* name)
-{
-    auto** field = obj ? obj->GetValuePtrByPropertyNameInChain<UObject*>(name) : nullptr;
-    return field && *field && !(*field)->IsUnreachable() ? *field : nullptr;
-}
-
 bool StationLocks::in_use(UObject* obj, Kind kind)
 {
     if (kind == Kind::Register)
@@ -83,8 +79,7 @@ bool StationLocks::in_use(UObject* obj, Kind kind)
         return active && *active;
     }
     // The station BP's PistolInUse stays false while the nozzle is held; the nozzle actor knows its user.
-    UObject* nozzle = object_field(object_field(obj, STR("Pistolet")), STR("ChildActor"));
-    return object_field(nozzle, STR("PistolUser")) != nullptr;
+    return nozzle_user(obj) != nullptr;
 }
 
 bool StationLocks::blocks(UObject* station)
@@ -105,17 +100,52 @@ bool StationLocks::blocks(UObject* station)
     return true;
 }
 
-void StationLocks::claim_local(core::Session& session, core::NetId id)
+bool StationLocks::claim_local(core::Session& session, core::NetId id)
 {
     if (m_role == core::Role::Client)
     {
         session.send_to_host(core::LockClaimMsg{id});
-        return;
+        return true;
     }
-    if (m_locks.holder(id) != m_local && m_locks.claim(id, m_local))
+    const bool had = m_locks.holder(id) == m_local;
+    if (!m_locks.claim(id, m_local))
+    {
+        return false;
+    }
+    if (!had)
     {
         session.broadcast(core::LockStateMsg{id, m_local});
     }
+    return true;
+}
+
+// Two players started on the station within one round trip and the other won. The blocked interaction
+// only stops the next use, so what this player already started is ended here. Only what ends without a
+// result is undone on the host: cancelling its checkout or fill would fail its real customer, which the
+// winner is serving.
+void StationLocks::give_up(core::NetId id)
+{
+    UObject* obj = m_entities ? m_entities->actor(id) : nullptr;
+    const Kind kind = obj ? kind_of(obj) : Kind::None;
+    const bool client = m_role == core::Role::Client;
+    UObject* fill = kind == Kind::Pump ? running_fill(obj) : nullptr;
+    std::string done = "nothing to end";
+    if (kind == Kind::Register && in_use(obj, kind))
+    {
+        done = !client                 ? "its checkout goes on"
+               : cancel_checkout(obj) ? "cancelled the checkout"
+                                      : "could not cancel the checkout";
+    }
+    else if (fill)
+    {
+        done = !client ? "its fill goes on" : stop_fill(fill) ? "stopped the fill" : "could not stop the fill";
+    }
+    else if (kind == Kind::Pump && nozzle_user(obj))
+    {
+        done = put_back_nozzle(obj) ? "put the nozzle back" : "could not put the nozzle back";
+    }
+    log_info(k_system, std::format("player {} won {} while this player was already using it; {}", m_locks.holder(id),
+                                   obj ? narrow(obj->GetName()) : std::format("station {}", id), done));
 }
 
 void StationLocks::release_local(core::Session& session, core::NetId id)
@@ -153,7 +183,10 @@ void StationLocks::tick(core::Session& session, EntityRegistry& entities, double
         if (using_now && !was_using)
         {
             m_using.insert(id);
-            claim_local(session, id);
+            if (!claim_local(session, id))
+            {
+                give_up(id);
+            }
         }
         else if (!using_now && was_using)
         {
@@ -219,6 +252,10 @@ void StationLocks::on_state(const core::LockStateMsg& state)
         if (state.holder == core::k_no_player)
         {
             m_block_logged.erase(state.station);
+        }
+        else if (state.holder != m_local && m_using.contains(state.station))
+        {
+            give_up(state.station);
         }
     }
 }
