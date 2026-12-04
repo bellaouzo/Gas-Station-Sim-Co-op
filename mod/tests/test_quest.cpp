@@ -39,21 +39,52 @@ TEST(quest_broadcast_sends_changes_only)
 TEST(quest_plan_follows_the_host)
 {
     const QuestLine host = line("B_C", 3, 1, 2, 5);
-    CHECK(plan_line(host, nullptr) == QuestStep::Missing);
+    CHECK(plan_line(host, nullptr, false) == QuestStep::Missing);
     QuestLine same = line("B_C", 3, 1, 2, 5);
-    CHECK(plan_line(host, &same) == QuestStep::None);
+    CHECK(plan_line(host, &same, false) == QuestStep::None);
     same.progress = 4;
-    CHECK(plan_line(host, &same) == QuestStep::SetProgress);
+    CHECK(plan_line(host, &same, false) == QuestStep::SetProgress);
     const QuestLine earlier_objective = line("A_C", 3, 0);
-    CHECK(plan_line(host, &earlier_objective) == QuestStep::FinishLocal);
-    const QuestLine earlier_quest = line("Z_C", 2, 4);
-    CHECK(plan_line(host, &earlier_quest) == QuestStep::FinishLocal);
-    const QuestLine later = line("C_C", 3, 2);
-    CHECK(plan_line(host, &later) == QuestStep::Ahead);
-    const QuestLine retro = line("R_C", -1, -1);
-    CHECK(plan_line(host, &retro) == QuestStep::Unknown);
+    CHECK(plan_line(host, &earlier_objective, false) == QuestStep::FinishLocal);
+    CHECK(plan_line(host, &earlier_objective, true) == QuestStep::FinishLocal);
+    const QuestLine later_objective = line("C_C", 3, 2);
+    CHECK(plan_line(host, &later_objective, false) == QuestStep::Ahead);
     const QuestLine between = line("", 3, -1);
-    CHECK(plan_line(host, &between) == QuestStep::None);
+    CHECK(plan_line(host, &between, false) == QuestStep::None);
+}
+
+TEST(quest_plan_orders_other_quests_by_what_this_game_finished)
+{
+    QuestLine host = line("FuelPriceBoard_C", 12, 0);
+    host.quest = "/Game/Quests/FuelPriceBoard.FuelPriceBoard";
+    QuestLine local = line("Q_46_O_01_BuyGarage_C", 46, 0);
+    local.quest = "/Game/Quests/Q_46.Q_46";
+    // The host's quest has the lower index but runs later; this game hasn't done it, so it is behind.
+    CHECK(plan_line(host, &local, false) == QuestStep::FinishLocal);
+    CHECK(plan_line(host, &local, true) == QuestStep::Ahead);
+    const QuestLine retro = line("R_C", -1, -1);
+    CHECK(plan_line(host, &retro, false) == QuestStep::FinishLocal);
+    CHECK(plan_line(host, &retro, true) == QuestStep::Ahead);
+    QuestLine unordered = line("X_C", 3, -1);
+    unordered.quest = host.quest;
+    CHECK(plan_line(host, &unordered, false) == QuestStep::FinishLocal);
+}
+
+TEST(quest_catch_up_is_bounded)
+{
+    QuestCatchUp c;
+    CHECK(c.allow("Main", "H_C", "A_C"));
+    CHECK(!c.allow("Main", "H_C", "A_C"));
+    CHECK(c.allow("Main", "H_C", "B_C"));
+    CHECK(c.allow("Other", "H_C", "A_C"));
+    for (int i = 2; i < QuestCatchUp::k_max_steps; ++i)
+    {
+        CHECK(c.allow("Main", "H_C", "S" + std::to_string(i)));
+    }
+    CHECK(!c.allow("Main", "H_C", "Late_C"));
+    CHECK(c.allow("Main", "H2_C", "Late_C"));
+    c.reset();
+    CHECK(c.allow("Main", "H2_C", "Late_C"));
 }
 
 TEST(quest_plan_leaves_uncounted_objectives_alone)
@@ -61,7 +92,7 @@ TEST(quest_plan_leaves_uncounted_objectives_alone)
     const QuestLine host = line("Mail_C", 1, 0);
     QuestLine local = line("Mail_C", 1, 0);
     local.progress = 1;
-    CHECK(plan_line(host, &local) == QuestStep::None);
+    CHECK(plan_line(host, &local, false) == QuestStep::None);
 }
 
 TEST(quest_reports_count_on_the_current_objective_only)

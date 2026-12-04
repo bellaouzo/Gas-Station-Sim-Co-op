@@ -28,6 +28,8 @@ class Quests
     // Every running quest line; empty without a quest subsystem.
     std::vector<Live> read(double now);
     void reset() { m_cache.clear(); }
+    // Whether the subsystem's FinishedObjectives holds this objective class.
+    bool finished(const std::string& objective_class, double now);
 
     // a UCountableObjectiveBase
     static bool counts(RC::Unreal::UObject* objective);

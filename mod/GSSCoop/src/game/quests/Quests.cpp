@@ -155,6 +155,18 @@ std::vector<Quests::Live> Quests::read(double now)
     return out;
 }
 
+bool Quests::finished(const std::string& objective_class, double now)
+{
+    const auto* done = field<RawArray>(m_cache.find(L"QuestSubsystem", now), STR("FinishedObjectives"));
+    if (!done || objective_class.empty())
+    {
+        return false;
+    }
+    const std::wstring wanted = widen(objective_class);
+    const auto* items = reinterpret_cast<const RawSoftPtr*>(done->data);
+    return std::any_of(items, items + done->num, [&](const RawSoftPtr& p) { return soft_ptr_path(p) == wanted; });
+}
+
 bool Quests::counts(UObject* objective)
 {
     return is_a(objective, L"CountableObjectiveBase");

@@ -117,6 +117,7 @@ class BuildingShare final : public SyncSystem
     std::vector<std::string> m_waiting_maps;
     std::map<std::string, core::StreamState> m_waiting_states;
     std::set<std::string> m_logged;
+    std::optional<double> m_upgraded_at; // when this game last took a host level by upgrading
     std::vector<Request> m_requests;
     core::PendingBuys m_pending;
 };

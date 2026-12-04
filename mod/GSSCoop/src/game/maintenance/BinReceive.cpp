@@ -101,8 +101,8 @@ void BinShare::on_state(const core::BinStateMsg& msg)
     m_applying = true;
     set_bin_level(bin, level);
     m_applying = false;
-    log_info(k_system,
-             std::format("bin {}: {} here, the host's {}", msg.bin, bin_level_text(before), bin_level_text(level)));
+    log_info(k_system, std::format("bin {} set to the host's {} (was {} here, now {})", msg.bin, bin_level_text(level),
+                                   bin_level_text(before), bin_level_text(bin_level(bin))));
 }
 
 void BinShare::on_remote_fill(core::PlayerId from, const core::BinFillMsg& msg)

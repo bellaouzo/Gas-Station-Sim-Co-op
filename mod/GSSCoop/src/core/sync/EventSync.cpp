@@ -47,7 +47,8 @@ void EventClient::on_events(const GameEventsMsg& msg)
     m_wanted = std::move(wanted);
 }
 
-EventClient::Plan EventClient::plan(const std::set<std::string>& local)
+EventClient::Plan EventClient::plan(const std::set<std::string>& running, const std::set<std::string>& present,
+                                    double now)
 {
     Plan plan;
     if (!m_synced)
@@ -56,17 +57,35 @@ EventClient::Plan EventClient::plan(const std::set<std::string>& local)
     }
     for (const auto& [cls, e] : m_wanted)
     {
-        if (!local.contains(cls) && m_starts[cls] < k_max_starts)
+        if (!running.contains(cls) && m_starts[cls] < k_max_starts)
         {
             ++m_starts[cls];
             plan.start.push_back(e);
         }
     }
-    for (const auto& cls : local)
+    for (const auto& cls : running)
     {
         if (!m_wanted.contains(cls))
         {
             plan.end.push_back(cls);
+        }
+    }
+    for (auto it = m_unwanted_since.begin(); it != m_unwanted_since.end();)
+    {
+        const bool left = present.contains(it->first) && !m_wanted.contains(it->first);
+        it = left ? std::next(it) : m_unwanted_since.erase(it);
+    }
+    for (const auto& cls : present)
+    {
+        if (m_wanted.contains(cls))
+        {
+            continue;
+        }
+        const auto [it, first] = m_unwanted_since.try_emplace(cls, now);
+        if (!first && now - it->second >= k_end_grace)
+        {
+            plan.force.push_back(cls);
+            it->second = now;
         }
     }
     return plan;
@@ -76,6 +95,7 @@ void EventClient::clear()
 {
     m_wanted.clear();
     m_starts.clear();
+    m_unwanted_since.clear();
     m_synced = false;
 }
 

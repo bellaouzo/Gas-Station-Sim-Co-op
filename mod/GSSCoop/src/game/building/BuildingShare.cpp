@@ -118,6 +118,7 @@ void BuildingShare::stop()
     m_waiting_maps.clear();
     m_waiting_states.clear();
     m_logged.clear();
+    m_upgraded_at.reset();
     m_requests.clear();
     m_pending.clear();
     m_next_poll = m_next_levels = m_next_track = 0.0;
