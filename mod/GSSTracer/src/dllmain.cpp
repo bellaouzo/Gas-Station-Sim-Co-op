@@ -25,7 +25,7 @@ class GSSTracerMod final : public RC::CppUserModBase
     GSSTracerMod()
     {
         ModName = STR("GSSTracer");
-        ModVersion = STR("0.1.0");
+        ModVersion = STR("0.1.0-alpha");
         ModDescription = STR("Research: logs Blueprint/native game function calls to a trace file.");
         ModAuthors = STR("GSSCoop contributors");
 
