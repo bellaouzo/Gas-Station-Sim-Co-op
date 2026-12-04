@@ -57,6 +57,7 @@ void OrderForward::start(core::Role role)
 void OrderForward::stop()
 {
     m_singletons.clear();
+    m_truck.clear();
     m_held.clear();
     m_baseline.clear();
     m_watching = false;
@@ -95,6 +96,7 @@ void OrderForward::tick(SyncContext& ctx)
     m_next_check = ctx.now + k_check_interval;
     if (m_role == core::Role::Host)
     {
+        m_truck.tick(game_state(ctx.now), ctx.now);
         deliver_due(ctx);
     }
     else if (m_watching)
@@ -148,6 +150,7 @@ void OrderForward::on_forwarded(SyncContext& ctx, core::PlayerId from, const cor
         log_info(k_system, std::format("player {} ordered {}: added to the pending order for the next truck; "
                                        "into the warehouse in {:.0f} s if no truck takes it",
                                        from, describe(items), k_hold_time));
+        m_truck.want();
         return;
     }
     log_warn(k_system, std::format("player {} ordered {}: no pending order to add it to here", from, describe(items)));
@@ -179,7 +182,13 @@ void OrderForward::deliver_due(SyncContext& ctx)
                      std::format("player {}'s order {} left with a truck", order.player, describe(order.items)));
             continue;
         }
+        log_warn(k_system, std::format("player {}'s order {} still pending after {:.0f} s: {}", order.player,
+                                       describe(left), k_hold_time, m_truck.status(ctx.now)));
         to_warehouse(order.player, left, pending);
+    }
+    if (read_counts(pending).empty())
+    {
+        m_truck.cancel(game_state(ctx.now));
     }
 }
 

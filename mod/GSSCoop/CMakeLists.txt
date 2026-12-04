@@ -41,6 +41,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ServeClaims.cpp
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
+    src/core/sync/VehicleCall.cpp
 
     src/net/EnetThread.cpp
     src/net/EnetTransport.cpp
@@ -134,6 +135,7 @@ add_library(${TARGET} SHARED
     src/game/shop/checkout/StationUse.cpp
 
     src/game/shop/delivery/DeliveryReplicas.cpp
+    src/game/shop/delivery/DeliveryQueue.cpp
     src/game/shop/delivery/DeliveryShare.cpp
     src/game/shop/delivery/OrderForward.cpp
     src/game/shop/delivery/OrderProbe.cpp

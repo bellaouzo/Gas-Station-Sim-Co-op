@@ -76,7 +76,17 @@ void FuelOrderForward::install(HookRegistry& hooks)
         {
             on_order(call.self());
         }
+        else if (m_running && m_role == core::Role::Host)
+        {
+            m_probe.before(m_singletons.find(L"GSSGameState", m_now), m_now, "TryOrderFuel");
+        }
         return false;
+    });
+    hooks.post(k_order, k_system, [this](HookCall&) {
+        if (m_running && m_role == core::Role::Host)
+        {
+            m_probe.after();
+        }
     });
 }
 
@@ -104,6 +114,8 @@ void FuelOrderForward::stop()
     m_running = false;
     m_singletons.clear();
     m_tank.forget();
+    m_tanker.clear();
+    m_probe.clear();
     m_held.clear();
     m_baseline.reset();
     m_watching = false;
@@ -126,6 +138,10 @@ UObject* FuelOrderForward::pending_fuel(double now)
 void FuelOrderForward::tick(SyncContext& ctx)
 {
     m_now = ctx.now;
+    if (m_running && m_role == core::Role::Host)
+    {
+        m_probe.tick(ctx.now);
+    }
     if (!m_running || ctx.now < m_next_check)
     {
         return;
@@ -219,6 +235,7 @@ void FuelOrderForward::on_forwarded(SyncContext& ctx, core::PlayerId from, const
     {
         m_held.set_known(*after);
         m_held.add(from, added, ctx.now + k_hold_time);
+        m_tanker.want();
         log_info(k_system, std::format("player {} ordered {:.1f} L of fuel: added to the pending fuel ({:.1f} L "
                                        "now) for the next tanker; into the tank in {:.0f} s if no tanker takes it",
                                        from, added, *after, k_hold_time));
@@ -237,6 +254,7 @@ void FuelOrderForward::on_forwarded(SyncContext& ctx, core::PlayerId from, const
 
 void FuelOrderForward::follow_pending(SyncContext& ctx)
 {
+    m_tanker.tick(m_singletons.find(L"GSSGameState", ctx.now), ctx.now);
     UObject* pending = pending_fuel(ctx.now);
     const auto level = read_pending(pending);
     if (!level)
@@ -248,10 +266,12 @@ void FuelOrderForward::follow_pending(SyncContext& ctx)
         log_info(k_system,
                  std::format("player {}'s fuel order: {:.1f} L left with a tanker", part.player, part.litres));
     }
+    bool poured = false;
     for (const auto& order : m_held.take_due(ctx.now, *level))
     {
-        log_info(k_system, std::format("player {}'s fuel order: {:.1f} L still pending after {:.0f} s", order.player,
-                                       order.litres, k_hold_time));
+        log_warn(k_system, std::format("player {}'s fuel order: {:.1f} L still pending after {:.0f} s: {}",
+                                       order.player, order.litres, k_hold_time, m_tanker.status(ctx.now)));
+        poured = true;
         if (!pour(order.player, order.litres, pending, ctx.now))
         {
             m_held.add(order.player, order.litres, ctx.now + k_retry_time);
@@ -260,6 +280,10 @@ void FuelOrderForward::follow_pending(SyncContext& ctx)
     if (const auto now_pending = read_pending(pending))
     {
         m_held.set_known(*now_pending);
+        if (poured && *now_pending < k_epsilon)
+        {
+            m_tanker.cancel(m_singletons.find(L"GSSGameState", ctx.now));
+        }
     }
 }
 

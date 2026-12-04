@@ -1,9 +1,11 @@
 #pragma once
 // Products ordered on a client. Its game pays from the shared wallet and leaves the goods pending, but no
 // truck comes on a client, whose spawn tick is skipped. The client takes the goods out and sends them to
-// the host, which puts them into its own pending order so its next truck takes them along. What is still
-// pending after a while goes straight into the warehouse (docs/systems/orders.md). Game thread only.
+// the host, which puts them into its own pending order and queues its products truck, which takes them
+// along. What is still pending after a while goes straight into the warehouse (docs/systems/orders.md).
+// Game thread only.
 #include "core/sync/DeliverySync.h"
+#include "DeliveryQueue.h"
 #include "game/mirror/MirrorTargets.h"
 #include "game/SyncSystem.h"
 
@@ -37,8 +39,10 @@ class OrderForward
 
     core::Role m_role{core::Role::Host};
     SingletonCache m_singletons;
-    core::HeldOrders m_held;      // host
-    core::StockCounts m_baseline; // client: the pending order before this player's order
+    DeliveryQueue m_truck{"delivery", "/Game/Blueprints/Vehicles/ProductsTruck_BP.ProductsTruck_BP_C",
+                          "products truck"}; // host
+    core::HeldOrders m_held;                 // host
+    core::StockCounts m_baseline;            // client: the pending order before this player's order
     double m_watch_until{};
     double m_next_check{};
     bool m_forwarded{};

@@ -53,6 +53,7 @@ add_executable(GSSCoopTests
     test_router.cpp
     test_stock_replica.cpp
     test_delivery.cpp
+    test_vehicle_call.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -86,6 +87,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ServeClaims.cpp"
     "${COOP_SRC}/core/sync/StockReplica.cpp"
     "${COOP_SRC}/core/sync/StockSync.cpp"
+    "${COOP_SRC}/core/sync/VehicleCall.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"
     "${COOP_SRC}/net/MultiTransport.cpp"

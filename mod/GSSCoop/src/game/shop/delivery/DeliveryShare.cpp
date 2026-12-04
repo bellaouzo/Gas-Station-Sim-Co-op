@@ -61,7 +61,7 @@ void DeliveryShare::install(HookRegistry& hooks)
         }
         if (m_role == core::Role::Host)
         {
-            m_probe.before(m_orders.game_state(m_now), m_now);
+            m_probe.before(m_orders.game_state(m_now), m_now, "TryOrderProducts");
             return false;
         }
         if (!client_active() || !m_orders.on_order(call.self(), m_client.truck_on_road(), m_now))
