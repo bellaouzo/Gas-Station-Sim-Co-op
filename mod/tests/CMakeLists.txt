@@ -64,6 +64,9 @@ add_executable(GSSCoopTests
     test_events.cpp
     test_map_purchase.cpp
     test_trunk.cpp
+    test_tool_rows.cpp
+    test_tool_log.cpp
+    test_save_backups.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -109,6 +112,10 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ToolSync.cpp"
     "${COOP_SRC}/core/sync/TrunkSync.cpp"
     "${COOP_SRC}/core/sync/VehicleCall.cpp"
+    "${COOP_SRC}/core/tools/ClockJump.cpp"
+    "${COOP_SRC}/core/tools/Pins.cpp"
+    "${COOP_SRC}/core/tools/ToolLog.cpp"
+    "${COOP_SRC}/core/tools/ToolRows.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"
     "${COOP_SRC}/net/MultiTransport.cpp"
@@ -116,6 +123,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/net/SteamTransport.cpp"
     "${COOP_SRC}/platform/Config.cpp"
     "${COOP_SRC}/platform/LogFiles.cpp"
+    "${COOP_SRC}/platform/SaveBackups.cpp"
     "${COOP_SRC}/platform/SaveGuard.cpp"
     "${COOP_SRC}/platform/WorldSave.cpp"
     "${COOP_SRC}/platform/steam/SteamApi.cpp"

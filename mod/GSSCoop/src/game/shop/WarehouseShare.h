@@ -60,6 +60,9 @@ class WarehouseShare final : public SyncSystem
     std::set<std::pair<core::PlayerId, std::string>> m_owed;
 };
 
+// The inventory the warehouse racks show, or null. Searches every rack; cache the result.
+RC::Unreal::UObject* find_warehouse_inventory();
+
 // Item class path to quantity, summed over a UInventoryComponent's slots.
 core::StockCounts inventory_counts(RC::Unreal::UObject* inventory);
 

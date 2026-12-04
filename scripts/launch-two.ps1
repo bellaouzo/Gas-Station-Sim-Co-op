@@ -143,6 +143,7 @@ try {
     for ($i = 0; $i -lt $Count; $i++) {
         $role = if ($i -eq 0) { 'host' } else { 'client' }
         $env:GSSCOOP_ROLE = $role
+        $env:GSSCOOP_HOST_TOOLS = '1'
         if ($Auto) { $env:GSSCOOP_AUTO = if ($i -eq 0) { 'host' } else { 'join:127.0.0.1' } }
         $x = $main.X + $i * $colW
         $launchArgs = @('-windowed', "-ResX=$resX", "-ResY=$resY", "-WinX=$x", "-WinY=$($main.Y)", '-log')
@@ -170,6 +171,7 @@ try {
 finally {
     Remove-Item Env:GSSCOOP_ROLE -ErrorAction SilentlyContinue
     Remove-Item Env:GSSCOOP_AUTO -ErrorAction SilentlyContinue
+    Remove-Item Env:GSSCOOP_HOST_TOOLS -ErrorAction SilentlyContinue
 }
 
 # The game window only appears once the engine is up; wait for every instance's windows.

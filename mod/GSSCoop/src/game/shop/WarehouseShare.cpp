@@ -88,6 +88,23 @@ UObject* WarehouseShare::inventory(double now)
         return nullptr;
     }
     m_next_search = now + k_search_interval;
+    UObject* inv = find_warehouse_inventory();
+    if (!inv)
+    {
+        return nullptr;
+    }
+    m_inventory = FWeakObjectPtr(inv);
+    if (!std::exchange(m_owner_logged, true))
+    {
+        UObject* outer = inv->GetOuterPrivate();
+        log_info("warehouse", std::format("warehouse inventory is {} on {}", narrow(inv->GetName()),
+                                          outer ? narrow(outer->GetFullName()) : std::string("?")));
+    }
+    return inv;
+}
+
+UObject* find_warehouse_inventory()
+{
     // The warehouse racks show this inventory and redraw when it changes, so they lead to it without
     // knowing which object owns it.
     std::vector<UObject*> racks;
@@ -101,13 +118,6 @@ UObject* WarehouseShare::inventory(double now)
         auto** inv = rack->GetValuePtrByPropertyNameInChain<UObject*>(STR("Inventory"));
         if (inv && *inv && !(*inv)->IsUnreachable())
         {
-            m_inventory = FWeakObjectPtr(*inv);
-            if (!std::exchange(m_owner_logged, true))
-            {
-                UObject* outer = (*inv)->GetOuterPrivate();
-                log_info("warehouse", std::format("warehouse inventory is {} on {}", narrow((*inv)->GetName()),
-                                                  outer ? narrow(outer->GetFullName()) : std::string("?")));
-            }
             return *inv;
         }
     }

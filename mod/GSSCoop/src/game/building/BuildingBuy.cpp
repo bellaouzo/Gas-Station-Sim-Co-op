@@ -114,9 +114,21 @@ bool BuildingShare::can_unlock(const std::string& map)
     return MapUnlocks::camera_for(map) || m_streams.state(map, m_now);
 }
 
+std::string BuildingShare::unlock_for_host_tools(const std::string& map, double now)
+{
+    m_now = now;
+    return unlock_map(map);
+}
+
+bool BuildingShare::can_unlock_now(const std::string& map, double now)
+{
+    m_now = now;
+    return can_unlock(map);
+}
+
 std::string BuildingShare::unlock_map(const std::string& map)
 {
-    UObject* gs = m_running && m_role == core::Role::Host ? m_buildings.game_state(m_now) : nullptr;
+    UObject* gs = !m_running || m_role == core::Role::Host ? m_buildings.game_state(m_now) : nullptr;
     UObject* camera = gs ? MapUnlocks::camera_for(map) : nullptr;
     if (!gs)
     {
