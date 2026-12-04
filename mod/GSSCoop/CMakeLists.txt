@@ -39,6 +39,7 @@ add_library(${TARGET} SHARED
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
     src/core/sync/PuppetLooks.cpp
+    src/core/sync/QuestSync.cpp
     src/core/sync/ServeClaims.cpp
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
@@ -114,6 +115,9 @@ add_library(${TARGET} SHARED
     src/game/players/LocalPlayer.cpp
     src/game/players/PuppetLooks.cpp
     src/game/players/PuppetManager.cpp
+
+    src/game/quests/QuestShare.cpp
+    src/game/quests/Quests.cpp
 
     src/game/session/ClientSaves.cpp
     src/game/session/NetStack.cpp

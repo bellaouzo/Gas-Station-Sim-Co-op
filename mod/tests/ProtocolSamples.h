@@ -125,6 +125,16 @@ inline std::vector<core::Message> every_message()
                       "/Game/Sounds/Pour.Pour", origin},
         TankerHoseMsg{91, k_hose_gone, "", {}, "", {}},
         WorldTogglesMsg{{ToggleState{0, {120.f, -4500.5f, 30.f}, 1}, ToggleState{5, {-300.f, 20.f, 0.f}, 2}}},
+        QuestStateMsg{
+            {QuestLine{"/Game/Quests/MainQuestLine/MainQuestLine.MainQuestLine",
+                       "/Game/Quests/MainQuestLine/Quest_46_BuyGarage/MainGame_Q_46_BuyGarage.MainGame_Q_46_BuyGarage",
+                       "/Game/Quests/MainQuestLine/Quest_46_BuyGarage/"
+                       "MainGame_Q_46_O_01_BuyGarage.MainGame_Q_46_O_01_BuyGarage_C",
+                       45, 0, 2, 5, true},
+             QuestLine{"/Game/Quests/Side/SideLine.SideLine", "", "", -1, -1, 0, 0, false}}},
+        QuestStateMsg{},
+        QuestReportMsg{"/Game/Quests/Q_01/Q_01_O_02_Trash.Q_01_O_02_Trash_C", 3, false},
+        QuestReportMsg{"/Game/Quests/Q_01/Q_01_O_03_Mail.Q_01_O_03_Mail_C", 0, true},
     };
 }
 

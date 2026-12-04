@@ -51,6 +51,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         // A client's price reaches the others as the host's forwarded call.
         {&m_fuel_price, [](const Config& c) { return c.replay_host_calls; }, true},
         {&m_toggles, [](const Config& c) { return c.share_doors; }, false},
+        {&m_quests, [](const Config&) { return true; }, false},
         {&m_actions, [](const Config&) { return true; }, false},
     };
     m_router.on<core::EntityBindMsg>(

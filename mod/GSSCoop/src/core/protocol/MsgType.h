@@ -65,6 +65,8 @@ enum class MsgType : std::uint8_t
     PalletCarry = 134,
     DeliveryComing = 135,
     WorldToggles = 140,
+    QuestState = 170,
+    QuestReport = 171,
 };
 
 } // namespace gsscoop::core

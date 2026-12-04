@@ -23,6 +23,7 @@ Current as of protocol 31. Each row can be switched off in `GSSCoop.ini` with th
 | Fuel prices | One fuel price for everyone. Any player can change it on a price board: a client's change is made by the host's board, so the pumps close and reopen only in the host's game. Every player's price signs show the price in use, and clients are brought back to the host's prices every second. | `CopyHostValues`, `RepeatHostEvents` |
 | Fuel tank | One station fuel tank for everyone. Fuelling a car drains it on every screen, and a tanker fills it for everyone. A client can open the tank's valve for the host's tanker and sees its hose and pour. A client's own fuel order goes to the host, which sends a tanker for it (straight into the tank if none comes within 90 s). The airport tank isn't shared. | `ShareFuelTank` |
 | Doors and switches | The warehouse door lever, the warehouse side door, the station's open sign, the car wash levers and the sewer doors and switches follow the host's game. A client's click is made by the host's own door or lever, so a delivery truck drives in whoever opens the warehouse. A locked side door opens only with the host's key. | `ShareDoors` |
+| Quests | The host's quest lines, objectives and counts show for everyone. A client's own progress on a player objective (buying, clearing trash, reading a mail) is made in the host's game, and rewards are paid once, by the host. Customers served by a client count once, through the host's game. Always on. | none |
 | Popularity | The host's popularity level and progress, copied every second. The number by the cash on a client's HUD follows it. | `CopyHostValues` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
@@ -31,7 +32,7 @@ Current as of protocol 31. Each row can be switched off in `GSSCoop.ini` with th
 - **Trash, tools and the delivery pallet in hand.** Picking up and throwing trash, bags and tools still happen only in your own game.
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **Random events and trunk loot.** Tourist buses come as the host's customers, but graffiti and sandstorms happen only in the host's game, and trunks of the host's cars are empty for clients.
-- **Employees, extra features, moving or placing shelves and decorations, hiding owned decorations, and quest progress** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
+- **Employees, extra features, moving or placing shelves and decorations, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
 - **Saves.** The host's save doesn't record co-op state yet. Clients' own saves are protected (see Playing), and quick load (F9) is off for them while joined.
 
 ## Compatibility

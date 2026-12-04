@@ -1,0 +1,314 @@
+#include "QuestShare.h"
+
+#include "game/engine/ActorRead.h"
+#include "game/engine/HookRegistry.h"
+#include "game/engine/Log.h"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using RC::Unreal::UObject;
+
+constexpr const char* k_system = "quests";
+constexpr double k_poll_interval = 0.5;
+
+std::vector<core::QuestLine> lines_of(const std::vector<Quests::Live>& live)
+{
+    std::vector<core::QuestLine> out;
+    out.reserve(live.size());
+    for (const auto& l : live)
+    {
+        out.push_back(l.line);
+    }
+    return out;
+}
+
+const Quests::Live* live_line(const std::vector<Quests::Live>& live, const std::string& line)
+{
+    const auto it = std::find_if(live.begin(), live.end(), [&](const Quests::Live& l) { return l.line.line == line; });
+    return it == live.end() ? nullptr : &*it;
+}
+
+std::string describe(const core::QuestLine& l)
+{
+    if (l.objective.empty())
+    {
+        return short_name(l.line) + " (between objectives)";
+    }
+    std::string text = short_name(l.line) + ": " + short_name(l.objective);
+    if (l.max > 0)
+    {
+        text += std::format(" {}/{}", l.progress, l.max);
+    }
+    return text;
+}
+
+} // namespace
+
+void QuestShare::install(HookRegistry& hooks)
+{
+    constexpr const char* k_finish = "/Script/GSS2.ObjectiveBase:FinishObjective";
+    hooks.block(k_finish, k_system, [this](HookCall& call) { return blocks_finish(call.self()); });
+    hooks.pre(k_finish, k_system, [this](HookCall& call) { drop_rewards(call.self()); });
+    hooks.pre("/Script/GSS2.ObjectiveBase:StartObjective", k_system,
+              [this](HookCall& call) { drop_rewards(call.self()); });
+}
+
+void QuestShare::routes(SyncRouter& router)
+{
+    router.on<core::QuestStateMsg>([this](SyncContext&, core::PlayerId, const core::QuestStateMsg& m) { on_state(m); });
+    router.on<core::QuestReportMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::QuestReportMsg& m) { on_report(ctx, from, m); });
+}
+
+void QuestShare::start(SyncContext& ctx)
+{
+    stop();
+    SyncSystem::start(ctx);
+}
+
+void QuestShare::stop()
+{
+    SyncSystem::stop();
+    m_quests.reset();
+    m_next_poll = 0.0;
+    m_broadcast.reset();
+    m_host_lines.clear();
+    m_have_host = false;
+    m_watch.reset();
+    m_reports.clear();
+    m_noted.clear();
+    m_applying = false;
+}
+
+bool QuestShare::blocks_finish(UObject* objective)
+{
+    if (!client_session() || !objective)
+    {
+        return false;
+    }
+    if (m_applying)
+    {
+        return false;
+    }
+    const std::string path = class_path(objective);
+    if (Quests::host_decides(objective) || Quests::counts(objective))
+    {
+        note_once("skip " + path, std::format("{} would finish here; the host's game decides it", short_name(path)));
+        return true;
+    }
+    if (m_noted.insert("done " + path).second)
+    {
+        m_reports.push_back(core::QuestReportMsg{path, 0, true});
+        log_info(k_system, std::format("this player finished {}; sent to the host, which finishes and pays it",
+                                       short_name(path)));
+    }
+    return true;
+}
+
+void QuestShare::drop_rewards(UObject* objective)
+{
+    if (!client_session() || !objective)
+    {
+        return;
+    }
+    if (const int dropped = Quests::drop_rewards(objective); dropped > 0)
+    {
+        log_info(k_system, std::format("took {} paying actions out of {} here; the host pays them", dropped,
+                                       short_name(class_path(objective))));
+    }
+}
+
+void QuestShare::tick(SyncContext& ctx)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    for (auto& report : std::exchange(m_reports, {}))
+    {
+        ctx.out.to_host(std::move(report));
+    }
+    if (ctx.now < m_next_poll)
+    {
+        return;
+    }
+    m_next_poll = ctx.now + k_poll_interval;
+    if (m_role == core::Role::Host)
+    {
+        host_poll(ctx);
+    }
+    else
+    {
+        client_poll(ctx);
+    }
+}
+
+void QuestShare::host_poll(SyncContext& ctx)
+{
+    const auto lines = lines_of(m_quests.read(ctx.now));
+    if (!m_broadcast.changed(lines))
+    {
+        return;
+    }
+    ctx.out.broadcast(core::QuestStateMsg{lines});
+    for (const auto& l : lines)
+    {
+        if (l.followed)
+        {
+            log_info(k_system, std::format("sent quest state, {} ({} lines)", describe(l), lines.size()));
+        }
+    }
+}
+
+void QuestShare::on_join(SyncContext& ctx, core::PlayerId id)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    const auto lines = lines_of(m_quests.read(ctx.now));
+    ctx.out.to_player(id, core::QuestStateMsg{lines});
+    log_info(k_system, std::format("sent player {} the {} quest lines", id, lines.size()));
+}
+
+void QuestShare::on_report(SyncContext& ctx, core::PlayerId from, const core::QuestReportMsg& report)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    const auto live = m_quests.read(ctx.now);
+    const auto lines = lines_of(live);
+    const core::QuestVerdict verdict = core::judge_report(report, lines);
+    const auto it = std::find_if(live.begin(), live.end(),
+                                 [&](const Quests::Live& l) { return l.line.objective == report.objective; });
+    const std::string name = short_name(report.objective);
+    if (verdict.kind == core::QuestVerdict::Kind::Ignore || it == live.end() || !it->objective)
+    {
+        log_info(k_system, std::format("player {} reported {} (+{}, done {}), not the current objective here; ignored",
+                                       from, name, report.added, report.done));
+        return;
+    }
+    if (verdict.kind == core::QuestVerdict::Kind::AddProgress)
+    {
+        const bool ok = Quests::add_progress(it->objective, verdict.added);
+        log_info(k_system, std::format("player {} added {} to {}{}", from, verdict.added, name, ok ? "" : " (failed)"));
+    }
+    else
+    {
+        const bool ok = Quests::finish(it->objective);
+        log_info(k_system, std::format("player {} finished {}; finished here{}", from, name, ok ? "" : " (failed)"));
+    }
+    m_next_poll = 0.0;
+}
+
+void QuestShare::on_state(const core::QuestStateMsg& state)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    if (!std::exchange(m_have_host, true))
+    {
+        log_info(k_system, std::format("following the host's {} quest lines", state.lines.size()));
+    }
+    m_host_lines = state.lines;
+    m_watch.host_state_arrived();
+    m_next_poll = 0.0;
+}
+
+void QuestShare::client_poll(SyncContext& ctx)
+{
+    const auto local = m_quests.read(ctx.now);
+    if (local.empty())
+    {
+        return;
+    }
+    report_progress(ctx, local);
+    if (!m_have_host)
+    {
+        return;
+    }
+    for (const auto& host : m_host_lines)
+    {
+        follow(host, live_line(local, host.line));
+    }
+}
+
+void QuestShare::report_progress(SyncContext& ctx, const std::vector<Quests::Live>& local)
+{
+    for (const auto& l : local)
+    {
+        if (l.line.max <= 0 || l.line.objective.empty() || Quests::host_decides(l.objective))
+        {
+            continue;
+        }
+        if (const auto rise = m_watch.observe(l.line.objective, l.line.progress))
+        {
+            ctx.out.to_host(core::QuestReportMsg{l.line.objective, std::min(*rise, core::k_max_quest_step), false});
+            log_info(k_system,
+                     std::format("this player added {} to {}; sent to the host", *rise, short_name(l.line.objective)));
+        }
+    }
+}
+
+void QuestShare::follow(const core::QuestLine& host, const Quests::Live* local)
+{
+    const core::QuestStep step = core::plan_line(host, local ? &local->line : nullptr);
+    switch (step)
+    {
+    case core::QuestStep::SetProgress: {
+        const core::QuestLine& mine = local->line;
+        if (m_watch.awaiting(mine.objective) && host.progress < mine.progress)
+        {
+            return;
+        }
+        Quests::set_progress(local->objective, host.progress, host.max, host.progress > mine.progress);
+        m_watch.set_known(mine.objective, host.progress);
+        log_verbose(k_system, std::format("took the host's count, {}", describe(host)));
+        return;
+    }
+    case core::QuestStep::FinishLocal: {
+        const std::string name = short_name(local->line.objective);
+        drop_rewards(local->objective);
+        m_applying = true;
+        const bool ok = Quests::finish(local->objective);
+        m_applying = false;
+        log_info(k_system, std::format("finished {} to catch up with the host's {}{}", name, describe(host),
+                                       ok ? "" : " (failed)"));
+        return;
+    }
+    case core::QuestStep::Ahead:
+        note_once("ahead " + local->line.objective,
+                  std::format("this game is past the host's {} on {}; waiting for the host", describe(host),
+                              short_name(local->line.objective)));
+        return;
+    case core::QuestStep::Unknown:
+        note_once("unknown " + local->line.objective, std::format("can't order {} against the host's {}; left alone",
+                                                                  short_name(local->line.objective), describe(host)));
+        return;
+    case core::QuestStep::Missing:
+        note_once("missing " + host.line,
+                  std::format("the host runs quest line {}, this game doesn't", short_name(host.line)));
+        return;
+    case core::QuestStep::None:
+        return;
+    }
+}
+
+void QuestShare::note_once(const std::string& key, const std::string& message)
+{
+    if (m_noted.insert(key).second)
+    {
+        log_info(k_system, message);
+    }
+}
+
+} // namespace gsscoop::game

@@ -57,6 +57,7 @@ add_executable(GSSCoopTests
     test_vehicle_call.cpp
     test_tanker_hose.cpp
     test_toggles.cpp
+    test_quest.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -88,6 +89,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/MoneySync.cpp"
     "${COOP_SRC}/core/sync/NozzleTable.cpp"
     "${COOP_SRC}/core/sync/PuppetLooks.cpp"
+    "${COOP_SRC}/core/sync/QuestSync.cpp"
     "${COOP_SRC}/core/sync/ServeClaims.cpp"
     "${COOP_SRC}/core/sync/StockReplica.cpp"
     "${COOP_SRC}/core/sync/StockSync.cpp"

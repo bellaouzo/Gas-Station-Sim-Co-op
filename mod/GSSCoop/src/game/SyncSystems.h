@@ -15,6 +15,7 @@
 #include "game/mirror/FieldMirror.h"
 #include "game/Notices.h"
 #include "game/players/PuppetManager.h"
+#include "game/quests/QuestShare.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/delivery/DeliveryShare.h"
 #include "game/shop/delivery/PalletCarry.h"
@@ -121,6 +122,7 @@ class SyncSystems
     BuildingShare m_building{m_actions};
     FuelPriceShare m_fuel_price{m_actions};
     ToggleShare m_toggles{m_actions};
+    QuestShare m_quests;
     // In tick order; stopped in reverse.
     std::vector<Entry> m_list;
     SyncRouter m_router;

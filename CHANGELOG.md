@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Client PCs show deliveries:** a client's office PC shows the host's products truck and tanker on the road, from the moment the host queues them until they are unloaded or have poured. Protocol 31 (`DeliveryComing`).
 - **Tanker hose on clients:** a client sees the host's tanker put its hose into the station tank and hears the pour, and someone joining mid-pour sees it too. Protocol 31 (`TankerHose`).
 - **Doors, levers and switches:** the warehouse door lever and side door, the open sign, the car wash levers and the sewer doors and switches follow the host. A client's click is made in the host's game, so the host's delivery truck drives into the warehouse when a client opens it. Setting `ShareDoors`, on by default. Protocol 31 (`WorldToggles`, action 30).
+- **Shared quests:** clients follow the host's quest lines, objectives and counts. A client's own progress on a player objective goes to the host, and quest rewards are paid once, by the host. Protocol 31 (`QuestState`, `QuestReport`).
 - **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
 
 ### Changed
