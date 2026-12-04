@@ -44,4 +44,15 @@ struct TankDeltaMsg
     bool valid() const { return magazine < k_fuel_magazine_count && plausible_tank_delta(delta); }
 };
 
+// Fuel a client ordered, taken out of its own pending fuel; the host's tanker brings it.
+struct FuelOrderMsg
+{
+    static constexpr MsgType k_type = MsgType::FuelOrder;
+    std::uint8_t magazine{};
+    float litres{};
+
+    static constexpr auto k_fields = std::tuple{&FuelOrderMsg::magazine, &FuelOrderMsg::litres};
+    bool valid() const { return magazine < k_fuel_magazine_count && plausible_tank_delta(litres) && litres > 0.f; }
+};
+
 } // namespace gsscoop::core

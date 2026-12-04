@@ -29,6 +29,7 @@ add_library(${TARGET} SHARED
     src/core/sync/EntityTable.cpp
     src/core/sync/FieldSync.cpp
     src/core/sync/FuelPriceSync.cpp
+    src/core/sync/FuelOrderSync.cpp
     src/core/sync/FuelTankSync.cpp
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
@@ -113,6 +114,7 @@ add_library(${TARGET} SHARED
     src/game/session/SaveShare.cpp
     src/game/session/WorldJoin.cpp
 
+    src/game/shop/FuelOrderForward.cpp
     src/game/shop/FuelPriceShare.cpp
     src/game/shop/FuelTank.cpp
     src/game/shop/FuelTankShare.cpp
