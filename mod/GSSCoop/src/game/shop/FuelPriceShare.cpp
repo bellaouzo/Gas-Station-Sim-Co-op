@@ -188,7 +188,11 @@ void FuelPriceShare::send_requests(SyncContext& ctx)
 
 float FuelPriceShare::sell_price(std::uint8_t fuel_type)
 {
-    UObject* traffic = m_singletons.find(L"TrafficManagerSubsystem", m_now);
+    return fuel_sell_price(m_singletons.find(L"TrafficManagerSubsystem", m_now), fuel_type);
+}
+
+float fuel_sell_price(UObject* traffic, std::uint8_t fuel_type)
+{
     FunctionCall get(traffic, STR("GetFuelSellPrice"));
     if (!traffic || !get.set<std::uint8_t>("FuelType", fuel_type) || !get.invoke())
     {

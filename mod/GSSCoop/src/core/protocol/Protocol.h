@@ -4,6 +4,7 @@
 #include "Checks.h"
 #include "core/Types.h"
 #include "CustomerMessages.h"
+#include "FuelMessages.h"
 #include "ItemMessages.h"
 #include "MirrorMessages.h"
 #include "MsgType.h"
@@ -275,14 +276,15 @@ struct ActionAppliedMsg
     bool valid() const { return action != 0; }
 };
 
-using Message = std::variant<
-    HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, GoodbyeMsg, TransformMsg, EntityBindMsg,
-    EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg, ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg,
-    LockClaimMsg, LockReleaseMsg, LockStateMsg, NozzlePoseMsg, WarehouseContentsMsg, WarehouseStockMsg,
-    WarehouseDeltaMsg, ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg, CustomerGoneMsg,
-    AiTransformsMsg, CustomerAnimMsg, CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg,
-    WorldBeginMsg, WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg, ItemAnnounceMsg,
-    ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg, ItemGoneMsg, BuildingLevelMsg, MapUnlockedMsg, LevelStateMsg>;
+using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, GoodbyeMsg, TransformMsg,
+                             EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg, ShelfContentsMsg,
+                             ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg, LockStateMsg, NozzlePoseMsg,
+                             WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg, ActionRequestMsg,
+                             ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg, CustomerGoneMsg, AiTransformsMsg,
+                             CustomerAnimMsg, CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg,
+                             WorldBeginMsg, WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg,
+                             ItemAnnounceMsg, ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg, ItemGoneMsg,
+                             BuildingLevelMsg, MapUnlockedMsg, LevelStateMsg, TankLevelMsg, TankDeltaMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

@@ -27,6 +27,9 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_clock, [](const Config& c) { return c.sync_time; }, false},
         {&m_shelves, [](const Config& c) { return c.share_shelves; }, false},
         {&m_warehouse, [](const Config& c) { return c.share_warehouse; }, false},
+        {&m_fuel_tank, [](const Config& c) { return c.share_fuel_tank; }, false},
+        // A client sees the host's tanker only with shared customers.
+        {&m_fuel_valve, [](const Config& c) { return c.share_fuel_tank && c.share_customers; }, false},
         {&m_locks, [](const Config& c) { return c.lock_stations; }, false},
         {&m_nozzles, [](const Config& c) { return c.sync_players; }, false},
         {&m_items, [](const Config& c) { return c.share_items; }, false},

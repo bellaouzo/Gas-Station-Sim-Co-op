@@ -8,6 +8,7 @@
 #include "game/mirror/MirrorTargets.h"
 #include "game/SyncSystem.h"
 
+#include <cstdint>
 #include <map>
 #include <span>
 #include <string>
@@ -59,5 +60,8 @@ class FuelPriceShare final : public SyncSystem
     std::vector<Request> m_requests;
     std::map<std::string, float> m_drawn; // board name: the price last drawn on its sign
 };
+
+// The price per litre customers pay now, from the TrafficManagerSubsystem; 0 if it can't be read.
+float fuel_sell_price(RC::Unreal::UObject* traffic, std::uint8_t fuel_type);
 
 } // namespace gsscoop::game

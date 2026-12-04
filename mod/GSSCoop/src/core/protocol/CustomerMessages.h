@@ -201,13 +201,15 @@ struct CheckoutResultMsg
     NetId customer{k_no_entity};
     std::uint8_t result{}; // ETaskResult
     float money{};         // what the game would have paid, tip included
+    float spent_fuel{};    // litres pumped; 0 for a register
 
-    static constexpr auto k_fields = std::tuple{&CheckoutResultMsg::station, &CheckoutResultMsg::customer,
-                                                &CheckoutResultMsg::result, &CheckoutResultMsg::money};
+    static constexpr auto k_fields =
+        std::tuple{&CheckoutResultMsg::station, &CheckoutResultMsg::customer, &CheckoutResultMsg::result,
+                   &CheckoutResultMsg::money, &CheckoutResultMsg::spent_fuel};
     bool valid() const
     {
         return station != k_no_entity && customer != k_no_entity && result <= k_task_result_max &&
-               std::isfinite(money) && money >= 0.f && money <= k_max_checkout_money;
+               std::isfinite(money) && money >= 0.f && money <= k_max_checkout_money && plausible_litres(spent_fuel);
     }
 };
 

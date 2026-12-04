@@ -31,4 +31,12 @@ inline bool plausible_time(double t)
     return std::isfinite(t) && t >= 0.0;
 }
 
+// Litres of fuel: a station tank holds a few hundred, so anything past this is garbage.
+inline constexpr float k_max_litres = 1'000'000.f;
+
+inline bool plausible_litres(float litres)
+{
+    return std::isfinite(litres) && litres >= 0.f && litres <= k_max_litres;
+}
+
 } // namespace gsscoop::core

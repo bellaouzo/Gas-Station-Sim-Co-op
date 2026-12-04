@@ -47,6 +47,7 @@ add_executable(GSSCoopTests
     test_nozzle.cpp
     test_building.cpp
     test_fuel_price.cpp
+    test_fuel_tank.cpp
     test_puppet_looks.cpp
     test_router.cpp
     test_stock_replica.cpp
@@ -70,6 +71,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/EntityTable.cpp"
     "${COOP_SRC}/core/sync/FieldSync.cpp"
     "${COOP_SRC}/core/sync/FuelPriceSync.cpp"
+    "${COOP_SRC}/core/sync/FuelTankSync.cpp"
     "${COOP_SRC}/core/sync/Interpolator.cpp"
     "${COOP_SRC}/core/sync/ItemMotion.cpp"
     "${COOP_SRC}/core/sync/ItemTable.cpp"

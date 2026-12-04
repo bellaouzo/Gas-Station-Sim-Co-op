@@ -308,11 +308,12 @@ TEST(fields_match_the_old_customer_layout)
                  w.str("B");
                  w.u32(1);
              }));
-    CHECK_EQ(encode(CheckoutResultMsg{7, 51, 2, 12.5f}), golden(MsgType::CheckoutResult, [](auto& w) {
+    CHECK_EQ(encode(CheckoutResultMsg{7, 51, 2, 12.5f, 4.25f}), golden(MsgType::CheckoutResult, [](auto& w) {
                  w.u32(7);
                  w.u32(51);
                  w.u8(2);
                  w.f32(12.5f);
+                 w.f32(4.25f);
              }));
 }
 

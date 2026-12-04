@@ -1,6 +1,6 @@
 # Fuel pumps
 
-> **Status:** syncing (pump lock, nozzle visuals and client fills of host customers ship; the sell price follows the host: clients repeat the host's `SetFuelSellPrice` and copy `FuelSellPrices` every second; a client's price change is made by the host's board (protocol 30), and every machine redraws its signs from the price in use; tanker refill is traced, not synced; payout formula and `ForceStopFuel` are traced-pending).
+> **Status:** syncing (pump lock, nozzle visuals and client fills of host customers ship; the sell price follows the host: clients repeat the host's `SetFuelSellPrice` and copy `FuelSellPrices` every second; a client's price change is made by the host's board (protocol 30), and every machine redraws its signs from the price in use; the gas station tank is host-owned and shared (fills, tanker pours, a client's valve turn made on the host's wheel); a client's fill is paid on the host, capped by the host's price; the payout formula itself, `ForceStopFuel` and the airport tank are still open).
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log` (9.68-11.6 s), `research/traces/2026-12-01_fuel-price-change_board.log`, `research/traces/2026-12-01_fuel-up-with-payment.log`, `research/traces/2026-12-02_fuel-order-tanker-pour.log`, `research/traces/2026-12-02_fuel-price-board-apply-reset.log`, dump build `research/dumps/build-22000268-full` (headers, bytecode).
 > **Needed by:** "Fuel tank levels and tanker refills", "Prices sync", "Host decides fill amount and price when a client fuels a host customer".
 
@@ -168,12 +168,12 @@ Natives called from Blueprint bytecode can't be skipped (ADR 0002); the table bl
 | `AIHumanBase_BP_C:OnFinishedTask` (S) | call | **Shipped (host):** called with `FUEL_CUSTOMER_SERVED` and the client's result, then `TakeFuel_C` `FinishBeginTask` (`CheckoutHost`) |
 | `AGSSPlayerState:AddMoney` / `SubtractMoney` (N) | poll | Wallet; shipped as a poll in `MoneyShare` |
 | `AGSSGameState:AddFuelMoney`, `UpdateHappyAngry` (N) | post | **Host:** stats and popularity, sent with the popularity sync |
-| `UInventoryComponent.CurrentFuelCapacity` on the player's `ItemInventory` | poll | Tank level detector on both sides (twice a second, like `WarehouseShare`). It also catches the tanker pour, whose per-frame `AddFuel` comes from task bytecode and can't be blocked |
+| `UInventoryComponent.CurrentFuelCapacity` on the player's `ItemInventory` | poll | **Shipped:** tank level detector on both sides (twice a second, `FuelTankShare`). It also catches the tanker pour, whose per-frame `AddFuel` comes from task bytecode and can't be blocked |
 | `WBP_FuelPriceBoardWidget_C:ApplyPrice` / `ResetPrice` (S) | pre | **Client:** block (done in `ClientAuthority`, 2026-12-03) and send `FuelPriceRequest` (new price, or default; not yet). A client must not run them: their close and reopen would send replica customers home and cost popularity locally. Covers both boards and, by bytecode, the PC mode |
 | `FuelPriceBoard:OpenCloseAllFuelStations` (N) | none | Called from `ApplyPrice` / `ResetPrice` bytecode, so not blockable. Host-only by blocking those callers |
 | `UTrafficManagerSubsystem:SetFuelSellPrice` (N) | post | **Host:** send the call. Done by call forwarding (`MirrorTables.cpp`, on with `RepeatHostEvents`): clients replay it with the host's `FuelType`, `NewPrice`, `BroadcastUpdate` and a null `ActionInstigator`, because the host's is a transient board widget. Only listeners and spawn timers react; spawn timers are inert on clients. The pilot doesn't skip the client's own calls, so `ApplyPrice` still needs the block above |
 | `PC_FuelOrder:TryOrderFuel` (N) | pre | Top-level native from a button, so blockable. **Client:** forward to the host (call forwarding) once the host can place a fuel order; until then let it run locally |
-| `FuelWheel_C:SimpleInteraction` (S) | pre | **Client:** forward to the host once the tanker replicates (the host's driver waits on the host's valve, and the pour starts when the host's wheel timeline ends) |
+| `FuelWheel_C:SimpleInteraction` (S) | pre | **Client:** skipped and forwarded to the host as action 14 (`FuelValve`); the host calls it on its own wheel (the host's driver waits on the host's valve, and the pour starts when the host's wheel timeline ends) |
 | `GoToFuelMagazine_C:StartTask` / `FinishBeginTask`, `OilTruck_BP_C:SpawnPouringSound` / `FadePouringSound` | post (host) | Truck parked, pour end; `SpawnPouringSound` fires once when the pour starts. For `TankerPour` |
 | `UEmployee_Fuel_C:TickObject` | skip (client) | Employees run on the host only (`workers.md`) |
 
@@ -185,16 +185,16 @@ Natives called from Blueprint bytecode can't be skipped (ADR 0002); the table bl
 | Nozzle visuals for remote users | owner's input, relayed by the host. Shipped (`NozzleShare`, `NozzlePose`) | Move the nozzle to the holder's streamed pose and back; no gameplay |
 | Minigame input (click, turbo, stop) | **client that holds the nozzle**; the whole minigame lives in its `FuelMiniGame_C` | Run it locally |
 | Which host customer a client may fuel | **host** (`CustomerTask` with `TakeFuel_C` at that pump, nobody assisting). Shipped (`FuelClient`, `CheckoutHost`) | Stage the replica at the pump; send Serve while the nozzle is out (protocol 26); report the result |
-| Fill amount and money earned | **host**. Shipped: the host pays what the client's `Task Result` reports (`CheckoutResult.money`), within sanity limits. Next: send `SpentFuel` too and have the host compute the money from its own price (blocked on the payout trace) | Report `CheckoutResult` (+ spent fuel) |
+| Fill amount and money earned | **host**. Shipped: the target comes from the host (`CustomerTask.fuel`), the client reports `CheckoutResult` with `money` and `spent_fuel`, and the host pays the money capped at `2 * spent * host price + 25`. Computing it on the host waits on the payout trace | Report `CheckoutResult` (with spent fuel) |
 | Player money (wallet) | **host-owned, one shared wallet**. Shipped (`MoneyShare`) | Apply host totals |
 | Fuel stats and popularity (`AddFuelMoney`, `UpdateHappyAngry`, `StatKeeper`) | **host** (side effects of `Task Result`, which runs only there) | Display only |
-| Station tank level (`CurrentFuelCapacity` on the player's `ItemInventory`) | **host-owned**. Every side polls it; clients send changes as deltas (their own fills, a tanker they ordered), the host applies them with `AddFuel` and broadcasts the level, like `WarehouseShare`. A field mirror (`ADDING.md`) fits once it takes deltas. A host tanker pours into the host's tank only (traced), so without this a client's tank never rises | Report deltas; set the field to the host's level |
+| Station tank level (`CurrentFuelCapacity` on the player's `ItemInventory`) | **host-owned**. Shipped (`FuelTankShare`): every side polls it; clients send changes as deltas (their own fills, a tanker they ordered), the host applies them with `AddFuel` and broadcasts the level. Gas station tank only | Report deltas; `AddFuel` to the host's level |
 | Customer finishing `TakeFuel`, leaving, the queue moving up | **host** | Replicated AI (`customers.md`) |
 | Fuel sell price | **host-owned** (any player may request it) | Block `ApplyPrice` / `ResetPrice`, send `FuelPriceRequest`; apply the host's `SetFuelSellPrice` (piloted as a forwarded call, null instigator). Editing the digits and the min/max checks are local UI |
 | Queued fuel customers leaving on a price change, and the popularity they cost | **host** (side effect of `OpenCloseAllFuelStations(False)`, traced) | Nothing; the customers leave via replicated AI and popularity comes with the popularity sync |
 | Buy price / daily curve (`GetFuelBuyPrice(Type, DayOffset)`) | deterministic from the synced day | Read-only |
 | Fuel order | today: the ordering machine (native widget, like product orders; pays the day's buy price, $2.25/L in the trace, and moves the amount into `ProductsInventory`). Target: **host** via call forwarding of `TryOrderFuel` | Until then the client's own tanker pours into its own tank, and the tank delta reaches the host |
-| Tanker spawn, route, pour | **host** (spawn sync of `OilTruck_BP_C` and driver, `vehicles.md`) | Replica truck; valve click forwarded to the host |
+| Tanker spawn, route, pour | **host** (spawn sync of `OilTruck_BP_C` and driver, `vehicles.md`) | Replica truck; valve click forwarded to the host (shipped, action 14) |
 | Customer target amount (`FuelAmount`) | **host** (spawn RNG). Shipped in `CustomerTask.fuel` (protocol 22) | Copied onto the replica |
 | Fuel employee | **host** | Pump AI suppressed; see the pump via lock state (employee as user) |
 | Achievements (`FuelFinished_AchievementEvent`) | the fuelling player's machine | Local, not synced |
@@ -221,9 +221,29 @@ Natives called from Blueprint bytecode can't be skipped (ADR 0002); the table bl
 - `FuelEnter_00_C:SimpleInteraction` only opens the minigame when the owner's state is `EAIState::Wait` (0). A replica reads 2, so the client returns 0 for staged replicas. The target comes from `FuelAmount`, sent in `CustomerTask` (protocol 22). The replica is kept at the head of the queue until the fill is reported.
 - The replica's `TakeFuel_C` queue, movement and notification functions are blocked. `FinishFuelMiniGame` calls `OnFinishedTask` on the replica, whose `Task Result` is blocked and sent as `CheckoutResult`. The host checks the customer still has `TakeFuel_C` at that pump and isn't served by the host player or an employee, then calls `OnFinishedTask` with `FUEL_CUSTOMER_SERVED` and `FinishBeginTask`.
 - **Served on the host (protocol 26):** while the client's nozzle is out at a pump holding a host customer (`PistolUser` set), `FuelClient` tells the host with the Serve action, and the host sets the client's puppet as the assistant of the real `TakeFuel_C`. These are the moments the game calls `StartAssistant` and `StopAssistant` itself (pick-up and put-down above). A finished fill puts the nozzle down after `Task Result`, so it sends no stop; putting the nozzle back without filling does. Tested 2026-12-03 (`gsscoop-host-20261203-003325.log`): marked as served at the nozzle pick-up (00:34:03.8), no stop during the fill, paid 65.68 at 00:34:12.4. Putting the nozzle back without filling is not tested yet.
-- **Not yet:** the money comes from the client's pump and fuel price, the client's own tank drains, and the host's tank doesn't.
+- The client's own tank drains during the fill; that change reaches the host's tank as a `TankDelta` (see the shared tank below). The money is still what the client's game computed, now with the synced price, and the host caps it (below).
 
 Pump ids: level pumps live in `Logic_Main` and keep their object path on every machine (`FuelStation_Bp_2`; `world.md`), and `EntityRegistry` registers them by class. Pumps from upgrade sublevels are an open question in `building.md`.
+
+### Implemented: shared fuel tank (`TankLevel` 64, `TankDelta` 65, `game/shop/FuelTankShare`)
+
+- **What is read:** `GSSCharacterBase.ItemInventory` of the local player's pawn (`CurrentFuelCapacity`, `MaxFuelCapacity`), the component the minigame drains and the tanker pours into (bytecode). `FuelState` is left to the game: every change goes through `InventoryComponent:AddFuel`, which keeps the level within the capacity and fires `OnFuelUpdated`, so the gauges and the state follow.
+- **Every side polls it twice a second** (`core/sync/FuelTankSync`, the first reading is the baseline). The host broadcasts `TankLevel` when its level or capacity changed: its own fills, its tanker pour (task bytecode, unblockable, so only seen through the level), its fuel employee. A client sends what its game changed as `TankDelta`: its own fills of host customers, and anything else that moved its tank.
+- **Host on a delta:** reads its tank, calls `AddFuel` with the delta kept between 0 and the capacity, reads back and broadcasts the result, so a client that drained more than the host had is put back in line.
+- **Client on a level:** first reports a local change made since the last poll, then copies the host's capacity into `MaxFuelCapacity` if it differs (so `AddFuel` isn't clamped), then calls `AddFuel(host - local)`. A level that arrives before the pawn exists is held and applied once the tank reads. Joining players get the level in `on_join`. A new pawn (a different `ItemInventory`) starts a new baseline and gets the host's last level again.
+- **Only the gas station tank.** The airport tank is `GSSCharacterBase.AirplaneItemInventory` by header, but nothing in it is traced (who fills it, whether it is saved), so it isn't synced. The messages carry the `EFuelMagazine` value, and the host and clients ignore anything but `GAS_STATION`.
+- `[Sharing] ShareFuelTank` (default on). Not tested in game yet.
+
+### Implemented: a client turns the tank valve (action 14, `game/shop/FuelValve`)
+
+- The tanker's driver waits on the host, and `FuelWheel_C:SimpleInteraction` looks for it in `GSSGameState.Pawns` (bytecode), so a client's own click would find nobody. On a client that shows the host's customers, the click is skipped (ADR 0002) and the wheel's world position goes to the host as action 14. The wheel is a child actor of `FuelMagazine_C`, so its name isn't stable; the host takes its nearest live `FuelWheel_C` within 5 m.
+- The host calls `SimpleInteraction` on that wheel with its own pawn, as if its player had clicked, and accepts if the wheel's `Timeline_0` is playing afterwards. The pour then raises the host's tank, which reaches the client as `TankLevel`. On accept the client plays `FuelWheel_C:StartAnimation` on its own wheel, for the look only.
+- Started with `ShareFuelTank` and `ShareCustomers` (without shared customers a client has its own tanker and its own valve). The `Pawn` the host passes is a guess from the traced click; untested.
+
+### Implemented: host check of a client's fill payout (`CheckoutResult.spent_fuel`, `CheckoutHost`)
+
+- `CheckoutResult` now carries `spent_fuel`: the client reads `FuelMiniGame_C.CurrentFuel` from the minigame whose `AICharacter` is the replica, while `Task Result` runs inside `StopFuel` (registers send 0).
+- The payout formula is native (`FinishFuelMiniGame`) and the traces carry no parameters, so the host can't compute it. It reads its own price (`TrafficManagerSubsystem:GetFuelSellPrice` with the pump's `FuelType`), logs litres, price, litres times price and the client's money, and pays the client's money up to `2 * litres * price + 25`. Above that it pays the cap and warns. The logged pairs are meant to settle the formula; the payout trace below is still open.
 
 ### Implemented: nozzle visuals for remote users (`NozzlePose`, `game/shop/NozzleShare`)
 
@@ -238,15 +258,12 @@ Pump ids: level pumps live in `Logic_Main` and keep their object path on every m
 
 | Message | Dir | Channel | Fields |
 |---|---|---|---|
-| CheckoutResult (existing, extended) | C to H | reliable | add `f32 spentFuel`, `f32 targetFuel` for pumps, so the host can price the fill itself |
-| TankLevel | H to all | reliable, on change, at most 2 Hz | `u8 fuelType`, `f32 current`, `f32 max`, `u8 fuelState` |
-| TankDelta | C to H | reliable | `u8 fuelType`, `f32 delta` (finite, non-zero) |
 | FuelPriceRequest | C to H | reliable | `u8 fuelType`, `u8 reset`, `f32 newPrice` |
 | FuelPrice | H to all | reliable | `u8 fuelType`, `f32 sellPrice`, `f32 boardDisplayPrice`. The forwarded `SetFuelSellPrice` pilot may replace it: with `BroadcastUpdate=True` the replay already fires the boards' `OnFuelDisplayPriceUpdated` |
 | TankerPour | H to all | reliable | see `vehicles.md` |
 | JerryCanFuel | H to all | reliable | `u32 itemId`, `f32 fuel` |
 
-Join-in-progress needs both `TankLevel`s and `FuelPrice` (the pump locks already come with `LockState`).
+Join-in-progress needs the airport `TankLevel` once that tank is mapped (the gas station level, the price and the pump locks already come on join).
 
 ## Open questions / next traces
 
@@ -264,6 +281,7 @@ Join-in-progress needs both `TankLevel`s and `FuelPrice` (the pump locks already
 - [x] Which `UInventoryComponent` is the station tank? The local player's `ItemInventory`, the wallet and warehouse component (`Employee_Fuel_C` reads it as `GSSPlayerState.ItemInventory` and drains it as `GSSCharacterBase.ItemInventory`; `WBP_FuelBeforeTanking_C.CurInventory` is the player character's). So it is per player.
 - [x] Does `GetCurrentUser` read `PistolUser`? No. It returns the customer at the head of the pump's queue (`FuelClient` relies on that); the lock reads `PistolUser` itself.
 - [x] Is `FuelStation_Bp_N` naming stable across machines? Yes for level pumps (`Logic_Main`, entity registry test). Built pumps: `building.md`.
+- [ ] **Airport tank.** Is `AirplaneItemInventory` the airport magazine, who fills it, and is it saved? Until then only `GAS_STATION` is shared.
 - [ ] **Trace: payout and fill end** (blocks "Host decides fill amount and price when a client fuels a host customer"). With GSSTracer parameter logging, fuel one customer three times: stop short of the target, stop on it, overfill with turbo. Also walk away mid-fill once. Watch `FuelStation:FinishFuelMiniGame` (`SpentFuel`, `TargetFuel`), `FuelStation_Bp_C:OnExtraMoney`, `AIHumanBase_BP_C:OnFinishedTask` (`TotalMoney`, `TaskResult`, `RenownReason`), `GSSPlayerState:AddMoney`, `FuelMiniGame_C:ForceStopFuel`, `FuelMiniGame_C:StopFuel`, `TrafficManagerSubsystem:GetFuelSellPrice`. Answers: money as a function of spent fuel and price, what counts as a failed fill, and whether `ForceStopFuel` reaches `FinishFuelMiniGame`.
 - [x] **Trace: fuel order and tanker.** Done (`2026-12-02_fuel-order-tanker-pour.log`; see Flow). The order pays natively; `SetupDeliveryCars` moves the amount from `ProductsInventory` into the truck; after the valve the pour adds 10 L/s to the local player's `ItemInventory` (60.267 to 160.268 L). The tank only syncs if the mod sends it.
 - [x] **Trace: price parameters.** Done for the board (`2026-12-02_fuel-price-board-apply-reset.log`): `ApplyPrice` and `ResetPrice` both close (`bOpen=False`, queued customers go home, popularity drops), reopen, then call `SetFuelSellPrice(GAS_STATION, price, BroadcastUpdate=True)` with the transient board widget as `ActionInstigator`. Forwarding `SetFuelSellPrice` alone is right for the price; the close and reopen stay host-only. The `FromPC` path is still unrecorded.

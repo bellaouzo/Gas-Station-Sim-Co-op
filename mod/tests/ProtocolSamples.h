@@ -85,7 +85,7 @@ inline std::vector<core::Message> every_message()
         CustomerTaskMsg{7, "GoToCash_C", 40, 3, 2, 45.5f},
         CustomerTaskMsg{8, "Wander_C", k_no_entity, k_no_player, 0, 0.f},
         CheckoutBasketMsg{40, 7, {BasketItem{"/Game/Items/Soda.Soda_C", 2}, BasketItem{"/Game/Items/Oil.Oil_C", 1}}},
-        CheckoutResultMsg{40, 7, 1, 23.75f},
+        CheckoutResultMsg{40, 7, 1, 23.75f, 8.5f},
         WorldBeginMsg{1300000, 0xCAFEF00Du, "AutoSave12_DM.sav", "DemoMapka"},
         WorldChunkMsg{60000, Bytes{1, 2, 3}},
         WorldAckMsg{120000},
@@ -104,6 +104,8 @@ inline std::vector<core::Message> every_message()
         MapUnlockedMsg{"Sector_Carwash", true},
         LevelStateMsg{"Carwash_Lvl", true, true},
         LevelStateMsg{"Garage_Lvl", true, false},
+        TankLevelMsg{1, 160.25f, 200.f},
+        TankDeltaMsg{1, -12.5f},
     };
 }
 

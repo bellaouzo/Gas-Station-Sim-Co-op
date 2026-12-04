@@ -1,6 +1,7 @@
 #include "CheckoutHost.h"
 
 #include "CashRegister.h"
+#include "core/sync/FuelTankSync.h"
 #include "game/customers/CustomerActors.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
@@ -8,6 +9,7 @@
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/players/PuppetManager.h"
+#include "game/shop/FuelPriceShare.h"
 #include "StationQueue.h"
 
 #include <format>
@@ -77,12 +79,14 @@ void CheckoutHost::detach()
     m_served.clear();
     m_claims.clear();
     m_claim_logged.clear();
+    m_singletons.clear();
     m_next_poll = 0.0;
     m_running = false;
 }
 
 void CheckoutHost::tick(double now, core::Outbox& out)
 {
+    m_now = now;
     if (m_running && now >= m_next_poll)
     {
         m_next_poll = now + k_poll_interval;
@@ -183,11 +187,12 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
     }
     m_claims.forget(result.customer);
     m_claim_logged.erase(result.customer);
+    const float money = fuel ? fuel_pay(from, result, station) : result.money;
     FunctionCall finished(pawn, STR("OnFinishedTask"));
     const bool paid =
         finished.set<UObject*>("FinishedTaskClass", task->GetClassPrivate()) &&
         finished.set<std::uint8_t>("RenownReason", fuel ? k_fuel_customer_served : k_shop_customer_served) &&
-        finished.set<std::uint8_t>("TaskResult", result.result) && finished.set<float>("TotalMoney", result.money) &&
+        finished.set<std::uint8_t>("TaskResult", result.result) && finished.set<float>("TotalMoney", money) &&
         finished.invoke();
     FunctionCall finish(task, STR("FinishBeginTask"));
     const bool done = finish.set<std::uint8_t>("TaskState", result.result) && finish.invoke();
@@ -199,9 +204,31 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
         // basket must not be read from them.
         clear_basket(station);
     }
-    log_info(k_system, std::format("player {} {} customer {}: {}, {:.2f}{}", from, fuel ? "fuelled" : "served",
-                                   result.customer, result_text(result.result), result.money,
-                                   paid && done ? "" : " (could not finish it on the host)"));
+    log_info(k_system,
+             std::format("player {} {} customer {}: {}, {:.2f}{}", from, fuel ? "fuelled" : "served", result.customer,
+                         result_text(result.result), money, paid && done ? "" : " (could not finish it on the host)"));
+}
+
+// The client's pump ran the game's own payout with the shared price. That formula is native and untraced,
+// so the host only caps it at what the fuel could be worth here and logs both for comparison.
+float CheckoutHost::fuel_pay(core::PlayerId from, const core::CheckoutResultMsg& result, UObject* pump)
+{
+    const auto* type = pump ? pump->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("FuelType")) : nullptr;
+    const float price = fuel_sell_price(m_singletons.find(L"TrafficManagerSubsystem", m_now), type ? *type : 0);
+    if (price <= 0.f)
+    {
+        return result.money;
+    }
+    const float limit = core::fuel_pay_limit(result.spent_fuel, price);
+    log_info(k_system, std::format("player {}'s fill: {:.2f} L at {:.2f} here is {:.2f}; the client's game pays {:.2f}",
+                                   from, result.spent_fuel, price, result.spent_fuel * price, result.money));
+    if (result.money <= limit)
+    {
+        return result.money;
+    }
+    log_warn(k_system, std::format("player {}'s fill paid {:.2f}, more than {:.2f} L can be worth; paying {:.2f}", from,
+                                   result.money, result.spent_fuel, limit));
+    return limit;
 }
 
 // The customer's register or pump task at that station, or null if it is doing something else.

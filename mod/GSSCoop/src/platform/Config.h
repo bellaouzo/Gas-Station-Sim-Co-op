@@ -24,6 +24,7 @@ struct Config
     bool sync_time{true};
     bool share_shelves{true};
     bool share_warehouse{true};
+    bool share_fuel_tank{true};
     bool share_items{true};     // products in hand, dropped and thrown
     bool share_customers{true}; // the host announces its customers; clients show them instead of their own
     bool serve_host_customers{true};

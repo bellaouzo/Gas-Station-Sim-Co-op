@@ -15,6 +15,8 @@
 #include "game/players/PuppetManager.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/FuelPriceShare.h"
+#include "game/shop/FuelTankShare.h"
+#include "game/shop/FuelValve.h"
 #include "game/shop/NozzleShare.h"
 #include "game/shop/ShelfShare.h"
 #include "game/shop/StationLocks.h"
@@ -93,6 +95,8 @@ class SyncSystems
     ClockShare m_clock;
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;
+    FuelTankShare m_fuel_tank;
+    FuelValve m_fuel_valve{m_actions};
     StationLocks m_locks;
     NozzleShare m_nozzles{m_locks};
     ItemShare m_items;

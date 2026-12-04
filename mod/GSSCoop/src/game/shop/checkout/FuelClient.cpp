@@ -16,6 +16,7 @@
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <utility>
+#include <vector>
 
 namespace gsscoop::game
 {
@@ -71,6 +72,22 @@ std::string child_actors(UObject* car)
                            child ? narrow(child->GetClassPrivate()->GetName()) : "none");
     }
     return out.empty() ? "none" : out;
+}
+
+// The fill's minigame is still up while its result is paid; it holds the litres pumped.
+float spent_fuel(UObject* customer)
+{
+    std::vector<UObject*> widgets;
+    UObjectGlobals::FindAllOf(STR("FuelMiniGame_C"), widgets);
+    for (UObject* widget : widgets)
+    {
+        const auto* spent = widget ? widget->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuel")) : nullptr;
+        if (spent && field_object(widget, STR("AICharacter")) == customer)
+        {
+            return core::plausible_litres(*spent) ? *spent : 0.f;
+        }
+    }
+    return 0.f;
 }
 
 } // namespace
@@ -453,13 +470,13 @@ bool FuelClient::on_task_result(HookCall& call)
         if (s.customer == id && m_reported.insert(id).second)
         {
             core::CheckoutResultMsg msg{pump, id, call.get<std::uint8_t>("TaskResult").value_or(k_task_ignore),
-                                        call.get<float>("money").value_or(0.f)};
+                                        call.get<float>("money").value_or(0.f), spent_fuel(call.self())};
             if (msg.money < 0.f || msg.money > core::k_max_checkout_money)
             {
                 msg.money = 0.f;
             }
-            log_info(k_fuel, std::format("fuelled host customer {}: {}, {:.2f}; the host pays", id,
-                                         result_text(msg.result), msg.money));
+            log_info(k_fuel, std::format("fuelled host customer {}: {}, {:.2f} L, {:.2f}; the host pays", id,
+                                         result_text(msg.result), msg.spent_fuel, msg.money));
             m_outgoing.push_back(msg);
         }
     }

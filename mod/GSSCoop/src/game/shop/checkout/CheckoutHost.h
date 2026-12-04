@@ -6,6 +6,7 @@
 #include "core/session/Actions.h"
 #include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"
+#include "game/mirror/MirrorTargets.h"
 
 #include <cstdint>
 #include <map>
@@ -49,6 +50,8 @@ class CheckoutHost
     // Puts a client's puppet back as the assistant if the host's game cleared it.
     void poll_claims();
     RC::Unreal::UObject* task_at(core::NetId customer, core::NetId station) const;
+    // What to pay for a client's fill, checked against this game's own fuel price.
+    float fuel_pay(core::PlayerId from, const core::CheckoutResultMsg& result, RC::Unreal::UObject* pump);
 
     std::map<core::NetId, core::CheckoutBasketMsg> m_sent; // last basket per register
     std::map<core::NetId, double> m_waiting_since;         // when a customer became next in line
@@ -56,6 +59,8 @@ class CheckoutHost
     core::ServeClaims m_claims;                            // customers a client is checking out now
     std::set<core::NetId> m_claim_logged;                  // claims whose assistant was lost, logged once
     double m_next_poll{};
+    double m_now{};
+    SingletonCache m_singletons;
     EntityRegistry* m_entities{};
     CustomerShare* m_customers{};
     const PuppetManager* m_puppets{};
