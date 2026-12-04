@@ -202,6 +202,10 @@ inline std::vector<core::Message> every_message()
         BinStateMsg{31, 75.5f, true},
         BinStateMsg{32, 0.f, false},
         BinFillMsg{31, 25.f, true},
+        WallPaintMsg{40, 1, WallPaint{80.5f, 100.f, 0.25f, 0.5f, 0.75f, 1.f, 1, ""}},
+        WallPaintMsg{41, 0,
+                     WallPaint{12.f, 100.f, 1.f, 1.f, 1.f, 1.f, 2, "/Game/Materials/MI_Wallpaper_03.MI_Wallpaper_03"}},
+        WallPaintedMsg{40, 1, WallPaint{100.f, 100.f, 0.9f, 0.1f, 0.2f, 1.f, 0, ""}},
     };
 }
 

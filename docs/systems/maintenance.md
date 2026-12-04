@@ -1,6 +1,6 @@
 # Maintenance: dirt, trash, graffiti and repairs
 
-> **Status:** syncing. Trash and dirt lying in the world ship (`game/maintenance`, message ids 150 to 153, action 40), trash in hands goes through item sync, bin fill and emptying are host-owned (messages 210 and 211, action 100), and graffiti copies carry the host's look; untested with two players. The register sponge, wall paint and the car wash pump are mapped (static: dumps and bytecode) but not synced.
+> **Status:** syncing. Trash and dirt lying in the world ship (`game/maintenance`, message ids 150 to 153, action 40), trash in hands goes through item sync, bin fill and emptying are host-owned (messages 210 and 211, action 100), graffiti copies carry the host's look, and wall paint is host-owned (messages 230 and 231); untested with two players. The register sponge and the car wash pump are mapped (static: dumps and bytecode) but not synced.
 > **Sources:** dump build `research/dumps/build-22000268-full` (headers, bytecode, object dump); traces `2026-12-01_customer-visit-angry.log`, `close-station-sign.log`, `pc-order-and-delivery.log`, `register-checkout.log`, `register-checkout-params.log`, `probe-reads-shelf-trash-time.log`. Trash pickup, throws and bins are traced in `interaction.md` and not repeated here.
 > **Needed by:** the maintenance sync cards (litter and dirt, cleaning, register durability, graffiti, garbage truck) on the Shop, Stock & Checkout and Station Building & Upgrades lists; the RNG audit (`rng.md`).
 
@@ -57,7 +57,9 @@ No generic "broken object" system exists in `GSS2.hpp`. Repairs in this game mea
 | `AGSSGameState.TrashBagCapacity` (0x0A60), `ABigTrashBag.MaxTrashCapacity` (0x0348) | float | Trash bag fill | `AddNewTrash` |
 | `ACashShop.CurrentDurability` (0x079C), `MaxDurability` (0x07A0), `bDurabilityIsUnderCriticLevel` (0x0708) | float, bool | Register cleanliness | each scan (down), sponge (up) |
 | `ACashShop.BlockCashWhenReachThisDurability` (0x0728), `DurabilityLossMultiplier` (0x0620), `CleanSpeedMultiplier` (0x0624), `SpongeTime` (0x0774), `CurSpongeTime` (0x0778) | float | Register wear tuning; the block threshold | data, sponge timer |
-| `ACustomizationHousePart.DynamicMaterials` (0x0230) | `TArray<FWallMaterialStruct>` | Per wall side: `CurrentDurability`, `MaxDurability`, `CurrentColour`, `ColorType` | `OnTimeUpdated_Hours` (wear, hypothesis), painting |
+| `ACustomizationHousePart.DynamicMaterials` (0x0230) | `TArray<FWallMaterialStruct>` (0x28 each) | Per wall side: `DynamicMaterial` (MID, 0x0), `CurrentDurability` (0x8), `MaxDurability` (0xC), `WallSide` (0x10, `EWallSide` Front/Back), `CurrentColour` (0x14, `FLinearColor`), `ColorType` (0x24, `EColorType` BASIC/METALIC/WALLPAPER) | `OnTimeUpdated_Hours` (wear, hypothesis), painting (`CameraSnapPoint_C`) |
+| `ACustomizationHousePart.MaterialWallpaper` (0x0270), `Material0`, `Material1` | `FSoftObjectPath` | Wallpaper material, and (hypothesis) the paint and metallic base materials | `ChangePaintType` (hypothesis) |
+| save `UGSSSaveGame` `FSavedWallInfo` (`SavedWalls`) | struct array | Per wall: `MaterialStructFront` / `MaterialStructBack` (`FSavedWallMaterialStruct`: durability, side, colour, type), `OriginalPathName`, `PathName`, `MaterialWallpaperPath`, `bWallTypeEdited` | save |
 | `ACustomizationHousePart.InteractableDecals` (0x02A0) | decal array | Graffiti on this wall | `AddDecal`, `RemoveDestroyedDecals` |
 | `AGSSGameState.bDennisCanActivate` (0x093B) | bool | Gate for the Dennis event | progression |
 | `ACarWash.CurrentWaterPressure` (0x0454), `CurrentMaximumWaterPressure` (0x0458), `PressureSinceLastSpawn` (0x0444) | float | Pump pressure and the trash spawn counter | washing, `SpawnTrash`, `OnTrashRemovedFromPump` |
@@ -109,6 +111,15 @@ A customer whose task list has `TakeToilet_C` (chance `UAIManager.ToiletPercent`
 
 `Event_Denis_C` listens to `GSSGameState.OnGameTimeUpdated` (`CalcTime`), checks `bDennisCanActivate` or `GlobalEventSubsystem.ForceSpawnDenis`, rolls `RandomIntegerInRange`, and `SpawnDenis` spawns the NPC with `AIBlueprintHelperLibrary:SpawnAIFromClass` and a `DenisPaintingWallTask`. `UDenisTask:FindWallToPaint` picks a wall. `DenisDecal_C:ReceiveBeginPlay` picks a material (random, streamer-safe variant) and the wall records it (`CustomizationHousePart_BP_C:AddDecal`). Removal: painting over fires `GlobalEventSubsystem.OnDenisDecalPaintedOver(ParentWall)`; whether the broom also works is open.
 
+### Wall paint (static)
+
+- **Tool:** `PaintBrush_BP_C` (`APaintBrush`: `CurrentLinearColor`, `PaitingColor` as `FPaintingColor` with `ColorName`, `CurrentLinearColor`, `ColorType`, `MaterialInstance` soft pointer), the roller with `PaintRollerAnimBp_C`. Its own bytecode only makes the `WBP_PaintBrush_C` widget.
+- **Minigame:** clicking a paintable wall with the roller (`CustomizationHousePart_BP_C` ubergraph reads `PaintBrush.CurrentLinearColor`, `bIsPartPaintable`, `GetDurabilityByColor`, spawns a `CameraSnapPoint_C` deferred and blends the view to it). `CameraSnapPoint_C` holds `TargetCustomizationPart`, `Direction` (the side), `NewColor`, `PaintColorType`; `SpawnPoints` places `PaintWallControlPoint_C` actors from `GetAllSpawnPointsLocation(side)`, and `WBP_WallPaint_C` runs the rhythm bar (and `TrySpawnDirtyPaintDecal`, the splats the litter sync already shares).
+- **Applying:** the `CameraSnapPoint_C` ubergraph calls `CustomizationHousePart:ChangePaintType(FPaintingColor, Side)`, `SetWallColour(Side, Current, Max, Colour, Type)`, `PaintingWall(...)` and `SetWallEndColor(Side, Colour, Type)`, and lerps the side's `DynamicMaterial` with `SetVectorParameterValue` / `SetScalarParameterValue`; `OnPaintingFInish` then `CalcDurability` from the control points hit. It also destroys the wall's graffiti and fires `OnDenisDecalPaintedOver`. Order and arguments need a trace.
+- **Per side, per wall actor:** every call takes an `EWallSide`; state is one `FWallMaterialStruct` per side.
+- **Loading:** `CustomizationHousePart_BP_C:SetupColors` reads each side and calls `LoadWallColor(Side, Current, Max, Colour, Type, WallpaperInstance)`; edited walls are respawned by `GSSGameInstance:SpawnEditedWall` from `FSavedWallInfo`.
+- **Identity:** walls are level actors with stable paths, e.g. `/Game/Maps/Sublevels/GasStation_Levels/GasStation_lvl1_Addon.GasStation_lvl1_Addon:PersistentLevel.GasStation_door33_5` (48 `Customization_*_BP_C` in the object dump: walls, windows, pillars). A wall changed with the hammer is spawned at run time and keeps its level path in `OriginalPathName`.
+
 ### Car wash trash (static)
 
 Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` drops a `TrashItemsToSpawn` class at an `ACarWashTrashSpawnLocation` (hypothesis: once `PressureSinceLastSpawn` passes a threshold). Trash inside `ACarWashTrashVolume` lowers pressure; removing it fires `CarWash:OnTrashRemovedFromPump`, and `OnCarWashPressureGoodAgain`. The probe trace shows 11 runtime `CarWash_Trash_01_C` items loaded from the save.
@@ -131,7 +142,8 @@ Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` dr
 | `TrashBin_Base_BP_C:OnOnverlapedActor`, its `Box` begin-overlap | block | **Used:** skipped outside the local player's `Item:UseItem` |
 | `CashShop_BP_C:DurabilityUpdate` | post | **Register user:** report `CurrentCashDurability`. **Others:** apply `RegisterDurability` |
 | `Event_Denis_C:SpawnDenis`, `UDenisTask:FindWallToPaint` | pre | **Client:** block (host event) |
-| `CustomizationHousePart:OnTimeUpdated_Hours` | pre (client) | **Client:** block wall wear; apply `WallPaint` |
+| `CustomizationHousePart:OnTimeUpdated_Hours` | n/a | Not blocked: wear runs on every machine on the shared clock, and the host's durability wins when it drifts by 0.5 |
+| `CustomizationHousePart:LoadWallColor` | call | **Used:** applies another player's paint to one side, as a save load does |
 | `CarWash:SpawnTrash`, `CarWash:SetWaterPressure` | pre (client) / post (host) | **Client:** block; apply `CarWashState`. Trash goes through the spawn watcher |
 | `PC_GarbageDeliveryTab:TryOrderGarbageCollector` | pre | **Client:** send a request; host pays and spawns the truck (`orders.md`) |
 
@@ -148,7 +160,7 @@ Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` dr
 | Bin capacity, emptying, garbage truck | host | **Done:** `BinState`, `BinFill`, action 100; the truck order is still per machine |
 | Register durability | the player using the register (lock owner) runs the minigame; host clamps and stores | Others apply `RegisterDurability` |
 | Graffiti (Dennis event, wall, material) | host | **Done:** the event is blocked on clients (`events.md`); the decal comes as `LitterSpawn` with its look and wall |
-| Wall paint wear and repaint | host | Apply `WallPaint`; painting is a request (building doc) |
+| Wall paint wear and repaint | host | **Done:** `WallPaint`; a client's repaint runs locally and is reported (`WallPainted`) |
 | Car wash pressure and pump trash | host | Apply `CarWashState`; trash through `ItemSpawned` |
 
 ## Sync design (draft)
@@ -229,10 +241,25 @@ Hypotheses for the first two-player test:
 
 - **Host:** when a scan names a new graffiti decal it reads the look and searches the walls once; a joiner's snapshot reads them again. A look that would fail the message checks is left out, and the copy then rolls its own material.
 - **Client copy:** spawned deferred, with `ArrayIndex`, `Wall_Colour`, `SpawnedOnWall`, `Fake` and the decal component's relative transform, size and sort order written before `FinishSpawningActor`, so `DenisDecal_C:ReceiveBeginPlay` takes the host's material instead of rolling. Then `CustomizationHousePart:AddDecal(DennisDecal)` on the wall within 50 cm of `wall_pos`, so the wall lists it.
-- **Painting over:** `CameraSnapPoint_C` destroys every decal its wall lists. On a client the copy is then missing from the next scan and goes to the host as action 40, which removes the host's decal and sends `LitterGone` to the others; on the host the decal's removal is a normal `LitterGone`. So the decal clears everywhere without forwarding the painting itself. The wall's new colour is not synced (wall paint, `WallPaint` in the draft), which is why the paint minigame stays local.
+- **Painting over:** `CameraSnapPoint_C` destroys every decal its wall lists. On a client the copy is then missing from the next scan and goes to the host as action 40, which removes the host's decal and sends `LitterGone` to the others; on the host the decal's removal is a normal `LitterGone`. So the decal clears everywhere without forwarding the painting itself. The wall's new colour goes through the wall paint sync below.
 - **Fake decals:** a vanished copy whose `fake` is set is forgotten on the client without action 40; the host's own copy goes away by itself and is sent as `LitterGone`.
 
 Hypotheses: the Blueprint keeps the rolled pick in `ArrayIndex` and only rolls when it is -1 or less (`Greater_IntInt` in the ubergraph); nothing resets the decal component's transform after BeginPlay; Dennis's wall has `AddDecal` called within the first second (else the look goes out with no wall); what `Fake` marks is unknown (a decal that removes itself is the guess from `DestroySelf` and the timer in its ubergraph).
+
+### Implemented: wall paint (`game/building/WallPaintShare`, `Walls`, `core/sync/WallPaintSync`)
+
+`WallPaint` (230, host to all) and `WallPainted` (231, client to host), each one wall side: the wall's `NetId`, `u8 side`, and the side's paint (durability, max, colour, colour type, wallpaper path). Runs with `[Sharing] ShareBuilding`.
+
+- **Walls are shared actors.** The host tracks every `CustomizationHousePart` in `EntityRegistry` while the sync runs; level walls bind by path, run-time ones (hammer edits) by class and position.
+- **Host owns the paint.** It reads each wall's `DynamicMaterials` twice a second and broadcasts a side whose colour, type or wallpaper changed, or whose durability moved by 0.5 or more; joiners get every side.
+- **A client's painting** runs in its own game (the minigame is local). Its poll reports a side as `WallPainted` when the colour, type or wallpaper changed or durability went up; wear (durability going down) isn't reported. The host applies it and the next read broadcasts it.
+- **Applying:** `LoadWallColor(Side, Current, Max, Colour, Type, WallpaperInstance)`, the call a save load makes, then the exact values are written into the side's entry. A wallpaper's material comes from the side's `DynamicMaterial.Parent` (falling back to `MaterialWallpaper`) and is loaded by path on the other machine; `MaterialWallpaper` is written too.
+- **Painting still going on:** a client doesn't take the host's paint for a side it repainted in the last 3 s, and puts a side back to the host's paint only after it has differed for 3 s.
+
+Hypotheses for the first two-player test:
+- `LoadWallColor` redraws a wall that is already loaded, including a switch between paint, metallic and wallpaper.
+- The minigame writes the new colour into `DynamicMaterials` (else nothing is reported).
+- The side's MID parent is the wallpaper material instance for `WALLPAPER`.
 
 ## Randomness
 
@@ -255,6 +282,7 @@ Hypotheses: the Blueprint keeps the rolled pick in `ArrayIndex` and only rolls w
 - [ ] **Trace:** graffiti. Wait for Dennis (or set `GlobalEventSubsystem.ForceSpawnDenis`). Watch `Event_Denis_C:SpawnDenis`, `DenisTask:FindWallToPaint`, `DenisDecal_C:ReceiveBeginPlay`, `CustomizationHousePart_BP_C:AddDecal`. Then try the broom on it, then paint over it (`GlobalEventSubsystem.OnDenisDecalPaintedOver`).
 - [ ] **Trace:** garbage truck. Order it on the PC with a full container. Watch `PC_GarbageDeliveryTab:TryOrderGarbageCollector`, `GoToGarbage_C:StartTask`, `TrashBin:EmptyTrash`, `GSSPlayerState:SubtractMoney` or a native spend.
 - [ ] **Trace:** car wash pump. Wash cars until pressure is low, then clear the pump. Watch `CarWash:SpawnTrash`, `CarWash:SetWaterPressure`, `CarWashTrashVolume:OnOverlapEnd`, `CarWash:OnTrashRemovedFromPump`, `CarWash_Building_BP_C:OnPressureLow`.
+- [ ] **Trace:** wall painting (settles the hypotheses above). Single player, GSSTracer with `[Params] Functions` = `CustomizationHousePart:ChangePaintType, CustomizationHousePart:SetWallColour, CustomizationHousePart:PaintingWall, CustomizationHousePart:SetWallEndColor, CustomizationHousePart:LoadWallColor`. Paint one wall side a new plain colour, then a metallic one, then a wallpaper, with a pause between; save as `research/traces/YYYY-MM-DD_wall-paint.log`.
 - [ ] **Trace:** wall paint wear. Skip several game hours and read `ACustomizationHousePart.DynamicMaterials` durability each hour. Watch `CustomizationHousePart:OnTimeUpdated_Hours`, `CustomizationHousePart:RefreshPaintDurability`.
 - [ ] **Trace (co-op):** with `ShareCustomers` on, count `Dirty_Feet_C:ReceiveBeginPlay` and new `00_TrashItem_C` on host and client. Customer replicas have no AI controller but still tick `AIHumanBase_BP_C:ReceiveTick`, so they may litter locally today.
 - [ ] Does `SavedDecals` hold dirt decals? Save with footprints on the floor, reload, and compare the `HouseDecals` count.
