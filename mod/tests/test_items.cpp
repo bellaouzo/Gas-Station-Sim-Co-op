@@ -188,6 +188,16 @@ TEST(items_pose_gate_sends_changes_and_keepalives)
     CHECK(g.due(0.2 + PoseGate::k_keepalive, 0.05, {200.f, 0.f, 0.f}, {0.f, 359.f, 0.f}));
 }
 
+TEST(items_pose_gate_mark_sent_restarts_the_keepalive)
+{
+    PoseGate g;
+    CHECK(g.due(0.0, 0.0, k_here, k_level));
+    g.mark_sent(0.8, {200.f, 0.f, 0.f}, k_level);
+    CHECK(!g.due(0.9, 0.0, {200.f, 0.f, 0.f}, k_level));  // already has this pose
+    CHECK(!g.due(1.5, 0.0, {200.f, 0.f, 0.f}, k_level));  // keepalive counts from the mark
+    CHECK(g.due(1.9, 0.0, {200.f, 0.f, 0.f}, k_level));
+}
+
 TEST(items_pose_moved_wraps_angles)
 {
     CHECK(!pose_moved(k_here, {0.f, 179.5f, 0.f}, k_here, {0.f, -179.9f, 0.f}, 1.f, 1.f));
