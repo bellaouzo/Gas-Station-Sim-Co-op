@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Shared deliveries:** the host's products truck can be unloaded by anyone. Doors open for everyone, and the first player to click the crate gets the pallet, so the goods reach the shared warehouse once. A client's own order is sent to the host and comes with its next truck, or goes straight into the warehouse after 90 s. Protocol 31 (`DeliveryTruck`, `TruckDoor`, `PalletDone`, `DeliveryOrder`, action 20).
 - **Carried pallets show for everyone:** a player carrying a delivery pallet is seen carrying it on the other screens. Protocol 31 (`PalletCarry`).
 - **Clients' fuel orders arrive:** a client's own fuel order goes to the host and comes with its next tanker, or straight into the station tank after 90 s. Protocol 31 (`FuelOrder`).
+- **Trucks come for clients' orders:** the host now sends the products truck or tanker for a client's order, the way its own PC order does, instead of only adding the goods to its pending order. The 90 s fallback stays for when no vehicle comes.
 - **Refused orders say so:** a client ordering while the host's delivery truck is on the road now gets an on-screen message.
 
 ### Changed
