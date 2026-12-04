@@ -20,7 +20,7 @@ Current as of protocol 29. Each row can be switched off in `GSSCoop.ini` with th
 | Products in hand | A product someone takes off a shelf or out of stock moves with them on everyone's screen, and when they drop or throw it, it lands where it landed for them. Anyone can pick it up again, but only one player can hold it at a time. | `ShareItems` |
 | Upgrades and bought areas | Building upgrades from the PC tech tree happen in the host's game, paid once from the shared wallet, and everyone sees the new level, its rooms and its cutscene. Sectors, decorations and campers bought on the PC show for everyone with their sublevels. A player who joins later gets the host's current levels and areas, even ones bought since the host's last save. A client's decoration and camper purchases still run in its own game first and are then copied to the host. | `ShareBuilding` |
 | Fuel prices | The host's fuel prices. A change on the host shows for everyone at once, and clients are brought back to the host's prices every second. | `CopyHostValues`, `RepeatHostEvents` |
-| Popularity | The host's popularity level and progress, copied every second. | `CopyHostValues` |
+| Popularity | The host's popularity level and progress, copied every second. The number by the cash on a client's HUD follows it. | `CopyHostValues` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 

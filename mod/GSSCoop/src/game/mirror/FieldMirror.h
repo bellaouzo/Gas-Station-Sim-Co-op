@@ -53,7 +53,7 @@ class FieldMirror
     // false if the object isn't there (yet)
     bool apply(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now);
     bool write_field(std::uint16_t index, RC::Unreal::UObject* obj, const core::TextValue& value);
-    void after_apply(std::uint16_t index, RC::Unreal::UObject* obj);
+    void after_apply(std::uint16_t index, RC::Unreal::UObject* obj, double now);
     void problem(std::uint16_t index, Problem kind, const std::string& what);
 
     std::vector<bool> m_active;

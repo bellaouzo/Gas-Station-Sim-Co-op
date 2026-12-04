@@ -9,6 +9,7 @@
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 #include <format>
 
@@ -197,7 +198,7 @@ bool FieldMirror::apply(EntityRegistry& entities, const core::FieldValuesMsg& ms
     }
     if (wrote)
     {
-        after_apply(msg.entry, obj);
+        after_apply(msg.entry, obj, now);
         problem(msg.entry, Applied, "applied the host's values; later ones are logged only with ExtraLogging");
     }
     return true;
@@ -233,23 +234,29 @@ bool FieldMirror::write_field(std::uint16_t index, UObject* obj, const core::Tex
     return true;
 }
 
-void FieldMirror::after_apply(std::uint16_t index, UObject* obj)
+void FieldMirror::after_apply(std::uint16_t index, UObject* obj, double now)
 {
-    const wchar_t* name = field_entries()[index].after_apply;
-    if (!name)
+    const wchar_t* path = field_entries()[index].after_apply;
+    if (!path)
     {
         return;
     }
-    UFunction* fn = obj->GetFunctionByNameInChain(name);
+    auto* fn = UObjectGlobals::StaticFindObject<UFunction*>(nullptr, nullptr, path);
     if (!fn)
     {
-        problem(index, NoAfterApply, std::format("{} has no function '{}'", narrow(obj->GetClassPrivate()->GetName()),
-                                                 narrow(name)));
+        problem(index, NoAfterApply, std::format("no function '{}' here", narrow(path)));
+        return;
+    }
+    const std::wstring cls = class_of_path(narrow(path));
+    UObject* target = is_a(obj, cls) ? obj : m_singletons.find(cls, now);
+    if (!target)
+    {
+        problem(index, NoAfterApply, std::format("no {} here to call '{}' on", narrow(cls), narrow(path)));
         return;
     }
     ParmsBlock parms(fn);
     ReplayScope replay;
-    obj->ProcessEvent(fn, parms.data());
+    target->ProcessEvent(fn, parms.data());
 }
 
 void FieldMirror::problem(std::uint16_t index, Problem kind, const std::string& what)

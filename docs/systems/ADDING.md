@@ -28,7 +28,7 @@ One row each:
 ```
 
 - **Targets:** `Target::Singleton` finds the one live object of the class on each machine (the GameState, a subsystem), never by path, since runtime names differ. `Target::Entities` means every actor of the class in `EntityRegistry` for fields, and the actor the function ran on for calls. Register the class first (step 8).
-- **Update function:** many values only redraw through a setter or an update event (the `docs/systems/` docs name them). Put its name in the field entry; the client calls it with default arguments after writing a changed value.
+- **Update function:** many values only redraw through a setter or an update event (the `docs/systems/` docs name them). Put its full path (`/Script/GSS2.Class:Function`) in the field entry; the client calls it with default arguments after writing a changed value, on the written object if it is of that class, otherwise on the class's live object.
 - **Arguments:** every input parameter is sent as text. List the ones that won't import on the client (an object of the host's world such as an instigator) in the parameters left at their default.
 - **New rows** ship on: leave the switch `nullptr`, so the row follows the table's `[Sharing]` setting (on by default), and add it to the README's "What syncs" in the same change. Don't add `[Debug] Test...` switches; a row that turns out wrong gets fixed or removed.
 - **The wire:** rows are sent by index, so adding, removing or reordering one needs a `k_protocol_version` bump. No message or codec changes.

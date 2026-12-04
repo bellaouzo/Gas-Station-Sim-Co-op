@@ -11,8 +11,10 @@ namespace
 constexpr FieldEntry k_fields[] = {
     {"fuel sell prices", Target::Singleton, L"TrafficManagerSubsystem", "FuelSellPrices", 1.0, nullptr, nullptr},
     // docs/systems/customers.md: popularity is the host's; clients keep their save's value otherwise.
-    // The live value is on the renown object; GSSGameState.HappyAmount is no longer updated.
-    {"popularity", Target::Singleton, L"RenownPopularity", "RenownProgress,RenownLevel", 1.0, nullptr, nullptr},
+    // The live value is on the renown object; GSSGameState.HappyAmount is no longer updated. Writing it doesn't
+    // redraw the HUD. UpdateHappyAngry with a count of 0 changes nothing but sends the HUD the current value.
+    {"popularity", Target::Singleton, L"RenownPopularity", "RenownProgress,RenownLevel", 1.0,
+     L"/Script/GSS2.GSSGameState:UpdateHappyAngry", nullptr},
 };
 
 // docs/systems/fuel.md: clients apply the host's price by calling SetFuelSellPrice themselves. The

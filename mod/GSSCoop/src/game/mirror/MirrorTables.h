@@ -26,7 +26,9 @@ struct FieldEntry
     const wchar_t* class_name;  // short class name; subclasses count
     std::string_view fields;    // property names, comma separated
     double period;              // seconds between the host's reads
-    const wchar_t* after_apply; // called with default arguments on the object after a client writes, or nullptr
+    const wchar_t* after_apply; // full function path, called with default arguments after a client writes, on
+                                // the written object if it is of the function's class, else on that class's
+                                // live object; or nullptr
     ConfigSwitch gate;          // the entry's own switch, or nullptr for only CopyHostValues
 };
 

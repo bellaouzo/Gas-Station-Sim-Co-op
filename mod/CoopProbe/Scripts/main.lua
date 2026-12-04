@@ -39,6 +39,8 @@ local patience_ok, patience = pcall(require, "patience")
 local carwatch_ok, carwatch = pcall(require, "carwatch")
 local animdump_ok, animdump = pcall(require, "animdump")
 local pricecheck_ok, pricecheck = pcall(require, "pricecheck")
+local renowncheck_ok, renowncheck = pcall(require, "renowncheck")
+if not (renowncheck_ok and renowncheck.enabled()) then renowncheck = nil end
 if not animdump_ok then log("animdump.lua not loaded: %s", tostring(animdump)); animdump = nil end
 if not carwatch_ok then log("carwatch.lua not loaded: %s", tostring(carwatch)); carwatch = nil end
 if not patience_ok then log("patience.lua not loaded: %s", tostring(patience)); patience = nil end
@@ -255,6 +257,7 @@ if RegisterLoadMapPostHook then
                 pcall(ReportOnce, "map loaded")
                 local pc = LocalPlayerController()
                 if dumps and pc then pcall(dumps.on_map_loaded, WorldPackagePath(pc:GetWorld()), log) end
+                if renowncheck then pcall(renowncheck.on_map_loaded, log) end
                 if uispike and pc then
                     local ok, err = pcall(uispike.on_map_loaded, WorldPackagePath(pc:GetWorld()))
                     if not ok then log("uispike map load failed: %s", tostring(err)) end

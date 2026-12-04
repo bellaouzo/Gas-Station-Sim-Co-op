@@ -133,7 +133,7 @@ Native only (no Blueprint caller): `TryOrderProducts`, `UPC_FuelOrder:TryOrderFu
 | Purchases (orders, fuel, upgrades, decorations, shelves, lottery) | **host** re-checks `HasEnoughMoney` / `CanBePaid` and pays. Use the request and result actions in `core/session/Actions.h` or call forwarding to run the game's own purchase function on the host | Pre-check against the mirrored balance (UI only); send a request; apply the result |
 | Prices (buy curves per day, fuel sell price) | **host** (curves depend on the synced day; `SetFuelSellPrice` per `fuel.md`, a call forwarding candidate) | Display only. Client-side price reads are fine once the day matches |
 | Station stats (`CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`), `StatKeeper` | **host** | Field mirror of the `AGSSGameState` fields |
-| Popularity (`RenownPopularity.RenownProgress`, `RenownLevel`) | **host** | Field mirror; refresh the popularity HUD after a write *(open: whether a write alone redraws it)* |
+| Popularity (`RenownPopularity.RenownProgress`, `RenownLevel`) | **host** | Field mirror. A write alone doesn't redraw the HUD, and neither does `RenownType:PostRenownChangeEvent`. `GSSGameState:UpdateHappyAngry(Count=0)` and `RenownSubsystem:HandleRenownChange(0)` leave the value alone and fire `Happy_Widget_C:OnHappyAngryUpdated` with the current value and the level's min and max (CoopProbe `renowncheck.lua`, 2026-12-03). The client calls `UpdateHappyAngry(0)` after each write |
 | Trunk loot money (RNG at spawn) | **host** | Receive it with the car (spawn sync, `customers.md`) |
 | Wages, loans, passive income, `UAddMoneyGameAction` | **host** | Blocked locally; the money arrives as `MoneyState` |
 | Credits / contract points | **host** (same model as money) | Field mirror of `AGSSPlayerState.ContractPoints` (low priority, DLC) |
@@ -173,7 +173,7 @@ No new message types are needed for most of it:
 
 | What | How | Notes |
 |---|---|---|
-| Station stats, popularity | Field mirror: one singleton entry on `AGSSGameState` with `CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`; popularity is its own entry on `RenownPopularity` (`RenownProgress`, `RenownLevel`) | Popularity HUD refresh is open |
+| Station stats, popularity | Field mirror: one singleton entry on `AGSSGameState` with `CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`; popularity is its own entry on `RenownPopularity` (`RenownProgress`, `RenownLevel`) | HUD refresh through `UpdateHappyAngry(0)` |
 | Credits, contract points | Field mirror on the player state | DLC, later |
 | Purchases | Request and result actions, or call forwarding of the game's purchase function | Per system (`orders.md`, `fuel.md`, `building.md`) |
 | Wallet labels (yield type, who) | Extra `MoneyState` fields | Only if a money feed is wanted |
