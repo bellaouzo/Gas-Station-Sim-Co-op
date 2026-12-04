@@ -82,7 +82,7 @@ void CarReplicas::push(const core::AiTransformsMsg& msg, double now)
     }
 }
 
-void CarReplicas::update(UWorld* world, double now)
+void CarReplicas::update(UWorld* world, double now, int& spawn_budget)
 {
     if (!world)
     {
@@ -94,10 +94,11 @@ void CarReplicas::update(UWorld* world, double now)
         UObject* actor = car.actor.Get();
         if (!actor)
         {
-            if (now < car.next_spawn)
+            if (now < car.next_spawn || spawn_budget <= 0)
             {
                 continue;
             }
+            --spawn_budget;
             car.next_spawn = now + k_spawn_retry;
             if (car.shown && !std::exchange(car.lost_logged, true))
             {
@@ -110,8 +111,9 @@ void CarReplicas::update(UWorld* world, double now)
                 continue;
             }
             car.shown = true;
+            car.placement.reset();
         }
-        place_actor(actor, pose);
+        car.placement.place(actor, pose, now);
     }
 }
 

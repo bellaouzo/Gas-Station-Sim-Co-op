@@ -8,6 +8,8 @@
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
+#include <iterator>
+
 namespace gsscoop::game
 {
 namespace
@@ -66,29 +68,58 @@ std::uint8_t read_anim_flags(UObject* pawn)
     return flags;
 }
 
-void write_anim_flags(UObject* pawn, std::uint8_t flags)
-{
-    UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
-    for (const auto& f : k_anim_flags)
-    {
-        if (auto* value = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(f.property) : nullptr)
-        {
-            *value = (flags & f.bit) ? 1 : 0;
-        }
-    }
-}
-
 std::uint8_t read_movement_type(UObject* pawn)
 {
     const auto* type = pawn->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("MovementType"));
     return type ? *type : 0;
 }
 
-void write_movement_type(UObject* pawn, std::uint8_t type)
+UObject* AnimStateWriter::current_instance(UObject* pawn)
 {
-    if (auto* field = pawn->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("MovementType")))
+    if (m_pawn.Get() != pawn)
     {
-        *field = type;
+        UObject* mesh = field_object(pawn, STR("Mesh"));
+        m_pawn = FWeakObjectPtr(pawn);
+        m_mesh = FWeakObjectPtr(mesh);
+        m_instance_slot = mesh ? mesh->GetValuePtrByPropertyNameInChain<UObject*>(STR("AnimScriptInstance")) : nullptr;
+        m_instance = FWeakObjectPtr();
+        m_movement_type = pawn->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("MovementType"));
+    }
+    UObject* mesh = m_mesh.Get();
+    if (!mesh)
+    {
+        return nullptr;
+    }
+    // The slot is what GetAnimInstance returns; fall back to the call if the property isn't there.
+    UObject* instance = m_instance_slot ? *m_instance_slot : anim_instance(mesh);
+    if (instance != m_instance.Get())
+    {
+        m_instance = FWeakObjectPtr(instance);
+        for (std::size_t i = 0; i < std::size(k_anim_flags); ++i)
+        {
+            m_flags[i] = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(k_anim_flags[i].property)
+                                  : nullptr;
+        }
+    }
+    return instance;
+}
+
+void AnimStateWriter::write(UObject* pawn, std::uint8_t flags, std::uint8_t movement_type)
+{
+    if (current_instance(pawn))
+    {
+        for (std::size_t i = 0; i < std::size(k_anim_flags); ++i)
+        {
+            const std::uint8_t value = (flags & k_anim_flags[i].bit) ? 1 : 0;
+            if (m_flags[i] && *m_flags[i] != value)
+            {
+                *m_flags[i] = value;
+            }
+        }
+    }
+    if (m_movement_type && *m_movement_type != movement_type)
+    {
+        *m_movement_type = movement_type;
     }
 }
 

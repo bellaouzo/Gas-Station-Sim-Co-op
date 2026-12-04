@@ -4,6 +4,8 @@
 // Game thread only.
 #include "core/protocol/Protocol.h"
 
+#include <Unreal/FWeakObjectPtr.hpp>
+
 #include <cstdint>
 
 namespace RC::Unreal
@@ -17,13 +19,29 @@ namespace gsscoop::game
 RC::Unreal::UObject* anim_instance(RC::Unreal::UObject* mesh);
 
 // The body animation Blueprint's car state (Vehicle, Ground, bCarEnterFinished) as k_pose_anim_* bits.
-// The host reads it every pose; the client writes it on the replica every frame, so the two always match.
 std::uint8_t read_anim_flags(RC::Unreal::UObject* pawn);
-void write_anim_flags(RC::Unreal::UObject* pawn, std::uint8_t flags);
 
 // AAICharacterBase.MovementType (walking, vehicle, flying). The body animation copies it every update.
 std::uint8_t read_movement_type(RC::Unreal::UObject* pawn);
-void write_movement_type(RC::Unreal::UObject* pawn, std::uint8_t type);
+
+// Client: keeps a pawn's anim flags and MovementType on the host's values. Called every frame, so the
+// game's own notifies can't leave them wrong; the fields are found once per pawn and anim instance,
+// and only a byte that differs is written.
+class AnimStateWriter
+{
+  public:
+    void write(RC::Unreal::UObject* pawn, std::uint8_t flags, std::uint8_t movement_type);
+
+  private:
+    RC::Unreal::UObject* current_instance(RC::Unreal::UObject* pawn);
+
+    RC::Unreal::FWeakObjectPtr m_pawn;
+    RC::Unreal::FWeakObjectPtr m_mesh;
+    RC::Unreal::UObject** m_instance_slot{};  // the mesh's AnimScriptInstance
+    RC::Unreal::FWeakObjectPtr m_instance;
+    std::uint8_t* m_flags[3]{};
+    std::uint8_t* m_movement_type{};
+};
 
 // Host: the customer sits in a car (the game attaches it there while seated).
 bool attached_to_car(RC::Unreal::UObject* pawn);

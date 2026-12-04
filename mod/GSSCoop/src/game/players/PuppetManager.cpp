@@ -40,6 +40,7 @@ constexpr float k_speed_smoothing = 0.15f;  // seconds
 constexpr float k_moving = 10.f;            // cm/s
 constexpr float k_min_walk_rate = 0.5f;
 constexpr float k_max_walk_rate = 2.f;
+constexpr float k_walk_rate_step = 0.01f;  // smaller changes aren't visible
 // EMovementGroundType
 constexpr std::uint8_t k_ground_walk = 0;
 constexpr std::uint8_t k_ground_run = 2;
@@ -251,6 +252,7 @@ UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, core::PlayerI
     p.anim_base_speed = float_field(actor, STR("BaseWalkAnimationMovementSpeed"));
     p.speed = 0.f;
     p.running = false;
+    p.walk_rate = -1.f;
     log_info("game", std::format("puppet walk cycle {:.0f} cm/s, player walks at {:.0f} cm/s",
                                     p.anim_base_speed, player_walk_speed()));
     return actor;
@@ -273,8 +275,7 @@ float PuppetManager::player_walk_speed()
 
 void PuppetManager::animate(UObject* actor, Puppet& p, const core::Pose& pose, double now)
 {
-    write_anim_flags(actor, core::k_pose_anim_ground);
-    write_movement_type(actor, 0);  // walking
+    p.anim.write(actor, core::k_pose_anim_ground, 0);  // on foot, walking
     const double dt = now - p.last_time;
     const bool have_last = p.last_time >= 0.0 && dt > 0.0;
     const core::Vec3 last = p.last_pos;
@@ -303,13 +304,19 @@ void PuppetManager::animate(UObject* actor, Puppet& p, const core::Pose& pose, d
         set_ground_type(actor, running ? k_ground_run : k_ground_walk);
     }
     // Play the walk cycle as fast as the player moves so the feet don't slide. The run keeps its own rate.
+    float rate = -1.f;
     if (!running && p.speed > k_moving && p.anim_base_speed > 0.f)
     {
-        set_walk_rate(actor, std::clamp(p.speed / p.anim_base_speed, k_min_walk_rate, k_max_walk_rate));
+        rate = std::clamp(p.speed / p.anim_base_speed, k_min_walk_rate, k_max_walk_rate);
     }
     else if (running)
     {
-        set_walk_rate(actor, 1.f);
+        rate = 1.f;
+    }
+    if (rate >= 0.f && std::abs(rate - p.walk_rate) >= k_walk_rate_step)
+    {
+        p.walk_rate = rate;
+        set_walk_rate(actor, rate);
     }
 }
 

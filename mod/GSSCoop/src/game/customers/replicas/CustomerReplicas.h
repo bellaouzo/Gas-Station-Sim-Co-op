@@ -23,8 +23,9 @@ class CustomerReplicas
     void push(const core::AiTransformsMsg& msg, double now);
     void play(const core::CustomerAnimMsg& anim);
     void play_montage(const core::CustomerMontageMsg& montage);
-    // Also removes this game's own customers, which would stand under the replicas, every second: a
-    // client that joins as its world finishes loading gets the save's customers only after that.
+    // Also removes this game's own customers, which would stand under the replicas: every second at
+    // first, since a client that joins as its world finishes loading gets the save's customers only
+    // after that, then every 10 seconds.
     void update(RC::Unreal::UWorld* world, double now);
 
     RC::Unreal::UObject* actor(core::NetId id) const { return m_walkers.actor(id); }
@@ -34,6 +35,7 @@ class CustomerReplicas
   private:
     CarReplicas m_cars;
     WalkerReplicas m_walkers;
+    double m_started{-1.0};
     double m_next_sweep{};
     int m_removed{};
 };

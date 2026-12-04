@@ -81,7 +81,7 @@ void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
     }
 }
 
-void WalkerReplicas::update(UWorld* world, double now, const CarReplicas& cars)
+void WalkerReplicas::update(UWorld* world, double now, const CarReplicas& cars, int& spawn_budget)
 {
     if (!world)
     {
@@ -93,10 +93,11 @@ void WalkerReplicas::update(UWorld* world, double now, const CarReplicas& cars)
         UObject* actor = w.actor.Get();
         if (!actor)
         {
-            if (now < w.next_spawn)
+            if (now < w.next_spawn || spawn_budget <= 0)
             {
                 continue;
             }
+            --spawn_budget;
             w.next_spawn = now + k_spawn_retry;
             actor = spawn(world, id, w, pose);
             if (!actor)
@@ -176,10 +177,15 @@ UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const c
         return nullptr;
     }
     // Without a controller the movement component would zero the velocity the animation reads.
-    if (UObject* movement = field_object(actor, STR("CharacterMovement")))
+    UObject* movement = field_object(actor, STR("CharacterMovement"));
+    if (movement)
     {
         set_component_tick(movement, false);
     }
+    w.movement = FWeakObjectPtr(movement);
+    w.velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
+    w.still = false;
+    w.placement.reset();
     w.actor = FWeakObjectPtr(actor);
     w.hidden_shown = false;
     w.seated = FWeakObjectPtr();
@@ -190,8 +196,7 @@ UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const c
 
 void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, double now, UObject* car)
 {
-    write_anim_flags(actor, w.anim_flags);
-    write_movement_type(actor, w.movement_type);
+    w.anim.write(actor, w.anim_flags, w.movement_type);
     if (w.hidden != w.hidden_shown)
     {
         w.hidden_shown = w.hidden;
@@ -200,9 +205,11 @@ void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, dou
     UObject* seated = w.seated.Get();
     if (car && car != seated)
     {
-        place_actor(actor, pose);
+        w.placement.reset();
+        w.placement.place(actor, pose, now);
         seat_in_car(actor, car);  // from here the car carries it, like the host's customer
         w.seated = FWeakObjectPtr(car);
+        w.still = true;           // seating zeroed the velocity
         return;
     }
     if (!car && seated)
@@ -210,22 +217,38 @@ void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, dou
         leave_car(actor);
         w.seated = FWeakObjectPtr();
         w.last_time = -1.0;
+        w.placement.reset();
     }
-    place_actor(actor, pose);  // also while seated: the host's pose is the seat, nothing else may move it
-    if (car)
+    // Also while seated: the host's pose is the seat, nothing else may move it.
+    const bool moved = w.placement.place(actor, pose, now);
+    if (!car)
+    {
+        set_velocity(w, pose, now, moved);
+    }
+}
+
+void WalkerReplicas::set_velocity(Walker& w, const core::Pose& pose, double now, bool moved)
+{
+    const double last_time = w.last_time;
+    const core::Vec3 last_pos = w.last_pos;
+    w.last_pos = pose.pos;
+    w.last_time = now;
+    core::Vec3* velocity = w.movement.Get() ? w.velocity : nullptr;
+    if (!velocity || last_time < 0.0 || now <= last_time || (!moved && w.still))
     {
         return;
     }
-    UObject* movement = field_object(actor, STR("CharacterMovement"));
-    auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
-    if (velocity && w.last_time >= 0.0 && now > w.last_time)
+    if (moved)
     {
-        const auto inv = static_cast<float>(1.0 / (now - w.last_time));
-        *velocity = {(pose.pos.x - w.last_pos.x) * inv, (pose.pos.y - w.last_pos.y) * inv,
-                     (pose.pos.z - w.last_pos.z) * inv};
+        const auto inv = static_cast<float>(1.0 / (now - last_time));
+        *velocity = {(pose.pos.x - last_pos.x) * inv, (pose.pos.y - last_pos.y) * inv,
+                     (pose.pos.z - last_pos.z) * inv};
     }
-    w.last_pos = pose.pos;
-    w.last_time = now;
+    else
+    {
+        *velocity = {};
+    }
+    w.still = !moved;
 }
 
 } // namespace gsscoop::game

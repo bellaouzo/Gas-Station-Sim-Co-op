@@ -11,7 +11,11 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr double k_sweep_interval = 1.0;
+constexpr double k_fast_sweep = 1.0;
+constexpr double k_slow_sweep = 10.0;
+constexpr double k_fast_sweep_time = 10.0;  // after the replicas start
+// Spawning loads classes and runs BeginPlay; on join every customer would spawn in one frame.
+constexpr int k_spawns_per_frame = 4;
 
 } // namespace
 
@@ -34,6 +38,7 @@ void CustomerReplicas::clear()
 {
     m_cars.clear();
     m_walkers.clear();
+    m_started = -1.0;
     m_next_sweep = 0.0;
     m_removed = 0;
 }
@@ -63,9 +68,13 @@ void CustomerReplicas::update(RC::Unreal::UWorld* world, double now)
 {
     // Both games load the same save, so this game's customers would sit exactly under the host's
     // replicas. Replicas have no AI controller, so they are never among them.
+    if (m_started < 0.0)
+    {
+        m_started = now;
+    }
     if (now >= m_next_sweep)
     {
-        m_next_sweep = now + k_sweep_interval;
+        m_next_sweep = now + (now - m_started < k_fast_sweep_time ? k_fast_sweep : k_slow_sweep);
         if (const int removed = remove_local_customers(); removed > 0)
         {
             m_removed += removed;
@@ -73,8 +82,9 @@ void CustomerReplicas::update(RC::Unreal::UWorld* world, double now)
                                               "are shown instead", removed, m_removed));
         }
     }
-    m_cars.update(world, now);
-    m_walkers.update(world, now, m_cars);
+    int spawn_budget = k_spawns_per_frame;
+    m_cars.update(world, now, spawn_budget);
+    m_walkers.update(world, now, m_cars, spawn_budget);
 }
 
 } // namespace gsscoop::game
