@@ -35,6 +35,8 @@ class EntityRegistry
     std::vector<core::Message> take_outgoing();
     // An id from the same space, for systems that announce their own actors (customers).
     core::NetId allocate_id() { return m_table.allocate(); }
+    // A placed actor was moved: joiners match it where it stands now.
+    void set_pos(core::NetId id, const core::Vec3& pos);
 
     // client
     void on_bind(const core::EntityBindMsg& bind);

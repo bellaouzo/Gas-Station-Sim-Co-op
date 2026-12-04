@@ -43,7 +43,8 @@ template <class M> constexpr Direction direction_of()
                                  ForwardedCallMsg, ItemSpawnMsg, ItemStateMsg, BuildingLevelMsg, MapUnlockedMsg,
                                  LevelStateMsg, DeliveryTruckMsg, TankLevelMsg, DeliveryComingMsg, TankerHoseMsg,
                                  WorldTogglesMsg, QuestStateMsg, LitterSpawnMsg, LitterGoneMsg, LitterSyncedMsg,
-                                 GameEventsMsg, RuinStateMsg, TrunkLootMsg, BinStateMsg>)
+                                 GameEventsMsg, RuinStateMsg, TrunkLootMsg, BinStateMsg, PieceSpawnMsg, PieceMoveMsg,
+                                 PieceGoneMsg, PiecesSyncedMsg>)
     {
         return Direction::ToClient;
     }

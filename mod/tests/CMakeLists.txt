@@ -63,6 +63,7 @@ add_executable(GSSCoopTests
     test_litter.cpp
     test_events.cpp
     test_map_purchase.cpp
+    test_placing.cpp
     test_trunk.cpp
     test_tool_rows.cpp
     test_tool_log.cpp
@@ -101,6 +102,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/MapPurchase.cpp"
     "${COOP_SRC}/core/sync/MoneySync.cpp"
     "${COOP_SRC}/core/sync/NozzleTable.cpp"
+    "${COOP_SRC}/core/sync/PlacementSync.cpp"
     "${COOP_SRC}/core/sync/PuppetLooks.cpp"
     "${COOP_SRC}/core/sync/QuestSync.cpp"
     "${COOP_SRC}/core/sync/ServeClaims.cpp"

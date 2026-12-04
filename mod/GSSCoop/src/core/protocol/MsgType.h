@@ -77,6 +77,10 @@ enum class MsgType : std::uint8_t
     ToolCarry = 200,
     BinState = 210,
     BinFill = 211,
+    PieceSpawn = 240,
+    PieceMove = 241,
+    PieceGone = 242,
+    PiecesSynced = 243,
 };
 
 } // namespace gsscoop::core

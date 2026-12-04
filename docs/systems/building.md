@@ -1,6 +1,6 @@
 # Building, expansion and the tech tree
 
-> **Status:** syncing (building levels, bought maps and their sublevels; see "Implemented" below). Traced: a workshop restore through the tech tree and a save load from the menu. Decoration and camper buys go through the host (actions 70 and 71), from the bytecode only. Placement and extra features are still static, so their sync is a hypothesis until the tests below pass.
+> **Status:** syncing (building levels, bought maps and their sublevels, placed shelves and decorations; see "Implemented" below). Traced: a workshop restore through the tech tree and a save load from the menu. Decoration and camper buys go through the host (actions 70 and 71), from the bytecode only. Placement and extra features are still static, so their sync is a hypothesis until the tests below pass.
 > **Sources:** `research/traces/2026-12-02_workshop-restore-upgrade.log` (14.282 tab open, 25.833-33.855 level up and cutscene), `research/traces/2026-12-02_continue-from-menu.log` (2.617-6.814), `2026-12-01_close-station-sign.log` (unlock-tag reads), dump build `research/dumps/build-22000268-full` (`GSS2.hpp`, `TechTree.hpp`, BP headers, `bytecode/`, `UE4SS_ObjectDump.txt`).
 > **Needed by:** "Expansion purchases and area unlocks" (Up Next), and later building upgrades, placement and decorations on the "Station Building & Upgrades" list.
 
@@ -130,7 +130,14 @@ On load, `GSSGameState_BP_C`'s ubergraph streams every name in `UnlockedMaps` an
 
 ### Placement (construction mode)
 
-Native and untraced. The piece becomes the player's handle actor (`AGSSPlayerCharacter:SpawnGhostInteractableActor` for a new one, `PlaceableActor:StartMovingActor` for an existing one). `PlayerCharacter_BP_C` drives snapping (`PlaceableActor:ChangeSnapGridValue`, `ChangeSnapRotationValue`, `GetCurrentGridRotationValue`). `PlaceableActor:PlaceActor` commits; `GlobalEventSubsystem.OnMovableDecorationPlaced` and `OnPlaceableActorInitialized` fire *(hypothesis)*. `WBP_PlacingShelfs_C` and `WBP_PlacingDecorations_C` only show key hints.
+Native and untraced. Static findings (`GSS2.hpp`, `bytecode/`, the object dump):
+
+- **What can be placed.** `APlaceableActor` (`bConstructionMode` 0x401, `CompatibileAreas`, `ConstructType`, `SnappedToActor`, `CurrentSnapPoint` 0x480) is the base of every building, but the pieces players put down are **shelves** (`AShelf`, BP `00_Stand_C` and its 22 children such as `SmallStandFood_lvl1_C`, `BigStandSoftDrinks_lvl1_C`) and **movable decorations** (`ADecorationBase`, BP `Decoration_Base_C`, `Decoration_Base_Ground_C`, `Decoration_Base_Wall_C`, `Decoration_Clock_C`, `Decoration_Hanger_C`, `Decoration_DustBowlPainting_C`). Both are `AItem`s (`AItem.bIsGhost` 0x240, `SpawnEventFinished(AsGhost)`), so the decoration and shelf you buy in the PC shop (`AGSSGameState.Decorations` and `BuildingsShop`, `FProductShopStruct` soft item classes) is the actor class itself *(hypothesis: it is carried as an inventory item class and spawned when placed)*.
+- **Ghost.** `AGSSPlayerCharacter:SpawnGhostInteractableActor(AInteractableActorClass)` makes the preview, which is the player's handle actor (`interaction.md`). `00_Stand_C` and `Decoration_Base_C` read and write `Item.bIsGhost` and call `PlaceableActor:EnableGhostMode`; their `CanBeSpawned(bCompatibile, OverlapedElements, Reason)` only colours the preview. `WBP_PlacingShelfs_C` and `WBP_PlacingDecorations_C` only show key hints.
+- **Moving.** The hammer (`AHammer : AKeyItem`, tool wheel `HAMMER`) holds the piece in `AHammer.EditedActor` (0x3A0) between `InteractWithPlaceableActor` and `StopInteractingWithPlaceableActor`; `PlaceableActor:StartMovingActor` / `PlaceActor` are native and no Blueprint calls them. `PlayerCharacter_BP_C` drives the snap keys (`ChangeSnapGridValue`, `ChangeSnapRotationValue`, `ToggleSnappingToGrid`).
+- **Events.** `GlobalEventSubsystem.OnMovableDecorationPlaced(Decoration)` / `OnMovableDecorationRemoved(Decoration)`, whose only listener in the dump is `TrafficManagerSubsystem:OnMovableDecorationPlaced` / `Removed` (decorations add traffic). `OnPlaceableActorInitialized` / `DeInitialized` probably keep `AGSSGameState.PlaceableActors` (0x5B0) *(hypothesis)*. All fired natively, so a UFunction hook would not see them.
+- **Saving.** `GSSGameInstance:SaveShelves` writes `FSavedShelves` (`PathName`, `Actor` class, `Transform`, slots, restock settings) and `SaveDecorations` writes `FSavedDecorations` (`FSavedDefaultActor{Actor, Transform, PathtName, bIsLoaded, Tags}`, `SnapPointName`). On load `LoadShelves` / `LoadDecorations` spawn them in the persistent level with unstable `_2147xxxxxx` names (dump: `SmallStandFood_lvl1_C_2147480409`, `Decoration_Hanger_C_2147480462`). Some pieces are placed in levels instead and keep stable paths (`DemoMapka:PersistentLevel.Decoration_Clock_3`, `BigStandIceCreamlvl_2`, the `Garage_lvl1` shelves); the saved `PathName` probably lets the save move those *(hypothesis)*. Wall decorations snap to runtime `SnapPoint_Wall_C` actors (50 in the dump) by name.
+- **Identity.** Level pieces: their path (`EntityKind::Path`). Save-spawned pieces: class plus position (`EntityKind::Placed`), which matches because a joiner loads a save the host makes at join time. Pieces placed during a session: a host-assigned id from the entity id space. A shelf keeps its one `EntityRegistry` id however often it moves, so `ShelfShare` stock stays on it.
 
 ## Hook points
 
@@ -144,7 +151,8 @@ Native and untraced. The piece becomes the player's handle actor (`AGSSPlayerCha
 | `P_PC_Workshop_C:PayForWorkshop`, `P_PC_Warehouse_C:PayForWarehouse` | pre | **Client:** block; send `UpgradeRequest` by building type. Not reached from the PC home card |
 | `PC_DecorationBase_WBP_C:BndEvt__PC_DecorationBase_WBP_GSSButton_103_K2Node_ComponentBoundEvent_3_OnButtonClickedEvent__DelegateSignature`, `PC_DecorationBase_WBP_C:GamePadBuyDecoration` | block | **Client:** skip and send action 70 with the camera's next map (implemented) |
 | `WBP_CampersStatus_C:BndEvt__BuyCamperButton_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature`, `WBP_CampersStatus_C:GamePadBuyCamper` | block | **Client:** skip and send action 71 with `CurrentMap` (implemented) |
-| `PlaceableActor:PlaceActor` | post | **Host and client:** send the final transform (`PiecePlaced`). Later work |
+| `PlaceableActor:PlaceActor`, `StartMovingActor` | none | Native, called from native code; a hook would likely never fire. Placing is polled instead (below) |
+| **Piece watcher:** every live `Shelf` and `DecorationBase`, twice a second | poll | **Both:** new, moved and gone pieces. A piece is skipped while `bIsGhost` or `bConstructionMode` is set or while it is the local player's handle actor or the hammer's `EditedActor` |
 | `ActionManagerSubsystem:SetUnlockableUIPartState`, `SetUnlockableGameplayStuffState` (or poll the two tag arrays) | post or poll | **Host:** `UnlockTags` diff. Mostly the tutorial, `quests.md` |
 | `UpgradeBuildingObjective:OnBuildingUpgraded` | none | Don't use as the detector: it only exists while that quest step is active |
 
@@ -176,7 +184,6 @@ Requests use the existing action framework (`ActionRequest` / `ActionResult` / `
 | FeatureUnlocked | H to all | reliable, on change | `str featureName` |
 | DecorationVisibility | H to all | reliable, on change | `str mapName`, `u8 hidden` |
 | UnlockTags | H to all | reliable, on change | `u16 count`, then per tag `str tag`, `u8 kind` (UI or gameplay), `u8 state` |
-| PiecePlaced (later) | both | reliable | `u32 netId`, transform, `u32 snapPointNetId` |
 
 Join-in-progress needs none of these while joining loads the host's save; they matter once a live join without a save exists.
 
@@ -204,6 +211,34 @@ Hypotheses this rests on (each is an open question below):
 - `SetActorLevel(level, false, false)` on a client plays the same upgrade as the button, and `(level, true, false)` mid-session streams the right sublevels *(hypothesis)*.
 - The upgrade data assets carry no money or fuel `GameAction`s, so a client replay can't pay or add twice. The object dump holds no `AddMoneyGameAction` or `AddGasStationFuelGameAction` instance, and `DA_Cinema` only has `LockUnlockGameplayStuf` *(checked in the dump, not in game)*.
 
+### Implemented: placing shelves and decorations (protocol 31, `game/building/PlacementShare`, `core/sync/PlacementSync`)
+
+Off with `ShareBuilding=off`. Wire formats are below until `docs/protocol.md` has them.
+
+- **Watcher (`Placements`, both sides):** twice a second every live `Shelf` and `DecorationBase` is read: class, location, rotation, whether it came with a level (`RF_WasLoaded`), whether it sits in the persistent level, and whether it is settled (not a ghost, not in construction mode, not in the local player's hand or the hammer). Only settled pieces count, so the preview never syncs, only where it is put down.
+- **Host:** the first scan names every piece through `EntityRegistry::add` (shelves keep the id `ShelfShare` uses). Later, a new run-time piece within 25 m of the host's player is broadcast as `PieceSpawn`; a new level piece (a streamed-in upgrade) is only named. A named piece standing somewhere new goes out as `PieceMove`, and the registry's position for it is updated so joiners still match it. A piece that disappears goes out as `PieceGone` if it was spawned at run time or lives in the persistent level; otherwise its level unloaded and nothing is sent. `EntityRegistry::add` now skips pieces still being placed.
+- **Client placing:** a run-time piece with no host id that stays settled for 1 s within 25 m of the player goes to the host as action 130 with a token. The host spawns the same class at that transform, names it, tells its traffic manager about a decoration (`OnMovableDecorationPlaced`), and broadcasts `PieceSpawn` with the token, which the client uses to name its own piece instead of spawning a second one. A repeat request for the same class within 5 cm gets the existing piece.
+- **Client moving and removing:** a named piece put down elsewhere is action 131 (put back if the host refuses); a named run-time or persistent-level piece that disappears is action 132, and the host destroys its copy (traffic manager told first) and sends `PieceGone`.
+- **Client applying:** `PieceSpawn` without a token is paired on the next scan, first through the entity registry, then with an unnamed piece of the same class within 50 cm, else spawned (never for a level piece); a paired piece is snapped to the host's transform. `PieceMove` teleports the piece unless this player is holding it. `PieceGone` destroys it. Pairings are kept in the entity registry (`bind_local`), so stock on a new shelf follows `ShelfShare`.
+- **Joiners:** after the entity snapshot the host sends every named piece as `PieceSpawn` and then `PiecesSynced`. The client pairs them; pieces of its own the host didn't name are left alone and never reported.
+
+| Message / action | Dir | Fields |
+|---|---|---|
+| 240 PieceSpawn | H to C | `u32 id`, `str class`, `vec3 pos`, `rot3 rot`, `u32 token` (answers action 130, else 0), `bool fromLevel` |
+| 241 PieceMove | H to C | `u32 id`, `vec3 pos`, `rot3 rot` |
+| 242 PieceGone | H to C | `u32 id` |
+| 243 PiecesSynced | H to C | `u32 count` |
+| action 130 PlacePiece | C to H | args `u32 token` (not 0), `str class` (content path, a `Shelf` or `DecorationBase` child), `vec3 pos`, `rot3 rot` |
+| action 131 MovePiece | C to H | entity: the piece; args `vec3 pos`, `rot3 rot` |
+| action 132 RemovePiece | C to H | entity: the piece; refused for a piece that came with a sublevel |
+
+Not done or unverified:
+- The flags (`bIsGhost`, `bConstructionMode`) and the handle actor as "being placed" are from headers and bytecode only. If they are wrong a preview may sync while it moves, or nothing syncs; the host's first `placing` line says how many pieces were busy.
+- A host-side copy is only teleported: `SnappedToActor`, `CurrentSnapPoint` and wall snap points are not set, and `GlobalEventSubsystem` events, quests and achievements don't fire for it.
+- Whether a spawned copy is saved by `SaveShelves` / `SaveDecorations` like a placed one.
+- A piece taken from a sublevel shelf (not persistent) is not removed for others.
+- The 25 m reach and 1 s settle times are guesses.
+
 ## Randomness
 
 No `KismetMathLibrary:Random*` or `RandomStream` call in any building, tech tree, decoration camera, placement, ruin or wall Blueprint in `bytecode/`. Native candidates to confirm:
@@ -220,7 +255,7 @@ No `KismetMathLibrary:Random*` or `RandomStream` call in any building, tech tree
 - [ ] **Trace: hide and show an owned decoration** in the decoration management list: `DecorationManagementEntry_WBP_C`, `UnloadDecorationLevel`, `DecorationsHidden`.
 - [x] **Trace: load a save with upgrades, part one** (`continue-from-menu.log`). `SetActorLevel(Level=1, bLoadedFromSaveGame=True, bNewVersion=False)` per interactable, after `LoadGameBeginPlay`; `UpgradeDecorationCamera_BP_C:UnblockMap` per camera; no `OnBuildingUpgraded` or cutscene.
 - [ ] **Load, still open:** the arguments for the main buildings (muted after 30 calls; retrace with `SetActorLevel` exempt from the mute), which GameActions run, and whether `GSSGameState_BP_C` streams `UnlockedMaps`.
-- [ ] **Trace: move a shelf and place a new decoration** (construction mode): `SpawnGhostInteractableActor`, `StartMovingActor`, `PlaceActor`, `CanBeSpawned`, `ClearHandleActor`, `OnMovableDecorationPlaced`, `OnPlaceableActorInitialized`.
+- [ ] **Trace: move a shelf and place a new decoration** (construction mode), file `research/traces/YYYY-MM-DD_place-move-store-decoration.log`. GSSTracer `[Params] Functions`: `GSSPlayerCharacter:SpawnGhostInteractableActor`, `GSSPlayerCharacter:SpawnInteractableActor`, `GSSPlayerCharacter:ClearHandleActor`, `PlaceableActor:StartMovingActor`, `PlaceableActor:PlaceActor`, `PlaceableActor:EnableGhostMode`, `PlaceableActor:CanBeSpawned`, `Hammer:InteractWithPlaceableActor`, `Hammer:StopInteractingWithPlaceableActor`, `Item:SpawnEventFinished`, `TrafficManagerSubsystem:OnMovableDecorationPlaced`, `TrafficManagerSubsystem:OnMovableDecorationRemoved`. Steps, a few seconds apart with times noted: (1) open the inventory and take out a decoration bought earlier, walk around with the preview, rotate it once, put it down; (2) take the hammer, pick up that decoration, move it 2 m, put it down; (3) with the hammer, move a shop shelf and put it down; (4) store or remove the decoration (whatever the hammer offers); (5) save with F5. Answers: is the preview the same actor that gets placed (ghost to real) or a new spawn, which of the polled flags are set while placing, whether `PlaceActor` shows up at all, and how storing works.
 - [ ] **Trace: buy an extra feature** (for example the automatic valve, if reachable): who calls `SetNewAdditionalFeature` and what fills `UnlockedFeatures`.
 - [ ] **Probe:** call `SetActorLevel(level, true, true)` on a client with CoopProbe and compare its world with the host's (meshes, sublevels, path points, new shelves).
 - [x] Is the tech tree rebuilt from building levels every time the tab opens? Yes: all 30 slots run `OnTechNodeInitialized`, `SetVizualAndInfo`, `CheckTechnologyByBuildingsLevel` when the tab is built (14.282), and the tab is destroyed with the PC. No `UnlockTechnology` replay needed.

@@ -26,6 +26,13 @@ constexpr double k_check_interval = 2.0;
 // Save-spawned actors land on identical positions on every machine; this only absorbs float noise.
 constexpr float k_match_tolerance_cm = 10.f;
 
+// A shelf or decoration a player is still positioning; it is named once it is put down.
+bool being_placed(UObject* obj)
+{
+    return read_bool_property(obj, L"bIsGhost").value_or(false) ||
+           read_bool_property(obj, L"bConstructionMode").value_or(false);
+}
+
 bool usable(UObject* obj)
 {
     return obj && !obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) &&
@@ -132,6 +139,10 @@ core::NetId EntityRegistry::add(UObject* actor)
     {
         return known;
     }
+    if (being_placed(actor))
+    {
+        return core::k_no_entity;
+    }
     core::EntityDesc desc;
     desc.pos = actor_location(actor);
     if (actor->HasAnyFlags(RF_WasLoaded))
@@ -149,6 +160,16 @@ core::NetId EntityRegistry::add(UObject* actor)
     m_table.put(id, std::move(desc));
     attach(id, actor);
     return id;
+}
+
+void EntityRegistry::set_pos(core::NetId id, const core::Vec3& pos)
+{
+    if (const core::EntityDesc* d = m_table.desc(id); d && m_role == core::Role::Host)
+    {
+        core::EntityDesc moved = *d;
+        moved.pos = pos;
+        m_table.put(id, std::move(moved));
+    }
 }
 
 std::size_t EntityRegistry::add_all_of(std::wstring_view class_name)

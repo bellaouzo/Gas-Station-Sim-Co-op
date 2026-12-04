@@ -200,6 +200,18 @@ inline std::vector<core::Message> every_message()
         BinStateMsg{31, 75.5f, true},
         BinStateMsg{32, 0.f, false},
         BinFillMsg{31, 25.f, true},
+        PieceSpawnMsg{41, "/Game/Blueprints/Buildings/Shelf/SmallStandFood_lvl1.SmallStandFood_lvl1_C", pos, rot,
+                      0x02000001u, false},
+        PieceSpawnMsg{42,
+                      "/Game/Blueprints/Buildings/A_Decoration/InDoorElements/Decoration_Clock.Decoration_Clock_C",
+                      origin,
+                      {},
+                      0,
+                      true},
+        PieceMoveMsg{41, origin, rot},
+        PieceGoneMsg{42},
+        PiecesSyncedMsg{57},
+        PiecesSyncedMsg{0},
     };
 }
 

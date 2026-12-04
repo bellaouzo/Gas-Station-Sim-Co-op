@@ -56,7 +56,8 @@ OnePlayerPerStation=on
 ; Joining loads the host's station first, so you see their building and progress.
 ; You need a save of your own on the same map to join this way.
 LoadHostStation=on
-; Building upgrades and bought sectors, decorations and campers happen in the host's game and show for everyone.
+; Building upgrades and bought sectors, decorations and campers happen in the host's game and show for everyone,
+; and so do shelves and decorations placed, moved or stored with the hammer.
 ShareBuilding=on
 ; Doors, levers and switches (the warehouse doors, the open sign, the car wash) follow the host's game.
 ShareDoors=on

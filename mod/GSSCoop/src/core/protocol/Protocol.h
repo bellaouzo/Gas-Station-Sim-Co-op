@@ -12,6 +12,7 @@
 #include "LitterMessages.h"
 #include "MirrorMessages.h"
 #include "MsgType.h"
+#include "PlacementMessages.h"
 #include "QuestMessages.h"
 #include "StockMessages.h"
 #include "ToggleMessages.h"
@@ -283,19 +284,18 @@ struct ActionAppliedMsg
     bool valid() const { return action != 0; }
 };
 
-using Message =
-    std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, GoodbyeMsg, TransformMsg,
-                 EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg, ShelfContentsMsg,
-                 ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg, LockStateMsg, NozzlePoseMsg,
-                 WarehouseContentsMsg, WarehouseStockMsg, WarehouseDeltaMsg, ActionRequestMsg, ActionResultMsg,
-                 ActionAppliedMsg, CustomerSpawnMsg, CustomerGoneMsg, AiTransformsMsg, CustomerAnimMsg,
-                 CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg, WorldBeginMsg,
-                 WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg, ItemAnnounceMsg,
-                 ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg, ItemGoneMsg, BuildingLevelMsg, MapUnlockedMsg,
-                 LevelStateMsg, DeliveryTruckMsg, TruckDoorMsg, PalletDoneMsg, DeliveryOrderMsg, TankLevelMsg,
-                 TankDeltaMsg, PalletCarryMsg, FuelOrderMsg, DeliveryComingMsg, TankerHoseMsg, WorldTogglesMsg,
-                 QuestStateMsg, QuestReportMsg, LitterSpawnMsg, LitterGoneMsg, LitterAnnounceMsg, LitterSyncedMsg,
-                 GameEventsMsg, RuinStateMsg, ToolCarryMsg, TrunkLootMsg, BinStateMsg, BinFillMsg>;
+using Message = std::variant<
+    HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, GoodbyeMsg, TransformMsg, EntityBindMsg,
+    EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg, ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg,
+    LockClaimMsg, LockReleaseMsg, LockStateMsg, NozzlePoseMsg, WarehouseContentsMsg, WarehouseStockMsg,
+    WarehouseDeltaMsg, ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg, CustomerGoneMsg,
+    AiTransformsMsg, CustomerAnimMsg, CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg,
+    WorldBeginMsg, WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg, ItemAnnounceMsg,
+    ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg, ItemGoneMsg, BuildingLevelMsg, MapUnlockedMsg, LevelStateMsg,
+    DeliveryTruckMsg, TruckDoorMsg, PalletDoneMsg, DeliveryOrderMsg, TankLevelMsg, TankDeltaMsg, PalletCarryMsg,
+    FuelOrderMsg, DeliveryComingMsg, TankerHoseMsg, WorldTogglesMsg, QuestStateMsg, QuestReportMsg, LitterSpawnMsg,
+    LitterGoneMsg, LitterAnnounceMsg, LitterSyncedMsg, GameEventsMsg, RuinStateMsg, ToolCarryMsg, TrunkLootMsg,
+    BinStateMsg, BinFillMsg, PieceSpawnMsg, PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short
