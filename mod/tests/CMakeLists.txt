@@ -98,3 +98,12 @@ target_link_libraries(GSSCoopTests PRIVATE enet)
 if(MSVC)
     target_compile_options(GSSCoopTests PRIVATE /W4 /permissive- /utf-8)
 endif()
+
+option(GSS_ASAN "Build the tests with AddressSanitizer (build.ps1 -Tests -Asan)" OFF)
+if(MSVC AND GSS_ASAN)
+    # ASan can't be combined with the runtime checks Debug turns on by default
+    string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+    string(REPLACE "/RTC1" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
+    target_compile_options(GSSCoopTests PRIVATE /fsanitize=address)
+    target_link_options(GSSCoopTests PRIVATE /INCREMENTAL:NO)
+endif()
