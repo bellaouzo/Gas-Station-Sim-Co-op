@@ -280,6 +280,43 @@ TEST(enet_unreachable_host_gives_up_at_the_deadline)
     client.transport.stop();
 }
 
+TEST(enet_client_looks_up_a_host_name)
+{
+    Side host;
+    Side client;
+    const std::uint16_t port = start_on_free_port(host.transport);
+    CHECK(port != 0);
+    if (port == 0)
+    {
+        return;
+    }
+    std::string error;
+    CHECK(client.transport.start_client("localhost", port, error));
+    CHECK(pump_until(host, client, [&] { return find(client.log, Kind::Connected) != nullptr; }));
+}
+
+// .invalid never resolves (RFC 6761). The lookup runs on the network thread, so the caller returns at
+// once and hears about it through poll().
+TEST(enet_unknown_host_name_fails_through_poll)
+{
+    Side client;
+    Side idle;
+    std::string error;
+    const auto before = Clock::now();
+    CHECK(client.transport.start_client("no-such-host.invalid", 7777, error));
+    CHECK(Clock::now() - before < std::chrono::milliseconds(200));
+    CHECK(error.empty());
+    const auto deadline = Clock::now() + std::chrono::seconds(20);
+    while (!find(client.log, Kind::Disconnected) && Clock::now() < deadline)
+    {
+        pump_until(client, idle, [&] { return find(client.log, Kind::Disconnected) != nullptr; });
+    }
+    const TransportEvent* gone = find(client.log, Kind::Disconnected);
+    CHECK(gone != nullptr && gone->lost && gone->reason.find("no-such-host.invalid") != std::string::npos);
+    CHECK(find(client.log, Kind::Connected) == nullptr);
+    client.transport.stop();
+}
+
 TEST(enet_start_host_on_used_port_fails)
 {
     EnetTransport first;

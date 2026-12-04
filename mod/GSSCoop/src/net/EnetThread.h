@@ -70,12 +70,17 @@ struct EnetTransport::Impl
     core::PeerId next_id{1};  // never reset, so stale ids from an old session can't hit a new peer
     core::PeerId connecting{};  // client only, until the host answers
     std::chrono::steady_clock::time_point connect_deadline;
+    std::string lookup_name;  // client only: a host name the thread looks up before connecting
+    enet_uint16 lookup_port{};
 
     std::thread thread;
     bool enet_ref{};
 
     core::PeerId register_peer(ENetPeer* peer);
-    void push(core::TransportEvent::Kind kind, core::PeerId peer, core::Bytes data = {}, bool lost = false);
+    bool connect(const ENetAddress& address);
+    void look_up_and_connect();
+    void push(core::TransportEvent::Kind kind, core::PeerId peer, core::Bytes data = {}, bool lost = false,
+              std::string reason = {});
     void run();
     void check_connect_deadline();
     void drain_outgoing();

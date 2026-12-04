@@ -66,33 +66,41 @@ bool EnetTransport::start_client(const std::string& host_name, std::uint16_t por
     {
         return false;
     }
-    ENetAddress address{};
-    if (host_name.empty() || enet_address_set_host(&address, host_name.c_str()) != 0)
+    if (host_name.empty())
     {
-        error = std::format("could not resolve host '{}'", host_name);
+        error = "no host address given";
         stop();
         return false;
     }
-    address.port = port;
-    ENetHost* host = enet_host_create(nullptr, 1, core::k_channel_count, 0, 0);
-    if (host != nullptr)
+    Impl& impl = *m_impl;
+    impl.host = enet_host_create(nullptr, 1, core::k_channel_count, 0, 0);
+    if (impl.host == nullptr)
     {
-        host->maximumPacketSize = k_max_packet_size;
-    }
-    ENetPeer* peer = host != nullptr ? enet_host_connect(host, &address, core::k_channel_count, 0) : nullptr;
-    if (peer == nullptr)
-    {
-        if (host != nullptr)
-        {
-            enet_host_destroy(host);
-        }
         error = "could not create the client socket";
         stop();
         return false;
     }
-    m_impl->connecting = m_impl->register_peer(peer);
-    m_impl->connect_deadline = std::chrono::steady_clock::now() + connect_timeout;
-    if (!m_impl->launch(host, m_running, error))
+    impl.host->maximumPacketSize = k_max_packet_size;
+    // An IPv4 address needs no lookup; a name is looked up on the network thread.
+    ENetAddress address{};
+    if (enet_address_set_host_ip(&address, host_name.c_str()) == 0)
+    {
+        address.port = port;
+        if (!impl.connect(address))
+        {
+            enet_host_destroy(std::exchange(impl.host, nullptr));
+            error = "could not create the client connection";
+            stop();
+            return false;
+        }
+    }
+    else
+    {
+        impl.lookup_name = host_name;
+        impl.lookup_port = port;
+    }
+    impl.connect_deadline = std::chrono::steady_clock::now() + connect_timeout;
+    if (!impl.launch(impl.host, m_running, error))
     {
         stop();
         return false;

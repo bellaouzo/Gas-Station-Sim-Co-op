@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace gsscoop::core
@@ -29,6 +30,7 @@ struct TransportEvent
     PeerId peer{};
     Bytes data;   // Received only
     bool lost{};  // Disconnected only: timed out or never answered, instead of saying goodbye
+    std::string reason;  // Disconnected only: why a connection could not even be tried, if known
 };
 
 class Transport

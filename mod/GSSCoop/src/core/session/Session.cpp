@@ -53,7 +53,7 @@ void Session::handle(const TransportEvent& event)
         }
         else
         {
-            client_disconnected(event.lost);
+            client_disconnected(event.lost, event.reason);
         }
         return;
     }
@@ -161,7 +161,7 @@ void Session::host_disconnected(PeerId peer, bool lost)
     }
 }
 
-void Session::client_disconnected(bool lost)
+void Session::client_disconnected(bool lost, const std::string& reason)
 {
     if (m_ended)
     {
@@ -169,7 +169,7 @@ void Session::client_disconnected(bool lost)
     }
     if (!m_connected)
     {
-        client_end("could not reach host", false, lost);
+        client_end(reason.empty() ? "could not reach host" : reason, false, lost);
         return;
     }
     client_end(lost ? "lost the connection to the host (timed out)" : host_leave_text(LeaveReason::LeftWorld), true,

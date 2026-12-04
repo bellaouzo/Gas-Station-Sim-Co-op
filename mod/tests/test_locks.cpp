@@ -50,6 +50,22 @@ TEST(locks_only_the_holder_releases)
     CHECK(t.claim(5, 2));
 }
 
+// Two players start on station 5 within one round trip. The host grants the first claim; the loser
+// learns the winner from LockState and must stop, and its own release later must not free the winner.
+TEST(locks_race_loser_sees_the_winner)
+{
+    LockTable host;
+    LockTable loser_view;
+    CHECK(host.claim(5, 1));
+    CHECK(!host.claim(5, 2));
+    loser_view.set(5, host.holder(5));
+    CHECK(loser_view.blocked_for(5, 2));
+    CHECK(!host.release(5, 2));
+    CHECK_EQ(host.holder(5), PlayerId{1});
+    CHECK(host.release(5, 1));
+    CHECK(host.claim(5, 2));
+}
+
 TEST(locks_leaving_player_frees_everything)
 {
     LockTable t;

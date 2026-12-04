@@ -177,7 +177,7 @@ class Session
     bool client_world(const Message& msg);
     void client_welcome(const WelcomeMsg& welcome);
     void host_disconnected(PeerId peer, bool lost);
-    void client_disconnected(bool lost);
+    void client_disconnected(bool lost, const std::string& reason);
     void client_end(std::string reason, bool reached_host, bool timed_out);
     void client_receive(const Message& msg);
     void reject(PeerId peer, RejectReason reason, std::string message);

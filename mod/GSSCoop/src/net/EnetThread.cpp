@@ -66,14 +66,54 @@ PeerId EnetTransport::Impl::register_peer(ENetPeer* peer)
     return id;
 }
 
-void EnetTransport::Impl::push(TransportEvent::Kind kind, PeerId peer, Bytes data, bool lost)
+void EnetTransport::Impl::push(TransportEvent::Kind kind, PeerId peer, Bytes data, bool lost, std::string reason)
 {
     std::lock_guard lock(in_mutex);
-    incoming.push_back(TransportEvent{kind, peer, std::move(data), lost});
+    incoming.push_back(TransportEvent{kind, peer, std::move(data), lost, std::move(reason)});
+}
+
+bool EnetTransport::Impl::connect(const ENetAddress& address)
+{
+    ENetPeer* peer = enet_host_connect(host, &address, core::k_channel_count, 0);
+    if (peer == nullptr)
+    {
+        return false;
+    }
+    connecting = register_peer(peer);
+    return true;
+}
+
+// A name lookup can block for seconds, so it runs here instead of on the caller's thread. stop() waits
+// for one in progress.
+void EnetTransport::Impl::look_up_and_connect()
+{
+    const std::string name = std::exchange(lookup_name, {});
+    ENetAddress address{};
+    std::string failure;
+    if (enet_address_set_host(&address, name.c_str()) != 0)
+    {
+        failure = std::format("could not find host '{}'", name);
+    }
+    else
+    {
+        address.port = lookup_port;
+        if (!connect(address))
+        {
+            failure = "could not create the client connection";
+        }
+    }
+    if (!failure.empty())
+    {
+        push(TransportEvent::Kind::Disconnected, next_id++, {}, true, std::move(failure));
+    }
 }
 
 void EnetTransport::Impl::run()
 {
+    if (!lookup_name.empty())
+    {
+        look_up_and_connect();
+    }
     while (!quit.load())
     {
         drain_outgoing();
@@ -245,6 +285,7 @@ void EnetTransport::Impl::shutdown()
     peers.clear();
     closing.clear();
     connecting = 0;
+    lookup_name.clear();
     enet_host_destroy(host);
     host = nullptr;
 }
@@ -279,6 +320,7 @@ bool EnetTransport::Impl::launch(ENetHost* new_host, std::atomic<bool>& running,
         running = false;
         peers.clear();
         connecting = 0;
+        lookup_name.clear();
         enet_host_destroy(host);
         host = nullptr;
         error = std::format("could not start the network thread: {}", e.what());

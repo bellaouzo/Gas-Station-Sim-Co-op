@@ -128,6 +128,9 @@ class HookRegistry
     std::optional<core::HookId> block(std::string_view path, std::string_view system, BlockFn fn);
 
     void tick(double now);
+    // Drops every Blueprint hook, so each is looked up again on the next tick. Call before a map load:
+    // the functions about to be unloaded can have their addresses reused by the new map's.
+    void detach_blueprint();
 
     std::size_t active_count() const { return m_table.count(core::HookState::Active); }
 
@@ -144,6 +147,7 @@ class HookRegistry
     void attach_event(HookEntry& entry);
     void detach(HookEntry& entry);
     void validate(double now);
+    void detach_blueprint_now();
     void ensure_script_callbacks();
     void ensure_event_callbacks();
 
@@ -157,6 +161,9 @@ class HookRegistry
     bool m_script_callbacks{};
     bool m_event_callbacks{};
     double m_next_validate{};
+    double m_now{};
+    int m_dispatching{};  // callbacks running; the maps must not change under them
+    bool m_detach_pending{};
 };
 
 } // namespace gsscoop::game
