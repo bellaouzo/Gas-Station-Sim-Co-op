@@ -30,6 +30,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 - **README:** rewritten for players first, with install, hosting and joining, saves, settings and troubleshooting up front. Build steps moved to `docs/BUILDING.md` and the research tools to `docs/RESEARCH-TOOLS.md`.
 - **Fixed after the 2026-12-04 test:** trash bins show the host's fill without emptying the bags in them; a client behind the host's quest catches up instead of waiting; a sandstorm the host ends also ends for clients; an addon map that comes with a building upgrade is no longer reported as a client purchase; the host tools restore reloads the game's save list and loads the restored save.
+- **Fixed after the second test:** trash bins are shared again (they were skipped as pieces being placed); a storm the host ends is removed on clients at once; a wall repaint is sent once when finished, never back to the painter, and paint wear no longer resets walls; placed shelves and decorations are found by whether they are held or moving instead of the game's ghost flags, and trash bins moved with the hammer are followed too.
 - **Fuel fills by clients are checked:** a client's fill now reports the litres it pumped, and the host caps the money at twice the litres times its own fuel price. The host logs both figures. Protocol 31.
 - **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
 
