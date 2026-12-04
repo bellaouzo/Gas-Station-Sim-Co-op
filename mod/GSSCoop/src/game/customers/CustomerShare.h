@@ -5,10 +5,12 @@
 #include "game/customers/replicas/CustomerReplicas.h"
 #include "core/sync/CustomerRoster.h"
 #include "core/sync/CustomerTasks.h"
+#include "core/sync/ItemMotion.h"
 #include "core/session/Session.h"
 
 #include <Unreal/FWeakObjectPtr.hpp>
 
+#include <map>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -65,9 +67,16 @@ class CustomerShare
     void poll_tasks(core::Session& session);
     void on_montage_started(RC::Unreal::UObject* mesh, RC::Unreal::UObject* montage, float rate, float start);
 
+    struct SentPose
+    {
+        core::PoseGate gate;
+        std::uint8_t flags{};
+    };
+
     core::CustomerRoster m_roster;
     core::CustomerTasks m_tasks;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;  // host only
+    std::map<core::NetId, SentPose> m_sent;  // host: the pose and flags clients last got
     std::vector<core::Message> m_outgoing;
     std::set<std::string> m_montages_seen;  // host, for the first-time log line
     CustomerReplicas m_replicas;  // client only

@@ -60,11 +60,16 @@ bool PoseGate::due(double now, double interval, const Vec3& pos, const Rot3& rot
     {
         return false;
     }
+    mark_sent(now, pos, rot);
+    return true;
+}
+
+void PoseGate::mark_sent(double now, const Vec3& pos, const Rot3& rot)
+{
     m_sent = true;
     m_last = now;
     m_pos = pos;
     m_rot = rot;
-    return true;
 }
 
 } // namespace gsscoop::core

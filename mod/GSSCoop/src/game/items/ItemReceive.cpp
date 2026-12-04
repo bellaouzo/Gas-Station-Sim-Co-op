@@ -252,7 +252,7 @@ void ItemShare::on_transforms(core::Session& session, core::PlayerId from, const
     }
     if (host() && !relay.poses.empty())
     {
-        session.broadcast_unreliable(relay);
+        session.broadcast_except(from, relay, core::Channel::Unreliable);
     }
 }
 

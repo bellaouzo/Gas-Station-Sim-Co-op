@@ -124,6 +124,8 @@ class Session
     // host only, reliable; ignored on a client
     void broadcast(const Message& msg);
     void broadcast_unreliable(const Message& msg);
+    // host only: every client but one, to relay what that client sent
+    void broadcast_except(PlayerId except, const Message& msg, Channel channel);
     void send_to_player(PlayerId id, const Message& msg);
     // client only, after Welcome
     void send_to_host(const Message& msg);
@@ -151,6 +153,8 @@ class Session
     // client only: the transport reached the host
     bool connected() const { return m_connected; }
     std::size_t remote_count() const { return m_remotes.size(); }
+    // host: at least one client has been welcomed as a player
+    bool has_clients() const;
 
   private:
     struct Remote

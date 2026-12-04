@@ -334,6 +334,28 @@ void Session::broadcast_unreliable(const Message& msg)
     }
 }
 
+void Session::broadcast_except(PlayerId except, const Message& msg, Channel channel)
+{
+    if (m_config.role != Role::Host)
+    {
+        return;
+    }
+    PeerId skip{};
+    for (const auto& r : m_remotes)
+    {
+        if (except != k_no_player && r.id == except)
+        {
+            skip = r.peer;
+        }
+    }
+    send_to_clients(msg, channel, skip);
+}
+
+bool Session::has_clients() const
+{
+    return std::any_of(m_remotes.begin(), m_remotes.end(), [](const Remote& r) { return r.id != k_no_player; });
+}
+
 void Session::send_to_player(PlayerId id, const Message& msg)
 {
     if (m_config.role != Role::Host || id == k_no_player)

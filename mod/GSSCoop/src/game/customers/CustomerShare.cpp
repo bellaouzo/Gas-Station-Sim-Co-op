@@ -128,6 +128,7 @@ void CustomerShare::stop()
     m_roster.clear();
     m_tasks.clear();
     m_actors.clear();
+    m_sent.clear();
     m_outgoing.clear();
     m_replicas.clear();
 }
@@ -158,7 +159,7 @@ void CustomerShare::tick(core::Session& session, double now)
         m_next_task_poll = now + k_task_poll_interval;
         poll_tasks(session);
     }
-    if (now >= m_next_send)
+    if (now >= m_next_send && session.has_clients())
     {
         m_next_send = now + core::k_send_interval;
         send_transforms(session, now);
@@ -175,6 +176,8 @@ void CustomerShare::on_join(core::Session& session, core::PlayerId id)
     {
         session.send_to_player(id, spawn);
     }
+    m_sent.clear();  // parked customers and cars would otherwise wait for the keepalive
+    poll_tasks(session);
     for (const auto& task : m_tasks.snapshot())
     {
         session.send_to_player(id, task);
@@ -309,6 +312,7 @@ void CustomerShare::track(UObject* controller)
             m_actors.erase(it);
             if (const core::NetId gone = m_roster.remove(handle_of(obj)); gone != core::k_no_entity)
             {
+                m_sent.erase(gone);
                 m_outgoing.push_back(core::CustomerGoneMsg{gone});
             }
         }
@@ -371,6 +375,7 @@ void CustomerShare::drop_dead(core::Session& session)
         m_actors.erase(handle);
         if (const core::NetId id = m_roster.remove(handle); id != core::k_no_entity)
         {
+            m_sent.erase(id);
             m_tasks.forget(id);
             session.broadcast(core::CustomerGoneMsg{id});
             log_verbose(k_system, std::format("{} gone, {} customers left", id, m_roster.customers()));
@@ -399,8 +404,22 @@ void CustomerShare::send_transforms(core::Session& session, double now)
             }
             core::AiPose pose{id, {}, {}, flags};
             read_pose(actor, pose.pos, pose.rot);
+            SentPose& sent = m_sent[id];
+            if (!sent.gate.due(now, 0.0, pose.pos, pose.rot))
+            {
+                if (sent.flags == flags)
+                {
+                    continue;
+                }
+                sent.gate.mark_sent(now, pose.pos, pose.rot);
+            }
+            sent.flags = flags;
             msg.poses.push_back(pose);
         }
+    }
+    if (msg.poses.empty())
+    {
+        return;
     }
     for (const auto& part : core::split_transforms(msg))
     {

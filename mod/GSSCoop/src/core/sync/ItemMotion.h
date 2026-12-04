@@ -36,6 +36,8 @@ class PoseGate
     static constexpr double k_keepalive = 1.0;
 
     bool due(double now, double interval, const Vec3& pos, const Rot3& rot);
+    // For a pose sent for another reason, so the next due() compares against it.
+    void mark_sent(double now, const Vec3& pos, const Rot3& rot);
 
   private:
     bool m_sent{};
