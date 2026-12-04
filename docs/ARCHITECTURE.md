@@ -70,10 +70,10 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - Extrapolates briefly when snapshots stop arriving.
 
 ### `net/`: no UE4SS
-- **`SteamTransport`:** implements `core::Transport` over `ISteamNetworkingSockets` (P2P through Valve's relay). Game thread only: `poll()` runs the socket callbacks and reads messages. A client gives up after 15 s, and a connected peer that stops answering is dropped after 10 s (`TimeoutConnected`, set on every socket). A deliberate close flushes, lingers and carries end reason 1001 so the other side can tell it from a drop.
+- **`SteamTransport`:** implements `core::Transport` over `ISteamNetworkingSockets` (P2P through Valve's relay). Game thread only: `poll()` runs the socket callbacks and reads messages. A client gives up after 15 s, and a connected peer that stops answering is dropped after 10 s (`TimeoutConnected`, set on every socket). A deliberate close flushes, lingers and carries end reason 1001 so the other side can tell it from a drop. Sends are left to Steam's batching and flushed once at the end of each tick (`Transport::flush`). A failed reliable send drops that peer at the next `poll()` with end reason 1002, and every socket gets a 2 MiB send buffer so a join's world transfer has room.
 - **`SteamLobby`:** a friends-only lobby that carries the host's Steam ID, protocol version and room code (or, when hosting by code, a public lobby tagged with the code's hash that `find` looks up), the invite overlay, rich presence, and the three ways a friend arrives (invite accepted in game, "Join game" in Steam, or `+connect_lobby` when Steam launches the game). A client stays in the lobby it joined while it plays, and `HostLeft` reports the host leaving it (`LobbyChatUpdate`), which is how a crashed or closed host is often noticed first.
 - **`MultiTransport`:** lets a host accept players over ENet and Steam at once, with its own peer ids mapped to each inner transport.
-- **`EnetTransport`:** implements `core::Transport`.
+- **`EnetTransport`:** implements `core::Transport`. Packets are capped at 256 KiB.
   - One ENet thread per session (`EnetThread`), with mutex-guarded in and out queues.
   - Channel 0 is reliable; channel 1 is unreliable and sequenced.
   - A client gives up connecting after 5 s, and peers time out after 5 to 10 s. A `Disconnected` event says whether the peer said goodbye or was lost.
@@ -161,7 +161,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 #### `game/shop/`
 - **`ShelfShare`:** shared shelf contents (`docs/systems/shop.md`). Polls registered shelves twice a second; clients send changes as deltas, and the host applies them with `AddProduct` / `RemoveProduct` and broadcasts the counts. Joining clients get every shelf's full contents, and everyone gets them for a shelf registered later.
-- **`WarehouseShare`:** the shared warehouse (`docs/systems/orders.md`). Finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`), polls its slots twice a second, and syncs changes like `ShelfShare` (deltas to the host, counts back). `RawTypes.h` holds the in-place engine layouts it and `ShelfShare` read (`TArray`, soft pointers).
+- **`WarehouseShare`:** the shared warehouse (`docs/systems/orders.md`). Finds the warehouse inventory through a rack (`MagazineShelf_C.Inventory`), polls its slots twice a second, and syncs changes like `ShelfShare` (deltas to the host, counts back; a delta the host can't apply is answered with the host's count, sent once the inventory is found if it isn't yet). `RawTypes.h` holds the in-place engine layouts it and `ShelfShare` read (`TArray`, soft pointers).
 - **`StationLocks`:** one player per register and pump. Watches the register's `bMinigameActive` and the pump nozzle's `PistolUser` on registered stations, claims and releases them on the host, and blocks the stations' `SimpleInteraction` for other players.
 
 #### `game/shop/checkout/`

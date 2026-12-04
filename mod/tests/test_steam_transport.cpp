@@ -250,6 +250,21 @@ TEST(steam_sends_are_flushed_once_at_the_next_poll)
     CHECK(net.flushed.size() == 1);
 }
 
+TEST(steam_flush_sends_the_tick_at_once)
+{
+    FakeNet net;
+    SteamTransport transport(net, nullptr);
+    std::string error;
+    transport.start_host(error);
+    connect_client(transport);
+    transport.poll();
+    transport.send(k_client, {1}, Channel::Unreliable);
+    transport.flush();
+    CHECK(net.flushed.size() == 1 && net.flushed[0] == k_client);
+    transport.poll();
+    CHECK(net.flushed.size() == 1);
+}
+
 TEST(steam_failed_reliable_send_drops_the_peer_at_the_next_poll)
 {
     FakeNet net;

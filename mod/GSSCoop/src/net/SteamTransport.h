@@ -64,6 +64,7 @@ class SteamTransport final : public core::Transport
     void stop() override;
     bool running() const override { return m_running; }
     std::optional<int> round_trip_ms(core::PeerId peer) const override;
+    void flush() override { flush_sends(); }
 
     void on_status_changed(const StatusChange& change);
 

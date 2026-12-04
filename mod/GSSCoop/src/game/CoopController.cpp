@@ -118,6 +118,10 @@ void CoopController::tick()
         m_sync.update(m_local.world(now), m_local.pawn(now), now);
         m_sync.tick(*m_session, now);
     }
+    if (m_transport)
+    {
+        m_transport->flush();
+    }
 }
 
 void CoopController::check_join_deadline(double now)

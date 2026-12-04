@@ -28,6 +28,7 @@ class MultiTransport final : public core::Transport
     void stop() override;
     bool running() const override;
     std::optional<int> round_trip_ms(core::PeerId peer) const override;
+    void flush() override;
 
   private:
     struct Route

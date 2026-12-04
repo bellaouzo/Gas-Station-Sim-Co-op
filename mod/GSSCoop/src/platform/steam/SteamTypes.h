@@ -33,6 +33,7 @@ inline constexpr int k_send_reliable = 8;
 // ESteamNetConnectionEnd: 1000..1999 are ours to give meaning to
 inline constexpr int k_end_app_min = 1000;
 
+inline constexpr int k_config_send_buffer_size = 9;
 inline constexpr int k_config_timeout_connected = 25;
 inline constexpr int k_config_callback_connection_status_changed = 201;
 inline constexpr int k_config_type_int32 = 1;

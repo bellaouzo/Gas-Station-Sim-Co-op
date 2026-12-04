@@ -15,9 +15,9 @@ using namespace steam;
 
 constexpr int k_receive_batch = 64;
 
-using SocketOptions = std::array<ConfigValue, 2>;
+using SocketOptions = std::array<ConfigValue, 3>;
 
-// Every socket gets our status callback and a fixed timeout, whatever the game set globally.
+// Every socket gets our status callback, a fixed timeout and a larger send buffer, whatever the game set globally.
 SocketOptions socket_options(StatusFn on_status)
 {
     SocketOptions options{};
@@ -27,6 +27,9 @@ SocketOptions socket_options(StatusFn on_status)
     options[1].value = k_config_timeout_connected;
     options[1].data_type = k_config_type_int32;
     options[1].i32 = k_connected_timeout_ms;
+    options[2].value = k_config_send_buffer_size;
+    options[2].data_type = k_config_type_int32;
+    options[2].i32 = k_send_buffer_bytes;
     return options;
 }
 

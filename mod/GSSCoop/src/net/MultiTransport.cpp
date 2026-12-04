@@ -79,6 +79,14 @@ void MultiTransport::stop()
     m_ids.clear();
 }
 
+void MultiTransport::flush()
+{
+    for (auto* inner : m_inner)
+    {
+        inner->flush();
+    }
+}
+
 bool MultiTransport::running() const
 {
     return std::any_of(m_inner.begin(), m_inner.end(), [](const auto* t) { return t->running(); });

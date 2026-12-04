@@ -18,6 +18,9 @@ struct NetMessage
 // A connected peer that stops answering this long is dropped (ProblemDetectedLocally). Steam's default is the
 // same 10 s, but the game or Steam could change the global value.
 inline constexpr int k_connected_timeout_ms = 10000;
+// Steam's default is 512 KiB. A failed reliable send drops the peer, and a join keeps a world
+// transfer in flight on top of the usual traffic.
+inline constexpr int k_send_buffer_bytes = 2 * 1024 * 1024;
 
 // Steam calls this for status changes on sockets made with it, from whichever thread runs Steam callbacks.
 using StatusFn = void (*)(steam::ConnectionStatusChanged* status);
