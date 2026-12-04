@@ -148,7 +148,7 @@ foreach ($line in Invoke-Git @('ls-files', '--eol')) {
     if ($line -notmatch '^i/(\S*)\s+w/(\S*)\s+attr/(.*?)\s*\t(.+)$') { continue }
     $index, $work, $attr, $rel = $Matches[1..4]
     if ($index -eq 'crlf' -or $index -eq 'mixed') { Write-Fail "$rel is committed with $index line endings"; $bad++ }
-    elseif ($work -eq 'mixed') { Write-Fail "$rel has mixed line endings"; $bad++ }
+    elseif ($work -eq 'mixed') { Write-Warn "$rel has mixed line endings here (git add normalizes them)"; $bad++ }
     elseif ($attr -match 'eol=crlf' -and $work -eq 'lf') { Write-Warn "$rel has LF here but checks out as CRLF (git checkout -- it to refresh)"; $bad++ }
 }
 if (-not $bad) { Write-Ok 'line endings match .gitattributes' }
