@@ -12,6 +12,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/events/EventShare.h"
 #include "game/items/ItemShare.h"
+#include "game/items/ToolCarry.h"
 #include "game/maintenance/LitterShare.h"
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
@@ -113,6 +114,7 @@ class SyncSystems
     StationLocks m_locks;
     NozzleShare m_nozzles{m_locks};
     ItemShare m_items;
+    ToolCarry m_tools{m_puppets};
     CustomerShare m_customers;
     QueueNotifications m_notifications{m_config, m_customers};
     RemoteCheckout m_checkout{m_actions, m_customers, m_puppets};

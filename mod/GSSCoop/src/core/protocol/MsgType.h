@@ -73,6 +73,7 @@ enum class MsgType : std::uint8_t
     RuinState = 161,
     QuestState = 170,
     QuestReport = 171,
+    ToolCarry = 200,
 };
 
 } // namespace gsscoop::core

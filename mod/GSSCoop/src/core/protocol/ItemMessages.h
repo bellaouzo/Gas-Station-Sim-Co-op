@@ -1,9 +1,11 @@
 #pragma once
-// Products in players' hands, dropped and thrown (docs/protocol.md, "Items"); part of the Message variant.
+// Products in players' hands, dropped and thrown, and the tools they hold (docs/protocol.md, "Items"); part of
+// the Message variant.
 #include "Checks.h"
 #include "core/Types.h"
 #include "MsgType.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -145,6 +147,58 @@ struct ItemGoneMsg
 
     static constexpr auto k_fields = std::tuple{&ItemGoneMsg::id};
     bool valid() const { return id != k_no_entity; }
+};
+
+// One mesh of a held tool, placed from the holder's pawn in its facing: x forward, y right, z up (cm).
+struct ToolPart
+{
+    std::string mesh; // static or skeletal mesh path
+    bool skeletal{};
+    Vec3 offset;
+    Rot3 rot; // yaw minus the pawn's
+    Vec3 scale{1.f, 1.f, 1.f};
+
+    static constexpr auto k_fields =
+        std::tuple{&ToolPart::mesh, &ToolPart::skeletal, &ToolPart::offset, &ToolPart::rot, &ToolPart::scale};
+    bool valid() const
+    {
+        constexpr float k_reach = 1000.f;
+        constexpr float k_max_scale = 100.f;
+        const auto near = [](float v) { return std::isfinite(v) && std::abs(v) <= k_reach; };
+        const auto sized = [](float v) { return std::isfinite(v) && std::abs(v) <= k_max_scale; };
+        return !mesh.empty() && mesh.size() <= 512 && near(offset.x) && near(offset.y) && near(offset.z) &&
+               near(rot.pitch) && near(rot.yaw) && near(rot.roll) && sized(scale.x) && sized(scale.y) && sized(scale.z);
+    }
+};
+
+inline constexpr std::size_t k_max_tool_parts = 4;
+
+// The tool in a player's hands, shown as plain meshes on its puppet. No tool: tool_class empty, no parts.
+// Any player to the host, which relays it with sender set.
+struct ToolCarryMsg
+{
+    static constexpr MsgType k_type = MsgType::ToolCarry;
+    PlayerId sender{k_no_player};
+    std::string tool_class;
+    std::vector<ToolPart> parts;
+
+    static constexpr auto k_fields = std::tuple{&ToolCarryMsg::sender, &ToolCarryMsg::tool_class, &ToolCarryMsg::parts};
+    bool holding() const { return !tool_class.empty(); }
+    bool valid() const
+    {
+        if (tool_class.size() > 512 || parts.size() > k_max_tool_parts || (!holding() && !parts.empty()))
+        {
+            return false;
+        }
+        for (const auto& part : parts)
+        {
+            if (!part.valid())
+            {
+                return false;
+            }
+        }
+        return true;
+    }
 };
 
 } // namespace gsscoop::core
