@@ -89,6 +89,16 @@ From `midnight-day-rollover` (39.835), one frame:
 
 Nothing else follows in the remaining 5 s. 109 functions were baseline-muted in this trace, but the Blueprint hour listeners are only the four in Classes, and DLC mails (`Gas_Station_1_BP_C:CheckDLCMails`) are checked from the game state's ubergraph, not on the hour. The autosave is a game mode timer (`AGSS2GameMode.TimeToAutoSave`, `save.md`).
 
+### Day end: nothing to sync beyond the clock
+
+There is no end-of-day summary, day transition, sleep or time skip in the base game. Checked:
+- **Natives (`GSS2.hpp`):** no day, night, sleep or skip delegate or UFunction. The only "day" names are `FTimeStruct.Days`, the economy charts (`FEconomyDayInfo.Day`, `UEconomyTrackingSubsystem:GetTotalYieldOfSelectedDays` and friends, keyed by the day when a sale or order is recorded), buy-price lookups (`GetProductBuyPrice` / `GetFuelBuyPrice` with `DayOffset`), passive income from other maps (`FSavedPassiveIncome.DayNumber`, shown by `UPassiveIncomePopup` from the level teleporter), and data-asset settings (`UTrafficSettings.MinDaysBetweenEvents`, contract durations). None of them runs on a day change. The "summary" structs (`FRvSummaryData`, `URVBookingManager:CollectSummaryData` / `ClaimSummary`) are per-guest summaries of the RV camp DLC, not a daily one.
+- **Bytecode:** no Blueprint function named for sleep, summary, new day or day end (the only "summary" names are `Lottery_WBP_C` totals). `TimeStruct.Days` is read by `Time_Widget_C:UpdateDays` (HUD), the event timers (`Event_*`, `PlayerCharacter_BP_C:Set Event to Start`), the ubergraphs of `GSSPlayerController_BP_C` and `PlayerCharacter_BP_C`, the traffic widgets and the save slot. All are reads; nothing writes it or reacts to it changing.
+- **Object dump:** the bed (`/Game/Assets/Environment/Props/Bed/Old_Bed01_v01_SM`) is a static mesh with no Blueprint. `DE_Skippable_C` and `WBP_SequenceSkip_C` skip event cutscenes, not time.
+- **Stats:** `UStatKeeper.Stats` (`FGSSStatHolder`) are lifetime totals with no daily reset (`quests.md`, `money.md`).
+
+So the day number in `TimeSync` covers the day change. The HUD day counter updates on each machine from its own clock. The day-keyed economy charts and the lifetime stats belong to the money and stats sync, not to the clock.
+
 ### Pause menu
 
 `pc-order-and-delivery`, 21.473: `GSS_NewHud:OnEscapeDown`, `PlayerCharacter_BP_C:OnEscapeClicked`, save screen widgets, `GSSPlayerCharacter:SetPauseMenu`. Then **nothing runs for 1.8 s**. At 23.287 `SetPauseMenu` runs again and the widgets are destroyed. The minute tick resumes 0.683 s later. The world is really paused, not just the UI. The PC, the map and other menus don't pause (per the player).
@@ -163,6 +173,7 @@ No separate hour or midnight message is needed: the client clock crosses the hou
 - [x] **Is `RandomEmployees` daily?** Yes: `Event_NewEmployee_C` compares the hour before calling it, and only the midnight tick called it. It also rolls when the central shop's level changes.
 - [x] **What is the real pause call, and can the menu open without it?** `PauseGuard` answers it in practice: undoing `SetGamePaused` and the time dilation after `SetPauseMenu` keeps the menu and the world running (`ui.md` ranks the options).
 - [x] Does anything run at day start that wasn't traced (mail, quests, trading boosts, autosave)? Not from Blueprint: the hour listeners above are all there is, DLC mails are checked from the game state's ubergraph, and the autosave is a game mode timer (`save.md`). Native listeners are covered by the host-only plan.
+- [x] Is there an end-of-day summary, daily reset, sleep or skip to sync? No (see "Day end" under Flow). The day number rides in `TimeSync`.
 - [ ] **Trace: midnight with `Days`.** Host and client in a session at 23:58. Watch both GSSCoop logs (`ExtraLogging=on`) for `clock corrected to` around 00:00, and read `TimeStruct` every frame with CoopProbe watch (Ctrl+F6) on the host from 23:59:58 to 00:00:02. Answers whether `Hours` wraps a frame before `Days` goes up. If so, the host can send `day N 00:00` once, and a client that already counted to day N+1 snaps a whole day back, running the hour handlers again; `ClockSync` would then need to treat a one-day gap at 00:00 as no change.
 - [ ] **Trace: minute delegate on write.** CoopProbe time test (Ctrl+F8) with the fixed `Time_Widget_C:TimeUpdated` hook. Answers whether a `TimeStruct` write fires `OnGameTimeUpdated` at once or waits for the next native tick. Low priority: `ClockShare` snaps rarely and the HUD catches up within a second either way.
 
