@@ -128,6 +128,7 @@ void SteamTransport::stop()
     m_connecting = false;
     m_hosting = false;
     m_running = false;
+    m_unflushed.clear();
     m_events.clear();
 }
 
@@ -146,9 +147,11 @@ void SteamTransport::send(core::PeerId peer, core::Bytes data, core::Channel cha
     {
         return;
     }
-    const int flags =
-        channel == core::Channel::Reliable ? steam::k_send_reliable : steam::k_send_unreliable_no_nagle;
-    m_net.send(peer, data.data(), static_cast<std::uint32_t>(data.size()), flags);
+    const int flags = channel == core::Channel::Reliable ? steam::k_send_reliable : steam::k_send_unreliable;
+    if (m_net.send(peer, data.data(), static_cast<std::uint32_t>(data.size()), flags))
+    {
+        m_unflushed.insert(peer);
+    }
 }
 
 void SteamTransport::disconnect(core::PeerId peer)
@@ -176,11 +179,23 @@ void SteamTransport::disconnect(core::PeerId peer)
         m_connecting = false;
         was_connected = true;
     }
+    m_unflushed.erase(peer);
     m_net.flush(peer);  // queued packets (e.g. a Reject) go out before the close
     m_net.close(peer, k_goodbye, "goodbye", true);
     if (was_connected)
     {
         push(TransportEvent::Kind::Disconnected, peer);  // Steam sends no status for a close we make
+    }
+}
+
+void SteamTransport::flush_sends()
+{
+    for (const HSteamNetConnection conn : std::exchange(m_unflushed, {}))
+    {
+        if (is_peer(conn))
+        {
+            m_net.flush(conn);
+        }
     }
 }
 
@@ -197,6 +212,7 @@ std::vector<core::TransportEvent> SteamTransport::poll()
 {
     if (m_running)
     {
+        flush_sends();
         m_net.run_callbacks();
         if (m_callbacks != nullptr)
         {

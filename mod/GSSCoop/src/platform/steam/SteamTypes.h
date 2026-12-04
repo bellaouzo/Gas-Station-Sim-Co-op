@@ -27,7 +27,7 @@ inline constexpr int k_lobby_distance_worldwide = 3;
 inline constexpr std::uint32_t k_chat_room_enter_success = 1;
 inline constexpr int k_rich_presence_value_max = 256;
 
-inline constexpr int k_send_unreliable_no_nagle = 1;
+inline constexpr int k_send_unreliable = 0;
 inline constexpr int k_send_reliable = 8;
 
 // ESteamNetConnectionEnd: 1000..1999 are ours to give meaning to

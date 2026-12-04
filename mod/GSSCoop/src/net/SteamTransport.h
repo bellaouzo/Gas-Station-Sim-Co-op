@@ -67,6 +67,7 @@ class SteamTransport final : public core::Transport
 
   private:
     void subscribe();
+    void flush_sends();
     void on_host_status(const StatusChange& change);
     void on_client_status(const StatusChange& change);
     void accept_incoming(platform::steam::HSteamNetConnection conn);
@@ -92,6 +93,9 @@ class SteamTransport final : public core::Transport
     platform::steam::HSteamNetConnection m_server{};  // client only
     bool m_connecting{};
     std::chrono::steady_clock::time_point m_connect_deadline;
+
+    // Sends are Nagled so one tick's messages share packets, then flushed once at the next poll.
+    std::unordered_set<platform::steam::HSteamNetConnection> m_unflushed;
 
     std::vector<core::TransportEvent> m_events;
     std::string m_last_close;

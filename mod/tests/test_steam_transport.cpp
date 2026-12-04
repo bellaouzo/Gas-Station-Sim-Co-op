@@ -226,9 +226,27 @@ TEST(steam_send_maps_channels_and_drops_unknown_peers)
     transport.send(k_client + 1, {3}, Channel::Reliable);
     CHECK(net.sent.size() == 2);
     CHECK(net.sent[0].flags == platform::steam::k_send_reliable);
-    CHECK(net.sent[1].flags == platform::steam::k_send_unreliable_no_nagle);
+    CHECK(net.sent[1].flags == platform::steam::k_send_unreliable);
     CHECK(transport.round_trip_ms(k_client) == std::optional<int>(42));
     CHECK(!transport.round_trip_ms(k_client + 1));
+}
+
+TEST(steam_sends_are_flushed_once_at_the_next_poll)
+{
+    FakeNet net;
+    SteamTransport transport(net, nullptr);
+    std::string error;
+    transport.start_host(error);
+    connect_client(transport);
+    transport.poll();
+    transport.send(k_client, {1}, Channel::Unreliable);
+    transport.send(k_client, {2}, Channel::Unreliable);
+    transport.send(k_client, {3}, Channel::Reliable);
+    CHECK(net.flushed.empty());
+    transport.poll();
+    CHECK(net.flushed.size() == 1 && net.flushed[0] == k_client);
+    transport.poll();
+    CHECK(net.flushed.size() == 1);
 }
 
 TEST(steam_client_connect_timeout_is_lost)
