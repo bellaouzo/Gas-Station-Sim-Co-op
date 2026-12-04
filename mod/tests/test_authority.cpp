@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/sync/Authority.h"
 
 using gsscoop::core::Role;

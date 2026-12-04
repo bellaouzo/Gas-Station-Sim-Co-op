@@ -27,7 +27,7 @@ struct ToastView
     ToastKind kind{ToastKind::Info};
     double age{};
     double lifetime{};
-    double fade_out{};  // the last part of the lifetime is spent fading
+    double fade_out{}; // the last part of the lifetime is spent fading
 };
 
 class UiState
@@ -50,7 +50,7 @@ class UiState
 
     enum class JoinStage
     {
-        FindingRoom,  // Steam is looking up the room code or the friend's lobby
+        FindingRoom, // Steam is looking up the room code or the friend's lobby
         Connecting,
         AskingWorld,
         Downloading,
@@ -62,12 +62,12 @@ class UiState
         Mode mode{Mode::Off};
         TransportKind kind{TransportKind::Enet};
         int players{};
-        std::string target;  // joining: who we join
+        std::string target; // joining: who we join
         JoinStage stage{JoinStage::Connecting};
-        std::optional<float> progress;  // downloading, 0 to 1
-        std::uint32_t received{}, total{};  // downloading, in bytes
-        std::string reason;  // ended
-        std::string room_code;  // hosting with a code
+        std::optional<float> progress;     // downloading, 0 to 1
+        std::uint32_t received{}, total{}; // downloading, in bytes
+        std::string reason;                // ended
+        std::string room_code;             // hosting with a code
     };
 
     // The status bar's pieces. Empty strings are left out.
@@ -85,14 +85,14 @@ class UiState
     {
         std::string text;
         ToastKind kind{ToastKind::Info};
-        bool busy{};        // a join is running, so no other may start
-        bool can_cancel{};  // still connecting or downloading
+        bool busy{};       // a join is running, so no other may start
+        bool can_cancel{}; // still connecting or downloading
     };
 
     static constexpr std::size_t k_max_toasts = 4;
-    static constexpr double k_menu_problem_seconds = 20.0;  // warnings and errors stay this long on the menu
+    static constexpr double k_menu_problem_seconds = 20.0; // warnings and errors stay this long on the menu
     static constexpr double k_fade_out = 0.3;
-    static constexpr double k_cut_fade = 0.15;  // an overflowing toast fades out this fast
+    static constexpr double k_cut_fade = 0.15; // an overflowing toast fades out this fast
     static double toast_seconds(ToastKind kind);
 
     void set_status(Status status) { m_status = std::move(status); }
@@ -120,7 +120,7 @@ class UiState
     };
 
     Status m_status;
-    std::vector<Toast> m_toasts;  // oldest first
+    std::vector<Toast> m_toasts; // oldest first
     std::vector<PlayerView> m_players;
 };
 

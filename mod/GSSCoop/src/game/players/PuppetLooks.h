@@ -1,8 +1,8 @@
 #pragma once
 // Game thread only. Finds the characters remote players are shown as: classes the game's AI manager
 // never spawns as an NPC, so a player can't be mistaken for a customer.
-#include "game/mirror/MirrorTargets.h"
 #include "core/Types.h"
+#include "game/mirror/MirrorTargets.h"
 
 #include <functional>
 #include <set>

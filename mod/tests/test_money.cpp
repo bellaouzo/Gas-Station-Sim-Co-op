@@ -1,10 +1,9 @@
 #include "Check.h"
-#include "StubTransport.h"
-
-#include "core/sync/MoneySync.h"
 #include "core/protocol/Protocol.h"
 #include "core/session/Session.h"
+#include "core/sync/MoneySync.h"
 #include "core/Version.h"
+#include "StubTransport.h"
 
 #include <cmath>
 #include <limits>
@@ -46,7 +45,7 @@ TEST(money_sync_first_reading_is_the_baseline)
     MoneySync s;
     CHECK(!s.observe(100.f).has_value());
     CHECK(!s.observe(100.f).has_value());
-    CHECK(!s.observe(100.004f).has_value());  // float noise
+    CHECK(!s.observe(100.004f).has_value()); // float noise
     const auto d = s.observe(133.74f);
     CHECK(d.has_value());
     CHECK_NEAR(*d, 33.74f, 0.001);
@@ -57,7 +56,7 @@ TEST(money_sync_mod_changes_are_not_reported)
 {
     MoneySync s;
     s.observe(50.f);
-    s.set_known(80.f);  // the mod applied a host balance
+    s.set_known(80.f); // the mod applied a host balance
     CHECK(!s.observe(80.f).has_value());
     const auto d = s.observe(70.f);
     CHECK(d.has_value());
@@ -71,7 +70,7 @@ TEST(money_sync_keeps_the_latest_held_balance)
     MoneySync s;
     CHECK(!s.take_held().has_value());
     s.hold(100.f);
-    s.hold(250.f);  // the host changed again while the wallet was unreadable
+    s.hold(250.f); // the host changed again while the wallet was unreadable
     CHECK(s.held().has_value());
     const auto h = s.take_held();
     CHECK(h.has_value() && *h == 250.f);
@@ -114,7 +113,7 @@ TEST(money_session_routes_delta_to_host_and_state_to_client)
     Session host(host_net, SessionConfig{Role::Host, "Host"});
     host.set_map("DemoMapka");
     host.handle(connected(11));
-    host.handle(received(11, MoneyDeltaMsg{5.f}));  // before Hello: dropped
+    host.handle(received(11, MoneyDeltaMsg{5.f})); // before Hello: dropped
     CHECK(host.take_events().empty());
     host.handle(received(11, HelloMsg{k_protocol_version, "Bob", "DemoMapka", SessionConfig{}.identity}));
     host.take_events();
@@ -127,8 +126,8 @@ TEST(money_session_routes_delta_to_host_and_state_to_client)
     SinkTransport client_net;
     Session client(client_net, SessionConfig{Role::Client, "Bob"});
     client.handle(connected(1));
-    client.send_to_host(MoneyDeltaMsg{1.f});  // before Welcome: not sent
-    CHECK_EQ(client_net.sent.size(), std::size_t{1});  // the Hello
+    client.send_to_host(MoneyDeltaMsg{1.f});          // before Welcome: not sent
+    CHECK_EQ(client_net.sent.size(), std::size_t{1}); // the Hello
     client.handle(received(1, WelcomeMsg{2, {PlayerInfo{1, "Host"}}}));
     client.take_events();
     client.send_to_host(MoneyDeltaMsg{2.f});

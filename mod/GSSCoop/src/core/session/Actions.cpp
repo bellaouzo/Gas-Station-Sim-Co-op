@@ -42,7 +42,7 @@ ActionHost::Outcome ActionHost::handle(PlayerId from, const ActionRequestMsg& re
 ActionRequestMsg ActionClient::request(ActionId action, NetId entity, Bytes args, double now, ActionDone done)
 {
     const RequestId id = m_next;
-    m_next = m_next == 0xFFFFFFFFu ? 1 : m_next + 1;  // 0 is never a valid id
+    m_next = m_next == 0xFFFFFFFFu ? 1 : m_next + 1; // 0 is never a valid id
     m_pending[id] = Pending{action, entity, now, std::move(done)};
     return ActionRequestMsg{id, action, entity, std::move(args)};
 }

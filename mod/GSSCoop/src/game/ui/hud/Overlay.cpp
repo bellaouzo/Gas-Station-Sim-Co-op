@@ -1,17 +1,16 @@
 #include "Overlay.h"
 
-#include "NameTags.h"
-#include "StatusBar.h"
+#include "common/Platform.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
-#include "common/Platform.h"
-
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
+#include "NameTags.h"
+#include "StatusBar.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 #include <utility>
 
 namespace gsscoop::game
@@ -26,10 +25,10 @@ using RC::Unreal::UObject;
 constexpr const char* k_draw_hook = "/Game/NewUI/GSS_NewHUD_BP.GSS_NewHUD_BP_C:ReceiveDrawHUD";
 // F1 and photo mode both hide the game's HUD widgets through this; the overlay follows it.
 constexpr const char* k_hud_toggle_hook = "/Script/GSS2.GSS_NewHud:ToggleHudWidgets";
-constexpr std::uint8_t k_collapsed = 1;  // ESlateVisibility
+constexpr std::uint8_t k_collapsed = 1; // ESlateVisibility
 constexpr std::uint8_t k_hidden = 2;
 constexpr const RC::CharType* k_font_path = STR("/Engine/EngineFonts/Roboto.Roboto");
-constexpr int k_list_key = 0xA4;  // VK_LMENU
+constexpr int k_list_key = 0xA4; // VK_LMENU
 constexpr double k_no_draw_warning = 15.0;
 
 } // namespace
@@ -68,8 +67,7 @@ void Overlay::set_enabled(bool show_overlay, bool show_name_tags)
 
 void Overlay::check_draw_seen(double now)
 {
-    const bool wants_draw =
-        m_show && (m_frame.status.mode != core::UiState::Mode::Off || !m_frame.name_tags.empty());
+    const bool wants_draw = m_show && (m_frame.status.mode != core::UiState::Mode::Off || !m_frame.name_tags.empty());
     if (m_drew || m_no_draw_logged || !m_installed || !wants_draw)
     {
         m_waiting_since = -1.0;
@@ -111,7 +109,7 @@ UObject* Overlay::font()
         }
         log_warn("ui", "Roboto font not found; HUD text uses the engine's default font");
     }
-    return nullptr;  // DrawText and GetTextSize fall back to the engine's medium font
+    return nullptr; // DrawText and GetTextSize fall back to the engine's medium font
 }
 
 void Overlay::draw(HookCall& call)
@@ -129,7 +127,8 @@ void Overlay::draw(HookCall& call)
     UObject* hud_font = font();
     if (!std::exchange(m_drew, true))
     {
-        log_info("ui", std::format("first HUD draw: {}x{}, {} font", *size_x, *size_y, hud_font ? "Roboto" : "default"));
+        log_info("ui",
+                 std::format("first HUD draw: {}x{}, {} font", *size_x, *size_y, hud_font ? "Roboto" : "default"));
     }
     const double now = platform::now_seconds();
     const double dt = m_last_draw < 0 ? 0.0 : std::clamp(now - m_last_draw, 0.0, 0.25);

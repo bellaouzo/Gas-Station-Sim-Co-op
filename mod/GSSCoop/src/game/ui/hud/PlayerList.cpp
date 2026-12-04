@@ -1,8 +1,8 @@
 #include "PlayerList.h"
 
+#include "core/Version.h"
 #include "HudCanvas.h"
 #include "HudIcons.h"
-#include "core/Version.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,7 +20,7 @@ constexpr float k_width = 420.f;
 constexpr float k_header_h = 44.f;
 constexpr float k_row_h = 40.f;
 constexpr float k_footer_h = 28.f;
-constexpr float k_right = 404.f;  // right edge of the right-aligned column, from the left edge
+constexpr float k_right = 404.f; // right edge of the right-aligned column, from the left edge
 constexpr double k_show_seconds = 0.12;
 constexpr double k_hide_seconds = 0.08;
 
@@ -32,7 +32,7 @@ bool alone(const OverlayFrame& frame)
 std::vector<core::PlayerView> host_first(std::vector<core::PlayerView> players)
 {
     std::sort(players.begin(), players.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
-    return players;  // the host is player 1
+    return players; // the host is player 1
 }
 
 } // namespace
@@ -157,8 +157,7 @@ void PlayerList::draw_footer(HudCanvas& canvas, const OverlayFrame& frame, float
     if (!frame.status.room_code.empty())
     {
         const std::string room = "Room " + frame.status.room_code;
-        canvas.text_in_row(room, x + k_right - canvas.measure(room, 12).w, y, k_footer_h, faded(k_text_3, m_alpha),
-                           12);
+        canvas.text_in_row(room, x + k_right - canvas.measure(room, 12).w, y, k_footer_h, faded(k_text_3, m_alpha), 12);
     }
 }
 

@@ -12,8 +12,8 @@ namespace gsscoop::core
 
 enum class Channel : std::uint8_t
 {
-    Reliable = 0,    // handshake, joins/leaves, world events
-    Unreliable = 1,  // transforms, sequenced and may drop
+    Reliable = 0,   // handshake, joins/leaves, world events
+    Unreliable = 1, // transforms, sequenced and may drop
 };
 inline constexpr int k_channel_count = 2;
 
@@ -21,16 +21,16 @@ struct TransportEvent
 {
     enum class Kind
     {
-        Connected,     // a client connected, or on a client, we reached the host
-        Disconnected,  // peer gone, or our connection to the host failed/closed
+        Connected,    // a client connected, or on a client, we reached the host
+        Disconnected, // peer gone, or our connection to the host failed/closed
         Received,
     };
 
     Kind kind{};
     PeerId peer{};
-    Bytes data;   // Received only
-    bool lost{};  // Disconnected only: timed out or never answered, instead of saying goodbye
-    std::string reason;  // Disconnected only: why a connection could not even be tried, if known
+    Bytes data;         // Received only
+    bool lost{};        // Disconnected only: timed out or never answered, instead of saying goodbye
+    std::string reason; // Disconnected only: why a connection could not even be tried, if known
 };
 
 class Transport

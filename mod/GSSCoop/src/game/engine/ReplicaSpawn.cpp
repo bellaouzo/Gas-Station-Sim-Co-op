@@ -4,16 +4,15 @@
 #include "Log.h"
 #include "RawTypes.h"
 
+#include <cstdint>
+#include <format>
+#include <set>
 #include <Unreal/AActor.hpp>
 #include <Unreal/FHitResult.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <Unreal/World.hpp>
-
-#include <cstdint>
-#include <format>
-#include <set>
 
 namespace gsscoop::game
 {
@@ -23,9 +22,9 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "customers";
-constexpr std::uint8_t k_always_spawn = 1;  // ESpawnActorCollisionHandlingMethod::AlwaysSpawn
-constexpr std::uint8_t k_no_auto_ai = 0;    // EAutoPossessAI::Disabled
-constexpr double k_place_refresh = 0.5;     // seconds
+constexpr std::uint8_t k_always_spawn = 1; // ESpawnActorCollisionHandlingMethod::AlwaysSpawn
+constexpr std::uint8_t k_no_auto_ai = 0;   // EAutoPossessAI::Disabled
+constexpr double k_place_refresh = 0.5;    // seconds
 
 // Loading is blocking, on the game thread, so a class that failed once isn't tried again.
 std::set<std::string> g_failed;
@@ -66,9 +65,9 @@ void set_component_tick(UObject* component, bool enabled)
 void place_actor(UObject* actor, const core::Pose& pose)
 {
     FHitResult hit{};
-    static_cast<AActor*>(actor)->K2_SetActorLocationAndRotation(
-        FVector(pose.pos.x, pose.pos.y, pose.pos.z), FRotator(pose.rot.pitch, pose.rot.yaw, pose.rot.roll), false,
-        hit, true);
+    static_cast<AActor*>(actor)->K2_SetActorLocationAndRotation(FVector(pose.pos.x, pose.pos.y, pose.pos.z),
+                                                                FRotator(pose.rot.pitch, pose.rot.yaw, pose.rot.roll),
+                                                                false, hit, true);
 }
 
 bool ActorPlacement::place(UObject* actor, const core::Pose& pose, double now)
@@ -143,7 +142,7 @@ void ReplicaSpawner::clear_failed()
 }
 
 UObject* ReplicaSpawner::spawn(UWorld* world, const std::string& class_path, const core::Pose& pose,
-                              const std::function<void(UObject*)>& before_begin_play)
+                               const std::function<void(UObject*)>& before_begin_play)
 {
     UClass* cls = load_class(class_path);
     if (!cls)

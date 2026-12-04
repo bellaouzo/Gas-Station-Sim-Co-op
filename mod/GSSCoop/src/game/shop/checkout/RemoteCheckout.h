@@ -6,8 +6,8 @@
 // (FuelClient), without a basket. Game thread only.
 #include "CheckoutClient.h"
 #include "CheckoutHost.h"
-#include "FuelClient.h"
 #include "core/protocol/Protocol.h"
+#include "FuelClient.h"
 #include "game/SyncSystem.h"
 
 namespace gsscoop::game
@@ -39,7 +39,7 @@ class RemoteCheckout final : public SyncSystem
     void on_left(SyncContext&, core::PlayerId id) override { m_host.on_player_left(id); }
 
   private:
-    void on_customer_gone(core::NetId id)  // before the replica goes
+    void on_customer_gone(core::NetId id) // before the replica goes
     {
         m_client.on_customer_gone(id);
         m_fuel.on_customer_gone(id);

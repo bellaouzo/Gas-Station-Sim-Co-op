@@ -1,7 +1,6 @@
 #include "CheckoutHost.h"
 
 #include "CashRegister.h"
-#include "StationQueue.h"
 #include "game/customers/CustomerActors.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
@@ -9,12 +8,12 @@
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/players/PuppetManager.h"
-
-#include <Unreal/UClass.hpp>
-#include <Unreal/UObject.hpp>
+#include "StationQueue.h"
 
 #include <format>
 #include <string>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
 #include <utility>
 
 namespace gsscoop::game
@@ -26,9 +25,9 @@ using namespace RC::Unreal;
 using namespace cash;
 
 constexpr double k_poll_interval = 0.5;
-constexpr double k_basket_wait = 15.0;  // seconds a customer may stand next in line before its own inventory is used
-constexpr std::uint8_t k_shop_customer_served = 0;  // ERenown_Reasons::SHOP_CUSTOMER_SERVED
-constexpr std::uint8_t k_fuel_customer_served = 1;  // ERenown_Reasons::FUEL_CUSTOMER_SERVED
+constexpr double k_basket_wait = 15.0; // seconds a customer may stand next in line before its own inventory is used
+constexpr std::uint8_t k_shop_customer_served = 0; // ERenown_Reasons::SHOP_CUSTOMER_SERVED
+constexpr std::uint8_t k_fuel_customer_served = 1; // ERenown_Reasons::FUEL_CUSTOMER_SERVED
 
 // TaskBase:StartAssistant is how the register, the pump nozzle and the cashier employee mark a customer as
 // being served; StopAssistant clears it.
@@ -120,7 +119,7 @@ void CheckoutHost::poll_registers(double now, core::Outbox& out)
         }
         if ((it != m_sent.end() && it->second.customer == customer) || m_served.contains(customer))
         {
-            continue;  // already sent, or a client just served it and it hasn't left the counter yet
+            continue; // already sent, or a client just served it and it hasn't left the counter yet
         }
         // Wait for the customer to put its products down; fall back to what it carries if that never shows.
         const double since = m_waiting_since.try_emplace(customer, now).first->second;
@@ -185,10 +184,11 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
     m_claims.forget(result.customer);
     m_claim_logged.erase(result.customer);
     FunctionCall finished(pawn, STR("OnFinishedTask"));
-    const bool paid = finished.set<UObject*>("FinishedTaskClass", task->GetClassPrivate()) &&
-                      finished.set<std::uint8_t>("RenownReason", fuel ? k_fuel_customer_served : k_shop_customer_served) &&
-                      finished.set<std::uint8_t>("TaskResult", result.result) &&
-                      finished.set<float>("TotalMoney", result.money) && finished.invoke();
+    const bool paid =
+        finished.set<UObject*>("FinishedTaskClass", task->GetClassPrivate()) &&
+        finished.set<std::uint8_t>("RenownReason", fuel ? k_fuel_customer_served : k_shop_customer_served) &&
+        finished.set<std::uint8_t>("TaskResult", result.result) && finished.set<float>("TotalMoney", result.money) &&
+        finished.invoke();
     FunctionCall finish(task, STR("FinishBeginTask"));
     const bool done = finish.set<std::uint8_t>("TaskState", result.result) && finish.invoke();
     if (!fuel)
@@ -332,9 +332,9 @@ void CheckoutHost::poll_claims()
         }
         if (m_claim_logged.insert(customer).second)
         {
-            log_info(k_system, std::format("customer {} lost player {} as its assistant here; {}", customer, c.player,
-                                           by == Assistant::None ? "set again"
-                                                                 : std::string(serving_text(by)) + " took it"));
+            log_info(k_system,
+                     std::format("customer {} lost player {} as its assistant here; {}", customer, c.player,
+                                 by == Assistant::None ? "set again" : std::string(serving_text(by)) + " took it"));
         }
     }
 }

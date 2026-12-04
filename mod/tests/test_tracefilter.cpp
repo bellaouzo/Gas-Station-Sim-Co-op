@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "TraceFilter.h"
 
 using gsstracer::FilterSettings;
@@ -62,7 +61,7 @@ TEST(tracefilter_window_resets_after_one_second)
     TraceFilter f(rate_only(2));
     CHECK(f.on_call(7, 0.0, 0) == Verdict::Log);
     CHECK(f.on_call(7, 0.5, 30) == Verdict::Log);
-    CHECK(f.on_call(7, 1.6, 100) == Verdict::Log);  // new window
+    CHECK(f.on_call(7, 1.6, 100) == Verdict::Log); // new window
     CHECK(f.on_call(7, 1.7, 110) == Verdict::Log);
 }
 
@@ -73,7 +72,7 @@ TEST(tracefilter_consecutive_frames_mute_tick_like_functions)
     TraceFilter f(s);
     CHECK(f.on_call(5, 0.000, 100) == Verdict::Log);
     CHECK(f.on_call(5, 0.016, 101) == Verdict::Log);
-    CHECK(f.on_call(5, 0.033, 102) == Verdict::BecameHot);  // 3rd consecutive frame
+    CHECK(f.on_call(5, 0.033, 102) == Verdict::BecameHot); // 3rd consecutive frame
     CHECK(f.on_call(5, 0.050, 103) == Verdict::Skip);
 }
 
@@ -84,9 +83,9 @@ TEST(tracefilter_burst_within_one_frame_is_not_a_streak)
     TraceFilter f(s);
     for (int i = 0; i < 18; ++i)
     {
-        CHECK(f.on_call(9, 1.0, 500) == Verdict::Log);  // 18 markers spawned in one frame
+        CHECK(f.on_call(9, 1.0, 500) == Verdict::Log); // 18 markers spawned in one frame
     }
-    CHECK(f.on_call(9, 2.0, 600) == Verdict::Log);  // gap resets the streak
+    CHECK(f.on_call(9, 2.0, 600) == Verdict::Log); // gap resets the streak
 }
 
 TEST(tracefilter_baseline_mutes_everything_seen)
@@ -95,8 +94,8 @@ TEST(tracefilter_baseline_mutes_everything_seen)
     f.set_baseline(true);
     CHECK(f.on_call(10, 0.0, 0) == Verdict::Skip);
     f.set_baseline(false);
-    CHECK(f.on_call(10, 1.0, 60) == Verdict::Skip);  // seen during baseline
-    CHECK(f.on_call(11, 1.0, 60) == Verdict::Log);   // new function
+    CHECK(f.on_call(10, 1.0, 60) == Verdict::Skip); // seen during baseline
+    CHECK(f.on_call(11, 1.0, 60) == Verdict::Log);  // new function
     f.clear_mutes();
     CHECK(f.on_call(10, 2.0, 120) == Verdict::Log);
     CHECK_EQ(f.muted_count(), std::size_t{0});
@@ -112,7 +111,7 @@ TEST(tracefilter_baseline_keeps_listed_functions)
     CHECK(!f.baseline_keeps("/Script/GSS2.TaskBase:FinishEndTask"));
 
     f.set_baseline(true);
-    CHECK(f.on_call(20, 0.0, 0, true) == Verdict::Skip);  // nothing is logged during the baseline
+    CHECK(f.on_call(20, 0.0, 0, true) == Verdict::Skip); // nothing is logged during the baseline
     CHECK(f.on_call(21, 0.0, 0, false) == Verdict::Skip);
     f.set_baseline(false);
     CHECK(f.on_call(20, 1.0, 60, true) == Verdict::Log);

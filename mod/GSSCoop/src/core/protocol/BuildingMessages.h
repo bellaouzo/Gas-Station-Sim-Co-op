@@ -1,7 +1,7 @@
 #pragma once
 // Building levels, bought maps and the sublevels they stream (docs/protocol.md); part of the Message variant.
-#include "MsgType.h"
 #include "core/Types.h"
+#include "MsgType.h"
 
 #include <cstdint>
 #include <string>
@@ -17,7 +17,7 @@ struct BuildingLevelMsg
     static constexpr MsgType k_type = MsgType::BuildingLevel;
     NetId building{k_no_entity};
     std::int32_t level{};
-    bool upgrade{};  // the host just raised it; false for a joiner's snapshot
+    bool upgrade{}; // the host just raised it; false for a joiner's snapshot
 
     static constexpr auto k_fields =
         std::tuple{&BuildingLevelMsg::building, &BuildingLevelMsg::level, &BuildingLevelMsg::upgrade};
@@ -29,7 +29,7 @@ struct MapUnlockedMsg
 {
     static constexpr MsgType k_type = MsgType::MapUnlocked;
     std::string map;
-    bool live{};  // bought just now; false for a joiner's snapshot
+    bool live{}; // bought just now; false for a joiner's snapshot
 
     static constexpr auto k_fields = std::tuple{&MapUnlockedMsg::map, &MapUnlockedMsg::live};
     bool valid() const { return !map.empty(); }

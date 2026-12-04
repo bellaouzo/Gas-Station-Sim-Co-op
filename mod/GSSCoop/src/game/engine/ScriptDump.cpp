@@ -2,15 +2,14 @@
 
 #include "Log.h"
 
-#include <Unreal/CoreUObject/UObject/Class.hpp>
-#include <Unreal/FProperty.hpp>
-#include <Unreal/UFunction.hpp>
-
 #include <cstdint>
 #include <cstring>
 #include <format>
 #include <map>
 #include <string>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
+#include <Unreal/FProperty.hpp>
+#include <Unreal/UFunction.hpp>
 
 namespace gsscoop::game
 {
@@ -22,8 +21,8 @@ namespace
 
 struct Names
 {
-    std::map<std::uintptr_t, std::string> pointers;   // FProperty* and UFunction* in the bytecode
-    std::map<std::uint32_t, std::string> functions;   // FName index of functions called by name
+    std::map<std::uintptr_t, std::string> pointers; // FProperty* and UFunction* in the bytecode
+    std::map<std::uint32_t, std::string> functions; // FName index of functions called by name
 };
 
 void add_struct(Names& names, UStruct* scope, const std::string& prefix)

@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "net/EnetTransport.h"
 
 #include <algorithm>
@@ -120,7 +119,7 @@ TEST(enet_loopback_exchange_and_disconnect)
 
     const Bytes rel_up{1, 2, 3};
     const Bytes unrel_up{4, 5};
-    const Bytes rel_down(3000, 0x5A);  // bigger than one MTU, so it gets fragmented
+    const Bytes rel_down(3000, 0x5A); // bigger than one MTU, so it gets fragmented
     const Bytes unrel_down{7, 8, 9, 10};
     client.transport.send(host_id, rel_up, Channel::Reliable);
     client.transport.send(host_id, unrel_up, Channel::Unreliable);
@@ -142,7 +141,7 @@ TEST(enet_loopback_exchange_and_disconnect)
 
     client.transport.stop();
     host.transport.stop();
-    host.transport.stop();  // idempotent
+    host.transport.stop(); // idempotent
     CHECK(!host.transport.running());
     CHECK(!client.transport.running());
 }
@@ -346,7 +345,7 @@ TEST(enet_start_client_bad_host_fails)
 TEST(enet_idle_transport_is_safe)
 {
     EnetTransport t;
-    t.send(1, Bytes{1}, Channel::Reliable);  // not running, gets dropped
+    t.send(1, Bytes{1}, Channel::Reliable); // not running, gets dropped
     t.disconnect(1);
     CHECK(t.poll().empty());
     t.stop();

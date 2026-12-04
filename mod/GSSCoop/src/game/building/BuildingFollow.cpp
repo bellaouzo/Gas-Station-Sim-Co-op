@@ -1,14 +1,12 @@
 // BuildingShare's client side.
 #include "BuildingShare.h"
-
-#include "game/PlayerActions.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
-
-#include <Unreal/UObject.hpp>
+#include "game/PlayerActions.h"
 
 #include <algorithm>
 #include <format>
+#include <Unreal/UObject.hpp>
 #include <utility>
 
 namespace gsscoop::game
@@ -123,8 +121,8 @@ void BuildingShare::apply_level(const core::BuildingLevelMsg& msg)
     const bool upgrade = step == core::LevelStep::Upgrade;
     if (!Buildings::set_level(actor, msg.level, !upgrade))
     {
-        log_error(k_system, std::format("could not set {} to level {}: SetActorLevel is missing", object_name(actor),
-                                        msg.level));
+        log_error(k_system,
+                  std::format("could not set {} to level {}: SetActorLevel is missing", object_name(actor), msg.level));
         return;
     }
     log_info(k_system, std::format("{} is now level {} like the host's ({})", object_name(actor), msg.level,
@@ -188,8 +186,8 @@ void BuildingShare::client_maps(double now)
     }
     for (const auto& map : m_map_follower.local(MapUnlocks::unlocked(gs)))
     {
-        m_requests.push_back(Request{core::k_action_map_bought, core::k_no_entity, core::encode_name_arg(map),
-                                     "map " + map});
+        m_requests.push_back(
+            Request{core::k_action_map_bought, core::k_no_entity, core::encode_name_arg(map), "map " + map});
         log_info(k_system, std::format("this game bought map {} by itself; sending it to the host", map));
     }
 }

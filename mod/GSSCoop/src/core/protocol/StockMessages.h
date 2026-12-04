@@ -1,8 +1,8 @@
 #pragma once
 // Shelf and warehouse stock, station locks and pump nozzles (docs/protocol.md); part of the Message variant.
 #include "Checks.h"
-#include "MsgType.h"
 #include "core/Types.h"
+#include "MsgType.h"
 
 #include <cstdint>
 #include <string>
@@ -115,7 +115,7 @@ struct LockStateMsg
 {
     static constexpr MsgType k_type = MsgType::LockState;
     NetId station{k_no_entity};
-    PlayerId holder{k_no_player};  // k_no_player = free
+    PlayerId holder{k_no_player}; // k_no_player = free
 
     static constexpr auto k_fields = std::tuple{&LockStateMsg::station, &LockStateMsg::holder};
     bool valid() const { return station != k_no_entity; }
@@ -129,7 +129,7 @@ struct NozzlePoseMsg
     PlayerId sender{k_no_player};
     NetId station{k_no_entity};
     std::uint32_t seq{};
-    double time{};  // sender clock, seconds
+    double time{}; // sender clock, seconds
     bool held{};
     Vec3 pos;
     Rot3 rot;

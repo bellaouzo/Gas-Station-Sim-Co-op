@@ -1,10 +1,9 @@
 #include "Check.h"
-#include "SessionLoopback.h"
-
 #include "core/Bytes.h"
 #include "core/session/RoomCode.h"
 #include "core/session/Session.h"
 #include "core/Version.h"
+#include "SessionLoopback.h"
 
 #include <string>
 #include <vector>
@@ -56,7 +55,7 @@ TEST(handshake_old_shaped_hello_still_gets_version_reject)
         w.str("Station");
         if (version > k_protocol_version)
         {
-            w.u32(0xDEADBEEF);  // a later version may add anything
+            w.u32(0xDEADBEEF); // a later version may add anything
         }
         Node host(Role::Host, "Host", "Station");
         host.session.handle({Kind::Connected, 50, {}});
@@ -127,7 +126,7 @@ TEST(handshake_drops_connections_that_never_say_hello)
     lb.connect("Alice");
     lb.host().session.tick(0.0);
     lb.host().session.tick(1000.0);
-    CHECK(lb.host().transport.disconnects.empty());  // players are never dropped this way
+    CHECK(lb.host().transport.disconnects.empty()); // players are never dropped this way
     CHECK_EQ(lb.host().session.remote_count(), std::size_t{1});
 }
 
@@ -268,8 +267,8 @@ TEST(handshake_reject_reason_text)
     CHECK_EQ(std::string(reject_reason_text(RejectReason::GameBuild)), std::string("different game version"));
     CHECK_EQ(std::string(reject_reason_text(RejectReason::ModVersion)), std::string("different mod version"));
     CHECK_EQ(std::string(reject_reason_text(RejectReason::Kicked)), std::string("kicked by host"));
-    for (const auto reason : {RejectReason::Version, RejectReason::MapMismatch, RejectReason::Full,
-                              static_cast<RejectReason>(200)})
+    for (const auto reason :
+         {RejectReason::Version, RejectReason::MapMismatch, RejectReason::Full, static_cast<RejectReason>(200)})
     {
         CHECK(std::string(reject_reason_text(reason)).size() > 3);
     }

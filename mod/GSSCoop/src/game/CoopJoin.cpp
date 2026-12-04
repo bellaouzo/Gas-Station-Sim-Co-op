@@ -1,18 +1,16 @@
 // CoopController: starting sessions, and the ways a client gets to a host (menu, invites, the Co-op tab).
-#include "CoopController.h"
-
-#include "game/engine/Log.h"
-#include "core/session/RoomCode.h"
-#include "platform/steam/SteamApi.h"
 #include "common/Ini.h"
 #include "common/Platform.h"
-
-#include <Unreal/World.hpp>
+#include "CoopController.h"
+#include "core/session/RoomCode.h"
+#include "game/engine/Log.h"
+#include "platform/steam/SteamApi.h"
 
 #include <format>
 #include <random>
 #include <string_view>
 #include <type_traits>
+#include <Unreal/World.hpp>
 #include <utility>
 #include <variant>
 
@@ -222,7 +220,7 @@ void CoopController::handle_lobby(double now)
     }
     if (!m_config.load_host_world && !in_game_world(now))
     {
-        return;  // the old way: the client joins from its own world, so a save loads first
+        return; // the old way: the client joins from its own world, so a save loads first
     }
     const std::uint64_t lobby = *std::exchange(m_pending_lobby, std::nullopt);
     if (has_save_to_join(now))
@@ -244,8 +242,8 @@ bool CoopController::find_hosting_friend(double now)
         return false;
     }
     const auto& host = friends.front();
-    log_info("steam", std::format("{} friend(s) in a lobby; joining {} (lobby {})", friends.size(), host.name,
-                                  host.lobby_id));
+    log_info("steam",
+             std::format("{} friend(s) in a lobby; joining {} (lobby {})", friends.size(), host.name, host.lobby_id));
     m_ui.toast("Joining " + host.name + "...", now);
     m_join_name = host.name;
     m_pending_lobby = host.lobby_id;
@@ -302,8 +300,8 @@ bool CoopController::save_still_loading(double now)
     }
     if (!std::exchange(m_load_wait_warned, true))
     {
-        log_warn("game", std::format("the game still says it is loading after {:.0f} s; starting co-op anyway",
-                                     k_max_wait));
+        log_warn("game",
+                 std::format("the game still says it is loading after {:.0f} s; starting co-op anyway", k_max_wait));
     }
     return false;
 }
@@ -341,7 +339,7 @@ void CoopController::handle_menu(double now)
     }
     if (m_world_join.busy())
     {
-        return;  // the menu stays attached for its Continue; clicks wait
+        return; // the menu stays attached for its Continue; clicks wait
     }
     if (m_auto != AutoStart::Off)
     {
@@ -389,17 +387,17 @@ void CoopController::handle_join_click(double now)
 {
     if (m_lobby_wait || !has_save_to_join(now) || m_pending_lobby || find_hosting_friend(now))
     {
-        return;  // a pending invite is picked up by handle_lobby
+        return; // a pending invite is picked up by handle_lobby
     }
     if (m_net.steam_available())
     {
         log_info("steam", "no friend is hosting a co-op game; opening the friends list");
-        m_net.invite();  // no lobby yet, so this opens the friends list
+        m_net.invite(); // no lobby yet, so this opens the friends list
         return;
     }
     if (m_config.load_host_world)
     {
-        start_client(0, now);  // ENet to HostAddress: fetch the host's world from here
+        start_client(0, now); // ENet to HostAddress: fetch the host's world from here
         return;
     }
     m_pending_join = true;

@@ -6,9 +6,8 @@
 #include "PlayerList.h"
 #include "ToastStack.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <filesystem>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -40,7 +39,7 @@ class Overlay
     bool m_show{true};
     bool m_show_tags{true};
     bool m_installed{};
-    RC::Unreal::FWeakObjectPtr m_hidden_by;  // the HUD whose widgets F1 or photo mode hid
+    RC::Unreal::FWeakObjectPtr m_hidden_by; // the HUD whose widgets F1 or photo mode hid
     RC::Unreal::FWeakObjectPtr m_font;
     bool m_font_searched{};
     bool m_drew{};

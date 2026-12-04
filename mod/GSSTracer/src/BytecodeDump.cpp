@@ -1,13 +1,7 @@
 #include "BytecodeDump.h"
 
-#include "TraceText.h"
 #include "TracerLog.h"
-
-#include <Unreal/CoreUObject/UObject/Class.hpp>
-#include <Unreal/FProperty.hpp>
-#include <Unreal/UFunction.hpp>
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
+#include "TraceText.h"
 
 #include <cstdint>
 #include <cstring>
@@ -17,6 +11,11 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
+#include <Unreal/FProperty.hpp>
+#include <Unreal/UFunction.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 #include <vector>
 
 namespace gsstracer
@@ -33,9 +32,9 @@ constexpr std::uint8_t k_local_virtual_function = 0x45;
 
 struct Names
 {
-    std::unordered_map<std::uintptr_t, std::string> functions;   // UFunction* to Class:Function
-    std::unordered_map<std::uintptr_t, std::string> properties;  // FProperty* to Owner.Property
-    std::unordered_map<std::uint32_t, std::string> by_name;      // FName index to Function
+    std::unordered_map<std::uintptr_t, std::string> functions;  // UFunction* to Class:Function
+    std::unordered_map<std::uintptr_t, std::string> properties; // FProperty* to Owner.Property
+    std::unordered_map<std::uint32_t, std::string> by_name;     // FName index to Function
 };
 
 std::string short_owner(UStruct* s)

@@ -23,7 +23,7 @@ class Interpolator
   private:
     double m_delay;
     double m_max_extrapolation;
-    double m_offset{};  // local_time - sender_time, tracking the smallest (least-delayed) value
+    double m_offset{}; // local_time - sender_time, tracking the smallest (least-delayed) value
     bool m_has_offset{};
     std::uint32_t m_last_seq{};
     std::deque<PlayerTransform> m_snapshots;

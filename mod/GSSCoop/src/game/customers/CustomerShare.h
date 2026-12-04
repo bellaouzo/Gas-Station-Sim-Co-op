@@ -2,18 +2,17 @@
 // Host: announces every customer it spawns and every customer or car that goes away. Client: keeps
 // the host's roster and, while its own spawning is skipped, shows the host's cars (docs/systems/customers.md).
 // Game thread only.
-#include "game/customers/replicas/CustomerReplicas.h"
 #include "core/sync/CustomerRoster.h"
 #include "core/sync/CustomerTasks.h"
 #include "core/sync/ItemMotion.h"
+#include "game/customers/replicas/CustomerReplicas.h"
 #include "game/SyncSystem.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
 
 #include <map>
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
 namespace RC::Unreal
@@ -38,7 +37,7 @@ class CustomerShare final : public SyncSystem
     void stop() override;
 
     void tick(SyncContext& ctx) override;
-    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     // client: move the replicas
     void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
 
@@ -56,12 +55,12 @@ class CustomerShare final : public SyncSystem
     RC::Unreal::UObject* replica_car(core::NetId id) const;
 
   private:
-    void on_spawn(const core::CustomerSpawnMsg& spawn);                // client
-    void on_gone(core::NetId id);                                      // client
-    void on_transforms(const core::AiTransformsMsg& msg, double now);  // client
-    void on_anim(const core::CustomerAnimMsg& anim);                   // client
-    void on_montage(const core::CustomerMontageMsg& montage);          // client
-    void on_task(const core::CustomerTaskMsg& task);                   // client
+    void on_spawn(const core::CustomerSpawnMsg& spawn);               // client
+    void on_gone(core::NetId id);                                     // client
+    void on_transforms(const core::AiTransformsMsg& msg, double now); // client
+    void on_anim(const core::CustomerAnimMsg& anim);                  // client
+    void on_montage(const core::CustomerMontageMsg& montage);         // client
+    void on_task(const core::CustomerTaskMsg& task);                  // client
     void track(RC::Unreal::UObject* controller);
     void scan_existing();
     void drop_dead(SyncContext& ctx);
@@ -77,11 +76,11 @@ class CustomerShare final : public SyncSystem
 
     core::CustomerRoster m_roster;
     core::CustomerTasks m_tasks;
-    std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;  // host only
-    std::map<core::NetId, SentPose> m_sent;  // host: the pose and flags clients last got
+    std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors; // host only
+    std::map<core::NetId, SentPose> m_sent; // host: the pose and flags clients last got
     std::vector<core::Message> m_outgoing;
-    std::set<std::string> m_montages_seen;  // host, for the first-time log line
-    CustomerReplicas m_replicas;  // client only
+    std::set<std::string> m_montages_seen; // host, for the first-time log line
+    CustomerReplicas m_replicas;           // client only
     EntityRegistry* m_entities{};
     bool m_scanned{};
     bool m_show_cars{};

@@ -1,12 +1,16 @@
 #include "PuppetManager.h"
 
+#include "core/protocol/CustomerMessages.h"
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
-#include "core/protocol/CustomerMessages.h"
 
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <iterator>
 #include <Unreal/AActor.hpp>
 #include <Unreal/FHitResult.hpp>
 #include <Unreal/UClass.hpp>
@@ -14,11 +18,6 @@
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <Unreal/World.hpp>
-
-#include <algorithm>
-#include <cmath>
-#include <format>
-#include <iterator>
 #include <utility>
 
 namespace gsscoop::game
@@ -33,17 +32,17 @@ using RC::Unreal::UClass;
 using RC::Unreal::UObject;
 
 constexpr double k_spawn_retry = 2.0;
-constexpr float k_tag_margin = 30.f;          // cm above the capsule top
-constexpr float k_cube_tag_height = 120.f;    // the cube is 180 cm tall, centred on its location
+constexpr float k_tag_margin = 30.f;       // cm above the capsule top
+constexpr float k_cube_tag_height = 120.f; // the cube is 180 cm tall, centred on its location
 
 // Running starts above this share of the player's walk speed and stops below the second one.
 constexpr float k_run_enter = 1.2f;
 constexpr float k_run_exit = 1.1f;
-constexpr float k_speed_smoothing = 0.15f;  // seconds
-constexpr float k_moving = 10.f;            // cm/s
+constexpr float k_speed_smoothing = 0.15f; // seconds
+constexpr float k_moving = 10.f;           // cm/s
 constexpr float k_min_walk_rate = 0.5f;
 constexpr float k_max_walk_rate = 2.f;
-constexpr float k_walk_rate_step = 0.01f;  // smaller changes aren't visible
+constexpr float k_walk_rate_step = 0.01f; // smaller changes aren't visible
 // EMovementGroundType
 constexpr std::uint8_t k_ground_walk = 0;
 constexpr std::uint8_t k_ground_run = 2;
@@ -78,8 +77,9 @@ void set_walk_rate(UObject* actor, float rate)
         *field = rate;
     }
     UObject* instance = anim_instance(field_object(actor, STR("Mesh")));
-    if (auto* field = instance ? instance->GetValuePtrByPropertyNameInChain<float>(STR("Animation Walk Speed Multiplier"))
-                               : nullptr)
+    if (auto* field = instance
+                          ? instance->GetValuePtrByPropertyNameInChain<float>(STR("Animation Walk Speed Multiplier"))
+                          : nullptr)
     {
         *field = rate;
     }
@@ -161,7 +161,7 @@ void PuppetManager::sweep_leftovers(double now)
     const auto classes = m_looks.player_only_classes(m_spawner, now);
     if (classes.empty())
     {
-        return;  // AI manager not there yet, or every look is also an NPC's
+        return; // AI manager not there yet, or every look is also an NPC's
     }
     m_sweep_due = false;
     std::size_t removed = 0;
@@ -228,7 +228,7 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
         auto pose = p.interp.sample(now);
         if (!pose)
         {
-            continue;  // no transform yet
+            continue; // no transform yet
         }
         UObject* actor = p.actor.Get();
         if (!actor)
@@ -244,11 +244,11 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
                 continue;
             }
         }
-        pose->rot.pitch = 0.f;  // the pawn turns with yaw only; pitch is the camera
+        pose->rot.pitch = 0.f; // the pawn turns with yaw only; pitch is the camera
         pose->rot.roll = 0.f;
         if (p.character && player_half > 0.f && p.half_height > 0.f)
         {
-            pose->pos.z += p.half_height - player_half;  // same feet height
+            pose->pos.z += p.half_height - player_half; // same feet height
         }
         place_actor(actor, *pose);
         if (p.character)
@@ -266,7 +266,7 @@ UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Pupp
         p.look = m_looks.for_player(id, m_spawner, now);
         if (p.look.empty())
         {
-            return nullptr;  // the game's AI manager isn't there yet
+            return nullptr; // the game's AI manager isn't there yet
         }
     }
     UObject* actor = spawn_character(world, p, pose);
@@ -283,8 +283,8 @@ UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Pupp
     }
     p.actor = RC::Unreal::FWeakObjectPtr(actor);
     p.last_time = -1.0;
-    log_info("game", std::format("spawned puppet for '{}' ({})", p.name,
-                                 p.character ? short_class_name(p.look) : "cube"));
+    log_info("game",
+             std::format("spawned puppet for '{}' ({})", p.name, p.character ? short_class_name(p.look) : "cube"));
     return actor;
 }
 
@@ -308,8 +308,8 @@ UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, Puppet& p, co
     p.speed = 0.f;
     p.running = false;
     p.walk_rate = -1.f;
-    log_info("game", std::format("puppet walk cycle {:.0f} cm/s, player walks at {:.0f} cm/s",
-                                    p.anim_base_speed, player_walk_speed()));
+    log_info("game", std::format("puppet walk cycle {:.0f} cm/s, player walks at {:.0f} cm/s", p.anim_base_speed,
+                                 player_walk_speed()));
     return actor;
 }
 
@@ -330,7 +330,7 @@ float PuppetManager::player_walk_speed()
 
 void PuppetManager::animate(UObject* actor, Puppet& p, const core::Pose& pose, double now)
 {
-    p.anim.write(actor, core::k_pose_anim_ground, 0);  // on foot, walking
+    p.anim.write(actor, core::k_pose_anim_ground, 0); // on foot, walking
     const double dt = now - p.last_time;
     const bool have_last = p.last_time >= 0.0 && dt > 0.0;
     const core::Vec3 last = p.last_pos;
@@ -407,11 +407,11 @@ UObject* PuppetManager::spawn_cube(RC::Unreal::UWorld* world, const core::Pose& 
         return nullptr;
     }
     actor->SetActorEnableCollision(false);
-    actor->SetActorScale3D(FVector(0.5, 0.5, 1.8));  // roughly person-sized, centred on the capsule
+    actor->SetActorScale3D(FVector(0.5, 0.5, 1.8)); // roughly person-sized, centred on the capsule
     if (UObject* comp = field_object(actor, STR("StaticMeshComponent")))
     {
         FunctionCall mobility(comp, STR("SetMobility"));
-        if (mobility.set<std::uint8_t>("NewMobility", 2))  // EComponentMobility::Movable
+        if (mobility.set<std::uint8_t>("NewMobility", 2)) // EComponentMobility::Movable
         {
             mobility.invoke();
         }

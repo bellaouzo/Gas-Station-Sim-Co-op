@@ -1,7 +1,7 @@
 #pragma once
 // Small reads on actors that several systems share. Game thread only.
-#include "core/Types.h"
 #include "core/sync/EntityTable.h"
+#include "core/Types.h"
 
 #include <string>
 

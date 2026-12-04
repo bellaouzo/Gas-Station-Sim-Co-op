@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "platform/LogFiles.h"
 
 #include <chrono>
@@ -66,6 +65,6 @@ TEST(logfiles_prune_keeps_the_newest_and_other_files)
     CHECK(fs::exists(dir / "gsscoop-client-2.log"));
     CHECK(fs::exists(dir / "notes.txt"));
 
-    prune_logs(dir / "missing", 2);  // no folder yet: nothing to do, no throw
+    prune_logs(dir / "missing", 2); // no folder yet: nothing to do, no throw
     fs::remove_all(dir);
 }

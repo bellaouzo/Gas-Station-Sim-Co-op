@@ -1,13 +1,12 @@
 #include "ItemReplicas.h"
 
-#include "ItemActors.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
-
-#include <Unreal/AActor.hpp>
-#include <Unreal/UObject.hpp>
+#include "ItemActors.h"
 
 #include <format>
+#include <Unreal/AActor.hpp>
+#include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
 {
@@ -83,8 +82,8 @@ UObject* ItemReplicas::spawn_copy(UWorld* world, core::NetId id, const core::Ite
     if (obj)
     {
         bind(id, obj);
-        log_info("items", std::format("spawned item {} ({}) {}", id, short_class_name(record.item_class),
-                                      describe_item(obj)));
+        log_info("items",
+                 std::format("spawned item {} ({}) {}", id, short_class_name(record.item_class), describe_item(obj)));
     }
     return obj;
 }

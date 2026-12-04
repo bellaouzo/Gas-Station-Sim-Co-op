@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/protocol/Protocol.h"
 #include "core/sync/StockSync.h"
 
@@ -74,7 +73,7 @@ TEST(stock_warehouse_messages_roundtrip_and_reject_bad_values)
     CHECK(contents.has_value());
     const auto& c = std::get<WarehouseContentsMsg>(*contents);
     CHECK(c.items.size() == 2 && c.items[1].item == k_soda && c.items[1].amount == 12);
-    CHECK(decode(encode(WarehouseContentsMsg{})).has_value());  // an empty warehouse is valid
+    CHECK(decode(encode(WarehouseContentsMsg{})).has_value()); // an empty warehouse is valid
 
     const auto stock = decode(encode(WarehouseStockMsg{k_food, 7}));
     CHECK(stock && std::get<WarehouseStockMsg>(*stock).amount == 7);

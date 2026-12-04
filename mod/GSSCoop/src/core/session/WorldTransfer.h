@@ -1,7 +1,7 @@
 #pragma once
 // Sending the host's save in chunks (docs/protocol.md, "World").
-#include "core/Types.h"
 #include "core/protocol/WorldMessages.h"
+#include "core/Types.h"
 
 #include <cstdint>
 #include <memory>
@@ -46,7 +46,7 @@ class WorldReceiver
     enum class Step
     {
         More,
-        Done,  // complete and the CRC matches
+        Done, // complete and the CRC matches
         Bad,
     };
 

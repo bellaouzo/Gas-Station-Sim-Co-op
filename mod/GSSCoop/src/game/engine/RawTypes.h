@@ -1,10 +1,9 @@
 #pragma once
 // Engine containers read and written in place, laid out as in UE 4.27.
-#include <Unreal/NameTypes.hpp>
-
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <Unreal/NameTypes.hpp>
 
 namespace gsscoop::game
 {

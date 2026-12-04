@@ -4,11 +4,10 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 
+#include <format>
 #include <Unreal/AActor.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/World.hpp>
-
-#include <format>
 
 namespace gsscoop::game
 {
@@ -77,7 +76,8 @@ void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
         it->second.hidden = (p.flags & core::k_pose_hidden) != 0;
         it->second.in_car = (p.flags & core::k_pose_in_vehicle) != 0;
         it->second.anim_flags = p.flags & core::k_pose_anim_flags;
-        it->second.movement_type = static_cast<std::uint8_t>((p.flags & core::k_pose_movement_mask) >> core::k_pose_movement_shift);
+        it->second.movement_type =
+            static_cast<std::uint8_t>((p.flags & core::k_pose_movement_mask) >> core::k_pose_movement_shift);
     }
 }
 
@@ -207,9 +207,9 @@ void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, dou
     {
         w.placement.reset();
         w.placement.place(actor, pose, now);
-        seat_in_car(actor, car);  // from here the car carries it, like the host's customer
+        seat_in_car(actor, car); // from here the car carries it, like the host's customer
         w.seated = FWeakObjectPtr(car);
-        w.still = true;           // seating zeroed the velocity
+        w.still = true; // seating zeroed the velocity
         return;
     }
     if (!car && seated)
@@ -241,8 +241,7 @@ void WalkerReplicas::set_velocity(Walker& w, const core::Pose& pose, double now,
     if (moved)
     {
         const auto inv = static_cast<float>(1.0 / (now - last_time));
-        *velocity = {(pose.pos.x - last_pos.x) * inv, (pose.pos.y - last_pos.y) * inv,
-                     (pose.pos.z - last_pos.z) * inv};
+        *velocity = {(pose.pos.x - last_pos.x) * inv, (pose.pos.y - last_pos.y) * inv, (pose.pos.z - last_pos.z) * inv};
     }
     else
     {

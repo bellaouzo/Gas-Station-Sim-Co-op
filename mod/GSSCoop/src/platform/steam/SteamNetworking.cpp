@@ -132,8 +132,8 @@ class RealSteamNetworking final : public SteamNetworking
     {
         if (available())
         {
-            receive_all([&](NetworkingMessage** batch, int max)
-                        { return fns().receive_on_poll_group(sockets(), group, batch, max); },
+            receive_all([&](NetworkingMessage** batch,
+                            int max) { return fns().receive_on_poll_group(sockets(), group, batch, max); },
                         out);
         }
     }
@@ -142,8 +142,8 @@ class RealSteamNetworking final : public SteamNetworking
     {
         if (available())
         {
-            receive_all([&](NetworkingMessage** batch, int max)
-                        { return fns().receive_on_connection(sockets(), conn, batch, max); },
+            receive_all([&](NetworkingMessage** batch,
+                            int max) { return fns().receive_on_connection(sockets(), conn, batch, max); },
                         out);
         }
     }

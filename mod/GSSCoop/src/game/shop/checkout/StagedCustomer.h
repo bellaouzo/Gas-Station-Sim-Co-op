@@ -3,10 +3,9 @@
 // queue. Game thread only.
 #include "core/protocol/CustomerMessages.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <cstdint>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -54,10 +53,10 @@ class StagedCustomer
     ReplicaSpawner* m_classes;
     bool m_queued{};
     bool m_failed{};
-    bool m_leaving{};     // the host customer moved on during a checkout here
-    bool m_logged_wait{};      // a lost queue head was logged while it waited
-    bool m_logged_checkout{};  // and during the checkout
-    std::string m_watched;  // last checkout state logged
+    bool m_leaving{};         // the host customer moved on during a checkout here
+    bool m_logged_wait{};     // a lost queue head was logged while it waited
+    bool m_logged_checkout{}; // and during the checkout
+    std::string m_watched;    // last checkout state logged
 };
 
 } // namespace gsscoop::game

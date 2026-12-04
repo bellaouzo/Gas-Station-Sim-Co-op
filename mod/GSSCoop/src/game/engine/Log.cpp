@@ -1,16 +1,15 @@
 #include "Log.h"
 
+#include "common/Platform.h"
 #include "core/Version.h"
 #include "platform/LogFiles.h"
-#include "common/Platform.h"
-
-#include <DynamicOutput/DynamicOutput.hpp>
 
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <DynamicOutput/DynamicOutput.hpp>
 #include <fstream>
 #include <mutex>
 #include <process.h>
@@ -21,7 +20,7 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr std::size_t k_logs_kept = 20;  // both instances of about ten test runs
+constexpr std::size_t k_logs_kept = 20; // both instances of about ten test runs
 
 std::atomic<bool> g_verbose{false};
 std::mutex g_file_mutex;
@@ -118,7 +117,10 @@ std::string narrow(std::wstring_view s)
     return out;
 }
 
-void set_verbose(bool enabled) { g_verbose = enabled; }
+void set_verbose(bool enabled)
+{
+    g_verbose = enabled;
+}
 
 void log(LogLevel level, std::string_view subsystem, std::string_view message) noexcept
 {

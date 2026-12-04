@@ -10,28 +10,28 @@ namespace gsscoop::platform
 
 struct Config
 {
-    std::filesystem::path path;  // where it was read from, for saving changes made in game
+    std::filesystem::path path; // where it was read from, for saving changes made in game
     // [Player]
     std::string player_name{"Player"};
     // [Connection]
-    std::string transport{"Auto"};  // Method: Auto, Steam or Direct
-    std::string join_address{"127.0.0.1"};  // HostAddress
+    std::string transport{"Auto"};         // Method: Auto, Steam or Direct
+    std::string join_address{"127.0.0.1"}; // HostAddress
     std::uint16_t port{7777};
-    std::string room_code;  // empty: the host accepts anyone who reaches it
+    std::string room_code; // empty: the host accepts anyone who reaches it
     // [Sharing]
     bool sync_players{true};
     bool share_money{true};
     bool sync_time{true};
     bool share_shelves{true};
     bool share_warehouse{true};
-    bool share_items{true};  // products in hand, dropped and thrown
-    bool share_customers{true};  // the host announces its customers; clients show them instead of their own
+    bool share_items{true};     // products in hand, dropped and thrown
+    bool share_customers{true}; // the host announces its customers; clients show them instead of their own
     bool serve_host_customers{true};
     bool lock_stations{true};
     bool load_host_world{true};
-    bool share_building{true};  // upgrades, bought sectors and decorations, and their sublevels
-    bool mirror_host_values{true};  // the field mirror table (game/mirror/MirrorTables.cpp)
-    bool replay_host_calls{true};   // the call forwarding table
+    bool share_building{true};     // upgrades, bought sectors and decorations, and their sublevels
+    bool mirror_host_values{true}; // the field mirror table (game/mirror/MirrorTables.cpp)
+    bool replay_host_calls{true};  // the call forwarding table
     // [Game]
     bool no_pause_in_session{true};
     bool protect_client_saves{true};
@@ -43,7 +43,7 @@ struct Config
     bool hook_probe{false};
     bool always_hide_own_customers{false};
 
-    bool migrated{};  // an old-style file was rewritten in the current layout; the old one is kept beside it
+    bool migrated{}; // an old-style file was rewritten in the current layout; the old one is kept beside it
 };
 
 // Reads path; writes a commented default file first if it does not exist. Never throws.

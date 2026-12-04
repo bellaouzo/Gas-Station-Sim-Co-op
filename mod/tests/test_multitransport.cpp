@@ -1,7 +1,6 @@
 #include "Check.h"
-#include "StubTransport.h"
-
 #include "net/MultiTransport.h"
+#include "StubTransport.h"
 
 #include <string>
 #include <utility>

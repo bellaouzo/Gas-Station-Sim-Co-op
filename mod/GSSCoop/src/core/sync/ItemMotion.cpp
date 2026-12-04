@@ -25,8 +25,8 @@ bool pose_moved(const Vec3& a_pos, const Rot3& a_rot, const Vec3& b_pos, const R
     {
         return true;
     }
-    const float turn = std::max({angle_diff(a_rot.pitch, b_rot.pitch), angle_diff(a_rot.yaw, b_rot.yaw),
-                                 angle_diff(a_rot.roll, b_rot.roll)});
+    const float turn = std::max(
+        {angle_diff(a_rot.pitch, b_rot.pitch), angle_diff(a_rot.yaw, b_rot.yaw), angle_diff(a_rot.roll, b_rot.roll)});
     return turn > deg;
 }
 

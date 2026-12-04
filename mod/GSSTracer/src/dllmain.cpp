@@ -1,18 +1,17 @@
 // Research mod that logs which game functions run while you do something.
 #include "BytecodeDump.h"
+#include "common/Platform.h"
 #include "Tracer.h"
 #include "TracerConfig.h"
 #include "TracerLog.h"
-#include "common/Platform.h"
-
-#include <Mod/CppUserModBase.hpp>
-#include <UE4SSProgram.hpp>
-#include <Unreal/Hooks/Hooks.hpp>
 
 #include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <Mod/CppUserModBase.hpp>
+#include <UE4SSProgram.hpp>
+#include <Unreal/Hooks/Hooks.hpp>
 
 namespace
 {
@@ -33,13 +32,26 @@ class GSSTracerMod final : public RC::CppUserModBase
         const auto dir = mods / "GSSTracer";
         m_dir = dir;
         m_probe_done = mods / "CoopProbe" / "dumps-done.txt";
-        m_tracer = std::make_unique<Tracer>(dir / "traces", load_or_create_tracer_config(dir / "config" / "GSSTracer.ini"));
+        m_tracer =
+            std::make_unique<Tracer>(dir / "traces", load_or_create_tracer_config(dir / "config" / "GSSTracer.ini"));
 
         // These run on the keybind thread, so they only set request flags.
-        register_keydown_event(RC::Input::Key::F2, [this] { if (gsscoop::platform::own_window_has_focus()) m_tracer->request_toggle(); });
-        register_keydown_event(RC::Input::Key::F3, [this] { if (gsscoop::platform::own_window_has_focus()) m_tracer->request_baseline(); });
-        register_keydown_event(RC::Input::Key::F4, [this] { if (gsscoop::platform::own_window_has_focus()) m_tracer->request_clear(); });
-        register_keydown_event(RC::Input::Key::INS, [this] { if (gsscoop::platform::own_window_has_focus()) m_bytecode_requested = true; });
+        register_keydown_event(RC::Input::Key::F2, [this] {
+            if (gsscoop::platform::own_window_has_focus())
+                m_tracer->request_toggle();
+        });
+        register_keydown_event(RC::Input::Key::F3, [this] {
+            if (gsscoop::platform::own_window_has_focus())
+                m_tracer->request_baseline();
+        });
+        register_keydown_event(RC::Input::Key::F4, [this] {
+            if (gsscoop::platform::own_window_has_focus())
+                m_tracer->request_clear();
+        });
+        register_keydown_event(RC::Input::Key::INS, [this] {
+            if (gsscoop::platform::own_window_has_focus())
+                m_bytecode_requested = true;
+        });
     }
 
     ~GSSTracerMod() override

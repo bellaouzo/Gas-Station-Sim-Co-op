@@ -1,9 +1,8 @@
 #include "Check.h"
-#include "SessionLoopback.h"
-
 #include "core/session/Session.h"
 #include "core/session/WorldTransfer.h"
 #include "platform/WorldSave.h"
+#include "SessionLoopback.h"
 
 #include <chrono>
 #include <filesystem>
@@ -154,7 +153,7 @@ TEST(world_sender_keeps_a_bounded_window)
     }
     CHECK_EQ(sent, k_world_window);
     CHECK(sender.on_ack(0).empty());
-    CHECK_EQ(sender.on_ack(sent + 999999).size(), first.size());  // never past what was sent
+    CHECK_EQ(sender.on_ack(sent + 999999).size(), first.size()); // never past what was sent
     CHECK(!sender.done());
 }
 
@@ -180,7 +179,7 @@ TEST(world_fetch_delivers_the_save_without_joining)
     const auto requests = take_of<ev::WorldRequested>(f.host);
     CHECK_EQ(requests.size(), std::size_t{1});
     CHECK(events_of<ev::RemoteJoined>(f.host.events).empty());
-    CHECK(f.host.session.players().size() == 1);  // only the host: a fetcher is not a player
+    CHECK(f.host.session.players().size() == 1); // only the host: a fetcher is not a player
 
     const Bytes save = pattern(k_world_window * 2 + 123);
     f.host.session.serve_world(requests[0].peer, std::make_shared<const Bytes>(save), "AutoSave12_DM.sav");
@@ -262,7 +261,7 @@ TEST(world_stalled_fetch_is_dropped)
     Fetch f;
     const auto requests = take_of<ev::WorldRequested>(f.host);
     f.host.session.serve_world(requests.at(0).peer, std::make_shared<const Bytes>(Bytes(300000, 7)), "a.sav");
-    f.host.transport.sent.clear();  // the client never acknowledges
+    f.host.transport.sent.clear(); // the client never acknowledges
     f.host.session.tick(10.0);
     f.host.session.tick(10.0 + k_world_stall_timeout - 1.0);
     CHECK(f.host.transport.disconnects.empty());
@@ -293,7 +292,7 @@ TEST(world_save_files_and_level_suffix)
     SaveDir d("files");
     CHECK(!platform::has_loadable_save(d.dir));
     d.write("AutoSave1_DM.sav", "x");
-    CHECK(!platform::has_loadable_save(d.dir));  // no slot list
+    CHECK(!platform::has_loadable_save(d.dir)); // no slot list
     d.write("SaveSlots.sav", "slots");
     CHECK(platform::has_loadable_save(d.dir));
 }

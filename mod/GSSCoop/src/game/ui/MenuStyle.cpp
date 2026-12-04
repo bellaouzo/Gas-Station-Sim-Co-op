@@ -1,27 +1,26 @@
 #include "MenuStyle.h"
 
-#include "MenuWidgets.h"
 #include "common/Platform.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/PropertyText.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "hud/HudStyle.h"
+#include "MenuWidgets.h"
 
+#include <array>
+#include <cctype>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <format>
+#include <optional>
+#include <string>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/FProperty.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <array>
-#include <cctype>
-#include <cmath>
-#include <cstdlib>
-#include <cstdint>
-#include <format>
-#include <optional>
-#include <string>
 
 namespace gsscoop::game
 {
@@ -79,15 +78,15 @@ std::string fill(float r, float g, float b, float a)
 struct ChildSize
 {
     float value;
-    std::uint8_t rule;  // ESlateSizeRule: 0 automatic, 1 fill
+    std::uint8_t rule; // ESlateSizeRule: 0 automatic, 1 fill
     std::uint8_t pad[3];
 };
 static_assert(sizeof(ChildSize) == 8);
 
 // Sizes follow the HUD's toasts: a 3 px accent, then 16 px to the text.
 constexpr float k_accent_width = 3.f;
-constexpr std::array<float, 4> k_text_padding{13.f, 8.f, 16.f, 8.f};  // FMargin: left, top, right, bottom
-constexpr std::uint8_t k_v_align_center = 2;  // EVerticalAlignment::VAlign_Center
+constexpr std::array<float, 4> k_text_padding{13.f, 8.f, 16.f, 8.f}; // FMargin: left, top, right, bottom
+constexpr std::uint8_t k_v_align_center = 2;                         // EVerticalAlignment::VAlign_Center
 
 UObject* make_widget(UObject* tree, const wchar_t* class_path)
 {
@@ -185,7 +184,7 @@ StatusLine make_status_line(UObject* tree, UObject* template_button)
         write_text(text, "Font", size > 0 ? with_font_size(*font, size * 3 / 4) : *font);
     }
     write_text(text, "ColorAndOpacity", slate_color(linear(k_text)));
-    write_text(text, "AutoWrapText", "True");  // a bitfield, which import text handles
+    write_text(text, "AutoWrapText", "True"); // a bitfield, which import text handles
 
     UObject* text_slot = nullptr;
     if (!call_with(panel, STR("SetContent"), "Content", row) || !add_to_row(row, accent) ||
@@ -193,7 +192,7 @@ StatusLine make_status_line(UObject* tree, UObject* template_button)
     {
         return {};
     }
-    call_with(text_slot, STR("SetSize"), "InSize", ChildSize{1.f, 1, {}});  // fill, so long text wraps
+    call_with(text_slot, STR("SetSize"), "InSize", ChildSize{1.f, 1, {}}); // fill, so long text wraps
     call_with(text_slot, STR("SetPadding"), "InPadding", k_text_padding);
     call_with(text_slot, STR("SetVerticalAlignment"), "InVerticalAlignment", k_v_align_center);
     set_visible(panel, false);

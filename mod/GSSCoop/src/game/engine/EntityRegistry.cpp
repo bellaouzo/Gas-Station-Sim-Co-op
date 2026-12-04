@@ -3,17 +3,16 @@
 #include "ActorRead.h"
 #include "Log.h"
 
-#include <Unreal/AActor.hpp>
-#include <Unreal/CoreUObject/UObject/Class.hpp>
-#include <Unreal/UClass.hpp>
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
-#include <Unreal/UnrealInitializer.hpp>
-
 #include <algorithm>
 #include <cstdint>
 #include <format>
 #include <map>
+#include <Unreal/AActor.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UnrealInitializer.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 #include <variant>
 
 namespace gsscoop::game
@@ -223,7 +222,7 @@ void EntityRegistry::on_bind(const core::EntityBindMsg& bind)
     m_table.unbind(bind.id);
     m_actors.erase(bind.id);
     m_table.put(bind.id, core::EntityDesc{bind.kind, bind.key, bind.pos});
-    m_next_check = 0.0;  // resolve on the next tick, batched with the rest of the snapshot
+    m_next_check = 0.0; // resolve on the next tick, batched with the rest of the snapshot
 }
 
 void EntityRegistry::on_gone(core::NetId id)

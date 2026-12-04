@@ -1,8 +1,7 @@
 #include "Check.h"
-
+#include "core/protocol/Protocol.h"
 #include "core/sync/CustomerRoster.h"
 #include "core/sync/CustomerTasks.h"
-#include "core/protocol/Protocol.h"
 
 #include <limits>
 #include <string>
@@ -76,7 +75,7 @@ TEST(customers_messages_round_trip_and_reject_bad_ones)
     bad.paint_colors[0].name.clear();
     CHECK(!decode(encode(bad)).has_value());
     bad = s;
-    bad.vehicle_class.clear();  // a car id without a car class
+    bad.vehicle_class.clear(); // a car id without a car class
     CHECK(!decode(encode(bad)).has_value());
     CHECK(!decode(encode(CustomerGoneMsg{k_no_entity})).has_value());
 }
@@ -87,13 +86,13 @@ TEST(customers_host_announces_each_customer_once)
     Ids ids;
     const auto first = roster.add(0x1000, 0x2000, spawn_desc(true), std::ref(ids));
     CHECK(first && first->id == 50 && first->vehicle == 51);
-    CHECK(!roster.add(0x1000, 0x2000, spawn_desc(true), std::ref(ids)).has_value());  // StartAI fires twice
+    CHECK(!roster.add(0x1000, 0x2000, spawn_desc(true), std::ref(ids)).has_value()); // StartAI fires twice
 
     const auto walker = roster.add(0x3000, 0, spawn_desc(true), std::ref(ids));
     CHECK(walker && walker->vehicle == k_no_entity && walker->vehicle_class.empty());
 
     const auto passenger = roster.add(0x4000, 0x2000, spawn_desc(true), std::ref(ids));
-    CHECK(passenger && passenger->vehicle == 51);  // same car, same id
+    CHECK(passenger && passenger->vehicle == 51); // same car, same id
     CHECK_EQ(roster.customers(), std::size_t{3});
     CHECK(!roster.add(0, 0, spawn_desc(false), std::ref(ids)).has_value());
 }
@@ -102,10 +101,10 @@ TEST(customers_host_reports_gone_actors_and_snapshots_the_rest)
 {
     CustomerRoster roster;
     Ids ids;
-    roster.add(0x1000, 0x2000, spawn_desc(true), std::ref(ids));  // customer 50, car 51
-    roster.add(0x3000, 0, spawn_desc(false), std::ref(ids));       // customer 52
+    roster.add(0x1000, 0x2000, spawn_desc(true), std::ref(ids)); // customer 50, car 51
+    roster.add(0x3000, 0, spawn_desc(false), std::ref(ids));     // customer 52
 
-    CHECK_EQ(roster.remove(0x2000), NetId{51});  // car drove off first
+    CHECK_EQ(roster.remove(0x2000), NetId{51}); // car drove off first
     CHECK_EQ(roster.remove(0x2000), k_no_entity);
     CHECK_EQ(roster.remove(0x9999), k_no_entity);
     const auto* driver = roster.find(50);
@@ -114,7 +113,7 @@ TEST(customers_host_reports_gone_actors_and_snapshots_the_rest)
     CHECK_EQ(roster.remove(0x3000), NetId{52});
     const auto snap = roster.snapshot();
     CHECK(snap.size() == 1 && snap[0].id == 50);
-    CHECK(decode(encode(snap[0])).has_value());  // a carless snapshot entry is still a valid message
+    CHECK(decode(encode(snap[0])).has_value()); // a carless snapshot entry is still a valid message
     CHECK_EQ(roster.handles().size(), std::size_t{1});
     CHECK_EQ(roster.id_of(0x1000), NetId{50});
     CHECK_EQ(roster.id_of(0x3000), k_no_entity);
@@ -132,7 +131,7 @@ TEST(customers_client_mirrors_spawns_and_gone)
     CHECK(roster.find(7) && roster.find(7)->vehicle == k_no_entity);
     roster.on_gone(7);
     CHECK_EQ(roster.customers(), std::size_t{0});
-    roster.on_gone(99);  // unknown ids are ignored
+    roster.on_gone(99); // unknown ids are ignored
 }
 
 TEST(customers_transforms_round_trip_and_reject_id_zero)
@@ -202,8 +201,10 @@ TEST(customers_montages_round_trip_and_reject_missing_names)
     }
     CHECK(!decode(encode(CustomerMontageMsg{4, "", m.montage, 1.f, 0.f})).has_value());
     CHECK(!decode(encode(CustomerMontageMsg{4, m.mesh, "", 1.f, 0.f})).has_value());
-    const auto flags = decode(encode(AiTransformsMsg{1, 0.0, {AiPose{4, {}, {}, k_pose_hidden | k_pose_in_vehicle | k_pose_anim_ground}}}));
-    CHECK(flags && std::get<AiTransformsMsg>(*flags).poses[0].flags == (k_pose_hidden | k_pose_in_vehicle | k_pose_anim_ground));
+    const auto flags = decode(
+        encode(AiTransformsMsg{1, 0.0, {AiPose{4, {}, {}, k_pose_hidden | k_pose_in_vehicle | k_pose_anim_ground}}}));
+    CHECK(flags &&
+          std::get<AiTransformsMsg>(*flags).poses[0].flags == (k_pose_hidden | k_pose_in_vehicle | k_pose_anim_ground));
 }
 
 TEST(customers_pose_flags_carry_the_movement_type)
@@ -254,14 +255,14 @@ TEST(customers_tasks_report_changes_once_and_order_each_station)
 {
     CustomerTasks tasks;
     CHECK(tasks.observe({51, "TakeFood_C", 3, 0, 2}));
-    CHECK(!tasks.observe({51, "TakeFood_C", 3, 0, 2}));  // unchanged
+    CHECK(!tasks.observe({51, "TakeFood_C", 3, 0, 2})); // unchanged
     CHECK(tasks.observe({52, "GoToCash_C", 7, 0, 2}));
-    CHECK(tasks.observe({51, "GoToCash_C", 7, 0, 2}));   // queues behind 52
+    CHECK(tasks.observe({51, "GoToCash_C", 7, 0, 2})); // queues behind 52
     CHECK(tasks.observe({53, "GoToCash_C", 7, 0, 2}));
     const std::vector<NetId> queue{52, 51, 53};
     CHECK(tasks.at(7) == queue);
 
-    CHECK(tasks.observe({52, "GoToCash_C", 7, k_host_player, 2}));  // served; keeps its place
+    CHECK(tasks.observe({52, "GoToCash_C", 7, k_host_player, 2})); // served; keeps its place
     CHECK(tasks.at(7) == queue);
     CHECK(tasks.find(52) && tasks.find(52)->assistant == k_host_player);
 
@@ -285,7 +286,8 @@ TEST(customers_checkout_messages_round_trip_and_reject_bad_ones)
     if (bm)
     {
         CHECK(bm->station == 7 && bm->customer == 51 && bm->items.size() == 1);
-        CHECK(bm->items.size() == 1 && bm->items[0].amount == 3 && bm->items[0].item_class == basket.items[0].item_class);
+        CHECK(bm->items.size() == 1 && bm->items[0].amount == 3 &&
+              bm->items[0].item_class == basket.items[0].item_class);
     }
     CHECK(!decode(encode(CheckoutBasketMsg{0, 51, {}})).has_value());
     CHECK(!decode(encode(CheckoutBasketMsg{7, 51, {{"/Game/X.X_C", 0}}})).has_value());
@@ -307,7 +309,7 @@ TEST(customers_messages_reject_out_of_range_values)
     auto rejected = [](const Message& m) { return !decode(encode(m)).has_value(); };
     CustomerSpawnMsg spawn{3, k_no_entity, "C"};
     CHECK(!rejected(spawn));
-    spawn.vehicle_class = "V";  // a car class without a car id
+    spawn.vehicle_class = "V"; // a car class without a car id
     CHECK(rejected(spawn));
     spawn = CustomerSpawnMsg{3, 4, "C", "V"};
     spawn.paint_scalars = {PaintScalar{"S", 1.f}, PaintScalar{"", 1.f}};

@@ -1,8 +1,8 @@
 #include "CustomerShare.h"
 
+#include "core/Version.h"
 #include "CustomerActors.h"
 #include "CustomerTaskRead.h"
-#include "core/Version.h"
 #include "game/customers/replicas/CarPaint.h"
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ActorRead.h"
@@ -10,11 +10,10 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
-
 #include <cstdint>
 #include <format>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 namespace gsscoop::game
 {
@@ -37,7 +36,8 @@ struct AnimHook
     const char* param;
 };
 constexpr AnimHook k_anim_hooks[] = {
-    {"/Game/Assets/Characters/NewBaseMesh/Female/NPC_NBM_Female_AnimBp.NPC_NBM_Female_AnimBp_C:OnStartActionAnim_Event_0",
+    {"/Game/Assets/Characters/NewBaseMesh/Female/"
+     "NPC_NBM_Female_AnimBp.NPC_NBM_Female_AnimBp_C:OnStartActionAnim_Event_0",
      core::CustomerAnimKind::Action, "ActionID"},
     {"/Game/Assets/Characters/NewBaseMesh/NPC_NBM_Male_AnimBp.NPC_NBM_Male_AnimBp_C:OnStartActionAnim_Event_0",
      core::CustomerAnimKind::Action, "ActionID"},
@@ -80,14 +80,14 @@ void CustomerShare::install(HookRegistry& hooks)
     hooks.post(k_play_montage_node, k_system, [this](HookCall& call) {
         on_montage_started(call.get<UObject*>("InSkeletalMeshComponent").value_or(nullptr),
                            call.get<UObject*>("MontageToPlay").value_or(nullptr),
-                           call.get<float>("PlayRate").value_or(1.f), call.get<float>("StartingPosition").value_or(0.f));
+                           call.get<float>("PlayRate").value_or(1.f),
+                           call.get<float>("StartingPosition").value_or(0.f));
     });
     hooks.post(k_montage_play, k_system, [this](HookCall& call) {
         UObject* instance = call.self();
-        on_montage_started(instance ? instance->GetOuterPrivate() : nullptr,
-                           call.get<UObject*>("MontageToPlay").value_or(nullptr),
-                           call.get<float>("InPlayRate").value_or(1.f),
-                           call.get<float>("InTimeToStartMontageAt").value_or(0.f));
+        on_montage_started(
+            instance ? instance->GetOuterPrivate() : nullptr, call.get<UObject*>("MontageToPlay").value_or(nullptr),
+            call.get<float>("InPlayRate").value_or(1.f), call.get<float>("InTimeToStartMontageAt").value_or(0.f));
     });
     for (const char* path : k_seat_notifies)
     {
@@ -193,7 +193,7 @@ void CustomerShare::on_join(SyncContext& ctx, core::PlayerId id)
     {
         ctx.out.to_player(id, spawn);
     }
-    m_sent.clear();  // parked customers and cars would otherwise wait for the keepalive
+    m_sent.clear(); // parked customers and cars would otherwise wait for the keepalive
     poll_tasks(ctx);
     for (const auto& task : m_tasks.snapshot())
     {
@@ -213,7 +213,7 @@ void CustomerShare::on_spawn(const core::CustomerSpawnMsg& spawn)
         m_replicas.add(spawn);
     }
     log_info(k_system, std::format("host customer {} ({}), {} live", spawn.id, short_name(spawn.character_class),
-                                      m_roster.customers()));
+                                   m_roster.customers()));
 }
 
 void CustomerShare::on_gone(core::NetId id)
@@ -234,7 +234,7 @@ void CustomerShare::on_montage_started(UObject* mesh, UObject* montage, float ra
     }
     UObject* owner = mesh->GetOuterPrivate();
     const core::NetId id = owner ? m_roster.id_of(handle_of(owner)) : core::k_no_entity;
-    if (id != core::k_no_entity)  // a customer, or its car (the door opening)
+    if (id != core::k_no_entity) // a customer, or its car (the door opening)
     {
         auto msg = describe_montage(id, mesh, montage, rate, start);
         if (m_montages_seen.insert(msg.montage).second)
@@ -349,7 +349,7 @@ void CustomerShare::track(UObject* controller)
         m_roster.add(handle_of(pawn), handle_of(vehicle), spawn, [this] { return m_entities->allocate_id(); });
     if (!msg)
     {
-        return;  // StartAI's second call, or a customer the start-up scan already found
+        return; // StartAI's second call, or a customer the start-up scan already found
     }
     m_actors[handle_of(pawn)] = FWeakObjectPtr(pawn);
     if (vehicle)
@@ -358,7 +358,8 @@ void CustomerShare::track(UObject* controller)
     }
     m_outgoing.push_back(*msg);
     log_info(k_system, std::format("customer {} spawned: {}{}", msg->id, short_name(msg->character_class),
-                                   vehicle ? std::format(" in car {} ({}, {} paint values)", msg->vehicle, short_name(msg->vehicle_class),
+                                   vehicle ? std::format(" in car {} ({}, {} paint values)", msg->vehicle,
+                                                         short_name(msg->vehicle_class),
                                                          msg->paint_colors.size() + msg->paint_scalars.size())
                                            : std::string(" on foot")));
 }
@@ -453,7 +454,7 @@ void CustomerShare::poll_tasks(SyncContext& ctx)
         UObject* pawn = weak.Get();
         if (!pawn || !m_roster.find(id))
         {
-            continue;  // gone, or a car
+            continue; // gone, or a car
         }
         const auto task = read_task(pawn, id, *m_entities);
         if (!m_tasks.observe(task))

@@ -1,13 +1,12 @@
 #pragma once
-#include "game/SyncSystem.h"
 #include "core/sync/StockReplica.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
+#include "game/SyncSystem.h"
 
 #include <optional>
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
 namespace RC::Unreal
@@ -30,13 +29,13 @@ class ShelfShare final : public SyncSystem
     void start(SyncContext& ctx) override;
     void stop() override;
     void tick(SyncContext& ctx) override;
-    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     std::string dump() const override;
 
   private:
-    void on_delta(SyncContext& ctx, core::PlayerId from, const core::ShelfDeltaMsg& d);  // host
-    void on_contents(const core::ShelfContentsMsg& contents);                            // client
-    void on_stock(const core::ShelfStockMsg& stock);                                     // client
+    void on_delta(SyncContext& ctx, core::PlayerId from, const core::ShelfDeltaMsg& d); // host
+    void on_contents(const core::ShelfContentsMsg& contents);                           // client
+    void on_stock(const core::ShelfStockMsg& stock);                                    // client
     struct ClassPath
     {
         RC::Unreal::FWeakObjectPtr cls;

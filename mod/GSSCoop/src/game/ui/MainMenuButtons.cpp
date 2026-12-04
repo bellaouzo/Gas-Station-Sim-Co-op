@@ -1,19 +1,18 @@
 #include "MainMenuButtons.h"
 
-#include "MenuStyle.h"
-#include "MenuWidgets.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
-
-#include <Unreal/CoreUObject/UObject/Class.hpp>
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
+#include "MenuStyle.h"
+#include "MenuWidgets.h"
 
 #include <array>
 #include <cstdint>
 #include <iterator>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 #include <utility>
 #include <vector>
 
@@ -37,9 +36,15 @@ constexpr const wchar_t* k_continue_handler =
     STR("BndEvt__ContinueButton_K2Node_ComponentBoundEvent_1_OnClicked__DelegateSignature");
 
 constexpr const wchar_t* k_labels[] = {
-    STR("Host co-op"),         STR("Join co-op"),          STR("Host: invite Steam friends"),
-    STR("Host: room code"),    STR("Join a Steam friend"), STR("Join with a room code"),
-    STR("Join"),               STR("Back"),                STR("Cancel"),
+    STR("Host co-op"),
+    STR("Join co-op"),
+    STR("Host: invite Steam friends"),
+    STR("Host: room code"),
+    STR("Join a Steam friend"),
+    STR("Join with a room code"),
+    STR("Join"),
+    STR("Back"),
+    STR("Cancel"),
 };
 
 static_assert(std::size(k_labels) == 9, "one label per MainMenuButtons::Item");
@@ -97,7 +102,7 @@ void MainMenuButtons::on_button_event(UObject* button)
     {
         if (button == m_items[i].Get())
         {
-            m_pressed = static_cast<Item>(i);  // handled on the next tick, outside the widget's own event
+            m_pressed = static_cast<Item>(i); // handled on the next tick, outside the widget's own event
             return;
         }
     }
@@ -121,7 +126,7 @@ MainMenuButtons::Choice MainMenuButtons::tick(double now)
     }
     if (std::exchange(m_focus_pending, false))
     {
-        focus_page();  // the Slate widgets exist one tick after they are shown
+        focus_page(); // the Slate widgets exist one tick after they are shown
     }
     if (const auto item = std::exchange(m_pressed, std::nullopt))
     {
@@ -148,7 +153,9 @@ void MainMenuButtons::press(Item item)
     case HostInvite:
     case HostCode:
     case JoinFriend:
-        m_choice.click = item == HostInvite ? Click::HostInvite : item == HostCode ? Click::HostCode : Click::JoinFriend;
+        m_choice.click = item == HostInvite ? Click::HostInvite
+                         : item == HostCode ? Click::HostCode
+                                            : Click::JoinFriend;
         show(Page::Main);
         break;
     case JoinCode:
@@ -157,7 +164,7 @@ void MainMenuButtons::press(Item item)
     case CodeOk:
         if (m_page != Page::Code)
         {
-            break;  // a second press of the same Join, by Enter and the button at once
+            break; // a second press of the same Join, by Enter and the button at once
         }
         if (std::string code = typed_code(); !code.empty())
         {
@@ -311,7 +318,7 @@ bool MainMenuButtons::attach(UObject* overview)
         m_items[i] = FWeakObjectPtr(items[i]);
     }
     show(Page::Main);
-    m_focus_pending = false;  // leave the menu's own focus alone when it first opens
+    m_focus_pending = false; // leave the menu's own focus alone when it first opens
     if (!m_code_box.Get())
     {
         log_warn("menu", "no text box for room codes on the main menu; join by code from the Co-op tab");

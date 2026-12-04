@@ -2,13 +2,13 @@
 // Wire messages. Keep in sync with docs/protocol.md and bump k_protocol_version on any change.
 #include "BuildingMessages.h"
 #include "Checks.h"
+#include "core/Types.h"
 #include "CustomerMessages.h"
 #include "ItemMessages.h"
 #include "MirrorMessages.h"
 #include "MsgType.h"
 #include "StockMessages.h"
 #include "WorldMessages.h"
-#include "core/Types.h"
 
 #include <cmath>
 #include <cstddef>
@@ -25,8 +25,8 @@ namespace gsscoop::core
 
 enum class EntityKind : std::uint8_t
 {
-    Path = 1,    // level actor: key is its object path, identical on every machine
-    Placed = 2,  // spawned by the save on every machine: key is the class path, matched by position
+    Path = 1,   // level actor: key is its object path, identical on every machine
+    Placed = 2, // spawned by the save on every machine: key is the class path, matched by position
 };
 
 enum class RejectReason : std::uint8_t
@@ -34,10 +34,10 @@ enum class RejectReason : std::uint8_t
     Version = 1,
     MapMismatch = 2,
     Full = 3,
-    GameBuild = 4,   // only when both builds are known
+    GameBuild = 4, // only when both builds are known
     ModVersion = 5,
     Kicked = 6,
-    NoWorld = 7,  // the host could not read a save to send
+    NoWorld = 7, // the host could not read a save to send
     WrongRoom = 8,
 };
 
@@ -46,9 +46,9 @@ const char* reject_reason_text(RejectReason reason);
 
 enum class LeaveReason : std::uint8_t
 {
-    Stopped = 1,    // left the session and stayed in game
-    LeftWorld = 2,  // went to the main menu or loaded another save
-    Quit = 3,       // closed the game
+    Stopped = 1,   // left the session and stayed in game
+    LeftWorld = 2, // went to the main menu or loaded another save
+    Quit = 3,      // closed the game
 };
 
 // what a client is told when the host leaves for this reason
@@ -59,8 +59,8 @@ inline constexpr std::size_t k_max_dlcs = 64;
 struct GameIdentity
 {
     std::string mod_version;
-    std::uint32_t game_build{};       // 0 = unknown
-    std::vector<std::uint32_t> dlcs;  // sorted, no duplicates, at most k_max_dlcs
+    std::uint32_t game_build{};      // 0 = unknown
+    std::vector<std::uint32_t> dlcs; // sorted, no duplicates, at most k_max_dlcs
 };
 
 // sorts, drops duplicates and trims to k_max_dlcs
@@ -88,7 +88,7 @@ struct PlayerInfo
 enum class HelloPurpose : std::uint8_t
 {
     Play = 0,
-    World = 1,  // only fetch the host's save; the map isn't checked and no player joins
+    World = 1, // only fetch the host's save; the map isn't checked and no player joins
 };
 
 // A Hello from another protocol version decodes to the version alone, whatever its shape.
@@ -100,14 +100,14 @@ struct HelloMsg
     std::string map;
     GameIdentity identity;
     HelloPurpose purpose{HelloPurpose::Play};
-    std::string room;  // checked against the host's room code, if it set one
+    std::string room; // checked against the host's room code, if it set one
 };
 
 struct WelcomeMsg
 {
     static constexpr MsgType k_type = MsgType::Welcome;
     PlayerId your_id{k_no_player};
-    std::vector<PlayerInfo> players;  // everyone already in the session, host included
+    std::vector<PlayerInfo> players; // everyone already in the session, host included
     GameIdentity host;
 };
 
@@ -211,9 +211,9 @@ struct TimeSyncMsg
     float sky_time{};
     float sky_internal_time{};
 
-    static constexpr auto k_fields = std::tuple{&TimeSyncMsg::days, &TimeSyncMsg::hours, &TimeSyncMsg::minutes,
-                                                &TimeSyncMsg::time_of_day, &TimeSyncMsg::sky_time,
-                                                &TimeSyncMsg::sky_internal_time};
+    static constexpr auto k_fields =
+        std::tuple{&TimeSyncMsg::days,        &TimeSyncMsg::hours,    &TimeSyncMsg::minutes,
+                   &TimeSyncMsg::time_of_day, &TimeSyncMsg::sky_time, &TimeSyncMsg::sky_internal_time};
     bool valid() const
     {
         return hours < 24 && minutes < 60 && std::isfinite(time_of_day) && std::isfinite(sky_time) &&
@@ -229,17 +229,17 @@ using RequestId = std::uint32_t;
 enum class ActionStatus : std::uint8_t
 {
     Accepted = 0,
-    Denied = 1,         // the host's game said no (busy, out of stock, ...)
-    UnknownAction = 2,  // the host has no handler for it
+    Denied = 1,        // the host's game said no (busy, out of stock, ...)
+    UnknownAction = 2, // the host has no handler for it
     BadArgs = 3,
-    TimedOut = 255,     // local only: no answer arrived; never sent
+    TimedOut = 255, // local only: no answer arrived; never sent
 };
 
 struct ActionRequestMsg
 {
     static constexpr MsgType k_type = MsgType::ActionRequest;
-    RequestId request{};  // never 0, chosen by the client
-    ActionId action{};    // never 0
+    RequestId request{}; // never 0, chosen by the client
+    ActionId action{};   // never 0
     NetId entity{k_no_entity};
     Bytes args;
 
@@ -275,18 +275,14 @@ struct ActionAppliedMsg
     bool valid() const { return action != 0; }
 };
 
-using Message = std::variant<HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, GoodbyeMsg,
-                             TransformMsg, EntityBindMsg, EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg,
-                             ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg,
-                             LockStateMsg, NozzlePoseMsg, WarehouseContentsMsg, WarehouseStockMsg,
-                             WarehouseDeltaMsg,
-                             ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg,
-                             CustomerGoneMsg, AiTransformsMsg, CustomerAnimMsg,
-                             CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg,
-                             WorldBeginMsg, WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg,
-                             ItemSpawnMsg, ItemAnnounceMsg, ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg,
-                             ItemGoneMsg,
-                             BuildingLevelMsg, MapUnlockedMsg, LevelStateMsg>;
+using Message = std::variant<
+    HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, GoodbyeMsg, TransformMsg, EntityBindMsg,
+    EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg, ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg,
+    LockClaimMsg, LockReleaseMsg, LockStateMsg, NozzlePoseMsg, WarehouseContentsMsg, WarehouseStockMsg,
+    WarehouseDeltaMsg, ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg, CustomerGoneMsg,
+    AiTransformsMsg, CustomerAnimMsg, CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg,
+    WorldBeginMsg, WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg, ItemAnnounceMsg,
+    ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg, ItemGoneMsg, BuildingLevelMsg, MapUnlockedMsg, LevelStateMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

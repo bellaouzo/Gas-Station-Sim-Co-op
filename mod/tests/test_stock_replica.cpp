@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/sync/StockReplica.h"
 
 #include <cstdint>
@@ -50,7 +49,7 @@ TEST(stock_replica_applies_host_counts_once)
     CHECK_EQ(store.counts[k_food], 5);
     CHECK_EQ(r.known(7, k_food), 5);
     CHECK(r.take_due(true).empty());
-    CHECK(r.observe(7, store.counts).empty());  // the host's count isn't reported back
+    CHECK(r.observe(7, store.counts).empty()); // the host's count isn't reported back
 }
 
 TEST(stock_replica_full_contents_clear_unlisted_items)
@@ -81,7 +80,7 @@ TEST(stock_replica_reports_local_changes_before_overwriting)
     StockReplica r;
     FakeStore store{{{k_food, 5}}};
     r.observe(7, store.counts);
-    store.counts[k_food] = 4;  // a customer took one since the last poll
+    store.counts[k_food] = 4; // a customer took one since the last poll
     r.set_stock(7, k_soda, 2);
     const auto applied = r.apply(7, store.counts, store.setter());
     CHECK(applied.local.size() == 1 && applied.local[0].item == k_food && applied.local[0].delta == -1);
@@ -97,7 +96,7 @@ TEST(stock_replica_keeps_what_failed_for_the_next_try)
     CHECK_EQ(r.take_due(false).size(), std::size_t{1});
     CHECK(!r.apply(7, store.counts, store.setter()).done);
     CHECK_EQ(r.known(7, k_food), 3);
-    CHECK(r.take_due(false).empty());  // nothing new from the host
+    CHECK(r.take_due(false).empty()); // nothing new from the host
     const auto due = r.take_due(true);
     CHECK(due.size() == 1 && due[0] == 7);
     store.broken.clear();

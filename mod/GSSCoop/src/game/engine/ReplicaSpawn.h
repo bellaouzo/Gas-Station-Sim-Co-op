@@ -3,11 +3,10 @@
 // controller, moved by teleport. Game thread only.
 #include "core/Types.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <functional>
 #include <map>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {

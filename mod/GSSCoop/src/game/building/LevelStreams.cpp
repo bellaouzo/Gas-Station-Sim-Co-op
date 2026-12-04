@@ -3,14 +3,13 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 
+#include <algorithm>
+#include <cctype>
+#include <format>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <algorithm>
-#include <cctype>
-#include <format>
 #include <vector>
 
 namespace gsscoop::game
@@ -64,7 +63,7 @@ void LevelStreams::rescan(double now)
     UObjectGlobals::FindAllOf(STR("LevelStreamingDynamic"), found);
     if (found.size() == m_last_found)
     {
-        return;  // the same sublevels as last time; a name still missing isn't a streaming level
+        return; // the same sublevels as last time; a name still missing isn't a streaming level
     }
     m_last_found = found.size();
     std::size_t added = 0;

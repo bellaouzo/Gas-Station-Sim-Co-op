@@ -1,9 +1,8 @@
 #include "Check.h"
-#include "ProtocolSamples.h"
-
 #include "core/Bytes.h"
 #include "core/protocol/Protocol.h"
 #include "core/Version.h"
+#include "ProtocolSamples.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -112,8 +111,7 @@ TEST(protocol_mutated_buffers_decode_safely)
             if (!problem.empty())
             {
                 gsscoop::test::fail(__FILE__, __LINE__,
-                                    "sample " + std::to_string(s) + " mutation " + std::to_string(n) + ": " +
-                                        problem);
+                                    "sample " + std::to_string(s) + " mutation " + std::to_string(n) + ": " + problem);
             }
         }
     }

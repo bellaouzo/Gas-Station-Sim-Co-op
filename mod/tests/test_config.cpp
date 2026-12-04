@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "common/Ini.h"
 #include "platform/Config.h"
 
@@ -56,7 +55,7 @@ TEST(config_reads_readable_switches)
     ini_write(path, L"Sharing", L"ShareItems", "off");
     ini_write(path, L"Screen", L"ShowNameTags", "no");
     ini_write(path, L"Debug", L"ExtraLogging", "yes");
-    ini_write(path, L"Sharing", L"ShareTime", "nonsense");  // falls back to the default
+    ini_write(path, L"Sharing", L"ShareTime", "nonsense"); // falls back to the default
     const Config c = load_or_create_config(path);
     CHECK(!c.share_money && !c.share_items && !c.name_tags && c.verbose_log && c.sync_time);
 }
@@ -82,7 +81,7 @@ TEST(config_old_file_is_moved_to_the_new_layout)
     CHECK_EQ(ini_string(path, L"Sharing", L"ShareMoney", ""), std::string("off"));
     CHECK_EQ(ini_string(path, L"Features", L"ShareMoney", "gone"), std::string("gone"));
 
-    const Config again = load_or_create_config(path);  // already new: left alone
+    const Config again = load_or_create_config(path); // already new: left alone
     CHECK(!again.migrated && !again.share_money);
 }
 

@@ -37,7 +37,7 @@ class CheckoutClient
     void tick(double now, core::Outbox& out);
     void on_basket(const core::CheckoutBasketMsg& basket);
     void on_task(const core::CustomerTaskMsg& task);
-    void on_customer_gone(core::NetId id);  // before the replica goes
+    void on_customer_gone(core::NetId id); // before the replica goes
     // A replica's task ended here. Reports it if it was checked out here; true for any replica.
     bool on_task_result(HookCall& call);
     // For the Serve action: this client's checkout of a host customer started or stopped without a result.
@@ -45,20 +45,20 @@ class CheckoutClient
 
   private:
     void reset_registers();
-    void settle_queues();  // applies what waited for a checkout to end
+    void settle_queues(); // applies what waited for a checkout to end
     void end_checkout(const StagedCustomer& s);
-    core::NetId staged_at(RC::Unreal::UObject* station) const;  // host customer queued there
+    core::NetId staged_at(RC::Unreal::UObject* station) const; // host customer queued there
     bool is_replica_task(HookCall& call) const;
     void log_register(RC::Unreal::UObject* station, const char* when);
     void track_serving();
 
-    std::map<core::NetId, StagedCustomer> m_staged;            // by register
-    std::map<core::NetId, core::CheckoutBasketMsg> m_pending;  // next basket, once the checkout ends
+    std::map<core::NetId, StagedCustomer> m_staged;           // by register
+    std::map<core::NetId, core::CheckoutBasketMsg> m_pending; // next basket, once the checkout ends
     std::vector<core::Message> m_outgoing;
-    std::set<core::NetId> m_reported;  // customers whose result went to the host
+    std::set<core::NetId> m_reported; // customers whose result went to the host
     core::ServeTracker m_serve;
     std::set<core::NetId> m_allow_logged;
-    core::NetId m_allowing{core::k_no_entity};  // set while the register's use check runs
+    core::NetId m_allowing{core::k_no_entity}; // set while the register's use check runs
     double m_next_watch{};
     bool m_registers_reset{};
     ReplicaSpawner m_classes;

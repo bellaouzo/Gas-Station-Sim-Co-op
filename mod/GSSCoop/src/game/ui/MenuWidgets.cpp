@@ -3,14 +3,13 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/ReplicaSpawn.h"
 
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
-
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 namespace gsscoop::game
 {
@@ -32,14 +31,14 @@ struct RawString
 };
 static_assert(sizeof(RawString) == 16);
 
-constexpr std::uint8_t k_visible = 0;    // ESlateVisibility::Visible
-constexpr std::uint8_t k_collapsed = 1;  // ESlateVisibility::Collapsed
+constexpr std::uint8_t k_visible = 0;   // ESlateVisibility::Visible
+constexpr std::uint8_t k_collapsed = 1; // ESlateVisibility::Collapsed
 
 // A VerticalBoxSlot's layout. The slot object itself dies when its widget is removed.
 struct SlotLayout
 {
-    std::array<std::uint8_t, 8> size{};  // FSlateChildSize
-    std::array<float, 4> padding{};  // FMargin
+    std::array<std::uint8_t, 8> size{}; // FSlateChildSize
+    std::array<float, 4> padding{};     // FMargin
     std::uint8_t h_align{};
     std::uint8_t v_align{};
 };

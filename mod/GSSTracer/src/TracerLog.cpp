@@ -1,7 +1,6 @@
 #include "TracerLog.h"
 
 #include <DynamicOutput/DynamicOutput.hpp>
-
 #include <string>
 
 namespace gsstracer

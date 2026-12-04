@@ -3,11 +3,10 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
-
 #include <format>
 #include <system_error>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 namespace gsscoop::game
 {
@@ -32,7 +31,7 @@ UObject* import_texture(UObject* library, UObject* world_context, const std::fil
     UObject* texture = call.get<UObject*>("ReturnValue").value_or(nullptr);
     if (texture)
     {
-        texture->SetRootSet();  // kept for the whole run, across map loads
+        texture->SetRootSet(); // kept for the whole run, across map loads
     }
     return texture;
 }

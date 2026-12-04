@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "net/SteamTransport.h"
 #include "platform/steam/SteamCallbacks.h"
 #include "platform/steam/SteamNetworking.h"
@@ -43,7 +42,10 @@ struct SentMessage
 class FakeNet final : public platform::SteamNetworking
 {
   public:
-    platform::steam::HSteamListenSocket listen_p2p(int, platform::StatusFn) override { return listen_ok ? k_socket : 0; }
+    platform::steam::HSteamListenSocket listen_p2p(int, platform::StatusFn) override
+    {
+        return listen_ok ? k_socket : 0;
+    }
     HSteamNetConnection connect_p2p(std::uint64_t steam_id, int, platform::StatusFn) override
     {
         connected_to = steam_id;
@@ -159,8 +161,7 @@ TEST(steam_other_closes_are_lost)
     CHECK(events.size() == 2 && events[1].kind == Kind::Disconnected && events[1].lost);
 
     connect_client(transport);
-    transport.on_status_changed(
-        status(k_client, ConnectionState::ProblemDetectedLocally, SteamTransport::k_goodbye));
+    transport.on_status_changed(status(k_client, ConnectionState::ProblemDetectedLocally, SteamTransport::k_goodbye));
     events = transport.poll();
     CHECK(events.size() == 2 && events[1].kind == Kind::Disconnected && events[1].lost);
 }
@@ -283,7 +284,7 @@ TEST(steam_failed_reliable_send_drops_the_peer_at_the_next_poll)
     transport.send(k_client, {2}, Channel::Reliable);
     transport.send(k_client, {3}, Channel::Reliable);
     CHECK(warnings.size() == 1);
-    CHECK(net.closes.empty());  // not from inside send()
+    CHECK(net.closes.empty()); // not from inside send()
     const auto events = transport.poll();
     CHECK(events.size() == 1 && events[0].kind == Kind::Disconnected && events[0].peer == k_client);
     CHECK(events[0].lost);

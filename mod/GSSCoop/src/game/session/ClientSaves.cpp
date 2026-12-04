@@ -4,10 +4,9 @@
 #include "game/engine/Log.h"
 #include "platform/WorldSave.h"
 
+#include <format>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <format>
 #include <utility>
 
 namespace gsscoop::game
@@ -23,8 +22,8 @@ namespace
 bool reload_slot_list()
 {
     auto* instance = UObjectGlobals::FindFirstOf(STR("GSSGameInstance"));
-    auto* statics = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                               STR("/Script/Engine.Default__GameplayStatics"));
+    auto* statics =
+        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
     auto** slots = instance ? instance->GetValuePtrByPropertyNameInChain<UObject*>(STR("SaveSlots")) : nullptr;
     if (!slots || !statics)
     {
@@ -58,7 +57,8 @@ ClientSaves::ClientSaves(bool enabled) : m_enabled(enabled)
     m_guard.emplace(save_dir, save_dir.parent_path() / "GSSCoop");
     if (m_guard->armed())
     {
-        log_info("saves", "your saves from an earlier co-op session are backed up; they go back before the next map loads");
+        log_info("saves",
+                 "your saves from an earlier co-op session are backed up; they go back before the next map loads");
     }
 }
 
@@ -153,8 +153,8 @@ void ClientSaves::restore(std::string_view when)
     const auto result = m_guard->restore();
     if (!result.ok)
     {
-        log_error("saves", std::format("could not put your saves back {} ({}); trying again at the next map load",
-                                       when, result.error));
+        log_error("saves", std::format("could not put your saves back {} ({}); trying again at the next map load", when,
+                                       result.error));
         return;
     }
     log_info("saves", std::format("your own saves are back {} ({} files put back)", when, result.files));

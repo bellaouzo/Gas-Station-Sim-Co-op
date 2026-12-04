@@ -1,8 +1,8 @@
 #pragma once
 // Customer messages (docs/protocol.md, "Customers"); part of the Message variant in Protocol.h.
 #include "Checks.h"
-#include "MsgType.h"
 #include "core/Types.h"
+#include "MsgType.h"
 
 #include <cmath>
 #include <cstddef>
@@ -42,24 +42,30 @@ struct CustomerSpawnMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerSpawn;
     NetId id{k_no_entity};
-    NetId vehicle{k_no_entity};  // k_no_entity = walked in, or the car is already gone
+    NetId vehicle{k_no_entity}; // k_no_entity = walked in, or the car is already gone
     std::string character_class;
     std::string vehicle_class;
     Vec3 pos;
     Rot3 rot;
     Vec3 vehicle_pos;
     Rot3 vehicle_rot;
-    std::vector<PaintColor> paint_colors;  // empty when there is no car
+    std::vector<PaintColor> paint_colors; // empty when there is no car
     std::vector<PaintScalar> paint_scalars;
     // The car's AGSSWheeledVehicle.VehicleOptymalizeType (0 default, 1 fuel, 2 repair, 3 car wash). Its
     // BeginPlay keeps only the parts that job needs, so a pump customer's car has a fuel cap.
     std::uint8_t vehicle_setup{};
 
-    static constexpr auto k_fields =
-        std::tuple{&CustomerSpawnMsg::id, &CustomerSpawnMsg::vehicle, &CustomerSpawnMsg::character_class,
-                   &CustomerSpawnMsg::vehicle_class, &CustomerSpawnMsg::pos, &CustomerSpawnMsg::rot,
-                   &CustomerSpawnMsg::vehicle_pos, &CustomerSpawnMsg::vehicle_rot, &CustomerSpawnMsg::paint_colors,
-                   &CustomerSpawnMsg::paint_scalars, &CustomerSpawnMsg::vehicle_setup};
+    static constexpr auto k_fields = std::tuple{&CustomerSpawnMsg::id,
+                                                &CustomerSpawnMsg::vehicle,
+                                                &CustomerSpawnMsg::character_class,
+                                                &CustomerSpawnMsg::vehicle_class,
+                                                &CustomerSpawnMsg::pos,
+                                                &CustomerSpawnMsg::rot,
+                                                &CustomerSpawnMsg::vehicle_pos,
+                                                &CustomerSpawnMsg::vehicle_rot,
+                                                &CustomerSpawnMsg::paint_colors,
+                                                &CustomerSpawnMsg::paint_scalars,
+                                                &CustomerSpawnMsg::vehicle_setup};
     bool valid() const
     {
         return id != k_no_entity && id != vehicle && !character_class.empty() &&
@@ -78,8 +84,8 @@ struct CustomerGoneMsg
     bool valid() const { return id != k_no_entity; }
 };
 
-inline constexpr std::uint8_t k_pose_hidden = 1;      // the host hides the actor
-inline constexpr std::uint8_t k_pose_in_vehicle = 2;  // the customer is attached to its car (seated)
+inline constexpr std::uint8_t k_pose_hidden = 1;     // the host hides the actor
+inline constexpr std::uint8_t k_pose_in_vehicle = 2; // the customer is attached to its car (seated)
 // The body animation Blueprint's car state, set when the car-entry montage starts and held while driving.
 inline constexpr std::uint8_t k_pose_anim_vehicle = 4;
 inline constexpr std::uint8_t k_pose_anim_ground = 8;
@@ -103,8 +109,8 @@ struct AiPose
 
 enum class CustomerAnimKind : std::uint8_t
 {
-    Action = 1,  // OnStartActionAnim: paying, thanking, angry, ...
-    Dialog = 2,  // OnStartDialogAnim: talking head
+    Action = 1, // OnStartActionAnim: paying, thanking, angry, ...
+    Dialog = 2, // OnStartDialogAnim: talking head
 };
 
 // A one-off animation the host's customer started; the client plays the same on its replica.
@@ -115,8 +121,7 @@ struct CustomerAnimMsg
     CustomerAnimKind kind{CustomerAnimKind::Action};
     std::int32_t anim{};
 
-    static constexpr auto k_fields =
-        std::tuple{&CustomerAnimMsg::id, &CustomerAnimMsg::kind, &CustomerAnimMsg::anim};
+    static constexpr auto k_fields = std::tuple{&CustomerAnimMsg::id, &CustomerAnimMsg::kind, &CustomerAnimMsg::anim};
     bool valid() const
     {
         return id != k_no_entity && (kind == CustomerAnimKind::Action || kind == CustomerAnimKind::Dialog);
@@ -128,14 +133,14 @@ struct CustomerMontageMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerMontage;
     NetId id{k_no_entity};
-    std::string mesh;     // the skeletal mesh component's object name on the customer
-    std::string montage;  // object path of the UAnimMontage
+    std::string mesh;    // the skeletal mesh component's object name on the customer
+    std::string montage; // object path of the UAnimMontage
     float rate{1.f};
     float start{};
 
-    static constexpr auto k_fields = std::tuple{&CustomerMontageMsg::id, &CustomerMontageMsg::mesh,
-                                                &CustomerMontageMsg::montage, &CustomerMontageMsg::rate,
-                                                &CustomerMontageMsg::start};
+    static constexpr auto k_fields =
+        std::tuple{&CustomerMontageMsg::id, &CustomerMontageMsg::mesh, &CustomerMontageMsg::montage,
+                   &CustomerMontageMsg::rate, &CustomerMontageMsg::start};
     bool valid() const { return id != k_no_entity && !mesh.empty() && !montage.empty(); }
 };
 
@@ -148,15 +153,15 @@ struct CustomerTaskMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerTask;
     NetId id{k_no_entity};
-    std::string task;                 // task class name, e.g. "GoToCash_C"
-    NetId target{k_no_entity};        // the register, pump or shelf it targets, if that is an entity
-    PlayerId assistant{k_no_player};  // the player serving it
-    std::uint8_t result{};            // ETaskResult of the task: 0 success, 1 failed, 2 ignore
-    float fuel{};                     // AAICharacterBase.FuelAmount: what it wants at a pump
+    std::string task;                // task class name, e.g. "GoToCash_C"
+    NetId target{k_no_entity};       // the register, pump or shelf it targets, if that is an entity
+    PlayerId assistant{k_no_player}; // the player serving it
+    std::uint8_t result{};           // ETaskResult of the task: 0 success, 1 failed, 2 ignore
+    float fuel{};                    // AAICharacterBase.FuelAmount: what it wants at a pump
 
-    static constexpr auto k_fields = std::tuple{&CustomerTaskMsg::id, &CustomerTaskMsg::task,
-                                                &CustomerTaskMsg::target, &CustomerTaskMsg::assistant,
-                                                &CustomerTaskMsg::result, &CustomerTaskMsg::fuel};
+    static constexpr auto k_fields =
+        std::tuple{&CustomerTaskMsg::id,        &CustomerTaskMsg::task,   &CustomerTaskMsg::target,
+                   &CustomerTaskMsg::assistant, &CustomerTaskMsg::result, &CustomerTaskMsg::fuel};
     bool valid() const
     {
         return id != k_no_entity && !task.empty() && result <= k_task_result_max && std::isfinite(fuel) &&
@@ -166,8 +171,8 @@ struct CustomerTaskMsg
 
 struct BasketItem
 {
-    std::string item_class;  // class path of the product
-    std::int32_t amount{};   // > 0
+    std::string item_class; // class path of the product
+    std::int32_t amount{};  // > 0
 
     static constexpr auto k_fields = std::tuple{&BasketItem::item_class, &BasketItem::amount};
     bool valid() const { return !item_class.empty() && amount > 0; }
@@ -194,8 +199,8 @@ struct CheckoutResultMsg
     static constexpr MsgType k_type = MsgType::CheckoutResult;
     NetId station{k_no_entity};
     NetId customer{k_no_entity};
-    std::uint8_t result{};  // ETaskResult
-    float money{};          // what the game would have paid, tip included
+    std::uint8_t result{}; // ETaskResult
+    float money{};         // what the game would have paid, tip included
 
     static constexpr auto k_fields = std::tuple{&CheckoutResultMsg::station, &CheckoutResultMsg::customer,
                                                 &CheckoutResultMsg::result, &CheckoutResultMsg::money};
@@ -211,11 +216,10 @@ struct AiTransformsMsg
 {
     static constexpr MsgType k_type = MsgType::AiTransforms;
     std::uint32_t seq{};
-    double time{};  // host clock, seconds
+    double time{}; // host clock, seconds
     std::vector<AiPose> poses;
 
-    static constexpr auto k_fields =
-        std::tuple{&AiTransformsMsg::seq, &AiTransformsMsg::time, &AiTransformsMsg::poses};
+    static constexpr auto k_fields = std::tuple{&AiTransformsMsg::seq, &AiTransformsMsg::time, &AiTransformsMsg::poses};
     bool valid() const { return plausible_time(time); }
 };
 

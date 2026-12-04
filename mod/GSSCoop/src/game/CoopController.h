@@ -1,6 +1,5 @@
 #pragma once
 // runs one co-op session from the game thread tick
-#include "SyncSystems.h"
 #include "core/session/Actions.h"
 #include "core/session/Session.h"
 #include "core/sync/Authority.h"
@@ -15,6 +14,7 @@
 #include "game/ui/SessionUi.h"
 #include "game/ui/UiBridge.h"
 #include "platform/Config.h"
+#include "SyncSystems.h"
 
 #include <atomic>
 #include <cstdint>
@@ -106,33 +106,33 @@ class CoopController
 
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
-    SyncSystems m_sync{m_config};  // before m_hooks, like the next two: hook callbacks must outlive the hooks
+    SyncSystems m_sync{m_config}; // before m_hooks, like the next two: hook callbacks must outlive the hooks
     PauseGuard m_pause;
-    SessionUi m_ui;  // for the overlay's draw hook
+    SessionUi m_ui; // for the overlay's draw hook
     HookRegistry m_hooks;
-    NetStack m_net;  // before m_session, which holds a reference to its transport
+    NetStack m_net; // before m_session, which holds a reference to its transport
     core::Transport* m_transport{};
     std::unique_ptr<core::Session> m_session;
     LocalPlayer m_local;
     ClientSaves m_client_saves;
     std::string m_session_map;
-    std::string m_join_label;                      // shown while joining: the host's name or address
-    std::string m_join_name;                       // the friend picked to join, until the join starts
-    std::optional<std::uint64_t> m_pending_lobby;  // an invite waiting for Steam (or, without LoadHostStation, a world)
+    std::string m_join_label;                     // shown while joining: the host's name or address
+    std::string m_join_name;                      // the friend picked to join, until the join starts
+    std::optional<std::uint64_t> m_pending_lobby; // an invite waiting for Steam (or, without LoadHostStation, a world)
     struct LobbyWait
     {
-        std::string target;  // "room <code>" or "<friend>'s game", for the menu
+        std::string target; // "room <code>" or "<friend>'s game", for the menu
         double since{};
     };
-    std::optional<LobbyWait> m_lobby_wait;  // a Steam code search or lobby join is running
+    std::optional<LobbyWait> m_lobby_wait; // a Steam code search or lobby join is running
     MainMenuButtons m_menu;
-    SaveShare m_save_share;  // host
-    std::vector<std::pair<core::PeerId, std::string>> m_world_waits;  // host: joiners waiting for the save
+    SaveShare m_save_share;                                          // host
+    std::vector<std::pair<core::PeerId, std::string>> m_world_waits; // host: joiners waiting for the save
     WorldJoin m_world_join{m_net, m_client_saves, m_menu, m_ui};
-    bool m_pending_host{};       // Host co-op pressed in the menu; hosts once the save is loaded
-    bool m_pending_host_code{};  // ... with a room code
-    std::string m_host_code;     // the room code this host was found by, while hosting by code
-    bool m_pending_join{};       // Join co-op pressed in the menu without an invite (ENet)
+    bool m_pending_host{};      // Host co-op pressed in the menu; hosts once the save is loaded
+    bool m_pending_host_code{}; // ... with a room code
+    std::string m_host_code;    // the room code this host was found by, while hosting by code
+    bool m_pending_join{};      // Join co-op pressed in the menu without an invite (ENet)
     bool m_invite_when_hosting{};
     enum class AutoStart
     {
@@ -140,16 +140,16 @@ class CoopController
         Host,
         Join,
     };
-    AutoStart m_auto{AutoStart::Off};  // set from GSSCOOP_AUTO, back to Off once it ran
-    bool m_auto_hosting{};             // the pending host came from GSSCOOP_AUTO: no Steam invite overlay
-    double m_invite_continue_at{};  // when Continue ran for a pending invite; 0 = not yet
+    AutoStart m_auto{AutoStart::Off}; // set from GSSCOOP_AUTO, back to Off once it ran
+    bool m_auto_hosting{};            // the pending host came from GSSCOOP_AUTO: no Steam invite overlay
+    double m_invite_continue_at{};    // when Continue ran for a pending invite; 0 = not yet
     double m_next_send{};
-    double m_join_deadline{};  // client only, until the host welcomes us
-    std::string m_end_notice;     // why the host ended our session, shown as the status for a while
+    double m_join_deadline{}; // client only, until the host welcomes us
+    std::string m_end_notice; // why the host ended our session, shown as the status for a while
     double m_end_notice_until{};
     bool m_quitting{};
-    bool m_left_host_world{};  // a client left, but the host's world is still loaded: F9 stays blocked
-    std::optional<double> m_loading_since;  // the player appeared while the save was still loading
+    bool m_left_host_world{};              // a client left, but the host's world is still loaded: F9 stays blocked
+    std::optional<double> m_loading_since; // the player appeared while the save was still loading
     bool m_load_wait_warned{};
     bool m_load_flag_warned{};
     std::atomic<bool> m_host_requested{false};

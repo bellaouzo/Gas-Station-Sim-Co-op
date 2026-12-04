@@ -1,5 +1,4 @@
 #include "CashRegister.h"
-#include "StationQueue.h"
 
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -7,12 +6,12 @@
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/shop/WarehouseShare.h"
+#include "StationQueue.h"
 
+#include <format>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
-
-#include <format>
 
 namespace gsscoop::game::cash
 {
@@ -22,7 +21,8 @@ using namespace RC::Unreal;
 namespace
 {
 
-constexpr const wchar_t* k_basket_arrays[] = {STR("ProductsToScan"), STR("ProductsOnBelt"), STR("ProductsAlreadyScanned")};
+constexpr const wchar_t* k_basket_arrays[] = {STR("ProductsToScan"), STR("ProductsOnBelt"),
+                                              STR("ProductsAlreadyScanned")};
 constexpr const wchar_t* k_basket_counters[] = {STR("CurrentMinigameProducts"), STR("CurrentMinigameScannedProducts"),
                                                 STR("CurrentMinigameFailedProducts")};
 
@@ -54,7 +54,6 @@ void set_waiting(UObject* station, bool waiting)
         call.invoke();
     }
 }
-
 
 void set_int(UObject* obj, const wchar_t* field, std::int32_t value)
 {
@@ -117,16 +116,15 @@ std::string register_state(UObject* station, UObject* replica)
 {
     const auto* active = station->GetValuePtrByPropertyNameInChain<bool>(STR("bMinigameActive"));
     UObject* started = field_object(station, STR("StartedMiniGameCharacter"));
-    return std::format("to scan {}, on belt {}, scanned {}, in bag {}, belt actors {}, basket box {}, counters {}/{}/{}, "
-                       "minigame {}, started with {}, replica carries {}",
-                       array_size(station, STR("ProductsToScan")), array_size(station, STR("ProductsOnBelt")),
-                       array_size(station, STR("ProductsAlreadyScanned")), array_size(station, STR("ProductsInBag")),
-                       array_size(station, STR("SpawnedActors")),
-                       carried(field_object(station, STR("CashBasket"))),
-                       int_field(station, STR("CurrentMinigameProducts")),
-                       int_field(station, STR("CurrentMinigameScannedProducts")),
-                       int_field(station, STR("CurrentMinigameFailedProducts")), active && *active ? "on" : "off",
-                       started ? narrow(started->GetName()) : "none", replica ? carried(replica) : -1);
+    return std::format(
+        "to scan {}, on belt {}, scanned {}, in bag {}, belt actors {}, basket box {}, counters {}/{}/{}, "
+        "minigame {}, started with {}, replica carries {}",
+        array_size(station, STR("ProductsToScan")), array_size(station, STR("ProductsOnBelt")),
+        array_size(station, STR("ProductsAlreadyScanned")), array_size(station, STR("ProductsInBag")),
+        array_size(station, STR("SpawnedActors")), carried(field_object(station, STR("CashBasket"))),
+        int_field(station, STR("CurrentMinigameProducts")), int_field(station, STR("CurrentMinigameScannedProducts")),
+        int_field(station, STR("CurrentMinigameFailedProducts")), active && *active ? "on" : "off",
+        started ? narrow(started->GetName()) : "none", replica ? carried(replica) : -1);
 }
 
 bool call_with_actor(UObject* self, const wchar_t* function, const char* param, UObject* actor)

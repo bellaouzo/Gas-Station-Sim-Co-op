@@ -2,12 +2,11 @@
 
 #include "Log.h"
 
+#include <cstdint>
 #include <Unreal/AActor.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
-
-#include <cstdint>
 
 namespace gsscoop::game
 {

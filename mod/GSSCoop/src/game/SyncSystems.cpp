@@ -15,7 +15,7 @@ namespace
 using Config = platform::Config;
 
 // station actors every later sync system refers to; native class names, subclasses included
-constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf",   L"FuelStation", L"CashShop",
+constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf",    L"FuelStation", L"CashShop",
                                                      L"TrashBin", L"CarLift",     L"Computer"};
 
 } // namespace
@@ -100,7 +100,7 @@ void SyncSystems::start(core::Session& session, bool suppressed, double now)
         {
             m_entities.track_all_of(cls);
         }
-        m_entities.take_outgoing();  // nobody has joined yet; joiners get the snapshot
+        m_entities.take_outgoing(); // nobody has joined yet; joiners get the snapshot
     }
 }
 
@@ -179,8 +179,8 @@ bool SyncSystems::apply(core::Session& session, const core::SessionEvent& event,
     return taken;
 }
 
-void SyncSystems::request_action(core::Session* session, core::ActionId action, core::NetId entity,
-                                 core::Bytes args, core::ActionDone done, double now)
+void SyncSystems::request_action(core::Session* session, core::ActionId action, core::NetId entity, core::Bytes args,
+                                 core::ActionDone done, double now)
 {
     m_actions.request(session, m_out, action, entity, std::move(args), std::move(done), now);
 }

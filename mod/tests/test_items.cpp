@@ -1,9 +1,8 @@
 #include "Check.h"
-#include "SessionLoopback.h"
-
 #include "core/protocol/Protocol.h"
 #include "core/sync/ItemMotion.h"
 #include "core/sync/ItemTable.h"
+#include "SessionLoopback.h"
 
 #include <vector>
 
@@ -29,7 +28,7 @@ TEST(items_first_hold_wins)
     t.put(7, resting());
     CHECK(t.update(2, 7, ItemPhase::Held, k_here, k_level) == ItemVerdict::Accepted);
     CHECK(t.update(3, 7, ItemPhase::Held, k_here, k_level) == ItemVerdict::Refused);
-    CHECK(t.update(2, 7, ItemPhase::Held, k_here, k_level) == ItemVerdict::Accepted);  // already theirs
+    CHECK(t.update(2, 7, ItemPhase::Held, k_here, k_level) == ItemVerdict::Accepted); // already theirs
     CHECK_EQ(t.find(7)->owner, PlayerId{2});
     CHECK(t.held_by_other(7, 3));
     CHECK(!t.held_by_other(7, 2));
@@ -43,7 +42,7 @@ TEST(items_only_the_owner_releases_and_rests)
     t.update(2, 7, ItemPhase::Held, k_here, k_level);
     CHECK(t.update(3, 7, ItemPhase::Moving, k_here, k_level) == ItemVerdict::Refused);
     CHECK(t.update(2, 7, ItemPhase::Moving, k_here, k_level) == ItemVerdict::Accepted);
-    CHECK(!t.held_by_other(7, 3));  // moving, not held
+    CHECK(!t.held_by_other(7, 3)); // moving, not held
     CHECK(t.update(3, 7, ItemPhase::Resting, k_here, k_level) == ItemVerdict::Refused);
     const Vec3 landed{110.f, 205.f, 0.f};
     CHECK(t.update(2, 7, ItemPhase::Resting, landed, k_level) == ItemVerdict::Accepted);
@@ -130,11 +129,11 @@ TEST(items_messages_reject_bad_values)
 {
     ItemStateMsg state{7, 2, ItemPhase::Held, k_here, k_level, false};
     CHECK(state.valid());
-    state.owner = k_no_player;  // held by nobody
+    state.owner = k_no_player; // held by nobody
     CHECK(!state.valid());
     state.phase = ItemPhase::Resting;
     CHECK(state.valid());
-    state.owner = 2;  // resting yet owned
+    state.owner = 2; // resting yet owned
     CHECK(!state.valid());
     state.phase = static_cast<ItemPhase>(4);
     CHECK(!state.valid());
@@ -159,13 +158,13 @@ TEST(items_rest_after_staying_still)
     r.start(0.0, k_here, k_level);
     Vec3 p = k_here;
     double t = 0.0;
-    for (int i = 0; i < 20; ++i)  // falling for a second
+    for (int i = 0; i < 20; ++i) // falling for a second
     {
         t += 0.05;
         p.z -= 5.f;
         CHECK(!r.sample(t, p, k_level));
     }
-    CHECK(!r.sample(t + 0.5, {p.x, p.y, p.z + 0.1f}, k_level));  // settling noise
+    CHECK(!r.sample(t + 0.5, {p.x, p.y, p.z + 0.1f}, k_level)); // settling noise
     CHECK(r.sample(t + 0.5 + RestDetector::k_still_for, p, k_level));
 }
 
@@ -181,9 +180,9 @@ TEST(items_pose_gate_sends_changes_and_keepalives)
 {
     PoseGate g;
     CHECK(g.due(0.0, 0.05, k_here, k_level));
-    CHECK(!g.due(0.01, 0.05, {200.f, 0.f, 0.f}, k_level));  // too soon
+    CHECK(!g.due(0.01, 0.05, {200.f, 0.f, 0.f}, k_level)); // too soon
     CHECK(g.due(0.06, 0.05, {200.f, 0.f, 0.f}, k_level));
-    CHECK(!g.due(0.2, 0.05, {200.f, 0.f, 0.f}, k_level));  // unchanged
+    CHECK(!g.due(0.2, 0.05, {200.f, 0.f, 0.f}, k_level)); // unchanged
     CHECK(g.due(0.2, 0.05, {200.f, 0.f, 0.f}, {0.f, 359.f, 0.f}));
     CHECK(g.due(0.2 + PoseGate::k_keepalive, 0.05, {200.f, 0.f, 0.f}, {0.f, 359.f, 0.f}));
 }
@@ -193,8 +192,8 @@ TEST(items_pose_gate_mark_sent_restarts_the_keepalive)
     PoseGate g;
     CHECK(g.due(0.0, 0.0, k_here, k_level));
     g.mark_sent(0.8, {200.f, 0.f, 0.f}, k_level);
-    CHECK(!g.due(0.9, 0.0, {200.f, 0.f, 0.f}, k_level));  // already has this pose
-    CHECK(!g.due(1.5, 0.0, {200.f, 0.f, 0.f}, k_level));  // keepalive counts from the mark
+    CHECK(!g.due(0.9, 0.0, {200.f, 0.f, 0.f}, k_level)); // already has this pose
+    CHECK(!g.due(1.5, 0.0, {200.f, 0.f, 0.f}, k_level)); // keepalive counts from the mark
     CHECK(g.due(1.9, 0.0, {200.f, 0.f, 0.f}, k_level));
 }
 
@@ -218,7 +217,7 @@ TEST(items_session_routes_item_messages)
     const auto announces = received_of<ItemAnnounceMsg>(events);
     CHECK(announces.size() == 1 && announces[0].from == 2 && announces[0].msg.token == 5);
     const auto moves = received_of<ItemTransformsMsg>(events);
-    CHECK(moves.size() == 1 && moves[0].from == 2);  // not the sender the client claimed
+    CHECK(moves.size() == 1 && moves[0].from == 2); // not the sender the client claimed
     const auto gone = received_of<ItemGoneMsg>(events);
     CHECK(gone.size() == 1 && gone[0].from == 2 && gone[0].msg.id == 7);
 }
@@ -228,8 +227,8 @@ TEST(items_client_gets_host_item_events)
     Loopback lb;
     lb.connect("Ann");
     clear_all(lb, 1);
-    lb.host().session.broadcast(ItemSpawnMsg{7, "/Game/Items/Food_1.Food_1_C", k_here, k_level, 1,
-                                             ItemPhase::Held, 0, false, {}});
+    lb.host().session.broadcast(
+        ItemSpawnMsg{7, "/Game/Items/Food_1.Food_1_C", k_here, k_level, 1, ItemPhase::Held, 0, false, {}});
     lb.host().session.broadcast(ItemStateMsg{7, k_no_player, ItemPhase::Resting, k_here, k_level, false});
     lb.host().session.broadcast_unreliable(ItemTransformsMsg{1, 1, 1.0, {ItemPose{7, k_here, k_level}}});
     lb.host().session.broadcast(ItemGoneMsg{7});

@@ -68,8 +68,7 @@ struct NetworkingIdentity
 {
     std::int32_t type;
     std::int32_t size;
-    union
-    {
+    union {
         std::uint64_t steam_id64;
         std::uint8_t raw[128];
     };
@@ -124,8 +123,7 @@ struct ConfigValue
 {
     std::int32_t value;
     std::int32_t data_type;
-    union
-    {
+    union {
         std::int32_t i32;
         std::int64_t i64;
         void* ptr;
@@ -154,7 +152,7 @@ struct LobbyChatUpdate
     std::uint64_t lobby_id;
     std::uint64_t user_changed;
     std::uint64_t making_change;
-    std::uint32_t state_change;  // k_member_* bits
+    std::uint32_t state_change; // k_member_* bits
 };
 
 struct LobbyMatchList
@@ -172,11 +170,11 @@ struct GameLobbyJoinRequested
 
 struct FriendGameInfo
 {
-    std::uint64_t game_id;  // CGameID: the app id is the low 24 bits
+    std::uint64_t game_id; // CGameID: the app id is the low 24 bits
     std::uint32_t game_ip;
     std::uint16_t game_port;
     std::uint16_t query_port;
-    std::uint64_t lobby_id;  // 0 unless the friend is in a lobby we may see
+    std::uint64_t lobby_id; // 0 unless the friend is in a lobby we may see
 };
 
 struct GameRichPresenceJoinRequested

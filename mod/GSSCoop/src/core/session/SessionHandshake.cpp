@@ -1,8 +1,7 @@
 // Session: the handshake. The host checks a Hello and welcomes or refuses it; the client takes the Welcome.
-#include "Session.h"
-
-#include "RoomCode.h"
 #include "core/Version.h"
+#include "RoomCode.h"
+#include "Session.h"
 
 #include <format>
 
@@ -14,7 +13,7 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     Remote* client = find_by_peer(peer);
     if (!client || client->id != k_no_player || client->fetching)
     {
-        return;  // unknown peer or duplicate Hello
+        return; // unknown peer or duplicate Hello
     }
     if (hello.purpose == HelloPurpose::World)
     {
@@ -51,8 +50,7 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     DlcDiff dlcs = diff_dlcs(m_config.identity.dlcs, hello.identity.dlcs);
     if (!dlcs.empty())
     {
-        m_events.emplace_back(
-            ev::DlcMismatch{id, hello.name, std::move(dlcs.only_host), std::move(dlcs.only_client)});
+        m_events.emplace_back(ev::DlcMismatch{id, hello.name, std::move(dlcs.only_host), std::move(dlcs.only_client)});
     }
 }
 
@@ -64,8 +62,8 @@ bool Session::host_refuses(PeerId peer, const HelloMsg& hello, bool check_map)
     if (hello.protocol_version != k_protocol_version)
     {
         reject(peer, RejectReason::Version,
-               std::format("protocol {} != host protocol {}; install the same GSSCoop version",
-                           hello.protocol_version, k_protocol_version));
+               std::format("protocol {} != host protocol {}; install the same GSSCoop version", hello.protocol_version,
+                           k_protocol_version));
         return true;
     }
     if (ours.game_build != 0 && theirs.game_build != 0 && ours.game_build != theirs.game_build)

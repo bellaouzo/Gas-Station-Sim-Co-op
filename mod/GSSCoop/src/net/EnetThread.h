@@ -61,16 +61,16 @@ struct EnetTransport::Impl
     std::vector<core::TransportEvent> incoming;
     std::atomic<bool> quit{false};
     mutable std::mutex rtt_mutex;
-    std::unordered_map<core::PeerId, int> rtt;  // connected peers only
+    std::unordered_map<core::PeerId, int> rtt; // connected peers only
 
     // network thread only, set up before it starts
     ENetHost* host{};
     std::unordered_map<core::PeerId, ENetPeer*> peers;
-    std::unordered_set<core::PeerId> closing;  // we asked these to disconnect
-    core::PeerId next_id{1};  // never reset, so stale ids from an old session can't hit a new peer
-    core::PeerId connecting{};  // client only, until the host answers
+    std::unordered_set<core::PeerId> closing; // we asked these to disconnect
+    core::PeerId next_id{1};                  // never reset, so stale ids from an old session can't hit a new peer
+    core::PeerId connecting{};                // client only, until the host answers
     std::chrono::steady_clock::time_point connect_deadline;
-    std::string lookup_name;  // client only: a host name the thread looks up before connecting
+    std::string lookup_name; // client only: a host name the thread looks up before connecting
     enet_uint16 lookup_port{};
 
     std::thread thread;

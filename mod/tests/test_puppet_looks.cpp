@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/sync/PuppetLooks.h"
 
 #include <set>

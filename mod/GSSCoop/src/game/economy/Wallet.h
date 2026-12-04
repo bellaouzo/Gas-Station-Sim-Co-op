@@ -1,7 +1,6 @@
 #pragma once
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <optional>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {

@@ -3,11 +3,10 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 
+#include <cmath>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <Unreal/World.hpp>
-
-#include <cmath>
 
 namespace gsscoop::game
 {
@@ -51,7 +50,7 @@ void PauseGuard::unpause(UObject* context, bool menu_open)
 {
     if (!m_statics)
     {
-        m_statics = gameplay_statics();  // a class default object, alive for the whole process
+        m_statics = gameplay_statics(); // a class default object, alive for the whole process
     }
     UObject* statics = m_statics;
     if (!statics || !context)

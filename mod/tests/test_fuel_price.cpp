@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/Bytes.h"
 #include "core/sync/FuelPriceSync.h"
 

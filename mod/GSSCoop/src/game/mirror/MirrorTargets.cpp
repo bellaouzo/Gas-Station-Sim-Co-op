@@ -4,7 +4,6 @@
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
 #include <vector>
 
 namespace gsscoop::game

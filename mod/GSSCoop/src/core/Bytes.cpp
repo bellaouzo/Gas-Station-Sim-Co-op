@@ -15,11 +15,26 @@ void ByteWriter::raw(const void* data, std::size_t size)
     m_buf.insert(m_buf.end(), p, p + size);
 }
 
-void ByteWriter::u8(std::uint8_t v) { m_buf.push_back(v); }
-void ByteWriter::u16(std::uint16_t v) { raw(&v, sizeof v); }
-void ByteWriter::u32(std::uint32_t v) { raw(&v, sizeof v); }
-void ByteWriter::f32(float v) { raw(&v, sizeof v); }
-void ByteWriter::f64(double v) { raw(&v, sizeof v); }
+void ByteWriter::u8(std::uint8_t v)
+{
+    m_buf.push_back(v);
+}
+void ByteWriter::u16(std::uint16_t v)
+{
+    raw(&v, sizeof v);
+}
+void ByteWriter::u32(std::uint32_t v)
+{
+    raw(&v, sizeof v);
+}
+void ByteWriter::f32(float v)
+{
+    raw(&v, sizeof v);
+}
+void ByteWriter::f64(double v)
+{
+    raw(&v, sizeof v);
+}
 
 void ByteWriter::str(std::string_view s)
 {

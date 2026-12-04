@@ -1,18 +1,17 @@
 #include "SaveShare.h"
 
+#include "core/protocol/WorldMessages.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
-#include "core/protocol/WorldMessages.h"
 #include "platform/SaveGuard.h"
 #include "platform/WorldSave.h"
-
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
 
 #include <chrono>
 #include <cstdint>
 #include <format>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 namespace gsscoop::game
 {
@@ -20,7 +19,7 @@ namespace
 {
 
 constexpr const char* k_init_load_game = "/Script/GSS2.GSSGameInstance:InitLoadGame";
-constexpr double k_save_wait = 5.0;  // the client allows 10 s past its connect timeout for the answer
+constexpr double k_save_wait = 5.0; // the client allows 10 s past its connect timeout for the answer
 constexpr double k_save_poll = 0.2;
 // File times come from a clock that only ticks every 15 ms or so, so a file written right after now()
 // can look older than it.
@@ -29,7 +28,7 @@ constexpr auto k_clock_slack = std::chrono::seconds(2);
 struct RawString
 {
     const wchar_t* data;
-    std::int32_t num;  // characters, with the terminator
+    std::int32_t num; // characters, with the terminator
     std::int32_t max;
 };
 
@@ -77,7 +76,7 @@ bool SaveShare::save_now(RC::Unreal::UObject* context, double now)
 {
     if (m_save_deadline && now <= *m_save_deadline)
     {
-        return true;  // one save serves everyone who asked meanwhile
+        return true; // one save serves everyone who asked meanwhile
     }
     auto* library = RC::Unreal::UObjectGlobals::StaticFindObject<RC::Unreal::UObject*>(
         nullptr, nullptr, STR("/Script/GSS2.Default__GameManagerLibrary"));
@@ -117,8 +116,8 @@ bool SaveShare::saving(double now)
     if (now > *m_save_deadline)
     {
         m_save_deadline.reset();
-        log_warn("saves", std::format("the game wrote no save within {:.0f} s; sending the newest one there is",
-                                      k_save_wait));
+        log_warn("saves",
+                 std::format("the game wrote no save within {:.0f} s; sending the newest one there is", k_save_wait));
         return false;
     }
     return true;

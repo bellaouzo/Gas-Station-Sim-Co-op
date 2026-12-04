@@ -38,7 +38,7 @@ class ClientSaves
 
     bool m_enabled;
     bool m_skip_next_restore{};
-    std::optional<platform::SaveGuard> m_guard;  // empty when the save folder is unknown
+    std::optional<platform::SaveGuard> m_guard; // empty when the save folder is unknown
 };
 
 } // namespace gsscoop::game

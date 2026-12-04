@@ -2,17 +2,16 @@
 // Products in players' hands, dropped and thrown (docs/systems/interaction.md, "Implemented: held items").
 // The host names every item and decides who holds it; the machine that moves an item streams its pose.
 // Game thread only.
+#include "core/sync/ItemTable.h"
+#include "game/SyncSystem.h"
 #include "HeldItems.h"
 #include "ItemReplicas.h"
-#include "game/SyncSystem.h"
-#include "core/sync/ItemTable.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
 
 #include <cstdint>
 #include <map>
 #include <set>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -36,14 +35,14 @@ class ItemShare final : public SyncSystem
 
     void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
     void tick(SyncContext& ctx) override;
-    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
-    void on_left(SyncContext& ctx, core::PlayerId id) override;  // host
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+    void on_left(SyncContext& ctx, core::PlayerId id) override; // host
 
   private:
-    void on_announce(SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& msg);  // host
-    void on_update(SyncContext& ctx, core::PlayerId from, const core::ItemUpdateMsg& msg);      // host
-    void on_spawn(const core::ItemSpawnMsg& msg);                                               // client
-    void on_state(const core::ItemStateMsg& msg);                                               // client
+    void on_announce(SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& msg); // host
+    void on_update(SyncContext& ctx, core::PlayerId from, const core::ItemUpdateMsg& msg);     // host
+    void on_spawn(const core::ItemSpawnMsg& msg);                                              // client
+    void on_state(const core::ItemStateMsg& msg);                                              // client
     void on_transforms(SyncContext& ctx, core::PlayerId from, const core::ItemTransformsMsg& msg);
     void on_gone(SyncContext& ctx, core::PlayerId from, core::NetId id);
 
@@ -89,7 +88,7 @@ class ItemShare final : public SyncSystem
     // Host: where recently picked items lay, so a second player grabbing the same one at once gets that id.
     std::map<core::NetId, Origin> m_origins;
     std::set<core::NetId> m_refusal_logged;
-    std::set<core::NetId> m_respawned;  // copies already spawned again once after this game destroyed them
+    std::set<core::NetId> m_respawned; // copies already spawned again once after this game destroyed them
     int m_test_step{};
     double m_test_at{};
     RC::Unreal::FWeakObjectPtr m_test_actor;

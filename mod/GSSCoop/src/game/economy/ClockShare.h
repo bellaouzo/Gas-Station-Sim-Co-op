@@ -2,9 +2,8 @@
 #include "core/sync/ClockSync.h"
 #include "game/SyncSystem.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <optional>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -22,11 +21,11 @@ class ClockShare final : public SyncSystem
     void routes(SyncRouter& router) override;
     void start(SyncContext& ctx) override;
     void stop() override;
-    void tick(SyncContext& ctx) override;                        // host
-    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+    void tick(SyncContext& ctx) override;                       // host
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
 
   private:
-    void on_sync(const core::TimeSyncMsg& host, double now);  // client
+    void on_sync(const core::TimeSyncMsg& host, double now); // client
     std::optional<core::TimeSyncMsg> read(double now);
     void write(const core::TimeSyncMsg& t);
     RC::Unreal::UObject* find(RC::Unreal::FWeakObjectPtr& cache, const wchar_t* class_name, double now);

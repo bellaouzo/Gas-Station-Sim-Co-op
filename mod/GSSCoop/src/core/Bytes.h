@@ -18,8 +18,8 @@ class ByteWriter
     void u32(std::uint32_t v);
     void f32(float v);
     void f64(double v);
-    void str(std::string_view s);  // u8 length + UTF-8 bytes, truncated to 255
-    void blob(std::span<const std::uint8_t> b);  // u16 length + raw bytes, truncated to 65535
+    void str(std::string_view s);               // u8 length + UTF-8 bytes, truncated to 255
+    void blob(std::span<const std::uint8_t> b); // u16 length + raw bytes, truncated to 65535
     void vec3(const Vec3& v);
     void rot3(const Rot3& r);
     // writes a u8 list length, capped at 255; returns how many entries to write

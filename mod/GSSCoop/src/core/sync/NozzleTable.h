@@ -12,9 +12,9 @@ namespace gsscoop::core
 
 enum class NozzleVerdict
 {
-    Ignored,   // late, out of order, or a release from someone who doesn't hold it
-    Moved,     // from now holds the nozzle at the new pose
-    Released,  // from put it back
+    Ignored,  // late, out of order, or a release from someone who doesn't hold it
+    Moved,    // from now holds the nozzle at the new pose
+    Released, // from put it back
 };
 
 class NozzleTable

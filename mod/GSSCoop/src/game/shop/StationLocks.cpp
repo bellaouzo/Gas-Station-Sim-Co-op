@@ -5,12 +5,11 @@
 #include "game/engine/Log.h"
 #include "game/shop/checkout/StationUse.h"
 
+#include <format>
+#include <string>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <format>
-#include <string>
 
 namespace gsscoop::game
 {
@@ -27,8 +26,9 @@ constexpr double k_poll_interval = 0.2;
 void StationLocks::install(HookRegistry& hooks)
 {
     // Both are Blueprint functions, so the skip lands before the register minigame or the nozzle starts.
-    for (const char* path : {"/Game/Blueprints/Buildings/CashShop_BP.CashShop_BP_C:SimpleInteraction",
-                             "/Game/Blueprints/Buildings/FuelStation/FuelStation_Bp.FuelStation_Bp_C:SimpleInteraction"})
+    for (const char* path :
+         {"/Game/Blueprints/Buildings/CashShop_BP.CashShop_BP_C:SimpleInteraction",
+          "/Game/Blueprints/Buildings/FuelStation/FuelStation_Bp.FuelStation_Bp_C:SimpleInteraction"})
     {
         hooks.block(path, k_system, [this](HookCall& call) { return blocks(call.self()); });
     }
@@ -142,7 +142,7 @@ void StationLocks::give_up(core::NetId id)
     std::string done = "nothing to end";
     if (kind == Kind::Register && in_use(obj, kind))
     {
-        done = !client                 ? "its checkout goes on"
+        done = !client                ? "its checkout goes on"
                : cancel_checkout(obj) ? "cancelled the checkout"
                                       : "could not cancel the checkout";
     }

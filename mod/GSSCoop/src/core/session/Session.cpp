@@ -60,7 +60,7 @@ void Session::handle(const TransportEvent& event)
     const auto msg = decode(event.data);
     if (!msg)
     {
-        return;  // drop malformed or unknown packets
+        return; // drop malformed or unknown packets
     }
     if (host)
     {
@@ -129,12 +129,12 @@ void Session::host_receive(PeerId peer, const Message& msg)
     }
     if (!from || from->id == k_no_player)
     {
-        return;  // nothing but Hello before the handshake
+        return; // nothing but Hello before the handshake
     }
     if (const auto* t = std::get_if<TransformMsg>(&msg))
     {
         TransformMsg relayed = *t;
-        relayed.transform.id = from->id;  // never trust the sender's claimed id
+        relayed.transform.id = from->id; // never trust the sender's claimed id
         m_events.emplace_back(ev::RemoteTransform{relayed.transform});
         send_to_clients(relayed, Channel::Unreliable, peer);
     }
@@ -164,7 +164,7 @@ void Session::client_disconnected(bool lost, const std::string& reason)
 {
     if (m_ended)
     {
-        return;  // the host said goodbye before closing
+        return; // the host said goodbye before closing
     }
     if (!m_connected)
     {
@@ -240,8 +240,8 @@ void Session::client_receive(const Message& msg)
     else if (const auto* t = std::get_if<TransformMsg>(&msg))
     {
         // Unreliable packets can land after the PlayerLeft for their sender; a puppet made from one never goes away.
-        const bool known = std::any_of(m_remotes.begin(), m_remotes.end(),
-                                       [&](const Remote& r) { return r.id == t->transform.id; });
+        const bool known =
+            std::any_of(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == t->transform.id; });
         if (active() && known && t->transform.id != m_local_id)
         {
             m_events.emplace_back(ev::RemoteTransform{t->transform});
@@ -418,8 +418,7 @@ PlayerId Session::next_free_id() const
 {
     for (int id = k_host_player + 1; id <= k_max_players; ++id)
     {
-        const bool taken =
-            std::any_of(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; });
+        const bool taken = std::any_of(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; });
         if (!taken)
         {
             return static_cast<PlayerId>(id);

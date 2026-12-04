@@ -1,18 +1,17 @@
 #include "BuildingShare.h"
 
-#include "game/PlayerActions.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 #include "game/mirror/MirrorTargets.h"
-
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
+#include "game/PlayerActions.h"
 
 #include <algorithm>
 #include <format>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 namespace gsscoop::game
 {
@@ -48,8 +47,8 @@ UObject* technology_at(const std::string& path)
     UObject* obj = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, wide);
     if (!obj)
     {
-        UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                                     STR("/Script/Engine.Default__KismetSystemLibrary"));
+        UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(
+            nullptr, nullptr, STR("/Script/Engine.Default__KismetSystemLibrary"));
         FunctionCall load(kismet, STR("LoadAsset_Blocking"));
         if (load.set<RawSoftPtr>("Asset", soft_ptr(wide)) && load.invoke())
         {
@@ -88,8 +87,8 @@ bool BuildingShare::blocks_upgrade(UObject* technology)
     const std::string path = narrow(technology->GetPathName());
     m_requests.push_back(Request{core::k_action_upgrade, core::k_no_entity, core::encode_name_arg(path),
                                  "tech tree node " + short_asset(path)});
-    log_info(k_system, std::format("asked the host to buy tech tree node {}; nothing is paid or built here",
-                                   short_asset(path)));
+    log_info(k_system,
+             std::format("asked the host to buy tech tree node {}; nothing is paid or built here", short_asset(path)));
     return true;
 }
 
@@ -246,8 +245,8 @@ void BuildingShare::host_levels(SyncContext& ctx, double now)
         if (const auto msg = m_tracker.observe(name, *state, now))
         {
             ctx.out.broadcast(*msg);
-            log_verbose(k_system, std::format("sublevel {}: loaded {}, shown {}; sent to everyone", name,
-                                              msg->loaded, msg->visible));
+            log_verbose(k_system, std::format("sublevel {}: loaded {}, shown {}; sent to everyone", name, msg->loaded,
+                                              msg->visible));
         }
     }
 }
@@ -294,7 +293,8 @@ core::ActionReply BuildingShare::on_upgrade(core::PlayerId from, std::span<const
     const std::string why = technology ? m_buildings.upgrade(technology, m_now) : "it isn't a tech tree node here";
     if (!why.empty())
     {
-        log_warn(k_system, std::format("player {} asked to buy tech tree node {}, but {}", from, short_asset(*path), why));
+        log_warn(k_system,
+                 std::format("player {} asked to buy tech tree node {}, but {}", from, short_asset(*path), why));
         return {core::ActionStatus::Denied, {}, std::nullopt};
     }
     UObject* building = m_buildings.building_of(technology, m_now);

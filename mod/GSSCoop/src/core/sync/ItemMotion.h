@@ -15,7 +15,7 @@ class RestDetector
     static constexpr float k_still_cm = 0.5f;
     static constexpr float k_still_deg = 1.0f;
     static constexpr double k_still_for = 0.75;
-    static constexpr double k_give_up = 20.0;  // an item rolling about forever counts as resting here
+    static constexpr double k_give_up = 20.0; // an item rolling about forever counts as resting here
 
     void start(double now, const Vec3& pos, const Rot3& rot);
     // True once the pose has stayed within the limits for k_still_for, or k_give_up after start.

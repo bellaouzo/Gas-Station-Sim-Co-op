@@ -1,13 +1,12 @@
 #pragma once
-#include "game/SyncSystem.h"
 #include "core/sync/StockReplica.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
+#include "game/SyncSystem.h"
 
 #include <cstdint>
 #include <optional>
 #include <set>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <utility>
 
 namespace RC::Unreal
@@ -28,13 +27,13 @@ class WarehouseShare final : public SyncSystem
     void start(SyncContext& ctx) override;
     void stop() override;
     void tick(SyncContext& ctx) override;
-    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     std::string dump() const override;
 
   private:
-    void on_delta(SyncContext& ctx, core::PlayerId from, const core::WarehouseDeltaMsg& d);  // host
-    void on_contents(const core::WarehouseContentsMsg& contents);                            // client
-    void on_stock(const core::WarehouseStockMsg& stock);                                     // client
+    void on_delta(SyncContext& ctx, core::PlayerId from, const core::WarehouseDeltaMsg& d); // host
+    void on_contents(const core::WarehouseContentsMsg& contents);                           // client
+    void on_stock(const core::WarehouseStockMsg& stock);                                    // client
 
     RC::Unreal::UObject* inventory(double now);
     core::StockCounts read(RC::Unreal::UObject* inventory);

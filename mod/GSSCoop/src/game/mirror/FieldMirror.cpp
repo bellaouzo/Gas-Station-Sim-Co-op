@@ -1,17 +1,16 @@
 #include "FieldMirror.h"
 
-#include "MirrorTables.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/PropertyText.h"
+#include "MirrorTables.h"
 
+#include <format>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <format>
 
 namespace gsscoop::game
 {
@@ -164,8 +163,9 @@ void FieldMirror::send_changes(SyncContext& ctx, std::uint16_t index, core::NetI
     auto values = m_sync.changed(index, entity, texts, &too_long);
     for (const auto field : too_long)
     {
-        problem(index, TooLong, std::format("'{}' is longer than {} characters as text; not copied", names[field],
-                                            core::k_max_mirror_text));
+        problem(index, TooLong,
+                std::format("'{}' is longer than {} characters as text; not copied", names[field],
+                            core::k_max_mirror_text));
     }
     if (!values.empty())
     {
@@ -188,8 +188,8 @@ std::optional<std::string> FieldMirror::read_field(std::uint16_t index, UObject*
 bool FieldMirror::apply(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now)
 {
     const FieldEntry& entry = field_entries()[msg.entry];
-    UObject* obj = entry.target == Target::Singleton ? m_singletons.find(entry.class_name, now)
-                                                     : entities.actor(msg.entity);
+    UObject* obj =
+        entry.target == Target::Singleton ? m_singletons.find(entry.class_name, now) : entities.actor(msg.entity);
     if (!obj)
     {
         problem(msg.entry, Waiting, "waiting for its object to exist here");
@@ -276,8 +276,8 @@ void FieldMirror::problem(std::uint16_t index, Problem kind, const std::string& 
     {
         return;
     }
-    const std::string name = index < field_entries().size() ? std::string(field_entries()[index].name)
-                                                             : std::format("entry {}", index);
+    const std::string name =
+        index < field_entries().size() ? std::string(field_entries()[index].name) : std::format("entry {}", index);
     if (kind == Waiting || kind == Applied)
     {
         log_info(k_system, std::format("{}: {}", name, what));

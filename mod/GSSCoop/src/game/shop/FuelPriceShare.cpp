@@ -1,19 +1,18 @@
 #include "FuelPriceShare.h"
 
 #include "core/sync/FuelPriceSync.h"
-#include "game/PlayerActions.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
-
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
+#include "game/PlayerActions.h"
 
 #include <cmath>
 #include <format>
 #include <string>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 #include <utility>
 
 namespace gsscoop::game
@@ -240,8 +239,8 @@ void FuelPriceShare::redraw_boards()
         }
         if (std::fabs(before - price) >= k_same_price)
         {
-            log_info(k_system, std::format("{} showed {}; redrawn with the price in use, {}", name,
-                                           price_text(before), price_text(price)));
+            log_info(k_system, std::format("{} showed {}; redrawn with the price in use, {}", name, price_text(before),
+                                           price_text(price)));
         }
     }
 }

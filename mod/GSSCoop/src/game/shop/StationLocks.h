@@ -28,14 +28,14 @@ class StationLocks final : public SyncSystem
     void start(SyncContext& ctx) override;
     void stop() override;
     void tick(SyncContext& ctx) override;
-    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
-    void on_left(SyncContext& ctx, core::PlayerId id) override;  // host
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+    void on_left(SyncContext& ctx, core::PlayerId id) override; // host
     core::PlayerId holder(core::NetId station) const { return m_locks.holder(station); }
 
   private:
-    void on_claim(SyncContext& ctx, core::PlayerId from, core::NetId station);    // host
-    void on_release(SyncContext& ctx, core::PlayerId from, core::NetId station);  // host
-    void on_state(const core::LockStateMsg& state);                               // client
+    void on_claim(SyncContext& ctx, core::PlayerId from, core::NetId station);   // host
+    void on_release(SyncContext& ctx, core::PlayerId from, core::NetId station); // host
+    void on_state(const core::LockStateMsg& state);                              // client
 
     enum class Kind
     {
@@ -47,7 +47,7 @@ class StationLocks final : public SyncSystem
     Kind kind_of(RC::Unreal::UObject* obj);
     bool in_use(RC::Unreal::UObject* obj, Kind kind);
     bool blocks(RC::Unreal::UObject* station);
-    bool claim_local(SyncContext& ctx, core::NetId id);  // false if the host lost the race
+    bool claim_local(SyncContext& ctx, core::NetId id); // false if the host lost the race
     void give_up(core::NetId id);
     void release_local(SyncContext& ctx, core::NetId id);
 

@@ -22,7 +22,7 @@ class CallbackBase
     virtual int callback_size_bytes() = 0;
 
   protected:
-    std::uint8_t m_flags{};  // owned by Steam: 1 while registered, 2 for game server callbacks
+    std::uint8_t m_flags{}; // owned by Steam: 1 while registered, 2 for game server callbacks
     int m_callback_id{};
 };
 static_assert(sizeof(CallbackBase) == 16);
@@ -67,7 +67,7 @@ class SteamCallbacks::Slot final : public CallbackBase
     bool m_registered{};
     SteamCallbacks& m_owner;
     std::size_t m_size;
-    SteamApiCall m_call;  // 0 for plain callbacks
+    SteamApiCall m_call; // 0 for plain callbacks
 };
 
 SteamCallbacks::SteamCallbacks()
@@ -150,8 +150,7 @@ void SteamCallbacks::register_pending()
     }
 }
 
-void SteamCallbacks::enqueue(int callback_id, SteamApiCall call, bool io_failure, const void* payload,
-                             std::size_t size)
+void SteamCallbacks::enqueue(int callback_id, SteamApiCall call, bool io_failure, const void* payload, std::size_t size)
 {
     Pending pending{callback_id, call, io_failure, {}};
     if (payload != nullptr)

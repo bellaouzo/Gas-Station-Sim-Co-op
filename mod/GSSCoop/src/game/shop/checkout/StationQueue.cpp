@@ -7,15 +7,14 @@
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
-#include <Unreal/UClass.hpp>
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <map>
 #include <string>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 namespace gsscoop::game
 {
@@ -25,7 +24,7 @@ using namespace cash;
 
 std::vector<std::pair<core::NetId, UObject*>> stations_of(const EntityRegistry& entities, const wchar_t* native_class)
 {
-    static std::map<std::wstring, UClass*> classes;  // native classes never unload
+    static std::map<std::wstring, UClass*> classes; // native classes never unload
     UClass*& cls = classes[native_class];
     if (!cls)
     {
@@ -49,10 +48,10 @@ bool give_station_task(ReplicaSpawner& classes, const char* task_class, UObject*
     UObject* statics =
         UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
     FunctionCall spawn(statics, STR("SpawnObject"));
-    UObject* task = cls && spawn.set<UObject*>("ObjectClass", cls) && spawn.set<UObject*>("Outer", replica) &&
-                            spawn.invoke()
-                        ? spawn.get<UObject*>("ReturnValue").value_or(nullptr)
-                        : nullptr;
+    UObject* task =
+        cls && spawn.set<UObject*>("ObjectClass", cls) && spawn.set<UObject*>("Outer", replica) && spawn.invoke()
+            ? spawn.get<UObject*>("ReturnValue").value_or(nullptr)
+            : nullptr;
     if (!task)
     {
         return false;

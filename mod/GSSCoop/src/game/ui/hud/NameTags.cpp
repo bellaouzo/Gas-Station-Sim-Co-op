@@ -17,7 +17,7 @@ namespace
 using core::Vec3;
 
 constexpr float k_marker_alpha = 0.9f;
-constexpr float k_chevron_room = 13.f;  // chevron (7) plus its gap to the chip (6)
+constexpr float k_chevron_room = 13.f; // chevron (7) plus its gap to the chip (6)
 
 Vec3 sub(Vec3 a, Vec3 b)
 {
@@ -73,7 +73,7 @@ float tag_alpha(float d)
 {
     if (d < 1.5f)
     {
-        return 0.35f;  // someone right in front of you shouldn't hide them
+        return 0.35f; // someone right in front of you shouldn't hide them
     }
     if (d < 3)
     {
@@ -91,7 +91,7 @@ struct Tag
 {
     const NameTag* source{};
     Point anchor;
-    float dist{};  // metres; negative when the camera is unknown
+    float dist{}; // metres; negative when the camera is unknown
     std::optional<int> ping;
     Rect box;
 
@@ -275,7 +275,7 @@ void draw_name_tags(HudCanvas& canvas, const HudIcons& icons, const std::vector<
         else if (cam)
         {
             Point dir = unit(Point{dot(rel, cam->right), -dot(rel, cam->up)});
-            dir.y = std::max(dir.y, 0.35f);  // behind you reads as below, not above
+            dir.y = std::max(dir.y, 0.35f); // behind you reads as below, not above
             markers.push_back({&tag, unit(dir), dist});
         }
     }

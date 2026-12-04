@@ -20,7 +20,7 @@ class EnetTransport final : public core::Transport
 {
   public:
     EnetTransport();
-    ~EnetTransport() override;  // calls stop()
+    ~EnetTransport() override; // calls stop()
 
     EnetTransport(const EnetTransport&) = delete;
     EnetTransport& operator=(const EnetTransport&) = delete;

@@ -10,7 +10,6 @@
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
 #include <vector>
 
 namespace gsscoop::game
@@ -65,7 +64,7 @@ int remove_local_customers()
             continue;
         }
         const FWeakObjectPtr car(actor_field(pawn, STR("Vehicle")));
-        FunctionCall(pawn, STR("DestroySelf")).invoke();  // the game's own despawn, which ends its tasks
+        FunctionCall(pawn, STR("DestroySelf")).invoke(); // the game's own despawn, which ends its tasks
         if (auto* left = static_cast<AActor*>(car.Get()))
         {
             left->K2_DestroyActor();
@@ -77,7 +76,8 @@ int remove_local_customers()
 
 std::uint8_t vehicle_setup(UObject* car)
 {
-    const auto* setup = car ? car->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("VehicleOptymalizeType")) : nullptr;
+    const auto* setup =
+        car ? car->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("VehicleOptymalizeType")) : nullptr;
     return setup && *setup <= core::k_max_vehicle_setup ? *setup : 0;
 }
 

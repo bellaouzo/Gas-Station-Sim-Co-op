@@ -1,19 +1,18 @@
 #include "CoopController.h"
 
+#include "common/Ini.h"
+#include "common/Platform.h"
+#include "core/session/SessionPump.h"
+#include "core/sync/Authority.h"
+#include "core/Version.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookProbe.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
-#include "core/session/SessionPump.h"
-#include "core/sync/Authority.h"
-#include "core/Version.h"
-#include "common/Ini.h"
-#include "common/Platform.h"
-
-#include <Unreal/World.hpp>
 
 #include <format>
 #include <type_traits>
+#include <Unreal/World.hpp>
 #include <variant>
 
 namespace gsscoop::game
@@ -94,7 +93,7 @@ void CoopController::tick()
     handle_menu(now);
     tick_world_join(now);
     m_sync.set_suppressing(core::suppression_active(m_suppress_mode, m_session != nullptr,
-                                                   m_session ? m_session->role() : core::Role::Host));
+                                                    m_session ? m_session->role() : core::Role::Host));
     update_ui(now);
     if (m_sync.puppet_sweep_due() && in_game_world(now))
     {
@@ -140,18 +139,18 @@ void CoopController::check_join_deadline(double now)
     {
         return;
     }
-    log_error("session", std::format("{} answered but never accepted the join; is it running the same GSSCoop?",
-                                     host_address()));
+    log_error("session",
+              std::format("{} answered but never accepted the join; is it running the same GSSCoop?", host_address()));
     leave_host("no answer from the host", false, now);
 }
 
 std::string CoopController::host_address() const
 {
-    return m_net.using_steam() ? std::string("the host over Steam") : std::format("{}:{}", m_config.join_address, m_config.port);
+    return m_net.using_steam() ? std::string("the host over Steam")
+                               : std::format("{}:{}", m_config.join_address, m_config.port);
 }
 
-void CoopController::request_action(core::ActionId action, core::NetId entity, core::Bytes args,
-                                    core::ActionDone done)
+void CoopController::request_action(core::ActionId action, core::NetId entity, core::Bytes args, core::ActionDone done)
 {
     m_sync.request_action(m_session.get(), action, entity, std::move(args), std::move(done), platform::now_seconds());
 }
@@ -193,9 +192,9 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     m_join_deadline = now + m_net.connect_timeout_seconds() + k_handshake_grace;
     if (role == core::Role::Host)
     {
-        log_info("session", std::format("hosting on {}UDP port {} (map '{}', protocol {})",
-                                        m_net.using_steam() ? "Steam and " : "", m_config.port, map,
-                                        core::k_protocol_version));
+        log_info("session",
+                 std::format("hosting on {}UDP port {} (map '{}', protocol {})",
+                             m_net.using_steam() ? "Steam and " : "", m_config.port, map, core::k_protocol_version));
         if (m_host_code.empty())
         {
             m_ui.toast(m_net.can_invite() || m_net.using_steam() ? "Hosting. Invite friends from the Steam overlay"
@@ -205,8 +204,8 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     }
     else
     {
-        log_info("session", std::format("joining {} (gives up after {} s)...", host_address(),
-                                        m_net.connect_timeout_seconds()));
+        log_info("session",
+                 std::format("joining {} (gives up after {} s)...", host_address(), m_net.connect_timeout_seconds()));
     }
     return true;
 }
@@ -279,7 +278,7 @@ void CoopController::pump_network(double now)
         {
             apply(event, now);
         }
-        return m_session != nullptr;  // apply() may have ended the session
+        return m_session != nullptr; // apply() may have ended the session
     });
 }
 
@@ -305,8 +304,9 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             }
             else if constexpr (std::is_same_v<T, core::ev::DlcMismatch>)
             {
-                log_warn("session", std::format("{} has a different DLC set ({} only on the host, {} only on the client)",
-                                                e.name, e.only_host.size(), e.only_client.size()));
+                log_warn("session",
+                         std::format("{} has a different DLC set ({} only on the host, {} only on the client)", e.name,
+                                     e.only_host.size(), e.only_client.size()));
             }
             else if constexpr (std::is_same_v<T, core::ev::Truncated>)
             {
@@ -364,7 +364,7 @@ void CoopController::return_to_menu(bool joined, double now)
 {
     if ((!joined && !m_config.load_host_world) || !in_game_world(now))
     {
-        return;  // still in its own untouched world, or already out of it
+        return; // still in its own untouched world, or already out of it
     }
     // The world here is the host's (or this player's own with the host's changes), and the game won't
     // keep any of it, so playing on would be lost work.
@@ -402,8 +402,8 @@ void CoopController::serve_waiting_worlds(double now)
             m_session->serve_world(peer, save->data, save->file);
             continue;
         }
-        log_error("session", std::format("can't send {} your save ({}); save the game once and try again", name,
-                                         error));
+        log_error("session",
+                  std::format("can't send {} your save ({}); save the game once and try again", name, error));
         m_session->refuse_world(peer, "the host has no save to send (" + error + "); the host should save once");
     }
 }

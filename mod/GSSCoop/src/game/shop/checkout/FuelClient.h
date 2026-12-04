@@ -7,10 +7,9 @@
 #include "core/sync/ServeClaims.h"
 #include "game/engine/ReplicaSpawn.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <map>
 #include <set>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
 namespace RC::Unreal
@@ -37,7 +36,7 @@ class FuelClient
     void detach();
 
     void tick(double now, core::Outbox& out);
-    void on_customer_gone(core::NetId id);  // before the replica goes
+    void on_customer_gone(core::NetId id); // before the replica goes
     // A replica's task ended here. Reports it if it was fuelled at a pump; true for any replica.
     bool on_task_result(HookCall& call);
     // For the Serve action: holding this pump's nozzle while a host customer is its queued customer.
@@ -48,7 +47,7 @@ class FuelClient
     {
         core::NetId customer{core::k_no_entity};
         RC::Unreal::FWeakObjectPtr replica;
-        RC::Unreal::FWeakObjectPtr car;  // its replica car, once prepared
+        RC::Unreal::FWeakObjectPtr car; // its replica car, once prepared
         bool logged_lost{};
     };
 
@@ -62,11 +61,11 @@ class FuelClient
     void track_serving();
     void end_fill(core::NetId pump, core::NetId customer);
     bool is_replica_task(HookCall& call) const;
-    bool staged_replica(RC::Unreal::UObject* actor) const;  // queued at a pump and not reported yet
+    bool staged_replica(RC::Unreal::UObject* actor) const; // queued at a pump and not reported yet
 
-    std::map<core::NetId, Staged> m_staged;  // by pump
-    std::set<core::NetId> m_reported;        // customers whose fill went to the host
-    std::set<core::NetId> m_failed;          // customers that couldn't be staged
+    std::map<core::NetId, Staged> m_staged; // by pump
+    std::set<core::NetId> m_reported;       // customers whose fill went to the host
+    std::set<core::NetId> m_failed;         // customers that couldn't be staged
     std::vector<core::Message> m_outgoing;
     core::ServeTracker m_serve;
     double m_next_refresh{};

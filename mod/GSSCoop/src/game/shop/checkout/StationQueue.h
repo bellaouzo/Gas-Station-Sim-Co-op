@@ -23,7 +23,7 @@ inline constexpr const char* k_fuel_task_name = "TakeFuel_C";
 
 // The registered stations of a native class, e.g. STR("/Script/GSS2.FuelStation").
 std::vector<std::pair<core::NetId, RC::Unreal::UObject*>> stations_of(const EntityRegistry& entities,
-                                                                     const wchar_t* native_class);
+                                                                      const wchar_t* native_class);
 
 // Spawns task_class (outer: the replica) aimed at the station and makes it the replica's current task.
 bool give_station_task(ReplicaSpawner& classes, const char* task_class, RC::Unreal::UObject* replica,

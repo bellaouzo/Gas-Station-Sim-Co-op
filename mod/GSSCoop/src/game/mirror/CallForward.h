@@ -1,8 +1,8 @@
 #pragma once
-#include "MirrorTargets.h"
 #include "core/protocol/MirrorMessages.h"
 #include "core/protocol/Protocol.h"
 #include "game/SyncSystem.h"
+#include "MirrorTargets.h"
 #include "platform/Config.h"
 
 #include <cstddef>
@@ -39,7 +39,7 @@ class CallForward final : public SyncSystem
     void routes(SyncRouter& router) override;
     void start(SyncContext& ctx) override;
     void stop() override;
-    void tick(SyncContext& ctx) override;  // host: sends the calls
+    void tick(SyncContext& ctx) override; // host: sends the calls
 
   private:
     enum Problem
@@ -57,7 +57,7 @@ class CallForward final : public SyncSystem
         Sent,
     };
 
-    void on_call(EntityRegistry& entities, const core::ForwardedCallMsg& msg, double now);  // client
+    void on_call(EntityRegistry& entities, const core::ForwardedCallMsg& msg, double now); // client
     void on_pre(std::uint16_t index, HookCall& call);
     void on_post(std::uint16_t index);
     bool on_block(std::uint16_t index);

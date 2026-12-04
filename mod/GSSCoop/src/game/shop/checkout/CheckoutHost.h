@@ -50,11 +50,11 @@ class CheckoutHost
     void poll_claims();
     RC::Unreal::UObject* task_at(core::NetId customer, core::NetId station) const;
 
-    std::map<core::NetId, core::CheckoutBasketMsg> m_sent;  // last basket per register
-    std::map<core::NetId, double> m_waiting_since;          // when a customer became next in line
-    std::set<core::NetId> m_served;                         // customers a client checked out
-    core::ServeClaims m_claims;                             // customers a client is checking out now
-    std::set<core::NetId> m_claim_logged;                   // claims whose assistant was lost, logged once
+    std::map<core::NetId, core::CheckoutBasketMsg> m_sent; // last basket per register
+    std::map<core::NetId, double> m_waiting_since;         // when a customer became next in line
+    std::set<core::NetId> m_served;                        // customers a client checked out
+    core::ServeClaims m_claims;                            // customers a client is checking out now
+    std::set<core::NetId> m_claim_logged;                  // claims whose assistant was lost, logged once
     double m_next_poll{};
     EntityRegistry* m_entities{};
     CustomerShare* m_customers{};

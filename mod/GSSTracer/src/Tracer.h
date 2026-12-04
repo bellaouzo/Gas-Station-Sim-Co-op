@@ -30,7 +30,7 @@ struct TracerConfig
     bool hook_events{true};
     std::string native_prefix{"/Script/GSS2."};
     double baseline_seconds{5.0};
-    std::vector<std::string> param_functions;  // log arguments for paths containing one of these
+    std::vector<std::string> param_functions; // log arguments for paths containing one of these
     std::size_t max_value_chars{120};
 };
 
@@ -85,7 +85,7 @@ class Tracer
     TracerConfig m_config;
     TraceFilter m_filter;
 
-    std::mutex m_mutex;  // guards everything below that hook callbacks touch
+    std::mutex m_mutex; // guards everything below that hook callbacks touch
     std::unordered_map<RC::Unreal::UFunction*, FnInfo> m_functions;
     std::string m_buffer;
     std::ofstream m_out;
@@ -93,7 +93,7 @@ class Tracer
     double m_t0{};
     double m_now{};
     std::uint64_t m_frame{};
-    std::uint64_t m_seen[3]{};  // raw calls while active, indexed E, S, N
+    std::uint64_t m_seen[3]{}; // raw calls while active, indexed E, S, N
     std::uint64_t m_lines{};
 
     std::atomic<bool> m_recording{false};

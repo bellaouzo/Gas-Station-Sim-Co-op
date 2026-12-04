@@ -1,20 +1,19 @@
 #include "CallForward.h"
 
-#include "MirrorTables.h"
 #include "core/sync/FieldSync.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/PropertyText.h"
+#include "MirrorTables.h"
 
+#include <algorithm>
+#include <format>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <algorithm>
-#include <format>
 
 namespace gsscoop::game
 {
@@ -278,8 +277,8 @@ void CallForward::problem(std::uint16_t index, Problem kind, const std::string& 
     {
         return;
     }
-    const std::string name = index < call_entries().size() ? std::string(call_entries()[index].path)
-                                                            : std::format("call {}", index);
+    const std::string name =
+        index < call_entries().size() ? std::string(call_entries()[index].path) : std::format("call {}", index);
     if (kind == Blocked || kind == Replayed || kind == Sent)
     {
         log_info(k_system, std::format("{}: {}", name, what));

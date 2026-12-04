@@ -1,15 +1,14 @@
 #pragma once
 // game thread only
-#include "core/sync/EntityTable.h"
 #include "core/protocol/Protocol.h"
 #include "core/session/Session.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
+#include "core/sync/EntityTable.h"
 
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
 namespace RC::Unreal

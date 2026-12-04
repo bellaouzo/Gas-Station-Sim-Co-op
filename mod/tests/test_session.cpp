@@ -1,9 +1,8 @@
 #include "Check.h"
-#include "SessionLoopback.h"
-
 #include "core/session/Session.h"
 #include "core/session/SessionPump.h"
 #include "core/Version.h"
+#include "SessionLoopback.h"
 
 #include <algorithm>
 #include <memory>
@@ -31,9 +30,9 @@ TEST(session_happy_path_handshake)
     const auto b = lb.connect("Bob");
     CHECK_EQ(lb.client(b).session.local_id(), 3);
     joined = events_of<ev::RemoteJoined>(lb.client(b).events);
-    CHECK_EQ(joined.size(), std::size_t{2});  // host + Alice
+    CHECK_EQ(joined.size(), std::size_t{2}); // host + Alice
     CHECK(joined.size() == 2 && joined[0].player.id == 1 && joined[1].player.id == 2);
-    joined = take_of<ev::RemoteJoined>(lb.client(a));  // Alice hears about Bob
+    joined = take_of<ev::RemoteJoined>(lb.client(a)); // Alice hears about Bob
     CHECK(joined.size() == 1 && joined[0].player.id == 3 && joined[0].player.name == "Bob");
     CHECK_EQ(lb.host().session.remote_count(), std::size_t{2});
     CHECK_EQ(lb.client(a).session.remote_count(), std::size_t{2});
@@ -68,7 +67,7 @@ TEST(session_map_mismatch_rejected)
     const auto rejected = events_of<ev::Rejected>(lb.client(a).events);
     CHECK(rejected.size() == 1 && rejected[0].reason == RejectReason::MapMismatch);
     CHECK(!lb.client(a).session.active());
-    CHECK_EQ(events_of<ev::Ended>(lb.client(a).events).size(), std::size_t{1});  // host dropped us
+    CHECK_EQ(events_of<ev::Ended>(lb.client(a).events).size(), std::size_t{1}); // host dropped us
     CHECK(events_of<ev::Welcomed>(lb.client(a).events).empty());
     CHECK(events_of<ev::RemoteJoined>(lb.host().events).empty());
     CHECK_EQ(lb.host().session.remote_count(), std::size_t{0});
@@ -184,7 +183,7 @@ TEST(session_host_overwrites_spoofed_id)
     lb.connect("B");
     clear_all(lb, 2);
 
-    const PlayerTransform spoof{k_host_player, 7, 3.0, pose_at(5.0f)};  // A (id 2) claims to be the host
+    const PlayerTransform spoof{k_host_player, 7, 3.0, pose_at(5.0f)}; // A (id 2) claims to be the host
     lb.host().session.handle({Kind::Received, Loopback::peer_of(0), encode(TransformMsg{spoof})});
     CHECK_EQ(lb.host().transport.sent.size(), std::size_t{1});
     if (!lb.host().transport.sent.empty())
@@ -209,13 +208,13 @@ TEST(session_client_disconnect_notifies_everyone)
     }
     clear_all(lb, 3);
 
-    lb.drop(1);  // B (id 3) leaves
+    lb.drop(1); // B (id 3) leaves
     CHECK(has_left(lb.host().events, 3));
     CHECK_EQ(events_of<ev::RemoteLeft>(lb.host().events).size(), std::size_t{1});
     CHECK(has_left(lb.client(0).events, 3));
     CHECK(has_left(lb.client(2).events, 3));
     CHECK_EQ(lb.host().session.remote_count(), std::size_t{2});
-    CHECK_EQ(lb.client(0).session.remote_count(), std::size_t{2});  // host + C
+    CHECK_EQ(lb.client(0).session.remote_count(), std::size_t{2}); // host + C
     CHECK_EQ(events_of<ev::Ended>(lb.client(1).events).size(), std::size_t{1});
     CHECK(events_of<ev::Ended>(lb.client(0).events).empty());
 }
@@ -263,7 +262,7 @@ TEST(session_client_unreachable_host_ends)
 {
     FakeTransport transport;
     Session client(transport, SessionConfig{Role::Client, "A"});
-    client.handle({Kind::Disconnected, 9, {}});  // connect failed before Connected
+    client.handle({Kind::Disconnected, 9, {}}); // connect failed before Connected
     const auto ended = events_of<ev::Ended>(client.take_events());
     CHECK(ended.size() == 1 && ended[0].reason == "could not reach the host" && !ended[0].reached_host);
     CHECK(ended.size() == 1 && !ended[0].was_joined);
@@ -314,7 +313,7 @@ TEST(session_transforms_before_welcome_ignored)
     client.handle({Kind::Received, k_host_peer, encode(TransformMsg{PlayerTransform{1, 1, 0.0, pose_at(1.0f)}})});
     CHECK(events_of<ev::RemoteTransform>(client.take_events()).empty());
     client.send_local_pose(pose_at(1.0f), 0.0);
-    CHECK_EQ(client_transport.sent.size(), std::size_t{1});  // only the Hello
+    CHECK_EQ(client_transport.sent.size(), std::size_t{1}); // only the Hello
 
     // host with a connected peer that never said Hello
     Loopback lb;
@@ -332,7 +331,7 @@ TEST(session_client_drops_transforms_of_players_that_left)
     Loopback lb;
     lb.connect("A");
     lb.connect("B");
-    lb.drop(1);  // B (id 3) leaves; its last relayed pose arrives after the PlayerLeft
+    lb.drop(1); // B (id 3) leaves; its last relayed pose arrives after the PlayerLeft
     clear_all(lb, 2);
 
     const PlayerTransform from_b{3, 9, 1.0, pose_at(3.0f)};
@@ -404,8 +403,11 @@ TEST(session_pump_sends_one_snapshot_per_joiner_when_an_id_is_reused)
     FakeTransport net;
     Session host(net, SessionConfig{Role::Host, "Host"});
     host.set_map("Station");
-    std::vector<TransportEvent> batch{{Kind::Connected, 10, {}}, hello_from(10, "A"), {Kind::Disconnected, 10, {}},
-                                      {Kind::Connected, 11, {}}, hello_from(11, "B")};
+    std::vector<TransportEvent> batch{{Kind::Connected, 10, {}},
+                                      hello_from(10, "A"),
+                                      {Kind::Disconnected, 10, {}},
+                                      {Kind::Connected, 11, {}},
+                                      hello_from(11, "B")};
     pump_session(host, batch, [&](const SessionEvent& e) {
         if (const auto* j = std::get_if<ev::RemoteJoined>(&e))
         {
@@ -423,8 +425,8 @@ TEST(session_pump_stops_when_apply_ends_the_session)
     Session host(net, SessionConfig{Role::Host, "Host"});
     host.set_map("Station");
     int applied = 0;
-    std::vector<TransportEvent> batch{{Kind::Connected, 10, {}}, hello_from(10, "A"), {Kind::Connected, 11, {}},
-                                      hello_from(11, "B")};
+    std::vector<TransportEvent> batch{
+        {Kind::Connected, 10, {}}, hello_from(10, "A"), {Kind::Connected, 11, {}}, hello_from(11, "B")};
     const bool alive = pump_session(host, batch, [&](const SessionEvent&) { return ++applied < 1; });
     CHECK(!alive);
     CHECK_EQ(applied, 1);

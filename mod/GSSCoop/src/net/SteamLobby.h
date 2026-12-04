@@ -20,13 +20,33 @@ namespace gsscoop::net
 
 namespace lobby_ev
 {
-struct Hosting { std::uint64_t lobby_id; };
-struct HostFailed { std::string reason; };
-struct JoinReady { std::uint64_t host_steam_id; std::uint64_t lobby_id; std::string room; };
-struct JoinFailed { std::string reason; };
-struct InviteAccepted { std::uint64_t lobby_id; };  // the player accepted an invite or clicked "Join game"
+struct Hosting
+{
+    std::uint64_t lobby_id;
+};
+struct HostFailed
+{
+    std::string reason;
+};
+struct JoinReady
+{
+    std::uint64_t host_steam_id;
+    std::uint64_t lobby_id;
+    std::string room;
+};
+struct JoinFailed
+{
+    std::string reason;
+};
+struct InviteAccepted
+{
+    std::uint64_t lobby_id;
+}; // the player accepted an invite or clicked "Join game"
 // The host left the lobby we joined: it stopped hosting, closed the game, crashed or went offline.
-struct HostLeft { std::uint64_t lobby_id; };
+struct HostLeft
+{
+    std::uint64_t lobby_id;
+};
 } // namespace lobby_ev
 
 using LobbyEvent = std::variant<lobby_ev::Hosting, lobby_ev::HostFailed, lobby_ev::JoinReady, lobby_ev::JoinFailed,
@@ -36,7 +56,7 @@ class SteamLobby
 {
   public:
     explicit SteamLobby(platform::SteamCallbacks& callbacks);
-    ~SteamLobby();  // calls leave()
+    ~SteamLobby(); // calls leave()
 
     SteamLobby(const SteamLobby&) = delete;
     SteamLobby& operator=(const SteamLobby&) = delete;
@@ -44,8 +64,8 @@ class SteamLobby
     static constexpr const char* k_proto_key = "gsscoop_proto";
     static constexpr const char* k_mod_key = "gsscoop_mod";
     static constexpr const char* k_host_key = "host";
-    static constexpr const char* k_room_key = "gsscoop_room";  // friends only, so the room code can ride along
-    static constexpr const char* k_code_key = "gsscoop_code";  // public lobbies: room_code_key of the code
+    static constexpr const char* k_room_key = "gsscoop_room"; // friends only, so the room code can ride along
+    static constexpr const char* k_code_key = "gsscoop_code"; // public lobbies: room_code_key of the code
     static constexpr std::string_view k_connect_arg = "+gsscoop_lobby";
 
     // false if Steam could not start the request; otherwise Hosting or HostFailed follows. by_code makes
@@ -92,11 +112,11 @@ class SteamLobby
     int m_member_handle{};
 
     std::uint64_t m_lobby{};
-    std::uint64_t m_host{};  // joined lobbies only
+    std::uint64_t m_host{}; // joined lobbies only
     std::string m_room;
     bool m_by_code{};
-    std::string m_searching;  // the code a lobby search is running for
-    std::string m_join_room;  // the code typed for the lobby being joined, which public lobbies don't carry
+    std::string m_searching; // the code a lobby search is running for
+    std::string m_join_room; // the code typed for the lobby being joined, which public lobbies don't carry
     bool m_hosting{};
     bool m_creating{};
     std::uint64_t m_joining{};

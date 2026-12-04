@@ -3,14 +3,13 @@
 // Steam invite or room code to host, Steam friend or room code to join, and a text box for the code.
 // Below them a status line shows a join in progress or the last problem, since the HUD isn't drawn here.
 // They are rebuilt every time the menu is, since they die with the menu map. Game thread only.
-#include "MenuStyle.h"
 #include "core/UiState.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
+#include "MenuStyle.h"
 
 #include <array>
 #include <optional>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -32,13 +31,13 @@ class MainMenuButtons
         HostCode,
         JoinFriend,
         JoinCode,
-        Cancel,  // stop the join that is running
+        Cancel, // stop the join that is running
     };
 
     struct Choice
     {
         Click click{Click::None};
-        std::string code;  // JoinCode only
+        std::string code; // JoinCode only
     };
 
     void install(HookRegistry& hooks);
@@ -91,7 +90,7 @@ class MainMenuButtons
     RC::Unreal::FWeakObjectPtr m_code_box;
     StatusLine m_status_line;
     core::UiState::MenuLine m_status;
-    core::UiState::MenuLine m_shown;  // what the status line shows now
+    core::UiState::MenuLine m_shown; // what the status line shows now
     Page m_page{Page::Main};
     std::optional<Item> m_pressed;
     bool m_focus_pending{};

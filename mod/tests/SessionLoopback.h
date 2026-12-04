@@ -1,9 +1,8 @@
 #pragma once
 // Host and client Sessions over a fake transport, delivered in memory.
 #include "Check.h"
-#include "StubTransport.h"
-
 #include "core/session/Session.h"
+#include "StubTransport.h"
 
 #include <algorithm>
 #include <memory>
@@ -57,8 +56,8 @@ struct Node
     std::vector<SessionEvent> events;
 };
 
-inline constexpr PeerId k_host_peer = 1;     // how every client's transport names the host
-inline constexpr PeerId k_first_peer = 100;  // clients are 100, 101, ... on the host side
+inline constexpr PeerId k_host_peer = 1;    // how every client's transport names the host
+inline constexpr PeerId k_first_peer = 100; // clients are 100, 101, ... on the host side
 
 // Host and N client Sessions wired together in memory.
 class Loopback

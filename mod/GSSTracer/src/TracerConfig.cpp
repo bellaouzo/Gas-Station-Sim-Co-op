@@ -9,7 +9,8 @@ namespace gsstracer
 namespace
 {
 
-constexpr const char* k_default_ini = R"(; GSSTracer configuration (research tool). Delete this file to regenerate defaults.
+constexpr const char* k_default_ini =
+    R"(; GSSTracer configuration (research tool). Delete this file to regenerate defaults.
 ; Keys (only when this game window has focus):
 ;   F2  start/stop recording -> Mods\GSSTracer\traces\trace-<time>.log
 ;   F3  baseline: mute everything that fires during the next few seconds (stand still first)

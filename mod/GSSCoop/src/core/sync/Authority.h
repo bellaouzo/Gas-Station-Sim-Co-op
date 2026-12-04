@@ -8,7 +8,7 @@ enum class SuppressMode
 {
     Off = 0,
     Client = 1,
-    Always = 2,  // single instance testing, no session needed
+    Always = 2, // single instance testing, no session needed
 };
 
 SuppressMode suppress_mode_from_int(int value);

@@ -41,7 +41,8 @@ bool EnetTransport::start_host(std::uint16_t port, int max_clients, std::string&
     ENetAddress address{};
     address.host = ENET_HOST_ANY;
     address.port = port;
-    const auto peer_count = static_cast<std::size_t>(std::clamp(max_clients, 1, static_cast<int>(ENET_PROTOCOL_MAXIMUM_PEER_ID)));
+    const auto peer_count =
+        static_cast<std::size_t>(std::clamp(max_clients, 1, static_cast<int>(ENET_PROTOCOL_MAXIMUM_PEER_ID)));
     ENetHost* host = enet_host_create(&address, peer_count, core::k_channel_count, 0, 0);
     if (host == nullptr)
     {
@@ -111,11 +112,11 @@ bool EnetTransport::start_client(const std::string& host_name, std::uint16_t por
 void EnetTransport::stop()
 {
     Impl& impl = *m_impl;
-    m_running = false;  // send()/disconnect() drop from here on
+    m_running = false; // send()/disconnect() drop from here on
     if (impl.thread.joinable())
     {
         impl.quit = true;
-        impl.thread.join();  // the thread disconnects peers, then destroys the host
+        impl.thread.join(); // the thread disconnects peers, then destroys the host
     }
     impl.clear_queues();
     if (impl.enet_ref)

@@ -1,10 +1,9 @@
 #include "Check.h"
-#include "StubTransport.h"
-
-#include "core/sync/LockTable.h"
 #include "core/protocol/Protocol.h"
 #include "core/session/Session.h"
+#include "core/sync/LockTable.h"
 #include "core/Version.h"
+#include "StubTransport.h"
 
 #include <vector>
 
@@ -31,8 +30,8 @@ TEST(locks_first_claim_wins)
 {
     LockTable t;
     CHECK(t.claim(5, 1));
-    CHECK(t.claim(5, 1));   // already theirs
-    CHECK(!t.claim(5, 2));  // someone else holds it
+    CHECK(t.claim(5, 1));  // already theirs
+    CHECK(!t.claim(5, 2)); // someone else holds it
     CHECK_EQ(t.holder(5), PlayerId{1});
     CHECK(t.blocked_for(5, 2));
     CHECK(!t.blocked_for(5, 1));

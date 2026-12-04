@@ -18,8 +18,8 @@ inline constexpr ActionId k_action_serve = 1;
 // The action's entity is the host customer.
 struct ServeArgs
 {
-    NetId station{k_no_entity};  // the register or pump the client serves it at
-    bool serving{};              // true: the checkout started; false: it stopped without a result
+    NetId station{k_no_entity}; // the register or pump the client serves it at
+    bool serving{};             // true: the checkout started; false: it stopped without a result
 };
 
 Bytes encode_serve(const ServeArgs& args);

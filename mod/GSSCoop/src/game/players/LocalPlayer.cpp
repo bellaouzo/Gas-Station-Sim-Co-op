@@ -6,7 +6,6 @@
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <Unreal/World.hpp>
-
 #include <vector>
 
 namespace gsscoop::game
@@ -93,8 +92,8 @@ std::optional<bool> LocalPlayer::game_loading(double now)
 {
     RC::Unreal::UWorld* w = world(now);
     auto** instance = w ? w->GetValuePtrByPropertyNameInChain<UObject*>(STR("OwningGameInstance")) : nullptr;
-    auto* loading = instance && *instance ? (*instance)->GetValuePtrByPropertyNameInChain<bool>(STR("bIsGameLoading"))
-                                          : nullptr;
+    auto* loading =
+        instance && *instance ? (*instance)->GetValuePtrByPropertyNameInChain<bool>(STR("bIsGameLoading")) : nullptr;
     if (!loading)
     {
         return std::nullopt;

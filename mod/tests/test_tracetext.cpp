@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "TraceText.h"
 
 using gsstracer::clip;

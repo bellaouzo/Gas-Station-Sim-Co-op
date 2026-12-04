@@ -192,11 +192,11 @@ void SteamTransport::close_peer(core::PeerId peer, int reason, const char* debug
         was_connected = true;
     }
     m_unflushed.erase(peer);
-    m_net.flush(peer);  // queued packets (e.g. a Reject) go out before the close
+    m_net.flush(peer); // queued packets (e.g. a Reject) go out before the close
     m_net.close(peer, reason, debug, true);
     if (was_connected)
     {
-        push(TransportEvent::Kind::Disconnected, peer, {}, lost);  // Steam sends no status for a close we make
+        push(TransportEvent::Kind::Disconnected, peer, {}, lost); // Steam sends no status for a close we make
     }
 }
 
@@ -309,7 +309,7 @@ void SteamTransport::accept_incoming(HSteamNetConnection conn)
 {
     if (!m_net.accept(conn))
     {
-        m_net.close(conn, 0, "accept failed", false);  // usually already dead on arrival
+        m_net.close(conn, 0, "accept failed", false); // usually already dead on arrival
         return;
     }
     m_net.set_poll_group(conn, m_poll_group);
@@ -332,7 +332,7 @@ void SteamTransport::promote(HSteamNetConnection conn)
 
 void SteamTransport::closed_remotely(const StatusChange& change)
 {
-    pull_messages();  // whatever arrived before the close (e.g. a Reject) still reaches the game first
+    pull_messages(); // whatever arrived before the close (e.g. a Reject) still reaches the game first
     bool was_connected = false;
     if (m_hosting)
     {
@@ -341,7 +341,7 @@ void SteamTransport::closed_remotely(const StatusChange& change)
     }
     else
     {
-        was_connected = true;  // a failed connect is reported too, like ENet does
+        was_connected = true; // a failed connect is reported too, like ENet does
         m_server = steam::k_invalid_connection;
         m_connecting = false;
     }

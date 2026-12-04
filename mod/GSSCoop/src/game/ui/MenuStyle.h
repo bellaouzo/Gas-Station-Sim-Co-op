@@ -3,10 +3,9 @@
 // template button's font and colours through export text. Anything missing keeps the engine's default look.
 #include "core/UiState.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <string>
 #include <string_view>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -21,7 +20,7 @@ void style_code_box(RC::Unreal::UObject* text_box, RC::Unreal::UObject* template
 // The menu's status line, drawn like the HUD's toasts: a dark panel with an accent bar in the kind's colour.
 struct StatusLine
 {
-    RC::Unreal::FWeakObjectPtr panel;  // the widget that goes in the menu's button box
+    RC::Unreal::FWeakObjectPtr panel; // the widget that goes in the menu's button box
     RC::Unreal::FWeakObjectPtr accent;
     RC::Unreal::FWeakObjectPtr text;
 };

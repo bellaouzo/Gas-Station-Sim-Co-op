@@ -1,8 +1,7 @@
 #pragma once
 // The HUD's icon textures, imported from the mod's ui folder. Game thread only.
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <filesystem>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -28,7 +27,7 @@ class HudIcons
 
     std::filesystem::path m_dir;
     bool m_tried{};
-    RC::Unreal::FWeakObjectPtr m_players[2];  // 32 px, 64 px
+    RC::Unreal::FWeakObjectPtr m_players[2]; // 32 px, 64 px
     RC::Unreal::FWeakObjectPtr m_host[2];
 };
 

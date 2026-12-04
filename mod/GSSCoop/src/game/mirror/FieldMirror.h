@@ -1,8 +1,8 @@
 #pragma once
-#include "MirrorTargets.h"
 #include "core/protocol/MirrorMessages.h"
-#include "game/SyncSystem.h"
 #include "core/sync/FieldSync.h"
+#include "game/SyncSystem.h"
+#include "MirrorTargets.h"
 #include "platform/Config.h"
 
 #include <cstdint>
@@ -34,10 +34,10 @@ class FieldMirror final : public SyncSystem
     void stop() override;
 
     void tick(SyncContext& ctx) override;
-    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
 
   private:
-    void on_values(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now);  // client
+    void on_values(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now); // client
 
     enum Problem
     {

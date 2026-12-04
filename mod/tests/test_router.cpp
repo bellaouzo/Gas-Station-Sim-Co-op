@@ -1,8 +1,7 @@
 #include "Check.h"
-#include "SessionLoopback.h"
-
 #include "core/session/MessageRouter.h"
 #include "core/session/Outbox.h"
+#include "SessionLoopback.h"
 
 #include <string>
 #include <vector>
@@ -49,7 +48,7 @@ TEST(router_drops_messages_coming_the_wrong_way)
     CHECK(!router.route(log, Role::Client, k_host_player, MoneyDeltaMsg{5.f}));
     CHECK(!router.route(log, Role::Host, 2, MoneyStateMsg{1.f}));
     CHECK(router.route(log, Role::Client, k_host_player, MoneyStateMsg{1.f}));
-    CHECK(!router.route(log, Role::Host, 2, ShelfDeltaMsg{}));  // nobody takes it
+    CHECK(!router.route(log, Role::Host, 2, ShelfDeltaMsg{})); // nobody takes it
     CHECK(log.calls == std::vector<std::string>({"2:5", "state"}));
 }
 
@@ -79,7 +78,7 @@ TEST(outbox_sends_in_order_on_flush)
     out.to_player(3, MoneyStateMsg{2.f});
     out.broadcast_except(2, ItemTransformsMsg{2, 1, 1.0, {}}, Channel::Unreliable);
     out.broadcast(ItemGoneMsg{4}, Channel::Unreliable);
-    out.to_host(MoneyDeltaMsg{1.f});  // a host has no host: dropped
+    out.to_host(MoneyDeltaMsg{1.f}); // a host has no host: dropped
     CHECK_EQ(out.size(), std::size_t{5});
     CHECK(lb.host().transport.sent.empty());
     out.flush(lb.host().session);
@@ -87,8 +86,8 @@ TEST(outbox_sends_in_order_on_flush)
 
     const auto& sent = lb.host().transport.sent;
     CHECK_EQ(sent.size(), std::size_t{6});
-    const Channel channels[] = {Channel::Reliable, Channel::Reliable, Channel::Reliable, Channel::Unreliable,
-                                Channel::Unreliable, Channel::Unreliable};
+    const Channel channels[] = {Channel::Reliable,   Channel::Reliable,   Channel::Reliable,
+                                Channel::Unreliable, Channel::Unreliable, Channel::Unreliable};
     const PeerId peers[] = {Loopback::peer_of(0), Loopback::peer_of(1), Loopback::peer_of(1),
                             Loopback::peer_of(1), Loopback::peer_of(0), Loopback::peer_of(1)};
     for (std::size_t i = 0; i < sent.size() && i < 6; ++i)
@@ -111,7 +110,7 @@ TEST(outbox_client_sends_only_to_the_host)
     Outbox out;
     out.to_host(MoneyDeltaMsg{3.f});
     out.to_host(NozzlePoseMsg{}, Channel::Unreliable);
-    out.broadcast(MoneyStateMsg{1.f});  // a client can't broadcast: dropped
+    out.broadcast(MoneyStateMsg{1.f}); // a client can't broadcast: dropped
     out.flush(lb.client(0).session);
     const auto& sent = lb.client(0).transport.sent;
     CHECK_EQ(sent.size(), std::size_t{2});

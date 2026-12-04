@@ -30,19 +30,41 @@ struct SessionConfig
     Role role{Role::Host};
     std::string player_name{"Player"};
     GameIdentity identity{k_mod_version, 0, {}};
-    bool fetch_world{};  // client: only download the host's save, never join as a player
-    std::string room;    // host: required of every Hello unless empty; client: sent in its Hello
+    bool fetch_world{}; // client: only download the host's save, never join as a player
+    std::string room;   // host: required of every Hello unless empty; client: sent in its Hello
 };
 
 namespace ev
 {
-struct Welcomed { PlayerId your_id; };            // client only
-struct Rejected { RejectReason reason; std::string message; };
-struct RemoteJoined { PlayerInfo player; };
-struct RemoteLeft { PlayerId id; bool timed_out{}; };
-struct RemoteTransform { PlayerTransform transform; };
+struct Welcomed
+{
+    PlayerId your_id;
+}; // client only
+struct Rejected
+{
+    RejectReason reason;
+    std::string message;
+};
+struct RemoteJoined
+{
+    PlayerInfo player;
+};
+struct RemoteLeft
+{
+    PlayerId id;
+    bool timed_out{};
+};
+struct RemoteTransform
+{
+    PlayerTransform transform;
+};
 // Client only: the host left, dropped us or never answered. was_joined: the host had welcomed us.
-struct Ended { std::string reason; bool reached_host{true}; bool was_joined{}; };
+struct Ended
+{
+    std::string reason;
+    bool reached_host{true};
+    bool was_joined{};
+};
 // Never a reject. On the host: per joining player. On the client: after Welcome, player is the host.
 struct DlcMismatch
 {
@@ -53,16 +75,32 @@ struct DlcMismatch
 };
 // A shared-state message for the sync systems, which check its direction. from: the sending client on the
 // host, k_host_player on a client (relayed messages name their player inside).
-struct Received { PlayerId from; Message msg; };
-struct WorldRequested { PeerId peer; std::string name; };          // host only; answer with serve_world
-struct WorldReceived { Bytes data; std::string file; std::string map; }; // client with fetch_world
+struct Received
+{
+    PlayerId from;
+    Message msg;
+};
+struct WorldRequested
+{
+    PeerId peer;
+    std::string name;
+}; // host only; answer with serve_world
+struct WorldReceived
+{
+    Bytes data;
+    std::string file;
+    std::string map;
+}; // client with fetch_world
 // A message of this type was sent with a string or list cut short. Raised once per type and session.
-struct Truncated { MsgType type; };
+struct Truncated
+{
+    MsgType type;
+};
 } // namespace ev
 
-using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform,
-                                  ev::Ended, ev::DlcMismatch, ev::WorldRequested, ev::WorldReceived, ev::Truncated,
-                                  ev::Received>;
+using SessionEvent =
+    std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform, ev::Ended,
+                 ev::DlcMismatch, ev::WorldRequested, ev::WorldReceived, ev::Truncated, ev::Received>;
 
 class Session
 {
@@ -115,12 +153,12 @@ class Session
   private:
     struct Remote
     {
-        PeerId peer{};               // host only
-        PlayerId id{k_no_player};    // k_no_player until the host accepts its Hello
+        PeerId peer{};            // host only
+        PlayerId id{k_no_player}; // k_no_player until the host accepts its Hello
         std::string name;
-        bool fetching{};             // host only: asked for the save, not a player
+        bool fetching{}; // host only: asked for the save, not a player
         std::optional<WorldSender> sender;
-        std::optional<double> waiting_since;  // host only: set by tick, reset when a transfer moves on
+        std::optional<double> waiting_since; // host only: set by tick, reset when a transfer moves on
         std::uint32_t last_acked{};
     };
 
@@ -146,12 +184,12 @@ class Session
     SessionConfig m_config;
     std::string m_map;
     PlayerId m_local_id{k_no_player};
-    PeerId m_host_peer{};  // client only
-    bool m_connected{};    // client only, set once the transport reaches the host
-    bool m_ended{};        // client only: Ended was raised, so a later disconnect is not news
+    PeerId m_host_peer{}; // client only
+    bool m_connected{};   // client only, set once the transport reaches the host
+    bool m_ended{};       // client only: Ended was raised, so a later disconnect is not news
     std::uint32_t m_seq{};
     std::vector<Remote> m_remotes;
-    WorldReceiver m_world;  // client with fetch_world
+    WorldReceiver m_world; // client with fetch_world
     std::vector<SessionEvent> m_events;
     std::set<MsgType> m_truncated_types;
 };

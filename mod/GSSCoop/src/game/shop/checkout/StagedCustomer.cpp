@@ -9,11 +9,10 @@
 #include "game/engine/ReplicaSpawn.h"
 #include "StationQueue.h"
 
+#include <format>
 #include <Unreal/FMemory.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
-
-#include <format>
 #include <utility>
 #include <vector>
 
@@ -40,17 +39,17 @@ bool StagedCustomer::stage()
     UObject* replica = m_customers->replica(m_basket.customer);
     if (!station || !replica)
     {
-        return false;  // not spawned yet
+        return false; // not spawned yet
     }
     if (minigame_active(station))
     {
-        return false;  // this player is still checking someone out
+        return false; // this player is still checking someone out
     }
     if (!give_station_task(*m_classes, k_cash_task, replica, station))
     {
         m_failed = true;
-        log_warn(k_system, std::format("can't give customer {} a register task; it can't be served here",
-                                       m_basket.customer));
+        log_warn(k_system,
+                 std::format("can't give customer {} a register task; it can't be served here", m_basket.customer));
         return false;
     }
     log_info(k_system, "register before staging: " + register_state(station, replica));
@@ -69,9 +68,9 @@ bool StagedCustomer::stage()
     set_waiting(station, true);
     m_replica = FWeakObjectPtr(replica);
     m_queued = true;
-    log_info(k_system, std::format("host customer {} is at register {} with {}{}", m_basket.customer,
-                                   narrow(station->GetName()), describe(m_basket.items),
-                                   queued ? "" : " (AddToQueue failed)"));
+    log_info(k_system,
+             std::format("host customer {} is at register {} with {}{}", m_basket.customer, narrow(station->GetName()),
+                         describe(m_basket.items), queued ? "" : " (AddToQueue failed)"));
     log_info(k_system, "register after staging: " + register_state(station, replica));
     return true;
 }
@@ -114,7 +113,7 @@ void StagedCustomer::keep_at_head()
         return;
     }
     const bool checkout = minigame_active(station);
-    UObject* replica = m_customers->replica(m_basket.customer);  // a respawned replica is a new actor
+    UObject* replica = m_customers->replica(m_basket.customer); // a respawned replica is a new actor
     if (replica && queue_head(station) == replica)
     {
         return;
@@ -152,13 +151,13 @@ void StagedCustomer::keep_at_head()
 void StagedCustomer::report_lost_head(UObject* station, UObject* replica, bool checkout)
 {
     UObject* task = field_object(replica, STR("CurrentActiveTask"));
-    log_warn(k_system, std::format("register {} lost host customer {} {}; queue [{}], replica {}, "
-                                   "its task {}, its target {}; putting it back",
-                                   narrow(station->GetName()), m_basket.customer,
-                                   checkout ? "during the checkout" : "while it waited", queue_text(station),
-                                   replica == m_replica.Get() ? "unchanged" : "respawned",
-                                   task ? class_name(task) : "none",
-                                   field_object(replica, STR("TargetActor")) == station ? "this register" : "other"));
+    log_warn(k_system,
+             std::format("register {} lost host customer {} {}; queue [{}], replica {}, "
+                         "its task {}, its target {}; putting it back",
+                         narrow(station->GetName()), m_basket.customer,
+                         checkout ? "during the checkout" : "while it waited", queue_text(station),
+                         replica == m_replica.Get() ? "unchanged" : "respawned", task ? class_name(task) : "none",
+                         field_object(replica, STR("TargetActor")) == station ? "this register" : "other"));
 }
 
 void StagedCustomer::watch()
@@ -185,13 +184,14 @@ void StagedCustomer::watch()
                 owned += user && field_object(item, STR("OwnerCharacter")) == user ? 1 : 0;
             }
         }
-        state = std::format("checkout running, current user {} {}, belt {}, {} of {} belt products owned by the current "
-                            "user, to scan {}, on belt {}, scanned {}{}",
-                            user ? narrow(user->GetName()) : "none",
-                            user && user == m_replica.Get() ? "(the replica)" : "(NOT the replica)",
-                            timer && *timer ? "running" : "stopped", owned, belt,
-                            array_size(station, STR("ProductsToScan")), array_size(station, STR("ProductsOnBelt")),
-                            array_size(station, STR("ProductsAlreadyScanned")), m_leaving ? ", host customer left" : "");
+        state =
+            std::format("checkout running, current user {} {}, belt {}, {} of {} belt products owned by the current "
+                        "user, to scan {}, on belt {}, scanned {}{}",
+                        user ? narrow(user->GetName()) : "none",
+                        user && user == m_replica.Get() ? "(the replica)" : "(NOT the replica)",
+                        timer && *timer ? "running" : "stopped", owned, belt,
+                        array_size(station, STR("ProductsToScan")), array_size(station, STR("ProductsOnBelt")),
+                        array_size(station, STR("ProductsAlreadyScanned")), m_leaving ? ", host customer left" : "");
     }
     if (state != m_watched)
     {

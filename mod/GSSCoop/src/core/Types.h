@@ -10,13 +10,13 @@ namespace gsscoop::core
 {
 
 using Bytes = std::vector<std::uint8_t>;
-using PlayerId = std::uint8_t;  // 1 = host, 2..k_max_players = clients, 0 = none
-using PeerId = std::uint32_t;   // transport-level connection handle
+using PlayerId = std::uint8_t; // 1 = host, 2..k_max_players = clients, 0 = none
+using PeerId = std::uint32_t;  // transport-level connection handle
 
 inline constexpr PlayerId k_no_player = 0;
 inline constexpr PlayerId k_host_player = 1;
 
-using NetId = std::uint32_t;  // host-assigned entity id
+using NetId = std::uint32_t; // host-assigned entity id
 inline constexpr NetId k_no_entity = 0;
 
 struct Vec3
@@ -43,7 +43,7 @@ struct PlayerTransform
 {
     PlayerId id{k_no_player};
     std::uint32_t seq{};
-    double time{};  // sender clock, seconds
+    double time{}; // sender clock, seconds
     Pose pose;
 
     static constexpr auto k_fields =
@@ -54,7 +54,7 @@ struct PlayerView
 {
     PlayerId id{k_no_player};
     std::string name;
-    std::optional<int> ping_ms;  // round trip; none for ourselves
+    std::optional<int> ping_ms; // round trip; none for ourselves
     bool is_local{};
 };
 

@@ -1,10 +1,10 @@
 #pragma once
 // Turns session state and events into what the player sees: the status bar, messages, the player list
 // and name tags in game, and the snapshot the ImGui panel draws. Game thread only.
-#include "UiBridge.h"
 #include "core/session/Session.h"
 #include "core/UiState.h"
 #include "game/ui/hud/Overlay.h"
+#include "UiBridge.h"
 
 #include <filesystem>
 #include <map>
@@ -19,7 +19,7 @@ std::string sentence(std::string text);
 
 struct SessionView
 {
-    core::UiState::Status status;  // the player count is filled in from players
+    core::UiState::Status status; // the player count is filled in from players
     std::vector<core::PlayerView> players;
     std::vector<NameTag> name_tags;
     bool steam_available{};

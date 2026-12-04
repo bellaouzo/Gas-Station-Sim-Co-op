@@ -32,7 +32,7 @@ std::vector<std::uint8_t> read_save(const std::filesystem::path& path, std::uint
 struct WorldWrite
 {
     int files{};
-    std::string error;  // empty on success
+    std::string error; // empty on success
 };
 
 // Writes data over every world save for the same level as host_file, so whichever one Continue picks

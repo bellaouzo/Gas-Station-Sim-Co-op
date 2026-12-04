@@ -1,10 +1,10 @@
 #pragma once
 #include "Buildings.h"
+#include "core/session/Actions.h"
+#include "core/sync/BuildingSync.h"
+#include "game/SyncSystem.h"
 #include "LevelStreams.h"
 #include "MapUnlocks.h"
-#include "core/session/Actions.h"
-#include "game/SyncSystem.h"
-#include "core/sync/BuildingSync.h"
 
 #include <cstdint>
 #include <map>
@@ -33,7 +33,7 @@ class BuildingShare final : public SyncSystem
         core::ActionId action{};
         core::NetId entity{core::k_no_entity};
         core::Bytes args;
-        std::string what;  // for the log
+        std::string what; // for the log
     };
 
     explicit BuildingShare(PlayerActions& actions) : m_actions(actions) {}
@@ -44,7 +44,7 @@ class BuildingShare final : public SyncSystem
     void stop() override;
 
     void tick(SyncContext& ctx) override;
-    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
 
   private:
     // client, from the host

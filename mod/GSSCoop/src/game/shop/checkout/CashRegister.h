@@ -25,7 +25,7 @@ namespace gsscoop::game::cash
 inline constexpr const char* k_system = "checkout";
 inline constexpr const char* k_cash_task = "/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C";
 inline constexpr const char* k_cash_task_name = "GoToCash_C";
-inline constexpr std::uint8_t k_task_ignore = 2;  // ETaskResult::TaskIgnore
+inline constexpr std::uint8_t k_task_ignore = 2; // ETaskResult::TaskIgnore
 
 const char* result_text(std::uint8_t result);
 // The registers (ACashShop) among the registered stations.
@@ -33,7 +33,8 @@ std::vector<std::pair<core::NetId, RC::Unreal::UObject*>> registers(const Entity
 
 // ACashShop's basket arrays are TArray<FCashShopProduct>: UClass* ProductClass, int32 ItemAmount, int32 scanned.
 inline constexpr std::size_t k_product_size = 0x10;
-// AInteractableActor.Waypoints is TArray<FWayPoint>: AAICharacterBase* AICharacterBase, UArrowComponent* ArrowComponent.
+// AInteractableActor.Waypoints is TArray<FWayPoint>: AAICharacterBase* AICharacterBase, UArrowComponent*
+// ArrowComponent.
 inline constexpr std::size_t k_waypoint_size = 0x10;
 
 void set_object(RC::Unreal::UObject* obj, const wchar_t* field, RC::Unreal::UObject* value);

@@ -1,21 +1,20 @@
 #include "NozzleShare.h"
 
-#include "StationLocks.h"
 #include "core/Version.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "StationLocks.h"
 
+#include <format>
+#include <string>
 #include <Unreal/AActor.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <format>
-#include <string>
 
 namespace gsscoop::game
 {
@@ -68,8 +67,7 @@ void tie_hose(UObject* cable, UObject* pistol, UObject* pump)
     }
     FunctionCall tie(cable, STR("SetAttachEndTo"));
     const bool done = tie.set<UObject*>("Actor", pistol) &&
-                      tie.set<FName>("ComponentProperty", FName(STR("PistolCableLocation"), FNAME_Add)) &&
-                      tie.invoke();
+                      tie.set<FName>("ComponentProperty", FName(STR("PistolCableLocation"), FNAME_Add)) && tie.invoke();
     log_info(k_system, std::format("the hose of {} ended at {}; {}", name_of(pump),
                                    tied_to ? narrow(tied_to->GetName()) : "its pump",
                                    done ? "tied it to the nozzle" : "could not tie it to the nozzle"));
@@ -269,7 +267,7 @@ void NozzleShare::show(core::NetId station, core::PlayerId from, const core::Noz
     UObject* pistol = pistol_of(pump);
     if (!live_actor(pistol) || user_of(pistol))
     {
-        return;  // no nozzle here, or it is in the local player's hand
+        return; // no nozzle here, or it is in the local player's hand
     }
     auto [it, fresh] = m_shown.try_emplace(station);
     Shown& shown = it->second;
@@ -294,7 +292,7 @@ void NozzleShare::set_up(Shown& shown, UObject* pump, UObject* pistol)
     shown.pistol = FWeakObjectPtr(pistol);
     read_pose(pistol, shown.home.pos, shown.home.rot);
     shown.collision = ask_bool(pistol, STR("GetActorEnableCollision"), true);
-    set_collision(pistol, false);  // it would block the local player wherever the holder walks
+    set_collision(pistol, false); // it would block the local player wherever the holder walks
     UObject* cable = field_object(pump, STR("FuelCable"));
     shown.cable = cable ? FWeakObjectPtr(cable) : FWeakObjectPtr();
     if (!cable)

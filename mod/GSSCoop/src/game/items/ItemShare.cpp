@@ -1,18 +1,17 @@
 #include "ItemShare.h"
 
-#include "ItemActors.h"
 #include "common/Platform.h"
 #include "core/Version.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
-
-#include <Unreal/UObject.hpp>
-#include <Unreal/World.hpp>
+#include "ItemActors.h"
 
 #include <cmath>
 #include <format>
+#include <Unreal/UObject.hpp>
+#include <Unreal/World.hpp>
 
 namespace gsscoop::game
 {
@@ -221,11 +220,11 @@ void ItemShare::report_new(SyncContext& ctx, OwnedItem& item)
 {
     if (item.token != 0)
     {
-        return;  // waiting for the host's id
+        return; // waiting for the host's id
     }
     if (item.gone)
     {
-        item.done = true;  // put back before anyone heard of it
+        item.done = true; // put back before anyone heard of it
         return;
     }
     const std::string name = short_class_name(item.item_class);
@@ -235,12 +234,13 @@ void ItemShare::report_new(SyncContext& ctx, OwnedItem& item)
         // The player id in the top byte keeps tokens unique across clients.
         item.token = (std::uint32_t{m_local} << 24) | (++m_next_token & 0xFFFFFFu);
         ctx.out.to_host(core::ItemAnnounceMsg{item.token, item.item_class, item.pose.pos, item.pose.rot,
-                                                   item.from_world, item.origin});
+                                              item.from_world, item.origin});
         log_info(k_system, std::format("picked up a {} ({}); asking the host for its id", name, from));
         return;
     }
     item.id = m_entities->allocate_id();
-    m_table.put(item.id, core::ItemRecord{item.item_class, item.pose.pos, item.pose.rot, m_local, core::ItemPhase::Held});
+    m_table.put(item.id,
+                core::ItemRecord{item.item_class, item.pose.pos, item.pose.rot, m_local, core::ItemPhase::Held});
     m_replicas.bind(item.id, item.actor.Get());
     if (item.from_world)
     {
@@ -264,13 +264,13 @@ void ItemShare::report_phase(SyncContext& ctx, OwnedItem& item)
         const auto verdict = m_table.update(m_local, item.id, item.phase, pose.pos, pose.rot);
         if (verdict == core::ItemVerdict::Unknown)
         {
-            item.id = core::k_no_entity;  // registered again as a new item next tick
+            item.id = core::k_no_entity; // registered again as a new item next tick
             return;
         }
         if (verdict == core::ItemVerdict::Refused)
         {
-            log_info(k_system, std::format("player {} has item {}; let go of it", m_table.find(item.id)->owner,
-                                           item.id));
+            log_info(k_system,
+                     std::format("player {} has item {}; let go of it", m_table.find(item.id)->owner, item.id));
             m_held.drop(item, m_pawn.Get());
             m_replicas.taken_over(item.id);
             show(item.id);
@@ -335,7 +335,7 @@ void ItemShare::check_copies(SyncContext& ctx)
     {
         if (m_held.find(id))
         {
-            continue;  // its owner entry reports how it ended
+            continue; // its owner entry reports how it ended
         }
         const core::ItemRecord* r = m_table.find(id);
         m_replicas.forget(id);
@@ -352,7 +352,7 @@ void ItemShare::check_copies(SyncContext& ctx)
         }
         else if (m_respawned.insert(id).second)
         {
-            show(id);  // spawns it again, once
+            show(id); // spawns it again, once
         }
     }
 }
@@ -368,8 +368,8 @@ void ItemShare::make_copy(core::NetId id, const core::ItemRecord& record, bool f
     if (found)
     {
         m_replicas.bind(id, found);
-        log_info(k_system, std::format("item {} is this game's {} lying at {}", id,
-                                       short_class_name(record.item_class), where(origin)));
+        log_info(k_system, std::format("item {} is this game's {} lying at {}", id, short_class_name(record.item_class),
+                                       where(origin)));
         return;
     }
     m_replicas.spawn_copy(static_cast<UWorld*>(m_world.Get()), id, record);

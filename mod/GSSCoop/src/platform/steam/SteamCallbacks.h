@@ -24,7 +24,7 @@ class SteamCallbacks
     using ResultHandler = std::function<void(const void* payload, bool io_failure)>;
 
     SteamCallbacks();
-    ~SteamCallbacks();  // calls shutdown()
+    ~SteamCallbacks(); // calls shutdown()
 
     SteamCallbacks(const SteamCallbacks&) = delete;
     SteamCallbacks& operator=(const SteamCallbacks&) = delete;
@@ -81,13 +81,13 @@ class SteamCallbacks
     void deliver_result(const Pending& pending);
 
     std::mutex m_mutex;
-    std::vector<Pending> m_queue;  // guarded by m_mutex
-    bool m_closed{};               // guarded by m_mutex
+    std::vector<Pending> m_queue; // guarded by m_mutex
+    bool m_closed{};              // guarded by m_mutex
 
     std::unordered_map<int, std::unique_ptr<Slot>> m_listen_slots;
     std::vector<Listener> m_listeners;
     std::unordered_map<steam::SteamApiCall, Awaiting> m_awaiting;
-    std::vector<std::unique_ptr<Slot>> m_retired;  // fired call results, freed one drain later
+    std::vector<std::unique_ptr<Slot>> m_retired; // fired call results, freed one drain later
     int m_next_handle{1};
 };
 

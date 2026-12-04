@@ -17,7 +17,7 @@ namespace
 constexpr float k_top = 16.f;
 constexpr float k_height = 40.f;
 constexpr float k_gap = 10.f;
-constexpr float k_cell = 17.f;  // one room code character
+constexpr float k_cell = 17.f; // one room code character
 constexpr std::size_t k_max_code = 12;
 constexpr double k_sweep_seconds = 1.4;
 
@@ -26,8 +26,8 @@ struct Piece
     std::string text;
     float px;
     Color color;
-    float gap;  // space before it
-    bool divider;  // a divider sits in the middle of the gap
+    float gap;    // space before it
+    bool divider; // a divider sits in the middle of the gap
 };
 
 std::vector<Piece> body_pieces(const core::UiState::StatusView& view)

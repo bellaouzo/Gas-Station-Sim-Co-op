@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/Bytes.h"
 #include "core/protocol/Protocol.h"
 #include "core/sync/BuildingSync.h"
@@ -94,16 +93,16 @@ TEST(building_follower_waits_for_resolve)
     CHECK(none.empty());
     const auto ready = f.take_ready([](NetId id) { return id == 5; });
     CHECK_EQ(ready.size(), std::size_t{1});
-    CHECK_EQ(ready[0].level, 2);  // the newest wins
+    CHECK_EQ(ready[0].level, 2); // the newest wins
     CHECK_EQ(f.waiting(), std::size_t{1});
 }
 
 TEST(building_follower_reports_local_purchases_once)
 {
     BuildingFollower f;
-    CHECK(!f.local(5, 1).has_value());  // baseline from the host's save
+    CHECK(!f.local(5, 1).has_value()); // baseline from the host's save
     f.on_host(BuildingLevelMsg{5, 2, true});
-    CHECK(!f.local(5, 2).has_value());  // the host's own upgrade, applied here
+    CHECK(!f.local(5, 2).has_value()); // the host's own upgrade, applied here
     CHECK_EQ(f.local(5, 3).value_or(0), 3);
     CHECK(!f.local(5, 3).has_value());
     f.on_host(BuildingLevelMsg{5, 3, true});
@@ -143,13 +142,13 @@ TEST(level_tracker_sends_only_inside_the_window)
     CHECK_EQ(t.tracked().size(), std::size_t{2});
     const StreamState off{false, false};
     const StreamState shown{true, true};
-    CHECK(!t.observe("Garage_lvl1", off, 1.0).has_value());    // baseline
-    CHECK(!t.observe("Garage_lvl1", shown, 2.0).has_value());  // a preview, no purchase
+    CHECK(!t.observe("Garage_lvl1", off, 1.0).has_value());   // baseline
+    CHECK(!t.observe("Garage_lvl1", shown, 2.0).has_value()); // a preview, no purchase
     t.open_window(3.0);
     const auto msg = t.observe("Garage_lvl1", shown, 4.0);
     CHECK(msg.has_value() && msg->loaded && msg->visible);
     CHECK(!t.observe("Garage_lvl1", shown, 5.0).has_value());
-    const auto first = t.observe("Garage_lvl0", off, 6.0);  // first reading inside the window
+    const auto first = t.observe("Garage_lvl0", off, 6.0); // first reading inside the window
     CHECK(first.has_value() && !first->loaded);
     CHECK(!t.observe("Garage_lvl1", off, 3.0 + LevelTracker::k_window).has_value());
 }

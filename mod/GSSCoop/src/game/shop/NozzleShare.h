@@ -2,16 +2,15 @@
 // Pump nozzles in other players' hands (docs/systems/fuel.md). Only the look: the game here still has
 // the nozzle on its pump with no user. The holder streams the nozzle's pose; the host relays it.
 // Game thread only.
-#include "game/SyncSystem.h"
 #include "core/sync/Interpolator.h"
 #include "core/sync/ItemMotion.h"
 #include "core/sync/NozzleTable.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
+#include "game/SyncSystem.h"
 
 #include <cstdint>
 #include <map>
 #include <set>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
 namespace RC::Unreal

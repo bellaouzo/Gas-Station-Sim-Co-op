@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/Bytes.h"
 #include "core/protocol/Fields.h"
 #include "core/protocol/Protocol.h"
@@ -58,7 +57,7 @@ template <class M> void check_field_message()
     fill(m);
     if constexpr (std::is_same_v<M, CustomerSpawnMsg>)
     {
-        m.vehicle = 2;  // a customer is never its own car
+        m.vehicle = 2; // a customer is never its own car
     }
     const Bytes bytes = encode(m);
     const auto back = decode(bytes);
@@ -397,7 +396,7 @@ TEST(fields_cover_every_wire_type)
     CHECK_EQ(out.ids, (std::vector<std::uint32_t>{10, 20}));
 
     Bytes bad = bytes;
-    bad[8 + 1 + 12 + 1 + 2] = 2;  // the first bool
+    bad[8 + 1 + 12 + 1 + 2] = 2; // the first bool
     ByteReader rb(bad);
     Outer ignored;
     CHECK(!fields::read_value(rb, ignored));

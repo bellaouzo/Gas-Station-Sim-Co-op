@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/UiState.h"
 
 #include <string>
@@ -123,8 +122,8 @@ TEST(uistate_repeated_toast_refreshes_instead_of_stacking)
     ui.toast("Alice joined", 1.0);
     ui.toast("Bob left", 4.0);
     CHECK_EQ(ui.toast_texts(4.0), (Texts{"Alice joined", "Bob left"}));
-    CHECK_EQ(ui.toast_texts(7.0), Texts{"Bob left"});  // the refresh restarted its 5 s
-    ui.toast("Alice joined", 20.0);  // the old one expired long ago, so this is fresh
+    CHECK_EQ(ui.toast_texts(7.0), Texts{"Bob left"}); // the refresh restarted its 5 s
+    ui.toast("Alice joined", 20.0);                   // the old one expired long ago, so this is fresh
     CHECK_EQ(ui.toast_texts(20.0), Texts{"Alice joined"});
 }
 

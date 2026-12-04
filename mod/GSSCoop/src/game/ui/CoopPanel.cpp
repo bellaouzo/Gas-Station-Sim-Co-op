@@ -2,10 +2,9 @@
 
 #include "common/Ini.h"
 
-#include <imgui.h>
-
 #include <algorithm>
 #include <cstring>
+#include <imgui.h>
 #include <iterator>
 #include <string_view>
 
@@ -32,7 +31,7 @@ int transport_index(std::string_view kind)
             return i;
         }
     }
-    return platform::same_text(kind, "enet") ? 2 : 0;  // the old name for Direct
+    return platform::same_text(kind, "enet") ? 2 : 0; // the old name for Direct
 }
 
 const char* marks(const core::PlayerView& player)

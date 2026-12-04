@@ -1,8 +1,8 @@
 #pragma once
 // Products in players' hands, dropped and thrown (docs/protocol.md, "Items"); part of the Message variant.
 #include "Checks.h"
-#include "MsgType.h"
 #include "core/Types.h"
+#include "MsgType.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -15,9 +15,9 @@ namespace gsscoop::core
 
 enum class ItemPhase : std::uint8_t
 {
-    Held = 1,     // in its owner's hands
-    Moving = 2,   // dropped or thrown; its owner simulates it until it lies still
-    Resting = 3,  // lying still; nobody owns it
+    Held = 1,    // in its owner's hands
+    Moving = 2,  // dropped or thrown; its owner simulates it until it lies still
+    Resting = 3, // lying still; nobody owns it
 };
 
 inline bool valid_phase(ItemPhase phase)
@@ -41,14 +41,13 @@ struct ItemSpawnMsg
     Rot3 rot;
     PlayerId owner{k_no_player};
     ItemPhase phase{ItemPhase::Resting};
-    std::uint32_t token{};  // the announcing client's number for it; 0 when the host found it
-    bool from_world{};      // it lay in the world at origin before: use the local copy there if there is one
+    std::uint32_t token{}; // the announcing client's number for it; 0 when the host found it
+    bool from_world{};     // it lay in the world at origin before: use the local copy there if there is one
     Vec3 origin;
 
-    static constexpr auto k_fields =
-        std::tuple{&ItemSpawnMsg::id,    &ItemSpawnMsg::item_class, &ItemSpawnMsg::pos,
-                   &ItemSpawnMsg::rot,   &ItemSpawnMsg::owner,      &ItemSpawnMsg::phase,
-                   &ItemSpawnMsg::token, &ItemSpawnMsg::from_world, &ItemSpawnMsg::origin};
+    static constexpr auto k_fields = std::tuple{&ItemSpawnMsg::id,    &ItemSpawnMsg::item_class, &ItemSpawnMsg::pos,
+                                                &ItemSpawnMsg::rot,   &ItemSpawnMsg::owner,      &ItemSpawnMsg::phase,
+                                                &ItemSpawnMsg::token, &ItemSpawnMsg::from_world, &ItemSpawnMsg::origin};
     bool valid() const
     {
         return id != k_no_entity && !item_class.empty() && valid_phase(phase) && owner_fits(owner, phase) &&
@@ -87,10 +86,7 @@ struct ItemUpdateMsg
 
     static constexpr auto k_fields =
         std::tuple{&ItemUpdateMsg::id, &ItemUpdateMsg::phase, &ItemUpdateMsg::pos, &ItemUpdateMsg::rot};
-    bool valid() const
-    {
-        return id != k_no_entity && valid_phase(phase) && plausible_pos(pos) && finite_rot(rot);
-    }
+    bool valid() const { return id != k_no_entity && valid_phase(phase) && plausible_pos(pos) && finite_rot(rot); }
 };
 
 // Host: who owns an item now. refused is set only on the copy sent back to a player whose pickup lost.
@@ -130,7 +126,7 @@ struct ItemTransformsMsg
     static constexpr MsgType k_type = MsgType::ItemTransforms;
     PlayerId sender{k_no_player};
     std::uint32_t seq{};
-    double time{};  // sender clock, seconds
+    double time{}; // sender clock, seconds
     std::vector<ItemPose> poses;
 
     static constexpr auto k_fields = std::tuple{&ItemTransformsMsg::sender, &ItemTransformsMsg::seq,

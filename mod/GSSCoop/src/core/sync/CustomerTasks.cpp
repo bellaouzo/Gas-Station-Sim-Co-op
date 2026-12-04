@@ -84,7 +84,7 @@ bool CustomerTasks::observe(const CustomerTaskMsg& now)
     }
     if (old.task != now.task || old.target != now.target)
     {
-        it->second.since = ++m_clock;  // a new place in the queue
+        it->second.since = ++m_clock; // a new place in the queue
     }
     old = now;
     return true;

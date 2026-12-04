@@ -4,11 +4,10 @@
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
-
 #include <cstdint>
 #include <format>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 #include <utility>
 #include <vector>
 
@@ -21,7 +20,7 @@ using namespace RC::Unreal;
 
 constexpr double k_poll_interval = 0.5;
 constexpr double k_search_interval = 2.0;
-constexpr core::NetId k_store = 1;  // StockReplica key; there is one warehouse
+constexpr core::NetId k_store = 1; // StockReplica key; there is one warehouse
 
 // UInventoryComponent.Slots is TArray<FSlotStruct> (0x78 bytes): ItemClass soft pointer at 0, QuantityItem at 0x28.
 constexpr std::size_t k_slot_stride = 0x78;

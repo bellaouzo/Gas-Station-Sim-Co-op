@@ -40,7 +40,9 @@ constexpr RuleDef k_rules[] = {
     // Every AI car here is a replica of a host car: its trunk must not roll loot the host's car never had,
     // and an exit point must not destroy it before the host's CustomerGone.
     {"/Game/Blueprints/Vehicles/VehicleParts/BackMask/00_MaskBAck.00_MaskBack_C:RandomAwards", "trunk loot roll"},
-    {"/Game/Blueprints/AI/ExitPoint_BP.ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+    {"/Game/Blueprints/AI/"
+     "ExitPoint_BP.ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__"
+     "DelegateSignature",
      "exit point removing a car"},
 };
 

@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "platform/SaveGuard.h"
 
 #include <filesystem>
@@ -113,11 +112,11 @@ TEST(saveguard_session_saves_are_set_aside_and_originals_put_back)
     SaveGuard guard(d.saves, d.backup);
     CHECK(guard.arm().ok);
 
-    write(d.saves / "AutoSave6_DM.sav", "co-op state");  // overwritten during the session
-    write(d.saves / "AutoSave7_DM.sav", "co-op new");     // new autosave slot
+    write(d.saves / "AutoSave6_DM.sav", "co-op state"); // overwritten during the session
+    write(d.saves / "AutoSave7_DM.sav", "co-op new");   // new autosave slot
     write(d.saves / "SaveSlots.sav", "slots+1");
     fs::remove(d.saves / "GameSave_5_DM.sav");
-    write(d.saves / "GSS_Stats_0.sav", "stats+1");  // not a world save, left alone
+    write(d.saves / "GSS_Stats_0.sav", "stats+1"); // not a world save, left alone
 
     const auto r = guard.restore();
     CHECK(r.ok);
@@ -138,7 +137,7 @@ TEST(saveguard_rearming_keeps_the_first_backup)
     SaveGuard guard(d.saves, d.backup);
     CHECK(guard.arm().ok);
     write(d.saves / "AutoSave6_DM.sav", "co-op state");
-    CHECK_EQ(guard.arm().files, 0);  // rejoin in the same world
+    CHECK_EQ(guard.arm().files, 0); // rejoin in the same world
     CHECK(guard.restore().ok);
     CHECK_EQ(read(d.saves / "AutoSave6_DM.sav"), std::string("mine"));
 }
@@ -150,8 +149,8 @@ TEST(saveguard_own_or_dead_owner_backup_is_not_held_elsewhere)
     SaveGuard guard(d.saves, d.backup);
     CHECK(!guard.held_by_other_instance());
     CHECK(guard.arm().ok);
-    CHECK(!guard.held_by_other_instance());  // armed by this process
-    write(d.backup / "armed", "pid=4294967290\n");  // no such process
+    CHECK(!guard.held_by_other_instance());        // armed by this process
+    write(d.backup / "armed", "pid=4294967290\n"); // no such process
     CHECK(!guard.held_by_other_instance());
     write(d.backup / "armed", "no pid line\n");
     CHECK(!guard.held_by_other_instance());
@@ -183,14 +182,14 @@ TEST(saveguard_leaving_then_loading_the_menu_keeps_own_saves)
     write(d.saves / "SaveSlots.sav", "slots");
     SaveGuard guard(d.saves, d.backup);
     CHECK(guard.arm().ok);
-    write(d.saves / "AutoSave6_DM.sav", "host world");  // written over for Continue
+    write(d.saves / "AutoSave6_DM.sav", "host world"); // written over for Continue
 
-    CHECK(guard.restore().ok);  // on leaving
+    CHECK(guard.restore().ok); // on leaving
     CHECK(guard.arm().ok);
     write(d.saves / "AutoSave7_DM.sav", "host world, autosaved after leaving");
     write(d.saves / "SaveSlots.sav", "slots+1");
 
-    const auto r = guard.restore();  // the main menu loads
+    const auto r = guard.restore(); // the main menu loads
     CHECK(r.ok);
     CHECK_EQ(r.set_aside, 2);
     CHECK(!guard.armed());

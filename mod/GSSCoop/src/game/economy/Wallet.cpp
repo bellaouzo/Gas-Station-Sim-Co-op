@@ -4,10 +4,9 @@
 #include "game/engine/Log.h"
 #include "game/players/LocalPlayer.h"
 
-#include <Unreal/UObject.hpp>
-
 #include <cmath>
 #include <cstdint>
+#include <Unreal/UObject.hpp>
 #include <utility>
 
 namespace gsscoop::game

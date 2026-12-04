@@ -1,8 +1,6 @@
 #pragma once
 // Every synced game system: hooks installed once, started and stopped with each session, ticked
 // and fed the session's events. Game thread only.
-#include "PlayerActions.h"
-#include "SyncSystem.h"
 #include "core/session/Session.h"
 #include "game/building/BuildingShare.h"
 #include "game/customers/ClientAuthority.h"
@@ -15,13 +13,15 @@
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
 #include "game/players/PuppetManager.h"
+#include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/FuelPriceShare.h"
 #include "game/shop/NozzleShare.h"
 #include "game/shop/ShelfShare.h"
 #include "game/shop/StationLocks.h"
 #include "game/shop/WarehouseShare.h"
-#include "game/shop/checkout/RemoteCheckout.h"
 #include "platform/Config.h"
+#include "PlayerActions.h"
+#include "SyncSystem.h"
 
 #include <vector>
 
@@ -76,8 +76,8 @@ class SyncSystems
     struct Entry
     {
         SyncSystem* system;
-        Gate on;                // started only while this is true
-        bool always_installed;  // hooks installed even while switched off
+        Gate on;               // started only while this is true
+        bool always_installed; // hooks installed even while switched off
     };
 
     SyncContext context(const core::Session& session, double now);

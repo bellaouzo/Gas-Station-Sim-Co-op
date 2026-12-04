@@ -171,7 +171,7 @@ bool FunctionCall::set_string(std::string_view param, std::wstring_view text)
     struct StringLayout
     {
         const wchar_t* data;
-        std::int32_t num;  // characters including the terminator
+        std::int32_t num; // characters including the terminator
         std::int32_t max;
     };
     static_assert(sizeof(StringLayout) == 0x10);

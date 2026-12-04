@@ -5,10 +5,9 @@
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 
+#include <format>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <format>
 #include <vector>
 
 namespace gsscoop::game
@@ -84,8 +83,7 @@ UObject* QueueNotifications::manager(double now)
 void QueueNotifications::tick(SyncContext& ctx)
 {
     // A client's checkout of a host customer never reaches the host's own count, so the host's lines are set too.
-    const bool host_counts =
-        ctx.role == core::Role::Host && m_config.share_customers && m_config.serve_host_customers;
+    const bool host_counts = ctx.role == core::Role::Host && m_config.share_customers && m_config.serve_host_customers;
     if (host_counts || (ctx.role == core::Role::Client && m_customers.showing_replicas()))
     {
         count(m_customers.tasks(), ctx.now);
@@ -117,7 +115,7 @@ void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t 
             if (create.set<bool>("bShow", true) && create.set<std::uint8_t>("NotificationType", type) &&
                 create.set<std::uint8_t>("CharacterType", k_default_character))
             {
-                create.invoke();  // the amount is set on the next tick
+                create.invoke(); // the amount is set on the next tick
             }
         }
         return;

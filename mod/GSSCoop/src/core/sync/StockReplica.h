@@ -1,6 +1,6 @@
 #pragma once
-#include "StockSync.h"
 #include "core/Types.h"
+#include "StockSync.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -24,8 +24,8 @@ class StockReplica
 
     struct Applied
     {
-        std::vector<StockChange> local;  // changed here since the last poll; the host still needs them
-        bool done{true};                 // false: an item couldn't be set, so the counts stay pending
+        std::vector<StockChange> local; // changed here since the last poll; the host still needs them
+        bool done{true};                // false: an item couldn't be set, so the counts stay pending
     };
 
     void reset();

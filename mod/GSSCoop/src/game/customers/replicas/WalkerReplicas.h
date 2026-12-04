@@ -3,17 +3,16 @@
 // AiTransforms with the velocity their animation Blueprint reads, seated in the replica car while the
 // host's customer sits in its car, and given the host's montages and one-off animations. Game thread only.
 #include "CarReplicas.h"
+#include "core/protocol/Protocol.h"
+#include "core/sync/Interpolator.h"
 #include "CustomerAnimState.h"
 #include "game/engine/ReplicaSpawn.h"
-#include "core/sync/Interpolator.h"
-#include "core/protocol/Protocol.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
 
 #include <cstdint>
 #include <map>
 #include <set>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -47,20 +46,20 @@ class WalkerReplicas
         core::Interpolator interp;
         RC::Unreal::FWeakObjectPtr actor;
         double next_spawn{};
-        bool hidden{};          // what the host says
-        bool hidden_shown{};    // what the replica shows
+        bool hidden{};       // what the host says
+        bool hidden_shown{}; // what the replica shows
         core::NetId vehicle{core::k_no_entity};
-        bool in_car{};                      // what the host says
-        std::uint8_t anim_flags{};          // k_pose_anim_* from the host
-        std::uint8_t movement_type{};       // EMovementType from the host
-        RC::Unreal::FWeakObjectPtr seated;  // the replica car it is attached to
+        bool in_car{};                     // what the host says
+        std::uint8_t anim_flags{};         // k_pose_anim_* from the host
+        std::uint8_t movement_type{};      // EMovementType from the host
+        RC::Unreal::FWeakObjectPtr seated; // the replica car it is attached to
         core::Vec3 last_pos;
         double last_time{-1.0};
         AnimStateWriter anim;
         ActorPlacement placement;
-        RC::Unreal::FWeakObjectPtr movement;  // CharacterMovement, which holds velocity
+        RC::Unreal::FWeakObjectPtr movement; // CharacterMovement, which holds velocity
         core::Vec3* velocity{};
-        bool still{};  // velocity is zero and the pose hasn't changed since
+        bool still{}; // velocity is zero and the pose hasn't changed since
     };
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::NetId id, Walker& walker, const core::Pose& pose);

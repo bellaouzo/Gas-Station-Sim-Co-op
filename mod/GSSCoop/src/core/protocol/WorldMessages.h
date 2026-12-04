@@ -1,7 +1,7 @@
 #pragma once
 // The host's save sent to a client before it loads (docs/protocol.md, "World"); part of the Message variant.
-#include "MsgType.h"
 #include "core/Types.h"
+#include "MsgType.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -12,15 +12,15 @@ namespace gsscoop::core
 {
 
 inline constexpr std::uint32_t k_max_world_size = 64u * 1024 * 1024;
-inline constexpr std::size_t k_world_chunk_size = 60000;  // fits a blob
+inline constexpr std::size_t k_world_chunk_size = 60000; // fits a blob
 
 struct WorldBeginMsg
 {
     static constexpr MsgType k_type = MsgType::WorldBegin;
-    std::uint32_t size{};  // 1 to k_max_world_size
-    std::uint32_t crc{};   // CRC-32 of the whole file
-    std::string file;      // the host's file name, for logs
-    std::string map;       // the level the save is for
+    std::uint32_t size{}; // 1 to k_max_world_size
+    std::uint32_t crc{};  // CRC-32 of the whole file
+    std::string file;     // the host's file name, for logs
+    std::string map;      // the level the save is for
 
     static constexpr auto k_fields =
         std::tuple{&WorldBeginMsg::size, &WorldBeginMsg::crc, &WorldBeginMsg::file, &WorldBeginMsg::map};

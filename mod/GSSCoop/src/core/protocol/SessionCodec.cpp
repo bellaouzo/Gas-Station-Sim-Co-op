@@ -1,5 +1,4 @@
 #include "Codec.h"
-
 #include "core/Bytes.h"
 #include "core/Version.h"
 
@@ -60,7 +59,7 @@ bool read(ByteReader& r, HelloMsg& m)
     m.protocol_version = r.u16();
     if (m.protocol_version != k_protocol_version)
     {
-        r.skip_rest();  // the host only needs the version to reject it
+        r.skip_rest(); // the host only needs the version to reject it
         return true;
     }
     m.name = r.str();

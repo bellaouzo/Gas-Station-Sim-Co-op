@@ -73,7 +73,7 @@ class FunctionCall
     std::shared_ptr<ResolvedFunction> m_resolved;
     RC::Unreal::UFunction* m_function{};
     mutable std::vector<std::uint8_t> m_parms;
-    std::map<std::string, std::wstring, std::less<>> m_strings;  // map nodes keep the buffers in place
+    std::map<std::string, std::wstring, std::less<>> m_strings; // map nodes keep the buffers in place
 };
 
 } // namespace gsscoop::game

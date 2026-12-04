@@ -36,8 +36,7 @@ std::string sentence(std::string text)
     return text;
 }
 
-void SessionUi::install(HookRegistry& hooks, bool show_overlay, bool show_name_tags,
-                        std::filesystem::path icon_dir)
+void SessionUi::install(HookRegistry& hooks, bool show_overlay, bool show_name_tags, std::filesystem::path icon_dir)
 {
     m_overlay.set_enabled(show_overlay, show_name_tags);
     if (show_overlay || show_name_tags)

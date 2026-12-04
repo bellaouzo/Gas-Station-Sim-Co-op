@@ -4,10 +4,9 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 
+#include <format>
 #include <Unreal/UObject.hpp>
 #include <Unreal/World.hpp>
-
-#include <format>
 #include <utility>
 
 namespace gsscoop::game
@@ -44,7 +43,7 @@ void CarReplicas::add(const core::CustomerSpawnMsg& spawn)
 {
     if (spawn.vehicle == core::k_no_entity || spawn.vehicle_class.empty() || m_cars.contains(spawn.vehicle))
     {
-        return;  // a second passenger names a car we already have
+        return; // a second passenger names a car we already have
     }
     Car& car = m_cars[spawn.vehicle];
     car.vehicle_class = spawn.vehicle_class;

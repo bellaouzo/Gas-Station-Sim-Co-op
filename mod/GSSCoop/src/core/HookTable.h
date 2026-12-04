@@ -13,7 +13,7 @@ using HookId = std::uint32_t;
 
 enum class HookState
 {
-    Pending,  // Blueprint functions only exist once their map has loaded, so these are retried
+    Pending, // Blueprint functions only exist once their map has loaded, so these are retried
     Active,
     Unsupported,
 };

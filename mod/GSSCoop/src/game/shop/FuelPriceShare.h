@@ -5,8 +5,8 @@
 // host's price reaches clients as a copied value and a repeated call, and neither redraws the signs.
 // Game thread only.
 #include "core/session/Actions.h"
-#include "game/SyncSystem.h"
 #include "game/mirror/MirrorTargets.h"
+#include "game/SyncSystem.h"
 
 #include <map>
 #include <span>
@@ -31,7 +31,7 @@ class FuelPriceShare final : public SyncSystem
     struct Request
     {
         core::Bytes args;
-        std::string what;  // for the log
+        std::string what; // for the log
     };
 
     explicit FuelPriceShare(PlayerActions& actions) : m_actions(actions) {}
@@ -57,7 +57,7 @@ class FuelPriceShare final : public SyncSystem
     double m_next_poll{};
     SingletonCache m_singletons;
     std::vector<Request> m_requests;
-    std::map<std::string, float> m_drawn;  // board name: the price last drawn on its sign
+    std::map<std::string, float> m_drawn; // board name: the price last drawn on its sign
 };
 
 } // namespace gsscoop::game

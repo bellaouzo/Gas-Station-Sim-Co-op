@@ -117,7 +117,7 @@ void MoneyShare::on_state(SyncContext& ctx, float balance)
         m_sync.hold(balance);
         return;
     }
-    m_sync.take_held();  // this one is newer
+    m_sync.take_held(); // this one is newer
     apply_state(ctx, balance, *local, now);
 }
 

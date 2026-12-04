@@ -39,7 +39,7 @@ class SteamTransport final : public core::Transport
   public:
     // callbacks may be null, in which case status changes only arrive through on_status_changed()
     SteamTransport(platform::SteamNetworking& net, platform::SteamCallbacks* callbacks);
-    ~SteamTransport() override;  // calls stop()
+    ~SteamTransport() override; // calls stop()
 
     SteamTransport(const SteamTransport&) = delete;
     SteamTransport& operator=(const SteamTransport&) = delete;
@@ -95,10 +95,10 @@ class SteamTransport final : public core::Transport
     bool m_hosting{};
     platform::steam::HSteamListenSocket m_listen_socket{};
     platform::steam::HSteamNetPollGroup m_poll_group{};
-    std::unordered_set<platform::steam::HSteamNetConnection> m_pending;  // accepted, not yet connected
+    std::unordered_set<platform::steam::HSteamNetConnection> m_pending; // accepted, not yet connected
     std::unordered_set<platform::steam::HSteamNetConnection> m_peers;
 
-    platform::steam::HSteamNetConnection m_server{};  // client only
+    platform::steam::HSteamNetConnection m_server{}; // client only
     bool m_connecting{};
     std::chrono::steady_clock::time_point m_connect_deadline;
 

@@ -28,7 +28,9 @@ template <class> inline constexpr bool k_no_encoding = false;
 
 template <class T> bool is_valid(const T& v)
 {
-    if constexpr (requires { { v.valid() } -> std::convertible_to<bool>; })
+    if constexpr (requires {
+                      { v.valid() } -> std::convertible_to<bool>;
+                  })
     {
         return v.valid();
     }

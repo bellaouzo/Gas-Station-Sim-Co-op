@@ -7,13 +7,12 @@
 #include "game/engine/PropertyText.h"
 #include "game/engine/RawTypes.h"
 
+#include <algorithm>
+#include <cstring>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <algorithm>
-#include <cstring>
 
 namespace gsscoop::game
 {
@@ -101,8 +100,7 @@ UObject* MapUnlocks::camera_for(const std::string& map)
 bool MapUnlocks::load(UObject* camera, const std::string& map)
 {
     FunctionCall call(camera, STR("LoadDecorationLevel"));
-    return call.set<FName>("LevelName", to_name(map)) && call.set<std::int32_t>("UUID", m_next_uuid++) &&
-           call.invoke();
+    return call.set<FName>("LevelName", to_name(map)) && call.set<std::int32_t>("UUID", m_next_uuid++) && call.invoke();
 }
 
 bool MapUnlocks::unload_colliding(UObject* camera)

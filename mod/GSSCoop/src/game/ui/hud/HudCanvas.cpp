@@ -3,12 +3,11 @@
 #include "common/Platform.h"
 #include "game/engine/Log.h"
 
-#include <Unreal/UObject.hpp>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
 {
@@ -18,15 +17,15 @@ namespace
 using RC::Unreal::UObject;
 
 constexpr float k_default_em = 13.33f;
-constexpr float k_line_em = 1.17f;  // GetTextSize height of one line, in ems
+constexpr float k_line_em = 1.17f; // GetTextSize height of one line, in ems
 constexpr std::size_t k_max_cached = 1024;
-constexpr std::uint8_t k_blend_translucent = 2;  // EBlendMode
+constexpr std::uint8_t k_blend_translucent = 2; // EBlendMode
 
 struct LinearColor
 {
     float r, g, b, a;
 };
-static_assert(sizeof(LinearColor) == 16);  // FLinearColor
+static_assert(sizeof(LinearColor) == 16); // FLinearColor
 
 float to_linear(float c)
 {
@@ -68,8 +67,8 @@ float HudCanvas::em()
     {
         return m_metrics.m_em;
     }
-    track(m_size.set_string("Text", L"Hg") && m_size.set<UObject*>("Font", m_font) &&
-          m_size.set<float>("Scale", 1.f) && m_size.invoke());
+    track(m_size.set_string("Text", L"Hg") && m_size.set<UObject*>("Font", m_font) && m_size.set<float>("Scale", 1.f) &&
+          m_size.invoke());
     const float h = m_size.get<float>("OutHeight").value_or(0.f);
     const float measured = h / k_line_em;
     m_metrics.m_em = measured > 5.f && measured < 40.f ? measured : k_default_em;
@@ -146,8 +145,7 @@ void HudCanvas::texture(UObject* texture, float x, float y, float size, Color ti
     track(m_texture.set<UObject*>("Texture", texture) && m_texture.set<float>("ScreenX", px(x, m_ui)) &&
           m_texture.set<float>("ScreenY", px(y, m_ui)) && m_texture.set<float>("ScreenW", s) &&
           m_texture.set<float>("ScreenH", s) && m_texture.set<float>("TextureUWidth", 1.f) &&
-          m_texture.set<float>("TextureVHeight", 1.f) &&
-          m_texture.set<LinearColor>("TintColor", canvas_color(tint)) &&
+          m_texture.set<float>("TextureVHeight", 1.f) && m_texture.set<LinearColor>("TintColor", canvas_color(tint)) &&
           m_texture.set<std::uint8_t>("BlendMode", k_blend_translucent) && m_texture.set<float>("Scale", 1.f) &&
           m_texture.invoke());
 }
@@ -157,7 +155,7 @@ std::optional<Point> HudCanvas::project(core::Vec3 world)
     const bool ok = m_project.set<core::Vec3>("Location", world) && m_project.invoke();
     track(ok);
     const auto screen = ok ? m_project.get<core::Vec3>("ReturnValue") : std::nullopt;
-    if (!screen || screen->z <= 0.f)  // Project returns Z = 0 for points behind the camera
+    if (!screen || screen->z <= 0.f) // Project returns Z = 0 for points behind the camera
     {
         return std::nullopt;
     }

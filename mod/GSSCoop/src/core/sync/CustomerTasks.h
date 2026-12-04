@@ -15,12 +15,12 @@ namespace gsscoop::core
 enum class CustomerStage : std::uint8_t
 {
     Other,
-    Travelling,  // driving in, or going home
-    Waiting,     // relaxing or waiting near the station
-    Shopping,    // taking products from shelves
-    Paying,      // queueing at or standing at the register
-    Fueling,     // at a pump
-    Service,     // car wash, repair
+    Travelling, // driving in, or going home
+    Waiting,    // relaxing or waiting near the station
+    Shopping,   // taking products from shelves
+    Paying,     // queueing at or standing at the register
+    Fueling,    // at a pump
+    Service,    // car wash, repair
 };
 
 // From the task class name, e.g. "TakeSoftDrink_C" is Shopping.
@@ -50,7 +50,7 @@ class CustomerTasks
     struct Entry
     {
         CustomerTaskMsg task;
-        std::uint64_t since{};  // when it took its current task and target
+        std::uint64_t since{}; // when it took its current task and target
     };
 
     std::map<NetId, Entry> m_tasks;

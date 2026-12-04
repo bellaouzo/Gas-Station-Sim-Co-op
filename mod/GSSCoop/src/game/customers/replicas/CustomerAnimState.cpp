@@ -5,10 +5,9 @@
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
+#include <iterator>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <iterator>
 
 namespace gsscoop::game
 {
@@ -17,7 +16,7 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr std::uint8_t k_keep_world = 1;  // EAttachmentRule::KeepWorld / EDetachmentRule::KeepWorld
+constexpr std::uint8_t k_keep_world = 1; // EAttachmentRule::KeepWorld / EDetachmentRule::KeepWorld
 
 UObject* load_object(const std::string& path)
 {
@@ -26,8 +25,8 @@ UObject* load_object(const std::string& path)
     {
         return obj;
     }
-    UObject* kismet =
-        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__KismetSystemLibrary"));
+    UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
+                                                                 STR("/Script/Engine.Default__KismetSystemLibrary"));
     FunctionCall load(kismet, STR("LoadAsset_Blocking"));
     if (load.set<RawSoftPtr>("Asset", soft_ptr(wide)) && load.invoke())
     {
@@ -97,8 +96,8 @@ UObject* AnimStateWriter::current_instance(UObject* pawn)
         m_instance = FWeakObjectPtr(instance);
         for (std::size_t i = 0; i < std::size(k_anim_flags); ++i)
         {
-            m_flags[i] = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(k_anim_flags[i].property)
-                                  : nullptr;
+            m_flags[i] =
+                instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(k_anim_flags[i].property) : nullptr;
         }
     }
     return instance;
@@ -153,8 +152,8 @@ void seat_in_car(UObject* pawn, UObject* car)
 void leave_car(UObject* pawn)
 {
     FunctionCall detach(pawn, STR("K2_DetachFromActor"));
-    if (detach.set<std::uint8_t>("LocationRule", k_keep_world) && detach.set<std::uint8_t>("RotationRule", k_keep_world) &&
-        detach.set<std::uint8_t>("ScaleRule", k_keep_world))
+    if (detach.set<std::uint8_t>("LocationRule", k_keep_world) &&
+        detach.set<std::uint8_t>("RotationRule", k_keep_world) && detach.set<std::uint8_t>("ScaleRule", k_keep_world))
     {
         detach.invoke();
     }

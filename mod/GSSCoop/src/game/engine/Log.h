@@ -27,9 +27,21 @@ void set_verbose(bool enabled);
 // writes its own <dir>/gsscoop-<GSSCOOP_ROLE or pid>-<start time>.log. The newest 20 are kept.
 void open_log_file(const std::filesystem::path& dir);
 
-inline void log_info(std::string_view sub, std::string_view msg) { log(LogLevel::Info, sub, msg); }
-inline void log_warn(std::string_view sub, std::string_view msg) { log(LogLevel::Warning, sub, msg); }
-inline void log_error(std::string_view sub, std::string_view msg) { log(LogLevel::Error, sub, msg); }
-inline void log_verbose(std::string_view sub, std::string_view msg) { log(LogLevel::Verbose, sub, msg); }
+inline void log_info(std::string_view sub, std::string_view msg)
+{
+    log(LogLevel::Info, sub, msg);
+}
+inline void log_warn(std::string_view sub, std::string_view msg)
+{
+    log(LogLevel::Warning, sub, msg);
+}
+inline void log_error(std::string_view sub, std::string_view msg)
+{
+    log(LogLevel::Error, sub, msg);
+}
+inline void log_verbose(std::string_view sub, std::string_view msg)
+{
+    log(LogLevel::Verbose, sub, msg);
+}
 
 } // namespace gsscoop::game

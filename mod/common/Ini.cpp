@@ -2,12 +2,11 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <Windows.h>
-
 #include <algorithm>
 #include <fstream>
 #include <initializer_list>
 #include <system_error>
+#include <Windows.h>
 
 namespace gsscoop::platform
 {
@@ -39,8 +38,7 @@ std::string ini_string(const std::filesystem::path& path, const wchar_t* section
     return out;
 }
 
-bool ini_write(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key,
-               const std::string& value)
+bool ini_write(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, const std::string& value)
 {
     const int len = MultiByteToWideChar(CP_UTF8, 0, value.c_str(), -1, nullptr, 0);
     std::wstring wide(len > 0 ? len - 1 : 0, L'\0');

@@ -31,9 +31,9 @@ class WorldJoin
   public:
     struct Host
     {
-        std::uint64_t steam_id{};  // 0 = ENet to address
+        std::uint64_t steam_id{}; // 0 = ENet to address
         std::string address;
-        std::string room;  // sent in Hello
+        std::string room; // sent in Hello
     };
 
     WorldJoin(NetStack& net, ClientSaves& saves, MainMenuButtons& menu, SessionUi& ui)
@@ -57,7 +57,7 @@ class WorldJoin
     {
         core::UiState::JoinStage stage{core::UiState::JoinStage::Connecting};
         std::optional<float> fraction;
-        std::uint32_t received{}, total{};  // bytes
+        std::uint32_t received{}, total{}; // bytes
     };
     Progress progress() const;
     // the host's world is loaded: join it now
@@ -96,7 +96,7 @@ class WorldJoin
     std::uint32_t m_received{};
     bool m_menu_requested{};
     bool m_written{};
-    bool m_load_started{};  // the host's world is loading, so the written saves are in use
+    bool m_load_started{}; // the host's world is loading, so the written saves are in use
 };
 
 } // namespace gsscoop::game

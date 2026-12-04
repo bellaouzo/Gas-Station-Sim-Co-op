@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/HookTable.h"
 
 using gsscoop::core::HookState;

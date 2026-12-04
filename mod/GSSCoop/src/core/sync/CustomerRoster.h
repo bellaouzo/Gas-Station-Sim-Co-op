@@ -1,8 +1,8 @@
 #pragma once
 // The host's live customers and their cars, by net id (docs/systems/customers.md). On the host it
 // decides what to announce; on a client it mirrors the host's messages.
-#include "EntityTable.h"
 #include "core/protocol/Protocol.h"
+#include "EntityTable.h"
 
 #include <cstddef>
 #include <functional>
@@ -41,7 +41,7 @@ class CustomerRoster
     void forget(NetId id);
 
     std::map<NetId, CustomerSpawnMsg> m_customers;
-    std::unordered_map<EntityHandle, NetId> m_by_handle;  // host only: customers and cars
+    std::unordered_map<EntityHandle, NetId> m_by_handle; // host only: customers and cars
 };
 
 } // namespace gsscoop::core

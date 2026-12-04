@@ -1,16 +1,14 @@
 // The part of ItemShare that handles item messages from other players.
-#include "ItemShare.h"
-
-#include "ItemActors.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
-
-#include <Unreal/UObject.hpp>
-#include <Unreal/World.hpp>
+#include "ItemActors.h"
+#include "ItemShare.h"
 
 #include <cmath>
 #include <format>
+#include <Unreal/UObject.hpp>
+#include <Unreal/World.hpp>
 
 namespace gsscoop::game
 {
@@ -122,8 +120,8 @@ core::NetId ItemShare::twin_of(const core::ItemAnnounceMsg& msg) const
 {
     for (const auto& [id, origin] : m_origins)
     {
-        const float d = std::hypot(origin.pos.x - msg.origin.x, origin.pos.y - msg.origin.y,
-                                   origin.pos.z - msg.origin.z);
+        const float d =
+            std::hypot(origin.pos.x - msg.origin.x, origin.pos.y - msg.origin.y, origin.pos.z - msg.origin.z);
         if (origin.item_class == msg.item_class && d <= k_origin_tolerance_cm && m_table.find(id))
         {
             return id;
@@ -132,16 +130,15 @@ core::NetId ItemShare::twin_of(const core::ItemAnnounceMsg& msg) const
     return core::k_no_entity;
 }
 
-void ItemShare::claim_twin(SyncContext& ctx, core::PlayerId from, core::NetId id,
-                           const core::ItemAnnounceMsg& msg)
+void ItemShare::claim_twin(SyncContext& ctx, core::PlayerId from, core::NetId id, const core::ItemAnnounceMsg& msg)
 {
     // Two players grabbed the same lying item at once. The later one gets the id of the first.
     const auto verdict = m_table.update(from, id, core::ItemPhase::Held, msg.pos, msg.rot);
     ctx.out.to_player(from, spawn_msg(id, msg.token, false, msg.origin));
     if (verdict != core::ItemVerdict::Accepted)
     {
-        log_info(k_system, std::format("player {} grabbed item {} too, but player {} has it", from, id,
-                                       m_table.find(id)->owner));
+        log_info(k_system,
+                 std::format("player {} grabbed item {} too, but player {} has it", from, id, m_table.find(id)->owner));
         return;
     }
     ctx.out.broadcast(m_table.state_msg(id));
@@ -175,7 +172,7 @@ void ItemShare::on_update(SyncContext& ctx, core::PlayerId from, const core::Ite
     ctx.out.broadcast(m_table.state_msg(msg.id));
     if (m_held.find(msg.id))
     {
-        lose(msg.id, from);  // caught while it was still flying here
+        lose(msg.id, from); // caught while it was still flying here
     }
     show(msg.id);
     log_info(k_system, std::format("player {} {} item {} at ({:.0f}, {:.0f}, {:.0f})", from,
@@ -199,7 +196,7 @@ void ItemShare::on_spawn(const core::ItemSpawnMsg& msg)
         mine->id = msg.id;
         if (UObject* other = m_replicas.actor(msg.id); other && other != mine->actor.Get())
         {
-            m_replicas.destroy(msg.id);  // spawned for the first player's grab of this same item
+            m_replicas.destroy(msg.id); // spawned for the first player's grab of this same item
         }
         m_replicas.bind(msg.id, mine->actor.Get());
         if (msg.owner == m_local)
@@ -241,7 +238,7 @@ void ItemShare::on_state(const core::ItemStateMsg& msg)
         }
         if (!msg.refused && !mine->confirmed)
         {
-            return;  // sent before the host had this player's pickup
+            return; // sent before the host had this player's pickup
         }
         lose(msg.id, msg.owner);
     }

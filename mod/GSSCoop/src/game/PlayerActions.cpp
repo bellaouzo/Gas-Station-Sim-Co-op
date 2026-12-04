@@ -50,8 +50,8 @@ void PlayerActions::request(SyncContext& ctx, core::ActionId action, core::NetId
     request(&ctx.session, ctx.out, action, entity, std::move(args), std::move(done), ctx.now);
 }
 
-void PlayerActions::request(const core::Session* session, core::Outbox& out, core::ActionId action,
-                            core::NetId entity, core::Bytes args, core::ActionDone done, double now)
+void PlayerActions::request(const core::Session* session, core::Outbox& out, core::ActionId action, core::NetId entity,
+                            core::Bytes args, core::ActionDone done, double now)
 {
     if (!session || session->role() != core::Role::Client || !session->active())
     {

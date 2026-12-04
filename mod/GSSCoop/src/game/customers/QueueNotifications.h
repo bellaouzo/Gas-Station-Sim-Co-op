@@ -6,10 +6,9 @@
 #include "game/SyncSystem.h"
 #include "platform/Config.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <cstdint>
 #include <set>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {

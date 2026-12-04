@@ -11,14 +11,14 @@ namespace gsscoop::core
 
 inline constexpr ActionId k_action_fuel_price = 13;
 
-inline constexpr std::uint8_t k_fuel_type_count = 2;  // EFuelMagazine: gas station, airport
-inline constexpr float k_max_fuel_price = 100.f;      // far above the game's own limit; the game clamps
+inline constexpr std::uint8_t k_fuel_type_count = 2; // EFuelMagazine: gas station, airport
+inline constexpr float k_max_fuel_price = 100.f;     // far above the game's own limit; the game clamps
 
 struct FuelPriceArgs
 {
     std::uint8_t fuel_type{};
-    bool reset{};   // back to the game's default price; price is unused
-    float price{};  // the new price per unit
+    bool reset{};  // back to the game's default price; price is unused
+    float price{}; // the new price per unit
 };
 
 Bytes encode_fuel_price(const FuelPriceArgs& args);

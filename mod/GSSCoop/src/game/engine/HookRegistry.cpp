@@ -2,6 +2,9 @@
 
 #include "Log.h"
 
+#include <algorithm>
+#include <exception>
+#include <format>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/FFrame.hpp>
@@ -11,10 +14,6 @@
 #include <Unreal/UFunctionStructs.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <algorithm>
-#include <exception>
-#include <format>
 
 namespace gsscoop::game
 {
@@ -121,8 +120,8 @@ bool run_block(HookEntry& entry, UObject* self, std::uint8_t* locals)
     {
         if (!std::exchange(entry.threw_logged, true))
         {
-            log_error("hooks", std::format("{}: block check for '{}' threw; letting the call run", entry.system,
-                                           entry.path));
+            log_error("hooks",
+                      std::format("{}: block check for '{}' threw; letting the call run", entry.system, entry.path));
         }
         return false;
     }
@@ -366,7 +365,7 @@ void HookRegistry::detach_blueprint()
 {
     if (m_dispatching > 0)
     {
-        m_detach_pending = true;  // a callback is iterating the maps; tick() does it
+        m_detach_pending = true; // a callback is iterating the maps; tick() does it
         return;
     }
     detach_blueprint_now();

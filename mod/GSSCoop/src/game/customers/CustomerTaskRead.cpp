@@ -5,10 +5,9 @@
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
 
+#include <cmath>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
-
-#include <cmath>
 
 namespace gsscoop::game
 {

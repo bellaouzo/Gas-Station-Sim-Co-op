@@ -1,7 +1,7 @@
 #pragma once
-#include "HudStyle.h"
 #include "core/Types.h"
 #include "game/engine/FunctionCall.h"
+#include "HudStyle.h"
 
 #include <map>
 #include <optional>
@@ -32,7 +32,7 @@ class TextMetrics
     friend class HudCanvas;
 
     float m_ui{};
-    float m_em{};  // the font's pixel size at Scale 1, measured on the first draw
+    float m_em{}; // the font's pixel size at Scale 1, measured on the first draw
     std::map<std::pair<std::string, float>, TextSize, std::less<>> m_sizes;
 };
 

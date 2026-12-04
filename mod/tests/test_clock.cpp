@@ -1,7 +1,6 @@
 #include "Check.h"
-
-#include "core/sync/ClockSync.h"
 #include "core/protocol/Protocol.h"
+#include "core/sync/ClockSync.h"
 
 using namespace gsscoop::core;
 
@@ -27,7 +26,7 @@ TEST(clock_client_snaps_only_on_real_drift)
     CHECK(!ClockSync::needs_snap({5, 10, 0}, {5, 10, 1}));
     CHECK(ClockSync::needs_snap({5, 10, 0}, {5, 10, 2}));
     CHECK(ClockSync::needs_snap({5, 23, 59}, {7, 0, 0}));
-    CHECK(!ClockSync::needs_snap({5, 23, 59}, {6, 0, 0}));  // midnight is one minute, not a day
+    CHECK(!ClockSync::needs_snap({5, 23, 59}, {6, 0, 0})); // midnight is one minute, not a day
 }
 
 TEST(clock_repeated_snaps_are_reported_once)
@@ -45,7 +44,8 @@ TEST(clock_timesync_roundtrips_and_rejects_bad_values)
     const auto back = decode(encode(m));
     CHECK(back.has_value());
     const auto& t = std::get<TimeSyncMsg>(*back);
-    CHECK(t.days == 202 && t.hours == 23 && t.minutes == 59 && t.time_of_day == 2399.5f && t.sky_internal_time == 0.75f);
+    CHECK(t.days == 202 && t.hours == 23 && t.minutes == 59 && t.time_of_day == 2399.5f &&
+          t.sky_internal_time == 0.75f);
     CHECK(!decode(encode(TimeSyncMsg{1, 24, 0, 0.f, 0.f, 0.f})).has_value());
     CHECK(!decode(encode(TimeSyncMsg{1, 0, 60, 0.f, 0.f, 0.f})).has_value());
 }

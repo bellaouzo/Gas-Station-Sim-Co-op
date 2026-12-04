@@ -31,7 +31,8 @@ template <class Char> std::vector<std::basic_string_view<Char>> split_args(std::
         const bool quoted = text[i] == Char('"');
         const std::size_t start = quoted ? i + 1 : i;
         std::size_t end = start;
-        while (end < text.size() && (quoted ? text[end] != Char('"') : text[end] != Char(' ') && text[end] != Char('\t')))
+        while (end < text.size() &&
+               (quoted ? text[end] != Char('"') : text[end] != Char(' ') && text[end] != Char('\t')))
         {
             ++end;
         }
@@ -205,9 +206,9 @@ void SteamLobby::on_lobby_list(const steam::LobbyMatchList& list, bool io_failur
     const std::uint64_t lobby_id = !io_failure && list.lobbies_matching > 0 ? steam::lobby_by_index(0) : 0;
     if (lobby_id == 0)
     {
-        m_events.emplace_back(lobby_ev::JoinFailed{
-            io_failure ? std::string("Steam could not search for the room code")
-                       : std::format("no game is hosting with room code {}", code)});
+        m_events.emplace_back(lobby_ev::JoinFailed{io_failure
+                                                       ? std::string("Steam could not search for the room code")
+                                                       : std::format("no game is hosting with room code {}", code)});
         return;
     }
     if (!join(lobby_id))
@@ -293,7 +294,7 @@ void SteamLobby::on_member_change(const steam::LobbyChatUpdate& update)
 {
     if (!m_hosting && host_left(update, m_lobby, m_host))
     {
-        m_host = 0;  // once
+        m_host = 0; // once
         m_events.emplace_back(lobby_ev::HostLeft{m_lobby});
     }
 }
@@ -360,7 +361,7 @@ void SteamLobby::on_lobby_entered(const steam::LobbyEnter& enter, bool io_failur
     }
     else if (enter.response == steam::k_chat_room_enter_success)
     {
-        steam::leave_lobby(lobby_id);  // we got in but cannot play there
+        steam::leave_lobby(lobby_id); // we got in but cannot play there
     }
     m_events.push_back(std::move(event));
 }

@@ -2,11 +2,10 @@
 
 #include "game/engine/Log.h"
 
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
-
 #include <cstdint>
 #include <format>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 #include <utility>
 #include <vector>
 
@@ -102,8 +101,12 @@ std::optional<core::TimeSyncMsg> ClockShare::read(double now)
     {
         return std::nullopt;
     }
-    return core::TimeSyncMsg{static_cast<std::uint32_t>(time->days), static_cast<std::uint8_t>(time->hours),
-                             static_cast<std::uint8_t>(time->minutes), time->time_of_day, *sky_time, *sky_internal};
+    return core::TimeSyncMsg{static_cast<std::uint32_t>(time->days),
+                             static_cast<std::uint8_t>(time->hours),
+                             static_cast<std::uint8_t>(time->minutes),
+                             time->time_of_day,
+                             *sky_time,
+                             *sky_internal};
 }
 
 void ClockShare::write(const core::TimeSyncMsg& t)

@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/Bytes.h"
 
 #include <string>
@@ -51,9 +50,9 @@ TEST(bytes_read_past_end_clears_ok)
     ByteReader r(buf);
     CHECK_EQ(r.u16(), 0x0201);
     CHECK(r.ok());
-    CHECK_EQ(r.u32(), 0u);  // only one byte left
+    CHECK_EQ(r.u32(), 0u); // only one byte left
     CHECK(!r.ok());
-    CHECK_EQ(r.u8(), 0);  // stays failed even though a byte remains
+    CHECK_EQ(r.u8(), 0); // stays failed even though a byte remains
     CHECK(!r.ok());
 }
 
@@ -66,7 +65,7 @@ TEST(bytes_read_from_empty)
 
 TEST(bytes_string_longer_than_data_fails)
 {
-    const Bytes buf{5, 'a', 'b'};  // claims 5 bytes, has 2
+    const Bytes buf{5, 'a', 'b'}; // claims 5 bytes, has 2
     ByteReader r(buf);
     CHECK_EQ(r.str(), std::string());
     CHECK(!r.ok());

@@ -9,9 +9,12 @@ namespace
 {
 
 constexpr std::size_t k_max_snapshots = 32;
-constexpr double k_offset_drift = 0.002;  // how fast the offset may creep up if clocks drift apart
+constexpr double k_offset_drift = 0.002; // how fast the offset may creep up if clocks drift apart
 
-float lerp(float a, float b, float t) { return a + (b - a) * t; }
+float lerp(float a, float b, float t)
+{
+    return a + (b - a) * t;
+}
 
 Vec3 lerp_vec(const Vec3& a, const Vec3& b, float t)
 {
@@ -82,7 +85,7 @@ std::optional<Pose> Interpolator::sample(double local_time) const
     {
         return std::nullopt;
     }
-    const double render_time = local_time - m_offset - m_delay;  // in sender clock
+    const double render_time = local_time - m_offset - m_delay; // in sender clock
 
     const auto& first = m_snapshots.front();
     if (render_time <= first.time)

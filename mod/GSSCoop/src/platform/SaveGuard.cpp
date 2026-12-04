@@ -2,8 +2,6 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <Windows.h>
-
 #include <algorithm>
 #include <charconv>
 #include <chrono>
@@ -13,6 +11,7 @@
 #include <optional>
 #include <system_error>
 #include <vector>
+#include <Windows.h>
 
 namespace gsscoop::platform
 {
@@ -209,7 +208,7 @@ SaveGuardResult SaveGuard::arm()
         return {};
     }
     std::error_code ec;
-    fs::remove_all(files_dir(), ec);  // left over from an arm() that failed halfway
+    fs::remove_all(files_dir(), ec); // left over from an arm() that failed halfway
     fs::create_directories(files_dir(), ec);
     if (ec)
     {

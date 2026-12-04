@@ -11,11 +11,11 @@ namespace gsstracer
 
 struct FilterSettings
 {
-    std::vector<std::string> include_prefixes{"/Game/", "/Script/GSS2."};  // empty = everything
+    std::vector<std::string> include_prefixes{"/Game/", "/Script/GSS2."}; // empty = everything
     std::vector<std::string> exclude_substrings{"ExecuteUbergraph", "Tick"};
-    std::vector<std::string> baseline_keep;  // the baseline never mutes paths containing one of these
+    std::vector<std::string> baseline_keep; // the baseline never mutes paths containing one of these
     int hot_calls_per_second{30};
-    int per_frame_streak{4};  // 0 = off
+    int per_frame_streak{4}; // 0 = off
 };
 
 // Items are trimmed and empty ones dropped.
@@ -30,7 +30,7 @@ class TraceFilter
     {
         Log,
         Skip,
-        BecameHot,  // just muted, so the caller can log it once
+        BecameHot, // just muted, so the caller can log it once
     };
 
     explicit TraceFilter(FilterSettings settings) : m_settings(std::move(settings)) {}

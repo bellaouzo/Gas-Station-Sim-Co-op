@@ -2,10 +2,9 @@
 // Finds the local PlayerController and samples its pawn. Game thread only.
 #include "core/Types.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <optional>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {

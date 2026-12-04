@@ -26,7 +26,7 @@ struct SyncContext
     core::Role role;
     double now;
     core::Outbox& out;
-    bool suppressed{};  // client: its own customers are skipped and the host's shown
+    bool suppressed{}; // client: its own customers are skipped and the host's shown
 };
 
 using SyncRouter = core::MessageRouter<SyncContext>;

@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/Version.h"
 #include "net/SteamLobby.h"
 #include "platform/steam/SteamApi.h"

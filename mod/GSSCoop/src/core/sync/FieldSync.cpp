@@ -56,7 +56,7 @@ std::vector<TextValue> FieldSync::changed(std::uint16_t entry, NetId entity,
 {
     std::vector<TextValue> out;
     Values& sent = m_sent[{entry, entity}];
-    const std::size_t count = std::min<std::size_t>(texts.size(), 255);  // a message lists at most 255
+    const std::size_t count = std::min<std::size_t>(texts.size(), 255); // a message lists at most 255
     for (std::size_t i = 0; i < count; ++i)
     {
         if (!texts[i])

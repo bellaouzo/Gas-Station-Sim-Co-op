@@ -184,24 +184,23 @@ void EnetTransport::Impl::execute(const Command& cmd)
     const auto it = peers.find(cmd.peer);
     if (it == peers.end())
     {
-        return;  // peer already gone
+        return; // peer already gone
     }
     if (cmd.kind == Command::Kind::Disconnect)
     {
         closing.insert(cmd.peer);
-        enet_peer_disconnect_later(it->second, k_goodbye);  // flushes queued packets (e.g. a Reject) first
+        enet_peer_disconnect_later(it->second, k_goodbye); // flushes queued packets (e.g. a Reject) first
         return;
     }
     const bool reliable = cmd.channel == Channel::Reliable;
-    ENetPacket* packet =
-        enet_packet_create(cmd.data.data(), cmd.data.size(), reliable ? ENET_PACKET_FLAG_RELIABLE : 0);
+    ENetPacket* packet = enet_packet_create(cmd.data.data(), cmd.data.size(), reliable ? ENET_PACKET_FLAG_RELIABLE : 0);
     if (packet == nullptr)
     {
         return;
     }
     if (enet_peer_send(it->second, reliable ? k_reliable_channel : k_unreliable_channel, packet) < 0)
     {
-        enet_packet_destroy(packet);  // not connected or too large
+        enet_packet_destroy(packet); // not connected or too large
     }
 }
 
@@ -215,7 +214,7 @@ void EnetTransport::Impl::handle(const ENetEvent& event)
         const auto it = peers.find(id);
         if (id == 0 || it == peers.end() || it->second != event.peer)
         {
-            id = register_peer(event.peer);  // incoming client (outgoing peers are registered at connect)
+            id = register_peer(event.peer); // incoming client (outgoing peers are registered at connect)
         }
         if (id == connecting)
         {
@@ -236,7 +235,7 @@ void EnetTransport::Impl::handle(const ENetEvent& event)
     }
     case ENET_EVENT_TYPE_DISCONNECT: {
         const PeerId id = id_of(event.peer);
-        event.peer->data = nullptr;  // ENet never clears it and reuses peer slots
+        event.peer->data = nullptr; // ENet never clears it and reuses peer slots
         if (id == connecting)
         {
             connecting = 0;
@@ -256,7 +255,7 @@ void EnetTransport::Impl::handle(const ENetEvent& event)
 
 void EnetTransport::Impl::shutdown()
 {
-    drain_outgoing();  // anything the game queued before stop() still goes out
+    drain_outgoing(); // anything the game queued before stop() still goes out
     for (const auto& [id, peer] : peers)
     {
         enet_peer_disconnect_later(peer, k_goodbye);
@@ -273,7 +272,7 @@ void EnetTransport::Impl::shutdown()
             handle(event);
             if (event.type == ENET_EVENT_TYPE_CONNECT)
             {
-                enet_peer_disconnect_later(event.peer, k_goodbye);  // late joiner during shutdown
+                enet_peer_disconnect_later(event.peer, k_goodbye); // late joiner during shutdown
             }
         }
     }

@@ -3,11 +3,10 @@
 #include "HookRegistry.h"
 #include "Log.h"
 
-#include <Unreal/UObject.hpp>
-
 #include <cstdint>
 #include <format>
 #include <string>
+#include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
 {
@@ -48,9 +47,9 @@ void add_hook_probe(HookRegistry& hooks)
                                        c.get<float>("money").value_or(-1.f), c.get<float>("Quantity").value_or(-1.f)));
     });
     hooks.pre("/Game/Blueprints/AICharacters/AIHumanBase_BP.AIHumanBase_BP_C:Task Result", k_system, [](HookCall& c) {
-        log_info(k_system, std::format("Task Result on {}: money={:.2f} result={}", who(c),
-                                       c.get<float>("money").value_or(-1.f),
-                                       task_result_text(c.get<std::uint8_t>("TaskResult").value_or(255))));
+        log_info(k_system,
+                 std::format("Task Result on {}: money={:.2f} result={}", who(c), c.get<float>("money").value_or(-1.f),
+                             task_result_text(c.get<std::uint8_t>("TaskResult").value_or(255))));
     });
 }
 

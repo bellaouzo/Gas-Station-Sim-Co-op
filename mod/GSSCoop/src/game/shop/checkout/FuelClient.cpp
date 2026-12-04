@@ -1,21 +1,20 @@
 #include "FuelClient.h"
 
 #include "CashRegister.h"
-#include "StationQueue.h"
-#include "StationUse.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
-
-#include <Unreal/UClass.hpp>
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
+#include "StationQueue.h"
+#include "StationUse.h"
 
 #include <format>
 #include <string>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 #include <utility>
 
 namespace gsscoop::game
@@ -29,7 +28,8 @@ using namespace cash;
 constexpr const char* k_fuel = "fuel";
 constexpr double k_refresh_interval = 0.5;
 constexpr const wchar_t* k_pump_class = STR("/Script/GSS2.FuelStation");
-constexpr const char* k_pump_click = "/Game/Blueprints/Buildings/FuelStation/FuelStation_Bp.FuelStation_Bp_C:SimpleInteraction";
+constexpr const char* k_pump_click =
+    "/Game/Blueprints/Buildings/FuelStation/FuelStation_Bp.FuelStation_Bp_C:SimpleInteraction";
 // The fuel cap only starts the minigame for a customer in the Wait state (EAIState 0). A replica has no
 // AI controller, so the game reads another state for it.
 constexpr const char* k_ai_state = "/Script/GSS2.AICharacterBase:GetAICharacterState";
@@ -38,10 +38,10 @@ constexpr const char* k_cap_click =
     "/Game/Blueprints/Vehicles/VehicleParts/FuelEnters/FuelEnter_00.FuelEnter_00_C:SimpleInteraction";
 // A replica's pump task must not move its car, run its queue or touch the notifications; the host's
 // customer does all that.
-constexpr const char* k_task_functions[] = {
-    "StartTask",       "TickObject",         "CheckIfCanMoveLine", "MoveInQueue",             "QuitQueue",
-    "LeaveFuelStation", "FinishBeginTask",   "StartWaitingInLine", "AddTakeFuelNotification", "UpdateCarPath",
-    "RemoveNotification"};
+constexpr const char* k_task_functions[] = {"StartTask",       "TickObject",         "CheckIfCanMoveLine",
+                                            "MoveInQueue",     "QuitQueue",          "LeaveFuelStation",
+                                            "FinishBeginTask", "StartWaitingInLine", "AddTakeFuelNotification",
+                                            "UpdateCarPath",   "RemoveNotification"};
 
 std::string name_of(UObject* obj)
 {
@@ -67,7 +67,8 @@ std::string child_actors(UObject* car)
     {
         UObject* component = reinterpret_cast<UObject* const*>(found.data)[i];
         UObject* child = field_object(component, STR("ChildActor"));
-        out += std::format("{}{} = {}", i ? ", " : "", name_of(component), child ? narrow(child->GetClassPrivate()->GetName()) : "none");
+        out += std::format("{}{} = {}", i ? ", " : "", name_of(component),
+                           child ? narrow(child->GetClassPrivate()->GetName()) : "none");
     }
     return out.empty() ? "none" : out;
 }
@@ -97,8 +98,9 @@ void FuelClient::install(HookRegistry& hooks)
     hooks.post(k_pump_click, k_fuel, [this](HookCall& call) {
         if (m_running)
         {
-            log_info(k_fuel, std::format("pump click returned {}, nozzle held by {}",
-                                         call.get<bool>("ReturnValue").value_or(false), name_of(nozzle_user(call.self()))));
+            log_info(k_fuel,
+                     std::format("pump click returned {}, nozzle held by {}",
+                                 call.get<bool>("ReturnValue").value_or(false), name_of(nozzle_user(call.self()))));
         }
     });
     hooks.post(k_ai_state, k_fuel, [this](HookCall& call) {
@@ -181,7 +183,7 @@ void FuelClient::tick(double now, core::Outbox& out)
     }
     for (auto& [pump, s] : m_staged)
     {
-        if (!m_reported.contains(s.customer))  // once fuelled it must not be served again
+        if (!m_reported.contains(s.customer)) // once fuelled it must not be served again
         {
             keep_at_head(pump, s);
         }
@@ -289,7 +291,8 @@ UObject* FuelClient::bind_car(Staged& staged, UObject* replica)
     }
     // The minigame's target: what the host's customer wants.
     const core::CustomerTaskMsg* task = m_customers->tasks().find(staged.customer);
-    if (auto* fuel = replica->GetValuePtrByPropertyNameInChain<float>(STR("FuelAmount")); fuel && task && task->fuel > 0.f)
+    if (auto* fuel = replica->GetValuePtrByPropertyNameInChain<float>(STR("FuelAmount"));
+        fuel && task && task->fuel > 0.f)
     {
         *fuel = task->fuel;
     }
@@ -342,7 +345,7 @@ void FuelClient::unstage(core::NetId pump, Staged& staged)
 void FuelClient::keep_at_head(core::NetId pump, Staged& staged)
 {
     UObject* station = m_entities->actor(pump);
-    UObject* replica = m_customers->replica(staged.customer);  // a respawned replica is a new actor
+    UObject* replica = m_customers->replica(staged.customer); // a respawned replica is a new actor
     if (!station || !replica)
     {
         return;
@@ -355,10 +358,11 @@ void FuelClient::keep_at_head(core::NetId pump, Staged& staged)
     if (!std::exchange(staged.logged_lost, true))
     {
         UObject* task = field_object(replica, STR("CurrentActiveTask"));
-        log_warn(k_fuel, std::format("pump {} lost host customer {}; queue [{}], replica {}, its task {}; putting it back",
-                                     narrow(station->GetName()), staged.customer, queue_text(station),
-                                     replica == staged.replica.Get() ? "unchanged" : "respawned",
-                                     task ? class_name(task) : "none"));
+        log_warn(k_fuel,
+                 std::format("pump {} lost host customer {}; queue [{}], replica {}, its task {}; putting it back",
+                             narrow(station->GetName()), staged.customer, queue_text(station),
+                             replica == staged.replica.Get() ? "unchanged" : "respawned",
+                             task ? class_name(task) : "none"));
     }
     if (!has_station_task(replica, station))
     {
@@ -442,7 +446,7 @@ bool FuelClient::on_task_result(HookCall& call)
     }
     if (ending_use())
     {
-        return true;  // ended by the mod; the host or the station's winner settles the customer
+        return true; // ended by the mod; the host or the station's winner settles the customer
     }
     for (const auto& [pump, s] : m_staged)
     {

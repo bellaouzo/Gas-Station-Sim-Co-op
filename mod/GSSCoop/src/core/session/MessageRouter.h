@@ -15,9 +15,9 @@ namespace gsscoop::core
 
 enum class Direction
 {
-    None,      // the session's own; never routed
-    ToHost,    // sent by a client; only the host takes it
-    ToClient,  // sent by the host; only a client takes it
+    None,     // the session's own; never routed
+    ToHost,   // sent by a client; only the host takes it
+    ToClient, // sent by the host; only a client takes it
     Both,
 };
 
@@ -35,11 +35,11 @@ template <class M> constexpr Direction direction_of()
         return Direction::ToHost;
     }
     else if constexpr (is_one_of<M, EntityBindMsg, EntityGoneMsg, MoneyStateMsg, TimeSyncMsg, ShelfContentsMsg,
-                                 ShelfStockMsg, LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg,
-                                 ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg, CustomerGoneMsg,
-                                 AiTransformsMsg, CustomerAnimMsg, CustomerMontageMsg, CustomerTaskMsg,
-                                 CheckoutBasketMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg, ItemStateMsg,
-                                 BuildingLevelMsg, MapUnlockedMsg, LevelStateMsg>)
+                                 ShelfStockMsg, LockStateMsg, WarehouseContentsMsg, WarehouseStockMsg, ActionResultMsg,
+                                 ActionAppliedMsg, CustomerSpawnMsg, CustomerGoneMsg, AiTransformsMsg, CustomerAnimMsg,
+                                 CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, FieldValuesMsg,
+                                 ForwardedCallMsg, ItemSpawnMsg, ItemStateMsg, BuildingLevelMsg, MapUnlockedMsg,
+                                 LevelStateMsg>)
     {
         return Direction::ToClient;
     }

@@ -4,15 +4,14 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/ui/MainMenuButtons.h"
-#include "NetStack.h"
 #include "game/ui/SessionUi.h"
-
-#include <Unreal/NameTypes.hpp>
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
+#include "NetStack.h"
 
 #include <format>
 #include <type_traits>
+#include <Unreal/NameTypes.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 #include <utility>
 #include <variant>
 
@@ -39,8 +38,8 @@ bool is_menu(std::string_view map)
 
 bool open_main_menu(UObject* context)
 {
-    auto* statics = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                               STR("/Script/Engine.Default__GameplayStatics"));
+    auto* statics =
+        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
     if (!statics || !context)
     {
         return false;
@@ -253,7 +252,7 @@ void WorldJoin::reset()
         m_saves.cancel_host_world();
     }
     close_fetch();
-    m_net.stop();  // and the host's lobby, since this join is over
+    m_net.stop(); // and the host's lobby, since this join is over
     m_stage = Stage::Idle;
     m_data = core::Bytes();
 }
@@ -264,7 +263,7 @@ void WorldJoin::close_fetch()
     {
         m_session.reset();
         m_transport = nullptr;
-        m_net.stop_transports();  // the lobby stays for the join that follows
+        m_net.stop_transports(); // the lobby stays for the join that follows
     }
 }
 
@@ -281,8 +280,7 @@ WorldJoin::Progress WorldJoin::progress() const
             const auto fraction = static_cast<double>(received) / total;
             return {UiState::JoinStage::Downloading, static_cast<float>(fraction), received, total};
         }
-        return {m_session && m_session->connected() ? UiState::JoinStage::AskingWorld
-                                                    : UiState::JoinStage::Connecting};
+        return {m_session && m_session->connected() ? UiState::JoinStage::AskingWorld : UiState::JoinStage::Connecting};
     case Stage::ToMenu:
     case Stage::Continue:
     case Stage::Loading:

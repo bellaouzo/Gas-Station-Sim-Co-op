@@ -5,12 +5,11 @@
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 
+#include <cstring>
+#include <format>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <cstring>
-#include <format>
 
 namespace gsscoop::game
 {
@@ -88,7 +87,8 @@ std::vector<UObject*> Buildings::all(double now)
 
 std::optional<std::int32_t> Buildings::level(UObject* building)
 {
-    const auto* p = building ? building->GetValuePtrByPropertyNameInChain<std::int32_t>(STR("CurrentActorLevel")) : nullptr;
+    const auto* p =
+        building ? building->GetValuePtrByPropertyNameInChain<std::int32_t>(STR("CurrentActorLevel")) : nullptr;
     return p ? std::optional<std::int32_t>(*p) : std::nullopt;
 }
 
@@ -98,8 +98,8 @@ bool Buildings::close_pc_screen()
     UObjectGlobals::FindAllOf(STR("GSS_NewHud"), huds);
     for (UObject* hud : huds)
     {
-        const auto* open = live_actor(hud) ? hud->GetValuePtrByPropertyNameInChain<RawArray>(STR("FocusedWidgets"))
-                                           : nullptr;
+        const auto* open =
+            live_actor(hud) ? hud->GetValuePtrByPropertyNameInChain<RawArray>(STR("FocusedWidgets")) : nullptr;
         if (!open || !open->data || open->num <= 0 || open->num > 64)
         {
             continue;
@@ -127,7 +127,8 @@ bool Buildings::set_level(UObject* building, std::int32_t level, bool from_save)
 
 std::optional<std::int32_t> Buildings::target_level(UObject* technology)
 {
-    const auto* p = technology ? technology->GetValuePtrByPropertyNameInChain<std::int32_t>(STR("BuildingLevel")) : nullptr;
+    const auto* p =
+        technology ? technology->GetValuePtrByPropertyNameInChain<std::int32_t>(STR("BuildingLevel")) : nullptr;
     return p ? std::optional<std::int32_t>(*p) : std::nullopt;
 }
 
@@ -177,12 +178,11 @@ std::string Buildings::upgrade(UObject* technology, double now)
     }
     if (!cost.get<bool>("CanUnlock").value_or(false))
     {
-        return std::format("the game says no (money {}, quest {}, building level {}, items {}, contract points {})",
-                           cost.get<bool>("MoneyCondition").value_or(false),
-                           cost.get<bool>("QuestCondition").value_or(false),
-                           cost.get<bool>("BuildingLevelCondition").value_or(false),
-                           cost.get<bool>("ItemsCondition").value_or(false),
-                           cost.get<bool>("ContractPoints").value_or(false));
+        return std::format(
+            "the game says no (money {}, quest {}, building level {}, items {}, contract points {})",
+            cost.get<bool>("MoneyCondition").value_or(false), cost.get<bool>("QuestCondition").value_or(false),
+            cost.get<bool>("BuildingLevelCondition").value_or(false), cost.get<bool>("ItemsCondition").value_or(false),
+            cost.get<bool>("ContractPoints").value_or(false));
     }
     if (!set_level(building, *target, false))
     {

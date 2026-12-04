@@ -13,7 +13,7 @@ namespace
 
 constexpr double k_fast_sweep = 1.0;
 constexpr double k_slow_sweep = 10.0;
-constexpr double k_fast_sweep_time = 10.0;  // after the replicas start
+constexpr double k_fast_sweep_time = 10.0; // after the replicas start
 // Spawning loads classes and runs BeginPlay; on join every customer would spawn in one frame.
 constexpr int k_spawns_per_frame = 4;
 
@@ -25,7 +25,7 @@ void CustomerReplicas::add(const core::CustomerSpawnMsg& spawn)
     {
         m_cars.add(spawn);
     }
-    m_walkers.add(spawn);  // walk-ins too: the client's own walk-in spawning is skipped
+    m_walkers.add(spawn); // walk-ins too: the client's own walk-in spawning is skipped
 }
 
 void CustomerReplicas::remove(core::NetId id)
@@ -79,7 +79,8 @@ void CustomerReplicas::update(RC::Unreal::UWorld* world, double now)
         {
             m_removed += removed;
             log_info("customers", std::format("removed {} of this game's own customers ({} so far); the host's "
-                                              "are shown instead", removed, m_removed));
+                                              "are shown instead",
+                                              removed, m_removed));
         }
     }
     int spawn_budget = k_spawns_per_frame;

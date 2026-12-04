@@ -5,14 +5,13 @@
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 
-#include <Unreal/UClass.hpp>
-#include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
-
 #include <algorithm>
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <Unreal/UClass.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 namespace gsscoop::game
 {
@@ -200,8 +199,8 @@ std::optional<std::int32_t> ShelfShare::set_amount(UObject* shelf, const std::st
             if (m_failed_logged.insert(item).second)
             {
                 log_error("shelves", std::format("could not change {} on a shelf: AddProduct or RemoveProduct "
-                                                "is missing or has other parameters",
-                                                item));
+                                                 "is missing or has other parameters",
+                                                 item));
             }
             return std::nullopt;
         }
@@ -301,8 +300,7 @@ void ShelfShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::She
 }
 
 // The sender already changed its own shelf, so it gets the host's count back even when nothing changed here.
-void ShelfShare::correct(SyncContext& ctx, core::PlayerId to, core::NetId id, UObject* shelf,
-                         const std::string& item)
+void ShelfShare::correct(SyncContext& ctx, core::PlayerId to, core::NetId id, UObject* shelf, const std::string& item)
 {
     if (m_stock.has_baseline(id))
     {

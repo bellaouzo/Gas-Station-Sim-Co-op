@@ -4,9 +4,8 @@
 // Game thread only.
 #include "core/protocol/Protocol.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <cstdint>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -37,7 +36,7 @@ class AnimStateWriter
 
     RC::Unreal::FWeakObjectPtr m_pawn;
     RC::Unreal::FWeakObjectPtr m_mesh;
-    RC::Unreal::UObject** m_instance_slot{};  // the mesh's AnimScriptInstance
+    RC::Unreal::UObject** m_instance_slot{}; // the mesh's AnimScriptInstance
     RC::Unreal::FWeakObjectPtr m_instance;
     std::uint8_t* m_flags[3]{};
     std::uint8_t* m_movement_type{};

@@ -49,10 +49,10 @@ class BuildingLevels
 
 enum class LevelStep
 {
-    None,     // already there
-    Upgrade,  // one level up, as the host's game did it
-    Load,     // a jump, or a joiner catching up: the save-load path
-    Ahead,    // the local game is past the host; left alone
+    None,    // already there
+    Upgrade, // one level up, as the host's game did it
+    Load,    // a jump, or a joiner catching up: the save-load path
+    Ahead,   // the local game is past the host; left alone
 };
 
 // What a client does with a host level, given its own.

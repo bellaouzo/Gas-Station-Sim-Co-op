@@ -1,10 +1,9 @@
 #include "Check.h"
-#include "StubTransport.h"
-
-#include "core/session/Actions.h"
 #include "core/Bytes.h"
 #include "core/protocol/Protocol.h"
+#include "core/session/Actions.h"
 #include "core/session/Session.h"
+#include "StubTransport.h"
 
 #include <optional>
 #include <stdexcept>
@@ -16,7 +15,7 @@ using namespace gsscoop::core;
 namespace
 {
 
-constexpr ActionId k_add_one = 7;  // dummy action: reply and broadcast the argument + 1
+constexpr ActionId k_add_one = 7; // dummy action: reply and broadcast the argument + 1
 
 Bytes u32_bytes(std::uint32_t v)
 {
@@ -108,7 +107,7 @@ TEST(actions_messages_round_trip_and_reject_bad_ids)
 
     CHECK(!decode(encode(ActionRequestMsg{0, k_add_one, 9, {}})).has_value());
     CHECK(!decode(encode(ActionRequestMsg{5, 0, 9, {}})).has_value());
-    CHECK(!decode(encode(ActionResultMsg{5, ActionStatus::TimedOut, {}})).has_value());  // local only
+    CHECK(!decode(encode(ActionResultMsg{5, ActionStatus::TimedOut, {}})).has_value()); // local only
     CHECK(!decode(encode(ActionAppliedMsg{0, 9, 2, {}})).has_value());
 }
 
@@ -116,14 +115,16 @@ TEST(actions_host_answers_unknown_bad_denied_and_throwing)
 {
     ActionHost host;
     host.on(k_add_one, add_one);
-    host.on(8, [](PlayerId, NetId, std::span<const std::uint8_t>) { return ActionReply{ActionStatus::Denied, {}, u32_bytes(1)}; });
+    host.on(8, [](PlayerId, NetId, std::span<const std::uint8_t>) {
+        return ActionReply{ActionStatus::Denied, {}, u32_bytes(1)};
+    });
     host.on(9, [](PlayerId, NetId, std::span<const std::uint8_t>) -> ActionReply { throw std::runtime_error("boom"); });
 
     CHECK(host.handle(2, ActionRequestMsg{1, 99, 0, {}}).result.status == ActionStatus::UnknownAction);
     CHECK(host.handle(2, ActionRequestMsg{2, k_add_one, 0, {}}).result.status == ActionStatus::BadArgs);
     const auto denied = host.handle(2, ActionRequestMsg{3, 8, 0, {}});
     CHECK(denied.result.status == ActionStatus::Denied);
-    CHECK(!denied.applied.has_value());  // only accepted actions are broadcast
+    CHECK(!denied.applied.has_value()); // only accepted actions are broadcast
     CHECK(host.handle(2, ActionRequestMsg{4, 9, 0, {}}).result.status == ActionStatus::Denied);
 
     const auto ok = host.handle(3, ActionRequestMsg{5, k_add_one, 12, u32_bytes(1)});
@@ -143,12 +144,12 @@ TEST(actions_client_matches_results_once_and_times_out)
     CHECK_EQ(client.pending(), std::size_t{2});
 
     CHECK(client.on_result(ActionResultMsg{a.request, ActionStatus::Accepted, u32_bytes(3)}));
-    CHECK(!client.on_result(ActionResultMsg{a.request, ActionStatus::Accepted, {}}));  // already finished
+    CHECK(!client.on_result(ActionResultMsg{a.request, ActionStatus::Accepted, {}})); // already finished
     CHECK(!client.on_result(ActionResultMsg{999, ActionStatus::Accepted, {}}));
     CHECK_EQ(done.size(), std::size_t{1});
     CHECK_EQ(read_u32(done[0].data), std::uint32_t{3});
 
-    CHECK_EQ(client.expire(10.0, 10.0), std::size_t{0});  // b is only 5 s old
+    CHECK_EQ(client.expire(10.0, 10.0), std::size_t{0}); // b is only 5 s old
     CHECK_EQ(client.expire(15.0, 10.0), std::size_t{1});
     CHECK(done.size() == 2 && done[1].status == ActionStatus::TimedOut && done[1].request == b.request);
 
@@ -169,8 +170,8 @@ TEST(actions_dummy_action_round_trips_through_sessions)
     std::optional<ActionAppliedMsg> seen;
     client_actions.listen(k_add_one, [&](const ActionAppliedMsg& m) { seen = m; });
 
-    net.client.send_to_host(client_actions.request(k_add_one, 9, u32_bytes(41), 0.0,
-                                                   [&](const ActionOutcome& o) { result = o; }));
+    net.client.send_to_host(
+        client_actions.request(k_add_one, 9, u32_bytes(41), 0.0, [&](const ActionOutcome& o) { result = o; }));
     net.pump();
 
     for (const auto& e : net.host.take_events())

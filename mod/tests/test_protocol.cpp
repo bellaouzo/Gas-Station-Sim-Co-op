@@ -1,9 +1,8 @@
 #include "Check.h"
-#include "ProtocolSamples.h"
-
 #include "core/Bytes.h"
 #include "core/protocol/Protocol.h"
 #include "core/Version.h"
+#include "ProtocolSamples.h"
 
 #include <algorithm>
 #include <array>
@@ -113,8 +112,8 @@ Bytes hello_with_dlcs(const std::vector<std::uint32_t>& dlcs, std::size_t count)
     {
         w.u32(d);
     }
-    w.u8(0);  // purpose: play
-    w.str("");  // room
+    w.u8(0);   // purpose: play
+    w.str(""); // room
     return w.take();
 }
 
@@ -130,10 +129,10 @@ TEST(protocol_bad_dlc_lists_rejected)
     CHECK(!decode(hello_with_dlcs(many, many.size())).has_value());
     many.pop_back();
     CHECK(decode(hello_with_dlcs(many, many.size())).has_value());
-    CHECK(!decode(hello_with_dlcs({1, 2, 3}, 4)).has_value());  // count says more than is there
-    CHECK(!decode(hello_with_dlcs({1, 2}, 1)).has_value());     // count says less
-    CHECK(!decode(hello_with_dlcs({2, 1}, 2)).has_value());     // unsorted
-    CHECK(!decode(hello_with_dlcs({2, 2}, 2)).has_value());     // duplicate
+    CHECK(!decode(hello_with_dlcs({1, 2, 3}, 4)).has_value()); // count says more than is there
+    CHECK(!decode(hello_with_dlcs({1, 2}, 1)).has_value());    // count says less
+    CHECK(!decode(hello_with_dlcs({2, 1}, 2)).has_value());    // unsorted
+    CHECK(!decode(hello_with_dlcs({2, 2}, 2)).has_value());    // duplicate
 }
 
 TEST(protocol_encode_caps_dlc_list)
@@ -224,7 +223,7 @@ TEST(protocol_transform_round_trip)
 {
     const PlayerTransform t = sample_transform();
     const Bytes bytes = encode(TransformMsg{t});
-    CHECK_EQ(bytes.size(), std::size_t{1 + 1 + 4 + 8 + 36});  // protocol.md layout
+    CHECK_EQ(bytes.size(), std::size_t{1 + 1 + 4 + 8 + 36}); // protocol.md layout
     CHECK_EQ(bytes[0], static_cast<std::uint8_t>(MsgType::PlayerTransform));
     std::optional<Message> m;
     const auto* back = decode_as<TransformMsg>(bytes, m);
@@ -285,8 +284,7 @@ TEST(protocol_every_message_has_a_sample)
         if (!seen[i])
         {
             gsscoop::test::fail(__FILE__, __LINE__,
-                                "every_message() has no sample of type " +
-                                    std::to_string(static_cast<int>(types[i])));
+                                "every_message() has no sample of type " + std::to_string(static_cast<int>(types[i])));
         }
     }
 }
@@ -362,7 +360,7 @@ TEST(protocol_world_messages_validated)
         encode(HelloMsg{k_protocol_version, "J", "M", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::Play, "abc"}), m);
     CHECK(with_room != nullptr && with_room->room == "abc");
     Bytes bad = encode(HelloMsg{k_protocol_version, "J", "M"});
-    bad[bad.size() - 2] = 2;  // no such purpose; the last byte is the empty room's length
+    bad[bad.size() - 2] = 2; // no such purpose; the last byte is the empty room's length
     CHECK(!decode(bad).has_value());
 }
 

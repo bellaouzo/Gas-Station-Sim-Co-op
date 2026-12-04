@@ -1,17 +1,16 @@
 #include "CheckoutClient.h"
 
 #include "CashRegister.h"
-#include "StationUse.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
-
-#include <Unreal/UObject.hpp>
+#include "StationUse.h"
 
 #include <format>
+#include <Unreal/UObject.hpp>
 #include <utility>
 
 namespace gsscoop::game
@@ -112,7 +111,7 @@ void CheckoutClient::tick(double now, core::Outbox& out)
             }
             continue;
         }
-        if (s.queued() && !m_reported.contains(s.basket().customer))  // once paid it must not be served again
+        if (s.queued() && !m_reported.contains(s.basket().customer)) // once paid it must not be served again
         {
             s.keep_at_head();
         }
@@ -180,13 +179,13 @@ void CheckoutClient::reset_registers()
     const auto found = registers(*m_entities);
     if (found.empty())
     {
-        return;  // not matched to the host's entities yet
+        return; // not matched to the host's entities yet
     }
     for (const auto& [station, obj] : found)
     {
         FunctionCall(obj, STR("ResetQueue")).invoke();
         set_waiting(obj, false);
-        clear_basket(obj);  // the removed customer's products are still listed
+        clear_basket(obj); // the removed customer's products are still listed
     }
     m_registers_reset = true;
     log_info(k_system, std::format("cleared {} register queue(s) left by this game's own customers", found.size()));
@@ -224,7 +223,7 @@ void CheckoutClient::on_basket(const core::CheckoutBasketMsg& basket)
         }
         if (minigame_active(it->second.station()))
         {
-            m_pending[basket.station] = basket;  // after this checkout
+            m_pending[basket.station] = basket; // after this checkout
             return;
         }
         it->second.unstage();
@@ -242,7 +241,7 @@ void CheckoutClient::on_task(const core::CustomerTaskMsg& task)
         {
             if (it->second.queued() && minigame_active(it->second.station()))
             {
-                it->second.leave();  // tick() unstages it once the checkout ends
+                it->second.leave(); // tick() unstages it once the checkout ends
                 ++it;
                 continue;
             }
@@ -285,8 +284,8 @@ void CheckoutClient::end_checkout(const StagedCustomer& s)
     }
     if (cancel_checkout(station))
     {
-        log_info(k_system, std::format("host customer {} left during the checkout here; cancelled it",
-                                       s.basket().customer));
+        log_info(k_system,
+                 std::format("host customer {} left during the checkout here; cancelled it", s.basket().customer));
     }
     else
     {
@@ -311,11 +310,11 @@ bool CheckoutClient::on_task_result(HookCall& call)
     const core::NetId id = m_customers->replica_id(call.self());
     if (id == core::k_no_entity)
     {
-        return false;  // the client's own customer
+        return false; // the client's own customer
     }
     if (ending_use())
     {
-        return true;  // ended by the mod; the host or the station's winner settles the customer
+        return true; // ended by the mod; the host or the station's winner settles the customer
     }
     for (const auto& [station, s] : m_staged)
     {
@@ -351,11 +350,11 @@ void CheckoutClient::log_register(UObject* station, const char* when)
     const auto count = people.invoke() ? people.get<std::int32_t>("ReturnValue").value_or(-1) : -1;
     const auto* waiting = station->GetValuePtrByPropertyNameInChain<bool>(STR("bCustomerWaitingToBeServed"));
     const core::NetId id = m_customers->replica_id(current);
-    log_info(k_system, std::format("register {} {}: current user {} (host customer {}), {} in queue, waiting {}, "
-                                   "{} host customer(s) placed at registers here; {}",
-                                   narrow(station->GetName()), when, current ? narrow(current->GetName()) : "none",
-                                   id, count, waiting && *waiting ? "yes" : "no", m_staged.size(),
-                                   register_state(station, current)));
+    log_info(k_system,
+             std::format("register {} {}: current user {} (host customer {}), {} in queue, waiting {}, "
+                         "{} host customer(s) placed at registers here; {}",
+                         narrow(station->GetName()), when, current ? narrow(current->GetName()) : "none", id, count,
+                         waiting && *waiting ? "yes" : "no", m_staged.size(), register_state(station, current)));
 }
 
 } // namespace gsscoop::game

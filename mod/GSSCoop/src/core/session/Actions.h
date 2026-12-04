@@ -16,8 +16,8 @@ namespace gsscoop::core
 struct ActionReply
 {
     ActionStatus status{ActionStatus::Accepted};
-    Bytes data;                    // back to the requester
-    std::optional<Bytes> applied;  // set: broadcast ActionApplied with this data
+    Bytes data;                   // back to the requester
+    std::optional<Bytes> applied; // set: broadcast ActionApplied with this data
 };
 
 using ActionHandler = std::function<ActionReply(PlayerId from, NetId entity, std::span<const std::uint8_t> args)>;
@@ -28,7 +28,7 @@ class ActionHost
   public:
     struct Outcome
     {
-        ActionResultMsg result;  // send to the requester
+        ActionResultMsg result; // send to the requester
         std::optional<ActionAppliedMsg> applied;
     };
 

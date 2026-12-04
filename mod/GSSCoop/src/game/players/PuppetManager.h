@@ -1,19 +1,18 @@
 #pragma once
 // game thread only. puppets are held weakly so a map change just respawns them.
-// A puppet is a character spawned without AI, animated from its speed. Its look is one no NPC uses (PuppetLooks). If that class can't
-// be loaded it falls back to a cube.
-#include "game/ui/hud/HudFrame.h"
+// A puppet is a character spawned without AI, animated from its speed. Its look is one no NPC uses (PuppetLooks). If
+// that class can't be loaded it falls back to a cube.
+#include "core/protocol/Protocol.h"
+#include "core/sync/Interpolator.h"
+#include "core/Types.h"
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/players/PuppetLooks.h"
-#include "core/sync/Interpolator.h"
-#include "core/protocol/Protocol.h"
-#include "core/Types.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
+#include "game/ui/hud/HudFrame.h"
 
 #include <map>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
 namespace RC::Unreal
@@ -63,18 +62,18 @@ class PuppetManager
     struct Puppet
     {
         std::string name;
-        std::string look;  // character class path, empty until picked
+        std::string look; // character class path, empty until picked
         core::Interpolator interp;
         RC::Unreal::FWeakObjectPtr actor;
         double next_spawn_attempt{};
-        bool character{};      // false for the cube
-        float half_height{};   // the puppet's capsule, 0 for the cube
-        float anim_base_speed{};  // BaseWalkAnimationMovementSpeed, the speed the walk cycle is made for
+        bool character{};        // false for the cube
+        float half_height{};     // the puppet's capsule, 0 for the cube
+        float anim_base_speed{}; // BaseWalkAnimationMovementSpeed, the speed the walk cycle is made for
         core::Vec3 last_pos;
         double last_time{-1.0};
-        float speed{};             // smoothed, horizontal
+        float speed{}; // smoothed, horizontal
         bool running{};
-        float walk_rate{-1.f};     // last one set, -1 for none yet
+        float walk_rate{-1.f}; // last one set, -1 for none yet
         AnimStateWriter anim;
     };
 
@@ -93,7 +92,7 @@ class PuppetManager
     RC::Unreal::UObject* m_cube_class{};
     RC::Unreal::UObject* m_cube_mesh{};
     bool m_cube_resolved{};
-    float m_walk_speed{-1.f};  // the player pawn's default MaxWalkSpeed, 0 if unknown
+    float m_walk_speed{-1.f}; // the player pawn's default MaxWalkSpeed, 0 if unknown
 };
 
 } // namespace gsscoop::game

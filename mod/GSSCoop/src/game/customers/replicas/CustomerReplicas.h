@@ -1,8 +1,8 @@
 #pragma once
 // Client: the host's customers and their cars, shown in place of this game's own. Game thread only.
 #include "CarReplicas.h"
-#include "WalkerReplicas.h"
 #include "core/protocol/Protocol.h"
+#include "WalkerReplicas.h"
 
 namespace RC::Unreal
 {

@@ -1,19 +1,18 @@
 #include "Tracer.h"
 
 #include "ParamText.h"
-#include "TraceText.h"
 #include "TracerLog.h"
+#include "TraceText.h"
 
+#include <algorithm>
+#include <chrono>
+#include <format>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FFrame.hpp>
 #include <Unreal/Hooks/Hooks.hpp>
 #include <Unreal/UFunctionStructs.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <algorithm>
-#include <chrono>
-#include <format>
 
 namespace gsstracer
 {
@@ -22,8 +21,8 @@ namespace
 
 using namespace RC::Unreal;
 
-thread_local int t_depth = 0;  // tracked even while inactive so it stays balanced
-Tracer* g_tracer = nullptr;    // hook callbacks can't capture, so one tracer per process
+thread_local int t_depth = 0; // tracked even while inactive so it stays balanced
+Tracer* g_tracer = nullptr;   // hook callbacks can't capture, so one tracer per process
 
 std::string timestamp_name()
 {
@@ -75,7 +74,7 @@ void Tracer::enter(Source source, UObject* context, UFunction* function, std::ui
     FnInfo& fn = info(function);
     if (!fn.matches || (source == Source::Event && fn.native_hooked))
     {
-        return;  // natives with their own hook already got reported there
+        return; // natives with their own hook already got reported there
     }
     switch (m_filter.on_call(reinterpret_cast<std::uintptr_t>(function), m_now, m_frame, fn.baseline_kept))
     {
@@ -150,8 +149,8 @@ void Tracer::tick(double now)
         std::scoped_lock lock(m_mutex);
         m_filter.set_baseline(false);
         m_baselining = false;
-        log_info(std::format("baseline done: {} functions muted. Now press F2 and do the action.",
-                             m_filter.muted_count()));
+        log_info(
+            std::format("baseline done: {} functions muted. Now press F2 and do the action.", m_filter.muted_count()));
     }
     if (m_req_toggle.exchange(false))
     {
@@ -200,8 +199,8 @@ void Tracer::stop_recording()
         }
     }
     std::sort(used.begin(), used.end(), [](auto* a, auto* b) { return a->first_logged < b->first_logged; });
-    m_buffer += std::format("\n# summary: {} lines, {} unique functions (first seen, count, path)\n", m_lines,
-                            used.size());
+    m_buffer +=
+        std::format("\n# summary: {} lines, {} unique functions (first seen, count, path)\n", m_lines, used.size());
     for (const auto* inf : used)
     {
         m_buffer += std::format("# {:9.3f} {:6} {}\n", inf->first_logged, inf->logged, inf->path);
@@ -213,8 +212,8 @@ void Tracer::stop_recording()
         m_out.close();
     }
     m_buffer.clear();
-    log_info(std::format("trace saved: {} ({} lines, {} functions; raw E={} S={} N={})", m_out_path.string(),
-                         m_lines, used.size(), m_seen[0], m_seen[1], m_seen[2]));
+    log_info(std::format("trace saved: {} ({} lines, {} functions; raw E={} S={} N={})", m_out_path.string(), m_lines,
+                         used.size(), m_seen[0], m_seen[1], m_seen[2]));
 }
 
 void Tracer::flush()
@@ -259,7 +258,7 @@ void Tracer::install_hooks()
                 }
                 else
                 {
-                    g_tracer->enter(Source::Event, nullptr, nullptr);  // keep depth balanced
+                    g_tracer->enter(Source::Event, nullptr, nullptr); // keep depth balanced
                 }
             },
             k_options));
@@ -276,7 +275,7 @@ void Tracer::install_hooks()
 
 void Tracer::install_native_hooks()
 {
-    std::scoped_lock lock(m_mutex);  // info() mutates m_functions
+    std::scoped_lock lock(m_mutex); // info() mutates m_functions
     std::vector<UFunction*> targets;
     UObjectGlobals::ForEachUObject([&](UObject* obj, int32, int32) {
         if (obj && obj->IsA<UFunction>())

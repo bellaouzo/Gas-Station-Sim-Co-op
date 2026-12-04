@@ -21,8 +21,8 @@ std::filesystem::path default_save_dir();
 struct SaveGuardResult
 {
     bool ok{true};
-    int files{};      // backed up, or put back
-    int set_aside{};  // saves written during co-op, moved out of the way instead of deleted
+    int files{};     // backed up, or put back
+    int set_aside{}; // saves written during co-op, moved out of the way instead of deleted
     std::string error;
 };
 

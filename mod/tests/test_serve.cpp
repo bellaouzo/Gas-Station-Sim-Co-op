@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/Bytes.h"
 #include "core/sync/ServeClaims.h"
 
@@ -40,7 +39,7 @@ TEST(serve_claims_first_player_wins)
     ServeClaims claims;
     CHECK(claims.claim(2, 100, 10));
     CHECK(!claims.claim(3, 100, 10));
-    CHECK(claims.claim(2, 100, 11));  // same player, other register
+    CHECK(claims.claim(2, 100, 11)); // same player, other register
     CHECK_EQ(claims.find(100)->station, NetId{11});
     CHECK(!claims.release(3, 100));
     CHECK(claims.release(2, 100));
@@ -80,7 +79,7 @@ TEST(serve_tracker_starts_and_stops)
     CHECK_EQ(changes.size(), std::size_t{1});
     CHECK(changes[0].serving && changes[0].customer == 100 && changes[0].station == 10);
     t.update({{100, 10}}, {});
-    CHECK(t.take().empty());  // still serving: nothing new
+    CHECK(t.take().empty()); // still serving: nothing new
     t.update({}, {});
     changes = t.take();
     CHECK_EQ(changes.size(), std::size_t{1});
@@ -92,7 +91,7 @@ TEST(serve_tracker_paid_needs_no_stop_and_no_restart)
     ServeTracker t;
     t.update({{100, 10}}, {});
     t.take();
-    t.update({{100, 10}}, {100});  // paid while the minigame still shows
+    t.update({{100, 10}}, {100}); // paid while the minigame still shows
     CHECK(t.take().empty());
     t.update({}, {100});
     CHECK(t.take().empty());
@@ -107,5 +106,5 @@ TEST(serve_tracker_clear_forgets_everything)
     t.clear();
     CHECK(t.take().empty());
     t.update({}, {});
-    CHECK(t.take().empty());  // no stop for what was forgotten
+    CHECK(t.take().empty()); // no stop for what was forgotten
 }

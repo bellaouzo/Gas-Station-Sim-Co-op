@@ -62,7 +62,8 @@ std::string param_text(UFunction* function, std::uint8_t* parms, FFrame* script_
             out += ", ";
         }
         first = false;
-        out += narrow(prop->GetName()) + "=" + value_text(prop, value_address(prop, parms, script_frame), max_value_chars);
+        out +=
+            narrow(prop->GetName()) + "=" + value_text(prop, value_address(prop, parms, script_frame), max_value_chars);
     }
     return out + ")";
 }

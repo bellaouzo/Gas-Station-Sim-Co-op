@@ -2,8 +2,6 @@
 // Game thread only: declaring, tick() and every callback.
 #include "core/HookTable.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -13,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <utility>
 #include <vector>
 
@@ -47,10 +46,7 @@ class HookCall
     RC::Unreal::FFrame* frame() const { return m_frame; }
 
     // Points into the engine's parameter block, so it is only valid during the callback.
-    template <class T> T* param(std::string_view name) const
-    {
-        return static_cast<T*>(param_ptr(name, sizeof(T)));
-    }
+    template <class T> T* param(std::string_view name) const { return static_cast<T*>(param_ptr(name, sizeof(T))); }
     template <class T> std::optional<T> get(std::string_view name) const
     {
         const T* p = param<T>(name);
@@ -162,7 +158,7 @@ class HookRegistry
     using FunctionMap = std::unordered_map<RC::Unreal::UFunction*, std::vector<HookEntry*>>;
 
     core::HookTable m_table;
-    std::vector<std::unique_ptr<HookEntry>> m_entries;  // UE4SS keeps raw HookEntry pointers
+    std::vector<std::unique_ptr<HookEntry>> m_entries; // UE4SS keeps raw HookEntry pointers
     FunctionMap m_script;
     FunctionMap m_event;
     std::vector<std::uint64_t> m_global_callback_ids;
@@ -170,7 +166,7 @@ class HookRegistry
     bool m_event_callbacks{};
     double m_next_validate{};
     double m_now{};
-    int m_dispatching{};  // callbacks running; the maps must not change under them
+    int m_dispatching{}; // callbacks running; the maps must not change under them
     bool m_detach_pending{};
 };
 

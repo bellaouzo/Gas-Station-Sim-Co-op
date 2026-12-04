@@ -2,16 +2,15 @@
 // The items this machine moves: the one in the local player's hands, and ones it dropped or threw
 // until they lie still. Each keeps the phase the host last heard, so ItemShare reports only changes.
 // Game thread only.
-#include "ItemActors.h"
 #include "core/protocol/Protocol.h"
 #include "core/sync/ItemMotion.h"
-
-#include <Unreal/FWeakObjectPtr.hpp>
+#include "ItemActors.h"
 
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
 namespace RC::Unreal
@@ -27,15 +26,15 @@ class HookRegistry;
 struct OwnedItem
 {
     RC::Unreal::FWeakObjectPtr actor;
-    core::NetId id{core::k_no_entity};  // none while a client waits for the host's id
-    std::uint32_t token{};              // a client's number for it in ItemAnnounce
+    core::NetId id{core::k_no_entity}; // none while a client waits for the host's id
+    std::uint32_t token{};             // a client's number for it in ItemAnnounce
     std::string item_class;
     core::ItemPhase phase{core::ItemPhase::Held};
-    std::optional<core::ItemPhase> reported;  // what the host knows
+    std::optional<core::ItemPhase> reported; // what the host knows
     bool gone{};
     bool done{};       // the host has heard it is gone or lies still; prune drops it
     bool confirmed{};  // the host has named this machine its owner, so a later owner means someone took it
-    bool from_world{};  // it lay at origin before it was picked up
+    bool from_world{}; // it lay at origin before it was picked up
     core::Vec3 origin;
     core::Pose pose;
     core::RestDetector rest;

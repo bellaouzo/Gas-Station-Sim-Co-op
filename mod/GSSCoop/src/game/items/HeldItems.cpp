@@ -3,9 +3,8 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 
-#include <Unreal/UObject.hpp>
-
 #include <algorithm>
+#include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
 {
@@ -88,7 +87,7 @@ void HeldItems::picked(UObject* actor, const std::function<core::NetId(UObject*)
     {
         if (!o.gone && o.actor.Get() == actor)
         {
-            o.phase = core::ItemPhase::Held;  // caught again before it came to rest
+            o.phase = core::ItemPhase::Held; // caught again before it came to rest
             return;
         }
     }
@@ -121,7 +120,7 @@ void HeldItems::released(UObject* actor, double now)
         }
         if (!item_exists(obj))
         {
-            o.gone = true;  // put on a shelf
+            o.gone = true; // put on a shelf
             return;
         }
         o.phase = core::ItemPhase::Moving;

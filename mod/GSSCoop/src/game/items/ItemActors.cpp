@@ -5,15 +5,14 @@
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
 
+#include <cmath>
+#include <cstdint>
+#include <format>
 #include <Unreal/AActor.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
-#include <cmath>
-#include <cstdint>
-#include <format>
 #include <vector>
 
 namespace gsscoop::game
@@ -23,8 +22,8 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr std::uint8_t k_keep_world = 1;  // EDetachmentRule::KeepWorld
-constexpr std::uint8_t k_movable = 2;     // EComponentMobility::Movable
+constexpr std::uint8_t k_keep_world = 1; // EDetachmentRule::KeepWorld
+constexpr std::uint8_t k_movable = 2;    // EComponentMobility::Movable
 
 void set_physics(UObject* item, bool on)
 {
@@ -78,8 +77,7 @@ bool bool_field(UObject* obj, const wchar_t* name)
 bool simulating(UObject* comp)
 {
     FunctionCall call(comp, STR("IsSimulatingPhysics"));
-    return comp && call.invoke() &&
-           call.get<bool>("ReturnValue").value_or(false);
+    return comp && call.invoke() && call.get<bool>("ReturnValue").value_or(false);
 }
 
 std::string name_of(UObject* obj)

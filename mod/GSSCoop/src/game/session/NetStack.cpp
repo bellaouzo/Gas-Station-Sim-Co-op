@@ -1,21 +1,20 @@
 #include "NetStack.h"
 
 #include "common/Ini.h"
-#include "game/engine/Log.h"
 #include "core/Version.h"
+#include "game/engine/Log.h"
 #include "platform/steam/SteamApi.h"
 #include "platform/steam/SteamNetworking.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <Windows.h>
-
 #include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <chrono>
 #include <format>
 #include <thread>
+#include <Windows.h>
 
 namespace gsscoop::game
 {
@@ -60,8 +59,7 @@ std::optional<std::uint64_t> steam_id_from_address(std::string_view address)
     return id;
 }
 
-NetStack::NetStack(const platform::Config& config)
-    : m_pref(transport_pref(config.transport)), m_port(config.port)
+NetStack::NetStack(const platform::Config& config) : m_pref(transport_pref(config.transport)), m_port(config.port)
 {
     m_launch_lobby = net::SteamLobby::lobby_from_command_line(GetCommandLineW());
     m_identity.mod_version = core::k_mod_version;
@@ -108,8 +106,8 @@ void NetStack::try_steam(double now)
     {
         if (!m_steam_reported)
         {
-            log_warn("steam", std::format("Steam not ready yet ({}); invites are off until it is, ENet still works",
-                                          why));
+            log_warn("steam",
+                     std::format("Steam not ready yet ({}); invites are off until it is, ENet still works", why));
             m_steam_reported = true;
         }
         return;
@@ -121,8 +119,8 @@ void NetStack::try_steam(double now)
     m_steam->set_warn([](const std::string& text) { log_warn("steam", text); });
     m_identity.game_build = static_cast<std::uint32_t>(std::max(platform::steam::app_build_id(), 0));
     m_identity.dlcs = core::normalize_dlcs(platform::steam::installed_dlcs());
-    log_info("steam", std::format("Steam ready as {} ({})", platform::steam::persona_name(),
-                                  platform::steam::local_steam_id()));
+    log_info("steam",
+             std::format("Steam ready as {} ({})", platform::steam::persona_name(), platform::steam::local_steam_id()));
 }
 
 void NetStack::tick(double now)
@@ -165,8 +163,7 @@ core::Transport* NetStack::start_host(const std::string& room, bool by_code, std
     return &m_multi;
 }
 
-core::Transport* NetStack::start_client(std::uint64_t host_steam_id, const std::string& address,
-                                        std::string& error)
+core::Transport* NetStack::start_client(std::uint64_t host_steam_id, const std::string& address, std::string& error)
 {
     stop_transports();
     if (m_lobby && (host_steam_id == 0 || m_lobby->joined_host() != host_steam_id))
@@ -277,7 +274,7 @@ std::optional<std::uint64_t> NetStack::take_launch_lobby()
 {
     if (!steam_available())
     {
-        return std::nullopt;  // keep it until Steam is up
+        return std::nullopt; // keep it until Steam is up
     }
     return std::exchange(m_launch_lobby, std::nullopt);
 }

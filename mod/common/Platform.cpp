@@ -2,8 +2,10 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+// clang-format off
 #include <Windows.h>
 #include <shellapi.h>
+// clang-format on
 
 #include <cstdlib>
 #include <cstring>
@@ -84,7 +86,7 @@ bool copy_to_clipboard(std::string_view text)
     CloseClipboard();
     if (!ok)
     {
-        GlobalFree(memory);  // on success the clipboard owns it
+        GlobalFree(memory); // on success the clipboard owns it
     }
     return ok;
 }

@@ -6,7 +6,6 @@
 
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
-
 #include <utility>
 #include <vector>
 

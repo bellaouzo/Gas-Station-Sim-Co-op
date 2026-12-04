@@ -1,22 +1,21 @@
 // UE4SS entry point, the mod itself lives in game/CoopController
+#include "common/Platform.h"
 #include "core/Version.h"
 #include "game/CoopController.h"
-#include "game/ui/CoopPanel.h"
 #include "game/engine/Log.h"
+#include "game/ui/CoopPanel.h"
 #include "game/ui/UiBridge.h"
 #include "platform/Config.h"
-#include "common/Platform.h"
-
-#include <Mod/CppUserModBase.hpp>
-#include <UE4SSProgram.hpp>
-#include <Unreal/AActor.hpp>
-#include <Unreal/Hooks/Hooks.hpp>
 
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <Mod/CppUserModBase.hpp>
 #include <string>
 #include <string_view>
+#include <UE4SSProgram.hpp>
+#include <Unreal/AActor.hpp>
+#include <Unreal/Hooks/Hooks.hpp>
 #include <utility>
 
 namespace
@@ -66,7 +65,7 @@ class GSSCoopMod final : public RC::CppUserModBase
                 RC::Unreal::Hook::UnregisterCallback(id);
             }
         }
-        m_controller.reset();  // stops the network thread
+        m_controller.reset(); // stops the network thread
     }
 
     auto on_unreal_init() -> void override
@@ -78,9 +77,8 @@ class GSSCoopMod final : public RC::CppUserModBase
             {false, false, STR("GSSCoop"), STR("GameThreadTick")});
         m_load_map_id = RC::Unreal::Hook::RegisterLoadMapPreCallback(
             [this](auto&, RC::Unreal::UEngine*, auto&, auto url, auto*, auto&) {
-                guarded("map load", m_load_map_threw, [&] {
-                    m_controller->on_load_map(std::wstring_view(*url.Map, url.Map.Len()));
-                });
+                guarded("map load", m_load_map_threw,
+                        [&] { m_controller->on_load_map(std::wstring_view(*url.Map, url.Map.Len())); });
             },
             {false, false, STR("GSSCoop"), STR("LoadMap")});
         // UE4SS skips mod cleanup when the process exits, so catch the engine ending every actor's play
@@ -93,7 +91,8 @@ class GSSCoopMod final : public RC::CppUserModBase
                 }
             },
             {false, false, STR("GSSCoop"), STR("GameQuit")});
-        game::log_info("mod", std::string("GSSCoop ") + core::k_mod_version + " loaded: F6 host, F8 join (press again to leave)");
+        game::log_info("mod", std::string("GSSCoop ") + core::k_mod_version +
+                                  " loaded: F6 host, F8 join (press again to leave)");
     }
 
   private:

@@ -101,8 +101,8 @@ void ToastStack::draw(HudCanvas& canvas, const std::vector<core::ToastView>& toa
 
         const float enter = ease_out_cubic(static_cast<float>(toast.age / k_enter_seconds));
         const double remaining = toast.lifetime - toast.age;
-        const float exit = toast.fade_out > 0 ? static_cast<float>(std::clamp(remaining / toast.fade_out, 0.0, 1.0))
-                                              : 1.f;
+        const float exit =
+            toast.fade_out > 0 ? static_cast<float>(std::clamp(remaining / toast.fade_out, 0.0, 1.0)) : 1.f;
         const float alpha = enter * exit;
         const float x = std::round((screen_w - w) / 2);
         const float top_y = std::round(y - 8 * (1 - enter));

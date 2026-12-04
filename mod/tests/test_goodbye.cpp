@@ -1,7 +1,6 @@
 #include "Check.h"
-#include "SessionLoopback.h"
-
 #include "core/session/Session.h"
+#include "SessionLoopback.h"
 
 #include <algorithm>
 #include <string>
@@ -52,7 +51,7 @@ TEST(goodbye_then_close_raises_one_end)
     clear_all(lb, 1);
     lb.host().session.say_goodbye(LeaveReason::Quit);
     lb.pump();
-    lb.drop(0);  // the host's transport closing right after
+    lb.drop(0); // the host's transport closing right after
     Node& a = lb.client(0);
     const auto ended = events_of<ev::Ended>(a.events);
     CHECK(ended.size() == 1 && ended[0].reason == "the host closed the game");
@@ -97,7 +96,7 @@ TEST(goodbye_goes_to_every_connection)
     host.set_map("Station");
     host.handle({Kind::Connected, 10, {}});
     host.handle({Kind::Received, 10, encode(HelloMsg{k_protocol_version, "A", "Station", SessionConfig{}.identity})});
-    host.handle({Kind::Connected, 11, {}});  // no Hello yet
+    host.handle({Kind::Connected, 11, {}}); // no Hello yet
     net.sent.clear();
     host.say_goodbye(LeaveReason::Stopped);
     CHECK_EQ(goodbyes_to(net, 10), std::size_t{1});
@@ -108,7 +107,7 @@ TEST(goodbye_from_client_is_sent_once_and_not_after_the_end)
 {
     FakeTransport net;
     Session client(net, SessionConfig{Role::Client, "A"});
-    client.say_goodbye(LeaveReason::Stopped);  // not connected yet
+    client.say_goodbye(LeaveReason::Stopped); // not connected yet
     CHECK(net.sent.empty());
     client.handle({Kind::Connected, 7, {}});
     net.sent.clear();

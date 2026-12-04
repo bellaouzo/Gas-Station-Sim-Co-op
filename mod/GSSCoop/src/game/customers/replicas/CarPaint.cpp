@@ -4,10 +4,9 @@
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 
+#include <cstring>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
-
-#include <cstring>
 
 namespace gsscoop::game
 {

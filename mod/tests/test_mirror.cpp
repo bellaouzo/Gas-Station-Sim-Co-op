@@ -1,5 +1,4 @@
 #include "Check.h"
-
 #include "core/protocol/Protocol.h"
 #include "core/session/MessageRouter.h"
 #include "core/sync/FieldSync.h"
@@ -42,7 +41,7 @@ TEST(mirror_due_once_per_period)
     FieldSync s;
     CHECK(s.due(0, 10.0, 1.0));
     CHECK(!s.due(0, 10.5, 1.0));
-    CHECK(s.due(1, 10.5, 1.0));  // entries are scheduled separately
+    CHECK(s.due(1, 10.5, 1.0)); // entries are scheduled separately
     CHECK(s.due(0, 11.0, 1.0));
     s.clear();
     CHECK(s.due(0, 11.1, 1.0));

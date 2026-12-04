@@ -1,7 +1,7 @@
 #pragma once
-#include "Wallet.h"
 #include "core/sync/MoneySync.h"
 #include "game/SyncSystem.h"
+#include "Wallet.h"
 
 namespace gsscoop::game
 {
@@ -18,8 +18,8 @@ class MoneyShare final : public SyncSystem
     void on_join(SyncContext& ctx, core::PlayerId id) override;
 
   private:
-    void on_delta(SyncContext& ctx, core::PlayerId from, float delta);  // host
-    void on_state(SyncContext& ctx, float balance);                     // client
+    void on_delta(SyncContext& ctx, core::PlayerId from, float delta); // host
+    void on_state(SyncContext& ctx, float balance);                    // client
     void apply_state(SyncContext& ctx, float balance, float local, double now);
 
     Wallet m_wallet;

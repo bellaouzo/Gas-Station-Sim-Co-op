@@ -1,10 +1,9 @@
 #include "Check.h"
-#include "StubTransport.h"
-
-#include "core/sync/EntityTable.h"
 #include "core/protocol/Protocol.h"
 #include "core/session/Session.h"
+#include "core/sync/EntityTable.h"
 #include "core/Version.h"
+#include "StubTransport.h"
 
 #include <utility>
 #include <vector>
@@ -52,7 +51,7 @@ TEST(entity_table_allocates_from_one_and_binds_both_ways)
     CHECK(t.bind(a, 0x1000));
     CHECK_EQ(t.id_of(0x1000), a);
     CHECK_EQ(*t.handle(a), EntityHandle{0x1000});
-    CHECK(!t.bind(b, 0x2000));  // b has no descriptor yet
+    CHECK(!t.bind(b, 0x2000)); // b has no descriptor yet
     CHECK_EQ(t.id_of(0x2000), k_no_entity);
 }
 
@@ -81,7 +80,7 @@ TEST(entity_table_unbound_remove_and_clear)
     CHECK_EQ(t.unbound().size(), std::size_t{2});
     t.remove(5);
     CHECK_EQ(t.ids(), std::vector<NetId>{9});
-    CHECK_EQ(t.allocate(), NetId{10});  // put() keeps allocation above known ids
+    CHECK_EQ(t.allocate(), NetId{10}); // put() keeps allocation above known ids
     t.clear();
     CHECK_EQ(t.size(), std::size_t{0});
     CHECK_EQ(t.allocate(), NetId{1});
@@ -95,7 +94,7 @@ TEST(entity_table_restreamed_actor_gets_a_fresh_id)
     const NetId first = t.allocate();
     t.put(first, EntityDesc{EntityKind::Path, key, {}});
     CHECK(t.bind(first, 0x40));
-    t.allocate();  // something else registered meanwhile
+    t.allocate(); // something else registered meanwhile
     t.remove(first);
     CHECK_EQ(t.id_of(0x40), k_no_entity);
     CHECK(!t.desc(first));
@@ -119,8 +118,8 @@ TEST(entity_match_picks_nearest_within_tolerance)
 
 TEST(entity_messages_roundtrip_and_reject_bad_values)
 {
-    const EntityBindMsg bind{42, EntityKind::Placed, "/Game/Shelf/SmallStandFood_lvl1.SmallStandFood_lvl1_C",
-                             {1.5f, -2.f, 300.f}};
+    const EntityBindMsg bind{
+        42, EntityKind::Placed, "/Game/Shelf/SmallStandFood_lvl1.SmallStandFood_lvl1_C", {1.5f, -2.f, 300.f}};
     const auto back = decode(encode(bind));
     CHECK(back.has_value());
     const auto* b = std::get_if<EntityBindMsg>(&*back);
@@ -131,7 +130,7 @@ TEST(entity_messages_roundtrip_and_reject_bad_values)
 
     CHECK(!decode(encode(EntityGoneMsg{k_no_entity})).has_value());
     Bytes bad = encode(bind);
-    bad[5] = 9;  // kind byte after the u8 type and u32 id
+    bad[5] = 9; // kind byte after the u8 type and u32 id
     CHECK(!decode(bad).has_value());
 }
 
@@ -157,7 +156,7 @@ TEST(entity_session_host_targets_one_player_and_client_emits_events)
     RecordingTransport client_net;
     Session client(client_net, SessionConfig{Role::Client, "Bob"});
     client.handle(connected(1));
-    client.handle(received(1, EntityGoneMsg{5}));  // before Welcome: ignored
+    client.handle(received(1, EntityGoneMsg{5})); // before Welcome: ignored
     client.handle(received(1, WelcomeMsg{2, {PlayerInfo{1, "Host"}}}));
     client.take_events();
     client.handle(received(1, EntityBindMsg{5, EntityKind::Path, "/Game/X.X:PersistentLevel.A", {}}));
@@ -168,6 +167,6 @@ TEST(entity_session_host_targets_one_player_and_client_emits_events)
     const auto* gone = std::get_if<ev::Received>(&events[1]);
     CHECK(bound && bound->from == k_host_player && std::holds_alternative<EntityBindMsg>(bound->msg));
     CHECK(gone && std::holds_alternative<EntityGoneMsg>(gone->msg));
-    client.broadcast(EntityGoneMsg{1});  // clients can't broadcast
-    CHECK(client_net.sent.size() == 1);   // only the Hello
+    client.broadcast(EntityGoneMsg{1}); // clients can't broadcast
+    CHECK(client_net.sent.size() == 1); // only the Hello
 }

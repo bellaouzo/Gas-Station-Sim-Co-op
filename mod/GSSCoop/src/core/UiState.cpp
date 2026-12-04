@@ -40,8 +40,7 @@ std::string menu_join_text(const UiState::Status& s)
         return "Connecting to the host...";
     case Stage::AskingWorld:
         return "Connected. Waiting for the host's world...";
-    case Stage::Downloading:
-    {
+    case Stage::Downloading: {
         std::string line = std::format("Downloading the host's world: {}%", percent(s.progress.value_or(0.f)));
         return s.total ? line + " (" + download_size(s.received, s.total) + ")" : line;
     }
@@ -74,13 +73,11 @@ std::string UiState::status_line() const
     {
     case Mode::Off:
         return "Co-op: off";
-    case Mode::Hosting:
-    {
+    case Mode::Hosting: {
         std::string line = std::format("Co-op: hosting, {} ({})", player_count(s.players), kind);
         return s.room_code.empty() ? line : line + ", room code " + s.room_code;
     }
-    case Mode::Joining:
-    {
+    case Mode::Joining: {
         std::string line = s.target.empty() ? "Co-op: joining" : "Co-op: joining " + s.target;
         switch (s.stage)
         {

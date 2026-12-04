@@ -1,14 +1,13 @@
 #include "PuppetLooks.h"
 
+#include "core/sync/PuppetLooks.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
-#include "core/sync/PuppetLooks.h"
-
-#include <Unreal/UObject.hpp>
 
 #include <format>
 #include <iterator>
+#include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
 {
@@ -34,10 +33,10 @@ constexpr const char* k_fallback[] = {
 
 // UAIManager's character lists (TArray<TSoftClassPtr<AAICharacterBase>>).
 constexpr const wchar_t* k_npc_lists[] = {
-    L"NormalCharactersToSpawn",     L"DeliveryCharactersToSpawn",     L"PartyCharactersToSpawn",
-    L"EmployeeCharactersToSpawn",   L"PoliceCharactersToSpawn",       L"PartySpotCharactersToSpawn",
-    L"NBM_NormalCharactersToSpawn", L"NBM_DeliveryCharactersToSpawn", L"NBM_PartyCharactersToSpawn",
-    L"NBM_EmployeeCharactersToSpawn", L"NBM_PoliceCharactersToSpawn", L"NBM_PartySpotCharactersToSpawn",
+    L"NormalCharactersToSpawn",       L"DeliveryCharactersToSpawn",     L"PartyCharactersToSpawn",
+    L"EmployeeCharactersToSpawn",     L"PoliceCharactersToSpawn",       L"PartySpotCharactersToSpawn",
+    L"NBM_NormalCharactersToSpawn",   L"NBM_DeliveryCharactersToSpawn", L"NBM_PartyCharactersToSpawn",
+    L"NBM_EmployeeCharactersToSpawn", L"NBM_PoliceCharactersToSpawn",   L"NBM_PartySpotCharactersToSpawn",
 };
 
 } // namespace

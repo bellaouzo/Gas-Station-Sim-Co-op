@@ -7,11 +7,10 @@
 #include "core/sync/ItemTable.h"
 #include "game/engine/ReplicaSpawn.h"
 
-#include <Unreal/FWeakObjectPtr.hpp>
-
 #include <cstdint>
 #include <map>
 #include <unordered_map>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
 namespace RC::Unreal
@@ -54,7 +53,7 @@ class ItemReplicas
     {
         RC::Unreal::FWeakObjectPtr actor;
         core::Interpolator motion;
-        core::PlayerId follows{core::k_no_player};  // owner it was last set up for; none while it lies still
+        core::PlayerId follows{core::k_no_player}; // owner it was last set up for; none while it lies still
         bool set_up{};
     };
 
