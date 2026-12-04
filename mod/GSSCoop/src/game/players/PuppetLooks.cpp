@@ -17,9 +17,14 @@ namespace
 
 using RC::Unreal::UObject;
 
-// Newer base mesh customers that never showed up as a spawn in any session log. Whether the game can
-// spawn them is checked against the AI manager's lists at runtime; ones that don't load are skipped.
+// Older customer models and the bare base bodies first, since the AI manager's lists don't name them,
+// then rarely seen customers in case none of those load. Ones the game can spawn are only used when
+// nothing else is left; ones that don't load are skipped.
 constexpr const char* k_candidates[] = {
+    "/Game/Blueprints/AICharacters/Customer_ma_Hoodie01_v01.Customer_ma_Hoodie01_v01_C",
+    "/Game/Blueprints/AICharacters/Customer_fe_Tshirt02_v01.Customer_fe_Tshirt02_v01_C",
+    "/Game/Blueprints/AICharacters/AIHuman_NBM_Male_BP.AIHuman_NBM_Male_BP_C",
+    "/Game/Blueprints/AICharacters/AIHuman_NBM_Female_BP.AIHuman_NBM_Female_BP_C",
     "/Game/Blueprints/AICharacters/Customer_NBM_Ma_13.Customer_NBM_Ma_13_C",
     "/Game/Blueprints/AICharacters/Customer_NBM_FE_10.Customer_NBM_FE_10_C",
     "/Game/Blueprints/AICharacters/Customer_NBM_Ma_17.Customer_NBM_Ma_17_C",
