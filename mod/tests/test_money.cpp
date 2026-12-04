@@ -121,8 +121,8 @@ TEST(money_session_routes_delta_to_host_and_state_to_client)
     host.handle(received(11, MoneyDeltaMsg{33.74f}));
     const auto host_events = host.take_events();
     CHECK_EQ(host_events.size(), std::size_t{1});
-    const auto* delta = std::get_if<ev::MoneyDelta>(&host_events[0]);
-    CHECK(delta && delta->from == 2 && delta->delta == 33.74f);
+    const auto* delta = std::get_if<ev::Received>(&host_events[0]);
+    CHECK(delta && delta->from == 2 && std::get<MoneyDeltaMsg>(delta->msg).delta == 33.74f);
 
     SinkTransport client_net;
     Session client(client_net, SessionConfig{Role::Client, "Bob"});
@@ -136,5 +136,6 @@ TEST(money_session_routes_delta_to_host_and_state_to_client)
     client.handle(received(1, MoneyStateMsg{500.f}));
     const auto client_events = client.take_events();
     CHECK_EQ(client_events.size(), std::size_t{1});
-    CHECK(std::holds_alternative<ev::MoneyState>(client_events[0]));
+    const auto* state = std::get_if<ev::Received>(&client_events[0]);
+    CHECK(state && std::holds_alternative<MoneyStateMsg>(state->msg));
 }

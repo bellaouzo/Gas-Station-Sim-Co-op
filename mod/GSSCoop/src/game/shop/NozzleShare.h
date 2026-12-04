@@ -2,7 +2,7 @@
 // Pump nozzles in other players' hands (docs/systems/fuel.md). Only the look: the game here still has
 // the nozzle on its pump with no user. The holder streams the nozzle's pose; the host relays it.
 // Game thread only.
-#include "core/session/Session.h"
+#include "game/SyncSystem.h"
 #include "core/sync/Interpolator.h"
 #include "core/sync/ItemMotion.h"
 #include "core/sync/NozzleTable.h"
@@ -26,19 +26,23 @@ namespace gsscoop::game
 class EntityRegistry;
 class StationLocks;
 
-class NozzleShare
+class NozzleShare final : public SyncSystem
 {
   public:
-    void start(EntityRegistry& entities, const StationLocks& locks);
-    // Puts every nozzle shown for another player back on its pump.
-    void stop();
+    explicit NozzleShare(const StationLocks& locks) : m_lock_table(locks) {}
 
-    void update(RC::Unreal::UObject* pawn, double now);
-    void tick(core::Session& session);
-    void on_pose(core::Session& session, core::PlayerId from, const core::NozzlePoseMsg& msg, double now);
-    void on_left(core::PlayerId id, double now);
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    // Puts every nozzle shown for another player back on its pump.
+    void stop() override;
+
+    void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
+    void tick(SyncContext& ctx) override;
+    void on_left(SyncContext& ctx, core::PlayerId id) override;
 
   private:
+    void on_pose(SyncContext& ctx, core::PlayerId from, const core::NozzlePoseMsg& msg);
+
     // Another player's nozzle as this machine shows it, and where it hung before.
     struct Shown
     {
@@ -65,8 +69,8 @@ class NozzleShare
     void place_shown(double now);
     void settle(double now);
 
-    bool m_running{};
     EntityRegistry* m_entities{};
+    const StationLocks& m_lock_table;
     const StationLocks* m_locks{};
     RC::Unreal::UClass* m_pump_class{};
     bool m_looked_up{};

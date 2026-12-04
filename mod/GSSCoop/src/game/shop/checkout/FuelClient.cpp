@@ -15,7 +15,6 @@
 #include <Unreal/UObjectGlobals.hpp>
 
 #include <format>
-#include <iterator>
 #include <string>
 #include <utility>
 
@@ -161,14 +160,16 @@ void FuelClient::detach()
     m_running = false;
 }
 
-void FuelClient::tick(double now, std::vector<core::Message>& out)
+void FuelClient::tick(double now, core::Outbox& out)
 {
     if (!m_running)
     {
         return;
     }
-    std::move(m_outgoing.begin(), m_outgoing.end(), std::back_inserter(out));
-    m_outgoing.clear();
+    for (auto& msg : std::exchange(m_outgoing, {}))
+    {
+        out.to_host(std::move(msg));
+    }
     if (!m_customers->showing_replicas())
     {
         return;

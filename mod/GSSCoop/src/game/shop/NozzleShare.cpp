@@ -77,11 +77,20 @@ void tie_hose(UObject* cable, UObject* pistol, UObject* pump)
 
 } // namespace
 
-void NozzleShare::start(EntityRegistry& entities, const StationLocks& locks)
+void NozzleShare::routes(SyncRouter& router)
+{
+    // On a client, the host relays every player's pose and names the player in it.
+    router.on<core::NozzlePoseMsg>([this](SyncContext& ctx, core::PlayerId from, const core::NozzlePoseMsg& m) {
+        on_pose(ctx, ctx.role == core::Role::Host ? from : m.sender, m);
+    });
+}
+
+void NozzleShare::start(SyncContext& ctx)
 {
     stop();
-    m_entities = &entities;
-    m_locks = &locks;
+    m_role = ctx.role;
+    m_entities = &ctx.entities;
+    m_locks = &m_lock_table;
     m_running = true;
 }
 
@@ -141,7 +150,7 @@ void NozzleShare::find_pumps(double now)
     }
 }
 
-void NozzleShare::update(UObject* pawn, double now)
+void NozzleShare::update(UWorld*, UObject* pawn, double now)
 {
     if (!m_running || !m_entities)
     {
@@ -191,10 +200,10 @@ void NozzleShare::read_mine(UObject* pawn, double now)
     }
 }
 
-void NozzleShare::tick(core::Session& session)
+void NozzleShare::tick(SyncContext& ctx)
 {
-    const core::PlayerId local = session.local_id();
-    const bool host = session.role() == core::Role::Host;
+    const core::PlayerId local = ctx.session.local_id();
+    const bool host = ctx.role == core::Role::Host;
     for (auto& msg : m_outgoing)
     {
         if (!m_running || local == core::k_no_player)
@@ -204,19 +213,20 @@ void NozzleShare::tick(core::Session& session)
         msg.sender = local;
         if (host)
         {
-            msg.held ? session.broadcast_unreliable(msg) : session.broadcast(msg);
+            ctx.out.broadcast(msg, msg.held ? core::Channel::Unreliable : core::Channel::Reliable);
         }
         else
         {
-            msg.held ? session.send_to_host_unreliable(msg) : session.send_to_host(msg);
+            ctx.out.to_host(msg, msg.held ? core::Channel::Unreliable : core::Channel::Reliable);
         }
     }
     m_outgoing.clear();
 }
 
-void NozzleShare::on_pose(core::Session& session, core::PlayerId from, const core::NozzlePoseMsg& msg, double now)
+void NozzleShare::on_pose(SyncContext& ctx, core::PlayerId from, const core::NozzlePoseMsg& msg)
 {
-    if (!m_running || !m_entities || from == session.local_id())
+    const double now = ctx.now;
+    if (!m_running || !m_entities || from == ctx.session.local_id())
     {
         return;
     }
@@ -237,19 +247,19 @@ void NozzleShare::on_pose(core::Session& session, core::PlayerId from, const cor
         put_back(msg.station, now);
         break;
     }
-    if (session.role() == core::Role::Host)
+    if (ctx.role == core::Role::Host)
     {
         core::NozzlePoseMsg relay = msg;
         relay.sender = from;
-        session.broadcast_except(from, relay, msg.held ? core::Channel::Unreliable : core::Channel::Reliable);
+        ctx.out.broadcast_except(from, relay, msg.held ? core::Channel::Unreliable : core::Channel::Reliable);
     }
 }
 
-void NozzleShare::on_left(core::PlayerId id, double now)
+void NozzleShare::on_left(SyncContext& ctx, core::PlayerId id)
 {
     for (const core::NetId station : m_table.drop_player(id))
     {
-        put_back(station, now);
+        put_back(station, ctx.now);
     }
 }
 

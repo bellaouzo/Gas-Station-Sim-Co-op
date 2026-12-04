@@ -82,7 +82,7 @@ void CheckoutHost::detach()
     m_running = false;
 }
 
-void CheckoutHost::tick(double now, std::vector<core::Message>& out)
+void CheckoutHost::tick(double now, core::Outbox& out)
 {
     if (m_running && now >= m_next_poll)
     {
@@ -92,17 +92,17 @@ void CheckoutHost::tick(double now, std::vector<core::Message>& out)
     }
 }
 
-void CheckoutHost::on_join(core::Session& session, core::PlayerId id) const
+void CheckoutHost::on_join(core::Outbox& out, core::PlayerId id) const
 {
     for (const auto& [station, basket] : m_sent)
     {
-        session.send_to_player(id, basket);
+        out.to_player(id, basket);
     }
 }
 
 // Who each register is serving next. Polled, so customers already at the counter when the session
 // starts or a player joins are covered too.
-void CheckoutHost::poll_registers(double now, std::vector<core::Message>& out)
+void CheckoutHost::poll_registers(double now, core::Outbox& out)
 {
     for (const auto& [station, obj] : registers(*m_entities))
     {
@@ -139,7 +139,7 @@ void CheckoutHost::poll_registers(double now, std::vector<core::Message>& out)
                                        describe(inventory_lines(pawn))));
         m_waiting_since.erase(customer);
         m_sent[station] = basket;
-        out.push_back(std::move(basket));
+        out.broadcast(std::move(basket));
     }
 }
 

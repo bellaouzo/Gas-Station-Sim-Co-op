@@ -28,7 +28,23 @@ const char* owner_text(core::ItemPhase phase)
 
 } // namespace
 
-void ItemShare::on_join(core::Session& session, core::PlayerId id)
+void ItemShare::routes(SyncRouter& router)
+{
+    router.on<core::ItemAnnounceMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& m) { on_announce(ctx, from, m); });
+    router.on<core::ItemUpdateMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::ItemUpdateMsg& m) { on_update(ctx, from, m); });
+    router.on<core::ItemSpawnMsg>([this](SyncContext&, core::PlayerId, const core::ItemSpawnMsg& m) { on_spawn(m); });
+    router.on<core::ItemStateMsg>([this](SyncContext&, core::PlayerId, const core::ItemStateMsg& m) { on_state(m); });
+    // On a client, the host relays every player's poses and names the player in them.
+    router.on<core::ItemTransformsMsg>([this](SyncContext& ctx, core::PlayerId from, const core::ItemTransformsMsg& m) {
+        on_transforms(ctx, ctx.role == core::Role::Host ? from : m.sender, m);
+    });
+    router.on<core::ItemGoneMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::ItemGoneMsg& m) { on_gone(ctx, from, m.id); });
+}
+
+void ItemShare::on_join(SyncContext& ctx, core::PlayerId id)
 {
     if (!m_running)
     {
@@ -37,7 +53,7 @@ void ItemShare::on_join(core::Session& session, core::PlayerId id)
     const auto snapshot = m_table.snapshot();
     for (const auto& spawn : snapshot)
     {
-        session.send_to_player(id, spawn);
+        ctx.out.to_player(id, spawn);
     }
     if (!snapshot.empty())
     {
@@ -45,9 +61,10 @@ void ItemShare::on_join(core::Session& session, core::PlayerId id)
     }
 }
 
-void ItemShare::on_left(core::Session& session, core::PlayerId id, double now)
+void ItemShare::on_left(SyncContext& ctx, core::PlayerId id)
 {
-    if (!m_running)
+    const double now = ctx.now;
+    if (!m_running || ctx.role != core::Role::Host)
     {
         return;
     }
@@ -68,12 +85,12 @@ void ItemShare::on_left(core::Session& session, core::PlayerId id, double now)
         {
             m_table.update(m_local, item, core::ItemPhase::Resting, r->pos, r->rot);
         }
-        session.broadcast(m_table.state_msg(item));
+        ctx.out.broadcast(m_table.state_msg(item));
         log_info(k_system, std::format("player {} left with item {}; it falls here and lies where it lands", id, item));
     }
 }
 
-void ItemShare::on_announce(core::Session& session, core::PlayerId from, const core::ItemAnnounceMsg& msg)
+void ItemShare::on_announce(SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& msg)
 {
     if (!m_running)
     {
@@ -83,7 +100,7 @@ void ItemShare::on_announce(core::Session& session, core::PlayerId from, const c
     {
         if (const core::NetId twin = twin_of(msg); twin != core::k_no_entity)
         {
-            claim_twin(session, from, twin, msg);
+            claim_twin(ctx, from, twin, msg);
             return;
         }
     }
@@ -96,7 +113,7 @@ void ItemShare::on_announce(core::Session& session, core::PlayerId from, const c
     }
     make_copy(id, record, msg.from_world, msg.origin);
     show(id);
-    session.broadcast(spawn_msg(id, msg.token, msg.from_world, msg.origin));
+    ctx.out.broadcast(spawn_msg(id, msg.token, msg.from_world, msg.origin));
     log_info(k_system, std::format("item {} ({}) picked up by player {}{}", id, short_class_name(msg.item_class), from,
                                    m_replicas.actor(id) ? "" : "; no copy of it here"));
 }
@@ -115,19 +132,19 @@ core::NetId ItemShare::twin_of(const core::ItemAnnounceMsg& msg) const
     return core::k_no_entity;
 }
 
-void ItemShare::claim_twin(core::Session& session, core::PlayerId from, core::NetId id,
+void ItemShare::claim_twin(SyncContext& ctx, core::PlayerId from, core::NetId id,
                            const core::ItemAnnounceMsg& msg)
 {
     // Two players grabbed the same lying item at once. The later one gets the id of the first.
     const auto verdict = m_table.update(from, id, core::ItemPhase::Held, msg.pos, msg.rot);
-    session.send_to_player(from, spawn_msg(id, msg.token, false, msg.origin));
+    ctx.out.to_player(from, spawn_msg(id, msg.token, false, msg.origin));
     if (verdict != core::ItemVerdict::Accepted)
     {
         log_info(k_system, std::format("player {} grabbed item {} too, but player {} has it", from, id,
                                        m_table.find(id)->owner));
         return;
     }
-    session.broadcast(m_table.state_msg(id));
+    ctx.out.broadcast(m_table.state_msg(id));
     if (m_held.find(id))
     {
         lose(id, from);
@@ -135,7 +152,7 @@ void ItemShare::claim_twin(core::Session& session, core::PlayerId from, core::Ne
     show(id);
 }
 
-void ItemShare::on_update(core::Session& session, core::PlayerId from, const core::ItemUpdateMsg& msg)
+void ItemShare::on_update(SyncContext& ctx, core::PlayerId from, const core::ItemUpdateMsg& msg)
 {
     if (!m_running)
     {
@@ -145,17 +162,17 @@ void ItemShare::on_update(core::Session& session, core::PlayerId from, const cor
     if (verdict == core::ItemVerdict::Unknown)
     {
         log_info(k_system, std::format("player {} reported item {}, which no longer exists here", from, msg.id));
-        session.send_to_player(from, core::ItemGoneMsg{msg.id});
+        ctx.out.to_player(from, core::ItemGoneMsg{msg.id});
         return;
     }
     if (verdict == core::ItemVerdict::Refused)
     {
         const core::ItemRecord* r = m_table.find(msg.id);
         log_info(k_system, std::format("player {} can't have item {}: player {} has it", from, msg.id, r->owner));
-        session.send_to_player(from, m_table.state_msg(msg.id, true));
+        ctx.out.to_player(from, m_table.state_msg(msg.id, true));
         return;
     }
-    session.broadcast(m_table.state_msg(msg.id));
+    ctx.out.broadcast(m_table.state_msg(msg.id));
     if (m_held.find(msg.id))
     {
         lose(msg.id, from);  // caught while it was still flying here
@@ -231,9 +248,9 @@ void ItemShare::on_state(const core::ItemStateMsg& msg)
     show(msg.id);
 }
 
-void ItemShare::on_transforms(core::Session& session, core::PlayerId from, const core::ItemTransformsMsg& msg,
-                              double now)
+void ItemShare::on_transforms(SyncContext& ctx, core::PlayerId from, const core::ItemTransformsMsg& msg)
 {
+    const double now = ctx.now;
     if (!m_running || from == m_local || from == core::k_no_player)
     {
         return;
@@ -252,11 +269,11 @@ void ItemShare::on_transforms(core::Session& session, core::PlayerId from, const
     }
     if (host() && !relay.poses.empty())
     {
-        session.broadcast_except(from, relay, core::Channel::Unreliable);
+        ctx.out.broadcast_except(from, relay, core::Channel::Unreliable);
     }
 }
 
-void ItemShare::on_gone(core::Session& session, core::PlayerId from, core::NetId id)
+void ItemShare::on_gone(SyncContext& ctx, core::PlayerId from, core::NetId id)
 {
     if (!m_running)
     {
@@ -269,7 +286,7 @@ void ItemShare::on_gone(core::Session& session, core::PlayerId from, core::NetId
             return;
         }
         m_replicas.destroy(id);
-        session.broadcast(core::ItemGoneMsg{id});
+        ctx.out.broadcast(core::ItemGoneMsg{id});
         log_info(k_system, std::format("player {} put away item {}", from, id));
         return;
     }

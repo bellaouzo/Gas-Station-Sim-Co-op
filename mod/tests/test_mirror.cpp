@@ -1,7 +1,7 @@
 #include "Check.h"
 
 #include "core/protocol/Protocol.h"
-#include "core/session/StateEvents.h"
+#include "core/session/MessageRouter.h"
 #include "core/sync/FieldSync.h"
 
 #include <optional>
@@ -157,12 +157,6 @@ TEST(mirror_messages_reach_clients_only)
 {
     const Message values = FieldValuesMsg{1, 0, {TextValue{0, text_bytes("1.5")}}};
     const Message call = ForwardedCallMsg{2, 7, {}};
-    CHECK(event_from_host(values).has_value());
-    CHECK(event_from_host(call).has_value());
-    if (const auto e = event_from_host(call))
-    {
-        CHECK(std::holds_alternative<ev::ForwardedCall>(*e));
-    }
-    CHECK(!event_from_client(2, values).has_value());
-    CHECK(!event_from_client(2, call).has_value());
+    CHECK(direction_of(values) == Direction::ToClient);
+    CHECK(direction_of(call) == Direction::ToClient);
 }

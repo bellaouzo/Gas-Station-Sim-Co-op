@@ -186,6 +186,26 @@ template <class T> std::vector<T> events_of(const std::vector<SessionEvent>& eve
     return out;
 }
 
+template <class M> struct Got
+{
+    PlayerId from;
+    M msg;
+};
+
+// The shared-state messages of one type the session passed on, with who they came from.
+template <class M> std::vector<Got<M>> received_of(const std::vector<SessionEvent>& events)
+{
+    std::vector<Got<M>> out;
+    for (const auto& r : events_of<ev::Received>(events))
+    {
+        if (const auto* m = std::get_if<M>(&r.msg))
+        {
+            out.push_back({r.from, *m});
+        }
+    }
+    return out;
+}
+
 template <class T> std::vector<T> take_of(Node& node)
 {
     auto out = events_of<T>(node.events);

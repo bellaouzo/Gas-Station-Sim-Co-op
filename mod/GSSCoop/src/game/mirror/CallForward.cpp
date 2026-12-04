@@ -27,8 +27,9 @@ constexpr const char* k_system = "forward";
 
 } // namespace
 
-void CallForward::install(HookRegistry& hooks, const platform::Config& config)
+void CallForward::install(HookRegistry& hooks)
 {
+    const platform::Config& config = m_config;
     m_active.clear();
     m_keep_default.clear();
     const auto calls = call_entries();
@@ -55,11 +56,19 @@ void CallForward::install(HookRegistry& hooks, const platform::Config& config)
     }
 }
 
-void CallForward::start(core::Role role, EntityRegistry& entities)
+void CallForward::routes(SyncRouter& router)
+{
+    router.on<core::ForwardedCallMsg>([this](SyncContext& ctx, core::PlayerId, const core::ForwardedCallMsg& m) {
+        on_call(ctx.entities, m, ctx.now);
+    });
+}
+
+void CallForward::start(SyncContext& ctx)
 {
     stop();
+    const core::Role role = ctx.role;
     m_role = role;
-    m_entities = &entities;
+    m_entities = &ctx.entities;
     m_running = true;
     const auto calls = call_entries();
     for (std::size_t i = 0; i < m_active.size(); ++i)
@@ -82,7 +91,7 @@ void CallForward::stop()
     m_problems.clear();
 }
 
-void CallForward::tick(core::Session& session)
+void CallForward::tick(SyncContext& ctx)
 {
     if (!m_running)
     {
@@ -92,7 +101,7 @@ void CallForward::tick(core::Session& session)
     m_open.clear();
     for (const auto& msg : m_outgoing)
     {
-        session.broadcast(msg);
+        ctx.out.broadcast(msg);
     }
     m_outgoing.clear();
 }

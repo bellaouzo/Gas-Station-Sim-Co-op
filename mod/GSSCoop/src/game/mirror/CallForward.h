@@ -2,7 +2,7 @@
 #include "MirrorTargets.h"
 #include "core/protocol/MirrorMessages.h"
 #include "core/protocol/Protocol.h"
-#include "core/session/Session.h"
+#include "game/SyncSystem.h"
 #include "platform/Config.h"
 
 #include <cstddef>
@@ -28,17 +28,18 @@ class HookRegistry;
 // the same arguments as export text. Only the host sends and clients never forward, so a replayed call
 // can't come back. A listed call made inside another listed call isn't sent: the client's replay of the
 // outer one makes it.
-class CallForward
+class CallForward final : public SyncSystem
 {
   public:
+    // config must outlive this
+    explicit CallForward(const platform::Config& config) : m_config(config) {}
+
     // once, when the mod loads; only switched-on entries get hooks
-    void install(HookRegistry& hooks, const platform::Config& config);
-
-    void start(core::Role role, EntityRegistry& entities);
-    void stop();
-
-    void tick(core::Session& session);                                                // host: sends the calls
-    void on_call(EntityRegistry& entities, const core::ForwardedCallMsg& msg, double now);  // client
+    void install(HookRegistry& hooks) override;
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
+    void tick(SyncContext& ctx) override;  // host: sends the calls
 
   private:
     enum Problem
@@ -56,6 +57,7 @@ class CallForward
         Sent,
     };
 
+    void on_call(EntityRegistry& entities, const core::ForwardedCallMsg& msg, double now);  // client
     void on_pre(std::uint16_t index, HookCall& call);
     void on_post(std::uint16_t index);
     bool on_block(std::uint16_t index);
@@ -65,6 +67,7 @@ class CallForward
                    const std::vector<core::TextValue>& args);
     void problem(std::uint16_t index, Problem kind, const std::string& what);
 
+    const platform::Config& m_config;
     std::vector<bool> m_active;
     std::vector<std::vector<std::string>> m_keep_default;
     // one per listed call in progress on the host, innermost last; empty when it isn't sent
@@ -73,8 +76,6 @@ class CallForward
     EntityRegistry* m_entities{};
     SingletonCache m_singletons;
     ProblemLog m_problems;
-    core::Role m_role{core::Role::Host};
-    bool m_running{};
 };
 
 } // namespace gsscoop::game

@@ -47,17 +47,18 @@ add_executable(GSSCoopTests
     test_building.cpp
     test_fuel_price.cpp
     test_puppet_looks.cpp
+    test_router.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/protocol/Protocol.cpp"
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"
     "${COOP_SRC}/core/session/Actions.cpp"
+    "${COOP_SRC}/core/session/Outbox.cpp"
     "${COOP_SRC}/core/session/RoomCode.cpp"
     "${COOP_SRC}/core/session/Session.cpp"
     "${COOP_SRC}/core/session/SessionHandshake.cpp"
     "${COOP_SRC}/core/session/SessionWorld.cpp"
-    "${COOP_SRC}/core/session/StateEvents.cpp"
     "${COOP_SRC}/core/session/WorldTransfer.cpp"
     "${COOP_SRC}/core/sync/Authority.cpp"
     "${COOP_SRC}/core/sync/BuildingSync.cpp"

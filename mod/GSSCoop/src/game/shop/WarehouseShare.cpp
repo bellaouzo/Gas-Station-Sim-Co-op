@@ -46,9 +46,19 @@ core::StockCounts to_counts(const std::vector<core::ShelfItem>& items)
 
 } // namespace
 
-void WarehouseShare::start(core::Role role)
+void WarehouseShare::routes(SyncRouter& router)
 {
-    m_role = role;
+    router.on<core::WarehouseDeltaMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::WarehouseDeltaMsg& m) { on_delta(ctx, from, m); });
+    router.on<core::WarehouseContentsMsg>(
+        [this](SyncContext&, core::PlayerId, const core::WarehouseContentsMsg& m) { on_contents(m); });
+    router.on<core::WarehouseStockMsg>(
+        [this](SyncContext&, core::PlayerId, const core::WarehouseStockMsg& m) { on_stock(m); });
+}
+
+void WarehouseShare::start(SyncContext& ctx)
+{
+    m_role = ctx.role;
     m_running = true;
     m_next_poll = 0.0;
     m_sync.reset();
@@ -152,8 +162,9 @@ std::optional<std::int32_t> WarehouseShare::set_amount(UObject* inv, const std::
     return amount_of(read(inv), item);
 }
 
-void WarehouseShare::tick(core::Session& session, double now)
+void WarehouseShare::tick(SyncContext& ctx)
 {
+    const double now = ctx.now;
     if (!m_running || now < m_next_poll)
     {
         return;
@@ -164,27 +175,27 @@ void WarehouseShare::tick(core::Session& session, double now)
     {
         return;
     }
-    if (m_pending && apply(session, inv, *m_pending))
+    if (m_pending && apply(ctx, inv, *m_pending))
     {
         m_pending.reset();  // otherwise kept and retried, like shelves
     }
-    answer_owed(session, inv);
+    answer_owed(ctx, inv);
     for (const auto& change : m_sync.observe(k_store, read(inv)))
     {
         if (m_role == core::Role::Host)
         {
-            session.broadcast(core::WarehouseStockMsg{change.item, change.amount});
+            ctx.out.broadcast(core::WarehouseStockMsg{change.item, change.amount});
         }
         else
         {
-            session.send_to_host(core::WarehouseDeltaMsg{change.item, change.delta});
+            ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
         }
     }
 }
 
-void WarehouseShare::on_join(core::Session& session, core::PlayerId id, double now)
+void WarehouseShare::on_join(SyncContext& ctx, core::PlayerId id)
 {
-    UObject* inv = m_running ? inventory(now) : nullptr;
+    UObject* inv = m_running ? inventory(ctx.now) : nullptr;
     if (!inv)
     {
         return;
@@ -194,19 +205,18 @@ void WarehouseShare::on_join(core::Session& session, core::PlayerId id, double n
     {
         msg.items.push_back(core::ShelfItem{item, amount});
     }
-    session.send_to_player(id, msg);
+    ctx.out.to_player(id, msg);
 }
 
 // The sender has already changed its own copy, so a delta that can't be applied is answered with the host's
 // count to put it back.
-void WarehouseShare::on_delta(core::Session& session, core::PlayerId from, const core::WarehouseDeltaMsg& d,
-                              double now)
+void WarehouseShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::WarehouseDeltaMsg& d)
 {
     if (!m_running)
     {
         return;
     }
-    UObject* inv = inventory(now);
+    UObject* inv = inventory(ctx.now);
     if (!inv)
     {
         m_owed.emplace(from, d.item);
@@ -217,15 +227,15 @@ void WarehouseShare::on_delta(core::Session& session, core::PlayerId from, const
     if (const auto actual = set_amount(inv, d.item, target))
     {
         m_sync.set_known(k_store, d.item, *actual);
-        session.broadcast(core::WarehouseStockMsg{d.item, *actual});
+        ctx.out.broadcast(core::WarehouseStockMsg{d.item, *actual});
     }
     else
     {
-        session.send_to_player(from, core::WarehouseStockMsg{d.item, amount_of(read(inv), d.item)});
+        ctx.out.to_player(from, core::WarehouseStockMsg{d.item, amount_of(read(inv), d.item)});
     }
 }
 
-void WarehouseShare::answer_owed(core::Session& session, UObject* inv)
+void WarehouseShare::answer_owed(SyncContext& ctx, UObject* inv)
 {
     if (m_owed.empty())
     {
@@ -234,7 +244,7 @@ void WarehouseShare::answer_owed(core::Session& session, UObject* inv)
     const auto counts = read(inv);
     for (const auto& [player, item] : std::exchange(m_owed, {}))
     {
-        session.send_to_player(player, core::WarehouseStockMsg{item, amount_of(counts, item)});
+        ctx.out.to_player(player, core::WarehouseStockMsg{item, amount_of(counts, item)});
     }
 }
 
@@ -260,12 +270,12 @@ void WarehouseShare::on_stock(const core::WarehouseStockMsg& stock)
     }
 }
 
-bool WarehouseShare::apply(core::Session& session, UObject* inv, const Pending& target)
+bool WarehouseShare::apply(SyncContext& ctx, UObject* inv, const Pending& target)
 {
     // Report changes made here since the last poll before overwriting them, or they would be lost.
     for (const auto& change : m_sync.observe(k_store, read(inv)))
     {
-        session.send_to_host(core::WarehouseDeltaMsg{change.item, change.delta});
+        ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
     }
     core::StockCounts wanted = target.counts;
     if (target.full)

@@ -69,27 +69,23 @@ TEST(${snake}_sync_resets)
     (Join-Path $src $shareH) = @"
 #pragma once
 #include "$syncH"
-#include "core/session/Session.h"
+#include "game/SyncSystem.h"
 
 namespace gsscoop::game
 {
 
 // docs/systems/$snake.md
-class ${Name}Share
+class ${Name}Share final : public SyncSystem
 {
   public:
-    void start(core::Role role);
-    void stop();
-
-    void tick(core::Session& session, double now);
-    void on_join(core::Session& session, core::PlayerId id, double now);      // host
-    void on_report(core::Session& session, core::PlayerId from, double now);  // host
-    void on_state(core::Session& session, double now);                        // client
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
+    void tick(SyncContext& ctx) override;
+    void on_join(SyncContext& ctx, core::PlayerId id) override;  // host
 
   private:
     core::${Name}Sync m_sync;
-    core::Role m_role{core::Role::Host};
-    bool m_running{};
 };
 
 } // namespace gsscoop::game
@@ -100,20 +96,23 @@ class ${Name}Share
 namespace gsscoop::game
 {
 
-void ${Name}Share::start(core::Role role)
+void ${Name}Share::routes(SyncRouter& /*router*/)
 {
-    m_role = role;
-    m_running = true;
+}
+
+void ${Name}Share::start(SyncContext& ctx)
+{
+    SyncSystem::start(ctx);
     m_sync.reset();
 }
 
 void ${Name}Share::stop()
 {
-    m_running = false;
+    SyncSystem::stop();
     m_sync.reset();
 }
 
-void ${Name}Share::tick(core::Session& /*session*/, double /*now*/)
+void ${Name}Share::tick(SyncContext& /*ctx*/)
 {
     if (!m_running)
     {
@@ -121,23 +120,7 @@ void ${Name}Share::tick(core::Session& /*session*/, double /*now*/)
     }
 }
 
-void ${Name}Share::on_join(core::Session& /*session*/, core::PlayerId /*id*/, double /*now*/)
-{
-    if (!m_running)
-    {
-        return;
-    }
-}
-
-void ${Name}Share::on_report(core::Session& /*session*/, core::PlayerId /*from*/, double /*now*/)
-{
-    if (!m_running)
-    {
-        return;
-    }
-}
-
-void ${Name}Share::on_state(core::Session& /*session*/, double /*now*/)
+void ${Name}Share::on_join(SyncContext& /*ctx*/, core::PlayerId /*id*/)
 {
     if (!m_running)
     {
@@ -237,9 +220,9 @@ Scaffolded $Name. Still to do by hand (docs/systems/ADDING.md):
   1. Message ids: $p/core/protocol/MsgType.h (a free block of ten).
   2. Message structs with k_type, k_fields and valid(): $p/core/protocol/Protocol.h or a new ${Name}Messages.h,
      each added to the Message variant in Protocol.h.
-  3. Events: namespace ev and SessionEvent in $p/core/session/Session.h, mapped in $p/core/session/StateEvents.cpp.
+  3. Direction: each message in direction_of in $p/core/session/MessageRouter.h, and taken in ${Name}Share::routes.
   4. Bump k_protocol_version in $p/core/Version.h.
-  5. Wiring: $p/game/SyncSystems.h and $p/game/SyncSystems.cpp (member, on() overloads, start/stop/tick, on_join).
+  5. Wiring: a member in $p/game/SyncSystems.h and its line in the list in $p/game/SyncSystems.cpp.
   6. Setting: Share$Name under [Sharing] in $p/platform/Config.h and $p/platform/Config.cpp.
   7. Docs: docs/protocol.md, README.md (What syncs), CHANGELOG.md, docs/ARCHITECTURE.md, docs/systems/$snake.md.
 Then run .\scripts\build.ps1 -Tests and .\scripts\check-size.ps1.

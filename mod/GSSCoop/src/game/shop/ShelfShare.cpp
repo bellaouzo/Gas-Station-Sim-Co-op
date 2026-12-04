@@ -52,9 +52,18 @@ core::ShelfContentsMsg contents_msg(core::NetId id, const core::StockCounts& cou
 
 } // namespace
 
-void ShelfShare::start(core::Role role)
+void ShelfShare::routes(SyncRouter& router)
 {
-    m_role = role;
+    router.on<core::ShelfDeltaMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::ShelfDeltaMsg& m) { on_delta(ctx, from, m); });
+    router.on<core::ShelfContentsMsg>(
+        [this](SyncContext&, core::PlayerId, const core::ShelfContentsMsg& m) { on_contents(m); });
+    router.on<core::ShelfStockMsg>([this](SyncContext&, core::PlayerId, const core::ShelfStockMsg& m) { on_stock(m); });
+}
+
+void ShelfShare::start(SyncContext& ctx)
+{
+    m_role = ctx.role;
     m_running = true;
     m_next_poll = 0.0;
     m_sync.reset();
@@ -199,8 +208,10 @@ std::optional<std::int32_t> ShelfShare::set_amount(UObject* shelf, const std::st
     return amount(shelf, cls);
 }
 
-void ShelfShare::tick(core::Session& session, EntityRegistry& entities, double now)
+void ShelfShare::tick(SyncContext& ctx)
 {
+    EntityRegistry& entities = ctx.entities;
+    const double now = ctx.now;
     if (!m_running)
     {
         return;
@@ -209,7 +220,7 @@ void ShelfShare::tick(core::Session& session, EntityRegistry& entities, double n
     std::set<core::NetId> applied;
     if (m_role == core::Role::Client && (poll || !m_fresh.empty()))
     {
-        applied = apply_pending(session, entities, poll);
+        applied = apply_pending(ctx, entities, poll);
     }
     if (!poll)
     {
@@ -228,42 +239,41 @@ void ShelfShare::tick(core::Session& session, EntityRegistry& entities, double n
         // A shelf that streamed in mid-session: players already here never got its contents.
         if (first && m_role == core::Role::Host)
         {
-            session.broadcast(contents_msg(id, counts));
+            ctx.out.broadcast(contents_msg(id, counts));
         }
         for (const auto& change : m_sync.observe(id, counts))
         {
             if (m_role == core::Role::Host)
             {
-                session.broadcast(core::ShelfStockMsg{id, change.item, change.amount});
+                ctx.out.broadcast(core::ShelfStockMsg{id, change.item, change.amount});
             }
             else
             {
-                session.send_to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
+                ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
             }
         }
     }
 }
 
-void ShelfShare::on_join(core::Session& session, EntityRegistry& entities, core::PlayerId player)
+void ShelfShare::on_join(SyncContext& ctx, core::PlayerId player)
 {
     if (!m_running)
     {
         return;
     }
-    for (const auto& [id, shelf] : shelves(entities))
+    for (const auto& [id, shelf] : shelves(ctx.entities))
     {
-        session.send_to_player(player, contents_msg(id, read(id, shelf)));
+        ctx.out.to_player(player, contents_msg(id, read(id, shelf)));
     }
 }
 
-void ShelfShare::on_delta(core::Session& session, EntityRegistry& entities, core::PlayerId from,
-                          const core::ShelfDeltaMsg& d)
+void ShelfShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::ShelfDeltaMsg& d)
 {
     if (!m_running)
     {
         return;
     }
-    UObject* shelf = entities.actor(d.shelf);
+    UObject* shelf = ctx.entities.actor(d.shelf);
     if (!shelf)
     {
         if (m_unknown_logged.insert(d.shelf).second)
@@ -283,24 +293,24 @@ void ShelfShare::on_delta(core::Session& session, EntityRegistry& entities, core
     }
     if (!actual)
     {
-        correct(session, from, d.shelf, shelf, d.item);
+        correct(ctx, from, d.shelf, shelf, d.item);
         return;
     }
     m_sync.set_known(d.shelf, d.item, *actual);
-    session.broadcast(core::ShelfStockMsg{d.shelf, d.item, *actual});
+    ctx.out.broadcast(core::ShelfStockMsg{d.shelf, d.item, *actual});
 }
 
 // The sender already changed its own shelf, so it gets the host's count back even when nothing changed here.
-void ShelfShare::correct(core::Session& session, core::PlayerId to, core::NetId id, UObject* shelf,
+void ShelfShare::correct(SyncContext& ctx, core::PlayerId to, core::NetId id, UObject* shelf,
                          const std::string& item)
 {
     if (m_sync.has_baseline(id))
     {
-        session.send_to_player(to, core::ShelfStockMsg{id, item, m_sync.known(id, item)});
+        ctx.out.to_player(to, core::ShelfStockMsg{id, item, m_sync.known(id, item)});
     }
     else
     {
-        session.send_to_player(to, contents_msg(id, read(id, shelf)));
+        ctx.out.to_player(to, contents_msg(id, read(id, shelf)));
     }
 }
 
@@ -324,7 +334,7 @@ void ShelfShare::on_stock(const core::ShelfStockMsg& stock)
 }
 
 // Host updates apply on the next tick. Ones still waiting for a shelf or a product class retry on the poll.
-std::set<core::NetId> ShelfShare::apply_pending(core::Session& session, EntityRegistry& entities, bool all)
+std::set<core::NetId> ShelfShare::apply_pending(SyncContext& ctx, EntityRegistry& entities, bool all)
 {
     std::set<core::NetId> applied;
     for (auto it = m_pending.begin(); it != m_pending.end();)
@@ -334,7 +344,7 @@ std::set<core::NetId> ShelfShare::apply_pending(core::Session& session, EntityRe
         {
             applied.insert(it->first);
         }
-        if (shelf && apply(session, it->first, shelf, it->second))
+        if (shelf && apply(ctx, it->first, shelf, it->second))
         {
             it = m_pending.erase(it);
         }
@@ -347,12 +357,12 @@ std::set<core::NetId> ShelfShare::apply_pending(core::Session& session, EntityRe
     return applied;
 }
 
-bool ShelfShare::apply(core::Session& session, core::NetId id, UObject* shelf, const Pending& target)
+bool ShelfShare::apply(SyncContext& ctx, core::NetId id, UObject* shelf, const Pending& target)
 {
     // Report changes made here since the last poll before overwriting them, or they would be lost.
     for (const auto& change : m_sync.observe(id, read(id, shelf)))
     {
-        session.send_to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
+        ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
     }
     core::StockCounts wanted = target.counts;
     if (target.full)

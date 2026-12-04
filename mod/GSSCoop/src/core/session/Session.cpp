@@ -1,6 +1,5 @@
 #include "Session.h"
 
-#include "StateEvents.h"
 #include "core/Version.h"
 
 #include <algorithm>
@@ -139,9 +138,9 @@ void Session::host_receive(PeerId peer, const Message& msg)
         m_events.emplace_back(ev::RemoteTransform{relayed.transform});
         send_to_clients(relayed, Channel::Unreliable, peer);
     }
-    else if (auto event = event_from_client(from->id, msg))
+    else
     {
-        m_events.push_back(std::move(*event));
+        m_events.emplace_back(ev::Received{from->id, msg});
     }
 }
 
@@ -250,10 +249,7 @@ void Session::client_receive(const Message& msg)
     }
     else if (active())
     {
-        if (auto event = event_from_host(msg))
-        {
-            m_events.push_back(std::move(*event));
-        }
+        m_events.emplace_back(ev::Received{k_host_player, msg});
     }
 }
 

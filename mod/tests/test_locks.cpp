@@ -94,7 +94,8 @@ TEST(locks_messages_roundtrip_and_route)
     host.handle(received(11, LockReleaseMsg{9}));
     const auto events = host.take_events();
     CHECK_EQ(events.size(), std::size_t{2});
-    const auto* claim = std::get_if<ev::LockClaim>(&events[0]);
-    CHECK(claim && claim->from == 2 && claim->station == 9);
-    CHECK(std::holds_alternative<ev::LockRelease>(events[1]));
+    const auto* claim = std::get_if<ev::Received>(&events[0]);
+    CHECK(claim && claim->from == 2 && std::get<LockClaimMsg>(claim->msg).station == 9);
+    const auto* release = std::get_if<ev::Received>(&events[1]);
+    CHECK(release && std::holds_alternative<LockReleaseMsg>(release->msg));
 }

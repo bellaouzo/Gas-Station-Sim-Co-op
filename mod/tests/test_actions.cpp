@@ -175,11 +175,12 @@ TEST(actions_dummy_action_round_trips_through_sessions)
 
     for (const auto& e : net.host.take_events())
     {
-        if (const auto* req = std::get_if<ev::ActionRequest>(&e))
+        const auto* got = std::get_if<ev::Received>(&e);
+        if (const auto* req = got ? std::get_if<ActionRequestMsg>(&got->msg) : nullptr)
         {
-            CHECK_EQ(req->from, PlayerId{2});
-            auto out = host_actions.handle(req->from, req->request);
-            net.host.send_to_player(req->from, out.result);
+            CHECK_EQ(got->from, PlayerId{2});
+            auto out = host_actions.handle(got->from, *req);
+            net.host.send_to_player(got->from, out.result);
             if (out.applied)
             {
                 net.host.broadcast(*out.applied);
@@ -189,13 +190,14 @@ TEST(actions_dummy_action_round_trips_through_sessions)
     net.pump();
     for (const auto& e : net.client.take_events())
     {
-        if (const auto* r = std::get_if<ev::ActionResult>(&e))
+        const auto* got = std::get_if<ev::Received>(&e);
+        if (const auto* r = got ? std::get_if<ActionResultMsg>(&got->msg) : nullptr)
         {
-            client_actions.on_result(r->result);
+            client_actions.on_result(*r);
         }
-        else if (const auto* a = std::get_if<ev::ActionApplied>(&e))
+        else if (const auto* a = got ? std::get_if<ActionAppliedMsg>(&got->msg) : nullptr)
         {
-            client_actions.on_applied(a->applied);
+            client_actions.on_applied(*a);
         }
     }
 

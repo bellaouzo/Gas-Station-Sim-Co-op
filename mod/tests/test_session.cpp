@@ -144,11 +144,11 @@ TEST(session_broadcast_except_skips_the_sender)
         CHECK_EQ(s.channel, Channel::Unreliable);
     }
     lb.pump();
-    CHECK(events_of<ev::ItemTransforms>(lb.client(0).events).empty());
+    CHECK(received_of<ItemTransformsMsg>(lb.client(0).events).empty());
     for (const std::size_t i : {std::size_t{1}, std::size_t{2}})
     {
-        const auto got = events_of<ev::ItemTransforms>(lb.client(i).events);
-        CHECK(got.size() == 1 && got[0].from == 2 && got[0].transforms.poses.size() == 1);
+        const auto got = received_of<ItemTransformsMsg>(lb.client(i).events);
+        CHECK(got.size() == 1 && got[0].msg.sender == 2 && got[0].msg.poses.size() == 1);
     }
 }
 
@@ -383,7 +383,7 @@ TEST(session_pump_applies_events_before_the_next_transport_event)
                                       {Kind::Connected, 11, {}},
                                       hello_from(11, "B")};
     const bool alive = pump_session(host, batch, [&](const SessionEvent& e) {
-        if (std::holds_alternative<ev::ShelfDelta>(e))
+        if (std::holds_alternative<ev::Received>(e))
         {
             host.broadcast(ShelfStockMsg{5, "/Game/Item.Item_C", 4});
         }

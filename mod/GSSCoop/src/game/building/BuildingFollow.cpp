@@ -1,6 +1,7 @@
 // BuildingShare's client side.
 #include "BuildingShare.h"
 
+#include "game/PlayerActions.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
 
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -23,7 +25,45 @@ const char* shown_text(core::StreamState s)
     return !s.loaded ? "unloaded" : s.visible ? "loaded and shown" : "loaded and hidden";
 }
 
+core::ActionDone purchase_done(std::string what, bool close_pc)
+{
+    return [what = std::move(what), close_pc](const core::ActionOutcome& outcome) {
+        if (outcome.status == core::ActionStatus::Accepted)
+        {
+            log_info(k_system, std::format("the host applied {}", what));
+            if (close_pc && Buildings::close_pc_screen())
+            {
+                log_info(k_system, "closed the PC screen so the upgrade shows");
+            }
+        }
+        else
+        {
+            log_warn(k_system, std::format("the host did not apply {} (status {}); see the host's log", what,
+                                           static_cast<int>(outcome.status)));
+        }
+    };
+}
+
 } // namespace
+
+void BuildingShare::routes(SyncRouter& router)
+{
+    router.on<core::BuildingLevelMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::BuildingLevelMsg& m) { on_level(m, ctx.now); });
+    router.on<core::MapUnlockedMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::MapUnlockedMsg& m) { on_map(m, ctx.now); });
+    router.on<core::LevelStateMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::LevelStateMsg& m) { on_level_state(m, ctx.now); });
+}
+
+void BuildingShare::send_requests(SyncContext& ctx)
+{
+    for (auto& r : std::exchange(m_requests, {}))
+    {
+        const bool close_pc = r.action == core::k_action_upgrade;
+        m_actions.request(ctx, r.action, r.entity, std::move(r.args), purchase_done(std::move(r.what), close_pc));
+    }
+}
 
 void BuildingShare::on_level(const core::BuildingLevelMsg& msg, double now)
 {
