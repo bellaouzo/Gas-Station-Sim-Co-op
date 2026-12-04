@@ -32,7 +32,7 @@ template <class M> constexpr Direction direction_of()
     else if constexpr (is_one_of<M, MoneyDeltaMsg, ShelfDeltaMsg, WarehouseDeltaMsg, LockClaimMsg, LockReleaseMsg,
                                  CheckoutResultMsg, ActionRequestMsg, ItemAnnounceMsg, ItemUpdateMsg, TruckDoorMsg,
                                  PalletDoneMsg, DeliveryOrderMsg, TankDeltaMsg, FuelOrderMsg, QuestReportMsg,
-                                 LitterAnnounceMsg, BinFillMsg, WallPaintedMsg>)
+                                 LitterAnnounceMsg, BinFillMsg, WallPaintedMsg, MailOpenedMsg>)
     {
         return Direction::ToHost;
     }
@@ -44,7 +44,7 @@ template <class M> constexpr Direction direction_of()
                                  LevelStateMsg, DeliveryTruckMsg, TankLevelMsg, DeliveryComingMsg, TankerHoseMsg,
                                  WorldTogglesMsg, QuestStateMsg, LitterSpawnMsg, LitterGoneMsg, LitterSyncedMsg,
                                  GameEventsMsg, RuinStateMsg, TrunkLootMsg, BinStateMsg, WallPaintMsg, PieceSpawnMsg,
-                                 PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg>)
+                                 PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg, MailReadMsg>)
 
     {
         return Direction::ToClient;

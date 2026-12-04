@@ -22,6 +22,7 @@
 #include "game/mirror/FieldMirror.h"
 #include "game/Notices.h"
 #include "game/players/PuppetManager.h"
+#include "game/quests/MailShare.h"
 #include "game/quests/QuestShare.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/delivery/DeliveryShare.h"
@@ -138,6 +139,7 @@ class SyncSystems
     ToggleShare m_toggles{m_actions};
     WallPaintShare m_walls;
     QuestShare m_quests;
+    MailShare m_mail;
     EventShare m_events;
     // In tick order; stopped in reverse.
     std::vector<Entry> m_list;

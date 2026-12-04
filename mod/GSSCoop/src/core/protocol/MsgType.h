@@ -73,6 +73,8 @@ enum class MsgType : std::uint8_t
     RuinState = 161,
     QuestState = 170,
     QuestReport = 171,
+    MailRead = 180,
+    MailOpened = 181,
     TrunkLoot = 190,
     ToolCarry = 200,
     BinState = 210,

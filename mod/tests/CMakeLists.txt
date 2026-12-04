@@ -69,6 +69,7 @@ add_executable(GSSCoopTests
     test_tool_log.cpp
     test_save_backups.cpp
     test_wall_paint.cpp
+    test_mail.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/UiState.cpp"
@@ -100,6 +101,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ItemTable.cpp"
     "${COOP_SRC}/core/sync/LitterSync.cpp"
     "${COOP_SRC}/core/sync/LockTable.cpp"
+    "${COOP_SRC}/core/sync/MailSync.cpp"
     "${COOP_SRC}/core/sync/MapPurchase.cpp"
     "${COOP_SRC}/core/sync/MoneySync.cpp"
     "${COOP_SRC}/core/sync/NozzleTable.cpp"

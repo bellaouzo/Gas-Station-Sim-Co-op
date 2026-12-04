@@ -39,6 +39,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ItemTable.cpp
     src/core/sync/LitterSync.cpp
     src/core/sync/LockTable.cpp
+    src/core/sync/MailSync.cpp
     src/core/sync/MapPurchase.cpp
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
@@ -157,6 +158,8 @@ add_library(${TARGET} SHARED
     src/game/players/PuppetLooks.cpp
     src/game/players/PuppetManager.cpp
 
+    src/game/quests/Mail.cpp
+    src/game/quests/MailShare.cpp
     src/game/quests/QuestShare.cpp
     src/game/quests/Quests.cpp
 
