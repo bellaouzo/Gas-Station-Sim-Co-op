@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace
@@ -76,8 +77,10 @@ class GSSCoopMod final : public RC::CppUserModBase
             },
             {false, false, STR("GSSCoop"), STR("GameThreadTick")});
         m_load_map_id = RC::Unreal::Hook::RegisterLoadMapPreCallback(
-            [this](auto&, RC::Unreal::UEngine*, auto&, auto, auto*, auto&) {
-                guarded("map load", m_load_map_threw, [this] { m_controller->on_load_map(); });
+            [this](auto&, RC::Unreal::UEngine*, auto&, auto url, auto*, auto&) {
+                guarded("map load", m_load_map_threw, [&] {
+                    m_controller->on_load_map(std::wstring_view(*url.Map, url.Map.Len()));
+                });
             },
             {false, false, STR("GSSCoop"), STR("LoadMap")});
         // UE4SS skips mod cleanup when the process exits, so catch the engine ending every actor's play

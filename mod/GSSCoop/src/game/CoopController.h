@@ -22,6 +22,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace gsscoop::game
 {
@@ -40,7 +42,8 @@ class CoopController
     // game thread only
     void tick();
     // Before the engine loads any map (menu, load game, reload). The old world is about to go.
-    void on_load_map();
+    // map is the URL's map, a short name or a package path.
+    void on_load_map(std::wstring_view map);
     // The game is closing. Says goodbye to peers and leaves the dying world alone.
     void on_game_quit();
 
@@ -79,6 +82,9 @@ class CoopController
     // A client's session ended without the player asking (the host left, refused or stopped answering).
     // Unless it never reached the host's world, it goes back to the main menu.
     void leave_host(const std::string& reason, bool joined, double now);
+    // The player left (Co-op tab or key). A client goes back to the main menu like in leave_host.
+    void leave(std::string_view reason, double now);
+    void return_to_menu(bool joined, double now);
     void update_ui(double now);
     void handle_menu(double now);
     // queues the lobby of a Steam friend who is hosting; false if none is
@@ -91,7 +97,9 @@ class CoopController
     std::string shown_name() const;
     void pump_network(double now);
     void apply(const core::SessionEvent& event, double now);
+    // Host: saves first, then sends the save to everyone waiting once it is on disk
     void serve_world(core::PeerId peer, const std::string& name, double now);
+    void serve_waiting_worlds(double now);
     void send_local_pose(double now);
     void check_join_deadline(double now);
     std::string host_address() const;
@@ -119,6 +127,7 @@ class CoopController
     std::optional<LobbyWait> m_lobby_wait;  // a Steam code search or lobby join is running
     MainMenuButtons m_menu;
     SaveShare m_save_share;  // host
+    std::vector<std::pair<core::PeerId, std::string>> m_world_waits;  // host: joiners waiting for the save
     WorldJoin m_world_join{m_net, m_client_saves, m_menu, m_ui};
     bool m_pending_host{};       // Host co-op pressed in the menu; hosts once the save is loaded
     bool m_pending_host_code{};  // ... with a room code
@@ -139,6 +148,7 @@ class CoopController
     std::string m_end_notice;     // why the host ended our session, shown as the status for a while
     double m_end_notice_until{};
     bool m_quitting{};
+    bool m_left_host_world{};  // a client left, but the host's world is still loaded: F9 stays blocked
     std::optional<double> m_loading_since;  // the player appeared while the save was still loading
     bool m_load_wait_warned{};
     bool m_load_flag_warned{};

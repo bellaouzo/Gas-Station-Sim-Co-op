@@ -58,7 +58,12 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
         {
             log_info("save", "skipped the quick load (F9): loading a save while joined would leave the host's world");
         }
-        return client;
+        else if (m_left_host_world)
+        {
+            log_info("save", "skipped the quick load (F9): this is still the host's world; load your own save from "
+                             "the main menu");
+        }
+        return client || m_left_host_world;
     });
     if (m_config.no_pause_in_session)
     {
@@ -107,6 +112,7 @@ void CoopController::tick()
     pump_network(now);
     if (m_session)
     {
+        serve_waiting_worlds(now);
         m_session->tick(now);
     }
     check_join_deadline(now);
@@ -154,14 +160,9 @@ void CoopController::handle_requests(double now)
     {
         return;
     }
-    if (m_world_join.busy())
+    if (m_world_join.busy() || m_session)
     {
-        m_world_join.cancel("left by key press");
-        return;
-    }
-    if (m_session)
-    {
-        stop("left by key press");
+        leave("left by key press", now);
         return;
     }
     start(host ? core::Role::Host : core::Role::Client, now);
@@ -221,10 +222,12 @@ void CoopController::stop(std::string_view reason, core::LeaveReason why)
     m_sync.stop();
     m_session_map.clear();
     m_host_code.clear();
+    m_world_waits.clear();
     log_info("session", std::format("session ended ({})", reason));
     if (was_client)
     {
         m_client_saves.after_leave();
+        m_left_host_world = true;
     }
 }
 
@@ -246,18 +249,20 @@ void CoopController::on_game_quit()
     log_info("session", "session ended (the game is closing)");
 }
 
-void CoopController::on_load_map()
+void CoopController::on_load_map(std::wstring_view map)
 {
     FunctionCall::clear_cache();
     ReplicaSpawner::clear_failed();
     m_menu.forget();
     m_save_share.on_load_map();
-    m_world_join.on_load_map();
+    map = map.substr(map.find_last_of(L'/') + 1);
+    m_world_join.on_load_map(narrow(map.substr(0, map.find(L'.'))));
     if (m_session)
     {
         stop("loading a map", core::LeaveReason::LeftWorld);
     }
     m_client_saves.before_map_load();
+    m_left_host_world = false;
 }
 
 void CoopController::pump_network(double now)
@@ -325,6 +330,32 @@ void CoopController::leave_host(const std::string& reason, bool joined, double n
     stop(reason);
     m_end_notice = sentence(reason);
     m_end_notice_until = now + k_end_notice_seconds;
+    return_to_menu(joined, now);
+}
+
+void CoopController::leave(std::string_view reason, double now)
+{
+    if (m_world_join.busy())
+    {
+        // The host's world may be half loaded, so it isn't left for the menu here; F9 stays blocked instead.
+        m_left_host_world = m_world_join.cancel(reason) || m_left_host_world;
+        return;
+    }
+    if (!m_session)
+    {
+        return;
+    }
+    const bool client = m_session->role() == core::Role::Client;
+    const bool joined = m_session->active();
+    stop(reason);
+    if (client)
+    {
+        return_to_menu(joined, now);
+    }
+}
+
+void CoopController::return_to_menu(bool joined, double now)
+{
     if ((!joined && !m_config.load_host_world) || !in_game_world(now))
     {
         return;  // still in its own untouched world, or already out of it
@@ -342,16 +373,33 @@ void CoopController::leave_host(const std::string& reason, bool joined, double n
 
 void CoopController::serve_world(core::PeerId peer, const std::string& name, double now)
 {
-    std::string error;
-    if (const auto save = m_save_share.load(error))
+    log_info("session", std::format("{} is loading your world before joining; saving it first", name));
+    m_ui.toast(name + " is loading your world...", now);
+    m_world_waits.emplace_back(peer, name);
+    RC::Unreal::UObject* context = m_local.pawn(now);
+    m_save_share.save_now(context ? context : m_local.world(now), now);
+    serve_waiting_worlds(now);
+}
+
+void CoopController::serve_waiting_worlds(double now)
+{
+    if (m_world_waits.empty() || m_save_share.saving(now))
     {
-        log_info("session", std::format("{} is loading your world before joining", name));
-        m_ui.toast(name + " is loading your world...", now);
-        m_session->serve_world(peer, save->data, save->file);
         return;
     }
-    log_error("session", std::format("can't send {} your save ({}); save the game once and try again", name, error));
-    m_session->refuse_world(peer, "the host has no save to send (" + error + "); the host should save once");
+    std::string error;
+    const auto save = m_save_share.load(error);
+    for (const auto& [peer, name] : std::exchange(m_world_waits, {}))
+    {
+        if (save)
+        {
+            m_session->serve_world(peer, save->data, save->file);
+            continue;
+        }
+        log_error("session", std::format("can't send {} your save ({}); save the game once and try again", name,
+                                         error));
+        m_session->refuse_world(peer, "the host has no save to send (" + error + "); the host should save once");
+    }
 }
 
 void CoopController::handle_commands(double now)
@@ -387,11 +435,7 @@ void CoopController::handle_commands(double now)
                 }
                 else if constexpr (std::is_same_v<T, cmd::Leave>)
                 {
-                    m_world_join.cancel("left from the co-op tab");
-                    if (m_session)
-                    {
-                        stop("left from the co-op tab");
-                    }
+                    leave("left from the co-op tab", now);
                 }
                 else if constexpr (std::is_same_v<T, cmd::Invite>)
                 {
