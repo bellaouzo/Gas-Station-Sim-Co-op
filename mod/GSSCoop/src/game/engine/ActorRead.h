@@ -3,6 +3,7 @@
 #include "core/sync/EntityTable.h"
 #include "core/Types.h"
 
+#include <optional>
 #include <string>
 
 namespace RC::Unreal
@@ -24,6 +25,9 @@ bool is_a(RC::Unreal::UObject* obj, const wchar_t* class_name);
 // an actor-valued property, if it holds a live actor
 RC::Unreal::UObject* actor_field(RC::Unreal::UObject* obj, const wchar_t* name);
 bool actor_hidden(RC::Unreal::UObject* actor);
+// a bool property, bitfield or not; none if the object has no such property
+std::optional<bool> read_bool_property(RC::Unreal::UObject* obj, const wchar_t* name);
+bool write_bool_property(RC::Unreal::UObject* obj, const wchar_t* name, bool value);
 core::Vec3 actor_location(RC::Unreal::UObject* actor);
 void read_pose(RC::Unreal::UObject* actor, core::Vec3& pos, core::Rot3& rot);
 

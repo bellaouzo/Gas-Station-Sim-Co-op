@@ -26,7 +26,13 @@ struct LitterRecord
     Vec3 pos;
     Rot3 rot;
     Vec3 scale{1.f, 1.f, 1.f};
+    std::optional<LitterDecal> decal; // graffiti only
 };
+
+LitterSpawnMsg spawn_msg(NetId id, const LitterRecord& record, std::uint32_t token);
+LitterRecord record_of(const LitterSpawnMsg& msg);
+// A fake graffiti decal goes away by itself on every machine, so a client doesn't report it as cleaned.
+bool reports_clean(const LitterRecord& record);
 
 // One actor a scan found on this machine.
 struct LitterSeen

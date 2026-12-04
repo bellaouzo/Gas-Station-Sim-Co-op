@@ -75,6 +75,8 @@ enum class MsgType : std::uint8_t
     QuestReport = 171,
     TrunkLoot = 190,
     ToolCarry = 200,
+    BinState = 210,
+    BinFill = 211,
 };
 
 } // namespace gsscoop::core

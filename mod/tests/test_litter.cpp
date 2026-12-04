@@ -16,10 +16,26 @@ namespace
 
 const std::string k_cup = "/Game/Blueprints/Items/TrashItems/Trash_Cup_01.Trash_Cup_01_C";
 const std::string k_feet = "/Game/Blueprints/Dirty/Dirty_Feet.Dirty_Feet_C";
+const std::string k_graffiti = "/Game/Blueprints/AICharacters/SubDecals/DenisDecal.DenisDecal_C";
+
+LitterDecal graffiti()
+{
+    LitterDecal d;
+    d.array_index = 5;
+    d.red = 0.25f;
+    d.decal_pos = {0.f, 0.f, 12.f};
+    d.decal_rot = {0.f, 90.f, 0.f};
+    d.decal_size = {20.f, 128.f, 128.f};
+    d.sort_order = 3;
+    d.on_wall = true;
+    d.has_wall = true;
+    d.wall_pos = {400.f, -200.f, 150.f};
+    return d;
+}
 
 LitterRecord at(const std::string& cls, float x, float y = 0.f)
 {
-    return LitterRecord{cls, Vec3{x, y, 0.f}, {}, {1.f, 1.f, 1.f}};
+    return LitterRecord{cls, Vec3{x, y, 0.f}, {}, {1.f, 1.f, 1.f}, std::nullopt};
 }
 
 LitterSeen seen(EntityHandle h, const std::string& cls, float x, bool loose = true)
@@ -183,4 +199,61 @@ TEST(litter_spawn_round_trips)
         CHECK_EQ(msg->scale.x, 2.f);
         CHECK_EQ(msg->token, 0x03000001u);
     }
+}
+
+TEST(litter_graffiti_look_rides_with_the_spawn)
+{
+    LitterRecord r = at(k_graffiti, 10.f);
+    r.decal = graffiti();
+    const LitterSpawnMsg msg = spawn_msg(4, r, 0);
+    CHECK(msg.valid());
+    CHECK_EQ(msg.decal.size(), std::size_t{1});
+    const auto out = decode(encode(Message{msg}));
+    const auto* back = out ? std::get_if<LitterSpawnMsg>(&*out) : nullptr;
+    CHECK(back != nullptr);
+    if (back)
+    {
+        const LitterRecord copy = record_of(*back);
+        CHECK(copy.decal.has_value());
+        if (copy.decal)
+        {
+            CHECK_EQ(copy.decal->array_index, 5);
+            CHECK_EQ(copy.decal->red, 0.25f);
+            CHECK_EQ(copy.decal->decal_rot.yaw, 90.f);
+            CHECK_EQ(copy.decal->sort_order, 3);
+            CHECK(copy.decal->has_wall);
+            CHECK_EQ(copy.decal->wall_pos.y, -200.f);
+        }
+    }
+    // Plain dirt carries no look.
+    CHECK(spawn_msg(5, at(k_feet, 0.f), 0).decal.empty());
+    CHECK(!record_of(spawn_msg(5, at(k_feet, 0.f), 0)).decal.has_value());
+}
+
+TEST(litter_fake_graffiti_is_not_reported_as_cleaned)
+{
+    LitterRecord r = at(k_graffiti, 0.f);
+    CHECK(reports_clean(r));
+    r.decal = graffiti();
+    CHECK(reports_clean(r));
+    r.decal->fake = true;
+    CHECK(!reports_clean(r));
+}
+
+TEST(litter_graffiti_rejects_bad_looks)
+{
+    LitterSpawnMsg msg = spawn_msg(4, at(k_graffiti, 0.f), 0);
+    msg.decal.push_back(graffiti());
+    CHECK(msg.valid());
+    msg.decal.front().array_index = -2;
+    CHECK(!msg.valid());
+    msg.decal.front() = graffiti();
+    msg.decal.front().blue = std::numeric_limits<float>::infinity();
+    CHECK(!msg.valid());
+    msg.decal.front() = graffiti();
+    msg.decal.front().decal_scale = {std::numeric_limits<float>::quiet_NaN(), 1.f, 1.f};
+    CHECK(!msg.valid());
+    msg.decal.front() = graffiti();
+    msg.decal.push_back(graffiti());
+    CHECK(!msg.valid()); // at most one
 }

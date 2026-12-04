@@ -14,6 +14,7 @@
 #include "game/events/EventShare.h"
 #include "game/items/ItemShare.h"
 #include "game/items/ToolCarry.h"
+#include "game/maintenance/BinShare.h"
 #include "game/maintenance/LitterShare.h"
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
@@ -124,6 +125,7 @@ class SyncSystems
     TankerHose m_tanker_hose{m_customers};
     PalletCarry m_pallets{m_puppets};
     LitterShare m_litter{m_actions};
+    BinShare m_bins{m_actions, m_notices};
     FieldMirror m_field_mirror{m_config};
     CallForward m_call_forward{m_config};
     BuildingShare m_building{m_actions};

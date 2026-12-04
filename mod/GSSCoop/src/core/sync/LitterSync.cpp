@@ -20,6 +20,31 @@ float distance(const Vec3& a, const Vec3& b)
 
 } // namespace
 
+LitterSpawnMsg spawn_msg(NetId id, const LitterRecord& record, std::uint32_t token)
+{
+    LitterSpawnMsg msg{id, record.item_class, record.pos, record.rot, record.scale, token, {}};
+    if (record.decal)
+    {
+        msg.decal.push_back(*record.decal);
+    }
+    return msg;
+}
+
+LitterRecord record_of(const LitterSpawnMsg& msg)
+{
+    LitterRecord r{msg.item_class, msg.pos, msg.rot, msg.scale, std::nullopt};
+    if (!msg.decal.empty())
+    {
+        r.decal = msg.decal.front();
+    }
+    return r;
+}
+
+bool reports_clean(const LitterRecord& record)
+{
+    return !record.decal || !record.decal->fake;
+}
+
 std::vector<LitterMatch> match_litter(const std::map<NetId, LitterRecord>& wanted, const std::vector<LitterSeen>& seen,
                                       float tolerance)
 {

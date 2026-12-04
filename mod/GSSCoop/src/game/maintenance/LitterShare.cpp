@@ -4,6 +4,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
 #include "game/PlayerActions.h"
+#include "Graffiti.h"
 
 #include <format>
 #include <Unreal/UObject.hpp>
@@ -23,11 +24,6 @@ constexpr std::size_t k_log_each = 5;
 std::string where(const core::Vec3& v)
 {
     return std::format("({:.0f}, {:.0f}, {:.0f})", v.x, v.y, v.z);
-}
-
-core::LitterSpawnMsg spawn_msg(core::NetId id, const core::LitterRecord& r, std::uint32_t token)
-{
-    return core::LitterSpawnMsg{id, r.item_class, r.pos, r.rot, r.scale, token};
 }
 
 } // namespace
@@ -113,13 +109,18 @@ void LitterShare::host_scan(SyncContext& ctx, const std::vector<core::LitterSeen
     for (const auto& s : strangers)
     {
         const core::NetId id = ctx.entities.allocate_id();
-        m_table.put(id, s.record);
+        core::LitterRecord record = s.record;
+        if (record.decal)
+        {
+            name_wall(s.handle, *record.decal);
+        }
+        m_table.put(id, record);
         m_table.bind(id, s.handle);
-        ctx.out.broadcast(spawn_msg(id, s.record, 0));
-        if (strangers.size() <= k_log_each)
+        ctx.out.broadcast(core::spawn_msg(id, record, 0));
+        if (strangers.size() <= k_log_each || record.decal)
         {
             log_info(k_system, std::format("{} {} appeared at {}; sent to everyone",
-                                           short_class_name(s.record.item_class), id, where(s.record.pos)));
+                                           short_class_name(record.item_class), id, where(record.pos)));
         }
     }
     if (strangers.size() > k_log_each)
@@ -129,10 +130,30 @@ void LitterShare::host_scan(SyncContext& ctx, const std::vector<core::LitterSeen
     }
 }
 
+void LitterShare::name_wall(core::EntityHandle handle, core::LitterDecal& decal)
+{
+    if (UObject* actor = m_actors.actor(handle))
+    {
+        find_wall(actor, decal);
+    }
+    log_info(k_system, decal.has_wall ? std::format("graffiti look: material {}, sort order {}{}, on the wall at {}",
+                                                    decal.array_index, decal.sort_order, decal.fake ? ", fake" : "",
+                                                    where(decal.wall_pos))
+                                      : std::format("graffiti look: material {}, sort order {}{}, on no wall",
+                                                    decal.array_index, decal.sort_order, decal.fake ? ", fake" : ""));
+}
+
 void LitterShare::client_scan(SyncContext& ctx, const std::vector<core::LitterSeen>& seen)
 {
     for (const core::NetId id : m_table.vanished(seen))
     {
+        const core::LitterRecord* r = m_table.find(id);
+        if (r && !core::reports_clean(*r))
+        {
+            log_info(k_system, std::format("fake graffiti {} went by itself; the host removes its own", id));
+            m_table.remove(id);
+            continue;
+        }
         report_clean(ctx, id);
     }
     client_bind(seen);

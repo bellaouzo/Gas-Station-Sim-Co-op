@@ -1,6 +1,6 @@
 # Random world events: sandstorm, graffiti, tourist bus
 
-> **Status:** syncing (sandstorm and its ruins implemented; graffiti decals go through the litter sync; nothing traced in game yet, see the open questions).
+> **Status:** syncing (sandstorm and its ruins implemented; graffiti decals go through the litter sync with the host's look and wall; nothing traced in game yet, see the open questions).
 > **Sources:** `research/dumps/build-22000268-full/` (`CXXHeaderDump/GSS2.hpp`, `Event_*.hpp`, `DenisDecal.hpp`, `P_Sandstorm_BP.hpp`, `SandstormSpawner_BP.hpp`, `RuinSpawner_BP.hpp`; `bytecode/Event_*_C.txt`, `DenisDecal_C.txt`, `CustomizationHousePart_BP_C.txt`, `CameraSnapPoint_C.txt`, `P_Sandstorm_BP_C.txt`, `SandstormSpawner_BP_C.txt`, `GoToBusStop_C.txt`; `UE4SS_ObjectDump.txt`), `research/traces/2026-12-02_continue-from-menu.log` (events spawned at load), `quests.md`, `maintenance.md`, `rng.md`, `world.md`, `vehicles.md`.
 > **Needed by:** the "Host-only random events" card; `rng.md` items 2, 3 and 8.
 
@@ -9,7 +9,7 @@
 The game's random events are `UGSSEvent` objects (outer: the player controller) that listen to the game clock and roll dice each minute. Since 2026-12-03 a client blocks the minute ticks of `Event_Bus_C`, `Event_Denis_C` and `Event_Sandstorm_C`, so only the host rolls them. This doc maps what each event changes so the host's result reaches clients:
 
 - **Sandstorm:** the roll spawns a second event, `Event_SandstormSpawn_C`, which drives the storm and ends it. A client runs the host's copy of that event, and the host's ruins.
-- **Graffiti:** the roll spawns the NPC Dennis, who sprays a `DenisDecal_C` on a wall. `DenisDecal_C` is an `ADirtyDecal`, so the litter sync (`game/maintenance/LitterShare`, `LitterSpawn` / `LitterGone`, clean action 40) already carries the decals and their cleaning; this module adds nothing for them. What that path may miss is listed under the open questions.
+- **Graffiti:** the roll spawns the NPC Dennis, who sprays a `DenisDecal_C` on a wall. `DenisDecal_C` is an `ADirtyDecal`, so the litter sync (`game/maintenance/LitterShare`, `LitterSpawn` / `LitterGone`, clean action 40) carries the decals and their cleaning. `LitterSpawn` also carries the decal's look and its wall (`game/maintenance/Graffiti`, `maintenance.md` "Implemented: graffiti look"); this module adds nothing for them.
 - **Tourist bus:** the roll queues the bus in `AIManager.ComingVehicles`. The bus, its driver and its tourists are host AI and already replicate as customers *(hypothesis, untested)*.
 
 ## Classes
@@ -69,7 +69,8 @@ Static unless a trace is named. No trace yet has a storm, Dennis or a bus; Joel'
 | `ARuinSpawner.SpawnedRuin` | poll (host, 1 s) | Which spawners hold a ruin |
 | `RuinSpawner:TrySpawnRuin` | call (client) | Spawn the host's ruin on the same spawner |
 | `DenisDecal_C` actors | litter sync | Spawn and removal go through `LitterShare` with every `ADirtyDecal` |
-| `CustomizationHousePart:AddDecal` | call (client) | Should list a copy on its wall, so painting the wall removes it (not done; see the open questions) |
+| `CustomizationHousePart:AddDecal` | call (client) | **Used:** lists a spawned copy on the wall nearest the host's (50 cm), so painting the wall removes it |
+| `CameraSnapPoint_C` (painting a wall) | none | Runs locally. The decals it destroys are reported like any cleaning (action 40), so they go everywhere; the wall colour stays local (wall paint isn't synced) |
 
 ## Authority plan
 
@@ -78,7 +79,7 @@ Static unless a trace is named. No trace yet has a storm, Dennis or a bus; Joel'
 | Whether and when a storm, Dennis or a bus comes | host | Minute ticks blocked |
 | Storm running and ending | host | Spawn the host's `Event_SandstormSpawn_C`; end their copy when the host's ends |
 | Which ruins appear | host | `SelectSandPiles` blocked; `TrySpawnRuin` on the host's spawners; remove ruins the host no longer has |
-| Graffiti place, material and wall | host | The litter sync shows a copy |
+| Graffiti place, material and wall | host | The litter sync spawns a copy with the host's `ArrayIndex`, colour, decal transform and sort order, and lists it on the wall |
 | Cleaning or painting over graffiti | the cleaning player's machine, then the host | The litter sync's clean action (40) |
 | Bus, driver and tourists | host (AI) | Replicas through the customer sync |
 
@@ -101,7 +102,7 @@ Generic pieces: neither table fits. `SpawnEvent` is static, its controller argum
 
 - `Event_Sandstorm_C:ExecuteUbergraph_Event_Sandstorm`, `Event_Denis_C:ExecuteUbergraph_Event_Denis`, `Event_Bus_C:SpawnBus`: `RandomIntegerInRange`; blocked on clients.
 - `P_Sandstorm_BP_C:SelectSandPiles` and its ubergraph: `RandomIntegerInRange`; blocked on clients, result sent as `RuinState`.
-- `DenisDecal_C:ExecuteUbergraph_DenisDecal`: material pick, kept in `ArrayIndex` (saved as `DecalArrayIndex`). A copy the litter sync spawns rolls its own unless `ArrayIndex` is set before BeginPlay.
+- `DenisDecal_C:ExecuteUbergraph_DenisDecal`: material pick, kept in `ArrayIndex` (saved as `DecalArrayIndex`). A copy the litter sync spawns gets the host's `ArrayIndex` before BeginPlay, so it doesn't roll.
 - `GoToBusStop_C:ExecuteUbergraph_GoToBusStop`: tourist count; host AI only.
 - `RuinSpawner:TrySpawnRuin` (native) may roll too *(hypothesis)*; the client logs when it spawns nothing.
 
@@ -110,11 +111,12 @@ Generic pieces: neither table fits. `SpawnEvent` is static, its controller argum
 - [ ] **Storm on a client:** does `SpawnEvent` with the client's controller and the host's `FGSSEventTime` show the storm, and does the client's copy end within a game minute of the host's? Log lines: `started the host's Event_SandstormSpawn_C` and `host's Event_SandstormSpawn_C ended`. If the storm never shows, trace the host's `Event_SandstormSpawn_C:InitializeEvent` with `[Params]` on it and `SandstormSpawner_BP_C:EnableSandstorm`.
 - [ ] **What ends the storm:** the client's ending relies on zeroing `CurrentTime` and `MaxTime` *(hypothesis: the minute tick compares them with the clock with `LessEqual_IntInt`)*. A host trace of a whole storm with `GSSEvent:SetCurrenTime` and `GSSEvent:FinishEvent` settles it.
 - [ ] **TrySpawnRuin:** does it always spawn on an empty spawner? Log line on the client: `TrySpawnRuin made none`.
-- [ ] **Graffiti through the litter sync** (`LitterSpawn` carries class and pose). What a graffiti copy needs beyond that, all from `FSavedInteractableDecals`: `ArrayIndex` set before BeginPlay (else the copy rolls its own material), `Wall_Colour` before BeginPlay, the decal component's relative transform and `SortOrder`, and `CustomizationHousePart:AddDecal` on the wall within a few units of the host's, so painting over the wall on a client removes the copy (`CameraSnapPoint_C` only fades the decals the wall lists). Also `Fake`: a fake decal should not be reported as cleaned.
+- [x] **Graffiti look through the litter sync:** done (`maintenance.md`, "Implemented: graffiti look"). Still to check in game: the client copy shows the same tag as the host's (log `graffiti look: material N` on the host), and painting the wall on either machine clears it on both. If the copy's material differs, `DenisDecal_C:ReceiveBeginPlay` rolls even with `ArrayIndex` set; trace it with `[Params]` on `KismetMathLibrary:RandomIntegerInRange`.
+- [ ] **What `Fake` marks:** a fake decal is not reported as cleaned by a client, on the guess that it removes itself (`DestroySelf`, the timer in its ubergraph). A host trace of Dennis spraying with `DenisDecal_C:DestroySelf` and `DenisDecal_C:ReceiveBeginPlay` settles it.
 - [ ] **Dennis himself:** spawned with `SpawnAIFromClass`; whether `StartAI` runs for him, so the customer sync shows him on clients, is unknown. Graffiti appears either way.
 - [ ] **Broom and employees on graffiti:** `maintenance.md` leaves open whether anything but painting removes it.
 - [ ] **Bus:** check that the bus, its driver and the tourists appear on a client (`host customer N (AmericanBUS...)` in the client log) and that no second bus comes.
-- [ ] **Wall paint:** painting over graffiti on a client changes only that client's wall colour; wall paint isn't synced (`maintenance.md`, `WallPaint`).
+- [ ] **Wall paint:** painting over graffiti on a client removes the graffiti everywhere but changes only that client's wall colour and durability; wall paint isn't synced (`maintenance.md`, `WallPaint`). Forwarding the painting itself waits for that sync; `GlobalEventSubsystem.OnDenisDecalPaintedOver` also fires only on the painter's machine.
 - [ ] `Event_Elvis_C` (Halloween) still runs on every machine; it spawns at a set time, so a client may show its own Elvis next to the host's replica *(hypothesis)*.
 
 ## Sources

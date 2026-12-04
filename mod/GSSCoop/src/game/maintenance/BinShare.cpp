@@ -1,0 +1,222 @@
+#include "BinShare.h"
+
+#include "game/engine/EntityRegistry.h"
+#include "game/engine/HookRegistry.h"
+#include "game/engine/Log.h"
+#include "game/PlayerActions.h"
+#include "TrashBins.h"
+
+#include <format>
+#include <Unreal/UObject.hpp>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr const char* k_system = "bins";
+constexpr std::size_t k_log_each = 3;
+constexpr const char* k_use_item = "/Script/GSS2.Item:UseItem";
+constexpr const char* k_fill = "/Script/GSS2.TrashBin:UpdateTrashBinCapacity";
+constexpr const char* k_bin_overlap =
+    "/Game/Blueprints/Buildings/A_Decoration/TrashBin_Base_BP.TrashBin_Base_BP_C:OnOnverlapedActor";
+constexpr const char* k_bin_box =
+    "/Game/Blueprints/Buildings/A_Decoration/TrashBin_Base_BP.TrashBin_Base_BP_C:"
+    "BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
+constexpr const char* k_empty_click =
+    "/Game/Blueprints/Buildings/A_Decoration/TrashBinSmall_BP.TrashBinSmall_BP_C:SimpleInteraction";
+
+} // namespace
+
+void BinShare::install(HookRegistry& hooks)
+{
+    hooks.on(
+        k_use_item, k_system,
+        [this](HookCall& call) {
+            UObject* pawn = call.get<UObject*>("Pawn").value_or(nullptr);
+            if (m_running && (!m_pawn.Get() || pawn == m_pawn.Get()))
+            {
+                ++m_using;
+            }
+        },
+        [this](HookCall& call) {
+            UObject* pawn = call.get<UObject*>("Pawn").value_or(nullptr);
+            if (m_using > 0 && (!m_pawn.Get() || pawn == m_pawn.Get()))
+            {
+                --m_using;
+            }
+        });
+    hooks.post(k_fill, k_system, [this](HookCall& call) { on_fill(call); });
+    for (const char* path : {k_bin_overlap, k_bin_box})
+    {
+        hooks.block(path, k_system, [this](HookCall& call) { return blocks_overlap(call.self()); });
+    }
+    hooks.block(k_empty_click, k_system, [this](HookCall& call) { return on_empty_click(call); });
+    m_actions.handle(core::k_action_bin_empty,
+                     [this](core::PlayerId from, core::NetId bin, auto) { return on_empty(from, bin); });
+}
+
+void BinShare::routes(SyncRouter& router)
+{
+    router.on<core::BinStateMsg>([this](SyncContext&, core::PlayerId, const core::BinStateMsg& m) { on_state(m); });
+    router.on<core::BinFillMsg>(
+        [this](SyncContext&, core::PlayerId from, const core::BinFillMsg& m) { on_remote_fill(from, m); });
+}
+
+void BinShare::start(SyncContext& ctx)
+{
+    stop();
+    m_role = ctx.role;
+    m_entities = &ctx.entities;
+    m_running = true;
+}
+
+void BinShare::stop()
+{
+    m_running = false;
+    m_sync.clear();
+    m_entities = nullptr;
+    m_pawn = FWeakObjectPtr();
+    m_next_poll = 0.0;
+    m_using = 0;
+    m_applying = false;
+    m_passing = false;
+    m_fills.clear();
+    m_ask.reset();
+    m_blocked = 0;
+    m_reported = 0;
+    m_fixed = 0;
+    m_emptied = 0;
+}
+
+void BinShare::update(UWorld*, UObject* pawn, double now)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    m_pawn = FWeakObjectPtr(pawn);
+    m_now = now;
+    m_using = 0; // UseItem never spans frames; a post hook that didn't run must not leave it counting
+}
+
+core::NetId BinShare::bin_id(UObject* bin) const
+{
+    return m_entities && bin ? m_entities->id_of(bin) : core::k_no_entity;
+}
+
+std::map<core::NetId, core::BinLevel> BinShare::levels() const
+{
+    std::map<core::NetId, core::BinLevel> out;
+    if (!m_entities)
+    {
+        return out;
+    }
+    for (const core::NetId id : m_entities->ids())
+    {
+        if (UObject* actor = m_entities->actor(id); is_bin(actor))
+        {
+            out.emplace(id, bin_level(actor));
+        }
+    }
+    return out;
+}
+
+void BinShare::tick(SyncContext& ctx)
+{
+    if (!m_running || ctx.session.local_id() == core::k_no_player)
+    {
+        return;
+    }
+    m_now = ctx.now;
+    if (host())
+    {
+        host_tick(ctx);
+    }
+    else
+    {
+        client_tick(ctx);
+    }
+}
+
+void BinShare::host_tick(SyncContext& ctx)
+{
+    if (ctx.now < m_next_poll)
+    {
+        return;
+    }
+    m_next_poll = ctx.now + k_poll_interval;
+    const auto changed = m_sync.changed(levels());
+    for (const auto& [bin, level] : changed)
+    {
+        ctx.out.broadcast(core::BinStateMsg{bin, level.capacity, level.full});
+        if (changed.size() <= k_log_each)
+        {
+            log_info(k_system, std::format("bin {} is at {}; sent to everyone", bin, bin_level_text(level)));
+        }
+    }
+    if (changed.size() > k_log_each)
+    {
+        log_info(k_system, std::format("{} trash bins read", changed.size()));
+    }
+}
+
+void BinShare::client_tick(SyncContext& ctx)
+{
+    for (const auto& fill : m_fills)
+    {
+        ctx.out.to_host(fill);
+    }
+    m_fills.clear();
+    if (m_ask && !m_ask->sent)
+    {
+        m_ask->sent = true;
+        m_actions.request(ctx, core::k_action_bin_empty, m_ask->bin, {},
+                          [this](const core::ActionOutcome& outcome) { on_empty_answer(outcome); });
+    }
+    if (ctx.now < m_next_poll)
+    {
+        return;
+    }
+    m_next_poll = ctx.now + k_poll_interval;
+    for (const auto& [bin, level] : levels())
+    {
+        if (const auto fix = m_sync.drift(bin, level, ctx.now, k_drift_grace))
+        {
+            m_applying = true;
+            set_bin_level(m_entities->actor(bin), *fix);
+            m_applying = false;
+            ++m_fixed;
+            log_info(k_system, std::format("bin {} was at {} here; put back to the host's {}", bin,
+                                           bin_level_text(level), bin_level_text(*fix)));
+        }
+    }
+}
+
+void BinShare::on_join(SyncContext& ctx, core::PlayerId id)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    const auto all = levels();
+    for (const auto& [bin, level] : all)
+    {
+        ctx.out.to_player(id, core::BinStateMsg{bin, level.capacity, level.full});
+    }
+    log_info(k_system, std::format("sent player {} the fill of {} trash bins", id, all.size()));
+}
+
+std::string BinShare::dump() const
+{
+    if (!m_running)
+    {
+        return {};
+    }
+    return std::format("bins: {} throws reported, {} bins put back, {} emptied, {} bin overlaps skipped", m_reported,
+                       m_fixed, m_emptied, m_blocked);
+}
+
+} // namespace gsscoop::game
