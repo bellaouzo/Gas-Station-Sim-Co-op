@@ -11,6 +11,14 @@
 namespace gsscoop::core
 {
 
+// A real stock change is at most a few boxes; anything near this is garbage.
+inline constexpr std::int32_t k_max_stock_delta = 100'000;
+
+inline bool plausible_delta(std::int32_t delta)
+{
+    return delta != 0 && delta >= -k_max_stock_delta && delta <= k_max_stock_delta;
+}
+
 // Products are named by their class path, e.g. "/Game/Blueprints/Items/Food/Food_1.Food_1_C".
 struct ShelfItem
 {
@@ -51,7 +59,7 @@ struct ShelfDeltaMsg
     std::int32_t delta{};
 
     static constexpr auto k_fields = std::tuple{&ShelfDeltaMsg::shelf, &ShelfDeltaMsg::item, &ShelfDeltaMsg::delta};
-    bool valid() const { return shelf != k_no_entity && !item.empty() && delta != 0; }
+    bool valid() const { return shelf != k_no_entity && !item.empty() && plausible_delta(delta); }
 };
 
 // The warehouse stock (the store every restock and delivery goes through); same shapes as the shelf messages.
@@ -80,7 +88,7 @@ struct WarehouseDeltaMsg
     std::int32_t delta{};
 
     static constexpr auto k_fields = std::tuple{&WarehouseDeltaMsg::item, &WarehouseDeltaMsg::delta};
-    bool valid() const { return !item.empty() && delta != 0; }
+    bool valid() const { return !item.empty() && plausible_delta(delta); }
 };
 
 // A station (register, pump) one player uses at a time.

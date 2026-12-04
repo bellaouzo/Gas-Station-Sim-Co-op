@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -33,6 +34,9 @@ class EnetTransport final : public core::Transport
                       std::chrono::milliseconds connect_timeout = k_connect_timeout);
 
     static constexpr std::chrono::milliseconds k_connect_timeout{5000};
+    // ENet's default of 32 MiB lets a peer make us allocate that much for one packet. Our largest
+    // message, a world chunk, is about 60 KB.
+    static constexpr std::size_t k_max_packet_size = 256 * 1024;
 
     // disconnects peers with a bounded wait, then joins the thread. safe to call twice
     void stop() override;

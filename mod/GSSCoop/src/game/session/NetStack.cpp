@@ -118,6 +118,7 @@ void NetStack::try_steam(double now)
     m_callbacks = std::make_unique<platform::SteamCallbacks>();
     m_lobby = std::make_unique<net::SteamLobby>(*m_callbacks);
     m_steam = std::make_unique<net::SteamTransport>(platform::steam_networking(), m_callbacks.get());
+    m_steam->set_warn([](const std::string& text) { log_warn("steam", text); });
     m_identity.game_build = static_cast<std::uint32_t>(std::max(platform::steam::app_build_id(), 0));
     m_identity.dlcs = core::normalize_dlcs(platform::steam::installed_dlcs());
     log_info("steam", std::format("Steam ready as {} ({})", platform::steam::persona_name(),

@@ -7,7 +7,10 @@
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <format>
+#include <utility>
 #include <vector>
 
 namespace gsscoop::game
@@ -24,6 +27,12 @@ constexpr core::NetId k_store = 1;  // StockSync key; there is one warehouse
 // UInventoryComponent.Slots is TArray<FSlotStruct> (0x78 bytes): ItemClass soft pointer at 0, QuantityItem at 0x28.
 constexpr std::size_t k_slot_stride = 0x78;
 constexpr std::size_t k_slot_quantity = 0x28;
+
+std::int32_t amount_of(const core::StockCounts& counts, const std::string& item)
+{
+    const auto it = counts.find(item);
+    return it == counts.end() ? 0 : it->second;
+}
 
 core::StockCounts to_counts(const std::vector<core::ShelfItem>& items)
 {
@@ -44,6 +53,7 @@ void WarehouseShare::start(core::Role role)
     m_next_poll = 0.0;
     m_sync.reset();
     m_pending.reset();
+    m_owed.clear();
 }
 
 void WarehouseShare::stop()
@@ -51,6 +61,7 @@ void WarehouseShare::stop()
     m_running = false;
     m_sync.reset();
     m_pending.reset();
+    m_owed.clear();
 }
 
 UObject* WarehouseShare::inventory(double now)
@@ -119,9 +130,7 @@ core::StockCounts inventory_counts(UObject* inv)
 
 std::optional<std::int32_t> WarehouseShare::set_amount(UObject* inv, const std::string& item, std::int32_t target)
 {
-    const auto current = read(inv);
-    const auto it = current.find(item);
-    const std::int32_t have = it == current.end() ? 0 : it->second;
+    const std::int32_t have = amount_of(read(inv), item);
     const std::int32_t diff = target - have;
     if (diff != 0)
     {
@@ -140,9 +149,7 @@ std::optional<std::int32_t> WarehouseShare::set_amount(UObject* inv, const std::
             return std::nullopt;
         }
     }
-    const auto after = read(inv);
-    const auto found = after.find(item);
-    return found == after.end() ? 0 : found->second;
+    return amount_of(read(inv), item);
 }
 
 void WarehouseShare::tick(core::Session& session, double now)
@@ -161,6 +168,7 @@ void WarehouseShare::tick(core::Session& session, double now)
     {
         m_pending.reset();  // otherwise kept and retried, like shelves
     }
+    answer_owed(session, inv);
     for (const auto& change : m_sync.observe(k_store, read(inv)))
     {
         if (m_role == core::Role::Host)
@@ -189,20 +197,44 @@ void WarehouseShare::on_join(core::Session& session, core::PlayerId id, double n
     session.send_to_player(id, msg);
 }
 
-void WarehouseShare::on_delta(core::Session& session, const core::WarehouseDeltaMsg& d, double now)
+// The sender has already changed its own copy, so a delta that can't be applied is answered with the host's
+// count to put it back.
+void WarehouseShare::on_delta(core::Session& session, core::PlayerId from, const core::WarehouseDeltaMsg& d,
+                              double now)
 {
-    UObject* inv = m_running ? inventory(now) : nullptr;
-    if (!inv)
+    if (!m_running)
     {
         return;
     }
-    const auto current = read(inv);
-    const auto it = current.find(d.item);
-    const std::int32_t have = it == current.end() ? 0 : it->second;
-    if (const auto actual = set_amount(inv, d.item, std::max(0, have + d.delta)))
+    UObject* inv = inventory(now);
+    if (!inv)
+    {
+        m_owed.emplace(from, d.item);
+        return;
+    }
+    const std::int64_t wanted = std::int64_t{amount_of(read(inv), d.item)} + d.delta;
+    const auto target = static_cast<std::int32_t>(std::clamp<std::int64_t>(wanted, 0, INT32_MAX));
+    if (const auto actual = set_amount(inv, d.item, target))
     {
         m_sync.set_known(k_store, d.item, *actual);
         session.broadcast(core::WarehouseStockMsg{d.item, *actual});
+    }
+    else
+    {
+        session.send_to_player(from, core::WarehouseStockMsg{d.item, amount_of(read(inv), d.item)});
+    }
+}
+
+void WarehouseShare::answer_owed(core::Session& session, UObject* inv)
+{
+    if (m_owed.empty())
+    {
+        return;
+    }
+    const auto counts = read(inv);
+    for (const auto& [player, item] : std::exchange(m_owed, {}))
+    {
+        session.send_to_player(player, core::WarehouseStockMsg{item, amount_of(counts, item)});
     }
 }
 

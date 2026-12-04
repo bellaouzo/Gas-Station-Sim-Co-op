@@ -165,6 +165,29 @@ TEST(enet_host_disconnect_flushes_queued_packet)
     CHECK(has(client.log, Kind::Received, host_id, reject));
 }
 
+TEST(enet_oversized_packet_is_dropped_and_connection_survives)
+{
+    Side host;
+    Side client;
+    PeerId client_id{};
+    PeerId host_id{};
+    if (!connect_pair(host, client, client_id, host_id))
+    {
+        return;
+    }
+    const Bytes too_big(EnetTransport::k_max_packet_size + 1, 0x11);
+    const Bytes largest(EnetTransport::k_max_packet_size, 0x22);
+    const Bytes after{4, 2};
+    host.transport.send(client_id, too_big, Channel::Reliable);
+    host.transport.send(client_id, largest, Channel::Reliable);
+    host.transport.send(client_id, after, Channel::Reliable);
+    CHECK(pump_until(host, client, [&] { return has(client.log, Kind::Received, host_id, after); }));
+    CHECK(has(client.log, Kind::Received, host_id, largest));
+    CHECK(!has(client.log, Kind::Received, host_id, too_big));
+    CHECK(find(client.log, Kind::Disconnected) == nullptr);
+    CHECK(find(host.log, Kind::Disconnected) == nullptr);
+}
+
 TEST(enet_round_trip_known_after_connect)
 {
     Side host;
