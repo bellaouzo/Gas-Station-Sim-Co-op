@@ -269,6 +269,15 @@ TEST(session_client_unreachable_host_ends)
     CHECK(ended.size() == 1 && !ended[0].was_joined);
 }
 
+TEST(session_client_unknown_host_name_says_so)
+{
+    FakeTransport transport;
+    Session client(transport, SessionConfig{Role::Client, "A"});
+    client.handle({Kind::Disconnected, 9, {}, true, "could not find host 'nowhere'"});
+    const auto ended = events_of<ev::Ended>(client.take_events());
+    CHECK(ended.size() == 1 && ended[0].reason == "could not find host 'nowhere'" && !ended[0].reached_host);
+}
+
 TEST(session_client_host_timeout_says_so)
 {
     Loopback lb;

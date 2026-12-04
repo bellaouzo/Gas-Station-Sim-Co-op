@@ -28,7 +28,8 @@ class EnetTransport final : public core::Transport
     // listens on all interfaces and stops any previous session
     bool start_host(std::uint16_t port, int max_clients, std::string& error);
 
-    // host is a hostname or IPv4; Connected/Disconnected comes back through poll().
+    // host is a hostname or IPv4; Connected/Disconnected comes back through poll(). A name is looked up
+    // on the network thread, and one that can't be found gives a lost Disconnected with a reason.
     // A host that doesn't answer within connect_timeout gives a lost Disconnected.
     bool start_client(const std::string& host, std::uint16_t port, std::string& error,
                       std::chrono::milliseconds connect_timeout = k_connect_timeout);
