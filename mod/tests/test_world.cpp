@@ -82,6 +82,31 @@ struct Fetch
     std::vector<SessionEvent> client_events;
 };
 
+// One client's Hello reaching the host as peer; returns the client's events from the host's answer.
+std::vector<SessionEvent> say_hello(Node& host, PeerId peer, bool fetch)
+{
+    FakeTransport t;
+    SessionConfig config{Role::Client, "P" + std::to_string(peer)};
+    config.fetch_world = fetch;
+    Session client(t, config);
+    client.set_map("DemoMapka");
+    host.session.handle({Kind::Connected, peer, {}});
+    client.handle({Kind::Connected, k_host_peer, {}});
+    for (auto& s : t.sent)
+    {
+        host.session.handle({Kind::Received, peer, std::move(s.data)});
+    }
+    for (auto& s : std::exchange(host.transport.sent, {}))
+    {
+        if (s.peer == peer)
+        {
+            client.handle({Kind::Received, k_host_peer, std::move(s.data)});
+        }
+    }
+    host.collect();
+    return client.take_events();
+}
+
 struct SaveDir
 {
     explicit SaveDir(const char* name) : dir(fs::temp_directory_path() / (std::string("gsscoop-world-") + name))
@@ -199,6 +224,37 @@ TEST(world_fetch_needs_the_room_code)
 
     Fetch right("DemoMapka", "Pumps42", "PUMPS42");
     CHECK_EQ(events_of<ev::WorldRequested>(right.host.events).size(), std::size_t{1});
+}
+
+TEST(world_fetch_refused_when_the_session_is_full)
+{
+    Node host(Role::Host, "Host", "DemoMapka");
+    for (int i = 1; i < k_max_players; ++i)
+    {
+        CHECK_EQ(events_of<ev::Welcomed>(say_hello(host, 200 + i, false)).size(), std::size_t{1});
+    }
+    host.events.clear();
+    const auto rejected = events_of<ev::Rejected>(say_hello(host, 300, true));
+    CHECK(rejected.size() == 1 && rejected[0].reason == RejectReason::Full);
+    CHECK(events_of<ev::WorldRequested>(host.events).empty());
+    CHECK(!host.transport.disconnects.empty() && host.transport.disconnects.back() == 300);
+}
+
+TEST(world_fetch_does_not_hold_a_player_slot)
+{
+    Node host(Role::Host, "Host", "DemoMapka");
+    for (int i = 2; i < k_max_players; ++i)
+    {
+        say_hello(host, 200 + i, false);
+    }
+    CHECK(events_of<ev::Rejected>(say_hello(host, 300, true)).empty());
+    CHECK_EQ(events_of<ev::WorldRequested>(host.events).size(), std::size_t{1});
+
+    // the fetch connection is still open when the same player joins on a new one
+    const auto joined = say_hello(host, 301, false);
+    CHECK_EQ(events_of<ev::Welcomed>(joined).size(), std::size_t{1});
+    CHECK(events_of<ev::Rejected>(joined).empty());
+    CHECK(host.session.players().size() == static_cast<std::size_t>(k_max_players));
 }
 
 TEST(world_stalled_fetch_is_dropped)

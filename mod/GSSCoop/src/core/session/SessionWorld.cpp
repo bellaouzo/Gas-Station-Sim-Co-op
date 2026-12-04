@@ -11,6 +11,12 @@ void Session::host_world_hello(PeerId peer, Remote& client, const HelloMsg& hell
     {
         return;
     }
+    // A fetcher holds no player id, so its own fetch can't make its later join look full.
+    if (next_free_id() == k_no_player)
+    {
+        reject(peer, RejectReason::Full, "session is full");
+        return;
+    }
     client.fetching = true;
     client.name = hello.name;
     m_events.emplace_back(ev::WorldRequested{peer, hello.name});
