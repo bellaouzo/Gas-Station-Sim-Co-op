@@ -5,6 +5,7 @@
 #include "core/Types.h"
 #include "CustomerMessages.h"
 #include "DeliveryMessages.h"
+#include "EventMessages.h"
 #include "FuelMessages.h"
 #include "ItemMessages.h"
 #include "MirrorMessages.h"
@@ -287,7 +288,7 @@ using Message =
                  WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg, ItemAnnounceMsg,
                  ItemUpdateMsg, ItemStateMsg, ItemTransformsMsg, ItemGoneMsg, BuildingLevelMsg, MapUnlockedMsg,
                  LevelStateMsg, DeliveryTruckMsg, TruckDoorMsg, PalletDoneMsg, DeliveryOrderMsg, TankLevelMsg,
-                 TankDeltaMsg, PalletCarryMsg, FuelOrderMsg, DeliveryComingMsg>;
+                 TankDeltaMsg, PalletCarryMsg, FuelOrderMsg, DeliveryComingMsg, GameEventsMsg, RuinStateMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

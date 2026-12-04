@@ -37,6 +37,8 @@ constexpr RuleDef k_rules[] = {
     {"/Game/Blueprints/Events/Events/Event_Bus.Event_Bus_C:OnGameTimeUpdated", "tourist bus event"},
     {"/Game/Blueprints/Events/Events/Event_Denis.Event_Denis_C:OnGameTimeUpdated", "graffiti event"},
     {"/Game/Blueprints/Events/Events/Event_Sandstorm.Event_Sandstorm_C:OnGameTimeUpdated", "sandstorm event"},
+    // the host's sandstorm runs here too (EventShare), but its ruins come from the host's spawners
+    {"/Game/VFX/Sandstorm/P_Sandstorm_BP.P_Sandstorm_BP_C:SelectSandPiles", "sandstorm ruin pick"},
     // Every AI car here is a replica of a host car: its trunk must not roll loot the host's car never had,
     // and an exit point must not destroy it before the host's CustomerGone.
     {"/Game/Blueprints/Vehicles/VehicleParts/BackMask/00_MaskBAck.00_MaskBack_C:RandomAwards", "trunk loot roll"},

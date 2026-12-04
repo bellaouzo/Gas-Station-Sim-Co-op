@@ -120,6 +120,11 @@ inline std::vector<core::Message> every_message()
         PalletCarryMsg{3, false, "", {}, 0.f},
         DeliveryComingMsg{k_coming_products | k_coming_fuel},
         DeliveryComingMsg{0},
+        GameEventsMsg{{RunningEvent{"/Game/Events/Event_SandstormSpawn.Event_SandstormSpawn_C",
+                                    EventClock{12, 14, 30, 0.6f}, EventClock{12, 16, 5, 0.7f}}}},
+        GameEventsMsg{{}},
+        RuinStateMsg{{12, 13, 40}},
+        RuinStateMsg{{}},
     };
 }
 

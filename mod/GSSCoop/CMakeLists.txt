@@ -28,6 +28,7 @@ add_library(${TARGET} SHARED
     src/core/sync/DeliveryStatus.cpp
     src/core/sync/DeliverySync.cpp
     src/core/sync/EntityTable.cpp
+    src/core/sync/EventSync.cpp
     src/core/sync/FieldSync.cpp
     src/core/sync/FuelPriceSync.cpp
     src/core/sync/FuelOrderSync.cpp
@@ -95,6 +96,9 @@ add_library(${TARGET} SHARED
     src/game/engine/PropertyText.cpp
     src/game/engine/ReplicaSpawn.cpp
     src/game/engine/ScriptDump.cpp
+
+    src/game/events/EventShare.cpp
+    src/game/events/GameEvents.cpp
 
     src/game/items/HeldItems.cpp
     src/game/items/ItemActors.cpp
