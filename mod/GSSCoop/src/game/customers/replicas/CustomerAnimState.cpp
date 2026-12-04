@@ -2,7 +2,6 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
-#include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <iterator>
@@ -17,23 +16,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr std::uint8_t k_keep_world = 1; // EAttachmentRule::KeepWorld / EDetachmentRule::KeepWorld
-
-UObject* load_object(const std::string& path)
-{
-    const std::wstring wide = widen(path);
-    if (auto* obj = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, wide.c_str()))
-    {
-        return obj;
-    }
-    UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                                 STR("/Script/Engine.Default__KismetSystemLibrary"));
-    FunctionCall load(kismet, STR("LoadAsset_Blocking"));
-    if (load.set<RawSoftPtr>("Asset", soft_ptr(wide)) && load.invoke())
-    {
-        return load.get<UObject*>("ReturnValue").value_or(nullptr);
-    }
-    return nullptr;
-}
 
 // Plain Blueprint bools (one byte each) on NPC_NBM_*_AnimBp_C.
 struct AnimFlag
@@ -169,7 +151,7 @@ bool play_montage(UObject* pawn, const core::CustomerMontageMsg& msg)
     const std::wstring mesh_name = widen(msg.mesh);
     UObject* mesh = UObjectGlobals::StaticFindObject<UObject*>(nullptr, pawn, mesh_name.c_str());
     UObject* instance = anim_instance(mesh);
-    UObject* montage = instance ? load_object(msg.montage) : nullptr;
+    UObject* montage = instance ? find_or_load_object(msg.montage) : nullptr;
     if (!montage)
     {
         return false;

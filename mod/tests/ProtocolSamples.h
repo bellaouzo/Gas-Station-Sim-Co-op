@@ -118,6 +118,10 @@ inline std::vector<core::Message> every_message()
         DeliveryOrderMsg{{ShelfItem{"/Game/Items/Soda.Soda_C", 6}}},
         PalletCarryMsg{2, true, "/Game/Meshes/Pallet.Pallet", {90.f, 0.f, -20.f}, 5.f},
         PalletCarryMsg{3, false, "", {}, 0.f},
+        TankerHoseMsg{90, k_hose_out | k_hose_pouring,
+                      "/Game/Blueprints/Buildings/FuelStation/FuelMagazine.FuelMagazine_C", pos,
+                      "/Game/Sounds/Pour.Pour", origin},
+        TankerHoseMsg{91, k_hose_gone, "", {}, "", {}},
     };
 }
 

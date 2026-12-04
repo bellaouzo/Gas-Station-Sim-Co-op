@@ -24,6 +24,7 @@
 #include "game/shop/NozzleShare.h"
 #include "game/shop/ShelfShare.h"
 #include "game/shop/StationLocks.h"
+#include "game/shop/TankerHose.h"
 #include "game/shop/WarehouseShare.h"
 #include "platform/Config.h"
 #include "PlayerActions.h"
@@ -112,6 +113,7 @@ class SyncSystems
     QueueNotifications m_notifications{m_config, m_customers};
     RemoteCheckout m_checkout{m_actions, m_customers, m_puppets};
     DeliveryShare m_delivery{m_actions, m_customers, m_warehouse, m_notices};
+    TankerHose m_tanker_hose{m_customers};
     PalletCarry m_pallets{m_puppets};
     FieldMirror m_field_mirror{m_config};
     CallForward m_call_forward{m_config};

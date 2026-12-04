@@ -41,6 +41,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_checkout, [](const Config& c) { return c.share_customers && c.serve_host_customers; }, false},
         // Stopped before the customers, whose replica trucks it empties first.
         {&m_delivery, [](const Config& c) { return c.share_customers && c.share_warehouse; }, false},
+        // Stopped before the customers, whose replica tankers it puts the hose back on.
+        {&m_tanker_hose, [](const Config& c) { return c.share_customers; }, false},
         {&m_pallets, [](const Config& c) { return c.sync_players; }, false},
         {&m_field_mirror, [](const Config& c) { return c.mirror_host_values; }, false},
         // CallForward hooks only the calls its own switches allow.

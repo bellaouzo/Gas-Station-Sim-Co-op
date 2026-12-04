@@ -41,6 +41,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ServeClaims.cpp
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
+    src/core/sync/TankerHoseSync.cpp
     src/core/sync/VehicleCall.cpp
 
     src/net/EnetThread.cpp
@@ -123,6 +124,7 @@ add_library(${TARGET} SHARED
     src/game/shop/NozzleShare.cpp
     src/game/shop/ShelfShare.cpp
     src/game/shop/StationLocks.cpp
+    src/game/shop/TankerHose.cpp
     src/game/shop/WarehouseShare.cpp
 
     src/game/shop/checkout/CashRegister.cpp
