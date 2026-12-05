@@ -69,6 +69,8 @@ class ToolSet
     virtual void rows(const ToolContext& ctx, std::vector<core::ToolRow>& out) = 0;
     // nullopt if the id isn't one of this set's rows
     virtual std::optional<ToolResult> run(const ToolContext& ctx, std::string_view id, core::GiveAmount amount) = 0;
+    // Work a row started that finishes later; the results go to the log like a row's own.
+    virtual std::vector<ToolResult> later(const ToolContext&) { return {}; }
     // Called before a map loads.
     virtual void forget() {}
 };

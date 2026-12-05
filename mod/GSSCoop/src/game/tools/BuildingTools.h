@@ -3,6 +3,7 @@
 #include "game/building/Buildings.h"
 #include "ToolSet.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,7 @@ class BuildingTools final : public ToolSet
 
     void rows(const ToolContext& ctx, std::vector<core::ToolRow>& out) override;
     std::optional<ToolResult> run(const ToolContext& ctx, std::string_view id, core::GiveAmount amount) override;
+    std::vector<ToolResult> later(const ToolContext& ctx) override;
     void forget() override;
 
   private:
@@ -27,7 +29,29 @@ class BuildingTools final : public ToolSet
         bool camper{};
     };
 
+    // A building being taken up level by level. Each step is the game's own single-level upgrade, which is
+    // what buys the level's maps and streams its sublevels in; a jump through the save-load path doesn't.
+    struct Raise
+    {
+        std::string building; // the actor's name
+        std::string title;
+        std::string class_name;
+        std::int32_t from{};
+        std::int32_t next{};
+        std::int32_t target{};
+        std::int32_t top{};
+        std::size_t maps_before{};
+        bool settling{}; // all steps done; waiting for the last maps to arrive
+        double at{};
+    };
+
     void load_maps(const ToolContext& ctx);
+    ToolResult start_raise(const ToolContext& ctx, RC::Unreal::UObject* building, std::int32_t level,
+                           std::int32_t target, std::int32_t top);
+    // Runs the next level of the raise; false if the game wouldn't.
+    bool step(const ToolContext& ctx, Raise& raise);
+    // For the unlock rows: raises a building at level 0 to level 1. Text for the result line, empty if it is built.
+    std::string build_first_level(const ToolContext& ctx, const char* class_part, const char* title);
     ToolResult level_up(const ToolContext& ctx, const std::string& name, core::GiveAmount amount);
     ToolResult unlock(const ToolContext& ctx, const std::string& map);
     ToolResult unlock_tags(const ToolContext& ctx, std::string_view id);
@@ -37,6 +61,7 @@ class BuildingTools final : public ToolSet
     BuildingShare& m_share;
     Buildings m_buildings;
     std::vector<Map> m_maps;
+    std::vector<Raise> m_raises;
     bool m_maps_loaded{};
     double m_next_load{};
 };

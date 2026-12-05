@@ -26,6 +26,16 @@ TEST(tool_raised_level_stops_at_the_top)
     CHECK_EQ(raised_level(GiveAmount::One, 7, 6), 7);
 }
 
+TEST(tool_raise_outcome_needs_maps_for_a_first_build)
+{
+    const auto built = raise_outcome("Car Wash", 0, 5, 5, 5);
+    CHECK(built.ok);
+    CHECK_EQ(built.text, std::string("Car Wash raised to level 5 of 5; loaded 5 maps"));
+    CHECK_EQ(raise_outcome("Car Wash", 0, 1, 5, 1).text, std::string("Car Wash raised to level 1 of 5; loaded 1 map"));
+    CHECK(!raise_outcome("Car Wash", 0, 5, 5, 0).ok);
+    CHECK(raise_outcome("Car Wash", 2, 3, 5, 0).ok);
+}
+
 TEST(tool_log_undoes_once_and_keeps_the_newest)
 {
     ToolLog log;

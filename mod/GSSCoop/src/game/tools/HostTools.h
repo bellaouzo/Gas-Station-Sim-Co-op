@@ -50,6 +50,8 @@ class HostTools
     ToolContext context(const Frame& frame);
     void run(const ToolContext& ctx, const tools_cmd::Run& run, bool in_world);
     void undo(const ToolContext& ctx, std::uint32_t entry);
+    // Logs a finished row to UE4SS.log and the panel.
+    void record(ToolResult& result, const std::string& id);
     void publish(const ToolContext& ctx, const Frame& frame);
 
     HostToolsBridge& m_bridge;

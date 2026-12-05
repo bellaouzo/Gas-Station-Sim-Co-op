@@ -1,6 +1,7 @@
 #include "ToolLog.h"
 
 #include <algorithm>
+#include <format>
 
 namespace gsscoop::core
 {
@@ -50,6 +51,17 @@ std::int32_t raised_level(GiveAmount amount, std::int32_t current, std::int32_t 
     }
     const auto steps = amount_count(amount, top - current);
     return static_cast<std::int32_t>(std::min<std::int64_t>(std::int64_t{current} + steps, top));
+}
+
+RaiseOutcome raise_outcome(const std::string& name, std::int32_t from, std::int32_t reached, std::int32_t top,
+                           std::size_t maps)
+{
+    const std::string head = std::format("{} raised to level {} of {}", name, reached, top);
+    if (from <= 0 && maps == 0)
+    {
+        return {false, head + ", but no maps were loaded, so the building has nothing to show"};
+    }
+    return {true, head + std::format("; loaded {} map{}", maps, maps == 1 ? "" : "s")};
 }
 
 std::uint32_t ToolLog::add(std::string time, std::string text, std::optional<UndoStep> undo)

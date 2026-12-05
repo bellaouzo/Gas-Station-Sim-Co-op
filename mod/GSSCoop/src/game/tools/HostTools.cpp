@@ -82,6 +82,10 @@ void HostTools::tick(const Frame& frame)
     if (in_world)
     {
         m_events.tick(ctx);
+        for (auto& later : m_building.later(ctx))
+        {
+            record(later, "building");
+        }
     }
     for (const auto& command : commands)
     {
@@ -120,19 +124,24 @@ void HostTools::run(const ToolContext& ctx, const tools_cmd::Run& command, bool 
         {
             continue;
         }
-        if (result->ok)
-        {
-            log_info("tools", result->text);
-            m_log.add(clock_now(), result->text, std::move(result->undo));
-        }
-        else
-        {
-            log_warn("tools", std::format("{} failed: {}", command.id, result->text));
-            m_log.add(clock_now(), "Could not do that: " + result->text);
-        }
+        record(*result, command.id);
         return;
     }
     log_warn("tools", std::format("{} isn't available {}", command.id, in_world ? "here" : "without a loaded save"));
+}
+
+void HostTools::record(ToolResult& result, const std::string& id)
+{
+    if (result.ok)
+    {
+        log_info("tools", result.text);
+        m_log.add(clock_now(), result.text, std::move(result.undo));
+    }
+    else
+    {
+        log_warn("tools", std::format("{} failed: {}", id, result.text));
+        m_log.add(clock_now(), "Could not do that: " + result.text);
+    }
 }
 
 void HostTools::undo(const ToolContext& ctx, std::uint32_t entry)

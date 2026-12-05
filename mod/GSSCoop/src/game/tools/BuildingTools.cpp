@@ -31,6 +31,9 @@ const Prop<UObject*> k_cameras_table{L"DT_Cameras"};
 const Prop<UObject*> k_campers_data{L"CampersData"};
 const Prop<std::int32_t> k_max_level{L"MaxActorLevel"};
 constexpr double k_load_retry = 5.0;
+// Between levels, long enough for the last one's maps to start streaming; and for the last maps to arrive.
+constexpr double k_step_gap = 3.0;
+constexpr double k_settle = 2.5;
 
 std::optional<std::int32_t> max_level(UObject* building)
 {
@@ -111,6 +114,7 @@ std::string unlock_text(const UnlockTags::Applied& tags)
 void BuildingTools::forget()
 {
     m_buildings.reset();
+    m_raises.clear();
     m_maps.clear();
     m_maps_loaded = false;
     m_next_load = 0;
@@ -206,17 +210,122 @@ ToolResult BuildingTools::level_up(const ToolContext& ctx, const std::string& na
         {
             return failed("already at the top level");
         }
-        // One level plays the game's own upgrade with its cutscene; a jump takes the save-load path.
-        if (!Buildings::set_level(building, target, target - *level > 1))
-        {
-            return failed("SetActorLevel failed");
-        }
-        const auto set = core::building_unlocks(class_name(building), target);
-        const auto tags = UnlockTags::unlock(m_buildings.singleton(L"ActionManagerSubsystem", ctx.now), set);
-        return done(std::format("{} raised to level {} of {}{}", core::pretty_name(class_name(building)), target, *top,
-                                unlock_text(tags)));
+        return start_raise(ctx, building, *level, target, *top);
     }
     return failed("that building isn't here any more");
+}
+
+ToolResult BuildingTools::start_raise(const ToolContext& ctx, UObject* building, std::int32_t level,
+                                      std::int32_t target, std::int32_t top)
+{
+    const std::string name = narrow(building->GetName());
+    for (const Raise& r : m_raises)
+    {
+        if (r.building == name)
+        {
+            return failed("it is already being raised");
+        }
+    }
+    Raise raise;
+    raise.building = name;
+    raise.class_name = class_name(building);
+    raise.title = core::pretty_name(raise.class_name);
+    raise.from = level;
+    raise.next = level + 1;
+    raise.target = target;
+    raise.top = top;
+    raise.maps_before = MapUnlocks::unlocked(ctx.game_state).size();
+    if (!step(ctx, raise))
+    {
+        return failed("SetActorLevel failed");
+    }
+    const std::int32_t steps = target - level;
+    std::string text = std::format("Raising {} to level {} of {}", raise.title, target, top);
+    if (steps > 1)
+    {
+        text += std::format(" one level at a time ({} steps)", steps);
+    }
+    m_raises.push_back(std::move(raise));
+    return done(text);
+}
+
+bool BuildingTools::step(const ToolContext& ctx, Raise& raise)
+{
+    UObject* building = nullptr;
+    for (UObject* b : m_buildings.all(ctx.now))
+    {
+        if (narrow(b->GetName()) == raise.building)
+        {
+            building = b;
+        }
+    }
+    if (!building || !Buildings::set_level(building, raise.next, false))
+    {
+        return false;
+    }
+    const auto tags = UnlockTags::unlock(m_buildings.singleton(L"ActionManagerSubsystem", ctx.now),
+                                         core::building_unlocks(raise.class_name, raise.next));
+    log_info("tools", std::format("{} is now level {}{}", raise.title, raise.next, unlock_text(tags)));
+    ++raise.next;
+    raise.settling = raise.next > raise.target;
+    raise.at = ctx.now + (raise.settling ? k_settle : k_step_gap);
+    return true;
+}
+
+std::vector<ToolResult> BuildingTools::later(const ToolContext& ctx)
+{
+    std::vector<ToolResult> out;
+    for (auto it = m_raises.begin(); it != m_raises.end();)
+    {
+        if (ctx.now < it->at)
+        {
+            ++it;
+            continue;
+        }
+        if (!it->settling)
+        {
+            if (!step(ctx, *it))
+            {
+                out.push_back(failed(std::format("{} stopped at level {} of {}: SetActorLevel failed for level {}",
+                                                 it->title, it->next - 1, it->top, it->next)));
+                it = m_raises.erase(it);
+                continue;
+            }
+            ++it;
+            continue;
+        }
+        const std::size_t now_owned = MapUnlocks::unlocked(ctx.game_state).size();
+        const std::size_t maps = now_owned > it->maps_before ? now_owned - it->maps_before : 0;
+        const auto outcome = core::raise_outcome(it->title, it->from, it->target, it->top, maps);
+        out.push_back(outcome.ok ? done(outcome.text) : failed(outcome.text));
+        it = m_raises.erase(it);
+    }
+    return out;
+}
+
+std::string BuildingTools::build_first_level(const ToolContext& ctx, const char* class_part, const char* title)
+{
+    for (UObject* building : m_buildings.all(ctx.now))
+    {
+        if (class_name(building).find(class_part) == std::string::npos)
+        {
+            continue;
+        }
+        const auto level = Buildings::level(building);
+        const auto top = max_level(building);
+        if (!level || !top)
+        {
+            return std::format("; the {} level isn't readable", title);
+        }
+        if (*level > 0)
+        {
+            return {};
+        }
+        const auto started = start_raise(ctx, building, 0, 1, *top);
+        return started.ok ? std::format("; building the {} (level 1)", title)
+                          : std::format("; the {} wasn't built: {}", title, started.text);
+    }
+    return std::format("; no {} building found", title);
 }
 
 ToolResult BuildingTools::unlock_tags(const ToolContext& ctx, std::string_view id)
@@ -238,6 +347,14 @@ ToolResult BuildingTools::unlock_tags(const ToolContext& ctx, std::string_view i
     if (id == "unlock:employees")
     {
         text += first_camper(ctx);
+    }
+    if (id == "unlock:carwash" || id == "unlock:all")
+    {
+        text += build_first_level(ctx, "CarWash", "car wash");
+    }
+    if (id == "unlock:all")
+    {
+        text += build_first_level(ctx, "Garage", "garage");
     }
     return tags.failed == 0 ? done(text) : failed(text);
 }
