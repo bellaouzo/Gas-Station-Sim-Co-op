@@ -159,6 +159,7 @@ void CarWashShare::client_start(Bay& bay, UObject* station, UObject* car)
     const std::string before = wash_setup_text(station, car);
     const bool relinked = relink_pistol(station);
     const bool ok = start_hand_wash(station);
+    prime_wash_mesh(car);
     log_info(k_system, std::format("host car {} is in a hand wash; setup before: {}; pistol relinked {}; "
                                    "StartNonAutomaticWashing {}; after: {}",
                                    bay.host.vehicle, before, relinked ? "yes" : "no", ok ? "ok" : "failed",

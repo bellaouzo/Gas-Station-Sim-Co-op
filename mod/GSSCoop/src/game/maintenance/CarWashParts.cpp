@@ -168,7 +168,8 @@ UObject* pistol_station(UObject* pistol)
 
 bool pistol_held(UObject* pistol)
 {
-    return k_picked.get(pistol).value_or(false);
+    const auto* by = pistol ? pistol->GetValuePtrByPropertyNameInChain<FWeakObjectPtr>(STR("HeldByPawn")) : nullptr;
+    return k_picked.get(pistol).value_or(false) || (by && by->Get());
 }
 
 bool put_down_pistol(UObject* pistol)
@@ -194,8 +195,24 @@ std::string pistol_text(UObject* pistol)
         pistol ? pistol->GetValuePtrByPropertyNameInChain<FWeakObjectPtr>(STR("OwningStation")) : nullptr;
     UObject* station = owner ? owner->Get() : nullptr;
     UObject* car = station ? station_car(station) : nullptr;
-    return std::format("station {}, car in it {}, in hand {}", station ? narrow(station->GetName()) : "none",
-                       car ? "yes" : "no", pistol_held(pistol) ? "yes" : "no");
+    const auto* by = pistol ? pistol->GetValuePtrByPropertyNameInChain<FWeakObjectPtr>(STR("HeldByPawn")) : nullptr;
+    return std::format("station {}, car in it {}, in hand {} (flag {}, pawn {})",
+                       station ? narrow(station->GetName()) : "none", car ? "yes" : "no",
+                       pistol_held(pistol) ? "yes" : "no", k_picked.get(pistol).value_or(false) ? "yes" : "no",
+                       by && by->Get() ? "yes" : "no");
+}
+
+void prime_wash_mesh(UObject* car)
+{
+    UObject* mesh = child_actor(car, STR("WashableCarMesh"));
+    for (const wchar_t* name :
+         {STR("GetMainMaterialIndex"), STR("GetMainMaterial"), STR("GetCachedMainMaterial"), STR("GetWashedMaterial")})
+    {
+        if (mesh)
+        {
+            FunctionCall(mesh, name).invoke();
+        }
+    }
 }
 
 std::string wash_setup_text(UObject* station, UObject* car)

@@ -305,7 +305,10 @@ void CarWashShare::host_tick(SyncContext& ctx)
         }
         else
         {
-            log_info(k_system, std::format("{}: {}", narrow(station->GetName()), core::wash_bay_text(*bay)));
+            log_info(k_system, std::format("{}: {}{}", narrow(station->GetName()), core::wash_bay_text(*bay),
+                                           bay->vehicle != core::k_no_entity
+                                               ? "; setup: " + wash_setup_text(station, station_car(station))
+                                               : std::string()));
         }
     }
 }

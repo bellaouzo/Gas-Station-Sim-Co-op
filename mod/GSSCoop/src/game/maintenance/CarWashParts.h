@@ -53,6 +53,9 @@ bool relink_pistol(RC::Unreal::UObject* station);
 // One line for the log: the pistol's link and the car mesh's dirt setup, to compare host and client.
 std::string wash_setup_text(RC::Unreal::UObject* station, RC::Unreal::UObject* car);
 
+// Calls the mesh's material getters, in case they build the wash materials the replica never got.
+void prime_wash_mesh(RC::Unreal::UObject* car);
+
 // For the log: the pistol's station, what that station holds, and whether the pistol is in hand.
 std::string pistol_text(RC::Unreal::UObject* pistol);
 
