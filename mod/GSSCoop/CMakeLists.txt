@@ -69,6 +69,7 @@ add_library(${TARGET} SHARED
     src/core/tools/ClockJump.cpp
     src/core/tools/Pins.cpp
     src/core/tools/ToolLog.cpp
+    src/core/tools/ToolPresets.cpp
     src/core/tools/ToolRows.cpp
 
     src/net/EnetThread.cpp
@@ -220,9 +221,11 @@ add_library(${TARGET} SHARED
     src/game/shop/delivery/TruckParts.cpp
 
     src/game/tools/BuildingTools.cpp
+    src/game/tools/CustomerTools.cpp
     src/game/tools/EconomyTools.cpp
     src/game/tools/EventTools.cpp
     src/game/tools/HostTools.cpp
+    src/game/tools/MaintenanceTools.cpp
     src/game/tools/ProductTools.cpp
     src/game/tools/SaveTools.cpp
     src/game/tools/WorldTools.cpp

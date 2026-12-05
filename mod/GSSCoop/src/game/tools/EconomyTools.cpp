@@ -1,5 +1,6 @@
 #include "EconomyTools.h"
 
+#include "core/tools/ToolPresets.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -93,6 +94,12 @@ void EconomyTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
     row.have = level;
     out.push_back(row);
     row = tool_row("fuel:empty", ToolCategory::Fuel, "FU", "Empty fuel tank", "Station tank to 0 L", "Empty");
+    row.have = level;
+    out.push_back(row);
+    row = tool_row("fuel:half", ToolCategory::Fuel, "FU", "Fuel tank to half", "Station tank to 50 percent", "Set");
+    row.have = level;
+    out.push_back(row);
+    row = tool_row("fuel:low", ToolCategory::Fuel, "FU", "Fuel tank almost empty", "Station tank to 5 percent", "Set");
     row.have = level;
     out.push_back(row);
 }
@@ -238,6 +245,13 @@ std::optional<ToolResult> EconomyTools::run(const ToolContext& ctx, std::string_
     if (id == "fuel:empty")
     {
         return empty_tank(ctx.now);
+    }
+    if (id == "fuel:half" || id == "fuel:low")
+    {
+        const auto tank = m_tank.read(ctx.now);
+        return tank
+                   ? add_fuel(core::tank_change(tank->level, tank->capacity, id == "fuel:half" ? 0.5f : 0.05f), ctx.now)
+                   : failed("the station tank isn't readable");
     }
     return std::nullopt;
 }

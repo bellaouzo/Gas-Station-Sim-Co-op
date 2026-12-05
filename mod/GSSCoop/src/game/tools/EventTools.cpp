@@ -4,13 +4,11 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
-#include "game/engine/RawTypes.h"
 #include "game/events/GameEvents.h"
 #include "WorldTools.h"
 
 #include <algorithm>
 #include <format>
-#include <random>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
@@ -26,12 +24,6 @@ constexpr float k_fuel_order_step = 1000.f;
 constexpr float k_fuel_order_most = 10000.f;
 constexpr double k_litter_interval = 3.0;
 constexpr double k_queue_interval = 0.5;
-
-// ECustomerType
-constexpr std::uint8_t k_fuel = 0;
-constexpr std::uint8_t k_repair = 1;
-constexpr std::uint8_t k_car_wash = 2;
-constexpr std::uint8_t k_shopping = 3;
 
 core::EventClock event_clock(const core::GameTime& t)
 {
@@ -87,17 +79,6 @@ UObject* EventTools::storm(const ToolContext& ctx)
 void EventTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
 {
     using core::ToolCategory;
-    const auto customer = [&](const char* id, const char* name, const char* meta) {
-        out.push_back(tool_row(id, ToolCategory::Customers, "CU", name, meta, "Spawn"));
-    };
-    customer("cust:fuel", "Fuel customer", "Customer car, spawned now");
-    customer("cust:shop", "Shopping customer", "Customer car, spawned now");
-    customer("cust:repair", "Repair customer", "Customer car for the garage, spawned now");
-    customer("cust:wash", "Car wash customer", "Customer car for the car wash, spawned now");
-    customer("cust:vip", "VIP customer", "The game's VIP customer");
-    customer("cust:bus", "Party bus", "The game's party bus event");
-    customer("cust:tow", "Tow truck", "The game's tow truck");
-
     const bool storming = storm(ctx) != nullptr;
     auto row =
         tool_row("event:sandstorm", ToolCategory::Customers, "EV", "Start sandstorm", "Desert only, one hour", "Start");
@@ -135,35 +116,6 @@ void EventTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
                    "Pending fuel, 1,000 L per step, then a tanker", "Order", true);
     row.have = waiting;
     out.push_back(row);
-}
-
-ToolResult EventTools::spawn_customer(const ToolContext& ctx, std::uint8_t type, const char* what)
-{
-    UObject* ai = field_object(ctx.game_state, L"AIManager");
-    const auto* points =
-        ctx.game_state ? ctx.game_state->GetValuePtrByPropertyNameInChain<RawArray>(STR("AISpawnPoint")) : nullptr;
-    std::vector<UObject*> live;
-    for (std::int32_t i = 0; points && points->data && i < points->num && i < 256; ++i)
-    {
-        UObject* point = reinterpret_cast<UObject**>(points->data)[i];
-        if (live_actor(point))
-        {
-            live.push_back(point);
-        }
-    }
-    if (!ai || live.empty())
-    {
-        return failed("no AIManager or spawn point");
-    }
-    static std::mt19937 rng{std::random_device{}()};
-    UObject* point = live[std::uniform_int_distribution<std::size_t>(0, live.size() - 1)(rng)];
-    FunctionCall call(ai, STR("TrySpawnVehicleForCustomerType"));
-    if (!call.set<UObject*>("SpawnPoint", point) || !call.set<std::uint8_t>("CustomerType", type) ||
-        !call.set<bool>("bIgnoreLimit", true) || !call.invoke())
-    {
-        return failed("AIManager:TrySpawnVehicleForCustomerType failed");
-    }
-    return done(std::format("Spawned a {} at {}", what, narrow(point->GetName())));
 }
 
 ToolResult EventTools::controller_cheat(const ToolContext& ctx, const wchar_t* function, const char* text)
@@ -261,34 +213,6 @@ ToolResult EventTools::call(const ToolContext& ctx, bool truck, bool tanker)
 
 std::optional<ToolResult> EventTools::run(const ToolContext& ctx, std::string_view id, core::GiveAmount amount)
 {
-    if (id == "cust:fuel")
-    {
-        return spawn_customer(ctx, k_fuel, "fuel customer");
-    }
-    if (id == "cust:shop")
-    {
-        return spawn_customer(ctx, k_shopping, "shopping customer");
-    }
-    if (id == "cust:repair")
-    {
-        return spawn_customer(ctx, k_repair, "repair customer");
-    }
-    if (id == "cust:wash")
-    {
-        return spawn_customer(ctx, k_car_wash, "car wash customer");
-    }
-    if (id == "cust:vip")
-    {
-        return controller_cheat(ctx, STR("Cheat_SpawnVIPCustomer"), "Spawned the VIP customer");
-    }
-    if (id == "cust:bus")
-    {
-        return controller_cheat(ctx, STR("Cheat_SpawnPartyBus"), "Spawned the party bus");
-    }
-    if (id == "cust:tow")
-    {
-        return controller_cheat(ctx, STR("Cheat_SpawnTowTruck"), "Spawned the tow truck");
-    }
     if (id == "event:sandstorm")
     {
         return start_sandstorm(ctx);

@@ -4,10 +4,12 @@
 // so clients get it through the normal syncs. Game thread only.
 #include "BuildingTools.h"
 #include "core/tools/ToolLog.h"
+#include "CustomerTools.h"
 #include "EconomyTools.h"
 #include "EventTools.h"
 #include "game/mirror/MirrorTargets.h"
 #include "game/ui/HostToolsBridge.h"
+#include "MaintenanceTools.h"
 #include "ProductTools.h"
 #include "SaveTools.h"
 #include "WorldTools.h"
@@ -53,11 +55,14 @@ class HostTools
     HostToolsBridge& m_bridge;
     ProductTools m_products;
     EconomyTools m_economy;
+    CustomerTools m_customers;
     EventTools m_events;
+    MaintenanceTools m_maintenance;
     BuildingTools m_building;
     WorldTools m_world;
     SaveTools m_saves;
-    std::array<ToolSet*, 6> m_sets{&m_economy, &m_products, &m_building, &m_events, &m_world, &m_saves};
+    std::array<ToolSet*, 8> m_sets{&m_economy, &m_products,    &m_building, &m_customers,
+                                   &m_events,  &m_maintenance, &m_world,    &m_saves};
     SingletonCache m_singletons;
     core::ToolLog m_log;
     double m_next_publish{};
