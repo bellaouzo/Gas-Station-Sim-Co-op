@@ -222,6 +222,10 @@ inline std::vector<core::Message> every_message()
                      "/Game/Blueprints/Events/Mails/Mail_Vacuum.Mail_Vacuum_C"}},
         MailReadMsg{},
         MailOpenedMsg{{"/Game/Blueprints/Events/Mails/Mail_Uncle_02.Mail_Uncle_02_C"}},
+        StationTotalsMsg{{{0, 1234.5f}, {4, 18.25f}, {6, 99.f}}},
+        StationTotalsMsg{},
+        StationChangesMsg{{{2, -40.f}}},
+        StatAddedMsg{9, 1.f},
     };
 }
 

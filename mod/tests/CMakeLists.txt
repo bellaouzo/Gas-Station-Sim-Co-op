@@ -72,6 +72,7 @@ add_executable(GSSCoopTests
     test_mail.cpp
     test_layout.cpp
     test_logging.cpp
+    test_stats.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
@@ -115,6 +116,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/PuppetLooks.cpp"
     "${COOP_SRC}/core/sync/QuestSync.cpp"
     "${COOP_SRC}/core/sync/ServeClaims.cpp"
+    "${COOP_SRC}/core/sync/StatsSync.cpp"
     "${COOP_SRC}/core/sync/StockReplica.cpp"
     "${COOP_SRC}/core/sync/StockSync.cpp"
     "${COOP_SRC}/core/sync/TankerHoseSync.cpp"

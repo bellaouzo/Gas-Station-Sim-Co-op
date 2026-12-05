@@ -12,6 +12,7 @@
 #include "game/customers/TrunkShare.h"
 #include "game/economy/ClockShare.h"
 #include "game/economy/MoneyShare.h"
+#include "game/economy/StatsShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/events/EventShare.h"
 #include "game/items/ItemShare.h"
@@ -115,6 +116,7 @@ class SyncSystems
     PuppetManager m_puppets;
     PlayerActions m_actions;
     MoneyShare m_money;
+    StatsShare m_stats;
     ClockShare m_clock;
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;

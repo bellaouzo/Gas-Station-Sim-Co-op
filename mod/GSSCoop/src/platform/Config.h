@@ -21,6 +21,7 @@ struct Config
     // [Sharing]
     bool sync_players{true};
     bool share_money{true};
+    bool share_stats{true}; // station totals and players' stat counters, kept by the host
     bool sync_time{true};
     bool share_shelves{true};
     bool share_warehouse{true};

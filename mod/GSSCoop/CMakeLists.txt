@@ -51,6 +51,7 @@ add_library(${TARGET} SHARED
     src/core/sync/PuppetLooks.cpp
     src/core/sync/QuestSync.cpp
     src/core/sync/ServeClaims.cpp
+    src/core/sync/StatsSync.cpp
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
     src/core/sync/TankerHoseSync.cpp
@@ -121,6 +122,8 @@ add_library(${TARGET} SHARED
 
     src/game/economy/ClockShare.cpp
     src/game/economy/MoneyShare.cpp
+    src/game/economy/StationCounters.cpp
+    src/game/economy/StatsShare.cpp
     src/game/economy/Wallet.cpp
 
     src/game/engine/ActorRead.cpp

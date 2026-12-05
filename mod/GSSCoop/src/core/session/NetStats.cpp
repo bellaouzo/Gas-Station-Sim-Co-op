@@ -148,6 +148,12 @@ const char* known_name(MsgType type)
         return "MailRead";
     case MsgType::MailOpened:
         return "MailOpened";
+    case MsgType::StationTotals:
+        return "StationTotals";
+    case MsgType::StationChanges:
+        return "StationChanges";
+    case MsgType::StatAdded:
+        return "StatAdded";
     case MsgType::TrunkLoot:
         return "TrunkLoot";
     case MsgType::ToolCarry:

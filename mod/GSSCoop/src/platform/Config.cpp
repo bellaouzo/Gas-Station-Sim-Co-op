@@ -37,6 +37,9 @@ RoomCode=
 ShowOtherPlayers=on
 ; One wallet for everyone, kept by the host.
 ShareMoney=on
+; Station totals (register, fuel and garage earnings, money earned and spent, the throw record) are the
+; host's, and what you do counts in them.
+ShareStats=on
 ; Everyone follows the host's clock and day.
 ShareTime=on
 ; Everyone stocks and sells from the same shelves.
@@ -227,6 +230,7 @@ Config load_or_create_config(const std::filesystem::path& path)
 
     c.sync_players = switch_on(path, L"Sharing", L"ShowOtherPlayers", c.sync_players);
     c.share_money = switch_on(path, L"Sharing", L"ShareMoney", c.share_money);
+    c.share_stats = switch_on(path, L"Sharing", L"ShareStats", c.share_stats);
     c.sync_time = switch_on(path, L"Sharing", L"ShareTime", c.sync_time);
     c.share_shelves = switch_on(path, L"Sharing", L"ShareShelves", c.share_shelves);
     c.share_warehouse = switch_on(path, L"Sharing", L"ShareWarehouse", c.share_warehouse);

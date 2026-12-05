@@ -85,6 +85,9 @@ enum class MsgType : std::uint8_t
     PieceMove = 241,
     PieceGone = 242,
     PiecesSynced = 243,
+    StationTotals = 250,
+    StationChanges = 251,
+    StatAdded = 252,
 };
 
 } // namespace gsscoop::core
