@@ -6,6 +6,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "game/ui/hud/SideNotifications.h"
 
 #include <format>
 #include <optional>
@@ -155,9 +156,11 @@ void TankerHose::stop()
         {
             stow(a);
         }
+        show_notice(false);
     }
     m_running = false;
     m_show = false;
+    m_notice = false;
     m_pours.clear();
     m_host.clear();
     m_client.clear();
@@ -276,6 +279,38 @@ void TankerHose::apply()
         apply_one(id, want, a);
     }
     std::erase_if(m_applied, [this](const auto& e) { return !m_client.find(e.first); });
+    // The driver's task shows "Fuel delivery next to [STATION]" while the hose is out, on the host only.
+    bool out = false;
+    for (const auto& [id, want] : m_client.tankers())
+    {
+        out = out || (want.flags & core::k_hose_out);
+    }
+    show_notice(out);
+}
+
+void TankerHose::show_notice(bool show)
+{
+    if (show == m_notice)
+    {
+        return;
+    }
+    UObject* manager = notice::find_manager();
+    if (!manager)
+    {
+        return; // tried again on the next poll
+    }
+    UObject* line = notice::find_line(manager, notice::k_fuel_delivery);
+    if (show && !line && !notice::create(manager, notice::k_fuel_delivery))
+    {
+        log_warn(k_system, "could not show the fuel delivery notification");
+    }
+    else if (!show && line)
+    {
+        notice::remove(manager, line);
+    }
+    m_notice = show;
+    log_info(k_system,
+             show ? "fuel delivery notification shown for the host's tanker" : "fuel delivery notification removed");
 }
 
 void TankerHose::apply_one(core::NetId id, const core::HoseState& want, Applied& a)

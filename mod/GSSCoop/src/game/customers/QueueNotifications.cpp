@@ -6,6 +6,7 @@
 #include "game/engine/Log.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
+#include "game/ui/hud/SideNotifications.h"
 
 #include <format>
 #include <Unreal/UObject.hpp>
@@ -19,33 +20,8 @@ namespace
 
 using namespace RC::Unreal;
 
-// ENotificationType and ESpecialCharacterType::DEFAULT
-constexpr std::uint8_t k_register = 8;
-constexpr std::uint8_t k_fuel = 9;
-constexpr std::uint8_t k_default_character = 0;
-
-// GSS_NotificationManager_WBP_C and its lines
-const Prop<RawArray> k_lines{L"Notifications"};
-const Prop<std::uint8_t> k_line_type{L"NotificationType"};
-const Prop<std::uint8_t> k_line_character{L"SpecialCharacterType"};
+// GSS_NotificationManager_WBP_C's lines
 const Prop<std::int32_t> k_line_amount{L"Amount"};
-
-// The manager's side notification for this type, for ordinary (not VIP) customers.
-UObject* find_line(UObject* manager, std::uint8_t type)
-{
-    const RawArray* lines = k_lines.ptr(manager);
-    for (std::int32_t i = 0; lines && lines->data && i < lines->num; ++i)
-    {
-        UObject* line = reinterpret_cast<UObject* const*>(lines->data)[i];
-        const auto t = k_line_type.get(line);
-        const auto c = k_line_character.get(line);
-        if (t && c && *t == type && *c == k_default_character && !line->IsUnreachable())
-        {
-            return line;
-        }
-    }
-    return nullptr;
-}
 
 } // namespace
 
@@ -58,7 +34,7 @@ void QueueNotifications::stop()
 
 UObject* QueueNotifications::manager(double now)
 {
-    return m_manager.get(now, [] { return first_live_of(L"GSS_NotificationManager_WBP_C"); });
+    return m_manager.get(now, [] { return notice::find_manager(); });
 }
 
 void QueueNotifications::tick(SyncContext& ctx)
@@ -79,34 +55,25 @@ void QueueNotifications::count(const core::CustomerTasks& tasks, double now)
     }
     if (UObject* m = manager(now))
     {
-        show(m, k_register, static_cast<std::int32_t>(tasks.count(core::CustomerStage::Paying)));
-        show(m, k_fuel, static_cast<std::int32_t>(tasks.count(core::CustomerStage::Fueling)));
+        show(m, notice::k_register, static_cast<std::int32_t>(tasks.count(core::CustomerStage::Paying)));
+        show(m, notice::k_fuel, static_cast<std::int32_t>(tasks.count(core::CustomerStage::Fueling)));
     }
 }
 
 void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t amount)
 {
-    UObject* line = find_line(manager, type);
+    UObject* line = notice::find_line(manager, type);
     if (!line)
     {
         if (amount > 0)
         {
-            FunctionCall create(manager, STR("CreateNotification"));
-            if (create.set<bool>("bShow", true) && create.set<std::uint8_t>("NotificationType", type) &&
-                create.set<std::uint8_t>("CharacterType", k_default_character))
-            {
-                create.invoke(); // the amount is set on the next tick
-            }
+            notice::create(manager, type); // the amount is set on the next tick
         }
         return;
     }
     if (amount <= 0)
     {
-        FunctionCall remove(manager, STR("RemoveNotification"));
-        if (remove.set<UObject*>("Notification", line))
-        {
-            remove.invoke();
-        }
+        notice::remove(manager, line);
         return;
     }
     const auto current = k_line_amount.get(line);
@@ -124,7 +91,7 @@ void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t 
     if (m_logged.insert(type).second)
     {
         log_info("customers", std::format("HUD notification {} now counts the host's customers ({})",
-                                          type == k_register ? "for the register" : "for fuel", amount));
+                                          type == notice::k_register ? "for the register" : "for fuel", amount));
     }
 }
 

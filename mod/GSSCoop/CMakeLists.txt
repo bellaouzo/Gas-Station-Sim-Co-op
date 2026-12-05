@@ -230,6 +230,7 @@ add_library(${TARGET} SHARED
     src/game/ui/hud/NameTags.cpp
     src/game/ui/hud/Overlay.cpp
     src/game/ui/hud/PlayerList.cpp
+    src/game/ui/hud/SideNotifications.cpp
     src/game/ui/hud/StatusBar.cpp
     src/game/ui/hud/ToastStack.cpp
 )

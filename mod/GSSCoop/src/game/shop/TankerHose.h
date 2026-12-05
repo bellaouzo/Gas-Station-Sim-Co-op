@@ -64,6 +64,7 @@ class TankerHose final : public SyncSystem
     void apply();
     void apply_one(core::NetId id, const core::HoseState& want, Applied& a);
     void stow(Applied& a);
+    void show_notice(bool show);
 
     CustomerShare& m_customers;
     std::map<core::EntityHandle, Use> m_uses;     // per nozzle
@@ -73,6 +74,7 @@ class TankerHose final : public SyncSystem
     core::HoseClient m_client;
     std::map<core::NetId, Applied> m_applied; // client: what each replica shows
     bool m_show{};
+    bool m_notice{}; // client: the "Fuel delivery" side notification is ours
     core::Every m_poll{0.25};
 };
 
