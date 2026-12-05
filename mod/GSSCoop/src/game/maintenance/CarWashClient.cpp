@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <format>
 #include <iterator>
+#include <string>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
@@ -109,9 +110,9 @@ void CarWashShare::client_bay(SyncContext& ctx, Bay& bay, const std::vector<UObj
         return;
     }
     const core::WashBay& host = bay.host;
-    UObject* car = host.vehicle != core::k_no_entity && (host.flags & core::k_wash_done) == 0
-                       ? m_customers.replica_vehicle(host.vehicle)
-                       : nullptr;
+    UObject* replica = host.vehicle != core::k_no_entity ? m_customers.replica_vehicle(host.vehicle) : nullptr;
+    const bool done = (host.flags & core::k_wash_done) != 0;
+    UObject* car = done ? nullptr : replica;
     // Lets this world's pistol wash the replica (hypothesis); no game logic runs for it.
     if (station_car(station) != car && set_station_car(station, car))
     {
@@ -122,6 +123,14 @@ void CarWashShare::client_bay(SyncContext& ctx, Bay& bay, const std::vector<UObj
                                    : std::format("{} is empty here", narrow(station->GetName())));
         }
         bay.written = now_in;
+    }
+    if (car && station_car(station) == car)
+    {
+        client_start(bay, station, car);
+    }
+    if (replica)
+    {
+        client_paint(bay, replica, done);
     }
     if (m_sync.start_machine(host))
     {
@@ -136,6 +145,67 @@ void CarWashShare::client_bay(SyncContext& ctx, Bay& bay, const std::vector<UObj
     if (const auto p = wash_progress(car); p && m_sync.report_clean(host, p->progress, p->target))
     {
         ask_done(ctx, host.vehicle, std::format("{:.2f} of {:.2f} here", p->progress, p->target).c_str());
+    }
+}
+
+// The host's car got its dirt setup from PutInCar, which the replica never ran (hypothesis), so the
+// station is asked to set up its hand wash and the pistol is pointed back at the station.
+void CarWashShare::client_start(Bay& bay, UObject* station, UObject* car)
+{
+    if (!m_sync.start_hand_wash(bay.host))
+    {
+        return;
+    }
+    const std::string before = wash_setup_text(station, car);
+    const bool relinked = relink_pistol(station);
+    const bool ok = start_hand_wash(station);
+    log_info(k_system, std::format("host car {} is in a hand wash; setup before: {}; pistol relinked {}; "
+                                   "StartNonAutomaticWashing {}; after: {}",
+                                   bay.host.vehicle, before, relinked ? "yes" : "no", ok ? "ok" : "failed",
+                                   wash_setup_text(station, car)));
+}
+
+// The host's progress, shown on the replica by the game's own brush call over a grid of the texture. It
+// only adds what the local spray did not already clean.
+void CarWashShare::client_paint(Bay& bay, UObject* replica, bool done)
+{
+    if (bay.painted_car != bay.host.vehicle)
+    {
+        bay.painted_car = bay.host.vehicle;
+        bay.painted = 0;
+        bay.paint_failures = 0;
+    }
+    const std::uint8_t want = done ? core::k_wash_full : bay.host.progress;
+    if (want <= bay.painted)
+    {
+        return;
+    }
+    const auto local = wash_progress(replica);
+    if (!done && local && core::wash_percent(local->progress, local->target) >= want)
+    {
+        bay.painted = want;
+        return;
+    }
+    const auto points = core::wash_strokes(bay.painted, want);
+    m_painting = true;
+    const std::size_t n = paint_clean(replica, points);
+    m_painting = false;
+    if (n == points.size())
+    {
+        log_info(k_system,
+                 std::format("car {} painted from {}% to {}% clean like the host's ({} points); progress here {}",
+                             bay.host.vehicle, bay.painted, want, n, [&] {
+                                 const auto p = wash_progress(replica);
+                                 return p ? std::format("{:.2f} of {:.2f}", p->progress, p->target)
+                                          : std::string("unreadable");
+                             }()));
+        bay.painted = want;
+    }
+    else if (++bay.paint_failures >= 3)
+    {
+        log_warn(k_system, std::format("couldn't paint car {} clean (ApplyBrushWashes did {} of {} points); giving up",
+                                       bay.host.vehicle, n, points.size()));
+        bay.painted = want;
     }
 }
 

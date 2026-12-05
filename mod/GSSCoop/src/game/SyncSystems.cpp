@@ -16,8 +16,8 @@ namespace
 using Config = platform::Config;
 
 // station actors every later sync system refers to; native class names, subclasses included
-constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf",    L"FuelStation", L"CashShop",
-                                                     L"TrashBin", L"CarLift",     L"Computer"};
+constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf",   L"FuelStation", L"CashShop",      L"TrashBin",
+                                                     L"CarLift", L"Computer",    L"CarWashStation"};
 
 } // namespace
 

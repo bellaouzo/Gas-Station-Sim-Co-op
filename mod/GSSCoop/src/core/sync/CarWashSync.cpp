@@ -49,6 +49,23 @@ float squared_distance(const Vec3& a, const Vec3& b)
     return dx * dx + dy * dy + dz * dz;
 }
 
+std::vector<WashUv> wash_strokes(std::uint8_t from_percent, std::uint8_t to_percent)
+{
+    std::vector<WashUv> out;
+    const int to = std::min<int>(to_percent, k_wash_full) * k_wash_grid_points / k_wash_full;
+    const int from = std::min<int>(from_percent, k_wash_full) * k_wash_grid_points / k_wash_full;
+    for (int i = from; i < to; ++i)
+    {
+        const int row = i / k_wash_grid;
+        const int col = i % k_wash_grid;
+        // Rows run back and forth, so a part way wash leaves one clean band.
+        const int x = row % 2 == 0 ? col : k_wash_grid - 1 - col;
+        out.push_back(
+            WashUv{(static_cast<float>(x) + 0.5f) / k_wash_grid, (static_cast<float>(row) + 0.5f) / k_wash_grid});
+    }
+    return out;
+}
+
 void CarWashSync::reset()
 {
     resend();
@@ -57,6 +74,7 @@ void CarWashSync::reset()
     m_used_at.reset();
     m_reported.clear();
     m_machines.clear();
+    m_hands.clear();
 }
 
 void CarWashSync::resend()
@@ -137,6 +155,15 @@ bool CarWashSync::start_machine(const WashBay& host)
         return false;
     }
     return m_machines.insert(host.vehicle).second;
+}
+
+bool CarWashSync::start_hand_wash(const WashBay& host)
+{
+    if (host.vehicle == k_no_entity || (host.flags & (k_wash_automatic | k_wash_done)) != 0)
+    {
+        return false;
+    }
+    return m_hands.insert(host.vehicle).second;
 }
 
 } // namespace gsscoop::core

@@ -4,6 +4,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/maintenance/CarWashParts.h"
 #include "game/shop/checkout/StationUse.h"
 
 #include <format>
@@ -43,6 +44,12 @@ void StationLocks::install(HookRegistry& hooks)
     {
         hooks.block(path, k_system, [this](HookCall& call) { return blocks(call.self()); });
     }
+    // The car wash pistol is taken from its station (hypothesis: the station's click); the pistol's own pick
+    // up is hooked too, and a pistol taken anyway is put down once the host says another player holds it.
+    hooks.block("/Game/Blueprints/Buildings/Toilets/CarWashStation_BP.CarWashStation_BP_C:SimpleInteraction", k_system,
+                [this](HookCall& call) { return blocks(call.self()); });
+    hooks.block("/Script/GSS2.CarWashPistol:PickUpByPawn", k_system,
+                [this](HookCall& call) { return blocks_pistol(call.self()); });
 }
 
 void StationLocks::routes(SyncRouter& router)
@@ -80,6 +87,7 @@ StationLocks::Kind StationLocks::kind_of(UObject* obj)
     {
         m_register_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.CashShop"));
         m_pump_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.FuelStation"));
+        m_wash_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.CarWashStation"));
     }
     if (m_register_class && obj->IsA(m_register_class))
     {
@@ -88,6 +96,10 @@ StationLocks::Kind StationLocks::kind_of(UObject* obj)
     if (m_pump_class && obj->IsA(m_pump_class))
     {
         return Kind::Pump;
+    }
+    if (m_wash_class && obj->IsA(m_wash_class))
+    {
+        return Kind::Wash;
     }
     return Kind::None;
 }
@@ -98,6 +110,10 @@ bool StationLocks::in_use(UObject* obj, Kind kind)
     {
         const auto* active = obj->GetValuePtrByPropertyNameInChain<bool>(STR("bMinigameActive"));
         return active && *active;
+    }
+    if (kind == Kind::Wash)
+    {
+        return pistol_held(station_pistol(obj));
     }
     // The station BP's PistolInUse stays false while the nozzle is held; the nozzle actor knows its user.
     return nozzle_user(obj) != nullptr;
@@ -120,6 +136,12 @@ bool StationLocks::blocks(UObject* station)
         log_info(k_system, std::format("{} is in use by player {}", narrow(station->GetName()), m_locks.holder(id)));
     }
     return true;
+}
+
+bool StationLocks::blocks_pistol(UObject* pistol)
+{
+    UObject* station = pistol ? pistol_station(pistol) : nullptr;
+    return station && blocks(station);
 }
 
 bool StationLocks::claim_local(SyncContext& ctx, core::NetId id)
@@ -164,6 +186,10 @@ void StationLocks::give_up(core::NetId id)
     else if (fill)
     {
         done = !client ? "its fill goes on" : stop_fill(fill) ? "stopped the fill" : "could not stop the fill";
+    }
+    else if (kind == Kind::Wash && in_use(obj, kind))
+    {
+        done = put_down_pistol(station_pistol(obj)) ? "put the pistol down" : "could not put the pistol down";
     }
     else if (kind == Kind::Pump && nozzle_user(obj))
     {

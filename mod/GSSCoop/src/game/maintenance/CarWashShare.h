@@ -10,6 +10,7 @@
 #include "game/SyncSystem.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
@@ -39,6 +40,7 @@ class CarWashShare final : public SyncSystem
     static constexpr double k_poll_interval = 0.2;
     // A client keeps its own gauge this long after its washing last used the pump.
     static constexpr double k_hold = 1.0;
+    static constexpr int k_pistol_logs = 16;
 
     struct Bay // client: one station as the host last sent it
     {
@@ -46,6 +48,9 @@ class CarWashShare final : public SyncSystem
         core::WashBay host;
         RC::Unreal::FWeakObjectPtr station;
         core::NetId written{core::k_no_entity}; // the car the mod put in this station here
+        core::NetId painted_car{core::k_no_entity};
+        std::uint8_t painted{}; // percent of the host's progress already painted onto that replica
+        int paint_failures{};
     };
 
     bool on_finish(RC::Unreal::UObject* station);
@@ -60,6 +65,8 @@ class CarWashShare final : public SyncSystem
     void client_tick(SyncContext& ctx);
     void client_pressure(SyncContext& ctx, RC::Unreal::UObject* wash);
     void client_bay(SyncContext& ctx, Bay& bay, const std::vector<RC::Unreal::UObject*>& here);
+    void client_start(Bay& bay, RC::Unreal::UObject* station, RC::Unreal::UObject* car);
+    void client_paint(Bay& bay, RC::Unreal::UObject* replica, bool done);
     void on_car(const core::CarWashCarMsg& msg);
     void ask_done(SyncContext& ctx, core::NetId vehicle, const char* how);
 
@@ -74,6 +81,8 @@ class CarWashShare final : public SyncSystem
     std::vector<core::NetId> m_asks; // client: cars to report, from the finish hook
     std::optional<float> m_last_gauge;
     bool m_applying{};
+    bool m_painting{};
+    int m_pistol_logs{};
     bool m_announced{};
     bool m_fallback_logged{};
     std::size_t m_sent{};

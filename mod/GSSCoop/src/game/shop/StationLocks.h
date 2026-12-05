@@ -19,8 +19,8 @@ namespace gsscoop::game
 class EntityRegistry;
 class HookRegistry;
 
-// One player per register and per pump (docs/systems/shop.md, fuel.md). Each side watches its own
-// stations; using one claims it on the host, and the game's interaction is skipped for everyone else.
+// One player per register, per pump and per car wash pistol (docs/systems/shop.md, fuel.md, maintenance.md). Each side
+// watches its own stations; using one claims it on the host, and the game's interaction is skipped for everyone else.
 class StationLocks final : public SyncSystem
 {
   public:
@@ -46,11 +46,13 @@ class StationLocks final : public SyncSystem
         None,
         Register,
         Pump,
+        Wash,
     };
 
     Kind kind_of(RC::Unreal::UObject* obj);
     bool in_use(RC::Unreal::UObject* obj, Kind kind);
     bool blocks(RC::Unreal::UObject* station);
+    bool blocks_pistol(RC::Unreal::UObject* pistol);
     bool claim_local(SyncContext& ctx, core::NetId id); // false if the host lost the race
     void give_up(core::NetId id);
     void release_local(SyncContext& ctx, core::NetId id);
@@ -63,6 +65,7 @@ class StationLocks final : public SyncSystem
     core::Every m_poll{0.2};
     RC::Unreal::UClass* m_register_class{};
     RC::Unreal::UClass* m_pump_class{};
+    RC::Unreal::UClass* m_wash_class{};
 };
 
 } // namespace gsscoop::game

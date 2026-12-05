@@ -206,6 +206,7 @@ Before this, other players only saw the customer wait, then pay and leave. Now t
 - The host keeps the lock table (first claim wins) and broadcasts `LockState`.
 - `CashShop_BP_C:SimpleInteraction` is skipped (ADR 0002) for anyone else while the register is held. The skip is logged once ("... is in use by player N"); there is no in-game message.
 - `[Sharing] OnePlayerPerStation` (default on) turns it off.
+- The car wash pistol uses the same table: the station (`CarWashStation`) is the entity and `CarWashPistol.bIsPickedUp` is the use (`maintenance.md`, "Implemented: car wash look and pistol lock").
 - A client serving a *host* customer is handled by remote checkout above (`CheckoutResult`, `Task Result` skipped on the replica).
 - The host's own copy of that customer is marked as served while a client runs the checkout: see "Host side of a client checkout" below.
 

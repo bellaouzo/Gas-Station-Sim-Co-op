@@ -3,8 +3,11 @@
 // (ACarWashStation) and the washable mesh of a customer car (AWashableCarMesh). Game thread only.
 #include "core/sync/CarWashSync.h"
 
+#include <cstddef>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -36,6 +39,23 @@ bool finish_wash(RC::Unreal::UObject* station);
 // StartAutomaticWashing on the station's machine parts: the brushes, the sequence and its sound.
 bool start_machine(RC::Unreal::UObject* station);
 
+// Sets the station's machine up for a hand wash of its CurrentVehicle (StartNonAutomaticWashing).
+bool start_hand_wash(RC::Unreal::UObject* station);
+// The pistol child actor of a station, and whether a player holds it.
+RC::Unreal::UObject* station_pistol(RC::Unreal::UObject* station);
+// The station a pistol belongs to (OwningStation), or null.
+RC::Unreal::UObject* pistol_station(RC::Unreal::UObject* pistol);
+bool pistol_held(RC::Unreal::UObject* pistol);
+// The pistol's put down, as letting it go does.
+bool put_down_pistol(RC::Unreal::UObject* pistol);
+// Points the pistol back at its station when it lost the link (OwningStation); false if it was fine.
+bool relink_pistol(RC::Unreal::UObject* station);
+// One line for the log: the pistol's link and the car mesh's dirt setup, to compare host and client.
+std::string wash_setup_text(RC::Unreal::UObject* station, RC::Unreal::UObject* car);
+
+// For the log: the pistol's station, what that station holds, and whether the pistol is in hand.
+std::string pistol_text(RC::Unreal::UObject* pistol);
+
 // A customer car's wash progress and the progress that counts as clean.
 struct WashProgress
 {
@@ -43,5 +63,7 @@ struct WashProgress
     float target{};
 };
 std::optional<WashProgress> wash_progress(RC::Unreal::UObject* car);
+// ApplyBrushWashes on the car's washable mesh: the points are cleaned like a spray that hit them.
+std::size_t paint_clean(RC::Unreal::UObject* car, const std::vector<core::WashUv>& points);
 
 } // namespace gsscoop::game

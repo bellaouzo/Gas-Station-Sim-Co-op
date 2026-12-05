@@ -136,3 +136,31 @@ TEST(car_wash_bay_text_for_logs)
     CHECK(wash_bay_text({12, k_wash_automatic | k_wash_done, 100}) == "car 12, automatic wash, 100%, done");
     CHECK(squared_distance({0.f, 3.f, 0.f}, {4.f, 0.f, 0.f}) == 25.f);
 }
+
+TEST(car_wash_strokes_cover_the_texture_in_steps)
+{
+    CHECK(wash_strokes(0, 0).empty());
+    CHECK(wash_strokes(50, 20).empty());
+    CHECK(wash_strokes(0, 100).size() == static_cast<std::size_t>(k_wash_grid_points));
+    CHECK(wash_strokes(0, 255).size() == static_cast<std::size_t>(k_wash_grid_points));
+    const auto first = wash_strokes(0, 40);
+    const auto rest = wash_strokes(40, 100);
+    CHECK(first.size() + rest.size() == static_cast<std::size_t>(k_wash_grid_points));
+    for (const auto& p : rest)
+    {
+        CHECK(p.u > 0.f && p.u < 1.f && p.v > 0.f && p.v < 1.f);
+    }
+    CHECK(first.front().v < first.back().v);
+}
+
+TEST(car_wash_hand_wash_starts_once_per_car)
+{
+    CarWashSync s;
+    CHECK(!s.start_hand_wash({k_no_entity, 0, 0}));
+    CHECK(s.start_hand_wash({12, 0, 0}));
+    CHECK(!s.start_hand_wash({12, 0, 30}));
+    CHECK(!s.start_hand_wash({13, k_wash_automatic, 0}));
+    CHECK(!s.start_hand_wash({14, k_wash_done, 100}));
+    s.reset();
+    CHECK(s.start_hand_wash({12, 0, 0}));
+}

@@ -62,6 +62,20 @@ void CarWashShare::install(HookRegistry& hooks)
     // The car reaching its wash target and the automatic machine's end both land here (hypothesis: through
     // their delegates, so the call can be skipped).
     hooks.block(k_finish, k_system, [this](HookCall& call) { return on_finish(call.self()); });
+    // What the pistol's shift view (hypothesis: ExtraAction, then ShineMaterial) does on each machine.
+    for (const char* name : {"ExtraAction", "ShineMaterial", "StopShiningMaterial"})
+    {
+        hooks.post(std::format("/Script/GSS2.CarWashPistol:{}", name), k_system, [this, name](HookCall& call) {
+            if (m_running && m_pistol_logs < k_pistol_logs)
+            {
+                ++m_pistol_logs;
+                const auto pressed = call.get<bool>("bPressed");
+                log_info(k_system,
+                         std::format("pistol {}{}: {}", name, pressed ? (*pressed ? " (pressed)" : " (released)") : "",
+                                     pistol_text(call.self())));
+            }
+        });
+    }
     m_actions.handle(core::k_action_car_wash_done,
                      [this](core::PlayerId from, core::NetId vehicle, auto) { return on_done(from, vehicle); });
 }
@@ -106,6 +120,8 @@ void CarWashShare::stop()
     m_asks.clear();
     m_last_gauge.reset();
     m_applying = false;
+    m_painting = false;
+    m_pistol_logs = 0;
     m_announced = false;
     m_fallback_logged = false;
     m_sent = 0;
@@ -227,6 +243,18 @@ bool CarWashShare::on_finish(UObject* station)
         m_poll.reset();
         log_info(k_system, std::format("the host's game finished washing car {}", id));
         return false;
+    }
+    if (m_painting)
+    {
+        return true;
+    }
+    // A finish before the replica's dirt is gone (the setup call can fire it) must not finish the host's car.
+    const auto p = wash_progress(station_car(station));
+    if (p && p->progress < p->target)
+    {
+        log_info(k_system, std::format("the game here finished a car wash at {:.2f} of {:.2f}; skipped, not asked",
+                                       p->progress, p->target));
+        return true;
     }
     for (const Bay& bay : m_bays)
     {

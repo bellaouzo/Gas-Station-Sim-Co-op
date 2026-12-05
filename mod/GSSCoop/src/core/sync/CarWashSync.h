@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace gsscoop::core
 {
@@ -40,6 +41,18 @@ std::optional<float> wash_seconds(float used, float loss_per_second);
 // For logs: "empty" or "car 12, hand wash, 40%".
 std::string wash_bay_text(const WashBay& b);
 float squared_distance(const Vec3& a, const Vec3& b);
+
+// A point on a car's dirt texture, 0 to 1 each way.
+struct WashUv
+{
+    float u{};
+    float v{};
+};
+inline constexpr int k_wash_grid = 32;
+inline constexpr int k_wash_grid_points = k_wash_grid * k_wash_grid;
+// The points that paint a replica's dirt from from_percent to to_percent clean: a grid over the whole
+// texture, taken row by row, so 100 covers every point once. Nothing when to_percent is not above from_percent.
+std::vector<WashUv> wash_strokes(std::uint8_t from_percent, std::uint8_t to_percent);
 
 class CarWashSync
 {
@@ -72,6 +85,8 @@ class CarWashSync
     bool report_clean(const WashBay& host, float progress, float target);
     // Client: true once per car the host washes automatically, to start the machine here.
     bool start_machine(const WashBay& host);
+    // Client: true once per car the host washes by hand, to set its replica up for washing here.
+    bool start_hand_wash(const WashBay& host);
 
   private:
     std::optional<WashPressure> m_sent_pressure;
@@ -81,6 +96,7 @@ class CarWashSync
     std::optional<double> m_used_at;
     std::set<NetId> m_reported;
     std::set<NetId> m_machines;
+    std::set<NetId> m_hands;
 };
 
 } // namespace gsscoop::core

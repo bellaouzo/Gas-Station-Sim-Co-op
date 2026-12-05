@@ -1,10 +1,15 @@
 #include "CarWashParts.h"
 
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Log.h"
 #include "game/engine/Prop.h"
+#include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <format>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
@@ -21,9 +26,11 @@ const Prop<float> k_loss{L"PressureLossPerSecond"};
 const Prop<UObject*> k_vehicle{L"CurrentVehicle"};
 const Prop<bool> k_automatic{L"CarWashIsAutomatic"};
 const Prop<float> k_target{L"CarWashPercentTarget"};
+const Prop<bool> k_picked{L"bIsPickedUp"};
 const LayoutTable k_layout{"car wash",
                            {{L"/Script/GSS2.CarWash", {&k_pressure, &k_max_pressure, &k_used, &k_loss}},
                             {L"/Script/GSS2.CarWashStation", {&k_vehicle, &k_automatic}},
+                            {L"/Script/GSS2.CarWashPistol", {&k_picked}},
                             {L"/Script/GSS2.WashableCarMesh", {&k_target}}}};
 
 constexpr std::uint8_t k_task_success = 0; // ETaskResult::TaskSuccess
@@ -38,6 +45,8 @@ UObject* child_actor(UObject* obj, const wchar_t* component)
 {
     return field_object(field_object(obj, component), STR("ChildActor"));
 }
+
+constexpr std::size_t k_batch = 128;
 
 } // namespace
 
@@ -139,6 +148,92 @@ std::optional<WashProgress> wash_progress(UObject* car)
     }
     const auto progress = call.get<float>("ReturnValue");
     return progress ? std::optional<WashProgress>(WashProgress{*progress, *target}) : std::nullopt;
+}
+
+bool start_hand_wash(UObject* station)
+{
+    return FunctionCall(station, STR("StartNonAutomaticWashing")).invoke();
+}
+
+UObject* station_pistol(UObject* station)
+{
+    return child_actor(station, STR("Pistol"));
+}
+
+UObject* pistol_station(UObject* pistol)
+{
+    const auto* owner = pistol->GetValuePtrByPropertyNameInChain<FWeakObjectPtr>(STR("OwningStation"));
+    return owner ? owner->Get() : nullptr;
+}
+
+bool pistol_held(UObject* pistol)
+{
+    return k_picked.get(pistol).value_or(false);
+}
+
+bool put_down_pistol(UObject* pistol)
+{
+    return FunctionCall(pistol, STR("PutDown")).invoke();
+}
+
+bool relink_pistol(UObject* station)
+{
+    UObject* pistol = station_pistol(station);
+    auto* owner = pistol ? pistol->GetValuePtrByPropertyNameInChain<FWeakObjectPtr>(STR("OwningStation")) : nullptr;
+    if (!owner || owner->Get() == station)
+    {
+        return false;
+    }
+    *owner = FWeakObjectPtr(station);
+    return true;
+}
+
+std::string pistol_text(UObject* pistol)
+{
+    const auto* owner =
+        pistol ? pistol->GetValuePtrByPropertyNameInChain<FWeakObjectPtr>(STR("OwningStation")) : nullptr;
+    UObject* station = owner ? owner->Get() : nullptr;
+    UObject* car = station ? station_car(station) : nullptr;
+    return std::format("station {}, car in it {}, in hand {}", station ? narrow(station->GetName()) : "none",
+                       car ? "yes" : "no", pistol_held(pistol) ? "yes" : "no");
+}
+
+std::string wash_setup_text(UObject* station, UObject* car)
+{
+    UObject* pistol = station_pistol(station);
+    const auto* owner =
+        pistol ? pistol->GetValuePtrByPropertyNameInChain<FWeakObjectPtr>(STR("OwningStation")) : nullptr;
+    UObject* mesh = child_actor(car, STR("WashableCarMesh"));
+    const auto has = [mesh](const wchar_t* name) { return mesh && field_object(mesh, name) ? 1 : 0; };
+    return std::format("pistol {}, its station {}, mesh {}, dirt data {}, wash material {}, calc material {}, brush {}",
+                       pistol ? 1 : 0,
+                       !owner                    ? "unreadable"
+                       : owner->Get() == station ? "this one"
+                                                 : "none or other",
+                       mesh ? 1 : 0, has(STR("RenderTargetData")), has(STR("DynamicMaterialForWashing")),
+                       has(STR("DynamicMaterialForCalculating")), has(STR("DynamicBrushMaterialInstance")));
+}
+
+std::size_t paint_clean(UObject* car, const std::vector<core::WashUv>& points)
+{
+    UObject* mesh = child_actor(car, STR("WashableCarMesh"));
+    std::size_t done = 0;
+    while (mesh && done < points.size())
+    {
+        const std::size_t n = std::min(k_batch, points.size() - done);
+        std::vector<core::WashUv> batch(points.begin() + static_cast<std::ptrdiff_t>(done),
+                                        points.begin() + static_cast<std::ptrdiff_t>(done + n));
+        FunctionCall call(mesh, STR("ApplyBrushWashes"));
+        // The block is never destroyed, so the array can borrow the batch for the call.
+        if (!call.set<RawArray>("WashUvs", RawArray{reinterpret_cast<std::uint8_t*>(batch.data()),
+                                                    static_cast<std::int32_t>(n), static_cast<std::int32_t>(n)}) ||
+            !call.invoke())
+        {
+            break;
+        }
+        done += n;
+    }
+    return done;
 }
 
 } // namespace gsscoop::game
