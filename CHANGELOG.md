@@ -42,6 +42,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
 
 ### Fixed
+- **Saves made while a client carries something:** a save the host made while a client carried a delivery pallet lost the pallet's goods, and products in a client's hand were saved floating where the hand was. The host now saves again once clients have put everything down.
+- **Pallet lost at session end:** when the host ended the session while a client carried a delivery pallet, the goods were lost; they now go into the host's warehouse.
 - **Fuel delivery notification on clients:** the "Fuel delivery next to [STATION]" side notification now shows on clients while the host's tanker waits at the station tank, and goes when the pour ends.
 
 ## [0.2.0-alpha] - 2026-12-04
