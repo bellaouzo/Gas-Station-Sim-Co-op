@@ -68,6 +68,7 @@ add_library(${TARGET} SHARED
     src/core/sync/VehicleCall.cpp
     src/core/sync/WallPaintSync.cpp
     src/core/sync/WorkerPairing.cpp
+    src/core/sync/WorkerPlans.cpp
     src/core/sync/WorkerRoster.cpp
 
     src/core/tools/ClockJump.cpp
@@ -124,8 +125,13 @@ add_library(${TARGET} SHARED
     src/game/customers/TrunkContents.cpp
     src/game/customers/TrunkShare.cpp
     src/game/customers/WorkerFreeze.cpp
+    src/game/customers/WorkerPlanApply.cpp
+    src/game/customers/WorkerPlanHost.cpp
+    src/game/customers/WorkerPlanRead.cpp
+    src/game/customers/WorkerPlans.cpp
     src/game/customers/WorkerRead.cpp
     src/game/customers/WorkerShare.cpp
+    src/game/customers/WorkerWidgets.cpp
 
     src/game/customers/replicas/CarPaint.cpp
     src/game/customers/replicas/CarReplicas.cpp

@@ -15,6 +15,8 @@ constexpr FieldEntry k_fields[] = {
     // redraw the HUD. UpdateHappyAngry with a count of 0 changes nothing but sends the HUD the current value.
     {"popularity", Target::Singleton, L"RenownPopularity", "RenownProgress,RenownLevel", 1.0,
      L"/Script/GSS2.GSSGameState:UpdateHappyAngry", nullptr},
+    // docs/systems/workers.md: the hire tab builds its cards from this list when it opens.
+    {"worker offers", Target::Singleton, L"Event_NewEmployee_C", "CurrentEmployee", 1.0, nullptr, nullptr},
 };
 
 // docs/systems/fuel.md: clients apply the host's price by calling SetFuelSellPrice themselves. The

@@ -1,6 +1,6 @@
 # Workers (employees)
 
-> **Status:** mapped. A joined client's copies of the host's workers are frozen and posed from the host, and workers hired mid-session show up as replicas (see "Implemented: frozen worker copies" and "Implemented: workers on clients"; neither is tested in game yet). Still to trace: when wages leave the wallet, the shift hours, and whether the freeze stops everything the copies did (see the open questions). The PC employee tabs, hiring and the schedule on a client are not synced.
+> **Status:** mapped. A joined client's copies of the host's workers are frozen and posed from the host, and workers hired mid-session show up as replicas (see "Implemented: frozen worker copies" and "Implemented: workers on clients"; neither is tested in game yet). Still to trace: when wages leave the wallet, the shift hours, and whether the freeze stops everything the copies did (see the open questions). Hiring, the schedule and the PC tabs on a client now go through the host (see "Implemented: hiring and the schedule on clients"; not tested in game yet).
 > **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump`, `UHTHeaderDump`, `bytecode/`); traces `research/traces/2026-12-01_midnight-day-rollover.log` (39.835), `2026-12-02_continue-from-menu.log` (6.814), `2026-12-02_item-drop-throw-litter.log` (6.945); the mod's `ClientAuthority`, `CustomerActors`, `CheckoutHost`, `StatsShare`.
 > **Needed by:** the worker cards on the Customers & AI list (hiring, worker AI and tasks, wages), and the README "Not synced yet" entry for employees.
 
@@ -126,7 +126,7 @@ Blockable means a Blueprint function or a native reached through `ProcessEvent`.
 
 | Function | Kind | Pre/Post | Use |
 |---|---|---|---|
-| `Event_NewEmployee_C:RandomEmployees` | BP, blockable | block (client) / post (host) | Client: block. It covers load, midnight and level change at once (today only `CustomEvent_0` is blocked). Host: the field mirror reads `CurrentEmployee` |
+| `Event_NewEmployee_C:RandomEmployees` | BP, blockable | block (client) / post (host) | Shipped: client blocked (`ClientAuthority`), list mirrored. It covers load, midnight and level change at once (today only `CustomEvent_0` is blocked). Host: the field mirror reads `CurrentEmployee` |
 | `Event_NewEmployee_C:CustomEvent_0` | BP | block (client) | Shipped (`ClientAuthority`). Redundant once `RandomEmployees` is blocked, harmless to keep |
 | `PC_Employe_C:Clicked Employee` | BP, blockable | block (client) / pre (host) | Client: block, send the hire action with the offer's class. Host: one choke point for its own player's hires too |
 | `ShiftsManager:EmployeeHired`, `ShiftsManager:EmployeeFired` | native from bytecode | post (host) | Roster changed: send `WorkerRoster`. Observe only |
@@ -289,3 +289,44 @@ All on the host's own game (single player) unless stated. GSSTracer reads its IN
 - Bytecode (`bytecode/`): `Event_NewEmployee_C`, `PC_Employe_C`, `WBP_Employee_C`, `WBP_ScheduleEmployee_C`, `WBP_OwnedEmployee_New_C`, `WBP_NextEmployeeTimer_C`, `Employees_hud_WBP_C`, `Employee_Base_C`, every `Employee_*_C` job, `Caravan_Base_C`, `FuelStation_Bp_C`, `CashShop_BP_C`, `GoToCash_C`
 - Mod: `mod/GSSCoop/src/game/customers/ClientAuthority.cpp`, `CustomerActors.cpp`, `game/shop/checkout/CheckoutHost.cpp`, `game/economy/StatsShare.cpp`, `game/mirror/MirrorTables.cpp`, `core/session/Actions.h`
 - Related docs: `customers.md`, `save.md`, `shop.md`, `fuel.md`, `maintenance.md`, `money.md`, `time.md`, `rng.md`, `stats.md`, `building.md`
+
+## Implemented: hiring and the schedule on clients (message 220, actions 140 and 141, `game/customers/WorkerPlans*`)
+
+Not tested in game yet. Same switch as the worker copies (`[Sharing] ShareCustomers`). Everything here is read from the dumps, not traced, so each guess is listed.
+
+**Offers.** `RandomEmployees` is blocked on clients (`ClientAuthority`, which also covers the load and level-change rolls), and `Event_NewEmployee_C.CurrentEmployee` is a row of the field mirror (`worker offers`, a singleton, soft class paths as text). The hire tab builds its cards from the field when it opens, so a tab that is already open keeps the old cards until it is reopened *(hypothesis)*.
+
+**Hire.** A client's hire card (`WBP_Employee_C`, or the gamepad path, both end in `PC_Employe_C:Clicked Employee`) is blocked and sends action 140 with the card's pawn class path. The host checks that the class is on its offer list, then replays the click on its own `PC_Employe_C` widget: it finds the card in `ArrayEmployee` with that class and calls `Clicked Employee(card)`. That is the game's own hire (bed, spawn, `EmployeeHired`, `StartAI`, removing the offer), so no rule is copied. The host then reads the offers again: if the class is still there, the hire failed (no free bed, *hypothesis*) and the client gets `Denied`. The new pawn reaches the client through `WorkerSpawn` (fresh) and the roster. Limit: it needs the host's PC hire tab to have built its cards. If the widget or card doesn't exist the host logs "the host's PC hire tab has no card" and refuses; trace request A tells whether that happens.
+
+**Roster (message 220 `WorkerRoster`, host to clients, reliable).** The host polls twice a second and sends the whole list when it differs from the one last sent (wage owed counts only when it moves by 1 or more), and to joiners. One `WorkerPlan` per `OwnedEmployees` entry whose pawn `WorkerShare` announced: `id`, `shift`, `autopay`, `priority`, `owed` (`CurrentMoneyEarned`), and up to two `WorkerJob` (`EEmployeeTask`, active flag, the job class path from `FAssignedTasksInfo.Task`).
+
+The client keeps the latest roster and applies it once a second (`WorkerPlanApply.cpp`). For each worker whose pawn it has (a paired copy or a replica):
+- **No entry in `OwnedEmployees`** (a replica, or the host's copy never loaded): it calls `ShiftsManager:EmployeeHired(pawn)` once. That is what builds the `UEmployeeShift`, adds it to `OwnedEmployees` and fires `OnEmployeHired` (the HUD list), so the schedule tab, which reads `OwnedEmployees`, lists it. *Hypotheses to check in the log: it doesn't start a job on a pawn with no controller (the job ubergraphs are blocked anyway), and it doesn't take money (the wallet watcher would send that as a `MoneyDelta`).*
+- **Settings:** the differences are written straight into the `UEmployeeShift` bytes (`AssignedShift`, `bAutopay`, `CurrentTaskPriority`, `EmployeeTasks` type, active flag and job class) and the pawn's `CurrentMoneyEarned`, not through the schedule setters, because those start jobs on the pawn. A job slot the array has no room for is not made (logged).
+- **Fired or gone:** `WorkerShare` calls back with the pawn just before it retires or destroys it, and `ShiftsManager:EmployeeFired(pawn)` runs on it, so the entry leaves the roster and the HUD while the pawn still exists. An entry whose pawn is already dead is taken out of the array by hand.
+
+**Schedule, fire, pay, resume.** These `WBP_ScheduleEmployee_C` and `WBP_OwnedEmployee_New_C` handlers are blocked on clients and send action 141 (entity = worker id; `op`, `slot`, `value`): the first and second job pickers (and their gamepad events), the two job checkboxes, the shift picker (the combo box's selected index, 0 day and 1 night *(hypothesis: the index is the `EShiftType`)*), the autopay checkbox, `OnClickedYes` (fire), the three pay buttons, `ResumeWork`, and the PC's pay all button. Picker events the code raised itself (`ESelectInfo::Direct`, fired when the row builds its options) are dropped without a request, and a call that changes nothing against the roster is not sent. The job picker's text is turned into the `EEmployeeTask` with the row's own `TaskNameToEnumx` list.
+
+The host checks the call (`check_schedule`: a job slot can't repeat the other slot's job, the second slot can't be filled before the first) and runs it:
+- job: `ShiftsManager:AssignNewEmployeeTask_byTaskEnum` (active flag kept) or `RemoveTask`; job on or off: `SetAssignedTaskActivationPossibility`; shift: `SetEmployeeAssignedShift`; autopay: `SetEmployeeAutopay`; fire: `EmployeeFired(pawn)`.
+- pay, resume and pay all replay the same widget handler on the host's own widget (the three pay handlers by their button, `ResumeWork` on the worker's owned card, the pay all handler on `PC_Employe_C`), so the wallet is the host's, which money sync already carries. They need the host's tab to have been built, like the hire.
+- The roster goes out within half a second and the client's tab follows. The shift setter doesn't call `EmployeeShift:ShiftStarted` the way the widget does; the worker takes the new shift at the next hour check.
+
+Log lines (subsystem `workers`): client "hiring and the schedule go through the host...", "the host accepted: <what>", "the host refused (N): <what>" (also a toast), "worker N added to this game's roster", "worker N: shift S, autopay ..., jobs T+/T-, owed X", "a fired worker was taken off this game's roster"; host "hired <class> for a client", "worker N: a client changed op O slot S to V", "refused: <why>", "roster sent: N worker(s)".
+
+**Not covered:**
+- The host's own already-open PC tabs don't redraw when a client changes something (they read the data when they open).
+- A client's open schedule row isn't redrawn when the roster changes it (it keeps what its player picked until the tab is reopened); a refused change leaves the client's picker as picked.
+- Blocking the picker events that the code raised itself skips what the row does when it builds (enabling a checkbox, filtering the other picker); some controls may look disabled on a client. *(Hypothesis; trace request A.)*
+- Worker stats on the tab (skills, levels, energy) come from the pawn, which on a replica holds defaults. Only the wage owed is sent.
+- Clearing the second job: the picker's "no job" text isn't in `TaskNameToEnumx`, so it logs the text and sends nothing.
+- Pay, resume and pay all fail while the host's tab isn't built.
+- Gamepad navigation was not read in detail; only the events that end in the same handlers are covered.
+
+### Trace requests for Joel (hiring and the schedule)
+
+**Trace A: the host's PC widgets** (single player, `research/traces/YYYY-MM-DD_worker-widgets.log`). F2, load a save with Employees unlocked and a free bed, do not open the computer for 30 s, then open it, open the hire tab and hire one worker, open the schedule tab and change a job, the shift and autopay, close the computer and wait 10 s, reopen it, F2.
+- `[Params] Functions`: `:RefreshEmployWorker;:Clicked Employee;:EmployeeHired;:AddOwnedEmployee;:CreateSetEmployeeShift;:Construct;:Destruct;:AssignNewEmployeeTask_byTaskEnum;:SetEmployeeAssignedShift;:AddMoney;:SubtractMoney;:StartAI;:AssignNewTask;:ShiftStarted`
+- Answers: whether `PC_Employe_C` exists before the first open and after closing (the host's replay depends on it), whether `EmployeeHired` takes money or starts a job at hire, and which pickers and checkboxes run at row build.
+
+**Trace B: wages** (the one in "Trace requests for Joel" above). It decides whether a client's `EmployeeHired` and the blocked `TryToPaySalary` can ever charge the client's wallet.

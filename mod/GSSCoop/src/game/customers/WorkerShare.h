@@ -10,6 +10,7 @@
 #include "game/customers/replicas/WalkerReplicas.h"
 #include "game/SyncSystem.h"
 
+#include <functional>
 #include <map>
 #include <string>
 #include <unordered_map>
@@ -41,6 +42,11 @@ class WorkerShare final : public SyncSystem
 
     // Host: the id of a worker pawn, so its animations go out under it; k_no_entity for anything else.
     core::NetId worker_id(core::EntityHandle pawn) const { return m_roster.id_of(pawn); }
+    // Either side: the id of a worker's pawn (a replica or a paired copy on a client), and the pawn of an id.
+    core::NetId id_of_pawn(RC::Unreal::UObject* pawn) const;
+    RC::Unreal::UObject* pawn_of(core::NetId id) const;
+    // Called with a worker's pawn just before the pawn goes (host's WorkerGone received, client side).
+    void before_gone(std::function<void(RC::Unreal::UObject*)> fn) { m_before_gone = std::move(fn); }
 
   private:
     struct SentPose
@@ -63,6 +69,7 @@ class WorkerShare final : public SyncSystem
     WalkerReplicas m_replicas;                                                   // client only
     CarReplicas m_no_cars;                                                       // workers never ride in one
     std::vector<RC::Unreal::FWeakObjectPtr> m_retired; // client: copies of fired workers, kept hidden
+    std::function<void(RC::Unreal::UObject*)> m_before_gone;
     core::Every m_scan{0.5};
     core::Every m_send{core::k_send_interval};
     core::Every m_pair{1.0};

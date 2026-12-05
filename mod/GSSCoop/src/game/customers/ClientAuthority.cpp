@@ -32,6 +32,8 @@ constexpr RuleDef k_rules[] = {
     // hour-tick work that rolls dice or changes shared state (docs/systems/time.md)
     {"/Script/GSS2.ShiftsManager:NextShiftStartsCheck", "employee shift check"},
     {"/Game/Blueprints/Events/Events/Event_NewEmployee.Event_NewEmployee_C:CustomEvent_0", "new employee offers"},
+    // the offer list is the host's, mirrored through the field table
+    {"/Game/Blueprints/Events/Events/Event_NewEmployee.Event_NewEmployee_C:RandomEmployees", "employee offer roll"},
     {"/Game/Blueprints/Events/Events/Event_Thief.Event_Thief_C:CustomEvent", "thief event"},
     // minute ticks of events that roll dice (docs/systems/rng.md); a tourist bus arrives as host customers
     {"/Game/Blueprints/Events/Events/Event_Bus.Event_Bus_C:OnGameTimeUpdated", "tourist bus event"},

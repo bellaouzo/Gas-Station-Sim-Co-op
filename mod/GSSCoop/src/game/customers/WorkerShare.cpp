@@ -246,11 +246,48 @@ void WorkerShare::on_spawn(const core::WorkerSpawnMsg& spawn, double now)
     }
 }
 
+core::NetId WorkerShare::id_of_pawn(UObject* pawn) const
+{
+    if (!m_running || !pawn)
+    {
+        return core::k_no_entity;
+    }
+    return m_role == core::Role::Host ? m_roster.id_of(handle_of(pawn)) : m_replicas.id_of(pawn);
+}
+
+UObject* WorkerShare::pawn_of(core::NetId id) const
+{
+    if (!m_running || id == core::k_no_entity)
+    {
+        return nullptr;
+    }
+    if (m_role == core::Role::Client)
+    {
+        UObject* own = m_replicas.adopted_actor(id);
+        return own ? own : m_replicas.actor(id);
+    }
+    for (const auto& [handle, weak] : m_actors)
+    {
+        if (m_roster.id_of(handle) == id)
+        {
+            return weak.Get();
+        }
+    }
+    return nullptr;
+}
+
 void WorkerShare::on_gone(core::NetId id)
 {
     if (!m_running || !m_roster.on_gone(id))
     {
         return;
+    }
+    if (m_before_gone)
+    {
+        if (UObject* pawn = pawn_of(id))
+        {
+            m_before_gone(pawn);
+        }
     }
     if (UObject* copy = m_replicas.adopted_actor(id))
     {

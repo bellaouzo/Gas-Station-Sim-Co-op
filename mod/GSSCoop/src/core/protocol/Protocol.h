@@ -306,7 +306,7 @@ using Message = std::variant<
     BinStateMsg, BinFillMsg, WallPaintMsg, WallPaintedMsg, PieceSpawnMsg, PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg,
     MailReadMsg, MailOpenedMsg, CheckoutEventMsg, CheckoutItemsMsg, FuelProgressMsg, StationTotalsMsg,
     StationChangesMsg, StatAddedMsg, RegisterWearMsg, RegisterWornMsg, CarWashStateMsg, CarWashUsedMsg, CarWashCarMsg,
-    UnlockTagsMsg, WorkerSpawnMsg, WorkerGoneMsg>;
+    UnlockTagsMsg, WorkerSpawnMsg, WorkerGoneMsg, WorkerRosterMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

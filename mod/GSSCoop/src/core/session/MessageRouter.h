@@ -48,7 +48,7 @@ template <class M> constexpr Direction direction_of()
                                  GameEventsMsg, RuinStateMsg, TrunkLootMsg, BinStateMsg, RegisterWearMsg, WallPaintMsg,
                                  PieceSpawnMsg, PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg, MailReadMsg,
                                  StationTotalsMsg, CarWashStateMsg, CarWashCarMsg, UnlockTagsMsg, WorkerSpawnMsg,
-                                 WorkerGoneMsg>)
+                                 WorkerGoneMsg, WorkerRosterMsg>)
 
     {
         return Direction::ToClient;

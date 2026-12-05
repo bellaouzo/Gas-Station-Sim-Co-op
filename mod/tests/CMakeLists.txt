@@ -79,6 +79,7 @@ add_executable(GSSCoopTests
     test_stats.cpp
     test_car_wash.cpp
     test_unlocks.cpp
+    test_worker_plans.cpp
     test_workers.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
@@ -140,6 +141,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/VehicleCall.cpp"
     "${COOP_SRC}/core/sync/WallPaintSync.cpp"
     "${COOP_SRC}/core/sync/WorkerPairing.cpp"
+    "${COOP_SRC}/core/sync/WorkerPlans.cpp"
     "${COOP_SRC}/core/sync/WorkerRoster.cpp"
     "${COOP_SRC}/core/tools/ClockJump.cpp"
     "${COOP_SRC}/core/tools/Pins.cpp"
@@ -167,7 +169,7 @@ add_executable(GSSCoopTests
 target_include_directories(GSSCoopTests PRIVATE "${COOP_SRC}" "${REPO_ROOT}/mod" "${TRACER_SRC}" "${REPO_ROOT}/external/enet/include")
 target_link_libraries(GSSCoopTests PRIVATE enet)
 if(MSVC)
-    target_compile_options(GSSCoopTests PRIVATE /W4 /permissive- /utf-8 /MP)
+    target_compile_options(GSSCoopTests PRIVATE /W4 /permissive- /utf-8 /MP /bigobj)
 endif()
 
 option(GSS_ASAN "Build the tests with AddressSanitizer (build.ps1 -Tests -Asan)" OFF)
