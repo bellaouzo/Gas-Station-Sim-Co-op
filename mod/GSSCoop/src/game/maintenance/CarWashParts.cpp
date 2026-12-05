@@ -150,6 +150,13 @@ std::optional<WashProgress> wash_progress(UObject* car)
     return progress ? std::optional<WashProgress>(WashProgress{*progress, *target}) : std::nullopt;
 }
 
+bool put_in_car(UObject* station, UObject* car)
+{
+    k_vehicle.set(station, nullptr);
+    FunctionCall call(station, STR("PutInCar"));
+    return call.set<UObject*>("GSSWheeledVehicle", car) && call.invoke();
+}
+
 bool start_hand_wash(UObject* station)
 {
     return FunctionCall(station, STR("StartNonAutomaticWashing")).invoke();

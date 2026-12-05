@@ -158,12 +158,15 @@ void CarWashShare::client_start(Bay& bay, UObject* station, UObject* car)
     }
     const std::string before = wash_setup_text(station, car);
     const bool relinked = relink_pistol(station);
+    m_painting = true;
+    const bool put = put_in_car(station, car);
+    m_painting = false;
     const bool ok = start_hand_wash(station);
     prime_wash_mesh(car);
-    log_info(k_system, std::format("host car {} is in a hand wash; setup before: {}; pistol relinked {}; "
+    log_info(k_system, std::format("host car {} is in a hand wash; setup before: {}; pistol relinked {}; PutInCar {}; "
                                    "StartNonAutomaticWashing {}; after: {}",
-                                   bay.host.vehicle, before, relinked ? "yes" : "no", ok ? "ok" : "failed",
-                                   wash_setup_text(station, car)));
+                                   bay.host.vehicle, before, relinked ? "yes" : "no", put ? "ok" : "failed",
+                                   ok ? "ok" : "failed", wash_setup_text(station, car)));
 }
 
 // The host's progress, shown on the replica by the game's own brush call over a grid of the texture. It

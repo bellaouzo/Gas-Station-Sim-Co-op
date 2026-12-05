@@ -39,6 +39,8 @@ bool finish_wash(RC::Unreal::UObject* station);
 // StartAutomaticWashing on the station's machine parts: the brushes, the sequence and its sound.
 bool start_machine(RC::Unreal::UObject* station);
 
+// The game's own PutInCar for a car that was only linked to the station, which builds its dirt setup.
+bool put_in_car(RC::Unreal::UObject* station, RC::Unreal::UObject* car);
 // Sets the station's machine up for a hand wash of its CurrentVehicle (StartNonAutomaticWashing).
 bool start_hand_wash(RC::Unreal::UObject* station);
 // The pistol child actor of a station, and whether a player holds it.
