@@ -19,6 +19,7 @@ add_library(${TARGET} SHARED
     src/core/session/NetStats.cpp
     src/core/session/Outbox.cpp
     src/core/session/RoomCode.cpp
+    src/core/session/SaveFollowUp.cpp
     src/core/session/Session.cpp
     src/core/session/SessionHandshake.cpp
     src/core/session/SessionWorld.cpp

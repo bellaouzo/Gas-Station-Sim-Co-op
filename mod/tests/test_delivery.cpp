@@ -65,6 +65,20 @@ TEST(delivery_first_pallet_request_wins)
     CHECK_EQ(h.carrier(8), k_no_player);
 }
 
+TEST(delivery_session_end_releases_every_pallet_once)
+{
+    DeliveryHost h;
+    h.grant(7, 2, loaded().cargo);
+    h.grant(8, 3, {{k_soda, 5}});
+    CHECK_EQ(h.carried(), std::size_t{2});
+    const auto goods = h.release_everyone();
+    CHECK_EQ(goods.size(), std::size_t{2});
+    CHECK_EQ(total(goods[0]) + total(goods[1]), 41);
+    CHECK_EQ(h.carried(), std::size_t{0});
+    CHECK(!h.finish(7, 2).has_value()); // a late PalletDone places nothing twice
+    CHECK(h.release_everyone().empty());
+}
+
 TEST(delivery_finished_pallet_returns_its_goods_once)
 {
     DeliveryHost h;

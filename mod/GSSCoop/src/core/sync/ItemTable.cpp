@@ -160,4 +160,17 @@ std::vector<NetId> ItemTable::ids() const
     return out;
 }
 
+std::size_t ItemTable::unsettled(PlayerId local) const
+{
+    std::size_t n = 0;
+    for (const auto& [id, r] : m_items)
+    {
+        if (r.phase != ItemPhase::Resting && !(r.phase == ItemPhase::Held && r.owner == local))
+        {
+            ++n;
+        }
+    }
+    return n;
+}
+
 } // namespace gsscoop::core

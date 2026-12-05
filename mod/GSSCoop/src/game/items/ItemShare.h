@@ -38,6 +38,7 @@ class ItemShare final : public SyncSystem
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     void on_left(SyncContext& ctx, core::PlayerId id) override; // host
+    std::string unsaved() const override;
 
   private:
     void on_announce(SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& msg); // host

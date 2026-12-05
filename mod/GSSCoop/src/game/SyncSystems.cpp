@@ -148,6 +148,19 @@ void SyncSystems::stop()
     m_out.clear();
 }
 
+std::string SyncSystems::unsaved() const
+{
+    std::string out;
+    for (const Entry& e : m_list)
+    {
+        if (std::string part = e.system->unsaved(); !part.empty())
+        {
+            out += (out.empty() ? "" : ", ") + part;
+        }
+    }
+    return out;
+}
+
 void SyncSystems::update(RC::Unreal::UWorld* world, RC::Unreal::UObject* local_pawn, double now)
 {
     m_puppets.update(world, local_pawn, now);

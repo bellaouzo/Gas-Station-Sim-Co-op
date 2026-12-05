@@ -169,6 +169,17 @@ std::vector<StockCounts> DeliveryHost::release_all(PlayerId player)
     return out;
 }
 
+std::vector<StockCounts> DeliveryHost::release_everyone()
+{
+    std::vector<StockCounts> out;
+    for (auto& [truck, grant] : m_grants)
+    {
+        out.push_back(std::move(grant.cargo));
+    }
+    m_grants.clear();
+    return out;
+}
+
 void DeliveryHost::clear()
 {
     m_sent.clear();

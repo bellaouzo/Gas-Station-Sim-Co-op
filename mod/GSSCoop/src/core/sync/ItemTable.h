@@ -53,6 +53,8 @@ class ItemTable
     ItemStateMsg state_msg(NetId id, bool refused = false) const;
     std::vector<ItemSpawnMsg> snapshot() const;
     std::vector<NetId> ids() const;
+    // Items held or still moving, except the one in local's own hands: the host's save can't place them yet.
+    std::size_t unsettled(PlayerId local) const;
     std::size_t size() const { return m_items.size(); }
 
   private:

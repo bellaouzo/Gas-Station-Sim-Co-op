@@ -1,9 +1,11 @@
 #pragma once
 // Host: reads the save that holds the world being hosted, for clients that load it before joining.
 // Game thread only.
+#include "core/session/SaveFollowUp.h"
 #include "core/Types.h"
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -27,7 +29,7 @@ class SaveShare
         std::string file;
     };
 
-    // remembers which slot the game loads (GSSGameInstance:InitLoadGame)
+    // remembers which slot the game loads (GSSGameInstance:InitLoadGame) and notes every finished save
     void install(HookRegistry& hooks);
     void on_load_map();
     // the slot the game last started loading
@@ -40,14 +42,22 @@ class SaveShare
     // The save from save_now is not on disk yet and the wait has not run out.
     bool saving(double now);
 
+    // Every tick. After a save made while hosting with something still in clients' hands (unsaved), saves
+    // again once their hands are empty, also after the session ended.
+    void follow_up(bool hosting, const std::function<std::string()>& unsaved,
+                   const std::function<RC::Unreal::UObject*()>& context, double now);
+
   private:
     bool fresh_save_on_disk() const;
+    bool autosave(RC::Unreal::UObject* context);
 
     std::string m_loaded_slot;
     std::filesystem::file_time_type m_loaded_at{};
     std::filesystem::file_time_type m_save_started{};
     std::optional<double> m_save_deadline;
     double m_next_check{};
+    bool m_game_saved{};
+    core::SaveFollowUp m_follow_up;
 };
 
 } // namespace gsscoop::game

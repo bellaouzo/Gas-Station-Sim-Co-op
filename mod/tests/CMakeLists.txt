@@ -68,6 +68,7 @@ add_executable(GSSCoopTests
     test_tool_rows.cpp
     test_tool_log.cpp
     test_save_backups.cpp
+    test_save_follow_up.cpp
     test_wall_paint.cpp
     test_mail.cpp
     test_layout.cpp
@@ -84,6 +85,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/NetStats.cpp"
     "${COOP_SRC}/core/session/Outbox.cpp"
     "${COOP_SRC}/core/session/RoomCode.cpp"
+    "${COOP_SRC}/core/session/SaveFollowUp.cpp"
     "${COOP_SRC}/core/session/Session.cpp"
     "${COOP_SRC}/core/session/SessionHandshake.cpp"
     "${COOP_SRC}/core/session/SessionWorld.cpp"

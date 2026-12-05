@@ -61,6 +61,10 @@ class SyncSystem
     // on both sides
     virtual void on_left(SyncContext&, core::PlayerId) {}
 
+    // Host: what clients have in their hands that this world gets only once they put it down, so a save
+    // now would miss it ("1 pallet"); empty for nothing.
+    virtual std::string unsaved() const { return {}; }
+
     // one line on what it still holds, logged when a session ends; empty for nothing to say
     virtual std::string dump() const { return {}; }
     // Everything it holds, for the state dump (Co-op tab or Shift+F6). Game thread.

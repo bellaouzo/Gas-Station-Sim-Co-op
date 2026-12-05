@@ -12,6 +12,7 @@
 #include <format>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -19,6 +20,9 @@ namespace
 {
 
 constexpr const char* k_init_load_game = "/Script/GSS2.GSSGameInstance:InitLoadGame";
+// Fires once at the end of every save, autosaves and F5 included (traced).
+constexpr const char* k_save_progress =
+    "/Game/Blueprints/GSSGameInstance_BP.GSSGameInstance_BP_C:OnSaveGameProgressUpdated_Event_0";
 constexpr double k_save_wait = 5.0; // the client allows 10 s past its connect timeout for the answer
 constexpr double k_save_poll = 0.2;
 // File times come from a clock that only ticks every 15 ms or so, so a file written right after now()
@@ -45,11 +49,24 @@ void SaveShare::install(HookRegistry& hooks)
         m_loaded_slot = narrow(std::wstring_view(slot->data, static_cast<std::size_t>(slot->num - 1)));
         log_info("saves", "the game is loading save slot " + m_loaded_slot);
     });
+    hooks.post(k_save_progress, "saves", [this](HookCall& call) {
+        if (call.get<bool>("SaveGameCompleted").value_or(false))
+        {
+            m_game_saved = true;
+        }
+    });
 }
 
 void SaveShare::on_load_map()
 {
     m_loaded_at = std::filesystem::file_time_type::clock::now();
+    m_game_saved = false;
+    if (m_follow_up.waiting())
+    {
+        log_warn("saves", "a map is loading before the save could be made again; the last save misses what "
+                          "clients had in their hands");
+    }
+    m_follow_up.reset();
 }
 
 std::optional<SaveShare::Save> SaveShare::load(std::string& error) const
@@ -78,26 +95,62 @@ bool SaveShare::save_now(RC::Unreal::UObject* context, double now)
     {
         return true; // one save serves everyone who asked meanwhile
     }
-    auto* library = RC::Unreal::UObjectGlobals::StaticFindObject<RC::Unreal::UObject*>(
-        nullptr, nullptr, STR("/Script/GSS2.Default__GameManagerLibrary"));
-    if (!library || !context)
-    {
-        log_warn("saves", "can't save before sending the world (GameManagerLibrary not found); sending the last save");
-        return false;
-    }
-    // F5 calls this with the player and no quest; the save is written before it returns.
-    FunctionCall save(library, STR("AutoSave"));
-    save.set("WorldContextObject", context);
-    save.set("ForceSave", false);
     m_save_started = std::filesystem::file_time_type::clock::now() - k_clock_slack;
-    if (!save.invoke())
+    if (!autosave(context))
     {
-        log_warn("saves", "could not call GameManagerLibrary:AutoSave; sending the last save");
+        log_warn("saves", "could not save before sending the world; sending the last save");
         return false;
     }
     m_save_deadline = now + k_save_wait;
     m_next_check = now;
     return true;
+}
+
+// F5 calls this with the player and no quest; the save is written before it returns.
+bool SaveShare::autosave(RC::Unreal::UObject* context)
+{
+    auto* library = RC::Unreal::UObjectGlobals::StaticFindObject<RC::Unreal::UObject*>(
+        nullptr, nullptr, STR("/Script/GSS2.Default__GameManagerLibrary"));
+    if (!library || !context)
+    {
+        log_warn("saves", "GameManagerLibrary or the player not found; can't save");
+        return false;
+    }
+    FunctionCall save(library, STR("AutoSave"));
+    save.set("WorldContextObject", context);
+    save.set("ForceSave", false);
+    if (!save.invoke())
+    {
+        log_warn("saves", "could not call GameManagerLibrary:AutoSave");
+        return false;
+    }
+    return true;
+}
+
+void SaveShare::follow_up(bool hosting, const std::function<std::string()>& unsaved,
+                          const std::function<RC::Unreal::UObject*()>& context, double now)
+{
+    if (std::exchange(m_game_saved, false) && (hosting || m_follow_up.waiting()))
+    {
+        const std::string missing = hosting ? unsaved() : std::string();
+        m_follow_up.on_game_saved(!missing.empty());
+        log_info("saves", missing.empty() ? std::string("the game saved; nothing was left in clients' hands")
+                                          : std::format("the game saved while clients still had {}; saving again "
+                                                        "once they put it down",
+                                                        missing));
+    }
+    if (!m_follow_up.waiting() || !m_follow_up.due(hosting && !unsaved().empty(), now))
+    {
+        return;
+    }
+    if (!autosave(context()))
+    {
+        m_follow_up.failed(now);
+        log_warn("saves", std::format("could not save again; trying again in {:.0f} s", core::SaveFollowUp::k_retry));
+        return;
+    }
+    m_follow_up.started();
+    log_info("saves", "clients put everything down; saved again");
 }
 
 bool SaveShare::saving(double now)

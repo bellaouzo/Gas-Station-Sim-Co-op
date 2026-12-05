@@ -86,6 +86,12 @@ void ItemShare::stop()
     m_seq = 0;
 }
 
+std::string ItemShare::unsaved() const
+{
+    const std::size_t n = m_running && host() ? m_table.unsettled(m_local) : 0;
+    return n ? std::format("{} item{} in hand or in the air", n, n == 1 ? "" : "s") : std::string();
+}
+
 void ItemShare::update(UWorld* world, UObject* pawn, double now)
 {
     if (!m_running)

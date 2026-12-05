@@ -113,6 +113,15 @@ void DeliveryShare::stop()
     {
         m_status.clear(m_orders.game_state(m_now));
     }
+    if (m_running && m_role == core::Role::Host)
+    {
+        // The carriers' games go back to the menu without them, so the goods would be in nobody's world.
+        for (const auto& cargo : m_host.release_everyone())
+        {
+            log_info(k_system, "the session ended while a client carried a pallet");
+            give_back(core::k_no_entity, cargo, false);
+        }
+    }
     if (m_running && m_role == core::Role::Client)
     {
         for (auto& [id, a] : m_applied)
@@ -148,6 +157,12 @@ std::string DeliveryShare::dump() const
         out += std::format("{}{} pallets still carried by clients", out.empty() ? "" : "; ", m_host.carried());
     }
     return out;
+}
+
+std::string DeliveryShare::unsaved() const
+{
+    const std::size_t n = m_running && m_role == core::Role::Host ? m_host.carried() : 0;
+    return n ? std::format("{} delivery pallet{}", n, n == 1 ? "" : "s") : std::string();
 }
 
 void DeliveryShare::tick(SyncContext& ctx)

@@ -1,7 +1,7 @@
 # Save system
 
-> **Status:** syncing (joining loads the host's save, protocol 20, `game/session/WorldJoin`; clients' own saves are guarded, `game/session/ClientSaves`; F9 is blocked on joined clients, and clients go back to the main menu when they leave. The host saves right before sending its world. The host's save doesn't record co-op state yet). Sources: dumps and bytecode, plus traces of three autosaves, F5, F9, a manual save and an overwrite, and Continue from the menu; the autosave cadence read from the save folder; delete and game start are not traced).
-> **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump/GSS2.hpp`, `UHTHeaderDump/GSS2/Public/GSSGameInstance.h`, `bytecode/`), `research/traces/2026-12-01_pc-order-and-delivery.log` (94.237), `2026-12-01_patience-unserved.log` (215.006), `2026-12-02_save-f5.log`, `2026-12-02_load-f9.log`, `2026-12-02_save-manual-new-and-overwrite.log`, `2026-12-02_continue-from-menu.log`, `2026-12-02_fuel-order-tanker-pour.log` (116.381), the mod's `SaveShare`, `ClientSaves`, `WorldSave`, `SaveGuard`, `WorldJoin`. Menu widget offsets are in `ui.md` ("Save loading").
+> **Status:** syncing (joining loads the host's save, protocol 20, `game/session/WorldJoin`; clients' own saves are guarded, `game/session/ClientSaves`; F9 is blocked on joined clients, and clients go back to the main menu when they leave. The host saves right before sending its world. The host's own saves hold what clients changed: see "What the host's save holds"; a save made while a client carries something is followed by one more once it is put down, `SaveShare`, `core/session/SaveFollowUp`; per-player state is not kept). Sources: dumps and bytecode, plus traces of three autosaves, F5, F9, a manual save and an overwrite, and Continue from the menu; the autosave cadence read from the save folder; delete and game start are not traced).
+> **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump/GSS2.hpp`, `UHTHeaderDump/GSS2/Public/GSSGameInstance.h`, `bytecode/`), `research/traces/2026-12-01_pc-order-and-delivery.log` (94.237), `2026-12-01_patience-unserved.log` (215.006), `2026-12-02_save-f5.log`, `2026-12-02_load-f9.log`, `2026-12-02_save-manual-new-and-overwrite.log`, `2026-12-02_continue-from-menu.log`, `2026-12-02_fuel-order-tanker-pour.log` (116.381), the mod's `SaveShare`, `ClientSaves`, `WorldSave`, `SaveGuard`, `WorldJoin`, and every `docs/systems/*.md` "Implemented" section (for the audit of what the host's save holds). Menu widget offsets are in `ui.md` ("Save loading").
 > **Needed by:** "Host saves before sending its world to a joiner", "Crash recovery of client saves makes Continue load a blank world", the Save, Load & Join-in-Progress list.
 
 ## Summary
@@ -17,6 +17,8 @@ Key findings:
 - **`GameMapName` is the slot name** (the file stem, e.g. `AutoSave13_DM`), not a map. The map is `FSavedSlotStruct.LevelName`. An empty name means a new slot.
 - **F9 and Continue load the newest save**: `GSSGameInstance:GetLastSaveGame`, then `GSSGameInstance:InitLoadGame(<newest slot>)`.
 - **The slot list is read once and kept in memory** at `UGSSGameInstance.SaveSlots` (0x220). No Blueprint reloads it. `GSSGameInstance:TryRegenerateSaveSlots` (native, returns bool) has no Blueprint caller and is the best lead for reloading it.
+- **The host's save already holds almost everything clients do** (audit below): every synced system applies a client's change to the host's own game objects (shelves, warehouse, wallet, tank, buildings, placed pieces, litter, bins, walls, doors, quests), and the native `Save*` parts read those objects. What it can't hold is what is still in a client's hands: a delivery pallet (its goods are in no inventory on the host until the drop) and products in hand or in the air (the host's copy floats where the client's hand is).
+- **No hook runs before a save gathers its data.** Autosaves start natively; the only Blueprint calls inside a save are `IsDennisClass_Helper` per AI human (order against the other `Save*` parts unknown) and the progress event at the end. `AGSSGameState.OnGameSaveStarted` exists and `LiftBox_C` binds it (static), but nothing else does. So the mod can't put clients' things into the world just before a save; it saves again after.
 
 ## Classes
 
@@ -154,9 +156,9 @@ F9 worked in a normal session, so it is not debug only. `GSSFunctionLibrary:GetD
 | Function | Pre/Post | Use |
 |---|---|---|
 | `GSSGameInstance:InitLoadGame` | pre | Already used: remember the loaded slot (`SaveShare`). Fires for Continue and F9 too (traced) |
-| `GSSGameInstance_BP_C:OnSaveGameProgressUpdated_Event_0` | post | **Every save, native ones too** (traced: autosave, F5, manual), always `(1, 1, True)` once. Host: note "fresh save on disk" and read `GSSGameInstance:GetPathToLatestSave`. Client: log that the game saved during co-op |
+| `GSSGameInstance_BP_C:OnSaveGameProgressUpdated_Event_0` | post | **Used** (`SaveShare`): every save, native ones too (traced: autosave, F5, manual), always `(1, 1, True)` once. The host checks what clients still held and saves again later if needed |
 | `GSSGameInstance:SaveGame` | call | Not used: `AutoSave` below writes a new file without naming a slot. `GameMapName=""` makes a new slot; a slot name replaces that slot with a new file. Only BP-started saves reach a hook on it (traced) |
-| `GameManagerLibrary:AutoSave` | call | Used: the host saves with it before serving a joiner (`SaveShare::save_now`). F5 passes `ForceSave=False` and writes a new `AutoSave<n+1>` (traced). What `ForceSave=true` changes is unknown |
+| `GameManagerLibrary:AutoSave` | call | Used: the host saves with it before serving a joiner (`SaveShare::save_now`) and after a save that missed what clients held. F5 passes `ForceSave=False` and writes a new `AutoSave<n+1>` (traced). What `ForceSave=true` changes is unknown |
 | `GSSGameInstance:GetPathToLatestSave` | call | Host: the file to send, instead of guessing from file times |
 | `GSSGameInstance_BP_C:OnFinishGameLoaded_Event_0` | post | Client: the host's world finished loading; `WorldJoin` could rejoin here instead of polling. Fires after every `InteractableActor:SetActorLevel(bLoadedFromSaveGame=True)` (traced) |
 | `WBP_SaveSlot_C:LoadSlot`, `PlayerCharacter_BP_C:InpActEvt_F9_K2Node_InputKeyEvent_8`, `DarkPortal_BP_C:ContinueJourney` | pre | Client: block loading another save or travelling while joined. F9 is blocked while joined and from leaving until the next map load (`CoopController`) |
@@ -171,7 +173,8 @@ F9 worked in a normal session, so it is not debug only. `GSSFunctionLibrary:GetD
 | The world a joiner loads | host | Load the host's file through Continue (done) |
 | When the shared world is saved | host (autosave, manual, F5) | Their own saves are set aside by `SaveGuard`. Block manual save, F5 and F9 while joined. F9 reloads the newest file, which on a client leaves the shared world |
 | Client autosave timer | client, natively | Let it run; the files go to `set-aside` (no hook reaches the native timer). Writing `AGSS2GameMode.TimeToAutoSave` could stop it *(untested)* |
-| Player position, wallet, inventory in the save | host's player only (`FPlayerSave`) | Nothing of the client's is saved anywhere. On every join a client starts from the host's save |
+| Player position, wallet, inventory in the save | host's player only (`FPlayerSave`) | Nothing of the client's own is saved anywhere. On every join a client starts from the host's save |
+| Shared things clients change | host's world, saved by the host | Pallets and items in their hands are saved once put down (follow-up save) |
 | Stats and achievements (`GSS_Stats_*`, `AchievementProfile*`) | each machine | Not guarded, so a client keeps stats and achievements earned in co-op *(open: intended?)* |
 | Random outcomes stored in the save | host (they were rolled before the save) | Loading the host's file gives the host's rolls (trunk loot, cars on the way) |
 
@@ -210,6 +213,42 @@ The Host tools' "Restore test save" row (`SaveTools`, `CoopTools.cpp`) puts a `S
 - **Not used:** `GSSGameInstance:TryRegenerateSaveSlots`. It is private, native and has no Blueprint caller; it may rebuild the list from the files and write `SaveSlots.sav`, which would lose the restored list's order and names. Loading the file is the known engine path.
 - **Not verified in game** yet: that `GetLastSaveGame` picks the newest row by `RealTime` (it may use `IndexSlot` or the last row), and that the Continue button is enabled when the old list was empty.
 
+### What the host's save holds (audit, static)
+
+How each synced system's client changes reach the host's world, and so its save. "Saved" means the change is made on a real game object on the host, which a native `Save*` part writes; whether those parts also pick up actors the mod spawned is the open point marked *(hypothesis)*.
+
+| System | Client change on the host | In the host's save |
+|---|---|---|
+| Wallet (`MoneyShare`) | `MoneyDelta` applied to the host's `PlayerState` | saved (`FPlayerSave.TotalMoney`, `SavedInventory.money`) |
+| Clock (`ClockShare`) | host-owned | saved |
+| Shelves (`ShelfShare`) | `AddProduct` / `RemoveProduct` on the host's shelves | saved (`SavedShelves`) |
+| Warehouse (`WarehouseShare`) | `AddSoftItem` / `RemoveSoftItem` on the host's inventory | saved |
+| Fuel tank, valve, price (`FuelTankShare`, `FuelValve`, `FuelPriceShare`) | host's tank and board | saved |
+| Products ordered by a client (`OrderForward`) | put into the host's `ProductsInventory`, truck class into `AIManager.ComingVehicles` | saved (`FGameStateSave.ProductsInventory`, `UGSSSaveGame.ComingVehicles`). The mod's 90 s fallback timer is not saved; after a reload the queued truck brings the goods |
+| Fuel ordered by a client (`FuelOrderForward`) | host's pending fuel, tanker queued | saved (`FuelToDelivery`, `ComingVehicles`); the 90 s pour timer is not |
+| Delivery pallet carried by a client (`DeliveryShare`) | goods leave the host's truck on the grant and reach its warehouse only on `PalletDone` or the carrier leaving | **missed** by a save in between (now followed by another save). Also lost when the host's session ended mid-carry (`stop` dropped the grant); **fixed**, see below |
+| Products and trash in hand, dropped, thrown (`ItemShare`) | the host spawns its own copy (`ItemReplicas`) and moves it | dropped or thrown: saved where it lies *(hypothesis: `SaveItems` writes every product, mod-spawned copies included; `GSSGameState.Products` is native-only, no Blueprint touches it)*. In a client's hand or in the air: saved where the client's hand was, floating; **now followed by another save** once it lands |
+| Placed shelves and decorations (`PlacementShare`) | the host spawns the same class at that transform | saved *(hypothesis, the open point in `building.md`: whether `SaveShelves` / `SaveDecorations` pick up a spawned copy)* |
+| Trash and dirt (`LitterShare`), bins (`BinShare`), graffiti, wall paint (`WallPaintShare`) | host spawns or removes its own pieces, empties its bins, `LoadWallColor` on its walls | saved (`TrashItems`, `SavedNewTrash`, decals, `SavedTrashBin`, `SavedWalls`) *(hypothesis for spawned copies, as above)* |
+| Buildings, bought maps, decoration buys (`BuildingShare`, `MapPurchases`) | the host runs the real upgrade or unlock | saved (`SavedGasStation`, `UnlockedMaps`) |
+| Doors, levers, switches (`ToggleShare`) | the host flips its own | saved (`SavedDoors`, `SavedSwitches`) |
+| Quests, mail (`QuestShare`, `MailShare`) | host-owned; client reports counted on the host | saved |
+| Customers, checkout, fills (`CustomerShare`, `RemoteCheckout`) | host's customers; a client's result is paid on the host | saved. A checkout or fill still running is not: the customer keeps its basket and the save brings it back waiting |
+| Trunk loot (`TrunkShare`) | the host empties its own trunk on the grant; money goes to the shared wallet | trunk and money saved. The items and cards go into the looting client's own inventories, which no save keeps *(hypothesis: if the player's `ItemInventory` is the warehouse, `WarehouseShare` brings the items to the host)* |
+| Tools in hand (`ToolCarry`), the bag tool's fill, jerry can | each player's own | not saved for clients (per player, see below) |
+| Players | puppets answer `IsDennisClass_Helper` and are left out | the host's position and inventory only |
+
+Per-player state (a client's position, what it holds, its trunk cards, stats and achievements) is not kept anywhere: `FPlayerSave` has room for one player, and every save writes a new numbered file (`AutoSave<n>`, `GameSave_<n>`), so a sidecar file would have to follow the newest file and be matched to whichever save is loaded later. Not done.
+
+### Implemented: host save includes co-op state (`SaveShare`, `core/session/SaveFollowUp`)
+
+- **Every finished save is noticed:** a post hook on `GSSGameInstance_BP_C:OnSaveGameProgressUpdated_Event_0` with `SaveGameCompleted = true` (one per save, autosaves and F5 included, traced) sets a flag; the next tick handles it.
+- **What a save missed:** while hosting, the host asks every sync system what clients still hold that its world gets only later (`SyncSystem::unsaved`): `DeliveryShare` counts pallets granted and not yet dropped, `ItemShare` counts items held or moving (`core::ItemTable::unsettled`), except one in the host's own hands, which the game saves as in solo play. Log: `the game saved; nothing was left in clients' hands` or `the game saved while clients still had 1 delivery pallet, 2 items in hand or in the air; saving again once they put it down`.
+- **Saving again:** once nothing has been in clients' hands for 2 s, the host saves the F5 way (`GameManagerLibrary:AutoSave`, the call the join uses), a new `AutoSave<n+1>`, which Continue loads as the newest. Log: `clients put everything down; saved again`, then the usual `the game saved; ...` line for that save. A save made meanwhile with nothing in flight (an autosave, the join's save) ends the wait. If the call fails it is tried again after 30 s.
+- **Session end:** the host's `DeliveryShare::stop` now puts the goods of every pallet still carried into its warehouse (`the session ended while a client carried a pallet`, then `... went straight into the warehouse`); before, they were dropped. Items still moved by clients already fall by physics at the end (`ItemReplicas::clear(true)`). A follow-up save still waiting runs after the session ends too, as long as the world stays; a map load cancels it with `a map is loading before the save could be made again; ...`.
+- **Not covered:** a save the host makes right before quitting or loading the menu while a client still carries something keeps the old state for those things, since there is no world left to save again. A manual save to a named slot is followed by an autosave, so that slot itself still lacks them; Continue loads the newer autosave.
+- *Hypotheses:* that `SaveGameCompleted` fires after the data is gathered (the name and the single event say so), and the spawned-copy points in the table above.
+
 ## Randomness
 
 No `KismetMathLibrary:Random*` or `RandomStream` calls in the save-related Blueprints (`GSSGameInstance_BP_C`, `WBP_SaveSlot_C`, `WBP_SaveScreen_C`, `ConfirmSaveLoad_WBP_C`, `DarkPortal_BP_C`, `WBP_SaveInProgress_C`, `WBP_ReportTool_C`, `DemoMapkaSaveGameActor_BP_C`). The save stores rolled results (`SavedMask`, `ComingVehicles`, the Airstrip `FSavedRandomDialoguesManager`), so a loaded save replays the host's rolls instead of making new ones. Native `Load*` code was not checked for rolls (for example the Airstrip planes' `Random*Randoms`).
@@ -226,6 +265,8 @@ No `KismetMathLibrary:Random*` or `RandomStream` calls in the save-related Bluep
 - [ ] **Trace:** finish a quest step. Watch `GameManagerLibrary:AutoSave` and `OnSaveGameProgressUpdated_Event_0` to see whether quests trigger autosaves. One data point: the garage upgrade in `2026-12-02_workshop-restore-upgrade.log` finished a quest (`ObjectiveBase:FinishObjective`, `QuestSubsystem:OnQuestFinishedInternal` at 25.967) with no save, but other quests may differ.
 - [ ] Does `SaveGame(..., AutoSave=true)` ignore `GameMapName` and number its own file? Partly answered: `AutoSave` numbers its own file, and a named manual `SaveGame` replaces the slot with a new number. A named call with `AutoSave=true` is not traced.
 - [ ] What does `AutoSave(ForceSave=False)` skip? If it refuses in some state (a game option, a cutscene), joiners wait 5 s and get the last save. `ForceSave=true` is untested.
+- [ ] **Test:** does a save hold copies the mod spawned? Client drops a product and places a shelf, host saves, everyone quits, host loads solo: both should be there. If not, the host's copies need registering where `SaveItems` / `SaveShelves` look (`GSSGameState.Products`, `PlaceableActors`).
+- [ ] Per-player data (a client's position and held items on rejoin). Needs a sidecar that follows the numbered save files; not started.
 - [ ] Is a host save safe while a client holds a lock or a customer is mid-checkout? The host's own autosave already runs mid-session, and the join save is the same call. The save captures in-progress tasks; the joiner loads them and the mod then removes its own customers.
 - [ ] Should `SaveGuard` also guard `GSS_Stats_*` and `AchievementProfile*`? New fact: they are rewritten with every save (F5 and manual traced), so a client writes them on each of its own autosaves during co-op. The design decision is still open.
 - [ ] Can the slot list's DLC data trip `Check DLCCompability` when the host file needs DLCs that the client's own slot row doesn't list?

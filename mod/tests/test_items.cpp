@@ -102,6 +102,28 @@ TEST(items_a_leaving_players_items_go_to_the_host)
     CHECK_EQ(t.find(9)->owner, PlayerId{3});
 }
 
+TEST(items_unsettled_counts_what_a_save_would_miss)
+{
+    ItemTable t;
+    t.put(7, resting());
+    t.put(8, resting());
+    t.put(9, resting());
+    CHECK_EQ(t.unsettled(k_host_player), std::size_t{0});
+    t.update(k_host_player, 7, ItemPhase::Held, k_here, k_level); // the host's own hands: its game saves it
+    CHECK_EQ(t.unsettled(k_host_player), std::size_t{0});
+    t.update(2, 8, ItemPhase::Held, k_here, k_level);
+    t.update(3, 9, ItemPhase::Held, k_here, k_level);
+    t.update(3, 9, ItemPhase::Moving, k_here, k_level);
+    CHECK_EQ(t.unsettled(k_host_player), std::size_t{2});
+    t.update(k_host_player, 7, ItemPhase::Moving, k_here, k_level); // thrown: lands in a moment
+    CHECK_EQ(t.unsettled(k_host_player), std::size_t{3});
+    t.update(k_host_player, 7, ItemPhase::Resting, k_here, k_level);
+    t.update(2, 8, ItemPhase::Moving, k_here, k_level);
+    t.update(2, 8, ItemPhase::Resting, k_here, k_level);
+    t.update(3, 9, ItemPhase::Resting, k_here, k_level);
+    CHECK_EQ(t.unsettled(k_host_player), std::size_t{0});
+}
+
 TEST(items_snapshot_and_state_messages_are_valid)
 {
     ItemTable t;

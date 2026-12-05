@@ -101,6 +101,13 @@ void CoopController::tick()
     {
         m_sync.sweep_puppets(now);
     }
+    m_save_share.follow_up(
+        m_session && m_session->role() == core::Role::Host, [this] { return m_sync.unsaved(); },
+        [this, now]() -> RC::Unreal::UObject* {
+            RC::Unreal::UObject* pawn = m_local.pawn(now);
+            return pawn ? pawn : m_local.world(now);
+        },
+        now);
     if (!m_session)
     {
         return;

@@ -54,6 +54,7 @@ class DeliveryShare final : public SyncSystem
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     void on_left(SyncContext& ctx, core::PlayerId id) override; // host
     std::string dump() const override;
+    std::string unsaved() const override;
 
   private:
     struct Applied

@@ -83,6 +83,8 @@ class SyncSystems
     const PuppetManager& puppets() const { return m_puppets; }
     core::ActionHost& action_host() { return m_actions.host(); }
     std::vector<NameTag> name_tags() const { return m_puppets.name_tags(); }
+    // Host: what clients still carry that a save made now would miss, joined with commas; empty for nothing.
+    std::string unsaved() const;
     // messages for the local player raised since the last call
     std::vector<Notice> take_notices() { return m_notices.take(); }
 

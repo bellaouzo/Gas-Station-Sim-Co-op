@@ -53,6 +53,8 @@ class DeliveryHost
     std::optional<StockCounts> finish(NetId truck, PlayerId player);
     // A leaving player's pallets; the host places their goods itself.
     std::vector<StockCounts> release_all(PlayerId player);
+    // Every pallet still carried, when the session ends.
+    std::vector<StockCounts> release_everyone();
     std::size_t carried() const { return m_grants.size(); }
     void clear();
 
