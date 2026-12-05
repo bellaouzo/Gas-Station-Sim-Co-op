@@ -4,9 +4,12 @@
 #include "core/Types.h"
 #include "MsgType.h"
 
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <tuple>
+#include <vector>
 
 namespace gsscoop::core
 {
@@ -55,6 +58,57 @@ struct WorkerEnergyMsg
 
     static constexpr auto k_fields = std::tuple{&WorkerEnergyMsg::id, &WorkerEnergyMsg::energy};
     bool valid() const { return id != k_no_entity && energy >= 0 && energy <= k_max_worker_energy; }
+};
+
+// A job slot with nothing assigned.
+inline constexpr std::uint8_t k_job_none = 255;
+inline constexpr std::size_t k_max_worker_jobs = 2;
+inline constexpr std::size_t k_max_roster_workers = 64;
+inline constexpr std::size_t k_max_job_path = 200;
+
+// One of a worker's two job slots (FAssignedTasksInfo): the EEmployeeTask, whether it is switched on, and the
+// job class as the game keeps it (a soft class path).
+struct WorkerJob
+{
+    std::uint8_t task{k_job_none};
+    bool active{};
+    std::string path;
+
+    static constexpr auto k_fields = std::tuple{&WorkerJob::task, &WorkerJob::active, &WorkerJob::path};
+    bool valid() const { return path.size() <= k_max_job_path; }
+    bool operator==(const WorkerJob&) const = default;
+};
+
+// What the schedule tab shows for one worker (UEmployeeShift and the pawn's wage owed).
+struct WorkerPlan
+{
+    NetId id{k_no_entity}; // the worker's id from WorkerSpawn
+    std::uint8_t shift{};  // EShiftType
+    bool autopay{};
+    std::uint8_t priority{}; // CurrentTaskPriority
+    float owed{};            // AICharacterBase.CurrentMoneyEarned
+    std::vector<WorkerJob> jobs;
+
+    static constexpr auto k_fields = std::tuple{&WorkerPlan::id,       &WorkerPlan::shift, &WorkerPlan::autopay,
+                                                &WorkerPlan::priority, &WorkerPlan::owed,  &WorkerPlan::jobs};
+    bool valid() const
+    {
+        return id != k_no_entity && shift <= 1 && priority < k_max_worker_jobs && std::isfinite(owed) && owed >= 0.f &&
+               owed < 1.0e9f && jobs.size() <= k_max_worker_jobs;
+    }
+    bool operator==(const WorkerPlan&) const = default;
+};
+
+// Host: the whole roster as the schedule tab lists it, on every change and to joiners. Each entry is a
+// worker WorkerSpawn announced; the client's own list is made to match.
+struct WorkerRosterMsg
+{
+    static constexpr MsgType k_type = MsgType::WorkerRoster;
+    std::vector<WorkerPlan> workers;
+
+    static constexpr auto k_fields = std::tuple{&WorkerRosterMsg::workers};
+    bool valid() const { return workers.size() <= k_max_roster_workers; }
+    bool operator==(const WorkerRosterMsg&) const = default;
 };
 
 } // namespace gsscoop::core

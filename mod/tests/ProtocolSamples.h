@@ -249,6 +249,16 @@ inline std::vector<core::Message> every_message()
         WorkerGoneMsg{31},
         WorkerEnergyMsg{31, 640},
         WorkerEnergyMsg{32, 0},
+        WorkerRosterMsg{
+            {WorkerPlan{31,
+                        1,
+                        true,
+                        0,
+                        42.5f,
+                        {WorkerJob{1, true, "/Game/Blueprints/AI/Humans/Employees/Employee_Cash.Employee_Cash_C"},
+                         WorkerJob{k_job_none, false, ""}}},
+             WorkerPlan{32, 0, false, 1, 0.f, {}}}},
+        WorkerRosterMsg{},
     };
 }
 

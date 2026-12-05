@@ -46,6 +46,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         // The host's workers, where its own are posed from the host's or replaced by replicas.
         {&m_worker_share, [](const Config& c) { return c.share_customers; }, false},
         {&m_worker_stats, [](const Config& c) { return c.share_customers && c.mirror_host_values; }, false},
+        // The PC's hiring and schedule tabs follow the host's workers.
+        {&m_worker_plans, [](const Config& c) { return c.share_customers; }, false},
         {&m_notifications, [](const Config&) { return true; }, false},
         // The trunks of the host's cars; a client's own trunk rolls are skipped with shared customers.
         {&m_trunks, [](const Config& c) { return c.share_customers; }, false},

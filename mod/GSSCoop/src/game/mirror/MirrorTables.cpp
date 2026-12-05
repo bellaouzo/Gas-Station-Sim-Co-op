@@ -25,6 +25,8 @@ constexpr FieldEntry k_fields[] = {
      "CurrentMoneyEarned,TotalMoneyEarnedForSelf,TotalMoneyEarnedForPlayer,TotalWorkTime,TotalBreakTime,LeftCooldown,"
      "PremiumCooldown,TotalHappy,TotalAngry,EmployeeSkills",
      2.0, nullptr, nullptr},
+    // docs/systems/workers.md: the hire tab builds its cards from this list when it opens.
+    {"worker offers", Target::Singleton, L"Event_NewEmployee_C", "CurrentEmployee", 1.0, nullptr, nullptr},
 };
 
 // docs/systems/fuel.md: clients apply the host's price by calling SetFuelSellPrice themselves. The
