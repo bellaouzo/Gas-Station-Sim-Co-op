@@ -161,6 +161,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 | Tools in hand | The tool another player holds (trash bag, broom, jerry can, hammer and the rest) shows in their character's right hand, and moves when they use it (sweeping, painting, hammering). Only its look is shared. | `ShareItems` |
 | Trash and dirt | Litter, footprints and other dirt, and full trash bags, are the host's: everyone sees the same pieces and the same dirt meters, and cleaning one up removes it for everyone. Trash and bags in hand show for everyone like products. Trash bins show the same fill for everyone and can only be emptied once. Graffiti looks the same everywhere, and painting over it removes it for everyone. | `ShareCustomers` |
 | Car wash | The pump's water pressure, the car in each wash bay and its wash progress are the host's. Pump trash appears once, from the host. A client can wash a host customer's car with the pistol, and the host pays once and the customer leaves for everyone. Another player's washing doesn't show on the car yet. | `ShareCustomers` |
+| Unlocks | Features, tabs and buildings the host unlocks during a session (from quests or upgrades) unlock for everyone. | always on |
 | Register wear | The register gets dirty from scanning and is cleaned with the sponge the same way for everyone. Whoever scans or scrubs, the host keeps the value, and a player who joins later sees it. | `ShareCustomers` |
 
 ### Not synced yet
