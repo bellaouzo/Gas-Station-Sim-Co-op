@@ -35,6 +35,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_fuel_orders, [](const Config& c) { return c.share_fuel_tank && c.share_customers; }, false},
         {&m_locks, [](const Config& c) { return c.lock_stations; }, false},
         {&m_nozzles, [](const Config& c) { return c.sync_players; }, false},
+        {&m_watch, [](const Config& c) { return c.sync_players; }, false},
         {&m_items, [](const Config& c) { return c.share_items; }, false},
         {&m_tools, [](const Config& c) { return c.share_items; }, false},
         // Replicas only replace customers the client no longer spawns itself.
@@ -75,6 +76,16 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
     {
         e.system->routes(m_router);
     }
+}
+
+std::vector<NameTag> SyncSystems::name_tags() const
+{
+    std::vector<NameTag> tags = m_puppets.name_tags();
+    for (NameTag& tag : tags)
+    {
+        tag.activity = m_watch.activity(tag.id);
+    }
+    return tags;
 }
 
 void SyncSystems::install(HookRegistry& hooks, bool suppress_client_logic)

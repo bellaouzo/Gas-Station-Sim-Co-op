@@ -11,6 +11,7 @@
 #include "game/ui/hud/HudFrame.h"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
@@ -34,6 +35,8 @@ class PuppetManager
     void add(const core::PlayerInfo& player);
     void remove(core::PlayerId id);
     void push(const core::PlayerTransform& transform, double now);
+    // Turns the puppet towards target (a register or a car being fuelled) instead of the player's own yaw.
+    void face(core::PlayerId id, std::optional<core::Vec3> target);
 
     // Spawns missing puppets, then moves each one to its interpolated pose. local_pawn is only used
     // to put the puppet's feet where the remote player's capsule stands.
@@ -76,6 +79,7 @@ class PuppetManager
         float speed{}; // smoothed, horizontal
         bool running{};
         float walk_rate{-1.f}; // last one set, -1 for none yet
+        std::optional<core::Vec3> face;
         AnimStateWriter anim;
     };
 

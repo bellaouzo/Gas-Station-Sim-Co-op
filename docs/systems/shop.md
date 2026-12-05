@@ -145,7 +145,7 @@ Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `Mini
 | Who operates the register (one at a time) | **host** lock table | **Shipped** (`StationLocks`) |
 | Which customer is served and their basket | **host** (customers are host-only) | **Shipped:** stage the host customer as a replica in the local queue and fill the basket from `CheckoutBasket` |
 | The host customer while a client serves it | **host** | Planned: the host calls `TaskBase:StartAssistant` on its `GoToCash_C` when a client claims the register for it, so the host's game treats it as being served (see "Host side of a client checkout") |
-| Belt spawn timing, product physics, scan success or fail | **the serving player's machine** (local minigame) | Run the minigame locally. Watchers see the operator only (belt not mirrored) |
+| Belt spawn timing, product physics, scan success or fail | **the serving player's machine** (local minigame) | Run the minigame locally. Watchers get a look-only copy of the counter (`CheckoutWatch`, below) |
 | Checkout result (`TaskResult`, money) | serving machine computes it with the game's own minigame; **host applies** it (`OnFinishedTask`, then `FinishBeginTask`) | **Shipped:** send `CheckoutResult` (money 0 to 100000, `docs/protocol.md`); never pay locally |
 | Wallet, station stats, popularity | **host** | `money.md`, `customers.md` |
 | Product sell prices | nobody: fixed per product class (see "Prices") | Nothing |
@@ -190,6 +190,15 @@ Not covered yet:
 - **Host payout:** if the customer still has its `GoToCash_C` task at that register and the host isn't serving it, the host calls `OnFinishedTask(GoToCash_C, SHOP_CUSTOMER_SERVED, result, money)` on it, which pays into the shared wallet and changes popularity, then `FinishBeginTask(result)` on its task, so it reacts and leaves like after a local checkout.
 - **Cleanup:** when the host customer's task moves on (after the checkout, if one is running), or it despawns, or the session ends, the client calls `LeaveQueue` on its register, empties the replica's inventory and clears its task.
 - **Not yet:** pumps. Untested in game: whether the native minigame accepts a replica with a spawned task, and what the game does with the replica after its fake task ends.
+
+### Implemented: watching other players' checkouts (`CheckoutEvent` 250, `CheckoutItems` 251, `game/shop/checkout/CheckoutWatch`)
+
+Before this, other players only saw the customer wait, then pay and leave. Now the player running a register streams its counter, the host relays it, and everyone else follows it item by item. Nothing on the watching side pays, counts stock or touches its own register's basket or minigame.
+- **Sender (any machine whose register has `bMinigameActive`):** ten times a second `WatchReads` reads that register: the counters `CurrentMinigameProducts` / `CurrentMinigameScannedProducts` / `CurrentMinigameFailedProducts`, and every product actor in `SpawnedActors`, `ItemsToScan`, `ProductsInBag` and `ItemBeingHeld`, each with its class, scale and world pose (flags: in hand, bagged, hidden). `core::CheckoutFeed` gives each actor a slot and turns the readings into events: `Begin`, `ItemAdded` (slot, class path, scale), `ItemGone` (failed when the failed counter rose in the same reading, since the game destroys a failed product at once), `Counters`, `End` (the minigame stopped; the game destroys every product left). Poses of products that moved go out unreliably as `CheckoutItems`, each again once a second while still. Every 5 s `Begin` and every product are sent again, so a player who joins mid-checkout sees it from then on.
+- **Host:** shows the stream and relays it to everyone but the sender with `sender` set (as `NozzlePose` does). Its own checkout goes to everyone.
+- **Watchers (`core::CheckoutView`, `BeltCopies`):** spawn each product from its class at the first pose heard, then turn off physics and collision (`set_remote_controlled`), call `SetAllowInteraction(false)` and set the sender's scale; every frame the copy is placed at the interpolated pose (0.15 s behind). A product that leaves is destroyed, and `End`, the player leaving, the session ending or 8 s without a word clear that player's copies. The player's name tag gets a second line within 20 m: `Checkout: 3 of 11 scanned, 1 missed`. The puppet turns to face the register while the checkout runs (no scanning animation; the pose isn't reachable yet).
+- **Logs** (`[GSSCoop/watch]`): sender `sharing this checkout at CashShop_BP_2 with the other players (N products)` and `the checkout at ... ended: ...`; watcher `player N started a checkout at ...` and `player N finished the checkout at ...: ...`. Per product with `ExtraLogging=checkout`: `sent Food_5_C on the belt as slot K`, `player N: Food_5_C on the belt (slot K)`, `player N: slot K failed`.
+- Off when `ShowOtherPlayers` is off. *Untested in game.* Open: whether the counter's arrays hold every product (a product the arrays miss isn't shown), and whether an autosave during a watched checkout keeps the look-only copies as loose products (they live only while the checkout runs).
 
 ### Implemented: register lock (protocol 6, `game/shop/StationLocks`)
 
@@ -238,7 +247,7 @@ The host's copy of a customer a client checks out would otherwise get no `TaskBa
 ### Deferred
 
 - **Money amounts, tips, VIP bonus and the success rule:** the serving machine's own minigame computes `TaskResult` and `money`, and remote checkout forwards them, so co-op needs neither formula. One traced sale: `Task Result(TaskSuccess, money=12.32)`, `AddMoney(PRODUCTS, 12.32)`, `AddCashMoney(12.32)` (`money.md`).
-- **RNG in the minigame** (belt interval `Min/MaxBeltTimeToSpawnNextItem`, `FindSpawnTransformForItem`): only matters if watchers mirror the belt.
+- **RNG in the minigame** (belt interval `Min/MaxBeltTimeToSpawnNextItem`, `FindSpawnTransformForItem`): doesn't matter; watchers copy the sender's poses instead of running the belt.
 - **Register durability** (`ACashShop.CurrentDurability`, default 1000; `BlockCashWhenReachThisDurability`, 400): local to the minigame and cleaned with the sponge. No save struct field holds it (hypothesis: not saved).
 
 ## Sources

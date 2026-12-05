@@ -17,7 +17,8 @@ namespace
 using core::Vec3;
 
 constexpr float k_marker_alpha = 0.9f;
-constexpr float k_chevron_room = 13.f; // chevron (7) plus its gap to the chip (6)
+constexpr float k_chevron_room = 13.f;   // chevron (7) plus its gap to the chip (6)
+constexpr float k_activity_range = 20.f; // metres
 
 Vec3 sub(Vec3 a, Vec3 b)
 {
@@ -99,6 +100,9 @@ struct Tag
     bool host() const { return source->id == core::k_host_player; }
     bool lag() const { return ping && *ping >= 150; }
     bool far() const { return dist > 10; }
+    // what the player is doing at a register or pump, for whoever stands close enough to watch
+    bool busy() const { return !source->activity.empty() && dist < k_activity_range; }
+    float row() const { return 30 * s(); }
 };
 
 float tag_width(HudCanvas& canvas, const Tag& t)
@@ -108,12 +112,16 @@ float tag_width(HudCanvas& canvas, const Tag& t)
     w += t.host() ? 15 * s + 6 * s : 0;
     w += t.lag() ? 13 * s + 6 * s : 0;
     w += t.far() ? canvas.measure(distance_text(t.dist), 14 * s).w + 6 * s : 0;
+    if (t.busy())
+    {
+        w = std::max(w, canvas.measure(t.source->activity, 14 * s).w);
+    }
     return 10 * s + w + 10 * s;
 }
 
 void draw_tag(HudCanvas& canvas, const HudIcons& icons, const Tag& t)
 {
-    const float s = t.s(), a = tag_alpha(t.dist < 0 ? 5.f : t.dist);
+    const float s = t.s(), a = tag_alpha(t.dist < 0 ? 5.f : t.dist), row = t.row();
     const Color own = player_color(t.source->id);
     const Rect& b = t.box;
     canvas.rect(t.anchor.x - s, t.anchor.y - 6 * s, 2 * s, 6 * s, faded(own, a));
@@ -123,15 +131,15 @@ void draw_tag(HudCanvas& canvas, const HudIcons& icons, const Tag& t)
     float x = b.x + 10 * s;
     if (t.host())
     {
-        canvas.texture(icons.host(canvas.ui()), x, b.y + (b.h - 15 * s) / 2, 15 * s, faded(k_orange, a));
+        canvas.texture(icons.host(canvas.ui()), x, b.y + (row - 15 * s) / 2, 15 * s, faded(k_orange, a));
         x += 21 * s;
     }
-    canvas.text_in_row(t.source->name, x, b.y, b.h, faded(k_text, a), 18 * s);
+    canvas.text_in_row(t.source->name, x, b.y, row, faded(k_text, a), 18 * s);
     x += canvas.measure(t.source->name, 18 * s).w + 6 * s;
     if (t.lag())
     {
         const auto quality = ping_quality(*t.ping);
-        const float bottom = b.y + b.h / 2 + 5.5f * s;
+        const float bottom = b.y + row / 2 + 5.5f * s;
         for (int i = 0; i < 3; ++i)
         {
             const float h = (5.f + 3.f * static_cast<float>(i)) * s;
@@ -142,7 +150,11 @@ void draw_tag(HudCanvas& canvas, const HudIcons& icons, const Tag& t)
     }
     if (t.far())
     {
-        canvas.text_in_row(distance_text(t.dist), x, b.y, b.h, faded(k_text_3, a), 14 * s);
+        canvas.text_in_row(distance_text(t.dist), x, b.y, row, faded(k_text_3, a), 14 * s);
+    }
+    if (t.busy())
+    {
+        canvas.text_in_row(t.source->activity, b.x + 10 * s, b.y + row - 4 * s, b.h - row, faded(k_text_3, a), 14 * s);
     }
 }
 
@@ -153,7 +165,7 @@ void place_tags(HudCanvas& canvas, std::vector<Tag>& tags)
     for (std::size_t i = 0; i < tags.size(); ++i)
     {
         Tag& t = tags[i];
-        const float s = t.s(), w = tag_width(canvas, t), h = 30 * s;
+        const float s = t.s(), w = tag_width(canvas, t), h = t.row() + (t.busy() ? 20 * s : 0);
         t.box = Rect{t.anchor.x - w / 2, t.anchor.y - 6 * s - h, w, h};
         for (int pass = 0; pass < 3; ++pass)
         {

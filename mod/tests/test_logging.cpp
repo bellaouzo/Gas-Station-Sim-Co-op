@@ -99,7 +99,8 @@ TEST(netstats_names_and_sizes)
 {
     CHECK_EQ(msg_type_name(static_cast<std::uint8_t>(MsgType::WarehouseDelta)), std::string("WarehouseDelta"));
     CHECK_EQ(msg_type_name(static_cast<std::uint8_t>(MsgType::PiecesSynced)), std::string("PiecesSynced"));
-    CHECK_EQ(msg_type_name(250), std::string("type 250"));
+    CHECK_EQ(msg_type_name(255), std::string("type 255"));
+    CHECK_EQ(msg_type_name(static_cast<std::uint8_t>(MsgType::FuelProgress)), std::string("FuelProgress"));
     CHECK_EQ(byte_text(512), std::string("512 B"));
     CHECK_EQ(byte_text(1536), std::string("1.5 KB"));
     CHECK_EQ(byte_text(3 * 1024 * 1024), std::string("3.0 MB"));

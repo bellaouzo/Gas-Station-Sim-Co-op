@@ -27,6 +27,8 @@ add_library(${TARGET} SHARED
     src/core/sync/Authority.cpp
     src/core/sync/BinSync.cpp
     src/core/sync/BuildingSync.cpp
+    src/core/sync/CheckoutFeed.cpp
+    src/core/sync/CheckoutView.cpp
     src/core/sync/ClockSync.cpp
     src/core/sync/CustomerRoster.cpp
     src/core/sync/CustomerTasks.cpp
@@ -187,15 +189,18 @@ add_library(${TARGET} SHARED
     src/game/shop/TankerHose.cpp
     src/game/shop/WarehouseShare.cpp
 
+    src/game/shop/checkout/BeltCopies.cpp
     src/game/shop/checkout/CashRegister.cpp
     src/game/shop/checkout/CheckoutLayout.cpp
     src/game/shop/checkout/CheckoutClient.cpp
     src/game/shop/checkout/CheckoutHost.cpp
+    src/game/shop/checkout/CheckoutWatch.cpp
     src/game/shop/checkout/FuelClient.cpp
     src/game/shop/checkout/RemoteCheckout.cpp
     src/game/shop/checkout/StagedCustomer.cpp
     src/game/shop/checkout/StationQueue.cpp
     src/game/shop/checkout/StationUse.cpp
+    src/game/shop/checkout/WatchReads.cpp
 
     src/game/shop/delivery/ComingVehicles.cpp
     src/game/shop/delivery/DeliveryReplicas.cpp

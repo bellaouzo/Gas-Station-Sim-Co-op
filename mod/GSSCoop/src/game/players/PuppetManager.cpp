@@ -34,6 +34,7 @@ using RC::Unreal::UObject;
 constexpr double k_spawn_retry = 2.0;
 constexpr float k_tag_margin = 30.f;       // cm above the capsule top
 constexpr float k_cube_tag_height = 120.f; // the cube is 180 cm tall, centred on its location
+constexpr float k_face_min_cm = 30.f;      // closer than this, facing a target would spin the puppet
 
 // Running starts above this share of the player's walk speed and stops below the second one.
 constexpr float k_run_enter = 1.2f;
@@ -116,6 +117,14 @@ void PuppetManager::push(const core::PlayerTransform& transform, double now)
 {
     // A transform can arrive before PlayerJoined on a lossy start; create the entry anyway.
     m_puppets[transform.id].interp.push(transform, now);
+}
+
+void PuppetManager::face(core::PlayerId id, std::optional<core::Vec3> target)
+{
+    if (auto it = m_puppets.find(id); it != m_puppets.end())
+    {
+        it->second.face = target;
+    }
 }
 
 void PuppetManager::clear()
@@ -261,6 +270,14 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
         }
         pose->rot.pitch = 0.f; // the pawn turns with yaw only; pitch is the camera
         pose->rot.roll = 0.f;
+        if (p.face)
+        {
+            const float dx = p.face->x - pose->pos.x, dy = p.face->y - pose->pos.y;
+            if (dx * dx + dy * dy > k_face_min_cm * k_face_min_cm)
+            {
+                pose->rot.yaw = std::atan2(dy, dx) * 57.29578f;
+            }
+        }
         if (p.character && player_half > 0.f && p.half_height > 0.f)
         {
             pose->pos.z += p.half_height - player_half; // same feet height

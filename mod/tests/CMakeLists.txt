@@ -46,6 +46,7 @@ add_executable(GSSCoopTests
     test_items.cpp
     test_tools.cpp
     test_nozzle.cpp
+    test_checkout_watch.cpp
     test_building.cpp
     test_fuel_price.cpp
     test_fuel_tank.cpp
@@ -90,6 +91,8 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/WorldTransfer.cpp"
     "${COOP_SRC}/core/sync/Authority.cpp"
     "${COOP_SRC}/core/sync/BuildingSync.cpp"
+    "${COOP_SRC}/core/sync/CheckoutFeed.cpp"
+    "${COOP_SRC}/core/sync/CheckoutView.cpp"
     "${COOP_SRC}/core/sync/ClockSync.cpp"
     "${COOP_SRC}/core/sync/BinSync.cpp"
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"

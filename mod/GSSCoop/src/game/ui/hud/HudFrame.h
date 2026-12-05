@@ -14,6 +14,7 @@ struct NameTag
     float x, y, z; // world position above the head
     std::string name;
     core::PlayerId id{};
+    std::string activity; // a second line while the player checks out or fuels, else empty
 };
 
 struct OverlayFrame
