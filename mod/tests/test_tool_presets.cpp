@@ -70,3 +70,23 @@ TEST(tool_tank_change_to_a_fraction)
     CHECK_NEAR(tank_change(9000.f, 10000.f, 0.1f), -8000.f, 0.01);
     CHECK_NEAR(tank_change(0.f, 10000.f, 2.f), 10000.f, 0.01);
 }
+
+TEST(tool_pump_pressure_levels)
+{
+    CHECK_NEAR(pump_pressure(PumpLevel::Full, 80.f), 80.f, 0.01);
+    CHECK_NEAR(pump_pressure(PumpLevel::Half, 80.f), 40.f, 0.01);
+    CHECK_NEAR(pump_pressure(PumpLevel::Low, 80.f), 8.f, 0.01);
+    CHECK_NEAR(pump_pressure(PumpLevel::Empty, 80.f), 0.f, 0.01);
+    CHECK_NEAR(pump_pressure(PumpLevel::Full, -5.f), 0.f, 0.01);
+    CHECK(std::string(pump_level_text(PumpLevel::Low)) == "low");
+}
+
+TEST(tool_vehicle_limit_steps)
+{
+    CHECK(vehicle_limit(10, GiveAmount::One, true) == 11);
+    CHECK(vehicle_limit(10, GiveAmount::Ten, true) == 20);
+    CHECK(vehicle_limit(10, GiveAmount::Max, true) == 60);
+    CHECK(vehicle_limit(10, GiveAmount::Ten, false) == 1);
+    CHECK(vehicle_limit(150, GiveAmount::Hundred, true) == k_most_vehicles);
+    CHECK(vehicle_limit(0, GiveAmount::One, false) == 1);
+}

@@ -91,4 +91,43 @@ float tank_change(float level, float capacity, float fraction)
     return std::max(capacity, 0.f) * std::clamp(fraction, 0.f, 1.f) - level;
 }
 
+float pump_pressure(PumpLevel level, float max)
+{
+    max = std::max(max, 0.f);
+    switch (level)
+    {
+    case PumpLevel::Full:
+        return max;
+    case PumpLevel::Half:
+        return max * 0.5f;
+    case PumpLevel::Low:
+        return max * 0.1f;
+    case PumpLevel::Empty:
+        return 0.f;
+    }
+    return max;
+}
+
+const char* pump_level_text(PumpLevel level)
+{
+    switch (level)
+    {
+    case PumpLevel::Full:
+        return "full";
+    case PumpLevel::Half:
+        return "half";
+    case PumpLevel::Low:
+        return "low";
+    case PumpLevel::Empty:
+        return "empty";
+    }
+    return "";
+}
+
+int vehicle_limit(int current, GiveAmount amount, bool raise)
+{
+    const int step = static_cast<int>(amount_count(amount, 50));
+    return std::clamp(raise ? current + step : current - step, 1, k_most_vehicles);
+}
+
 } // namespace gsscoop::core
