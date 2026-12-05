@@ -169,6 +169,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 - **The PC's daily economy charts**, and stats credited back to the player who served a customer.
 - **The graffiti artist.** The graffiti itself is shared, but the artist isn't.
 - **Mail red dots and mismatched mail.** The PC's red dot for mail read on another machine may stay, and mail only one player has received while their quest lines differ isn't added for the other.
+- **Workers on clients:** a client's copies of the host's workers stand still (their jobs and wages run on the host only), so they don't restock, clean or serve twice. They don't move to match the host's workers yet.
 - **Employees, extra features, walls changed with the hammer, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
 - **Saves.** Only the host's world is saved. What clients change goes into it, and things still in a client's hands are saved once they're put down. A client's own position, tools, trunk cards, stats and achievements aren't kept, and a save made right before the host quits misses whatever a client is still holding. Clients' own saves are protected (see [Your saves](#your-saves)), and quick load (F9) is off for them while joined.
 
