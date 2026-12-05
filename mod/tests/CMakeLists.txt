@@ -78,6 +78,7 @@ add_executable(GSSCoopTests
     test_logging.cpp
     test_stats.cpp
     test_car_wash.cpp
+    test_unlocks.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
@@ -134,6 +135,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ToolHold.cpp"
     "${COOP_SRC}/core/sync/ToolSync.cpp"
     "${COOP_SRC}/core/sync/TrunkSync.cpp"
+    "${COOP_SRC}/core/sync/UnlockSync.cpp"
     "${COOP_SRC}/core/sync/VehicleCall.cpp"
     "${COOP_SRC}/core/sync/WallPaintSync.cpp"
     "${COOP_SRC}/core/tools/ClockJump.cpp"
@@ -141,6 +143,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/tools/ToolLog.cpp"
     "${COOP_SRC}/core/tools/ToolPresets.cpp"
     "${COOP_SRC}/core/tools/ToolRows.cpp"
+    "${COOP_SRC}/core/tools/UnlockPresets.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"
     "${COOP_SRC}/net/MultiTransport.cpp"

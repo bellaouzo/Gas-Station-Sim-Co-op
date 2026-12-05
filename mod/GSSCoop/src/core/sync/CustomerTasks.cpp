@@ -124,6 +124,12 @@ std::size_t CustomerTasks::count(CustomerStage stage) const
     }));
 }
 
+std::size_t CustomerTasks::count_task(std::string_view task) const
+{
+    return static_cast<std::size_t>(std::count_if(
+        m_tasks.begin(), m_tasks.end(), [task](const auto& entry) { return entry.second.task.task == task; }));
+}
+
 std::vector<NetId> CustomerTasks::at(NetId station) const
 {
     std::vector<std::pair<std::uint64_t, NetId>> found;

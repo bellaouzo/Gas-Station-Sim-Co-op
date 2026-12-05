@@ -23,6 +23,23 @@ using namespace RC::Unreal;
 // GSS_NotificationManager_WBP_C's lines
 const Prop<std::int32_t> k_line_amount{L"Amount"};
 
+const char* line_name(std::uint8_t type)
+{
+    switch (type)
+    {
+    case notice::k_register:
+        return "for the register";
+    case notice::k_fuel:
+        return "for fuel";
+    case notice::k_car_wash:
+        return "for the car wash";
+    case notice::k_garage:
+        return "for the garage";
+    default:
+        return "";
+    }
+}
+
 } // namespace
 
 void QueueNotifications::stop()
@@ -41,13 +58,14 @@ void QueueNotifications::tick(SyncContext& ctx)
 {
     // A client's checkout of a host customer never reaches the host's own count, so the host's lines are set too.
     const bool host_counts = ctx.role == core::Role::Host && m_config.share_customers && m_config.serve_host_customers;
-    if (host_counts || (ctx.role == core::Role::Client && m_customers.showing_replicas()))
+    const bool client_counts = ctx.role == core::Role::Client && m_customers.showing_replicas();
+    if (host_counts || client_counts)
     {
-        count(m_customers.tasks(), ctx.now);
+        count(m_customers.tasks(), ctx.now, client_counts);
     }
 }
 
-void QueueNotifications::count(const core::CustomerTasks& tasks, double now)
+void QueueNotifications::count(const core::CustomerTasks& tasks, double now, bool services)
 {
     if (!m_tick.due(now))
     {
@@ -57,6 +75,12 @@ void QueueNotifications::count(const core::CustomerTasks& tasks, double now)
     {
         show(m, notice::k_register, static_cast<std::int32_t>(tasks.count(core::CustomerStage::Paying)));
         show(m, notice::k_fuel, static_cast<std::int32_t>(tasks.count(core::CustomerStage::Fueling)));
+        // The host's own GoToCarWash and GoToCarRepair tasks make these lines there; the copies here run no tasks.
+        if (services)
+        {
+            show(m, notice::k_car_wash, static_cast<std::int32_t>(tasks.count_task("GoToCarWash_C")));
+            show(m, notice::k_garage, static_cast<std::int32_t>(tasks.count_task("GoToCarRepair_C")));
+        }
     }
 }
 
@@ -65,9 +89,11 @@ void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t 
     UObject* line = notice::find_line(manager, type);
     if (!line)
     {
-        if (amount > 0)
+        // the amount is set on the next tick
+        if (amount > 0 && notice::create(manager, type) && m_logged.insert(type).second)
         {
-            notice::create(manager, type); // the amount is set on the next tick
+            log_info("customers",
+                     std::format("HUD notification {} shown for the host's customers ({})", line_name(type), amount));
         }
         return;
     }
@@ -90,8 +116,8 @@ void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t 
     }
     if (m_logged.insert(type).second)
     {
-        log_info("customers", std::format("HUD notification {} now counts the host's customers ({})",
-                                          type == notice::k_register ? "for the register" : "for fuel", amount));
+        log_info("customers",
+                 std::format("HUD notification {} now counts the host's customers ({})", line_name(type), amount));
     }
 }
 

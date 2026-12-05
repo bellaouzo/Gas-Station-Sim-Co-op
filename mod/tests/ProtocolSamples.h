@@ -238,6 +238,10 @@ inline std::vector<core::Message> every_message()
         CarWashUsedMsg{1.25f, 0.5f},
         CarWashCarMsg{pos, 12, k_wash_automatic, 35},
         CarWashCarMsg{pos, k_no_entity, 0, 0},
+        UnlockTagsMsg{
+            {{"UnlockableGameplayStuff.CarWash", k_stuff_unlocked}},
+            {{"UI.UnlockableWidgets.Tabs.Employees", k_ui_unlocked}, {"UI.UnlockableWidgets.Tabs.VIP", k_ui_hidden}}},
+        UnlockTagsMsg{},
     };
 }
 

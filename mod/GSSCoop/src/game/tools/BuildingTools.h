@@ -1,5 +1,5 @@
 #pragma once
-// Upgrades rows (building levels) and Unlocks rows (decorations, sectors and campers).
+// Upgrades rows (building levels) and Unlocks rows (feature tags, decorations, sectors and campers).
 #include "game/building/Buildings.h"
 #include "ToolSet.h"
 
@@ -30,6 +30,9 @@ class BuildingTools final : public ToolSet
     void load_maps(const ToolContext& ctx);
     ToolResult level_up(const ToolContext& ctx, const std::string& name, core::GiveAmount amount);
     ToolResult unlock(const ToolContext& ctx, const std::string& map);
+    ToolResult unlock_tags(const ToolContext& ctx, std::string_view id);
+    // Buys the first employee camper if none is owned; text for the result line.
+    std::string first_camper(const ToolContext& ctx);
 
     BuildingShare& m_share;
     Buildings m_buildings;

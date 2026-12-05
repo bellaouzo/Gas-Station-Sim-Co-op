@@ -33,7 +33,8 @@ class QueueNotifications final : public SyncSystem
     void stop() override;
 
   private:
-    void count(const core::CustomerTasks& tasks, double now);
+    // services: also the car wash and garage lines, which the host's game keeps itself
+    void count(const core::CustomerTasks& tasks, double now, bool services);
     RC::Unreal::UObject* manager(double now);
     void show(RC::Unreal::UObject* manager, std::uint8_t type, std::int32_t amount);
 

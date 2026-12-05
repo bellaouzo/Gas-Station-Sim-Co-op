@@ -1,0 +1,28 @@
+#pragma once
+// The unlock tags behind the Host tools unlock rows. Names as the game's saves spell them.
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace gsscoop::core
+{
+
+struct UnlockSet
+{
+    std::vector<std::string> gameplay; // set to EUnlockableGameplayStuffState::UNLOCKED
+    std::vector<std::string> ui;       // set to EUnlockableUIState::UNLOCKED
+};
+
+// What a building raised to level normally has: its UnlockableGameplayStuff.Upgrades.<Building>.N tags up to
+// level (only the ones the game has), and for the car wash and garage the tag their stations check. Empty
+// for a building the mod knows no tags for.
+UnlockSet building_unlocks(std::string_view building_class, int level);
+
+// The car wash station, lever and pistol, as at car wash level 2.
+UnlockSet car_wash_unlocks();
+// The PC Employees tab and the employee caravan.
+UnlockSet employee_unlocks();
+// Every feature tag known from the saves: the buildings, tools, pickups and PC tabs.
+UnlockSet all_unlocks();
+
+} // namespace gsscoop::core

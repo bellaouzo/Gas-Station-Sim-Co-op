@@ -64,6 +64,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ToolHold.cpp
     src/core/sync/ToolSync.cpp
     src/core/sync/TrunkSync.cpp
+    src/core/sync/UnlockSync.cpp
     src/core/sync/VehicleCall.cpp
     src/core/sync/WallPaintSync.cpp
 
@@ -72,6 +73,7 @@ add_library(${TARGET} SHARED
     src/core/tools/ToolLog.cpp
     src/core/tools/ToolPresets.cpp
     src/core/tools/ToolRows.cpp
+    src/core/tools/UnlockPresets.cpp
 
     src/net/EnetThread.cpp
     src/net/EnetTransport.cpp
@@ -184,6 +186,8 @@ add_library(${TARGET} SHARED
     src/game/quests/MailShare.cpp
     src/game/quests/QuestShare.cpp
     src/game/quests/Quests.cpp
+    src/game/quests/UnlockShare.cpp
+    src/game/quests/UnlockTags.cpp
 
     src/game/session/ClientSaves.cpp
     src/game/session/NetStack.cpp

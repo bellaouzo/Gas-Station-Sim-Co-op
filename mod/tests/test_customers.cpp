@@ -275,6 +275,11 @@ TEST(customers_tasks_report_changes_once_and_order_each_station)
     CHECK(tasks.observe({60, "TakeFuel_C", 9, 0, 2}));
     CHECK_EQ(tasks.count(CustomerStage::Fueling), std::size_t{1});
     CHECK_EQ(tasks.count(CustomerStage::Shopping), std::size_t{0});
+    CHECK(tasks.observe({61, "GoToCarWash_C", 0, 0, 2}));
+    CHECK(tasks.observe({62, "GoToCarRepair_C", 0, 0, 2}));
+    CHECK_EQ(tasks.count(CustomerStage::Service), std::size_t{2});
+    CHECK_EQ(tasks.count_task("GoToCarWash_C"), std::size_t{1});
+    CHECK_EQ(tasks.count_task("GoToCash_C"), std::size_t{2});
 }
 
 TEST(customers_checkout_messages_round_trip_and_reject_bad_ones)

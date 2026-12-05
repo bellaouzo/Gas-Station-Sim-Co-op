@@ -153,7 +153,7 @@ Native and untraced. Static findings (`GSS2.hpp`, `bytecode/`, the object dump):
 | `WBP_CampersStatus_C:BndEvt__BuyCamperButton_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature`, `WBP_CampersStatus_C:GamePadBuyCamper` | block | **Client:** skip and send action 71 with `CurrentMap` (implemented) |
 | `PlaceableActor:PlaceActor`, `StartMovingActor` | none | Native, called from native code; a hook would likely never fire. Placing is polled instead (below) |
 | **Piece watcher:** every live `Shelf` and `DecorationBase`, twice a second | poll | **Both:** new, moved and gone pieces. A piece is skipped while `bIsGhost` or `bConstructionMode` is set or while it is the local player's handle actor or the hammer's `EditedActor` |
-| `ActionManagerSubsystem:SetUnlockableUIPartState`, `SetUnlockableGameplayStuffState` (or poll the two tag arrays) | post or poll | **Host:** `UnlockTags` diff. Mostly the tutorial, `quests.md` |
+| `ActionManagerSubsystem.UnlockableGameplayStuffStates`, `UnlockableUIStates`, once a second | poll | **Host:** `UnlockTags` (implemented, below). Polled, since some tags are set natively without a setter call |
 | `UpgradeBuildingObjective:OnBuildingUpgraded` | none | Don't use as the detector: it only exists while that quest step is active |
 
 ## Authority plan
@@ -239,6 +239,23 @@ Not done or unverified:
 - Whether a spawned copy is saved by `SaveShelves` / `SaveDecorations` like a placed one.
 - A piece taken from a sublevel shelf (not persistent) is not removed for others.
 - The 25 m reach and 1 s settle times are guesses.
+
+### Implemented: unlock tags (`game/quests/UnlockShare`, `UnlockTags`, `core/sync/UnlockSync`)
+
+`UnlockTags` (217, host to all): two lists of `{str tag, u8 state}`, gameplay tags (`EUnlockableGameplayStuffState`: 0 locked, 1 unlocked) and UI tags (`EUnlockableUIState`: 0 hidden, 1 locked, 2 unlocked), each sorted, at most 255. Always on, like the quests that set most of them.
+
+- **Why:** a client loads the host's save on joining, so it starts with the host's tags, but anything the host unlocked later (a quest step, the Host tools) never reached it. The car wash station, its lever and so its pistol check `IsGameplayStuffUnlocked` in `CanBeInteractable` and `DisplayInteractionInfo` (`CarWashStation_BP_C`, `CarWashLever_BP_C`), and the PC Employees tab checks its UI tag.
+- **Host:** once a second reads both arrays of its `ActionManagerSubsystem` (layout checked at session start: 0xC per entry, `Tag` FName at 0, `State` at 8), and broadcasts them when anything changed. Joiners get them once. `UI.RedDots.*` tags stay per machine (they mark what this player hasn't looked at).
+- **Client:** sets every host tag its own game lacks or has in another state with the game's setters, `SetUnlockableGameplayStuffState` and `SetUnlockableUIPartState`, so the HUD and stations listening to `OnNewGameplayStuffUnlockStateChanged` / `OnNewUnlockableUIStateSet` hear it. Tags only the client has are left alone. It applies a list once when it arrives, then reads back and warns if any still differ.
+- **Host tools:** raising a building with the Upgrades row also unlocks the tags that building gets (`core/tools/UnlockPresets`: `Upgrades.<Building>.1..N` up to the levels the game has, plus `CarWash` and `Highlight.CarWashTrash` for the car wash, `CarLifts` and the car parts tab for the garage, the Employees tab for the caravan). The Unlocks rows "Unlock car wash", "Unlock employees (PC tab and hiring)" (the tab, `Upgrades.EmpolyeeCaraven.1`, and the first camper in `CampersData` if none is owned, since hiring in `PC_Employe_C` needs a `Caravan` to house the worker) and "Unlock all features" set them on the host; clients follow through the sync.
+- **Logs** (`[GSSCoop/unlocks]`): host `sent N gameplay and M UI unlock tags`, `unlock tags changed here (N gameplay, M UI); sent to everyone` with one `host: <tag> is unlocked` line per tag; `sent player P the N gameplay and M UI unlock tags`; client `set N gameplay and M UI unlock tags like the host's` with `now <tag> is unlocked` lines, or `the host's N gameplay and M UI unlock tags match this game's`; `K unlock tags still differ from the host's after setting them` if a setter didn't take.
+
+Evidence: Joel's 2026-12-04 test save (`AutoSave15_DM.sav`) has `UnlockableGameplayStuff.CarWash`, `Upgrades.CarWash.1` / `.2`, `Upgrades.EmpolyeeCaraven.1` and `UI.UnlockableWidgets.Tabs.Employees` all LOCKED, and the car wash was built that session with the Host tools level row, which set no tags. So the pistol couldn't be picked up on either machine.
+
+Hypotheses for the next test:
+- The car wash station checks `UnlockableGameplayStuff.CarWash` (the literal isn't in the bytecode list; it's the only car wash gameplay tag in the saves besides the upgrade and highlight tags, which the row sets too).
+- The setters add a tag the array doesn't have yet.
+- `Upgrades.<Building>.N` gates buying level N in the tech tree, so setting it for levels the building already has does no harm.
 
 ## Randomness
 

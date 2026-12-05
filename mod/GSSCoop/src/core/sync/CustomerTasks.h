@@ -45,6 +45,8 @@ class CustomerTasks
     std::vector<NetId> at(NetId station) const;
     // Customers whose current task is in this stage.
     std::size_t count(CustomerStage stage) const;
+    // Customers whose current task is this class ("GoToCarWash_C").
+    std::size_t count_task(std::string_view task) const;
 
   private:
     struct Entry

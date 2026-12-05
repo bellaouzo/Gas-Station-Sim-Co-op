@@ -12,6 +12,8 @@ namespace gsscoop::game::notice
 {
 
 // ENotificationType
+constexpr std::uint8_t k_car_wash = 0;
+constexpr std::uint8_t k_garage = 1;
 constexpr std::uint8_t k_fuel_delivery = 3;
 constexpr std::uint8_t k_register = 8;
 constexpr std::uint8_t k_fuel = 9;

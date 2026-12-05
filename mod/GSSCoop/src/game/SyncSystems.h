@@ -28,6 +28,7 @@
 #include "game/players/PuppetManager.h"
 #include "game/quests/MailShare.h"
 #include "game/quests/QuestShare.h"
+#include "game/quests/UnlockShare.h"
 #include "game/shop/checkout/CheckoutWatch.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/delivery/DeliveryShare.h"
@@ -154,6 +155,7 @@ class SyncSystems
     ToggleShare m_toggles{m_actions};
     WallPaintShare m_walls;
     QuestShare m_quests;
+    UnlockShare m_unlocks;
     MailShare m_mail;
     EventShare m_events;
     // In tick order; stopped in reverse.

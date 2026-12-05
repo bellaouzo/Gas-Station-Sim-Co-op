@@ -70,6 +70,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_toggles, [](const Config& c) { return c.share_doors; }, false},
         {&m_walls, [](const Config& c) { return c.share_building; }, false},
         {&m_quests, [](const Config&) { return true; }, false},
+        // Features, tools and PC tabs the host unlocked; quests and the Host tools set them.
+        {&m_unlocks, [](const Config&) { return true; }, false},
         {&m_mail, [](const Config& c) { return c.mirror_host_values; }, false},
         // Clients skip their own event rolls with shared customers.
         {&m_events, [](const Config& c) { return c.share_customers; }, false},

@@ -84,6 +84,7 @@ enum class MsgType : std::uint8_t
     CarWashState = 214,
     CarWashUsed = 215,
     CarWashCar = 216,
+    UnlockTags = 217,
     WallPaint = 230,
     WallPainted = 231,
     PieceSpawn = 240,
