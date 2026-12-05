@@ -2,6 +2,7 @@
 
 #include "CashRegister.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/UObject.hpp>
@@ -15,6 +16,8 @@ namespace
 {
 
 using namespace RC::Unreal;
+
+const Prop<bool> k_fill_finished{L"FinishedMinigame"}; // FuelMiniGame_C
 
 bool g_ending = false;
 
@@ -71,8 +74,8 @@ UObject* running_fill(UObject* pump)
     UObjectGlobals::FindAllOf(STR("FuelMiniGame_C"), found);
     for (UObject* fill : found)
     {
-        const auto* finished = fill->GetValuePtrByPropertyNameInChain<bool>(STR("FinishedMinigame"));
-        if (field_object(fill, STR("FuelStation")) == pump && !(finished && *finished) && in_viewport(fill))
+        if (field_object(fill, STR("FuelStation")) == pump && !k_fill_finished.get(fill).value_or(false) &&
+            in_viewport(fill))
         {
             return fill;
         }

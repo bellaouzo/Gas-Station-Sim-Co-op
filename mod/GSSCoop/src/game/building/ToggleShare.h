@@ -2,6 +2,7 @@
 // Doors, levers and switches in the world follow the host (docs/systems/world.md, "Doors, levers and
 // switches"). A client's click is made on the host instead, so the host's AI sees it; the host sends every
 // state and clients change theirs with the game's own functions. Game thread only.
+#include "core/Every.h"
 #include "core/session/Actions.h"
 #include "core/sync/ToggleSync.h"
 #include "game/mirror/MirrorTargets.h"
@@ -67,8 +68,8 @@ class ToggleShare final : public SyncSystem
     SingletonCache m_singletons;
     ProblemLog m_problems;
     double m_now{};
-    double m_next_scan{};
-    double m_next_read{};
+    core::Every m_scan{5.0};
+    core::Every m_read{0.25};
     bool m_applying{};
     bool m_mute{};           // the entry's mute_while_applying is skipped
     bool m_mute_customers{}; // client: the host's customers are shown here

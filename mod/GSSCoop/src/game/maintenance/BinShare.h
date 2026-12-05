@@ -2,6 +2,7 @@
 // Trash bin fill (docs/systems/maintenance.md, "Implemented: trash bins"). The host owns every bin's
 // capacity: a client reports its player's throws, asks before emptying a bin into its bag, and keeps its
 // bins at the host's values. Game thread only.
+#include "core/Every.h"
 #include "core/session/Actions.h"
 #include "core/sync/BinSync.h"
 #include "game/SyncSystem.h"
@@ -76,7 +77,7 @@ class BinShare final : public SyncSystem
     EntityRegistry* m_entities{};
     RC::Unreal::FWeakObjectPtr m_pawn;
     double m_now{};
-    double m_next_poll{};
+    core::Every m_poll{k_poll_interval};
     int m_using{};                                     // depth of the local player's Item:UseItem calls this frame
     int m_landing{};                                   // an item this player let go of is landing in a bin right now
     std::map<RC::Unreal::UObject*, double> m_released; // compared by address only, never dereferenced

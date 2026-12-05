@@ -4,6 +4,7 @@
 // the host, which puts them into its own pending order and queues its products truck, which takes them
 // along. What is still pending after a while goes straight into the warehouse (docs/systems/orders.md).
 // Game thread only.
+#include "core/Every.h"
 #include "core/sync/DeliverySync.h"
 #include "DeliveryQueue.h"
 #include "game/mirror/MirrorTargets.h"
@@ -44,7 +45,7 @@ class OrderForward
     core::HeldOrders m_held;                 // host
     core::StockCounts m_baseline;            // client: the pending order before this player's order
     double m_watch_until{};
-    double m_next_check{};
+    core::Every m_check{0.5};
     bool m_forwarded{};
     bool m_watching{};
 };

@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/PropertyText.h"
 #include "game/engine/RawTypes.h"
 
@@ -21,9 +22,10 @@ namespace
 
 using namespace RC::Unreal;
 
-// AUpgradeStationCamera.UpgradingMaps is TArray<FUpgradingMap> (0x40 bytes): Name at 0, UnloadMapName at 8.
-constexpr std::size_t k_upgrading_map_stride = 0x40;
+// AUpgradeStationCamera.UpgradingMaps is TArray<FUpgradingMap>.
 constexpr std::size_t k_unload_map_name = 0x8;
+const ArrayLayout k_upgrading_maps{
+    L"UpgradingMaps", 0x40, {{L"Name", 0x0, 8}, {L"UnloadMapName", k_unload_map_name, 8}}};
 
 FName to_name(const std::string& text)
 {
@@ -132,14 +134,14 @@ std::vector<std::string> MapUnlocks::upgrade_camera_maps()
     std::vector<std::string> out;
     for (UObject* camera : live_of(STR("UpgradeStationCamera")))
     {
-        const auto* arr = camera->GetValuePtrByPropertyNameInChain<RawArray>(STR("UpgradingMaps"));
+        const RawArray* arr = k_upgrading_maps.array(camera);
         if (!arr || !arr->data || arr->num <= 0 || arr->num > 256)
         {
             continue;
         }
         for (std::int32_t i = 0; i < arr->num; ++i)
         {
-            const std::uint8_t* entry = arr->data + static_cast<std::size_t>(i) * k_upgrading_map_stride;
+            const std::uint8_t* entry = k_upgrading_maps.entry(*arr, i);
             for (std::string name : {name_at(entry), name_at(entry + k_unload_map_name)})
             {
                 if (!name.empty() && name != "None")

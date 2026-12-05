@@ -22,7 +22,6 @@ constexpr const char* k_system = "fuel";
 constexpr const char* k_order = "/Script/GSS2.PC_FuelOrder:TryOrderFuel";
 constexpr std::uint8_t k_gas_station = 0; // EFuelMagazine::GAS_STATION
 constexpr double k_watch_time = 30.0;
-constexpr double k_check_interval = 0.5;
 // a tanker spawns a few seconds after the order (fuel.md) and takes the pending fuel then
 constexpr double k_hold_time = 90.0;
 constexpr double k_retry_time = 5.0;
@@ -120,7 +119,7 @@ void FuelOrderForward::stop()
     m_baseline.reset();
     m_watching = false;
     m_forwarded = false;
-    m_next_check = 0.0;
+    m_check.reset();
 }
 
 std::string FuelOrderForward::dump() const
@@ -142,11 +141,11 @@ void FuelOrderForward::tick(SyncContext& ctx)
     {
         m_probe.tick(ctx.now);
     }
-    if (!m_running || ctx.now < m_next_check)
+    if (!m_running || m_check.waiting(ctx.now))
     {
         return;
     }
-    m_next_check = ctx.now + k_check_interval;
+    m_check.wait(ctx.now);
     if (m_role == core::Role::Host)
     {
         follow_pending(ctx);

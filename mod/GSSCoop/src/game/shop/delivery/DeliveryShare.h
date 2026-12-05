@@ -4,6 +4,7 @@
 // host's truck once, on the grant, and the host puts them into the shared warehouse once, when the
 // carrier's pallet is gone or the carrier leaves. Orders placed on a client go through OrderForward.
 // Game thread only.
+#include "core/Every.h"
 #include "core/session/Actions.h"
 #include "core/sync/DeliveryStatus.h"
 #include "core/sync/DeliverySync.h"
@@ -120,7 +121,7 @@ class DeliveryShare final : public SyncSystem
     bool m_passing{};                                           // the crate interaction this mod runs itself
     bool m_show{};
     double m_now{};
-    double m_next_poll{};
+    core::Every m_poll{0.25};
 };
 
 } // namespace gsscoop::game

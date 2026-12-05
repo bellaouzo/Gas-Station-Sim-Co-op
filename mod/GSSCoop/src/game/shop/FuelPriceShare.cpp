@@ -5,6 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/PlayerActions.h"
 
@@ -23,7 +24,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "fuel";
-constexpr double k_poll_interval = 1.0;
 constexpr float k_same_price = 0.001f;
 constexpr const char* k_apply_path =
     "/Game/Blueprints/TrafficSystem/WBP_FuelPriceBoardWidget.WBP_FuelPriceBoardWidget_C:ApplyPrice";
@@ -31,10 +31,13 @@ constexpr const char* k_reset_path =
     "/Game/Blueprints/TrafficSystem/WBP_FuelPriceBoardWidget.WBP_FuelPriceBoardWidget_C:ResetPrice";
 constexpr const wchar_t* k_widget_class = STR("WBP_FuelPriceBoardWidget_C");
 
-template <class T> T* field(UObject* obj, const wchar_t* name)
-{
-    return obj ? obj->GetValuePtrByPropertyNameInChain<T>(name) : nullptr;
-}
+// AFuelPriceBoard
+const Prop<std::uint8_t> k_board_fuel{L"FuelType"};
+const Prop<float> k_board_price{L"CurrentDisplayPrice"};
+const Prop<bool> k_board_editing{L"bMinigameActive"};
+// its WBP_FuelPriceBoardWidget_C sign
+const Prop<std::uint8_t> k_sign_fuel{L"Fuel Type"};
+const Prop<float> k_sign_price{L"FuelSellPrice"};
 
 std::vector<UObject*> live_boards()
 {
@@ -77,7 +80,7 @@ void FuelPriceShare::stop()
 {
     m_running = false;
     m_redraw = false;
-    m_next_poll = 0.0;
+    m_poll.reset();
     m_singletons.clear();
     m_requests.clear();
     m_drawn.clear();
@@ -90,9 +93,8 @@ bool FuelPriceShare::blocks(UObject* widget, bool reset)
     {
         return false;
     }
-    const auto* type = field<std::uint8_t>(widget, STR("Fuel Type"));
-    const auto* price = field<float>(widget, STR("FuelSellPrice"));
-    core::FuelPriceArgs args{type ? *type : std::uint8_t{0}, reset, price && !reset ? *price : 0.f};
+    const auto price = k_sign_price.get(widget);
+    core::FuelPriceArgs args{k_sign_fuel.get(widget).value_or(0), reset, price && !reset ? *price : 0.f};
     const std::string what = reset ? "the default fuel price" : "fuel price " + price_text(args.price);
     if (!reset && !core::decode_fuel_price(core::encode_fuel_price(args)))
     {
@@ -120,7 +122,7 @@ core::ActionReply FuelPriceShare::on_request(core::PlayerId from, std::span<cons
     // the price (which call forwarding repeats on the clients) and redraw itself.
     for (UObject* board : live_boards())
     {
-        const auto* type = field<std::uint8_t>(board, STR("FuelType"));
+        const auto type = k_board_fuel.get(board);
         UObject* sign = sign_of(board);
         if (!type || *type != args->fuel_type || !sign)
         {
@@ -129,12 +131,7 @@ core::ActionReply FuelPriceShare::on_request(core::PlayerId from, std::span<cons
         bool ok = true;
         if (!args->reset)
         {
-            float* pending = field<float>(sign, STR("FuelSellPrice"));
-            ok = pending != nullptr;
-            if (pending)
-            {
-                *pending = args->price;
-            }
+            ok = k_sign_price.set(sign, args->price);
         }
         FunctionCall apply(sign, args->reset ? STR("ResetPrice") : STR("ApplyPrice"));
         ok = ok && apply.invoke();
@@ -159,9 +156,9 @@ void FuelPriceShare::tick(SyncContext& ctx)
 {
     const double now = ctx.now;
     m_now = now;
-    if (m_running && (now >= m_next_poll || m_redraw))
+    if (m_running && (!m_poll.waiting(now) || m_redraw))
     {
-        m_next_poll = now + k_poll_interval;
+        m_poll.wait(now);
         redraw_boards();
         m_redraw = false;
     }
@@ -208,10 +205,9 @@ void FuelPriceShare::redraw_boards()
 {
     for (UObject* board : live_boards())
     {
-        const auto* type = field<std::uint8_t>(board, STR("FuelType"));
-        float* shown = field<float>(board, STR("CurrentDisplayPrice"));
-        const auto* editing = field<bool>(board, STR("bMinigameActive"));
-        if (!type || !shown || (editing && *editing))
+        const auto type = k_board_fuel.get(board);
+        float* shown = k_board_price.ptr(board);
+        if (!type || !shown || k_board_editing.get(board).value_or(false))
         {
             continue;
         }
@@ -229,10 +225,7 @@ void FuelPriceShare::redraw_boards()
         m_drawn[name] = price;
         if (UObject* sign = sign_of(board))
         {
-            if (float* pending = field<float>(sign, STR("FuelSellPrice")))
-            {
-                *pending = price;
-            }
+            k_sign_price.set(sign, price);
             FunctionCall digits(sign, STR("SetFuelPriceFromFloat"));
             if (digits.set<float>("FuelPrice", price) && digits.set<bool>("DoAnimation", false))
             {

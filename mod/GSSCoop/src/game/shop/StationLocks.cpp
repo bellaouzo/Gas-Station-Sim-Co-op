@@ -21,7 +21,6 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "locks";
 constexpr auto k_cat = core::LogCat::Locks;
-constexpr double k_poll_interval = 0.2;
 
 } // namespace
 
@@ -64,7 +63,7 @@ void StationLocks::start(SyncContext& ctx)
     m_locks.clear();
     m_using.clear();
     m_block_logged.clear();
-    m_next_poll = 0.0;
+    m_poll.reset();
 }
 
 void StationLocks::stop()
@@ -196,11 +195,11 @@ void StationLocks::tick(SyncContext& ctx)
     const double now = ctx.now;
     m_entities = &entities;
     m_local = ctx.session.local_id();
-    if (!m_running || m_local == core::k_no_player || now < m_next_poll)
+    if (!m_running || m_local == core::k_no_player || m_poll.waiting(now))
     {
         return;
     }
-    m_next_poll = now + k_poll_interval;
+    m_poll.wait(now);
     for (const core::NetId id : entities.ids())
     {
         UObject* obj = entities.actor(id);

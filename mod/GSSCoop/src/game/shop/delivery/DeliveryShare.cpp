@@ -22,7 +22,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "delivery";
-constexpr double k_poll_interval = 0.25;
 constexpr const char* k_crate_click = "/Game/Blueprints/Items/SupBox_BP.SupBox_BP_C:SimpleInteraction";
 constexpr const char* k_door_clicks[] = {
     "/Game/Blueprints/Vehicles/VehicleParts/TruckDoor_L_BP.TruckDoor_L_BP_C:SimpleInteraction",
@@ -175,11 +174,11 @@ void DeliveryShare::tick(SyncContext& ctx)
         ask(ctx);
     }
     watch_pallet(ctx.now);
-    if (ctx.now < m_next_poll)
+    if (m_poll.waiting(ctx.now))
     {
         return;
     }
-    m_next_poll = ctx.now + k_poll_interval;
+    m_poll.wait(ctx.now);
     if (m_role == core::Role::Host)
     {
         poll_trucks(ctx);

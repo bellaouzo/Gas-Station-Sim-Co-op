@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Every.h"
 #include "core/sync/QuestSync.h"
 #include "game/SyncSystem.h"
 #include "Quests.h"
@@ -40,7 +41,7 @@ class QuestShare final : public SyncSystem
     void note_once(const std::string& key, const std::string& message);
 
     Quests m_quests;
-    double m_next_poll{};
+    core::Every m_poll{0.5};
 
     // host
     core::QuestBroadcast m_broadcast;

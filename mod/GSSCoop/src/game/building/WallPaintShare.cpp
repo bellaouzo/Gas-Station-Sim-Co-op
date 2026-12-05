@@ -23,6 +23,11 @@ void WallPaintShare::start(SyncContext& ctx)
 {
     stop();
     SyncSystem::start(ctx);
+    m_running = check_wall_layout(k_system);
+    if (!m_running)
+    {
+        return;
+    }
     m_entities = &ctx.entities;
     if (host())
     {
@@ -39,8 +44,8 @@ void WallPaintShare::stop()
     m_walls.clear();
     m_painting.clear();
     m_incoming.clear();
-    m_next_poll = 0.0;
-    m_next_refresh = 0.0;
+    m_poll.reset();
+    m_refresh.reset();
     m_sent = 0;
     m_applied = 0;
     m_held = 0;
@@ -49,11 +54,11 @@ void WallPaintShare::stop()
 
 void WallPaintShare::refresh_walls(SyncContext& ctx)
 {
-    if (ctx.now < m_next_refresh)
+    if (m_refresh.waiting(ctx.now))
     {
         return;
     }
-    m_next_refresh = ctx.now + k_wall_refresh;
+    m_refresh.wait(ctx.now);
     m_walls.clear();
     for (const core::NetId id : ctx.entities.ids())
     {
@@ -121,11 +126,11 @@ void WallPaintShare::tick(SyncContext& ctx)
         return;
     }
     m_now = ctx.now;
-    if (ctx.now < m_next_poll)
+    if (m_poll.waiting(ctx.now))
     {
         return;
     }
-    m_next_poll = ctx.now + k_poll_interval;
+    m_poll.wait(ctx.now);
     refresh_walls(ctx);
     refresh_painting();
     if (host())

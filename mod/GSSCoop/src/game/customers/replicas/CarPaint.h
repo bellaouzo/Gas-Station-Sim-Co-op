@@ -3,6 +3,7 @@
 // Game thread only.
 #include "core/protocol/Protocol.h"
 
+#include <string_view>
 #include <vector>
 
 namespace RC::Unreal
@@ -12,6 +13,9 @@ class UObject;
 
 namespace gsscoop::game
 {
+
+// False, after one error line, if the paint arrays aren't laid out as expected; they are skipped then.
+bool check_paint_layout(std::string_view system);
 
 // Copies every colour and scalar override of the car's paint material into `spawn`.
 void read_paint(RC::Unreal::UObject* vehicle, core::CustomerSpawnMsg& spawn);

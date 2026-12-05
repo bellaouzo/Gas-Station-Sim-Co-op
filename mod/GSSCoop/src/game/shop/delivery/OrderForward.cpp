@@ -1,6 +1,7 @@
 #include "OrderForward.h"
 
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "TruckParts.h"
@@ -24,12 +25,15 @@ constexpr double k_check_interval = 0.5;
 constexpr double k_hold_time = 90.0;
 constexpr std::int32_t k_max_order = 100'000;
 
-// UPC_OrderList.OrderBasket is TArray<FBasketItemStruct> (0x68 bytes): ItemToAdd soft class at 0,
-// Quantity at 0x28, RestockAmount at 0x2C.
+// UPC_OrderList.OrderBasket is TArray<FBasketItemStruct>.
+const ArrayLayout k_basket{
+    L"OrderBasket",
+    0x68,
+    {{L"ItemToAdd", 0x0, sizeof(RawSoftPtr)}, {L"Quantity", 0x28, 4}, {L"RestockAmount", 0x2C, 4}}};
+
 std::string basket_text(UObject* order_list)
 {
-    const auto* basket =
-        order_list ? order_list->GetValuePtrByPropertyNameInChain<RawArray>(STR("OrderBasket")) : nullptr;
+    const RawArray* basket = k_basket.array(order_list);
     if (!basket || !basket->data || basket->num <= 0 || basket->num > 1000)
     {
         return "empty or unreadable";
@@ -37,7 +41,7 @@ std::string basket_text(UObject* order_list)
     std::string out;
     for (std::int32_t i = 0; i < basket->num; ++i)
     {
-        const std::uint8_t* line = basket->data + i * 0x68;
+        const std::uint8_t* line = k_basket.entry(*basket, i);
         const std::string item = narrow(soft_ptr_path(*reinterpret_cast<const RawSoftPtr*>(line)));
         out += std::format("{}{} x{} (restock {})", out.empty() ? "" : ", ", short_class_name(item),
                            *reinterpret_cast<const std::int32_t*>(line + 0x28),
@@ -89,11 +93,11 @@ bool OrderForward::on_order(UObject* order_list, bool truck_on_road, double now)
 
 void OrderForward::tick(SyncContext& ctx)
 {
-    if (ctx.now < m_next_check)
+    if (m_check.waiting(ctx.now))
     {
         return;
     }
-    m_next_check = ctx.now + k_check_interval;
+    m_check.wait(ctx.now);
     if (m_role == core::Role::Host)
     {
         m_truck.tick(game_state(ctx.now), ctx.now);

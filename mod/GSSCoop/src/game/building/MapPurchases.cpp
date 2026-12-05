@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/players/LocalPlayer.h"
 #include "MapUnlocks.h"
@@ -30,10 +31,16 @@ constexpr std::size_t k_row_tag = 0x54;
 constexpr std::size_t k_row_min_level = 0x5C;
 constexpr std::size_t k_row_dlc = 0x60;
 constexpr std::size_t k_row_blueprints = 0x64;
-// FCamperStruct: EmployeeHomeLevelName at 0x28, RequiredCentralShopLevel at 0x30.
-constexpr std::size_t k_camper_stride = 0x40;
+// UCampersDataAsset.Campers is TArray<FCamperStruct>.
 constexpr std::size_t k_camper_map = 0x28;
 constexpr std::size_t k_camper_level = 0x30;
+const ArrayLayout k_campers{
+    L"Campers", 0x40, {{L"EmployeeHomeLevelName", k_camper_map, 8}, {L"RequiredCentralShopLevel", k_camper_level, 4}}};
+const Prop<UObject*> k_player_state{L"PlayerState"};
+const Prop<UObject*> k_cameras_table{L"DT_Cameras"}; // AGSSWorldSettings
+const Prop<UObject*> k_campers_data{L"CampersData"};
+const Prop<UObject*> k_decoration_camera{L"CurrentDecorationCamera"}; // PC_DecorationBase_WBP_C
+const Prop<FName> k_current_map{L"CurrentMap"};
 // EEconomyDetailedYieldType and EEconomyGeneralYieldType (GSS2_enums.hpp)
 constexpr std::uint8_t k_yield_decorations = 3;
 constexpr std::uint8_t k_yield_rv_camp = 33;
@@ -68,8 +75,8 @@ bool live_widget(UObject* obj)
 UObject* player_state()
 {
     UObject* pc = find_local_controller();
-    auto** state = pc ? pc->GetValuePtrByPropertyNameInChain<UObject*>(STR("PlayerState")) : nullptr;
-    return state && live_widget(*state) ? *state : nullptr;
+    UObject* state = k_player_state.object(pc);
+    return live_widget(state) ? state : nullptr;
 }
 
 } // namespace
@@ -77,12 +84,12 @@ UObject* player_state()
 bool MapPurchases::read_row(core::MapOffer& offer, double now)
 {
     UObject* settings = m_buildings.singleton(L"GSSWorldSettings", now);
-    auto** table = settings ? settings->GetValuePtrByPropertyNameInChain<UObject*>(STR("DT_Cameras")) : nullptr;
-    if (!table || !*table || !is_a(*table, L"DataTable"))
+    UObject* table = k_cameras_table.object(settings);
+    if (!table || !is_a(table, L"DataTable"))
     {
         return false;
     }
-    auto* data = static_cast<UDataTable*>(*table);
+    auto* data = static_cast<UDataTable*>(table);
     UScriptStruct* row_struct = data->GetRowStruct();
     if (!row_struct || static_cast<std::size_t>(row_struct->GetPropertiesSize()) < k_row_size)
     {
@@ -177,15 +184,14 @@ core::MapOffer MapPurchases::camper(const std::string& map, double now)
     core::MapOffer out = offer(map, now);
     out.next = false;
     UObject* settings = m_buildings.singleton(L"GSSWorldSettings", now);
-    auto** data = settings ? settings->GetValuePtrByPropertyNameInChain<UObject*>(STR("CampersData")) : nullptr;
-    const auto* campers = data && *data ? (*data)->GetValuePtrByPropertyNameInChain<RawArray>(STR("Campers")) : nullptr;
+    const RawArray* campers = k_campers.array(k_campers_data.object(settings));
     if (!campers || !campers->data || campers->num <= 0 || campers->num > 64)
     {
         return out;
     }
     for (std::int32_t i = 0; i < campers->num; ++i)
     {
-        const std::uint8_t* entry = campers->data + static_cast<std::size_t>(i) * k_camper_stride;
+        const std::uint8_t* entry = k_campers.entry(*campers, i);
         if (name_at(entry + k_camper_map) == map)
         {
             out.next = true;
@@ -218,14 +224,13 @@ bool MapPurchases::pay(float price, bool camper)
 
 UObject* MapPurchases::screen_camera(UObject* widget)
 {
-    auto** camera =
-        widget ? widget->GetValuePtrByPropertyNameInChain<UObject*>(STR("CurrentDecorationCamera")) : nullptr;
-    return camera && live_actor(*camera) ? *camera : nullptr;
+    UObject* camera = k_decoration_camera.object(widget);
+    return live_actor(camera) ? camera : nullptr;
 }
 
 std::string MapPurchases::screen_camper(UObject* widget)
 {
-    const auto* map = widget ? widget->GetValuePtrByPropertyNameInChain<FName>(STR("CurrentMap")) : nullptr;
+    const FName* map = k_current_map.ptr(widget);
     return map ? narrow(map->ToString()) : std::string();
 }
 

@@ -2,8 +2,8 @@
 
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
-#include "game/engine/ReplicaSpawn.h"
 
 #include <cmath>
 #include <cstdint>
@@ -26,30 +26,31 @@ struct RawColour
     float r, g, b, a;
 };
 
-template <class T> T* field(UObject* obj, const wchar_t* name)
-{
-    return obj ? obj->GetValuePtrByPropertyNameInChain<T>(name) : nullptr;
-}
+// DenisDecal_C (AInteractableDecal)
+const Prop<std::int32_t> k_array_index{L"ArrayIndex"};
+const Prop<RawColour> k_colour{L"Wall_Colour"};
+const Prop<UObject*> k_decal_component{L"DecalComponent"};
+const Prop<bool> k_on_wall{L"SpawnedOnWall"};
+const Prop<bool> k_fake{L"Fake"};
+// its UDecalComponent
+const Prop<core::Vec3> k_decal_pos{L"RelativeLocation"};
+const Prop<core::Rot3> k_decal_rot{L"RelativeRotation"};
+const Prop<core::Vec3> k_decal_scale{L"RelativeScale3D"};
+const Prop<core::Vec3> k_decal_size{L"DecalSize"};
+const Prop<std::int32_t> k_sort_order{L"SortOrder"};
+const Prop<RawArray> k_wall_decals{L"InteractableDecals"}; // ACustomizationHousePart
 
-template <class T> void read(UObject* obj, const wchar_t* name, T& out)
+template <class T> void read(UObject* obj, const Prop<T>& prop, T& out)
 {
-    if (const T* p = field<T>(obj, name))
+    if (const auto value = prop.get(obj))
     {
-        out = *p;
-    }
-}
-
-template <class T> void write(UObject* obj, const wchar_t* name, const T& value)
-{
-    if (T* p = field<T>(obj, name))
-    {
-        *p = value;
+        out = *value;
     }
 }
 
 bool lists(UObject* wall, UObject* decal)
 {
-    const auto* decals = field<RawArray>(wall, STR("InteractableDecals"));
+    const RawArray* decals = k_wall_decals.ptr(wall);
     if (!decals || !decals->data || decals->num <= 0 || decals->num > 10000)
     {
         return false;
@@ -87,22 +88,22 @@ std::optional<core::LitterDecal> read_graffiti(UObject* actor)
         return std::nullopt;
     }
     core::LitterDecal d;
-    read(actor, STR("ArrayIndex"), d.array_index);
+    read(actor, k_array_index, d.array_index);
     RawColour colour{d.red, d.green, d.blue, d.alpha};
-    read(actor, STR("Wall_Colour"), colour);
+    read(actor, k_colour, colour);
     d.red = colour.r;
     d.green = colour.g;
     d.blue = colour.b;
     d.alpha = colour.a;
-    d.on_wall = read_bool_property(actor, STR("SpawnedOnWall")).value_or(false);
-    d.fake = read_bool_property(actor, STR("Fake")).value_or(false);
-    if (UObject* decal = field_object(actor, STR("DecalComponent")))
+    d.on_wall = k_on_wall.get(actor).value_or(false);
+    d.fake = k_fake.get(actor).value_or(false);
+    if (UObject* decal = k_decal_component.object(actor))
     {
-        read(decal, STR("RelativeLocation"), d.decal_pos);
-        read(decal, STR("RelativeRotation"), d.decal_rot);
-        read(decal, STR("RelativeScale3D"), d.decal_scale);
-        read(decal, STR("DecalSize"), d.decal_size);
-        read(decal, STR("SortOrder"), d.sort_order);
+        read(decal, k_decal_pos, d.decal_pos);
+        read(decal, k_decal_rot, d.decal_rot);
+        read(decal, k_decal_scale, d.decal_scale);
+        read(decal, k_decal_size, d.decal_size);
+        read(decal, k_sort_order, d.sort_order);
     }
     if (!d.valid())
     {
@@ -126,18 +127,18 @@ void find_wall(UObject* actor, core::LitterDecal& decal)
 
 void set_graffiti(UObject* actor, const core::LitterDecal& d)
 {
-    write(actor, STR("ArrayIndex"), d.array_index);
-    write(actor, STR("Wall_Colour"), RawColour{d.red, d.green, d.blue, d.alpha});
-    write_bool_property(actor, STR("SpawnedOnWall"), d.on_wall);
-    write_bool_property(actor, STR("Fake"), d.fake);
+    k_array_index.set(actor, d.array_index);
+    k_colour.set(actor, RawColour{d.red, d.green, d.blue, d.alpha});
+    k_on_wall.set(actor, d.on_wall);
+    k_fake.set(actor, d.fake);
     // The component registers in FinishSpawning, so it takes these as it starts.
-    if (UObject* decal = field_object(actor, STR("DecalComponent")))
+    if (UObject* decal = k_decal_component.object(actor))
     {
-        write(decal, STR("RelativeLocation"), d.decal_pos);
-        write(decal, STR("RelativeRotation"), d.decal_rot);
-        write(decal, STR("RelativeScale3D"), d.decal_scale);
-        write(decal, STR("DecalSize"), d.decal_size);
-        write(decal, STR("SortOrder"), d.sort_order);
+        k_decal_pos.set(decal, d.decal_pos);
+        k_decal_rot.set(decal, d.decal_rot);
+        k_decal_scale.set(decal, d.decal_scale);
+        k_decal_size.set(decal, d.decal_size);
+        k_sort_order.set(decal, d.sort_order);
     }
 }
 

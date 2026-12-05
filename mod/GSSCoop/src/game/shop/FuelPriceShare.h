@@ -4,6 +4,7 @@
 // machine also redraws its boards whenever they show something other than the price the game charges: the
 // host's price reaches clients as a copied value and a repeated call, and neither redraws the signs.
 // Game thread only.
+#include "core/Every.h"
 #include "core/session/Actions.h"
 #include "game/mirror/MirrorTargets.h"
 #include "game/SyncSystem.h"
@@ -55,7 +56,7 @@ class FuelPriceShare final : public SyncSystem
     PlayerActions& m_actions;
     bool m_redraw{};
     double m_now{};
-    double m_next_poll{};
+    core::Every m_poll{1.0};
     SingletonCache m_singletons;
     std::vector<Request> m_requests;
     std::map<std::string, float> m_drawn; // board name: the price last drawn on its sign

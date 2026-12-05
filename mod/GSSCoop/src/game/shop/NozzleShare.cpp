@@ -24,7 +24,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "nozzle";
-constexpr double k_scan_interval = 2.0;
 // The hose keeps simulating this long after the nozzle is back, so it can hang down again.
 constexpr double k_settle_for = 2.0;
 
@@ -117,17 +116,17 @@ void NozzleShare::stop()
     m_shown.clear();
     m_settling.clear();
     m_hose_checked.clear();
-    m_next_scan = 0.0;
-    m_next_read = 0.0;
+    m_scan.reset();
+    m_read.reset();
 }
 
 void NozzleShare::find_pumps(double now)
 {
-    if (now < m_next_scan)
+    if (m_scan.waiting(now))
     {
         return;
     }
-    m_next_scan = now + k_scan_interval;
+    m_scan.wait(now);
     if (!m_looked_up)
     {
         m_looked_up = true;
@@ -155,9 +154,9 @@ void NozzleShare::update(UWorld*, UObject* pawn, double now)
         return;
     }
     find_pumps(now);
-    if (now >= m_next_read)
+    if (!m_read.waiting(now))
     {
-        m_next_read = now + core::k_send_interval;
+        m_read.wait(now);
         read_mine(pawn, now);
     }
     for (const core::NetId station : m_table.expire(now))

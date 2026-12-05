@@ -103,7 +103,7 @@ void BinShare::stop()
     m_sync.clear();
     m_entities = nullptr;
     m_pawn = FWeakObjectPtr();
-    m_next_poll = 0.0;
+    m_poll.reset();
     m_using = 0;
     m_landing = 0;
     m_released.clear();
@@ -177,11 +177,11 @@ void BinShare::tick(SyncContext& ctx)
 
 void BinShare::host_tick(SyncContext& ctx)
 {
-    if (ctx.now < m_next_poll)
+    if (m_poll.waiting(ctx.now))
     {
         return;
     }
-    m_next_poll = ctx.now + k_poll_interval;
+    m_poll.wait(ctx.now);
     const auto all = levels();
     note_count(all.size());
     const auto changed = m_sync.changed(all);
@@ -231,11 +231,11 @@ void BinShare::client_tick(SyncContext& ctx)
         m_actions.request(ctx, core::k_action_bin_empty, m_ask->bin, {},
                           [this](const core::ActionOutcome& outcome) { on_empty_answer(outcome); });
     }
-    if (ctx.now < m_next_poll)
+    if (m_poll.waiting(ctx.now))
     {
         return;
     }
-    m_next_poll = ctx.now + k_poll_interval;
+    m_poll.wait(ctx.now);
     const auto all = levels();
     note_count(all.size());
     for (const auto& [bin, level] : all)

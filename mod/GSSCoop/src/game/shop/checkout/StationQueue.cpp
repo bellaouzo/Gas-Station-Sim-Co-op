@@ -1,6 +1,7 @@
 #include "StationQueue.h"
 
 #include "CashRegister.h"
+#include "CheckoutLayout.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -56,28 +57,27 @@ bool give_station_task(ReplicaSpawner& classes, const char* task_class, UObject*
     {
         return false;
     }
-    set_object(task, STR("AICharacterBase"), replica);
+    k_task_customer.set(task, replica);
     call_with_actor(task, STR("SetTaskTargetActor"), "InActor", station);
-    set_object(replica, STR("CurrentActiveTask"), task);
-    set_object(replica, STR("TargetActor"), station);
+    k_current_task.set(replica, task);
+    k_target_actor.set(replica, station);
     return true;
 }
 
 bool has_station_task(UObject* replica, UObject* station)
 {
-    return field_object(replica, STR("CurrentActiveTask")) != nullptr &&
-           field_object(replica, STR("TargetActor")) == station;
+    return k_current_task.object(replica) != nullptr && k_target_actor.object(replica) == station;
 }
 
 UObject* queue_head(UObject* station)
 {
-    const auto* slots = station ? station->GetValuePtrByPropertyNameInChain<RawArray>(STR("Waypoints")) : nullptr;
+    const RawArray* slots = k_waypoints.array(station);
     return slots && slots->data && slots->num > 0 ? *reinterpret_cast<UObject* const*>(slots->data) : nullptr;
 }
 
 void put_at_head(UObject* station, UObject* replica)
 {
-    auto* slots = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("Waypoints"));
+    RawArray* slots = k_waypoints.array(station);
     if (slots && slots->data && slots->num > 0)
     {
         *reinterpret_cast<UObject**>(slots->data) = replica;
@@ -90,11 +90,11 @@ void put_at_head(UObject* station, UObject* replica)
 
 std::string queue_text(UObject* station)
 {
-    const auto* slots = station->GetValuePtrByPropertyNameInChain<RawArray>(STR("Waypoints"));
+    const RawArray* slots = k_waypoints.array(station);
     std::string queue;
     for (std::int32_t i = 0; slots && slots->data && i < slots->num; ++i)
     {
-        UObject* c = *reinterpret_cast<UObject**>(slots->data + static_cast<std::size_t>(i) * k_waypoint_size);
+        UObject* c = *reinterpret_cast<UObject**>(k_waypoints.entry(*slots, i));
         queue += std::format("{}{}", i ? ", " : "", c ? narrow(c->GetName()) : "empty");
     }
     return queue;
@@ -111,8 +111,8 @@ void leave_station(UObject* station, UObject* replica)
             leave.invoke();
         }
     }
-    set_object(replica, STR("CurrentActiveTask"), nullptr);
-    set_object(replica, STR("TargetActor"), nullptr);
+    k_current_task.set(replica, nullptr);
+    k_target_actor.set(replica, nullptr);
 }
 
 } // namespace gsscoop::game

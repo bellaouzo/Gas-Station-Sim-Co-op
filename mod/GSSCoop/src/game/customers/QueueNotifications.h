@@ -2,13 +2,14 @@
 // The HUD's "Customer at [CASH REGISTER] xN" / "Customer at [FUEL] xN" lines count the host's customers
 // on every machine. A client's own queues only hold the customer being served there, and the host's count
 // misses customers a client checked out. Game thread only.
+#include "core/Every.h"
 #include "core/sync/CustomerTasks.h"
+#include "game/engine/CachedObject.h"
 #include "game/SyncSystem.h"
 #include "platform/Config.h"
 
 #include <cstdint>
 #include <set>
-#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -38,9 +39,8 @@ class QueueNotifications final : public SyncSystem
 
     const platform::Config& m_config;
     const CustomerShare& m_customers;
-    RC::Unreal::FWeakObjectPtr m_manager;
-    double m_next_tick{};
-    double m_next_search{};
+    CachedObject m_manager;
+    core::Every m_tick{0.5};
     std::set<std::uint8_t> m_logged;
 };
 

@@ -1,13 +1,12 @@
 #include "ClockShare.h"
 
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 
 #include <cstdint>
 #include <format>
 #include <Unreal/UObject.hpp>
-#include <Unreal/UObjectGlobals.hpp>
 #include <utility>
-#include <vector>
 
 namespace gsscoop::game
 {
@@ -15,8 +14,6 @@ namespace
 {
 
 using namespace RC::Unreal;
-
-constexpr double k_search_interval = 2.0;
 
 // FTimeStruct as dumped (GSS2.hpp): Minutes +0, Hours +4, Days +8, TimeOfDay +0xC.
 struct RawTime
@@ -27,6 +24,16 @@ struct RawTime
     float time_of_day;
 };
 static_assert(sizeof(RawTime) == 0x10);
+
+const Prop<RawTime> k_time{L"TimeStruct",
+                           {{L"Minutes", 0x0, 4}, {L"Hours", 0x4, 4}, {L"Days", 0x8, 4}, {L"TimeOfDay", 0xC, 4}}};
+// Ultra_Dynamic_Sky_BP_C
+const Prop<float> k_sky_time{L"Time of Day"};
+const Prop<float> k_sky_internal_time{L"Internal Time of Day"};
+const LayoutTable k_layout{"time sync",
+                           {{L"/Script/GSS2.GSSGameState", {&k_time}},
+                            {L"/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky_BP.Ultra_Dynamic_Sky_BP_C",
+                             {&k_sky_time, &k_sky_internal_time}}}};
 
 core::GameClock clock_of(const core::TimeSyncMsg& t)
 {
@@ -49,7 +56,7 @@ void ClockShare::routes(SyncRouter& router)
 void ClockShare::start(SyncContext& ctx)
 {
     m_role = ctx.role;
-    m_running = true;
+    m_running = check_layout("time", k_layout);
     m_first_sync = true;
     m_sync.reset();
 }
@@ -60,42 +67,17 @@ void ClockShare::stop()
     m_sync.reset();
 }
 
-UObject* ClockShare::find(FWeakObjectPtr& cache, const wchar_t* class_name, double now)
-{
-    if (UObject* obj = cache.Get(); obj && !obj->IsUnreachable())
-    {
-        return obj;
-    }
-    if (now < m_next_search)
-    {
-        return nullptr;
-    }
-    std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(class_name, found);
-    for (UObject* obj : found)
-    {
-        if (obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) &&
-            !obj->HasAnyFlags(RF_ArchetypeObject))
-        {
-            cache = FWeakObjectPtr(obj);
-            return obj;
-        }
-    }
-    return nullptr;
-}
-
 std::optional<core::TimeSyncMsg> ClockShare::read(double now)
 {
-    UObject* state = find(m_game_state, STR("GSSGameState"), now);
-    UObject* sky = find(m_sky, STR("Ultra_Dynamic_Sky_BP_C"), now);
+    UObject* state = m_objects.find(L"GSSGameState", now);
+    UObject* sky = m_objects.find(L"Ultra_Dynamic_Sky_BP_C", now);
     if (!state || !sky)
     {
-        m_next_search = now + k_search_interval;
         return std::nullopt;
     }
-    const auto* time = state->GetValuePtrByPropertyNameInChain<RawTime>(STR("TimeStruct"));
-    const auto* sky_time = sky->GetValuePtrByPropertyNameInChain<float>(STR("Time of Day"));
-    const auto* sky_internal = sky->GetValuePtrByPropertyNameInChain<float>(STR("Internal Time of Day"));
+    const RawTime* time = k_time.ptr(state);
+    const float* sky_time = k_sky_time.ptr(sky);
+    const float* sky_internal = k_sky_internal_time.ptr(sky);
     if (!time || !sky_time || !sky_internal || time->days < 0 || time->hours < 0 || time->hours > 23 ||
         time->minutes < 0 || time->minutes > 59)
     {
@@ -111,25 +93,16 @@ std::optional<core::TimeSyncMsg> ClockShare::read(double now)
 
 void ClockShare::write(const core::TimeSyncMsg& t)
 {
-    UObject* state = m_game_state.Get();
-    UObject* sky = m_sky.Get();
+    UObject* state = m_objects.cached(L"GSSGameState");
+    UObject* sky = m_objects.cached(L"Ultra_Dynamic_Sky_BP_C");
     if (!state || !sky)
     {
         return;
     }
-    if (auto* time = state->GetValuePtrByPropertyNameInChain<RawTime>(STR("TimeStruct")))
-    {
-        *time = RawTime{t.minutes, t.hours, static_cast<std::int32_t>(t.days), t.time_of_day};
-    }
+    k_time.set(state, RawTime{t.minutes, t.hours, static_cast<std::int32_t>(t.days), t.time_of_day});
     // The sky keeps its own clock; without this the sun stays where the local clock had it.
-    if (auto* sky_time = sky->GetValuePtrByPropertyNameInChain<float>(STR("Time of Day")))
-    {
-        *sky_time = t.sky_time;
-    }
-    if (auto* sky_internal = sky->GetValuePtrByPropertyNameInChain<float>(STR("Internal Time of Day")))
-    {
-        *sky_internal = t.sky_internal_time;
-    }
+    k_sky_time.set(sky, t.sky_time);
+    k_sky_internal_time.set(sky, t.sky_internal_time);
 }
 
 void ClockShare::tick(SyncContext& ctx)

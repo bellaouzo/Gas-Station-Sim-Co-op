@@ -2,6 +2,7 @@
 // The host's fuel tanker hose for everyone (docs/systems/fuel.md). The hose goes out and back and the pour
 // sound plays from the tanker driver's task, which only the host runs, so clients make the same calls on
 // their replica tanker. Game thread only.
+#include "core/Every.h"
 #include "core/sync/EntityTable.h"
 #include "core/sync/TankerHoseSync.h"
 #include "game/SyncSystem.h"
@@ -72,7 +73,7 @@ class TankerHose final : public SyncSystem
     core::HoseClient m_client;
     std::map<core::NetId, Applied> m_applied; // client: what each replica shows
     bool m_show{};
-    double m_next_poll{};
+    core::Every m_poll{0.25};
 };
 
 } // namespace gsscoop::game

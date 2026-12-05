@@ -1,6 +1,7 @@
 #pragma once
 // Client side of the remote checkout: stages the host's customers at this game's registers and reports
 // each checkout's result instead of paying locally. Game thread only.
+#include "core/Every.h"
 #include "core/protocol/Protocol.h"
 #include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"
@@ -61,7 +62,7 @@ class CheckoutClient
     core::ServeTracker m_serve;
     std::set<core::NetId> m_allow_logged;
     core::NetId m_allowing{core::k_no_entity}; // set while the register's use check runs
-    double m_next_watch{};
+    core::Every m_watch{0.5};
     bool m_registers_reset{};
     ReplicaSpawner m_classes;
     EntityRegistry* m_entities{};

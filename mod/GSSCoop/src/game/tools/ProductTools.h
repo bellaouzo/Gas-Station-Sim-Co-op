@@ -1,5 +1,6 @@
 #pragma once
 // Items rows: every orderable product from DT_All_Items given into the warehouse, and the hand tools.
+#include "game/engine/CachedObject.h"
 #include "game/mirror/MirrorTargets.h"
 #include "ToolSet.h"
 
@@ -48,8 +49,7 @@ class ProductTools final : public ToolSet
     double m_next_load{};
     double m_next_locks{};
     SingletonCache m_singletons;
-    RC::Unreal::FWeakObjectPtr m_inventory;
-    double m_next_search{};
+    CachedObject m_inventory;
 };
 
 } // namespace gsscoop::game

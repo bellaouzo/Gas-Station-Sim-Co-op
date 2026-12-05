@@ -1,5 +1,6 @@
 #pragma once
 #include "Buildings.h"
+#include "core/Every.h"
 #include "core/session/Actions.h"
 #include "core/sync/BuildingSync.h"
 #include "core/sync/MapPurchase.h"
@@ -98,9 +99,9 @@ class BuildingShare final : public SyncSystem
     MapPurchases m_purchases{m_buildings};
     LevelStreams m_streams;
     double m_now{};
-    double m_next_poll{};
+    core::Every m_poll{0.5};
     double m_next_levels{};
-    double m_next_track{};
+    core::Every m_track{2.0};
 
     // host
     core::BuildingLevels m_levels;

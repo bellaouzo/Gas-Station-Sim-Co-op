@@ -1,6 +1,7 @@
 #include "FuelClient.h"
 
 #include "CashRegister.h"
+#include "CheckoutLayout.h"
 #include "core/DumpText.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
@@ -28,7 +29,12 @@ using namespace RC::Unreal;
 using namespace cash;
 
 constexpr const char* k_fuel = "fuel";
-constexpr double k_refresh_interval = 0.5;
+const Prop<float> k_minigame_fuel{L"CurrentFuel"};     // FuelMiniGame_C
+const ObjectProp k_minigame_customer{L"AICharacter"};  // FuelMiniGame_C
+const Prop<float> k_tank_fuel{L"CurrentFuelCapacity"}; // a car's tank inventory
+const Prop<float> k_tank_max{L"MaxFuelCapacity"};
+const Prop<float> k_wanted_fuel{L"FuelAmount"}; // AAICharacterBase
+const ObjectProp k_vehicle{L"Vehicle"};         // AAICharacterBase
 constexpr const wchar_t* k_pump_class = STR("/Script/GSS2.FuelStation");
 constexpr const char* k_pump_click =
     "/Game/Blueprints/Buildings/FuelStation/FuelStation_Bp.FuelStation_Bp_C:SimpleInteraction";
@@ -82,8 +88,8 @@ float spent_fuel(UObject* customer)
     UObjectGlobals::FindAllOf(STR("FuelMiniGame_C"), widgets);
     for (UObject* widget : widgets)
     {
-        const auto* spent = widget ? widget->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuel")) : nullptr;
-        if (spent && field_object(widget, STR("AICharacter")) == customer)
+        const auto* spent = k_minigame_fuel.ptr(widget);
+        if (spent && k_minigame_customer.object(widget) == customer)
         {
             return core::plausible_litres(*spent) ? *spent : 0.f;
         }
@@ -110,8 +116,7 @@ void FuelClient::install(HookRegistry& hooks)
         log_verbose(k_fuel, std::format("pump {} clicked: current user {} (host customer {}) with car {}, queue [{}], "
                                         "nozzle held by {}",
                                         narrow(pump->GetName()), name_of(user), m_customers->replica_id(user),
-                                        name_of(field_object(user, STR("Vehicle"))), queue_text(pump),
-                                        name_of(nozzle_user(pump))));
+                                        name_of(k_vehicle.object(user)), queue_text(pump), name_of(nozzle_user(pump))));
     });
     hooks.post(k_pump_click, k_fuel, [this](HookCall& call) {
         if (m_running && log_on(core::LogCat::Fuel))
@@ -138,17 +143,17 @@ void FuelClient::install(HookRegistry& hooks)
         UObject* owner = field_object(car, STR("Owner"));
         FunctionCall state(owner, STR("GetAICharacterState"));
         const int ai_state = state.invoke() ? state.get<std::uint8_t>("ReturnValue").value_or(255) : -1;
-        UObject* task = field_object(owner, STR("CurrentActiveTask"));
+        UObject* task = k_current_task.object(owner);
         FunctionCall inventory(cap, STR("GetVehicleInventory"));
         UObject* tank = inventory.invoke() ? inventory.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
-        const auto* fuel = tank ? tank->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuelCapacity")) : nullptr;
-        const auto* max = tank ? tank->GetValuePtrByPropertyNameInChain<float>(STR("MaxFuelCapacity")) : nullptr;
-        const auto* wanted = owner ? owner->GetValuePtrByPropertyNameInChain<float>(STR("FuelAmount")) : nullptr;
+        const auto fuel = k_tank_fuel.get(tank);
+        const auto max = k_tank_max.get(tank);
+        const auto wanted = k_wanted_fuel.get(owner);
         log_verbose(k_fuel, std::format("fuel cap clicked: car {}, its owner {} (host customer {}), task {}, state {}, "
                                         "car fuel {:.1f} of {:.1f}, customer wants {:.1f}",
                                         name_of(car), name_of(owner), m_running ? m_customers->replica_id(owner) : 0,
-                                        task ? class_name(task) : "none", ai_state, fuel ? *fuel : -1.f,
-                                        max ? *max : -1.f, wanted ? *wanted : -1.f));
+                                        task ? class_name(task) : "none", ai_state, fuel.value_or(-1.f),
+                                        max.value_or(-1.f), wanted.value_or(-1.f)));
     });
     hooks.post(k_cap_click, k_fuel, [this](HookCall& call) {
         if (m_in_session && log_on(core::LogCat::Fuel))
@@ -194,7 +199,7 @@ void FuelClient::detach()
     m_failed.clear();
     m_outgoing.clear();
     m_serve.clear();
-    m_next_refresh = 0.0;
+    m_refresh.reset();
     m_running = false;
 }
 
@@ -212,9 +217,9 @@ void FuelClient::tick(double now, core::Outbox& out)
     {
         return;
     }
-    if (now >= m_next_refresh)
+    if (!m_refresh.waiting(now))
     {
-        m_next_refresh = now + k_refresh_interval;
+        m_refresh.wait(now);
         refresh();
     }
     for (auto& [pump, s] : m_staged)
@@ -327,15 +332,14 @@ UObject* FuelClient::bind_car(Staged& staged, UObject* replica)
     }
     // The minigame's target: what the host's customer wants.
     const core::CustomerTaskMsg* task = m_customers->tasks().find(staged.customer);
-    if (auto* fuel = replica->GetValuePtrByPropertyNameInChain<float>(STR("FuelAmount"));
-        fuel && task && task->fuel > 0.f)
+    if (task && task->fuel > 0.f)
     {
-        *fuel = task->fuel;
+        k_wanted_fuel.set(replica, task->fuel);
     }
     // A replica seated in its car here already has its Vehicle, but nothing ever owns a replica car.
-    if (field_object(replica, STR("Vehicle")) != car)
+    if (k_vehicle.object(replica) != car)
     {
-        set_object(replica, STR("Vehicle"), car);
+        k_vehicle.set(replica, car);
     }
     if (field_object(car, STR("Owner")) != replica)
     {
@@ -393,7 +397,7 @@ void FuelClient::keep_at_head(core::NetId pump, Staged& staged)
     }
     if (!std::exchange(staged.logged_lost, true))
     {
-        UObject* task = field_object(replica, STR("CurrentActiveTask"));
+        UObject* task = k_current_task.object(replica);
         log_warn(k_fuel,
                  std::format("pump {} lost host customer {}; queue [{}], replica {}, its task {}; putting it back",
                              narrow(station->GetName()), staged.customer, queue_text(station),
@@ -465,7 +469,7 @@ bool FuelClient::staged_replica(UObject* actor) const
 
 bool FuelClient::is_replica_task(HookCall& call) const
 {
-    return m_running && m_customers->replica_id(field_object(call.self(), STR("AICharacterBase"))) != core::k_no_entity;
+    return m_running && m_customers->replica_id(k_task_customer.object(call.self())) != core::k_no_entity;
 }
 
 // The fill ended here (FinishFuelMiniGame finishes the pump's customer). The host pays instead.

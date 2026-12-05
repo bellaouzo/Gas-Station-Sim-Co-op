@@ -21,7 +21,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "events";
-constexpr double k_check_interval = 1.0;
 
 std::wstring short_class(UObject* obj)
 {
@@ -83,16 +82,16 @@ void EventShare::stop()
     m_ruin_host.clear();
     m_ruin_client.clear();
     m_singletons.clear();
-    m_next_check = 0.0;
+    m_check.reset();
 }
 
 void EventShare::tick(SyncContext& ctx)
 {
-    if (!m_running || ctx.now < m_next_check)
+    if (!m_running || m_check.waiting(ctx.now))
     {
         return;
     }
-    m_next_check = ctx.now + k_check_interval;
+    m_check.wait(ctx.now);
     if (m_role == core::Role::Host)
     {
         host_tick(ctx);

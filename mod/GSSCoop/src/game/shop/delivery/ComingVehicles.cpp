@@ -1,6 +1,7 @@
 #include "ComingVehicles.h"
 
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <cstring>
@@ -17,6 +18,10 @@ using namespace RC::Unreal;
 
 constexpr std::int32_t k_max_entries = 10'000;
 
+// The AI manager's TArray<TSubclassOf<AGSSWheeledVehicle>>, grown and shrunk in place.
+const ArrayLayout k_coming{L"ComingVehicles", sizeof(UObject*)};
+const ArrayLayout k_to_spawn{L"VehiclesToSpawn", sizeof(RawSoftPtr)};
+
 std::string name_of(UObject* cls)
 {
     return cls ? narrow(cls->GetName()) : std::string("null");
@@ -31,7 +36,7 @@ bool sane_array(const RawArray* arr)
 
 RawArray* coming_vehicles(UObject* ai_manager)
 {
-    auto* arr = ai_manager ? ai_manager->GetValuePtrByPropertyNameInChain<RawArray>(STR("ComingVehicles")) : nullptr;
+    RawArray* arr = k_coming.array(ai_manager);
     return sane_array(arr) ? arr : nullptr;
 }
 
@@ -115,8 +120,7 @@ std::string coming_vehicles_text(UObject* ai_manager)
 // TArray<TSoftClassPtr<AGSSWheeledVehicle>>
 std::string vehicles_to_spawn_text(UObject* ai_manager)
 {
-    const auto* arr =
-        ai_manager ? ai_manager->GetValuePtrByPropertyNameInChain<RawArray>(STR("VehiclesToSpawn")) : nullptr;
+    const RawArray* arr = k_to_spawn.array(ai_manager);
     if (!sane_array(arr))
     {
         return "unreadable";

@@ -21,7 +21,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "items";
-constexpr double k_check_interval = 1.0;
 constexpr double k_origin_memory = 5.0;
 
 const char* phase_verb(core::ItemPhase phase)
@@ -81,8 +80,8 @@ void ItemShare::stop()
     m_local = core::k_no_player;
     m_world = FWeakObjectPtr();
     m_pawn = FWeakObjectPtr();
-    m_next_send = 0.0;
-    m_next_check = 0.0;
+    m_send.reset();
+    m_check.reset();
     m_next_token = 0;
     m_seq = 0;
 }
@@ -157,9 +156,9 @@ void ItemShare::tick(SyncContext& ctx)
     }
     m_held.prune();
     send_poses(ctx, now);
-    if (now >= m_next_check)
+    if (!m_check.waiting(now))
     {
-        m_next_check = now + k_check_interval;
+        m_check.wait(now);
         check_copies(ctx);
         std::erase_if(m_origins, [&](const auto& kv) { return now - kv.second.at > k_origin_memory; });
     }
@@ -293,11 +292,11 @@ void ItemShare::report_phase(SyncContext& ctx, OwnedItem& item)
 
 void ItemShare::send_poses(SyncContext& ctx, double now)
 {
-    if (now < m_next_send)
+    if (m_send.waiting(now))
     {
         return;
     }
-    m_next_send = now + core::k_send_interval;
+    m_send.wait(now);
     core::ItemTransformsMsg msg{m_local, m_seq + 1, now, {}};
     for (auto& item : m_held.owned())
     {

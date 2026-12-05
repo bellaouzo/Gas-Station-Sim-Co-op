@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
 #include <cstring>
@@ -15,21 +16,26 @@ namespace
 
 using namespace RC::Unreal;
 
-// UMaterialInstance.VectorParameterValues / ScalarParameterValues (Engine.hpp): FMaterialParameterInfo
-// (FName first) at 0, the value at 0x10.
-constexpr std::size_t k_vector_stride = 0x30;
-constexpr std::size_t k_scalar_stride = 0x24;
-constexpr std::size_t k_value_offset = 0x10;
-
 struct RawLinearColor
 {
     float r, g, b, a;
 };
 
+// UMaterialInstance.VectorParameterValues / ScalarParameterValues (Engine.hpp): FMaterialParameterInfo
+// (FName first) at 0, the value at 0x10.
+constexpr std::size_t k_value_offset = 0x10;
+const ArrayLayout k_vectors{
+    L"VectorParameterValues",
+    0x30,
+    {{L"ParameterInfo", 0x0, 0x10}, {L"ParameterValue", k_value_offset, sizeof(RawLinearColor)}}};
+const ArrayLayout k_scalars{
+    L"ScalarParameterValues", 0x24, {{L"ParameterInfo", 0x0, 0x10}, {L"ParameterValue", k_value_offset, 4}}};
+const Prop<UObject*> k_paint{L"DynamicMaterial"};
+const LayoutTable k_layout{"car paint", {{L"/Script/Engine.MaterialInstance", {&k_vectors, &k_scalars}}}};
+
 UObject* paint_material(UObject* vehicle)
 {
-    auto** mid = vehicle ? vehicle->GetValuePtrByPropertyNameInChain<UObject*>(STR("DynamicMaterial")) : nullptr;
-    return mid && *mid && !(*mid)->IsUnreachable() ? *mid : nullptr;
+    return k_paint.object(vehicle);
 }
 
 std::string name_at(const std::uint8_t* entry)
@@ -41,6 +47,11 @@ std::string name_at(const std::uint8_t* entry)
 
 } // namespace
 
+bool check_paint_layout(std::string_view system)
+{
+    return check_layout(system, k_layout);
+}
+
 void read_paint(UObject* vehicle, core::CustomerSpawnMsg& spawn)
 {
     UObject* mid = paint_material(vehicle);
@@ -48,21 +59,21 @@ void read_paint(UObject* vehicle, core::CustomerSpawnMsg& spawn)
     {
         return;
     }
-    if (const auto* vectors = mid->GetValuePtrByPropertyNameInChain<RawArray>(STR("VectorParameterValues")))
+    if (const RawArray* vectors = k_vectors.array(mid))
     {
         for (std::int32_t i = 0; i < vectors->num && vectors->data; ++i)
         {
-            const std::uint8_t* entry = vectors->data + i * k_vector_stride;
+            const std::uint8_t* entry = k_vectors.entry(*vectors, i);
             RawLinearColor c{};
             std::memcpy(&c, entry + k_value_offset, sizeof(c));
             spawn.paint_colors.push_back(core::PaintColor{name_at(entry), c.r, c.g, c.b, c.a});
         }
     }
-    if (const auto* scalars = mid->GetValuePtrByPropertyNameInChain<RawArray>(STR("ScalarParameterValues")))
+    if (const RawArray* scalars = k_scalars.array(mid))
     {
         for (std::int32_t i = 0; i < scalars->num && scalars->data; ++i)
         {
-            const std::uint8_t* entry = scalars->data + i * k_scalar_stride;
+            const std::uint8_t* entry = k_scalars.entry(*scalars, i);
             float value{};
             std::memcpy(&value, entry + k_value_offset, sizeof(value));
             spawn.paint_scalars.push_back(core::PaintScalar{name_at(entry), value});

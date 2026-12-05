@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
 #include <algorithm>
@@ -31,16 +32,21 @@ constexpr const wchar_t* k_host_objectives[] = {
 constexpr const wchar_t* k_reward_actions[] = {L"AddMoneyGameAction", L"AddGasStationFuelGameAction",
                                                L"SpawnEventGameAction"};
 
-template <class T> T* field(UObject* obj, const wchar_t* name)
-{
-    return obj ? obj->GetValuePtrByPropertyNameInChain<T>(name) : nullptr;
-}
-
-UObject* object_field(UObject* obj, const wchar_t* name)
-{
-    auto** p = field<UObject*>(obj, name);
-    return p ? *p : nullptr;
-}
+using ObjectProp = Prop<UObject*>;
+// UQuestSubsystem
+const ArrayLayout k_active_lines{L"ActiveQuestLines", sizeof(UObject*)};
+const ArrayLayout k_finished_objectives{L"FinishedObjectives", sizeof(RawSoftPtr)};
+// UActiveQuestLine
+const ObjectProp k_line_data{L"ActiveQuestLineData"};
+const ObjectProp k_quest_data{L"ActiveQuestData"};
+const ObjectProp k_objective_data{L"ActiveObjective"};
+const Prop<bool> k_followed{L"bIsQuestLineFollowed"};
+const ArrayLayout k_quest_order{L"QuestOrder", sizeof(UObject*)};           // UQuestLineBase
+const ArrayLayout k_objective_order{L"ObjectiveOrder", sizeof(RawSoftPtr)}; // UQuestBase
+const ArrayLayout k_start_actions{L"StartActions", sizeof(UObject*)};       // UObjectiveBase
+const ArrayLayout k_finish_actions{L"FinishActions", sizeof(UObject*)};
+const Prop<std::int32_t> k_progress{L"CurrentProgress"};
+const Prop<std::int32_t> k_max_progress{L"MaxProgress"};
 
 std::string path_of(UObject* obj)
 {
@@ -49,7 +55,7 @@ std::string path_of(UObject* obj)
 
 std::int32_t index_of_quest(UObject* line, UObject* quest)
 {
-    const auto* order = field<RawArray>(line, STR("QuestOrder"));
+    const RawArray* order = k_quest_order.array(line);
     if (!order || !quest)
     {
         return -1;
@@ -67,7 +73,7 @@ std::int32_t index_of_quest(UObject* line, UObject* quest)
 
 std::int32_t index_of_objective(UObject* quest, const std::string& objective_class)
 {
-    const auto* order = field<RawArray>(quest, STR("ObjectiveOrder"));
+    const RawArray* order = k_objective_order.array(quest);
     if (!order || objective_class.empty())
     {
         return -1;
@@ -90,9 +96,9 @@ bool is_reward(UObject* action)
                        [&](const wchar_t* name) { return is_a(action, name); });
 }
 
-int drop_from(UObject* objective, const wchar_t* list)
+int drop_from(UObject* objective, const ArrayLayout& list)
 {
-    auto* arr = field<RawArray>(objective, list);
+    RawArray* arr = list.array(objective);
     if (!arr || arr->num <= 0)
     {
         return 0;
@@ -117,7 +123,7 @@ std::vector<Quests::Live> Quests::read(double now)
 {
     std::vector<Live> out;
     UObject* subsystem = m_cache.find(L"QuestSubsystem", now);
-    const auto* lines = field<RawArray>(subsystem, STR("ActiveQuestLines"));
+    const RawArray* lines = k_active_lines.array(subsystem);
     if (!lines)
     {
         return out;
@@ -126,13 +132,13 @@ std::vector<Quests::Live> Quests::read(double now)
     for (std::int32_t i = 0; i < lines->num; ++i)
     {
         UObject* active = items[i];
-        UObject* data = object_field(active, STR("ActiveQuestLineData"));
+        UObject* data = k_line_data.object(active);
         if (!data)
         {
             continue;
         }
-        UObject* quest = object_field(active, STR("ActiveQuestData"));
-        UObject* objective = object_field(active, STR("ActiveObjective"));
+        UObject* quest = k_quest_data.object(active);
+        UObject* objective = k_objective_data.object(active);
         Live live;
         live.objective = objective;
         core::QuestLine& l = live.line;
@@ -143,13 +149,10 @@ std::vector<Quests::Live> Quests::read(double now)
         l.objective_index = index_of_objective(quest, l.objective);
         if (counts(objective))
         {
-            const auto* progress = field<std::int32_t>(objective, STR("CurrentProgress"));
-            const auto* max = field<std::int32_t>(objective, STR("MaxProgress"));
-            l.progress = progress ? std::clamp(*progress, 0, core::k_max_quest_progress) : 0;
-            l.max = max ? std::clamp(*max, 0, core::k_max_quest_progress) : 0;
+            l.progress = std::clamp(k_progress.get(objective).value_or(0), 0, core::k_max_quest_progress);
+            l.max = std::clamp(k_max_progress.get(objective).value_or(0), 0, core::k_max_quest_progress);
         }
-        const auto* followed = field<std::uint8_t>(active, STR("bIsQuestLineFollowed"));
-        l.followed = followed && *followed != 0;
+        l.followed = k_followed.get(active).value_or(false);
         out.push_back(std::move(live));
     }
     return out;
@@ -157,7 +160,7 @@ std::vector<Quests::Live> Quests::read(double now)
 
 bool Quests::finished(const std::string& objective_class, double now)
 {
-    const auto* done = field<RawArray>(m_cache.find(L"QuestSubsystem", now), STR("FinishedObjectives"));
+    const RawArray* done = k_finished_objectives.array(m_cache.find(L"QuestSubsystem", now));
     if (!done || objective_class.empty())
     {
         return false;
@@ -180,8 +183,7 @@ bool Quests::host_decides(UObject* objective)
 
 bool Quests::set_progress(UObject* objective, std::int32_t progress, std::int32_t max, bool anim)
 {
-    if (const auto* current_max = field<std::int32_t>(objective, STR("MaxProgress"));
-        current_max && *current_max != max)
+    if (const auto current_max = k_max_progress.get(objective); current_max && *current_max != max)
     {
         FunctionCall set_max(objective, STR("SetObjectiveMaxProgress"));
         if (!set_max.set<std::int32_t>("NewMaxProgress", max) || !set_max.invoke())
@@ -207,7 +209,7 @@ bool Quests::finish(UObject* objective)
 
 int Quests::drop_rewards(UObject* objective)
 {
-    return drop_from(objective, STR("StartActions")) + drop_from(objective, STR("FinishActions"));
+    return drop_from(objective, k_start_actions) + drop_from(objective, k_finish_actions);
 }
 
 } // namespace gsscoop::game

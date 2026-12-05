@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Every.h"
 #include "core/sync/FuelTankSync.h"
 #include "FuelTank.h"
 #include "game/SyncSystem.h"
@@ -30,7 +31,7 @@ class FuelTankShare final : public SyncSystem
     core::FuelTankSync m_sync;
     std::optional<float> m_sent_capacity;
     std::optional<core::TankLevelMsg> m_last_host; // client: put back on a new tank object
-    double m_next_poll{};
+    core::Every m_poll{0.5};
     bool m_watching{};
     bool m_resend{}; // host: a delta couldn't be applied, so the level goes out on the next poll
     bool m_first_level{true};

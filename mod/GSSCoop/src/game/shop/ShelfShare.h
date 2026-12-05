@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Every.h"
 #include "core/sync/StockReplica.h"
 #include "game/SyncSystem.h"
 
@@ -56,7 +57,7 @@ class ShelfShare final : public SyncSystem
 
     // Host counts wait in it for the client's shelf to resolve, or for a product class to load.
     core::StockReplica m_stock;
-    double m_next_poll{};
+    core::Every m_poll{0.5};
     RC::Unreal::UClass* m_shelf_class{};
     std::unordered_map<std::string, RC::Unreal::FWeakObjectPtr> m_classes;
     std::unordered_map<RC::Unreal::UClass*, ClassPath> m_paths;

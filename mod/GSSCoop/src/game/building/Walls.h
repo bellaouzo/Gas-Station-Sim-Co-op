@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -15,6 +16,8 @@ class UObject;
 namespace gsscoop::game
 {
 
+// False, after one error line, if the walls' paint isn't laid out as expected.
+bool check_wall_layout(std::string_view system);
 bool is_wall(RC::Unreal::UObject* actor);
 std::string wall_side_name(std::uint8_t side);
 std::string paint_text(const core::WallPaint& paint);

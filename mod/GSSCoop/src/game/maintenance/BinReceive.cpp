@@ -188,7 +188,7 @@ void BinShare::on_remote_fill(core::PlayerId from, const core::BinFillMsg& msg)
     }
     const core::BinLevel before = bin_level(bin);
     fill_bin(bin, msg.amount, msg.ignore_limit);
-    m_next_poll = 0.0;
+    m_poll.reset();
     log_info(k_system, std::format("player {} put {:.0f} into bin {}: {} to {}", from, msg.amount, msg.bin,
                                    bin_level_text(before), bin_level_text(bin_level(bin))));
 }
@@ -207,7 +207,7 @@ core::ActionReply BinShare::on_empty(core::PlayerId from, core::NetId id)
         return core::ActionReply{core::ActionStatus::Denied, {}, {}};
     }
     empty_bin(bin);
-    m_next_poll = 0.0;
+    m_poll.reset();
     ++m_emptied;
     log_info(k_system, std::format("player {} emptied bin {} ({}); the bag is made in their game", from, id,
                                    bin_level_text(before)));

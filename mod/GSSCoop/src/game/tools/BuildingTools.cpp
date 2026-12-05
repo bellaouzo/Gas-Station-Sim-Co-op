@@ -3,6 +3,7 @@
 #include "game/building/BuildingShare.h"
 #include "game/building/MapUnlocks.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
 #include <algorithm>
@@ -21,14 +22,16 @@ namespace
 using namespace RC::Unreal;
 
 // FCamperStruct: EmployeeHomeLevelName at 0x28, as in MapPurchases.
-constexpr std::size_t k_camper_stride = 0x40;
 constexpr std::size_t k_camper_map = 0x28;
+const ArrayLayout k_campers{L"Campers", 0x40, {{L"EmployeeHomeLevelName", k_camper_map, 8}}};
+const Prop<UObject*> k_cameras_table{L"DT_Cameras"};
+const Prop<UObject*> k_campers_data{L"CampersData"};
+const Prop<std::int32_t> k_max_level{L"MaxActorLevel"};
 constexpr double k_load_retry = 5.0;
 
 std::optional<std::int32_t> max_level(UObject* building)
 {
-    const auto* p = building ? building->GetValuePtrByPropertyNameInChain<std::int32_t>(STR("MaxActorLevel")) : nullptr;
-    return p ? std::optional<std::int32_t>(*p) : std::nullopt;
+    return k_max_level.get(building);
 }
 
 std::string class_name(UObject* obj)
@@ -55,13 +58,13 @@ void BuildingTools::load_maps(const ToolContext& ctx)
     }
     m_next_load = ctx.now + k_load_retry;
     UObject* settings = m_buildings.singleton(L"GSSWorldSettings", ctx.now);
-    auto** table = settings ? settings->GetValuePtrByPropertyNameInChain<UObject*>(STR("DT_Cameras")) : nullptr;
-    if (!table || !*table)
+    UObject* table = k_cameras_table.object(settings);
+    if (!table)
     {
         return;
     }
     std::vector<Map> found;
-    for (const auto& pair : static_cast<UDataTable*>(*table)->GetRowMap())
+    for (const auto& pair : static_cast<UDataTable*>(table)->GetRowMap())
     {
         const std::string map = narrow(pair.Key.ToString());
         if (m_share.can_unlock_now(map, ctx.now))
@@ -69,12 +72,11 @@ void BuildingTools::load_maps(const ToolContext& ctx)
             found.push_back({map, false});
         }
     }
-    auto** data = settings->GetValuePtrByPropertyNameInChain<UObject*>(STR("CampersData"));
-    const auto* campers = data && *data ? (*data)->GetValuePtrByPropertyNameInChain<RawArray>(STR("Campers")) : nullptr;
+    const RawArray* campers = k_campers.array(k_campers_data.object(settings));
     for (std::int32_t i = 0; campers && campers->data && i < campers->num && i < 64; ++i)
     {
         FName name;
-        std::memcpy(&name, campers->data + static_cast<std::size_t>(i) * k_camper_stride + k_camper_map, sizeof(name));
+        std::memcpy(&name, k_campers.entry(*campers, i) + k_camper_map, sizeof(name));
         const std::string map = narrow(name.ToString());
         if (map != "None" && m_share.can_unlock_now(map, ctx.now))
         {
