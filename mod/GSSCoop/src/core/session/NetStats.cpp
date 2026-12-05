@@ -164,6 +164,10 @@ const char* known_name(MsgType type)
         return "BinFill";
     case MsgType::UnlockTags:
         return "UnlockTags";
+    case MsgType::WorkerSpawn:
+        return "WorkerSpawn";
+    case MsgType::WorkerGone:
+        return "WorkerGone";
     case MsgType::WallPaint:
         return "WallPaint";
     case MsgType::WallPainted:

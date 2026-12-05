@@ -101,7 +101,7 @@ void CustomerShare::install(HookRegistry& hooks)
             }
             const auto pawn = call.get<UObject*>("AICharacterBase");
             const auto anim = call.get<std::int32_t>(hook.param);
-            const core::NetId id = pawn ? m_roster.id_of(handle_of(*pawn)) : core::k_no_entity;
+            const core::NetId id = pawn ? animated_id(*pawn) : core::k_no_entity;
             if (id != core::k_no_entity && anim)
             {
                 m_outgoing.push_back(core::CustomerAnimMsg{id, hook.kind, *anim});
@@ -256,9 +256,8 @@ void CustomerShare::on_montage_started(UObject* mesh, UObject* montage, float ra
     {
         return;
     }
-    UObject* owner = mesh->GetOuterPrivate();
-    const core::NetId id = owner ? m_roster.id_of(handle_of(owner)) : core::k_no_entity;
-    if (id != core::k_no_entity) // a customer, or its car (the door opening)
+    const core::NetId id = animated_id(mesh->GetOuterPrivate());
+    if (id != core::k_no_entity) // a customer, its car (the door opening) or a worker
     {
         auto msg = describe_montage(id, mesh, montage, rate, start);
         if (m_montages_seen.insert(msg.montage).second)
@@ -267,6 +266,16 @@ void CustomerShare::on_montage_started(UObject* mesh, UObject* montage, float ra
         }
         m_outgoing.push_back(std::move(msg));
     }
+}
+
+core::NetId CustomerShare::animated_id(UObject* pawn) const
+{
+    if (!pawn)
+    {
+        return core::k_no_entity;
+    }
+    const core::NetId id = m_roster.id_of(handle_of(pawn));
+    return id == core::k_no_entity && m_other_id ? m_other_id(handle_of(pawn)) : id;
 }
 
 void CustomerShare::on_montage(const core::CustomerMontageMsg& montage)
