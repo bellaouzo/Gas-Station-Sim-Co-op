@@ -231,6 +231,9 @@ inline std::vector<core::Message> every_message()
         StationTotalsMsg{},
         StationChangesMsg{{{2, -40.f}}},
         StatAddedMsg{9, 1.f},
+        RegisterWearMsg{5, 742.5f, 1000.f, false},
+        RegisterWearMsg{6, 0.f, 1000.f, true},
+        RegisterWornMsg{5, -12.5f, true},
     };
 }
 

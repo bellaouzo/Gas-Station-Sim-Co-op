@@ -53,6 +53,7 @@ add_library(${TARGET} SHARED
     src/core/sync/PlacementSync.cpp
     src/core/sync/PuppetLooks.cpp
     src/core/sync/QuestSync.cpp
+    src/core/sync/RegisterWearSync.cpp
     src/core/sync/ServeClaims.cpp
     src/core/sync/StatsSync.cpp
     src/core/sync/StockReplica.cpp
@@ -156,10 +157,12 @@ add_library(${TARGET} SHARED
 
     src/game/maintenance/BinReceive.cpp
     src/game/maintenance/BinShare.cpp
+    src/game/maintenance/CashWear.cpp
     src/game/maintenance/Graffiti.cpp
     src/game/maintenance/LitterActors.cpp
     src/game/maintenance/LitterReceive.cpp
     src/game/maintenance/LitterShare.cpp
+    src/game/maintenance/RegisterWearShare.cpp
     src/game/maintenance/TrashBins.cpp
 
     src/game/mirror/CallForward.cpp

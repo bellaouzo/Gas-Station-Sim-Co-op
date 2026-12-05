@@ -19,6 +19,7 @@
 #include "game/items/ToolCarry.h"
 #include "game/maintenance/BinShare.h"
 #include "game/maintenance/LitterShare.h"
+#include "game/maintenance/RegisterWearShare.h"
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
 #include "game/Notices.h"
@@ -140,6 +141,7 @@ class SyncSystems
     PalletCarry m_pallets{m_puppets};
     LitterShare m_litter{m_actions};
     BinShare m_bins{m_actions, m_notices};
+    RegisterWearShare m_register_wear;
     FieldMirror m_field_mirror{m_config};
     CallForward m_call_forward{m_config};
     BuildingShare m_building{m_actions};

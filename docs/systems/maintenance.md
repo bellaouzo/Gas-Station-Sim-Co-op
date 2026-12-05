@@ -1,6 +1,6 @@
 # Maintenance: dirt, trash, graffiti and repairs
 
-> **Status:** syncing. Trash and dirt lying in the world ship (`game/maintenance`, message ids 150 to 153, action 40), trash in hands goes through item sync, bin fill and emptying are host-owned (messages 210 and 211, action 100), graffiti copies carry the host's look, and wall paint is host-owned (messages 230 and 231); untested with two players. The register sponge and the car wash pump are mapped (static: dumps and bytecode) but not synced.
+> **Status:** syncing. Trash and dirt lying in the world ship (`game/maintenance`, message ids 150 to 153, action 40), trash in hands goes through item sync, bin fill and emptying are host-owned (messages 210 and 211, action 100), graffiti copies carry the host's look, wall paint is host-owned (messages 230 and 231), and register wear and the sponge are host-owned (messages 212 and 213); untested with two players. The car wash pump is mapped (static: dumps and bytecode) but not synced.
 > **Sources:** dump build `research/dumps/build-22000268-full` (headers, bytecode, object dump); traces `2026-12-01_customer-visit-angry.log`, `close-station-sign.log`, `pc-order-and-delivery.log`, `register-checkout.log`, `register-checkout-params.log`, `probe-reads-shelf-trash-time.log`. Trash pickup, throws and bins are traced in `interaction.md` and not repeated here.
 > **Needed by:** the maintenance sync cards (litter and dirt, cleaning, register durability, graffiti, garbage truck) on the Shop, Stock & Checkout and Station Building & Upgrades lists; the RNG audit (`rng.md`).
 
@@ -140,7 +140,7 @@ Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` dr
 | `TrashBinSmall_BP_C:SimpleInteraction` | block (client) | **Used:** a client with the bag asks the host (action 100), then runs the click itself |
 | `TrashBin:UpdateTrashBinCapacity` | post (client) | **Used:** inside the local player's `Item:UseItem`, sent as `BinFill` |
 | `TrashBin_Base_BP_C:OnOnverlapedActor`, its `Box` begin-overlap | block | **Used:** skipped outside the local player's `Item:UseItem` |
-| `CashShop_BP_C:DurabilityUpdate` | post | **Register user:** report `CurrentCashDurability`. **Others:** apply `RegisterDurability` |
+| `CashShop_BP_C:DurabilityUpdate` | post / call | **Used:** watched only to log the `DirtyEffect` the game passes; called with the host's value to redraw (see "Implemented: register wear"). Wear and sponge are polled |
 | `Event_Denis_C:SpawnDenis`, `UDenisTask:FindWallToPaint` | pre | **Client:** block (host event) |
 | `CustomizationHousePart:OnTimeUpdated_Hours` | n/a | Not blocked: wear runs on every machine on the shared clock, and the host's durability wins when it drifts by 0.5 |
 | `CustomizationHousePart:LoadWallColor` | call | **Used:** applies another player's paint to one side, as a save load does |
@@ -158,7 +158,7 @@ Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` dr
 | Sweeping a decal, picking or bagging trash | the cleaning player's machine claims, host confirms | Send `CleanRequest`; hide the decal locally at once; host replies with `DirtRemoved` or rejects |
 | Employee cleaning | host (employees are host AI) | Show replicas only |
 | Bin capacity, emptying, garbage truck | host | **Done:** `BinState`, `BinFill`, action 100; the truck order is still per machine |
-| Register durability | the player using the register (lock owner) runs the minigame; host clamps and stores | Others apply `RegisterDurability` |
+| Register durability | host; the player using the register wears or cleans it in its own game | **Done:** `RegisterWorn` deltas to the host, `RegisterWear` to everyone |
 | Graffiti (Dennis event, wall, material) | host | **Done:** the event is blocked on clients (`events.md`); the decal comes as `LitterSpawn` with its look and wall |
 | Wall paint wear and repaint | host | **Done:** `WallPaint`; a client's repaint runs locally and is reported (`WallPainted`) |
 | Car wash pressure and pump trash | host | Apply `CarWashState`; trash through `ItemSpawned` |
@@ -205,7 +205,7 @@ Hypotheses for the first two-player test:
 
 Graffiti (`DenisDecal_C`, `BikerDecals_C`) rides the same messages: `LitterSpawn` carries the decal's look as an optional entry (below, "Implemented: graffiti look").
 
-Not covered: the register sponge, wall paint and the car wash pump.
+Not covered: the car wash pump (register wear and wall paint have their own sections below).
 
 ### Implemented: trash bins (`game/maintenance/BinShare`, `TrashBins`, `core/sync/BinSync`)
 
@@ -266,6 +266,24 @@ Hypotheses for the first two-player test:
 - A finished coat applied with `LoadWallColor` shows the whole side painted, with no partial edge.
 - The jittering paint edge Joel saw after painting (2026-12-04) also happens in solo play with no session, so it is the game's own look, not the sync.
 - The side's MID parent is the wallpaper material instance for `WALLPAPER`.
+
+### Implemented: register wear (`game/maintenance/RegisterWearShare`, `CashWear`, `core/sync/RegisterWearSync`)
+
+`RegisterWear` (212, host to all: register `NetId`, `current`, `max`, `critical`) and `RegisterWorn` (213, client to host: register `NetId`, `delta`, `critical`). Registers are the `CashShop` actors `EntityRegistry` already names. Runs with `[Sharing] ShareCustomers`, like the rest of maintenance.
+
+- **Where wear happens:** a checkout runs on the machine of the player serving (`shop.md`, remote checkout), so a client serving a host customer wears its own register, not the host's. The sponge also runs only in the game of the player in the register view. So every machine polls its own registers.
+- **Host:** reads `CurrentDurability`, `MaxDurability` and `bDurabilityIsUnderCriticLevel` of every register 5 times a second and broadcasts `RegisterWear` on change; joiners get one per register. The poll is also the rate limit: the sponge changes the value every frame, and at most 5 messages a second go out per register.
+- **Client:** the same poll. A change its own game made since the last known value (a scan, the sponge) goes to the host as a delta with the flag its game ended on. Nothing is reported for a register until the host's first value for it arrived.
+- **Host, on a report:** adds the delta to its own value (kept between 0 and the maximum), takes the client's critical flag, applies it, and the next poll sends the result to everyone, the reporter included.
+- **Client, applying:** the host's value is applied only when it differs and the client's game changed nothing for 1 s, so a scan or sponge in progress isn't pulled back by an older answer. The applied value becomes the new baseline, so it is never reported back.
+- **Applying (both sides):** writes the three values, then calls `DurabilityUpdate(DirtyEffect=false, current, max)` on the register so the Blueprint redraws the dirt, and `BP_DurabilityDroppedBelowCriticVal` or `BP_DurabilityRoseOverCriticVal` when the critical flag flips.
+- **Logs** (`[GSSCoop/register]`): host `register N (CashShop_BP_2) is at X of Y; the players get this value`, `sent player N the wear of K register(s)`; both `register N (...) set to ...: X of Y (was Z)`, with `, called BP_Durability...` when the flag flips; `the game redrew ... with DirtyEffect=...` once per value. Per message with `ExtraLogging=maintenance`.
+
+Hypotheses for the first two-player test:
+- `DurabilityUpdate` is what draws the dirt, and `DirtyEffect=false` redraws without a one-off effect. The traces carry no parameter values; the log line above shows what the game itself passes.
+- The critical flag is the native's `bDurabilityIsUnderCriticLevel` and the two `BP_` events only change the look (or show a warning); calling them on a machine that did no scan does nothing else.
+- Nothing but the local player changes a client's register. Workers still run on clients (see trash bins above); if a client's cashier employee wears its register, that is reported like a scan and counted twice.
+- The durability isn't saved (`FSavedCashShop` has no field for it), so after a load both machines start at the same default and the host's value follows at once.
 
 ## Randomness
 
