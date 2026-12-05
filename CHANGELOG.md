@@ -35,6 +35,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Network counters:** the Co-op tab's Network section shows packets and bytes in and out per message type, and failed sends. A failed send is now logged.
 
 ### Changed
+- **Workers only work on the host:** a client's copies of the host's workers no longer restock, clean, serve or walk on their own; their jobs run on the host. They stand still on clients for now. `ShareCustomers`.
 - **Layout checks:** property reads use cached accessors checked against the game's layout. At session start checkout, shelves, the warehouse, the clock, mail and wall paint check the properties they use; if a game update changed one, the feature logs one error and turns off instead of writing to the wrong memory. A client's register checkout no longer writes a basket when the product layout has changed.
 - **Quieter logs:** the register and fuel investigation output only appears with `checkout` or `fuel` extra logging, and the fuel cap hooks only run in a session. Each log starts with the mod version, protocol and role, and logs the game build once Steam is up.
 - **README:** rewritten for players first, with install, hosting and joining, saves, settings and troubleshooting up front. Build steps moved to `docs/BUILDING.md` and the research tools to `docs/RESEARCH-TOOLS.md`.
