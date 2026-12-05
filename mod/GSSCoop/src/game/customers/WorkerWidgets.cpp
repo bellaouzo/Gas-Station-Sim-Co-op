@@ -17,7 +17,6 @@ namespace
 
 using namespace RC::Unreal;
 
-
 // FS_JobsLocalization: the job's FText, then its EEmployeeTask. An FText keeps the struct 8-aligned.
 constexpr std::size_t k_job_text_stride = 0x20;
 constexpr std::size_t k_job_enum = 0x18;
