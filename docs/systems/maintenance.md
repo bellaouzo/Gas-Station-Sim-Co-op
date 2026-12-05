@@ -280,7 +280,7 @@ Hypotheses for the first two-player test:
 - **Logs** (`[GSSCoop/register]`): host `register N (CashShop_BP_2) is at X of Y; the players get this value`, `sent player N the wear of K register(s)`; both `register N (...) set to ...: X of Y (was Z)`, with `, called BP_Durability...` when the flag flips; `the game redrew ... with DirtyEffect=...` once per value. Per message with `ExtraLogging=maintenance`.
 
 Hypotheses for the first two-player test:
-- `DurabilityUpdate` is what draws the dirt, and `DirtyEffect=false` redraws without a one-off effect. The traces carry no parameter values; the log line above shows what the game itself passes.
+- **Settled (Joel's test, 2026-12-04):** `DurabilityUpdate` draws the dirt, and calling it with `DirtyEffect=false` redraws it on the other machine. The game itself passes `false` at load (1000 of 1000) and `true` on a scan (985 of 1000), so `true` is likely the one-off wear effect.
 - The critical flag is the native's `bDurabilityIsUnderCriticLevel` and the two `BP_` events only change the look (or show a warning); calling them on a machine that did no scan does nothing else.
 - Nothing but the local player changes a client's register. Workers still run on clients (see trash bins above); if a client's cashier employee wears its register, that is reported like a scan and counted twice.
 - The durability isn't saved (`FSavedCashShop` has no field for it), so after a load both machines start at the same default and the host's value follows at once.
