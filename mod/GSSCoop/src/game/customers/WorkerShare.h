@@ -1,0 +1,76 @@
+#pragma once
+// Host: announces every worker pawn (Employee_Base_C) and streams its pose. Client: pairs each host worker
+// with the copy its own save put in the world, or shows a replica, and moves and animates it from the host's
+// data (docs/systems/workers.md). Game thread only.
+#include "core/Every.h"
+#include "core/sync/ItemMotion.h"
+#include "core/sync/WorkerRoster.h"
+#include "core/Version.h"
+#include "game/customers/replicas/CarReplicas.h"
+#include "game/customers/replicas/WalkerReplicas.h"
+#include "game/SyncSystem.h"
+
+#include <map>
+#include <string>
+#include <unordered_map>
+#include <Unreal/FWeakObjectPtr.hpp>
+#include <vector>
+
+namespace RC::Unreal
+{
+class UObject;
+class UWorld;
+} // namespace RC::Unreal
+
+namespace gsscoop::game
+{
+
+class EntityRegistry;
+
+class WorkerShare final : public SyncSystem
+{
+  public:
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
+    void tick(SyncContext& ctx) override;
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+    // client: pair, spawn and move the replicas
+    void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
+    void dump_state(std::vector<std::string>& out, double now) const override;
+
+    // Host: the id of a worker pawn, so its animations go out under it; k_no_entity for anything else.
+    core::NetId worker_id(core::EntityHandle pawn) const { return m_roster.id_of(pawn); }
+
+  private:
+    struct SentPose
+    {
+        core::PoseGate gate;
+        std::uint8_t flags{};
+    };
+
+    void scan(SyncContext& ctx);
+    void drop_dead(SyncContext& ctx);
+    void send_poses(SyncContext& ctx, double now);
+    core::WorkerSpawnMsg describe(RC::Unreal::UObject* pawn) const;
+    void on_spawn(const core::WorkerSpawnMsg& spawn, double now);
+    void on_gone(core::NetId id);
+    void pair_with_copies();
+
+    core::WorkerRoster m_roster;
+    std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors; // host only
+    std::map<core::NetId, SentPose> m_sent;                                      // host
+    WalkerReplicas m_replicas;                                                   // client only
+    CarReplicas m_no_cars;                                                       // workers never ride in one
+    std::vector<RC::Unreal::FWeakObjectPtr> m_retired; // client: copies of fired workers, kept hidden
+    core::Every m_scan{0.5};
+    core::Every m_send{core::k_send_interval};
+    core::Every m_pair{1.0};
+    std::uint32_t m_seq{};
+    bool m_show{};
+    bool m_pair_now{};
+    int m_paired{};
+    int m_spawned{};
+};
+
+} // namespace gsscoop::game

@@ -9,6 +9,7 @@
 #include "game/customers/replicas/CustomerReplicas.h"
 #include "game/SyncSystem.h"
 
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -48,6 +49,8 @@ class CustomerShare final : public SyncSystem
     // What each customer is doing, and who is at which station.
     const core::CustomerTasks& tasks() const { return m_tasks; }
     bool showing_replicas() const { return m_show_cars; }
+    // Host: also send the animations of the pawns this returns an id for (the workers).
+    void also_animate(std::function<core::NetId(core::EntityHandle)> id_of) { m_other_id = std::move(id_of); }
     // Host: a customer's pawn and its id.
     RC::Unreal::UObject* host_customer(core::NetId id) const;
     core::NetId customer_id(RC::Unreal::UObject* pawn) const;
@@ -73,6 +76,7 @@ class CustomerShare final : public SyncSystem
     void drop_dead(SyncContext& ctx);
     void send_transforms(SyncContext& ctx, double now);
     void poll_tasks(SyncContext& ctx);
+    core::NetId animated_id(RC::Unreal::UObject* pawn) const;
     void on_montage_started(RC::Unreal::UObject* mesh, RC::Unreal::UObject* montage, float rate, float start);
 
     struct SentPose
@@ -86,6 +90,7 @@ class CustomerShare final : public SyncSystem
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors; // host only
     std::map<core::NetId, SentPose> m_sent; // host: the pose and flags clients last got
     std::vector<core::Message> m_outgoing;
+    std::function<core::NetId(core::EntityHandle)> m_other_id;
     std::set<std::string> m_montages_seen; // host, for the first-time log line
     CustomerReplicas m_replicas;           // client only
     EntityRegistry* m_entities{};

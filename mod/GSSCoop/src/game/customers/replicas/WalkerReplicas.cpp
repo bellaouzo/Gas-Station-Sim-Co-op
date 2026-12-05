@@ -37,25 +37,58 @@ void set_hidden(UObject* actor, bool hidden)
 
 void WalkerReplicas::add(const core::CustomerSpawnMsg& spawn)
 {
-    if (spawn.id == core::k_no_entity || m_walkers.contains(spawn.id))
+    add(spawn.id, spawn.character_class, core::Pose{spawn.pos, spawn.rot, {}});
+    if (const auto it = m_walkers.find(spawn.id); it != m_walkers.end())
+    {
+        it->second.vehicle = spawn.vehicle;
+    }
+}
+
+void WalkerReplicas::add(core::NetId id, const std::string& character_class, const core::Pose& start,
+                         double first_spawn_at)
+{
+    if (id == core::k_no_entity || m_walkers.contains(id))
     {
         return;
     }
-    Walker& w = m_walkers[spawn.id];
-    w.character_class = spawn.character_class;
-    w.start.pos = spawn.pos;
-    w.start.rot = spawn.rot;
-    w.vehicle = spawn.vehicle;
+    Walker& w = m_walkers[id];
+    w.character_class = character_class;
+    w.start = start;
+    w.next_spawn = first_spawn_at;
+}
+
+bool WalkerReplicas::adopt(core::NetId id, UObject* actor)
+{
+    const auto it = m_walkers.find(id);
+    if (it == m_walkers.end() || it->second.actor.Get() || !actor)
+    {
+        return false;
+    }
+    attach(actor, it->second);
+    it->second.adopted = true;
+    return true;
 }
 
 void WalkerReplicas::remove(core::NetId id)
 {
     const auto it = m_walkers.find(id);
-    if (it != m_walkers.end())
+    if (it == m_walkers.end())
     {
-        destroy_actor(it->second.actor);
-        m_walkers.erase(it);
+        return;
     }
+    Walker& w = it->second;
+    if (w.adopted)
+    {
+        if (UObject* actor = w.actor.Get())
+        {
+            set_hidden(actor, true);
+        }
+    }
+    else
+    {
+        destroy_actor(w.actor);
+    }
+    m_walkers.erase(it);
 }
 
 void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
@@ -148,6 +181,25 @@ UObject* WalkerReplicas::actor(core::NetId id) const
     return it == m_walkers.end() ? nullptr : it->second.actor.Get();
 }
 
+std::vector<std::pair<core::NetId, std::string>> WalkerReplicas::unattached() const
+{
+    std::vector<std::pair<core::NetId, std::string>> out;
+    for (const auto& [id, w] : m_walkers)
+    {
+        if (!w.actor.Get())
+        {
+            out.emplace_back(id, w.character_class);
+        }
+    }
+    return out;
+}
+
+UObject* WalkerReplicas::adopted_actor(core::NetId id) const
+{
+    const auto it = m_walkers.find(id);
+    return it != m_walkers.end() && it->second.adopted ? it->second.actor.Get() : nullptr;
+}
+
 core::NetId WalkerReplicas::id_of(UObject* actor) const
 {
     for (const auto& [id, w] : m_walkers)
@@ -164,7 +216,14 @@ void WalkerReplicas::clear()
 {
     for (auto& [id, w] : m_walkers)
     {
-        destroy_actor(w.actor);
+        if (!w.adopted)
+        {
+            destroy_actor(w.actor);
+        }
+        else if (UObject* movement = w.movement.Get())
+        {
+            set_component_tick(movement, true);
+        }
     }
     m_walkers.clear();
 }
@@ -176,6 +235,13 @@ UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const c
     {
         return nullptr;
     }
+    attach(actor, w);
+    log_verbose(k_system, std::format("customer {} ({}) shown", id, short_class_name(w.character_class)));
+    return actor;
+}
+
+void WalkerReplicas::attach(UObject* actor, Walker& w)
+{
     // Without a controller the movement component would zero the velocity the animation reads.
     UObject* movement = field_object(actor, STR("CharacterMovement"));
     if (movement)
@@ -190,8 +256,6 @@ UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const c
     w.hidden_shown = false;
     w.seated = FWeakObjectPtr();
     w.last_time = -1.0;
-    log_verbose(k_system, std::format("customer {} ({}) shown", id, short_class_name(w.character_class)));
-    return actor;
 }
 
 void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, double now, UObject* car)

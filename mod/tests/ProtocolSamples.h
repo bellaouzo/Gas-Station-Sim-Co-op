@@ -242,6 +242,11 @@ inline std::vector<core::Message> every_message()
             {{"UnlockableGameplayStuff.CarWash", k_stuff_unlocked}},
             {{"UI.UnlockableWidgets.Tabs.Employees", k_ui_unlocked}, {"UI.UnlockableWidgets.Tabs.VIP", k_ui_hidden}}},
         UnlockTagsMsg{},
+        WorkerSpawnMsg{31, "/Game/Blueprints/AICharacters/Employers/Employee_Test.Employee_Test_C", "Employee_Test_C_4",
+                       2, true, pos, rot},
+        WorkerSpawnMsg{32, "/Game/Blueprints/AICharacters/Employers/Employee_Other.Employee_Other_C", "",
+                       k_no_roster_index, false, pos, rot},
+        WorkerGoneMsg{31},
     };
 }
 

@@ -13,6 +13,8 @@
 #include <set>
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
+#include <utility>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -27,10 +29,18 @@ class WalkerReplicas
 {
   public:
     void add(const core::CustomerSpawnMsg& spawn);
+    // A walker with no spawn message: first_spawn_at is the earliest time a replica may be spawned.
+    void add(core::NetId id, const std::string& character_class, const core::Pose& start, double first_spawn_at = 0.0);
+    // Takes over an actor this game already has, so no replica is spawned. It is moved and animated like one.
+    bool adopt(core::NetId id, RC::Unreal::UObject* actor);
+    // An adopted actor is hidden rather than destroyed, since the game's own lists still point at it.
     void remove(core::NetId id);
     void push(const core::AiTransformsMsg& msg, double now);
     // Spawns at most spawn_budget missing replicas and takes what it used off it.
     void update(RC::Unreal::UWorld* world, double now, const CarReplicas& cars, int& spawn_budget);
+    // Ids with no actor yet, with what pairing them with an actor of this game needs.
+    std::vector<std::pair<core::NetId, std::string>> unattached() const;
+    RC::Unreal::UObject* adopted_actor(core::NetId id) const;
     void play(const core::CustomerAnimMsg& anim);
     void play_montage(const core::CustomerMontageMsg& msg);
     void clear();
@@ -60,7 +70,10 @@ class WalkerReplicas
         RC::Unreal::FWeakObjectPtr movement; // CharacterMovement, which holds velocity
         core::Vec3* velocity{};
         bool still{}; // velocity is zero and the pose hasn't changed since
+        bool adopted{};
     };
+
+    void attach(RC::Unreal::UObject* actor, Walker& walker);
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::NetId id, Walker& walker, const core::Pose& pose);
     void set_velocity(Walker& walker, const core::Pose& pose, double now, bool moved);
