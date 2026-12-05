@@ -35,6 +35,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`Bytes`:** `ByteWriter` and `ByteReader`, the little-endian primitives the wire format is built from.
 - **`Transport`:** the abstract send/disconnect interface, plus `TransportEvent`. `send_failures()` counts sends the transport couldn't make.
 - **`LogCategories`:** the extra-logging parts as a bitmask, the parser for `[Debug] ExtraLogging`, and which part each log subsystem belongs to.
+- **`Every`:** the poll timer the systems use for work that runs every so many seconds.
 - **`DumpText`:** the text lines of the state dump for hooks, entities, stock and actions.
 - **`UiState`:** the status (as one line for the panel, and in pieces for the overlay's status bar), the toast queue with a kind and lifetime per toast, and the player rows.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
@@ -124,6 +125,8 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - The host registers the shared station actors (shelves, pumps, registers, bins) at session start, sends a snapshot to each joining client, and broadcasts later additions and removals.
   - Every 2 s the host drops dead actors, then rescans those classes, so actors that stream in with an upgrade, or come back with their sublevel, get a fresh id. Pending-kill actors are skipped.
   - The client resolves ids by object path or by class and position, holds weak references, and retries unresolved ones every 2 s.
+- **`Prop`, `ArrayLayout`, `LayoutTable`:** property access by name with the property cached per class (through a weak pointer) and its size checked against the C++ type. `ArrayLayout` also checks an array's stride and entry fields against `FArrayProperty`. A property that doesn't check out logs one `[layout]` warning and reads as empty. Each system lists its properties in a table and calls `check_layout` at session start; a failure logs one error naming the feature and turns that system off. `core/Layout` builds the problem text.
+- **`CachedObject`, `SingletonCache`:** a weakly held object with a search timer, and the one live object of a class.
 - **`FunctionCall`:** calls a UFunction through `ProcessEvent` with parameters set and read by name, for plain-data parameters. The function and its parameter offsets are cached per class and name, checked through weak pointers on every use (a streamed sublevel can free a Blueprint class), and the cache is dropped before each map load.
 - **`PropertyText`:** a property's value as export text and back (`ExportTextItem` / `ImportText`), a function's parameters, and `ParmsBlock`, a `ProcessEvent` parameter block whose parameters are constructed and destroyed properly.
 - **`ActorRead`:** small actor reads shared by the registry and the customer code: handle, class path, location, pose, and whether an actor is live or hidden.
@@ -140,7 +143,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - The generic pieces from `docs/systems/ADDING.md`: state and events that need no logic of their own are rows in `MirrorTables.cpp`, sent by table index (`docs/protocol.md`, "Mirrored values and forwarded calls").
 - **`FieldMirror`:** the host reads each switched-on entry's properties as export text every period and broadcasts changes (`FieldValues`); joiners get all of them. Clients write them back and call the entry's update function. `[Sharing] CopyHostValues`.
 - **`CallForward`:** hooks each listed function; the host sends a call's input arguments (`ForwardedCall`) and clients call the same function on their own object through `ProcessEvent`, optionally skipping their own calls of it. `[Sharing] RepeatHostEvents`.
-- **`MirrorTargets`:** finding a table's object (a singleton by class, cached weakly; an entity by net id), the once-per-entry problem log, and `ReplayScope`, which the tables' own hooks check so a replay is never forwarded or blocked.
+- **`MirrorTargets`:** finding a table's object (a singleton by class through `SingletonCache`; an entity by net id), the once-per-entry problem log, and `ReplayScope`, which the tables' own hooks check so a replay is never forwarded or blocked.
 
 #### `game/session/`
 - **`NetStack`:** owns ENet, the Steam objects and the lobby, retries Steam until the game has it up, and picks the transport for a session (`[Connection] Method`). It also fills the handshake's game identity (Steam build id and installed DLCs). `stop()` also leaves the lobby; `stop_transports()` keeps a joined one between the save download and the join.

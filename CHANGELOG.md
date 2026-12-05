@@ -32,6 +32,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Network counters:** the Co-op tab's Network section shows packets and bytes in and out per message type, and failed sends. A failed send is now logged.
 
 ### Changed
+- **Layout checks:** property reads use cached accessors checked against the game's layout. At session start checkout, shelves, the warehouse, the clock, mail and wall paint check the properties they use; if a game update changed one, the feature logs one error and turns off instead of writing to the wrong memory. A client's register checkout no longer writes a basket when the product layout has changed.
 - **Quieter logs:** the register and fuel investigation output only appears with `checkout` or `fuel` extra logging, and the fuel cap hooks only run in a session. Each log starts with the mod version, protocol and role, and logs the game build once Steam is up.
 - **README:** rewritten for players first, with install, hosting and joining, saves, settings and troubleshooting up front. Build steps moved to `docs/BUILDING.md` and the research tools to `docs/RESEARCH-TOOLS.md`.
 - **Fixed after the 2026-12-04 test:** trash bins show the host's fill without emptying the bags in them; a client behind the host's quest catches up instead of waiting; a sandstorm the host ends also ends for clients; an addon map that comes with a building upgrade is no longer reported as a client purchase; the host tools restore reloads the game's save list and loads the restored save.
