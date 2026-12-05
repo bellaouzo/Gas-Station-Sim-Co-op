@@ -160,6 +160,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 | Doors and switches | The warehouse door lever, the warehouse side door, the station's open sign, the car wash levers and the sewer doors and switches follow the host's game. A client's click is made by the host's own door or lever, so a delivery truck drives in whoever opens the warehouse. A locked side door is unlocked for everyone by whichever player has the key. | `ShareDoors` |
 | Tools in hand | The tool another player holds (trash bag, broom, jerry can, hammer and the rest) shows in their character's right hand, and moves when they use it (sweeping, painting, hammering). Only its look is shared. | `ShareItems` |
 | Trash and dirt | Litter, footprints and other dirt, and full trash bags, are the host's: everyone sees the same pieces and the same dirt meters, and cleaning one up removes it for everyone. Trash and bags in hand show for everyone like products. Trash bins show the same fill for everyone and can only be emptied once. Graffiti looks the same everywhere, and painting over it removes it for everyone. | `ShareCustomers` |
+| Register wear | The register gets dirty from scanning and is cleaned with the sponge the same way for everyone. Whoever scans or scrubs, the host keeps the value, and a player who joins later sees it. | `ShareCustomers` |
 
 ### Not synced yet
 
