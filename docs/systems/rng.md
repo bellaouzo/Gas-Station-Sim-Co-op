@@ -69,7 +69,7 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 |---|---|---|---|---|
 | `Event_Thief_C:ExecuteUbergraph_Event_Thief` | Whether the thief comes | hour (23 hits) | Blocked (`Event_Thief_C:CustomEvent`). The theft is not sent | (a) done for the roll |
 | `WBP_MagazineThief_C:StealProducts` | What and how much is stolen from `GSSPlayerState.ItemInventory` | thief widget (host only) | Blocked with the event. `StealProducts` calls `InventoryComponent:RemoveSoftItem` on `GSSPlayerState.ItemInventory`, which is the warehouse (`shop.md`, confirmed at runtime). `WarehouseShare` polls it, so the loss reaches clients as `WarehouseStock` | (a) done |
-| `Event_NewEmployee_C:RandomEmployees` | Offered job candidates | midnight (2 hits) | Blocked (`CustomEvent_0`). Offers are not sent, so clients can't hire | (a) send offers with worker sync |
+| `Event_NewEmployee_C:RandomEmployees` | Offered job candidates | every load (`InitializeEvent`, traced), midnight (2 hits), central shop level change | **Partly blocked.** `CustomEvent_0` is, but the load roll and the level-change roll (`OnActorLevelChange_Event_0`) run on clients, so a client gets its own list and can hire from it (`workers.md`) | (a) block `RandomEmployees` itself on clients; field mirror `CurrentEmployee` |
 | `Event_Bus_C:SpawnBus` | Whether a tourist bus comes; writes `AIManager.ComingVehicles` | game minute (`OnGameTimeUpdated`) | Blocked (`OnGameTimeUpdated`). The host's bus, driver and tourists come as customers (untested, `events.md`) | (a) done for the roll |
 | `Event_Denis_C:ExecuteUbergraph_Event_Denis`, `UDenisTask:FindWallToPaint` (native) | When the graffiti NPC comes, which house, which wall | game minute | Blocked (`OnGameTimeUpdated`). The host's graffiti decals go through the litter sync (`events.md`); Dennis himself only if the customer sync sees him (hypothesis) | (a) done for the roll |
 | `DenisDecal_C:ExecuteUbergraph_DenisDecal` | Graffiti material | decal BeginPlay | A litter copy gets the host's `ArrayIndex` before BeginPlay (`maintenance.md`, "Implemented: graffiti look") | (a) done |
@@ -85,8 +85,8 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 
 | Site | Rolls / decides | When | Reaches clients today | Plan |
 |---|---|---|---|---|
-| `Employee_Cash_C`, `Employee_Fuel_C`, `Employee_IceCreams_C` ubergraphs | `RandomFloatInRange`: work delay (`RandomTimeKamil`, hypothesis) | per job | **Not blocked.** Employees load from the save and run on every machine | (a) with worker sync (host runs workers, clients get replicas) |
-| `FEmployeeStatByLevelStruct.HappyPercentChance`, `AngryPercentChance` (native) | Whether a served customer turns happy or angry | per service (hypothesis) | Runs wherever the employee runs | (a) with worker sync |
+| `Employee_Cash_C`, `Employee_Fuel_C`, `Employee_IceCreams_C` ubergraphs | `RandomFloatInRange`: work delay (`RandomTimeKamil`, hypothesis) | per job | **Not blocked.** A joined client loads the host's save, so it runs its own copy of every host worker | (a) freeze the client's copies (block the job `StartTask` / `TickObject`), pose them from the host |
+| `AICharacterBase:CalculateHappyAngry` with `FEmployeeStatByLevelStruct.HappyPercentChance`, `AngryPercentChance` (native, no Blueprint caller) | Whether a served customer turns happy or angry | per service (hypothesis) | Runs wherever the employee runs | (a) host only once the client's copies are frozen |
 | `ShiftsManager:NextShiftStartsCheck` | Shift change (not known to roll) | hour | Blocked | (a) done |
 
 ### Maintenance, building and world (`maintenance.md`, `building.md`, `world.md`)
@@ -186,7 +186,7 @@ Ranked by impact:
 4. ~~Customer trash on replicas~~: the client trace shows replicas call `SpawnTrashByCustomer` every frame but drop nothing (0 in 300 s; the host dropped 3 in 355 s). The host's trash and dirt are now sent (`maintenance.md`, "Implemented: trash and dirt").
 5. **Broken parts on replica repair cars** (`VehiclePart:TryBroke`). Each client rolls which parts are broken. It matters once clients can repair.
 6. **Traffic events** (`UTrafficManagerSubsystem:TryScheduleNextTrafficEvent`, native only). The client's traffic meter shows events that don't drive any spawn (hypothesis). Fixed by mirroring the fields, not by a block.
-7. **Employee work delays and moods** (`Employee_*_C`, `FEmployeeStatByLevelStruct`). Employees run on every machine. This is part of worker sync, not a one-line block.
+7. **Employee work delays and moods** (`Employee_*_C`, `FEmployeeStatByLevelStruct`). A joined client runs a copy of every host worker, because it loads the host's save. This is part of worker sync (freezing the client's copies), not a one-line block. The offer roll at load (`RandomEmployees`) is a one-line block (`workers.md`).
 8. **Tourist bus** (blocked at `Event_Bus_C:OnGameTimeUpdated` since 2026-12-03) (`Event_Bus_C:SpawnBus`). No bus appears, but the client's `ComingVehicles` diverges (hypothesis).
 
 `Event_Elvis_C` and `Event_PromotionActivateParent_C` also tick each minute but roll nothing: Elvis spawns at a set time and the promotion loads a stream level after a set number of days, so both match once the clock does. They are left running.

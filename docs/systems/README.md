@@ -25,7 +25,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Building, expansion and the tech tree | `building.md` | draft (partly traced) | Station Building & Upgrades |
 | World: map layout, streaming and actor path stability | `world.md` | draft (static: dumps and bytecode; not traced); doors, levers and switches syncing | Core Sync Framework |
 | Vehicles | `vehicles.md` | mapped | Vehicles, Deliveries & Orders |
-| Workers | `workers.md` | draft (static: dumps and bytecode; not traced) | Customers & AI |
+| Workers | `workers.md` | mapped (static, plus the load and midnight traces; wages, shift hours and the client's copies of host workers still to trace) | Customers & AI |
 | Quests, events and the tutorial | `quests.md` | mapped (static; quest lines syncing, events and challenges not yet) | Quests, Progression & Achievements |
 | Random world events: sandstorm, graffiti, tourist bus | `events.md` | syncing (static: dumps and bytecode; not traced) | Quests, Progression & Achievements |
 | Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` | syncing (trash and dirt in the world and in hands, bins, graffiti, wall paint; sponge and car wash mapped) | Shop, Stock & Checkout / Station Building & Upgrades |
