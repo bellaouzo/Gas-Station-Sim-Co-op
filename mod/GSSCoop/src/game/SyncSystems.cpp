@@ -41,6 +41,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_tools, [](const Config& c) { return c.share_items; }, false},
         // Replicas only replace customers the client no longer spawns itself.
         {&m_customers, [](const Config& c) { return c.share_customers; }, false},
+        // The host's workers are copies here, like its customers.
+        {&m_workers, [](const Config& c) { return c.share_customers; }, false},
         {&m_notifications, [](const Config&) { return true; }, false},
         // The trunks of the host's cars; a client's own trunk rolls are skipped with shared customers.
         {&m_trunks, [](const Config& c) { return c.share_customers; }, false},

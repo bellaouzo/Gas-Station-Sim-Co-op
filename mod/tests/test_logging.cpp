@@ -65,6 +65,7 @@ TEST(logging_subsystems_map_to_categories)
     CHECK(log_cat_of("nozzle") == LogCat::Locks);
     CHECK(log_cat_of("bins") == LogCat::Maintenance);
     CHECK(log_cat_of("time") == LogCat::Money);
+    CHECK(log_cat_of("workers") == LogCat::Customers);
     CHECK(log_cat_of("menu") == LogCat::General);
     for (int c = 0; c < static_cast<int>(LogCat::Count); ++c)
     {

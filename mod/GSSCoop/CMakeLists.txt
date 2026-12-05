@@ -117,6 +117,7 @@ add_library(${TARGET} SHARED
     src/game/customers/QueueNotifications.cpp
     src/game/customers/TrunkContents.cpp
     src/game/customers/TrunkShare.cpp
+    src/game/customers/WorkerFreeze.cpp
 
     src/game/customers/replicas/CarPaint.cpp
     src/game/customers/replicas/CarReplicas.cpp

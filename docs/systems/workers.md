@@ -1,6 +1,6 @@
 # Workers (employees)
 
-> **Status:** mapped (static: dumps, bytecode, and the load and midnight traces; no traced save had a hired worker). Still to trace: when wages leave the wallet, the shift hours, and what the client's copies of the host's workers do (see the open questions).
+> **Status:** mapped, and a joined client's copies of the host's workers are frozen (see "Implemented: frozen worker copies"; not tested in game yet). Still to trace: when wages leave the wallet, the shift hours, and whether the freeze stops everything the copies did (see the open questions).
 > **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump`, `UHTHeaderDump`, `bytecode/`); traces `research/traces/2026-12-01_midnight-day-rollover.log` (39.835), `2026-12-02_continue-from-menu.log` (6.814), `2026-12-02_item-drop-throw-litter.log` (6.945); the mod's `ClientAuthority`, `CustomerActors`, `CheckoutHost`, `StatsShare`.
 > **Needed by:** the worker cards on the Customers & AI list (hiring, worker AI and tasks, wages), and the README "Not synced yet" entry for employees.
 
@@ -140,8 +140,8 @@ Blockable means a Blueprint function or a native reached through `ProcessEvent`.
 | `WBP_OwnedEmployee_New_C:ResumeWork` | BP, blockable | block (client) | Resume |
 | `ShiftsManager:SetEmployeeAssignedShift`, `AssignNewEmployeeTask_byTaskEnum`, `RemoveTask`, `SetAssignedTaskActivationPossibility`, `SetEmployeeAutopay`, `ResetEmployeeLocation` | native from bytecode | post (host) | Observe only. The host sends `WorkerRoster` after any of them; the client applies them by calling the same natives with its own `UEmployeeShift` |
 | `ShiftsManager:NextShiftStartsCheck` | native via delegate | block (client) / post (host) | Client: shipped block. Host: the field mirror reads `CurrentShift` |
-| `EmployeeTask:WorkTime`, `EmployeeShift:TryToPaySalary` | native, no BP caller | block (client) | Works only if C++ reaches them through `ProcessEvent` (trace "wages"). If not, freezing the client's workers must stop them some other way |
-| `Employee_Cash_C:StartTask`, `Employee_Fuel_C:StartTask`, `Employee_Cleaning_C:StartTask`, `Employee_RestockShelves_C:StartTask`, `Employee_Garage_C:StartTask`, `Employee_IceCreams_C:StartTask`, and each one's `TickObject` and `InitializeTask` | BP, blockable | block (client) | Freeze the client's copies of the host's workers. `Employee_Home_C` may keep running (it only seats the pawn) |
+| `EmployeeTask:WorkTime`, `EmployeeShift:TryToPaySalary` | native, no BP caller | block (client) | Shipped (`WorkerFreeze`), but it works only if C++ reaches them through `ProcessEvent` *(hypothesis: `WorkTime` is a private `UFUNCTION` with an `FTimeStruct` parameter, so probably a dynamic delegate on the game clock)*. The "skipped worker work time" log line settles it |
+| `Employee_Cash_C:ExecuteUbergraph_Employee_Cash`, `Employee_Fuel_C:ExecuteUbergraph_Employee_Fuel`, `Employee_Cleaning_C:ExecuteUbergraph_Employee_Cleaning`, `Employee_RestockShelves_C:ExecuteUbergraph_Employee_RestockShelves`, `Employee_Garage_C:ExecuteUbergraph_Employee_Garage`, `Employee_IceCreams_C:ExecuteUbergraph_Employee_IceCreams`, `Employee_Home_C:ExecuteUbergraph_Employee_Home`, `Wait_C:ExecuteUbergraph_Wait` | BP, blockable | block (client) | Shipped (`WorkerFreeze`). Every job event (`InitializeTask`, `StartTask`, `TickObject`, `FinishBeginTask`, montage and move callbacks, custom events) is a stub that calls the ubergraph, and the ubergraph makes the parent calls into the native `TaskBase` versions, so one block per job class stops all of it |
 | `Employee_Base_C:AssignNewTask`, `AddNewTask` | BP | post (host) | Job changed: send the job in `WorkerRoster` or a pose flag |
 | `AI_Human_C:StartAI` | BP | post (host) | Fires for workers too (filtered out of customers today). A hired worker appears here |
 | `TaskBase:StartAssistant` | native, mostly from bytecode | read, not hooked | `CheckoutHost` already reads `Assistant` and refuses a client's claim on a worker's customer |
@@ -195,12 +195,26 @@ Workers get ids from the entity id space and ride existing streams where they ca
 
 Matching on join: both machines load the same save, so `OwnedEmployees` is built in the same order *(hypothesis)*. The client pairs each roster entry with its own `OwnedEmployees[index]` and checks the pawn class; a mismatch is logged and that worker is respawned through the hire replay. If loaded pawns keep their saved `FSavedAICharacters.PathName`, the pawn name is a second check.
 
-Freezing a client's copy: block the job events listed under hook points while joined, and detach the pawn from its AI controller so the behaviour tree stops moving it (customer replicas have no controller either). Poses then come from `AiTransforms`.
+Freezing a client's copy: block the job ubergraphs listed under hook points while joined, and stop the behaviour tree and movement on the pawn's controller (shipped below; stopping the brain rather than unpossessing keeps it reversible). Poses will then come from `AiTransforms`.
+
+### Implemented: frozen worker copies (no protocol change, `game/customers/WorkerFreeze`)
+
+While a client is joined with `[Sharing] ShareCustomers` on (the same condition as `ClientAuthority`), its copies of the host's workers do nothing. They stand where the load put them; posing them from the host is later work.
+- **Jobs:** the ubergraph of every `UEmployeeTask` Blueprint is skipped (`Employee_Cash_C`, `Employee_Fuel_C`, `Employee_Cleaning_C`, `Employee_RestockShelves_C`, `Employee_Garage_C`, `Employee_IceCreams_C`, `Employee_Home_C`, `Wait_C`; these eight are every subclass in the dump). That covers `InitializeTask`, `StartTask`, `TickObject`, `FinishBeginTask`, timers, delays, montage callbacks, and the native `TaskBase` parent calls the ubergraph makes. A job already running when the session starts stops at its next event.
+- **AI:** once a second, each `Employee_Base_C` pawn's controller gets `Controller:StopMovement`, and its `BrainComponent` gets `BrainComponent:StopLogic` if `BrainComponent:IsRunning`. That stops the behaviour tree `AI_Human_C` runs and any move a job started before the freeze *(hypothesis: the behaviour tree moves workers at all)*.
+- **Wages and work time:** `EmployeeTask:WorkTime` and `EmployeeShift:TryToPaySalary` are blocked as natives, which only works for calls through `ProcessEvent` *(hypothesis, see Hook points)*. If neither logs "skipped", wages may still run on the client's copies; the jobs being frozen doesn't stop a native per-minute charge.
+- **Ending:** when the session ends, every brain it stopped that still exists gets `BrainComponent:RestartLogic`, and the job blocks lift. In the host's world a client keeps after leaving, the copies may or may not pick their jobs up again; nothing there is saved (`save.md`), and loading the client's own save spawns its own workers fresh, so they work normally.
+- **Not covered:**
+  - The seconds between the host's world loading and the session starting: the copies' jobs start then, so they may claim a shelf, a pump (`InteractableActor:AddEmployee`) or trash first. A pump claimed by a frozen copy stays closed to the client player (`FuelStation_Bp_C:CanBeInteractable` reads `GetCurrentEmployee`) *(hypothesis)*. The host's worker holds the same pump on the host, so the two mostly agree.
+  - The client player's own actions in the PC's employee tabs (hire, schedule, pay, pay all) still run locally. Those need the hire and schedule actions above.
+  - `Employee_Base_C`'s own ubergraph (widgets, VIP pause) still runs.
+
+Log lines (subsystem `workers`, category `customers`): "client: the host's workers are frozen here; ...", "stopped the AI of N worker(s), M in all", "skipped <job> (<path>); later calls are skipped silently", and at the end "restarted the AI of N worker(s)" and "workers are no longer frozen".
 
 ## Open questions / next traces
 
 - [ ] **Wages and work time** *(hypothesis: `WorkTime` runs each game minute through a delegate and `TryToPaySalary` at the hour)*. Settles whether a client block can stop wages. Single player, see "Trace: wages".
-- [ ] **What the client's copies do** *(hypothesis: they restock and clean the host's station and report it as the client's changes)*. Settles how urgent the freeze is. Two instances, see "Trace: client copies".
+- [ ] **What the client's copies do** *(hypothesis: they restock and clean the host's station and report it as the client's changes)*. Now that they are frozen, the same trace checks that nothing is left: no `AddProduct`, `RemoveSoftItem`, `SetBeingCleaned` or wage from the client after the session starts. Two instances, see "Trace: client copies".
 - [ ] **Do both machines build `OwnedEmployees` in the same order, and do loaded pawns keep their saved names?** *(hypothesis: yes and maybe)*. The same client trace answers it from the instance names.
 - [ ] **Shift start hours** (`FShiftsAvailable.StartShiftHour`) and what changes at a shift start. See "Trace: shift change".
 - [ ] **Which schedule buttons are pay, rest and reset** (`neumorph_button`, `neumorph_button_1`, `Button_146`), and is hiring free. See "Trace: hire and schedule".

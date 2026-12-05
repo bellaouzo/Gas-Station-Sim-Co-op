@@ -10,6 +10,7 @@
 #include "game/customers/CustomerShare.h"
 #include "game/customers/QueueNotifications.h"
 #include "game/customers/TrunkShare.h"
+#include "game/customers/WorkerFreeze.h"
 #include "game/economy/ClockShare.h"
 #include "game/economy/MoneyShare.h"
 #include "game/economy/StatsShare.h"
@@ -133,6 +134,7 @@ class SyncSystems
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
     CustomerShare m_customers;
+    WorkerFreeze m_workers;
     QueueNotifications m_notifications{m_config, m_customers};
     TrunkShare m_trunks{m_actions, m_customers, m_notices};
     RemoteCheckout m_checkout{m_actions, m_customers, m_puppets};
