@@ -247,6 +247,8 @@ inline std::vector<core::Message> every_message()
         WorkerSpawnMsg{32, "/Game/Blueprints/AICharacters/Employers/Employee_Other.Employee_Other_C", "",
                        k_no_roster_index, false, pos, rot},
         WorkerGoneMsg{31},
+        WorkerEnergyMsg{31, 640},
+        WorkerEnergyMsg{32, 0},
     };
 }
 

@@ -8,6 +8,7 @@
 #include "core/Version.h"
 #include "game/customers/replicas/CarReplicas.h"
 #include "game/customers/replicas/WalkerReplicas.h"
+#include "game/mirror/WorkerLookup.h"
 #include "game/SyncSystem.h"
 
 #include <map>
@@ -27,7 +28,7 @@ namespace gsscoop::game
 
 class EntityRegistry;
 
-class WorkerShare final : public SyncSystem
+class WorkerShare final : public SyncSystem, public WorkerLookup
 {
   public:
     void routes(SyncRouter& router) override;
@@ -41,6 +42,10 @@ class WorkerShare final : public SyncSystem
 
     // Host: the id of a worker pawn, so its animations go out under it; k_no_entity for anything else.
     core::NetId worker_id(core::EntityHandle pawn) const { return m_roster.id_of(pawn); }
+
+    // WorkerLookup: the host's live pawns, or on a client the paired copies and replicas
+    std::vector<std::pair<core::NetId, RC::Unreal::UObject*>> workers() const override;
+    RC::Unreal::UObject* worker(core::NetId id) const override;
 
   private:
     struct SentPose

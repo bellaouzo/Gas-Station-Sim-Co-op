@@ -136,10 +136,21 @@ void FieldMirror::read_entry(SyncContext& ctx, EntityRegistry& entities, std::ui
         }
         return;
     }
-    std::vector<core::NetId> live;
-    for (const core::NetId id : entities.ids())
+    std::vector<std::pair<core::NetId, UObject*>> found;
+    if (entry.target == Target::Workers)
     {
-        UObject* actor = entities.actor(id);
+        found = m_workers.workers();
+    }
+    else
+    {
+        for (const core::NetId id : entities.ids())
+        {
+            found.emplace_back(id, entities.actor(id));
+        }
+    }
+    std::vector<core::NetId> live;
+    for (const auto& [id, actor] : found)
+    {
         if (actor && is_a(actor, entry.class_name))
         {
             live.push_back(id);
@@ -147,6 +158,19 @@ void FieldMirror::read_entry(SyncContext& ctx, EntityRegistry& entities, std::ui
         }
     }
     m_sync.prune(index, live);
+}
+
+UObject* FieldMirror::find_object(const FieldEntry& entry, core::NetId entity, EntityRegistry& entities, double now)
+{
+    switch (entry.target)
+    {
+    case Target::Singleton:
+        return m_singletons.find(entry.class_name, now);
+    case Target::Workers:
+        return m_workers.worker(entity);
+    default:
+        return entities.actor(entity);
+    }
 }
 
 void FieldMirror::send_changes(SyncContext& ctx, std::uint16_t index, core::NetId entity, UObject* obj)
@@ -187,8 +211,7 @@ std::optional<std::string> FieldMirror::read_field(std::uint16_t index, UObject*
 bool FieldMirror::apply(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now)
 {
     const FieldEntry& entry = field_entries()[msg.entry];
-    UObject* obj =
-        entry.target == Target::Singleton ? m_singletons.find(entry.class_name, now) : entities.actor(msg.entity);
+    UObject* obj = find_object(entry, msg.entity, entities, now);
     if (!obj)
     {
         problem(msg.entry, Waiting, "waiting for its object to exist here");

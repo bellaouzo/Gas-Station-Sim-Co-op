@@ -43,4 +43,18 @@ struct WorkerGoneMsg
     bool valid() const { return id != k_no_entity; }
 };
 
+// Upper bound for a worker's energy as GetEnergy reports it.
+inline constexpr std::int32_t k_max_worker_energy = 100000;
+
+// A worker's energy on the host (AICharacterBase:GetEnergy), the one stat with no reflected field to mirror.
+struct WorkerEnergyMsg
+{
+    static constexpr MsgType k_type = MsgType::WorkerEnergy;
+    NetId id{k_no_entity};
+    std::int32_t energy{};
+
+    static constexpr auto k_fields = std::tuple{&WorkerEnergyMsg::id, &WorkerEnergyMsg::energy};
+    bool valid() const { return id != k_no_entity && energy >= 0 && energy <= k_max_worker_energy; }
+};
+
 } // namespace gsscoop::core

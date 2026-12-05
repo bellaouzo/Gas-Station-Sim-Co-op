@@ -5,6 +5,7 @@
 #include "game/SyncSystem.h"
 #include "MirrorTargets.h"
 #include "platform/Config.h"
+#include "WorkerLookup.h"
 
 #include <cstdint>
 #include <optional>
@@ -27,8 +28,8 @@ struct FieldEntry;
 class FieldMirror final : public SyncSystem
 {
   public:
-    // config must outlive this
-    explicit FieldMirror(const platform::Config& config) : m_config(config) {}
+    // config and workers must outlive this
+    FieldMirror(const platform::Config& config, const WorkerLookup& workers) : m_config(config), m_workers(workers) {}
 
     void routes(SyncRouter& router) override;
     void start(SyncContext& ctx) override;
@@ -62,7 +63,10 @@ class FieldMirror final : public SyncSystem
     void after_apply(std::uint16_t index, RC::Unreal::UObject* obj, double now);
     void problem(std::uint16_t index, Problem kind, const std::string& what);
 
+    RC::Unreal::UObject* find_object(const FieldEntry& entry, core::NetId entity, EntityRegistry& entities, double now);
+
     const platform::Config& m_config;
+    const WorkerLookup& m_workers;
     std::vector<bool> m_active;
     std::vector<std::vector<std::string>> m_fields;
     core::FieldSync m_sync;

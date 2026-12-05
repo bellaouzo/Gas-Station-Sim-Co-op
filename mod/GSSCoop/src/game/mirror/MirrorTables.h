@@ -15,6 +15,7 @@ enum class Target : std::uint8_t
 {
     Singleton, // the one live object of the class, found by class on each machine (never by path)
     Entities,  // fields: every actor of the class in EntityRegistry; calls: the entity the function ran on
+    Workers,   // fields only: the worker pawns by their WorkerShare ids (the client's paired copy or replica)
 };
 
 using ConfigSwitch = bool platform::Config::*;

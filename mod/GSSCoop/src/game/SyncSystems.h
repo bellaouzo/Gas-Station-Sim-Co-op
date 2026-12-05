@@ -12,6 +12,7 @@
 #include "game/customers/TrunkShare.h"
 #include "game/customers/WorkerFreeze.h"
 #include "game/customers/WorkerShare.h"
+#include "game/customers/WorkerStats.h"
 #include "game/economy/ClockShare.h"
 #include "game/economy/MoneyShare.h"
 #include "game/economy/StatsShare.h"
@@ -139,6 +140,7 @@ class SyncSystems
     CustomerShare m_customers;
     WorkerFreeze m_workers;
     WorkerShare m_worker_share;
+    WorkerStats m_worker_stats{m_worker_share};
     QueueNotifications m_notifications{m_config, m_customers};
     TrunkShare m_trunks{m_actions, m_customers, m_notices};
     RemoteCheckout m_checkout{m_actions, m_customers, m_puppets};
@@ -149,7 +151,7 @@ class SyncSystems
     BinShare m_bins{m_actions, m_notices};
     RegisterWearShare m_register_wear;
     CarWashShare m_car_wash{m_actions, m_customers};
-    FieldMirror m_field_mirror{m_config};
+    FieldMirror m_field_mirror{m_config, m_worker_share};
     CallForward m_call_forward{m_config};
     BuildingShare m_building{m_actions};
     PlacementShare m_placing{m_actions};

@@ -129,6 +129,51 @@ void WorkerShare::tick(SyncContext& ctx)
     }
 }
 
+std::vector<std::pair<core::NetId, UObject*>> WorkerShare::workers() const
+{
+    std::vector<std::pair<core::NetId, UObject*>> out;
+    if (!m_running)
+    {
+        return out;
+    }
+    if (m_role == core::Role::Host)
+    {
+        for (const auto& [handle, weak] : m_actors)
+        {
+            if (UObject* pawn = weak.Get())
+            {
+                out.emplace_back(m_roster.id_of(handle), pawn);
+            }
+        }
+        return out;
+    }
+    for (const auto& [id, spawn] : m_roster.all())
+    {
+        out.emplace_back(id, m_replicas.actor(id));
+    }
+    return out;
+}
+
+UObject* WorkerShare::worker(core::NetId id) const
+{
+    if (!m_running)
+    {
+        return nullptr;
+    }
+    if (m_role == core::Role::Client)
+    {
+        return m_replicas.actor(id);
+    }
+    for (const auto& [handle, weak] : m_actors)
+    {
+        if (m_roster.id_of(handle) == id)
+        {
+            return weak.Get();
+        }
+    }
+    return nullptr;
+}
+
 void WorkerShare::scan(SyncContext& ctx)
 {
     for (UObject* pawn : worker_pawns())
