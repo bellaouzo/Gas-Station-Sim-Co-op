@@ -93,6 +93,8 @@ const char* category_name(ToolCategory category)
         return "Fuel";
     case ToolCategory::Customers:
         return "Customers & events";
+    case ToolCategory::Maintenance:
+        return "Dirt & wear";
     case ToolCategory::World:
         return "World & time";
     case ToolCategory::Players:

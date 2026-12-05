@@ -69,6 +69,7 @@ add_executable(GSSCoopTests
     test_trunk.cpp
     test_tool_rows.cpp
     test_tool_log.cpp
+    test_tool_presets.cpp
     test_save_backups.cpp
     test_save_follow_up.cpp
     test_wall_paint.cpp
@@ -136,6 +137,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/tools/ClockJump.cpp"
     "${COOP_SRC}/core/tools/Pins.cpp"
     "${COOP_SRC}/core/tools/ToolLog.cpp"
+    "${COOP_SRC}/core/tools/ToolPresets.cpp"
     "${COOP_SRC}/core/tools/ToolRows.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"

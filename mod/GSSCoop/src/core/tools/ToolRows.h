@@ -18,14 +18,16 @@ enum class ToolCategory
     Unlocks,
     Fuel,
     Customers,
+    Maintenance,
     World,
     Players,
     Saves,
 };
 
-inline constexpr std::array k_tool_categories{ToolCategory::Money,   ToolCategory::Items,   ToolCategory::Upgrades,
-                                              ToolCategory::Unlocks, ToolCategory::Fuel,    ToolCategory::Customers,
-                                              ToolCategory::World,   ToolCategory::Players, ToolCategory::Saves};
+inline constexpr std::array k_tool_categories{ToolCategory::Money,       ToolCategory::Items, ToolCategory::Upgrades,
+                                              ToolCategory::Unlocks,     ToolCategory::Fuel,  ToolCategory::Customers,
+                                              ToolCategory::Maintenance, ToolCategory::World, ToolCategory::Players,
+                                              ToolCategory::Saves};
 
 const char* category_name(ToolCategory category);
 

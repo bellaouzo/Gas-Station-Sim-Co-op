@@ -1,6 +1,6 @@
 #pragma once
-// Customers & events rows (spawning customers, the sandstorm, cleaning, quests) and the delivery calls:
-// the products truck, the tanker and fuel orders.
+// Customers & events rows (the sandstorm, cleaning, quests) and the delivery calls: the products truck,
+// the tanker and fuel orders.
 #include "game/maintenance/LitterActors.h"
 #include "game/shop/delivery/DeliveryQueue.h"
 #include "ToolSet.h"
@@ -20,7 +20,6 @@ class EventTools final : public ToolSet
     void tick(const ToolContext& ctx);
 
   private:
-    ToolResult spawn_customer(const ToolContext& ctx, std::uint8_t type, const char* what);
     ToolResult controller_cheat(const ToolContext& ctx, const wchar_t* function, const char* text);
     ToolResult start_sandstorm(const ToolContext& ctx);
     ToolResult end_sandstorm(const ToolContext& ctx);
