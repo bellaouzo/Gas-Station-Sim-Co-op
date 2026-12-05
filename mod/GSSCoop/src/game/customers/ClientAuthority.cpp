@@ -46,6 +46,8 @@ constexpr RuleDef k_rules[] = {
      "ExitPoint_BP.ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__"
      "DelegateSignature",
      "exit point removing a car"},
+    // The host's pump trash comes as litter; a client's own counter is also kept at 0 (CarWashShare).
+    {"/Script/GSS2.CarWash:SpawnTrash", "car wash pump trash"},
 };
 
 } // namespace

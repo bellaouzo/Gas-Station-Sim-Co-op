@@ -1,0 +1,86 @@
+#pragma once
+// Car wash (docs/systems/maintenance.md, "Implemented: car wash"). The host owns the pump pressure and
+// decides when a customer's car is washed; a client reports the pressure its own washing used and asks
+// the host to finish a car it washed clean.
+#include "core/protocol/Protocol.h"
+#include "core/Types.h"
+
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+
+namespace gsscoop::core
+{
+
+// A client washed the car in a hand wash to its target and asks the host to finish it; the entity is the car.
+inline constexpr ActionId k_action_car_wash_done = 101;
+
+struct WashPressure
+{
+    float pressure{};
+    float max{};
+};
+
+bool same_pressure(const WashPressure& a, const WashPressure& b);
+
+// One station as the host sees it.
+struct WashBay
+{
+    NetId vehicle{k_no_entity};
+    std::uint8_t flags{}; // k_wash_automatic, k_wash_done
+    std::uint8_t progress{};
+};
+
+// Progress in whole percent of the car's target, 0 to 100.
+std::uint8_t wash_percent(float progress, float target);
+// Seconds of washing that use this much pressure; none when the loss rate is unknown.
+std::optional<float> wash_seconds(float used, float loss_per_second);
+// For logs: "empty" or "car 12, hand wash, 40%".
+std::string wash_bay_text(const WashBay& b);
+float squared_distance(const Vec3& a, const Vec3& b);
+
+class CarWashSync
+{
+  public:
+    static constexpr float k_step = 0.01f;
+    static constexpr std::uint8_t k_progress_step = 5;
+
+    void reset();
+
+    // Host: the pressure when it isn't the one last sent, which then counts as sent.
+    std::optional<WashPressure> pressure_changed(const WashPressure& now);
+    // Host: a bay's state when it changed; progress counts once it moved k_progress_step or reached 100.
+    std::optional<WashBay> bay_changed(std::uint64_t station, const WashBay& now);
+    void resend();
+    // Host: true the first time a car is finished; the game's own finish and a client's ask both count.
+    bool finish(NetId vehicle);
+    bool finished(NetId vehicle) const { return m_finished.contains(vehicle); }
+
+    // Client: the host's pressure arrived.
+    void on_host(const WashPressure& p) { m_host = p; }
+    const std::optional<WashPressure>& host_pressure() const { return m_host; }
+    // Client: what its own washing used since the last poll (the game's counter, which the mod then sets
+    // back to 0). Nothing below a step.
+    std::optional<float> used(float since_last_spawn, double now);
+    // Client: the host's pressure when the local gauge differs and this game used none for hold seconds.
+    std::optional<WashPressure> due(const WashPressure& local, double now, double hold) const;
+
+    // Client: true once per car, when the host says it is in a hand wash and its replica here reached
+    // its target.
+    bool report_clean(const WashBay& host, float progress, float target);
+    // Client: true once per car the host washes automatically, to start the machine here.
+    bool start_machine(const WashBay& host);
+
+  private:
+    std::optional<WashPressure> m_sent_pressure;
+    std::map<std::uint64_t, WashBay> m_sent_bays;
+    std::set<NetId> m_finished;
+    std::optional<WashPressure> m_host;
+    std::optional<double> m_used_at;
+    std::set<NetId> m_reported;
+    std::set<NetId> m_machines;
+};
+
+} // namespace gsscoop::core

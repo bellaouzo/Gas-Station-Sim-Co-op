@@ -76,6 +76,7 @@ add_executable(GSSCoopTests
     test_layout.cpp
     test_logging.cpp
     test_stats.cpp
+    test_car_wash.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
@@ -95,6 +96,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/WorldTransfer.cpp"
     "${COOP_SRC}/core/sync/Authority.cpp"
     "${COOP_SRC}/core/sync/BuildingSync.cpp"
+    "${COOP_SRC}/core/sync/CarWashSync.cpp"
     "${COOP_SRC}/core/sync/CheckoutFeed.cpp"
     "${COOP_SRC}/core/sync/CheckoutView.cpp"
     "${COOP_SRC}/core/sync/ClockSync.cpp"
