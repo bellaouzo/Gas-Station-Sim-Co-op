@@ -14,7 +14,7 @@
 namespace gsscoop::core
 {
 
-// "/Game/Items/Cola.Cola_C" gives "Cola_C"
+// The text after the last dot: "Cola_C" for a path ending in ".Cola_C"
 std::string_view short_path(std::string_view path);
 // "Cola_C=5, Chips_C=3", or "empty"
 std::string counts_text(const StockCounts& counts);
