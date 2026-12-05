@@ -178,6 +178,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 #### `game/economy/`
 - **`ClockShare`:** the host's game clock drives the session (`docs/systems/time.md`). The host broadcasts `TimeStruct` and the sky clock each game minute; clients snap to it when 2 or more minutes off.
+- **`economy/StatsShare`, `StationCounters`:** station stats (`docs/systems/stats.md`). Both sides poll the station counters on `GSSGameState` and `EconomyTrackingSubsystem` twice a second; the host broadcasts them as `StationTotals`, a client sends its own game's changes as `StationChanges` and writes the host's values (`core/sync/StatsSync`). A client's own `StatKeeper:AddValue` calls are sent as `StatAdded` and repeated on the host, except those made inside host-side callers (checkout results, employees, toilets). `Wallet` puts the economy totals back if a wallet write with tracking off moved them.
 - **`MoneyShare`:** the shared wallet (`docs/systems/money.md`). Clients send local wallet changes as deltas; the host applies them and broadcasts the balance. A client watches its wallet only once the session is active, and keeps a `MoneyState` it couldn't apply until the wallet reads. Uses `Wallet`, which reads and changes the local controller's `PlayerState` through `FunctionCall`, a `ProcessEvent` helper with named parameters.
 
 #### `game/shop/`

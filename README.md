@@ -128,6 +128,7 @@ Current as of protocol 31. Each row can be switched off in the `[Sharing]` part 
 |---|---|---|
 | Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. While a client checks out a host customer, the host's game marks that customer as being served by the client. The money for a client's fuel fill still comes from the client's game, capped by the host at twice the litres times its own price. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers` |
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
+| Station stats | The host's register, fuel and garage earnings, fuel spent, money earned and spent, and throw record are copied to everyone. What a client's own game adds is sent to the host and counted once, and a client's stat counters (register, lockpicking, painting, decorations) also count in the host's challenges. | `ShareStats` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Trunk loot | Clients see the same loot, money and lock in the trunks of the host's cars, and can pick and loot them. Each trunk is looted once, by whoever gets there first; its money goes into the shared wallet once. | `ShareCustomers` |
 | Random events | The host's sandstorm reaches clients, with its sand ruins in the same places, and a ruin dug away on the host goes for everyone. Tourist buses come as the host's customers. Clients never roll their own events. | `ShareCustomers` |
@@ -163,6 +164,7 @@ Current as of protocol 31. Each row can be switched off in the `[Sharing]` part 
 
 - **What tools do.** Other players' tools show in their hands and move when used, but tool effects beyond trash, dirt and wall paint stay in the user's own game.
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
+- **The PC's daily economy charts**, and stats credited back to the player who served a customer.
 - **The graffiti artist.** The graffiti itself is shared, but the artist isn't.
 - **Mail red dots and mismatched mail.** The PC's red dot for mail read on another machine may stay, and mail only one player has received while their quest lines differ isn't added for the other.
 - **Employees, extra features, walls changed with the hammer, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.

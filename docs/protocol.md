@@ -90,6 +90,9 @@
 | 241 | PieceMove | H→C | reliable | `u32 id`, `vec3 pos`, `rot3 rot`. A piece was put down elsewhere; the client teleports its copy unless its player holds it |
 | 242 | PieceGone | H→C | reliable | `u32 id`. Stored or removed; the client destroys its copy |
 | 243 | PiecesSynced | H→C | reliable | `u32 count`. Ends a joiner's `PieceSpawn` list |
+| 250 | StationTotals | H→C | reliable | `u8 count`, then per counter `u8 counter`, `f32 value`. Counters: 0 `CashMoney`, 1 `FuelEarnedMoney`, 2 `FuelSpendMoney`, 3 `GarageMoney`, 4 `ThrowDistanceRecord`, 5 `TotalMoneyEarned`, 6 `TotalMoneySpent` (at most 31, each once, finite). Sent when one changes and to a joiner; the client writes them |
+| 251 | StationChanges | C→H | reliable | Same list, not empty: what the client's own game changed, a delta for the totals and the new value for the record. The host adds the deltas (over 1e7 is refused) and keeps the larger record |
+| 252 | StatAdded | C→H | reliable | `u8 stat` (`EGSS_Stat`, below 27), `f32 amount` (finite, not 0, at most 1e6 either way). A client's own `StatKeeper:AddValue`, repeated on the host character's `StatKeeper` |
 
 - **Strings:** `u8 length` followed by UTF-8 bytes (max 255). Lists with a `u8` count hold at most 255 entries. A sender that has to cut a string or list logs it once per message type.
 - **Blobs:** `u16 length` followed by raw bytes (max 65535).
