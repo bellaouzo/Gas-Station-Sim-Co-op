@@ -1,6 +1,6 @@
 # Money & economy
 
-> **Status:** syncing (the shared wallet ships: protocol 3, `game/economy/MoneyShare`). Station stats and the secondary currencies don't sync yet; popularity follows the host through the field mirror. The doubled wallet on join is found and fixed (the session started before the save finished loading). Trace-pending: wages, loans, trunk loot on replica cars, two players spending at once, quest side effects of the mod's own `AddMoney`.
+> **Status:** syncing (the shared wallet ships: protocol 3, `game/economy/MoneyShare`). Station stats sync through `StatsShare` (`stats.md`); the secondary currencies don't sync yet; popularity follows the host through the field mirror. The doubled wallet on join is found and fixed (the session started before the save finished loading). Trace-pending: wages, loans, trunk loot on replica cars, two players spending at once, quest side effects of the mod's own `AddMoney`.
 > **Sources:** `research/traces/2026-12-01_fuel-up-with-payment.log`, `2026-12-01_register-checkout.log`, `2026-12-01_register-checkout-params.log`, `2026-12-01_customer-visit-angry.log`, `2026-12-01_pc-order-and-delivery.log`, `research/probe/2026-12-01_reads_probe-*.log`, dump build `research/dumps/build-22000268-full` (headers and Blueprint bytecode). Builds on the money findings in `fuel.md`, `shop.md`, `orders.md`, `customers.md`, `workers.md`, `building.md` and `quests.md`.
 > **Needed by:** "Client wallet showed double the host's after joining", the popularity and station stats cards, wages (`workers.md`), loans.
 
@@ -132,7 +132,7 @@ Native only (no Blueprint caller): `TryOrderProducts`, `UPC_FuelOrder:TryOrderFu
 | Customer income (amount, task result, tip, VIP bonus, employee multiplier) | **host** (`Task Result` runs only there for host customers). A client serving one sends `CheckoutResult`; the host clamps it and runs the payout | Block `Task Result` on replicas (shipped) |
 | Purchases (orders, fuel, upgrades, decorations, shelves, lottery) | **host** re-checks `HasEnoughMoney` / `CanBePaid` and pays. Use the request and result actions in `core/session/Actions.h` or call forwarding to run the game's own purchase function on the host | Pre-check against the mirrored balance (UI only); send a request; apply the result |
 | Prices (buy curves per day, fuel sell price) | **host** (curves depend on the synced day; `SetFuelSellPrice` per `fuel.md`, a call forwarding candidate) | Display only. Client-side price reads are fine once the day matches |
-| Station stats (`CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`), `StatKeeper` | **host** | Field mirror of the `AGSSGameState` fields |
+| Station stats (`CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`), `StatKeeper` | **host** | `StatsShare` (`stats.md`): clients copy the host's totals and send their own changes |
 | Popularity (`RenownPopularity.RenownProgress`, `RenownLevel`) | **host** | Field mirror. A write alone doesn't redraw the HUD, and neither does `RenownType:PostRenownChangeEvent`. `GSSGameState:UpdateHappyAngry(Count=0)` and `RenownSubsystem:HandleRenownChange(0)` leave the value alone and fire `Happy_Widget_C:OnHappyAngryUpdated` with the current value and the level's min and max (CoopProbe `renowncheck.lua`, 2026-12-03). The client calls `UpdateHappyAngry(0)` after each write |
 | Trunk loot money (RNG at spawn) | **host** | Receive it with the car (spawn sync, `customers.md`) |
 | Wages, loans, passive income, `UAddMoneyGameAction` | **host** | Blocked locally; the money arrives as `MoneyState` |
@@ -173,7 +173,7 @@ No new message types are needed for most of it:
 
 | What | How | Notes |
 |---|---|---|
-| Station stats, popularity | Field mirror: one singleton entry on `AGSSGameState` with `CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`; popularity is its own entry on `RenownPopularity` (`RenownProgress`, `RenownLevel`) | HUD refresh through `UpdateHappyAngry(0)` |
+| Station stats, popularity | Station totals and stat counters: `StatsShare` (`stats.md`). Popularity: a field mirror entry on `RenownPopularity` (`RenownProgress`, `RenownLevel`) | HUD refresh through `UpdateHappyAngry(0)` |
 | Credits, contract points | Field mirror on the player state | DLC, later |
 | Purchases | Request and result actions, or call forwarding of the game's purchase function | Per system (`orders.md`, `fuel.md`, `building.md`) |
 | Wallet labels (yield type, who) | Extra `MoneyState` fields | Only if a money feed is wanted |

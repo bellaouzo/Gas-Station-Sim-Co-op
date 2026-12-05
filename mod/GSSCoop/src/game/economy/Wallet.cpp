@@ -3,6 +3,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/players/LocalPlayer.h"
+#include "StationCounters.h"
 
 #include <cmath>
 #include <cstdint>
@@ -87,6 +88,7 @@ bool Wallet::add(float delta, double now)
         }
         return false;
     }
+    EconomyTotalsHold hold(m_economy.find(k_economy_class, now));
     return call.invoke();
 }
 

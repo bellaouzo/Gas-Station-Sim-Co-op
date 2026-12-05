@@ -17,6 +17,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Interaction & held items | `interaction.md` | syncing | Shop, Stock & Checkout / Player Presence |
 | Money & economy | `money.md` | syncing | Time, Money & Economy |
 | Time of day | `time.md` | syncing | Time, Money & Economy |
+| Station stats: money totals, economy totals, stat counters | `stats.md` | syncing (daily charts not yet) | Time, Money & Economy |
 | Shop: shelves, stock & checkout | `shop.md` | syncing | Shop, Stock & Checkout |
 | Orders & deliveries | `orders.md` | syncing | Vehicles, Deliveries & Orders |
 | In-game UI: HUD text, pause, main menu buttons | `ui.md` | done | Player Presence / UX, Lobby & Steam |

@@ -15,6 +15,7 @@
 #include "MsgType.h"
 #include "PlacementMessages.h"
 #include "QuestMessages.h"
+#include "StatMessages.h"
 #include "StockMessages.h"
 #include "ToggleMessages.h"
 #include "TrunkMessages.h"
@@ -298,7 +299,7 @@ using Message = std::variant<
     FuelOrderMsg, DeliveryComingMsg, TankerHoseMsg, WorldTogglesMsg, QuestStateMsg, QuestReportMsg, LitterSpawnMsg,
     LitterGoneMsg, LitterAnnounceMsg, LitterSyncedMsg, GameEventsMsg, RuinStateMsg, ToolCarryMsg, TrunkLootMsg,
     BinStateMsg, BinFillMsg, WallPaintMsg, WallPaintedMsg, PieceSpawnMsg, PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg,
-    MailReadMsg, MailOpenedMsg>;
+    MailReadMsg, MailOpenedMsg, StationTotalsMsg, StationChangesMsg, StatAddedMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

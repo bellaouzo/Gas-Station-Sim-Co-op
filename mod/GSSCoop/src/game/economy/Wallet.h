@@ -1,4 +1,6 @@
 #pragma once
+#include "game/engine/CachedObject.h"
+
 #include <optional>
 #include <Unreal/FWeakObjectPtr.hpp>
 
@@ -23,6 +25,7 @@ class Wallet
     RC::Unreal::UObject* player_state(double now);
 
     RC::Unreal::FWeakObjectPtr m_state;
+    SingletonCache m_economy;
     double m_next_search{};
     bool m_read_warned{};
     bool m_write_warned{};
