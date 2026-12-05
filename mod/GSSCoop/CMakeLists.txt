@@ -234,6 +234,8 @@ add_library(${TARGET} SHARED
     src/game/shop/delivery/TruckParts.cpp
 
     src/game/tools/BuildingTools.cpp
+    src/game/tools/CarWashTools.cpp
+    src/game/tools/CheatTools.cpp
     src/game/tools/CustomerTools.cpp
     src/game/tools/EconomyTools.cpp
     src/game/tools/EventTools.cpp

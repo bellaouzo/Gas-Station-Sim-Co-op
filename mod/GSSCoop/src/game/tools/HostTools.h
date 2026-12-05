@@ -3,6 +3,8 @@
 // asks for in this machine's game and publishes the result. Everything happens in the host's own game,
 // so clients get it through the normal syncs. Game thread only.
 #include "BuildingTools.h"
+#include "CarWashTools.h"
+#include "CheatTools.h"
 #include "core/tools/ToolLog.h"
 #include "CustomerTools.h"
 #include "EconomyTools.h"
@@ -62,9 +64,11 @@ class HostTools
     MaintenanceTools m_maintenance;
     BuildingTools m_building;
     WorldTools m_world;
+    CarWashTools m_car_wash;
+    CheatTools m_cheats;
     SaveTools m_saves;
-    std::array<ToolSet*, 8> m_sets{&m_economy, &m_products,    &m_building, &m_customers,
-                                   &m_events,  &m_maintenance, &m_world,    &m_saves};
+    std::array<ToolSet*, 10> m_sets{&m_economy,     &m_products, &m_building, &m_customers, &m_events,
+                                    &m_maintenance, &m_car_wash, &m_cheats,   &m_world,     &m_saves};
     SingletonCache m_singletons;
     core::ToolLog m_log;
     double m_next_publish{};
