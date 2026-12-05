@@ -150,7 +150,7 @@ Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `Mini
 | Wallet, station stats, popularity | **host** | `money.md`, `customers.md` |
 | Product sell prices | nobody: fixed per product class (see "Prices") | Nothing |
 | Fuel sell price | **host** (`fuel.md`) | Forward the change; apply the host's price |
-| Register durability or dirt | the serving machine (local minigame) | Deferred |
+| Register durability or dirt | **host**; the serving machine wears or cleans it in its own game | **Shipped:** `maintenance.md`, "Implemented: register wear" |
 | Cashier and restocking employees | **host** (workers are host-only, `workers.md`) | Nothing; their shelf, warehouse and money effects arrive through the shipped syncs |
 
 ## Sync design (draft)

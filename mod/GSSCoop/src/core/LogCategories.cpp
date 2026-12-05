@@ -21,12 +21,15 @@ struct SubsystemCat
 
 // Subsystems whose name is not their category's
 constexpr SubsystemCat k_subsystems[] = {
-    {"session", LogCat::Net},        {"steam", LogCat::Net},      {"hooks", LogCat::Entities},
-    {"probe", LogCat::Entities},     {"nozzle", LogCat::Locks},   {"suppress", LogCat::Customers},
-    {"trunks", LogCat::Customers},   {"tanker", LogCat::Fuel},    {"placing", LogCat::Building},
-    {"walls", LogCat::Building},     {"doors", LogCat::Building}, {"time", LogCat::Money},
-    {"forward", LogCat::Mirror},     {"events", LogCat::Mirror},  {"bins", LogCat::Maintenance},
-    {"litter", LogCat::Maintenance}, {"mail", LogCat::Quests},
+    {"session", LogCat::Net},          {"steam", LogCat::Net},
+    {"hooks", LogCat::Entities},       {"probe", LogCat::Entities},
+    {"nozzle", LogCat::Locks},         {"suppress", LogCat::Customers},
+    {"trunks", LogCat::Customers},     {"tanker", LogCat::Fuel},
+    {"placing", LogCat::Building},     {"walls", LogCat::Building},
+    {"doors", LogCat::Building},       {"time", LogCat::Money},
+    {"forward", LogCat::Mirror},       {"events", LogCat::Mirror},
+    {"bins", LogCat::Maintenance},     {"litter", LogCat::Maintenance},
+    {"register", LogCat::Maintenance}, {"mail", LogCat::Quests},
 };
 
 bool same_text(std::string_view a, std::string_view b)

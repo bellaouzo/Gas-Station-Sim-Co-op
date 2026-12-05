@@ -79,6 +79,8 @@ enum class MsgType : std::uint8_t
     ToolCarry = 200,
     BinState = 210,
     BinFill = 211,
+    RegisterWear = 212,
+    RegisterWorn = 213,
     WallPaint = 230,
     WallPainted = 231,
     PieceSpawn = 240,
