@@ -1,0 +1,142 @@
+#include "CarWashSync.h"
+
+#include "core/protocol/CarWashMessages.h"
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+
+namespace gsscoop::core
+{
+
+bool same_pressure(const WashPressure& a, const WashPressure& b)
+{
+    return std::fabs(a.pressure - b.pressure) < CarWashSync::k_step && std::fabs(a.max - b.max) < CarWashSync::k_step;
+}
+
+std::uint8_t wash_percent(float progress, float target)
+{
+    if (!std::isfinite(progress) || !std::isfinite(target) || target <= 0.f)
+    {
+        return 0;
+    }
+    const float pct = std::clamp(progress / target * 100.f, 0.f, 100.f);
+    return static_cast<std::uint8_t>(pct);
+}
+
+std::optional<float> wash_seconds(float used, float loss_per_second)
+{
+    if (!std::isfinite(used) || !std::isfinite(loss_per_second) || used <= 0.f || loss_per_second <= 0.f)
+    {
+        return std::nullopt;
+    }
+    return used / loss_per_second;
+}
+
+std::string wash_bay_text(const WashBay& b)
+{
+    if (b.vehicle == k_no_entity)
+    {
+        return "empty";
+    }
+    return std::format("car {}, {} wash, {}%{}", b.vehicle, b.flags & k_wash_automatic ? "automatic" : "hand",
+                       b.progress, b.flags & k_wash_done ? ", done" : "");
+}
+
+float squared_distance(const Vec3& a, const Vec3& b)
+{
+    const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+void CarWashSync::reset()
+{
+    resend();
+    m_finished.clear();
+    m_host.reset();
+    m_used_at.reset();
+    m_reported.clear();
+    m_machines.clear();
+}
+
+void CarWashSync::resend()
+{
+    m_sent_pressure.reset();
+    m_sent_bays.clear();
+}
+
+std::optional<WashPressure> CarWashSync::pressure_changed(const WashPressure& now)
+{
+    if (m_sent_pressure && same_pressure(*m_sent_pressure, now))
+    {
+        return std::nullopt;
+    }
+    m_sent_pressure = now;
+    return now;
+}
+
+std::optional<WashBay> CarWashSync::bay_changed(std::uint64_t station, const WashBay& now)
+{
+    auto it = m_sent_bays.find(station);
+    if (it != m_sent_bays.end())
+    {
+        const WashBay& sent = it->second;
+        const int moved = std::abs(int{now.progress} - int{sent.progress});
+        const bool progressed = moved >= k_progress_step || (moved > 0 && now.progress == k_wash_full);
+        if (sent.vehicle == now.vehicle && sent.flags == now.flags && !progressed)
+        {
+            return std::nullopt;
+        }
+    }
+    m_sent_bays[station] = now;
+    return now;
+}
+
+bool CarWashSync::finish(NetId vehicle)
+{
+    return vehicle != k_no_entity && m_finished.insert(vehicle).second;
+}
+
+std::optional<float> CarWashSync::used(float since_last_spawn, double now)
+{
+    if (!std::isfinite(since_last_spawn) || since_last_spawn < k_step)
+    {
+        return std::nullopt;
+    }
+    m_used_at = now;
+    return since_last_spawn;
+}
+
+std::optional<WashPressure> CarWashSync::due(const WashPressure& local, double now, double hold) const
+{
+    if (!m_host || same_pressure(*m_host, local))
+    {
+        return std::nullopt;
+    }
+    if (m_used_at && now - *m_used_at < hold)
+    {
+        return std::nullopt;
+    }
+    return m_host;
+}
+
+bool CarWashSync::report_clean(const WashBay& host, float progress, float target)
+{
+    if (host.vehicle == k_no_entity || (host.flags & (k_wash_automatic | k_wash_done)) != 0 ||
+        !std::isfinite(progress) || !std::isfinite(target) || target <= 0.f || progress < target)
+    {
+        return false;
+    }
+    return m_reported.insert(host.vehicle).second;
+}
+
+bool CarWashSync::start_machine(const WashBay& host)
+{
+    if (host.vehicle == k_no_entity || (host.flags & k_wash_automatic) == 0 || (host.flags & k_wash_done) != 0)
+    {
+        return false;
+    }
+    return m_machines.insert(host.vehicle).second;
+}
+
+} // namespace gsscoop::core

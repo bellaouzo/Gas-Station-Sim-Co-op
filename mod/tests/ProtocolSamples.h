@@ -234,6 +234,10 @@ inline std::vector<core::Message> every_message()
         RegisterWearMsg{5, 742.5f, 1000.f, false},
         RegisterWearMsg{6, 0.f, 1000.f, true},
         RegisterWornMsg{5, -12.5f, true},
+        CarWashStateMsg{42.5f, 100.f},
+        CarWashUsedMsg{1.25f, 0.5f},
+        CarWashCarMsg{pos, 12, k_wash_automatic, 35},
+        CarWashCarMsg{pos, k_no_entity, 0, 0},
     };
 }
 

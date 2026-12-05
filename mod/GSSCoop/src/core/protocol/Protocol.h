@@ -2,6 +2,7 @@
 // Wire messages. Keep in sync with docs/protocol.md and bump k_protocol_version on any change.
 #include "BinMessages.h"
 #include "BuildingMessages.h"
+#include "CarWashMessages.h"
 #include "Checks.h"
 #include "core/Types.h"
 #include "CustomerMessages.h"
@@ -302,7 +303,7 @@ using Message = std::variant<
     LitterGoneMsg, LitterAnnounceMsg, LitterSyncedMsg, GameEventsMsg, RuinStateMsg, ToolCarryMsg, TrunkLootMsg,
     BinStateMsg, BinFillMsg, WallPaintMsg, WallPaintedMsg, PieceSpawnMsg, PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg,
     MailReadMsg, MailOpenedMsg, CheckoutEventMsg, CheckoutItemsMsg, FuelProgressMsg, StationTotalsMsg,
-    StationChangesMsg, StatAddedMsg, RegisterWearMsg, RegisterWornMsg>;
+    StationChangesMsg, StatAddedMsg, RegisterWearMsg, RegisterWornMsg, CarWashStateMsg, CarWashUsedMsg, CarWashCarMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

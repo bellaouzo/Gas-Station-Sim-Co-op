@@ -1,6 +1,6 @@
 # Maintenance: dirt, trash, graffiti and repairs
 
-> **Status:** syncing. Trash and dirt lying in the world ship (`game/maintenance`, message ids 150 to 153, action 40), trash in hands goes through item sync, bin fill and emptying are host-owned (messages 210 and 211, action 100), graffiti copies carry the host's look, wall paint is host-owned (messages 230 and 231), and register wear and the sponge are host-owned (messages 212 and 213); untested with two players. The car wash pump is mapped (static: dumps and bytecode) but not synced.
+> **Status:** syncing. Trash and dirt lying in the world ship (`game/maintenance`, message ids 150 to 153, action 40), trash in hands goes through item sync, bin fill and emptying are host-owned (messages 210 and 211, action 100), graffiti copies carry the host's look, wall paint is host-owned (messages 230 and 231), register wear and the sponge are host-owned (messages 212 and 213), and the car wash pump pressure and the cars in the wash stations are host-owned (messages 214 to 216, action 101); untested with two players. The car wash's look on other machines (a hand-washed car's dirt, the other player's spray) is not synced.
 > **Sources:** dump build `research/dumps/build-22000268-full` (headers, bytecode, object dump); traces `2026-12-01_customer-visit-angry.log`, `close-station-sign.log`, `pc-order-and-delivery.log`, `register-checkout.log`, `register-checkout-params.log`, `probe-reads-shelf-trash-time.log`. Trash pickup, throws and bins are traced in `interaction.md` and not repeated here.
 > **Needed by:** the maintenance sync cards (litter and dirt, cleaning, register durability, graffiti, garbage truck) on the Shop, Stock & Checkout and Station Building & Upgrades lists; the RNG audit (`rng.md`).
 
@@ -122,7 +122,17 @@ A customer whose task list has `TakeToilet_C` (chance `UAIManager.ToiletPercent`
 
 ### Car wash trash (static)
 
-Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` drops a `TrashItemsToSpawn` class at an `ACarWashTrashSpawnLocation` (hypothesis: once `PressureSinceLastSpawn` passes a threshold). Trash inside `ACarWashTrashVolume` lowers pressure; removing it fires `CarWash:OnTrashRemovedFromPump`, and `OnCarWashPressureGoodAgain`. The probe trace shows 11 runtime `CarWash_Trash_01_C` items loaded from the save.
+Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` drops a `TrashItemsToSpawn` class at an `ACarWashTrashSpawnLocation` (hypothesis: once `PressureSinceLastSpawn` passes `FCarWashDesignerSettings.TrashSpawnEveryXPressureUsed`; `WaterPressureLevels` holds one `MaxWaterPressure` / `TrashSpawnEveryXPressureUsed` pair per level, picked by `StationUpgraded(NewLevel)`, hypothesis). Trash inside `ACarWashTrashVolume` lowers pressure; removing it fires `CarWash:OnTrashRemovedFromPump`, and `OnCarWashPressureGoodAgain`. The probe trace shows 11 runtime `CarWash_Trash_01_C` items loaded from the save.
+
+No Blueprint calls `SetWaterPressure`, `SpawnTrash`, `CarWashUsageNotification`, `SetPressureSinceLastSpawn`, `FinishCarWashGame`, `StartNonAutomaticWashing`, `ApplyBrushWashes` or `CalculateWashProgress` (bytecode grep), so they run native to native and a hook only sees them when they go through `ProcessEvent` (a delegate or timer). `CarWashDebug_WBP_C` only reads `GetCurrentWaterPressure`, `GetMaximumWaterPressure` and the trash count.
+
+### Car wash cycle (static)
+
+- **Customer:** `AIManager` rolls `ChanceCarWash`; the car spawns with `VehicleOptymalizeType` CarWash (3). Its task `GoToCarWash_C` (a `UCustomerRepairCar`) drives in, calls `CarWashStation:PutInCar(Vehicle)`, waits, then `CarWashStation:PutOutCar(Vehicle)`; it also fires `GlobalEventSubsystem.OnCustomerArrivedAtCarWash` and sets `CarWash.bFirstCustomerServed`. Only the host runs it (customer AI).
+- **Station:** `ACarWashStation` (`CarWashStation_BP_C`) holds `CurrentVehicle`, the pistol (`Pistol` child actor), `WashedCarPosition`, the automatic machine (`AutomaticWashParts` child actor, `AutomaticCarWash_BP_C`) and `CarWashIsAutomatic` (the auto lever). `PutInCar` presumably starts `StartNonAutomaticWashing` or `StartAutomaticWashing` (native, not in any bytecode; hypothesis).
+- **Hand wash:** the player picks up the pistol (`CarWashPistol:PickUpByPawn`, `PlayerCharacter_BP_C` calls `CarWashPistol:PrimaryAction`). Firing traces the spray (`WashLineTrace`) onto the car's `AWashableCarMesh` (the vehicle's `WashableCarMesh` child actor), which paints a dirt render target (`ApplyBrushWashes(WashUvs)`); `CalculateWashProgress` runs every `WashProgressCheckSecondsInterval`, and when `GetWashProgress` reaches `CarWashPercentTarget` the mesh fires `OnReachedWashTarget(ETaskResult)`. The station's `FinishCarWashGame(ETaskResult)` has the same signature, so it is most likely bound to that delegate (hypothesis); it pays (`MoneyPerCarWashed`) and lets the task go on.
+- **Automatic:** `AutomaticCarWash_BP_C:StartAutomaticWashing` plays the `AutoCarWashSequence_C` level sequence (bound to the station) and its audio, and spins the brushes through a material parameter collection (`StartAutoCarWash` / `StopAutoCarWash`, `ElectricityValue` timeline). The end fires `DidEndAutomaticWashingDelegate(ETaskResult)`, again the signature of `FinishCarWashGame` (hypothesis). Pressure costs `AutomaticCarWashPressureCostMultiplier` more (hypothesis).
+- **The dirt** is a render target per car (`UWashRenderTargetData`, `LowResDirtMapCaptureComponent`), so a car's clean patches can't be copied as values; only the strokes (`ApplyBrushWashes` UVs) or the end result could be.
 
 ## Hook points
 
@@ -144,7 +154,9 @@ Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` dr
 | `Event_Denis_C:SpawnDenis`, `UDenisTask:FindWallToPaint` | pre | **Client:** block (host event) |
 | `CustomizationHousePart:OnTimeUpdated_Hours` | n/a | Not blocked: wear runs on every machine on the shared clock, and the host's durability wins when it drifts by 0.5 |
 | `CustomizationHousePart:LoadWallColor` | call | **Used:** applies another player's paint to one side, as a save load does |
-| `CarWash:SpawnTrash`, `CarWash:SetWaterPressure` | pre (client) / post (host) | **Client:** block; apply `CarWashState`. Trash goes through the spawn watcher |
+| `CarWash:SpawnTrash` | block (client) | **Used** as a `ClientAuthority` rule; only fires if the game calls it through `ProcessEvent` (hypothesis), so a client's `PressureSinceLastSpawn` is also kept at 0 |
+| `CarWash:SetWaterPressure`, `CarWash:CarWashUsageNotification` | call | **Used:** the client applies the host's pressure with `SetWaterPressure`; the host runs a client's washing through `CarWashUsageNotification(seconds)` |
+| `CarWashStation:FinishCarWashGame` | block | **Used:** host counts each car once and skips a second finish; client always skips it and asks the host (action 101). Fires only if the game reaches it through a delegate (hypothesis) |
 | `PC_GarbageDeliveryTab:TryOrderGarbageCollector` | pre | **Client:** send a request; host pays and spawns the truck (`orders.md`) |
 
 ## Authority plan
@@ -161,7 +173,8 @@ Pressure drops while washing (`PressureLossPerSecond`). `ACarWash:SpawnTrash` dr
 | Register durability | host; the player using the register wears or cleans it in its own game | **Done:** `RegisterWorn` deltas to the host, `RegisterWear` to everyone |
 | Graffiti (Dennis event, wall, material) | host | **Done:** the event is blocked on clients (`events.md`); the decal comes as `LitterSpawn` with its look and wall |
 | Wall paint wear and repaint | host | **Done:** `WallPaint`; a client's repaint runs locally and is reported (`WallPainted`) |
-| Car wash pressure and pump trash | host | Apply `CarWashState`; trash through `ItemSpawned` |
+| Car wash pressure and pump trash | host | **Done:** `CarWashState`; a client's washing is reported (`CarWashUsed`); trash comes as litter |
+| Car in the wash, its progress and the finish (pay, customer leaves) | host | **Done:** `CarWashCar`; a client's clean hand wash asks the host (action 101) |
 
 ## Sync design (draft)
 
@@ -285,6 +298,26 @@ Hypotheses for the first two-player test:
 - Nothing but the local player changes a client's register. Workers still run on clients (see trash bins above); if a client's cashier employee wears its register, that is reported like a scan and counted twice.
 - The durability isn't saved (`FSavedCashShop` has no field for it), so after a load both machines start at the same default and the host's value follows at once.
 
+### Implemented: car wash (`game/maintenance/CarWashShare`, `CarWashParts`, `core/sync/CarWashSync`)
+
+`CarWashState` (214, host to all: `pressure`, `max_pressure`), `CarWashUsed` (215, client to host: `used`, `drop`), `CarWashCar` (216, host to all: `station_pos`, `vehicle` `NetId`, `flags` automatic 1 / done 2, `progress` 0 to 100) and action 101 (`k_action_car_wash_done`, entity = the car). Runs with `[Sharing] ShareCustomers`, since the cars in the wash are the host's customers. The pump is the one `CarWash` actor; stations are every live `CarWashStation`, matched on the client by the nearest one within 5 m of the host's.
+
+- **Pressure, host:** polls `CurrentWaterPressure` and `CurrentMaximumWaterPressure` 5 times a second and broadcasts them on change; joiners get them once.
+- **Pressure, client:** its own washing runs in its own game, so the poll reads `PressureSinceLastSpawn`, sends anything above 0 as `CarWashUsed` (with how far its gauge fell since the last poll), and writes the counter back to 0. The counter never reaches the trash threshold, so the client's game drops no pump trash of its own (hypothesis: the spawn is driven by that counter); the host's trash arrives as litter. The host's pressure is applied with `SetWaterPressure` (after writing the maximum) once the client used none for 1 s.
+- **Pressure, host on a report:** calls `CarWashUsageNotification(used / PressureLossPerSecond)` on its pump, so its own game lowers the pressure and spawns trash when due. If that changes neither the pressure nor the counter, it adds the use with `SetPressureSinceLastSpawn` and lowers the pressure by the client's drop instead (logged once which way it went).
+- **Cars, host:** polls every station's `CurrentVehicle`, names it by the customer car's id, and sends `CarWashCar` when the car, the flags or the progress (5 % steps, the car's `GetWashProgress` over `CarWashPercentTarget`) change.
+- **Cars, client:** writes the replica car into its own station's `CurrentVehicle` (and clears it when the host's is empty or done), so its pistol can wash the replica (hypothesis; nothing else runs for it). For a hand wash it polls the replica's progress and, once it reaches the target, asks the host with action 101. For an automatic wash it calls `StartAutomaticWashing` on its own machine once per car, so the brushes, sequence and sound play there too (hypothesis).
+- **Finishing:** `FinishCarWashGame` is blocked on clients, since the pay and the customer are the host's (a client's own finish, if it fires, becomes the same action). The host accepts the action if the car is in one of its hand-wash stations and not finished yet, and calls `FinishCarWashGame(TaskSuccess)`. Each car counts once on the host: the game's own finish after a client's is skipped, so a car is never paid twice.
+- **Logs** (`[GSSCoop/carwash]`): host `the pump is at X of Y; the players get this value`, `CarWashStation_BP_2: car N, hand wash, 0%`, `the host's game finished washing car N`, `player P washed car N clean; the host finished it`, `player P used X of pump pressure; applied through CarWashUsageNotification` (or `by hand`), `sent player P the pump pressure and K wash station(s)`; client `host wash station: car N, hand wash, 0%`, `host car N is in CarWashStation_BP_2 here`, `pump set to the host's X of Y (was Z)`, `car N is washed clean (...); asking the host to finish it`, `the host finished car N`, `host car N is in the automatic wash; started the machine here`. Per message with `ExtraLogging=maintenance`.
+
+Not synced yet: the dirt on a car another player washes (render target, see above), the other player's pistol and spray, and the clean look once the host finishes a car (the replica keeps its dirt until it drives off).
+
+Hypotheses for the first two-player test:
+- `PressureSinceLastSpawn` is what washing adds to and what triggers `SpawnTrash`; `CarWashUsageNotification(DeltaTime)` is the per-frame use.
+- A client's pistol washes the replica once the station's `CurrentVehicle` is set, without `StartNonAutomaticWashing`.
+- `FinishCarWashGame` is reached through the mesh's and the machine's delegates, and calling it on the host pays and lets `GoToCarWash_C` put the car out.
+- Starting the automatic machine on a client changes nothing but the look and sound there.
+
 ## Randomness
 
 - `AICharacterBase:SpawnTrashByCustomer` (native): drop chance and class (`TrashDropChance`, `GetRandomTrashItemClass`, `GetRandomToiletTrashItemClass`) (hypothesis).
@@ -305,7 +338,7 @@ Hypotheses for the first two-player test:
 - [ ] **Trace:** toilet. Wait for a `TakeToilet_C` customer (or raise `ToiletPercent` with CoopProbe). Watch `TakeToilet_C:StartTask`, `TakeToilet_C:FinishBeginTask`, `AICharacterBase:SpawnDirtyActorByCustomer`, `GSSGameState:GetRandomToiletTrashItemClass`, the WC meter, `GSSGameState:UpdateHappyAngry`; then clean the toilet and note the tool.
 - [ ] **Trace:** graffiti. Wait for Dennis (or set `GlobalEventSubsystem.ForceSpawnDenis`). Watch `Event_Denis_C:SpawnDenis`, `DenisTask:FindWallToPaint`, `DenisDecal_C:ReceiveBeginPlay`, `CustomizationHousePart_BP_C:AddDecal`. Then try the broom on it, then paint over it (`GlobalEventSubsystem.OnDenisDecalPaintedOver`).
 - [ ] **Trace:** garbage truck. Order it on the PC with a full container. Watch `PC_GarbageDeliveryTab:TryOrderGarbageCollector`, `GoToGarbage_C:StartTask`, `TrashBin:EmptyTrash`, `GSSPlayerState:SubtractMoney` or a native spend.
-- [ ] **Trace:** car wash pump. Wash cars until pressure is low, then clear the pump. Watch `CarWash:SpawnTrash`, `CarWash:SetWaterPressure`, `CarWashTrashVolume:OnOverlapEnd`, `CarWash:OnTrashRemovedFromPump`, `CarWash_Building_BP_C:OnPressureLow`.
+- [ ] **Trace:** car wash, settles the car wash hypotheses. Single player, level with the car wash open and the pump clean. GSSTracer with `[Params] Functions` = `CarWashStation:PutInCar, CarWashStation:PutOutCar, CarWashStation:FinishCarWashGame, CarWashStation:StartNonAutomaticWashing, CarWashStation:StartAutomaticWashing, CarWash:SetWaterPressure, CarWash:SetPressureSinceLastSpawn, CarWash:CarWashUsageNotification, CarWash:SpawnTrash, CarWash:OnTrashRemovedFromPump, CarWashTrashVolume:OnOverlapEnd, WashableCarMesh:ApplyBrushWashes, WashableCarMesh:CalculateWashProgress, CarWashPistol:PickUpByPawn, CarWashPistol:PrimaryAction, AutomaticCarWash_BP_C:StartAutomaticWashing, CarWashAutomaticParts:DidEndAutomaticWashing`. Steps: spawn a car wash customer (Tools, "Car wash customer"), wait until it parks, pick up the pistol, wash the car clean, let it drive off; keep washing cars (or set the pressure low with `Cheat_SetCarWashWaterPressure`) until pump trash appears and the low-pressure notice shows, then pick the trash out of the pump until the pressure is good again; then switch the auto lever on and let one more customer go through the automatic wash. Poll `CarWash.CurrentWaterPressure` and `PressureSinceLastSpawn` with CoopProbe once a second if it can. Save as `research/traces/YYYY-MM-DD_car-wash.log`.
 - [ ] **Trace:** wall painting (settles the hypotheses above). Single player, GSSTracer with `[Params] Functions` = `CustomizationHousePart:ChangePaintType, CustomizationHousePart:SetWallColour, CustomizationHousePart:PaintingWall, CustomizationHousePart:SetWallEndColor, CustomizationHousePart:LoadWallColor`. Paint one wall side a new plain colour, then a metallic one, then a wallpaper, with a pause between; save as `research/traces/YYYY-MM-DD_wall-paint.log`.
 - [ ] **Trace:** wall paint wear. Skip several game hours and read `ACustomizationHousePart.DynamicMaterials` durability each hour. Watch `CustomizationHousePart:OnTimeUpdated_Hours`, `CustomizationHousePart:RefreshPaintDurability`.
 - [ ] **Trace (co-op):** with `ShareCustomers` on, count `Dirty_Feet_C:ReceiveBeginPlay` and new `00_TrashItem_C` on host and client. Customer replicas have no AI controller but still tick `AIHumanBase_BP_C:ReceiveTick`, so they may litter locally today.

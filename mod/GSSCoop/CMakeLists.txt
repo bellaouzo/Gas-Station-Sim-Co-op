@@ -28,6 +28,7 @@ add_library(${TARGET} SHARED
     src/core/sync/Authority.cpp
     src/core/sync/BinSync.cpp
     src/core/sync/BuildingSync.cpp
+    src/core/sync/CarWashSync.cpp
     src/core/sync/CheckoutFeed.cpp
     src/core/sync/CheckoutView.cpp
     src/core/sync/ClockSync.cpp
@@ -159,6 +160,9 @@ add_library(${TARGET} SHARED
 
     src/game/maintenance/BinReceive.cpp
     src/game/maintenance/BinShare.cpp
+    src/game/maintenance/CarWashClient.cpp
+    src/game/maintenance/CarWashParts.cpp
+    src/game/maintenance/CarWashShare.cpp
     src/game/maintenance/CashWear.cpp
     src/game/maintenance/Graffiti.cpp
     src/game/maintenance/LitterActors.cpp
