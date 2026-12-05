@@ -25,7 +25,8 @@ template <class M, class... Ts> inline constexpr bool is_one_of = (std::is_same_
 
 template <class M> constexpr Direction direction_of()
 {
-    if constexpr (is_one_of<M, NozzlePoseMsg, ItemTransformsMsg, ItemGoneMsg, PalletCarryMsg, ToolCarryMsg>)
+    if constexpr (is_one_of<M, NozzlePoseMsg, ItemTransformsMsg, ItemGoneMsg, PalletCarryMsg, ToolCarryMsg,
+                            CheckoutEventMsg, CheckoutItemsMsg, FuelProgressMsg>)
     {
         return Direction::Both;
     }

@@ -174,6 +174,12 @@ const char* known_name(MsgType type)
         return "PieceGone";
     case MsgType::PiecesSynced:
         return "PiecesSynced";
+    case MsgType::CheckoutEvent:
+        return "CheckoutEvent";
+    case MsgType::CheckoutItems:
+        return "CheckoutItems";
+    case MsgType::FuelProgress:
+        return "FuelProgress";
     }
     return nullptr;
 }

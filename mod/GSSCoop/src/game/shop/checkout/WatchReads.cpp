@@ -1,0 +1,165 @@
+#include "WatchReads.h"
+
+#include "CashRegister.h"
+#include "CheckoutLayout.h"
+#include "game/engine/ActorRead.h"
+#include "game/engine/EntityRegistry.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/Prop.h"
+#include "StationQueue.h"
+#include "StationUse.h"
+
+#include <algorithm>
+#include <cmath>
+#include <Unreal/UObject.hpp>
+#include <vector>
+
+namespace gsscoop::game::watch
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+// TArray<AActor*> on ACashShop: products waiting to be grabbed, and the ones put in the bag.
+const ArrayLayout k_items_to_scan{L"ItemsToScan", sizeof(void*)};
+const ArrayLayout k_bag{L"ProductsInBag", sizeof(void*)};
+const Prop<UObject*> k_item_held{L"ItemBeingHeld"};
+
+// FuelMiniGame_C
+const Prop<float> k_fill_litres{L"CurrentFuel"};
+const Prop<float> k_fill_target{L"TargetFuel"};
+const Prop<UObject*> k_fill_pump{L"FuelStation"};
+const Prop<bool> k_fill_done{L"FinishedMinigame"};
+
+const LayoutTable k_layout{
+    "watching checkouts",
+    {
+        {L"/Script/GSS2.CashShop",
+         {&cash::k_spawned_actors, &k_items_to_scan, &k_bag, &k_item_held, &cash::k_minigame_active,
+          &cash::k_minigame_products, &cash::k_minigame_scanned, &cash::k_minigame_failed}},
+        {L"/Game/Blueprints/Widgets/MiniGames/FuelMiniGame.FuelMiniGame_C",
+         {&k_fill_litres, &k_fill_target, &k_fill_pump, &k_fill_done}},
+    }};
+
+void add_actors(UObject* station, const ArrayLayout& layout, std::vector<UObject*>& out)
+{
+    const RawArray* a = layout.array(station);
+    if (!a || !a->data || a->num <= 0 || a->num > 512)
+    {
+        return;
+    }
+    for (std::int32_t i = 0; i < a->num; ++i)
+    {
+        UObject* obj = *reinterpret_cast<UObject**>(layout.entry(*a, i));
+        if (live_actor(obj) && std::find(out.begin(), out.end(), obj) == out.end())
+        {
+            out.push_back(obj);
+        }
+    }
+}
+
+std::uint16_t count_of(UObject* station, const Prop<std::int32_t>& prop)
+{
+    const std::int32_t n = prop.get(station).value_or(0);
+    return static_cast<std::uint16_t>(std::clamp<std::int32_t>(n, 0, core::k_max_checkout_count));
+}
+
+float scale_of(UObject* actor)
+{
+    FunctionCall get(actor, STR("GetActorScale3D"));
+    const auto scale = get.invoke() ? get.get<core::Vec3>("ReturnValue") : std::nullopt;
+    const float s = scale ? scale->x : 1.f;
+    return std::isfinite(s) && s > 0.f && s <= 100.f ? s : 1.f;
+}
+
+core::RegisterReading read_one(core::NetId id, UObject* station)
+{
+    core::RegisterReading reading;
+    reading.station = id;
+    reading.counters = {count_of(station, cash::k_minigame_products), count_of(station, cash::k_minigame_scanned),
+                        count_of(station, cash::k_minigame_failed)};
+    std::vector<UObject*> bagged;
+    add_actors(station, k_bag, bagged);
+    std::vector<UObject*> actors = bagged;
+    add_actors(station, cash::k_spawned_actors, actors);
+    add_actors(station, k_items_to_scan, actors);
+    UObject* held = k_item_held.object(station);
+    if (live_actor(held) && std::find(actors.begin(), actors.end(), held) == actors.end())
+    {
+        actors.push_back(held);
+    }
+    for (UObject* actor : actors)
+    {
+        if (reading.items.size() >= core::k_max_belt_items)
+        {
+            break;
+        }
+        core::BeltReading item;
+        item.key = handle_of(actor);
+        item.product = class_path(actor);
+        item.scale = scale_of(actor);
+        read_pose(actor, item.pos, item.rot);
+        item.flags = static_cast<std::uint8_t>(
+            (actor == held ? core::k_belt_held : 0) |
+            (std::find(bagged.begin(), bagged.end(), actor) != bagged.end() ? core::k_belt_bagged : 0) |
+            (actor_hidden(actor) ? core::k_belt_hidden : 0));
+        reading.items.push_back(std::move(item));
+    }
+    return reading;
+}
+
+} // namespace
+
+bool check_layout()
+{
+    return game::check_layout(cash::k_system, k_layout);
+}
+
+std::optional<core::RegisterReading> read_register(const EntityRegistry& entities)
+{
+    for (const auto& [id, station] : cash::registers(entities))
+    {
+        if (cash::minigame_active(station))
+        {
+            return read_one(id, station);
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<core::FuelFeed::Fill> FillReader::read(const EntityRegistry& entities, UObject* pawn, double now)
+{
+    if (!pawn)
+    {
+        return std::nullopt;
+    }
+    for (const auto& [id, pump] : stations_of(entities, STR("/Script/GSS2.FuelStation")))
+    {
+        if (nozzle_user(pump) != pawn)
+        {
+            continue;
+        }
+        UObject* fill = m_fill.Get();
+        if (!fill || k_fill_pump.object(fill) != pump || k_fill_done.get(fill).value_or(true))
+        {
+            // Looking for the widget walks every object, so not every read while the nozzle is in hand.
+            if (now < m_search_at)
+            {
+                return std::nullopt;
+            }
+            m_search_at = now + 0.5;
+            fill = running_fill(pump);
+            m_fill = fill ? FWeakObjectPtr(fill) : FWeakObjectPtr();
+        }
+        if (!fill)
+        {
+            return std::nullopt; // the nozzle is still in hand
+        }
+        return core::FuelFeed::Fill{id, k_fill_litres.get(fill).value_or(0.f), k_fill_target.get(fill).value_or(0.f)};
+    }
+    m_fill = FWeakObjectPtr();
+    return std::nullopt;
+}
+
+} // namespace gsscoop::game::watch

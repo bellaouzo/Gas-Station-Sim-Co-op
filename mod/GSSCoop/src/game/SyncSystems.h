@@ -25,6 +25,7 @@
 #include "game/players/PuppetManager.h"
 #include "game/quests/MailShare.h"
 #include "game/quests/QuestShare.h"
+#include "game/shop/checkout/CheckoutWatch.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/delivery/DeliveryShare.h"
 #include "game/shop/delivery/PalletCarry.h"
@@ -83,7 +84,7 @@ class SyncSystems
     BuildingShare& building() { return m_building; }
     const PuppetManager& puppets() const { return m_puppets; }
     core::ActionHost& action_host() { return m_actions.host(); }
-    std::vector<NameTag> name_tags() const { return m_puppets.name_tags(); }
+    std::vector<NameTag> name_tags() const;
     // Host: what clients still carry that a save made now would miss, joined with commas; empty for nothing.
     std::string unsaved() const;
     // messages for the local player raised since the last call
@@ -127,6 +128,7 @@ class SyncSystems
     FuelOrderForward m_fuel_orders;
     StationLocks m_locks;
     NozzleShare m_nozzles{m_locks};
+    CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
     CustomerShare m_customers;

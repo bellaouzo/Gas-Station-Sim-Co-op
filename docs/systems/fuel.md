@@ -279,6 +279,12 @@ A client's fuel order pays from the shared wallet, but its spawn tick is skipped
 - A nozzle the local player holds is never touched. If the hose's end is not tied to the nozzle when it is first moved, it is tied with `SetAttachEndTo(nozzle, PistolCableLocation)` and logged.
 - Off when `ShowOtherPlayers` is off. Not tested in game yet.
 
+### Implemented: watching another player's fill-up (`FuelProgress` 246, `game/shop/checkout/CheckoutWatch`)
+
+- **Sender:** four times a second, while the local pawn is a pump nozzle's `PistolUser`, `WatchReads` looks for that pump's `FuelMiniGame_C` (`running_fill`, at most twice a second, since it walks every object; then kept) and sends `CurrentFuel` and `TargetFuel` unreliably; one reliable `active = false` when the fill ends. The host relays it with `sender` set.
+- **Watchers:** the player's name tag gets `Fuelling: 12.3 of 40.0 L` within 20 m, and the puppet turns to the nozzle (in the car's fuel cap while fuelling, placed there by `NozzleShare`). 3 s without a message ends it. Logs: sender `sharing this fill-up at FuelStation_Bp_2 with the other players (target T L)` and `the fill-up at ... ended at L L`; watcher `player N is fuelling at ...` and `player N stopped fuelling at ...: L L`; each update with `ExtraLogging=fuel`.
+- The pump has no display of its own, so the counter is shown on the name tag; no pour sound plays on the watcher's pump. Off when `ShowOtherPlayers` is off. *Untested in game.*
+
 ### Next messages
 
 | Message | Dir | Channel | Fields |
