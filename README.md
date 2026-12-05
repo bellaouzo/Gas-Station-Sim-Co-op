@@ -161,7 +161,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 | Tools in hand | The tool another player holds (trash bag, broom, jerry can, hammer and the rest) shows in their character's right hand, and moves when they use it (sweeping, painting, hammering). Only its look is shared. | `ShareItems` |
 | Trash and dirt | Litter, footprints and other dirt, and full trash bags, are the host's: everyone sees the same pieces and the same dirt meters, and cleaning one up removes it for everyone. Trash and bags in hand show for everyone like products. Trash bins show the same fill for everyone and can only be emptied once. Graffiti looks the same everywhere, and painting over it removes it for everyone. | `ShareCustomers` |
 | Car wash | The pump's water pressure, the car in each wash bay and its wash progress are the host's. Pump trash appears once, from the host. A client can wash a host customer's car with the pistol, and the host pays once and the customer leaves for everyone. Another player's washing doesn't show on the car yet. | `ShareCustomers` |
-| Workers | The host's workers show on every machine, standing, walking and animating where they do on the host, including ones hired during the session. Their jobs and wages run on the host only. | `ShareCustomers` |
+| Workers | The host's workers show on every machine, standing, walking and animating where they do on the host, including ones hired during the session. Their jobs and wages run on the host only. A client can hire, set jobs and shifts, fire and pay from its PC, and the PC tabs list the same workers with the same offers, shift, pay owed, skills and energy. | `ShareCustomers`, `CopyHostValues` |
 | Unlocks | Features, tabs and buildings the host unlocks during a session (from quests or upgrades) unlock for everyone. | always on |
 | Register wear | The register gets dirty from scanning and is cleaned with the sponge the same way for everyone. Whoever scans or scrubs, the host keeps the value, and a player who joins later sees it. | `ShareCustomers` |
 
@@ -172,8 +172,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 - **The PC's daily economy charts**, and stats credited back to the player who served a customer.
 - **The graffiti artist.** The graffiti itself is shared, but the artist isn't.
 - **Mail red dots and mismatched mail.** The PC's red dot for mail read on another machine may stay, and mail only one player has received while their quest lines differ isn't added for the other.
-- **Workers on clients:** hiring, schedules and pay from a client's PC, and the client PC's employee tabs showing workers hired during a session.
-- **Employees, extra features, walls changed with the hammer, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
+- **Extra features, walls changed with the hammer, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
 - **Saves.** Only the host's world is saved. What clients change goes into it, and things still in a client's hands are saved once they're put down. A client's own position, tools, trunk cards, stats and achievements aren't kept, and a save made right before the host quits misses whatever a client is still holding. Clients' own saves are protected (see [Your saves](#your-saves)), and quick load (F9) is off for them while joined.
 
 ## Compatibility
