@@ -74,6 +74,7 @@ Joining downloads the host's save, puts it in place of yours, goes to the main m
 - Press F6 or F8 again, or **Leave** in the Co-op tab, to end the session.
 - **When the host leaves** (stops hosting, goes to the main menu, loads another save, closes the game, crashes or loses its connection), every client gets a message and is sent back to the main menu with its own saves back in place. The world it was in is the host's and isn't kept.
 - If a game closes, the others see it right away. A crash or a dropped connection takes 5 to 10 s.
+- **If your connection drops** (rather than you leaving), the host keeps your player slot for 5 minutes. Your game goes back to the main menu and tries to rejoin every 15 s, showing "Rejoining... (Esc to stop)", and puts you back where you were. Press Esc to give up. If your game crashed, start it again and join the same host within 5 minutes to get your slot and player number back.
 
 ### On screen
 
@@ -128,6 +129,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 | What | How it works | Setting |
 |---|---|---|
 | Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. While a client checks out a host customer, the host's game marks that customer as being served by the client. The money for a client's fuel fill still comes from the client's game, capped by the host at twice the litres times its own price. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers` |
+| Customer cars | A parked car's doors, fuel cap and hood can be used on every machine, and its lamps, alarm and open hood match the host's. | `ShareCustomers` |
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
 | Station stats | The host's register, fuel and garage earnings, fuel spent, money earned and spent, and throw record are copied to everyone. What a client's own game adds is sent to the host and counted once, and a client's stat counters (register, lockpicking, painting, decorations) also count in the host's challenges. | `ShareStats` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
@@ -175,7 +177,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 - **The graffiti artist.** The graffiti itself is shared, but the artist isn't.
 - **Mail red dots and mismatched mail.** The PC's red dot for mail read on another machine may stay, and mail only one player has received while their quest lines differ isn't added for the other.
 - **Extra features, walls changed with the hammer, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
-- **Saves.** Only the host's world is saved. What clients change goes into it, and things still in a client's hands are saved once they're put down. A client's own position, tools, trunk cards, stats and achievements aren't kept, and a save made right before the host quits misses whatever a client is still holding. Clients' own saves are protected (see [Your saves](#your-saves)), and quick load (F9) is off for them while joined.
+- **Saves.** Only the host's world is saved. What clients change goes into it, and things still in a client's hands are saved once they're put down. A client's own position, tools, trunk cards, stats and achievements aren't kept (a client that drops and rejoins within 5 minutes gets its place back, but what it held went back to the host), and a save made right before the host quits misses whatever a client is still holding. Clients' own saves are protected (see [Your saves](#your-saves)), and quick load (F9) is off for them while joined.
 
 ## Compatibility
 
