@@ -178,9 +178,7 @@ Blockable means a Blueprint function, or a native reached through `ProcessEvent`
 
 ## Randomness
 
-These are for `rng.md` (not edited here):
-- **Already listed:** `ALotteryMachine:BuyTicket` (`Chance`), `Lottery_WBP_C:UpdateWinState`, `Employee_IceCreams_C` (`RandomTimeKamil`) and the `BP_BuyIceCream_C` reaction roll.
-- **To add:** `UBuyIceCream:UpdateCurrentOrder` (native), which probably rolls the cone size and flavours. It runs in host AI, and replicas never run it.
+Listed in `rng.md`: `ALotteryMachine:BuyTicket` (`Chance`), `Lottery_WBP_C:UpdateWinState`, `Employee_IceCreams_C` (`RandomTimeKamil`), the `BP_BuyIceCream_C` reaction roll and `UBuyIceCream:UpdateCurrentOrder`, which probably rolls the cone size and flavours in host AI.
 - **Popcorn:** the starting delay and cooldowns are `FFloatRange` values in `UDA_CinemaPopcorn` (native, cinema card).
 
 ## Authority plan
