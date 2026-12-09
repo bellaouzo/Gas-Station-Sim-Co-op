@@ -55,6 +55,10 @@ TEST(lobby_judge_join)
     auto full = SteamLobby::judge_join(5, 4, k_proto, "1", 1, "");
     const auto* f = std::get_if<lobby_ev::JoinFailed>(&full);
     CHECK(f != nullptr && f->reason.find("full") != std::string::npos);
+    CHECK(f != nullptr && !f->gone);
+    auto gone = SteamLobby::judge_join(5, 2, k_proto, "1", 1, "");
+    const auto* g = std::get_if<lobby_ev::JoinFailed>(&gone);
+    CHECK(g != nullptr && g->gone);
 
     CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, "", "1", 1, "")));
     CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, "1", "1", 1, "")));

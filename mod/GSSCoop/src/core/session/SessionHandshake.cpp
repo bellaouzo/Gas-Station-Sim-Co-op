@@ -24,14 +24,18 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     {
         return;
     }
-    const PlayerId id = next_free_id();
+    drop_stale_holder(peer, hello.rejoin_token);
+    client = find_by_peer(peer);
+    const auto back = m_rejoin.claim(hello.rejoin_token, m_now);
+    const PlayerId id = back ? back->id : next_free_id();
     if (id == k_no_player)
     {
         reject(peer, RejectReason::Full, "session is full");
         return;
     }
+    const std::uint64_t token = back ? back->token : new_token();
 
-    WelcomeMsg welcome{id, {PlayerInfo{m_local_id, m_config.player_name}}, m_config.identity};
+    WelcomeMsg welcome{id, {PlayerInfo{m_local_id, m_config.player_name}}, m_config.identity, token};
     for (const auto& r : m_remotes)
     {
         if (r.id != k_no_player)
@@ -41,17 +45,46 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     }
     client->id = id;
     client->name = hello.name;
+    client->token = token;
     transmit(peer, encode_checked(welcome), Channel::Reliable);
 
     const PlayerInfo info{id, hello.name};
     send_to_clients(PlayerJoinedMsg{info}, Channel::Reliable, peer);
-    m_events.emplace_back(ev::RemoteJoined{info});
+    m_events.emplace_back(ev::RemoteJoined{info, back.has_value()});
 
     DlcDiff dlcs = diff_dlcs(m_config.identity.dlcs, hello.identity.dlcs);
     if (!dlcs.empty())
     {
         m_events.emplace_back(ev::DlcMismatch{id, hello.name, std::move(dlcs.only_host), std::move(dlcs.only_client)});
     }
+}
+
+void Session::drop_stale_holder(PeerId peer, std::uint64_t token)
+{
+    if (token == 0)
+    {
+        return;
+    }
+    for (const auto& r : m_remotes)
+    {
+        if (r.token == token && r.peer != peer)
+        {
+            const PeerId stale = r.peer;
+            host_disconnected(stale, true);
+            m_transport.disconnect(stale);
+            return;
+        }
+    }
+}
+
+std::uint64_t Session::new_token()
+{
+    std::uint64_t token = 0;
+    while (token == 0)
+    {
+        token = m_rng();
+    }
+    return token;
 }
 
 bool Session::host_refuses(PeerId peer, const HelloMsg& hello, bool check_map)
@@ -101,7 +134,7 @@ void Session::client_welcome(const WelcomeMsg& welcome)
         return;
     }
     m_local_id = welcome.your_id;
-    m_events.emplace_back(ev::Welcomed{welcome.your_id});
+    m_events.emplace_back(ev::Welcomed{welcome.your_id, welcome.rejoin_token});
     std::string host_name;
     for (const auto& p : welcome.players)
     {

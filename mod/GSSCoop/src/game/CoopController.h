@@ -1,6 +1,8 @@
 #pragma once
 // runs one co-op session from the game thread tick
 #include "core/session/Actions.h"
+#include "core/session/RejoinRetry.h"
+#include "core/session/RejoinTicket.h"
 #include "core/session/Session.h"
 #include "core/sync/Authority.h"
 #include "game/engine/HookRegistry.h"
@@ -71,6 +73,8 @@ class CoopController
     // the host's save is loaded first (WorldJoin), then join_host runs. lobby_room is the room code a Steam
     // lobby carried; without one the configured RoomCode is sent.
     void start_client(std::uint64_t host_steam_id, double now, std::optional<std::string> lobby_room = std::nullopt);
+    // the rest of start_client, once the host is known
+    void start_join(const WorldJoin::Host& target, double now);
     void join_host(const WorldJoin::Host& host, double now);
     // warns when there is none: Continue, which loads the host's world, needs a save
     bool has_save_to_join(double now);
@@ -82,11 +86,21 @@ class CoopController
     void handle_auto_start(double now);
     bool begin_session(core::Role role, core::Transport* transport, const std::string& error, const std::string& room,
                        double now);
-    // why is what the other players are told
-    void stop(std::string_view reason, core::LeaveReason why = core::LeaveReason::Stopped);
+    // why is what the other players are told. keep_rejoin: a client keeps its rejoin ticket.
+    void stop(std::string_view reason, core::LeaveReason why = core::LeaveReason::Stopped, bool keep_rejoin = false);
     // A client's session ended without the player asking (the host left, refused or stopped answering).
     // Unless it never reached the host's world, it goes back to the main menu.
-    void leave_host(const std::string& reason, bool joined, double now);
+    void leave_host(const std::string& reason, bool joined, double now, bool keep_rejoin = false);
+    // CoopRejoin.cpp: getting back into the host's game after a lost connection, or after a crash
+    void on_welcomed(const core::ev::Welcomed& e, double now);
+    void on_session_ended(const core::ev::Ended& e, double now);
+    std::uint64_t saved_rejoin_token();
+    void write_ticket();
+    void forget_rejoin();
+    void stop_rejoining(std::string_view why, double now);
+    void tick_rejoin(double now);
+    void rejoin_attempt(double now);
+    WorldJoin::Host rejoin_target() const;
     // The player left (Co-op tab or key). A client goes back to the main menu like in leave_host.
     void leave(std::string_view reason, double now);
     void return_to_menu(bool joined, double now);
@@ -193,6 +207,12 @@ class CoopController
     std::atomic<bool> m_dump_requested{false};
     std::uint64_t m_failures_warned{};
     double m_next_failure_warn{};
+    WorldJoin::Host m_join_target; // where the last join went
+    core::RejoinTicket m_ticket;   // client: from the host's Welcome, kept while joined or rejoining
+    core::RejoinRetry m_rejoin;
+    std::uint64_t m_sent_token{}; // the rejoin token in this session's Hello
+    std::optional<core::Pose> m_rejoin_pose;
+    double m_next_ticket_write{};
 };
 
 } // namespace gsscoop::game

@@ -68,11 +68,16 @@ void SessionUi::on_event(const core::SessionEvent& event, bool is_host, double n
             else if constexpr (std::is_same_v<T, core::ev::RemoteJoined>)
             {
                 m_names[e.player.id] = e.player.name;
-                toast(std::format("{} joined", e.player.name), now, core::ToastKind::Join);
+                toast(e.player.name + (e.rejoined ? " is back" : " joined"), now, core::ToastKind::Join);
             }
             else if constexpr (std::is_same_v<T, core::ev::RemoteLeft>)
             {
-                if (e.timed_out)
+                if (e.held)
+                {
+                    toast(name_of(e.id) + " lost connection; their slot is kept for 5 min", now,
+                          core::ToastKind::Warning);
+                }
+                else if (e.timed_out)
                 {
                     toast(name_of(e.id) + " lost connection", now, core::ToastKind::Warning);
                 }

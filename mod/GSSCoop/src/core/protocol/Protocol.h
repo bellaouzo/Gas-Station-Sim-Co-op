@@ -118,7 +118,8 @@ struct HelloMsg
     std::string map;
     GameIdentity identity;
     HelloPurpose purpose{HelloPurpose::Play};
-    std::string room; // checked against the host's room code, if it set one
+    std::string room;             // checked against the host's room code, if it set one
+    std::uint64_t rejoin_token{}; // from an earlier Welcome by this host; 0 = none
 };
 
 struct WelcomeMsg
@@ -127,6 +128,7 @@ struct WelcomeMsg
     PlayerId your_id{k_no_player};
     std::vector<PlayerInfo> players; // everyone already in the session, host included
     GameIdentity host;
+    std::uint64_t rejoin_token{}; // sent back in Hello after a lost connection to get this id again
 };
 
 struct RejectMsg

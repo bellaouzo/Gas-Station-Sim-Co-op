@@ -97,11 +97,13 @@ template <class Char> std::optional<std::uint64_t> find_lobby_arg(std::basic_str
     return std::nullopt;
 }
 
+constexpr std::uint32_t k_enter_doesnt_exist = 2;
+
 std::string enter_failure(std::uint32_t response)
 {
     switch (response)
     {
-    case 2:
+    case k_enter_doesnt_exist:
         return "that session no longer exists";
     case 3:
         return "you are not allowed to join that session";
@@ -263,7 +265,7 @@ LobbyEvent SteamLobby::judge_join(std::uint64_t lobby_id, std::uint32_t response
 {
     if (response != steam::k_chat_room_enter_success)
     {
-        return lobby_ev::JoinFailed{enter_failure(response)};
+        return lobby_ev::JoinFailed{enter_failure(response), response == k_enter_doesnt_exist};
     }
     if (proto.empty())
     {

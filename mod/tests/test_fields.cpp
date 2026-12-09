@@ -211,6 +211,7 @@ TEST(fields_match_the_old_session_layout)
                  w.str("");
                  w.u32(0);
                  w.u8(0);
+                 w.u64(0);
              }));
 }
 

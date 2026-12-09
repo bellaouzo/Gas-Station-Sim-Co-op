@@ -39,6 +39,9 @@ class LocalPlayer
     // velocity comes from position deltas; nullopt without a pawn
     std::optional<core::Pose> sample(double now);
 
+    // Puts the pawn at pose.pos facing pose.rot's yaw, and turns the camera with it. false without a pawn.
+    bool teleport(const core::Pose& pose, double now);
+
   private:
     RC::Unreal::FWeakObjectPtr m_controller;
     double m_next_search{};

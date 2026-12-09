@@ -225,6 +225,10 @@ bool SyncSystems::apply(core::Session& session, const core::SessionEvent& event,
     }
     else if (const auto* j = std::get_if<core::ev::RemoteJoined>(&event))
     {
+        if (j->rejoined)
+        {
+            log_info("session", std::format("player {} ({}) is back", j->player.id, j->player.name));
+        }
         joined(ctx, j->player);
     }
     else if (const auto* l = std::get_if<core::ev::RemoteLeft>(&event))
@@ -296,7 +300,12 @@ void SyncSystems::resync(SyncContext& ctx, core::PlayerId player, std::uint8_t p
 
 void SyncSystems::left(SyncContext& ctx, const core::ev::RemoteLeft& e)
 {
-    if (ctx.role == core::Role::Host && e.timed_out)
+    if (ctx.role == core::Role::Host && e.held)
+    {
+        log_info("session", std::format("player {} ({}) dropped; holding their slot for {:.0f} min", e.id, e.name,
+                                        core::k_rejoin_grace / 60));
+    }
+    else if (ctx.role == core::Role::Host && e.timed_out)
     {
         log_warn("session", std::format("player {} stopped responding (game crashed or connection lost)", e.id));
     }

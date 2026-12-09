@@ -19,6 +19,7 @@ namespace gsscoop::game
 
 void CoopController::start(core::Role role, double now, bool by_code)
 {
+    stop_rejoining(role == core::Role::Host ? "hosting instead" : "joining again by hand", now);
     if (role == core::Role::Client)
     {
         start_client(0, now);
@@ -65,6 +66,7 @@ void CoopController::join_by_code(const std::string& typed, double now)
     {
         return;
     }
+    stop_rejoining("joining by room code", now);
     if (m_net.find_lobby_by_code(code))
     {
         log_info("steam", std::format("looking for a game with room code {}", code));
@@ -81,7 +83,12 @@ void CoopController::start_client(std::uint64_t host_steam_id, double now, std::
     const std::uint64_t host = host_steam_id ? host_steam_id : steam_id_from_address(m_config.join_address).value_or(0);
     m_join_label = !host ? host_address() : m_join_name.empty() ? std::string("via Steam") : m_join_name;
     m_join_name.clear();
-    const WorldJoin::Host target{host, m_config.join_address, lobby_room.value_or(m_config.room_code)};
+    start_join(WorldJoin::Host{host, m_config.join_address, lobby_room.value_or(m_config.room_code)}, now);
+}
+
+void CoopController::start_join(const WorldJoin::Host& target, double now)
+{
+    m_join_target = target;
     if (!m_config.load_host_world)
     {
         join_host(target, now);
@@ -180,6 +187,7 @@ void CoopController::handle_lobby(double now)
                 else if constexpr (std::is_same_v<T, net::lobby_ev::InviteAccepted>)
                 {
                     log_info("steam", std::format("invite to lobby {} accepted", e.lobby_id));
+                    stop_rejoining("joining a friend's game", now);
                     if (m_session)
                     {
                         stop("joining a friend's game");
@@ -194,13 +202,19 @@ void CoopController::handle_lobby(double now)
                 else if constexpr (std::is_same_v<T, net::lobby_ev::JoinReady>)
                 {
                     m_lobby_wait.reset();
-                    start_client(e.host_steam_id, now, e.room);
+                    // a lobby found by room code does not carry the code
+                    const bool rejoining = m_rejoin.active() && e.lobby_id == m_ticket.lobby && e.room.empty();
+                    start_client(e.host_steam_id, now, rejoining ? m_ticket.room : e.room);
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::JoinFailed>)
                 {
                     m_lobby_wait.reset();
                     log_warn("steam", "could not join the lobby: " + e.reason);
                     m_ui.toast("Could not join: " + e.reason, now, core::ToastKind::Error);
+                    if (e.gone)
+                    {
+                        stop_rejoining("the host's game is gone", now);
+                    }
                 }
                 else if constexpr (std::is_same_v<T, net::lobby_ev::HostLeft>)
                 {
@@ -209,6 +223,11 @@ void CoopController::handle_lobby(double now)
                     if (m_session && m_session->role() == core::Role::Client)
                     {
                         leave_host(core::host_leave_text(core::LeaveReason::LeftWorld), m_session->active(), now);
+                    }
+                    else if (m_rejoin.active())
+                    {
+                        m_left_host_world = m_world_join.cancel("the host left") || m_left_host_world;
+                        stop_rejoining("the host left the game", now);
                     }
                 }
             },
@@ -322,7 +341,14 @@ void CoopController::handle_menu(double now)
         }
         else if (std::exchange(m_pending_join, false))
         {
-            start_client(0, now);
+            if (m_rejoin.active())
+            {
+                start_join(rejoin_target(), now);
+            }
+            else
+            {
+                start_client(0, now);
+            }
         }
         return;
     }
@@ -334,6 +360,7 @@ void CoopController::handle_menu(double now)
     if (choice.click == MainMenuButtons::Click::Cancel)
     {
         m_world_join.cancel("cancelled from the menu");
+        stop_rejoining("cancelled from the menu", now);
         m_ui.toast("Join cancelled", now);
         return;
     }
@@ -385,6 +412,7 @@ void CoopController::handle_menu(double now)
 
 void CoopController::handle_join_click(double now)
 {
+    stop_rejoining("joining again by hand", now);
     if (m_lobby_wait || !has_save_to_join(now) || m_pending_lobby || find_hosting_friend(now))
     {
         return; // a pending invite is picked up by handle_lobby

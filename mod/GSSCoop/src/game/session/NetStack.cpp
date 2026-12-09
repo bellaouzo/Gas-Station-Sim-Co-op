@@ -277,6 +277,11 @@ bool NetStack::join_lobby(std::uint64_t lobby_id)
     return m_lobby && m_lobby->join(lobby_id);
 }
 
+std::uint64_t NetStack::joined_lobby() const
+{
+    return m_lobby && m_lobby->joined_host() != 0 ? m_lobby->lobby_id() : 0;
+}
+
 bool NetStack::find_lobby_by_code(const std::string& code)
 {
     return steam_available() && m_pref != TransportPref::Enet && m_lobby && m_lobby->find(code);

@@ -19,6 +19,9 @@ add_library(${TARGET} SHARED
     src/core/session/Actions.cpp
     src/core/session/NetStats.cpp
     src/core/session/Outbox.cpp
+    src/core/session/RejoinRetry.cpp
+    src/core/session/RejoinTable.cpp
+    src/core/session/RejoinTicket.cpp
     src/core/session/RoomCode.cpp
     src/core/session/SaveFollowUp.cpp
     src/core/session/Session.cpp
@@ -101,6 +104,7 @@ add_library(${TARGET} SHARED
     src/game/CoopController.cpp
     src/game/CoopDebug.cpp
     src/game/CoopJoin.cpp
+    src/game/CoopRejoin.cpp
     src/game/CoopTools.cpp
     src/game/PlayerActions.cpp
     src/game/SyncSystems.cpp

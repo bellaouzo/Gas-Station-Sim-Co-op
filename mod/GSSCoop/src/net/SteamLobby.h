@@ -37,6 +37,7 @@ struct JoinReady
 struct JoinFailed
 {
     std::string reason;
+    bool gone{}; // Steam says the lobby no longer exists
 };
 struct InviteAccepted
 {

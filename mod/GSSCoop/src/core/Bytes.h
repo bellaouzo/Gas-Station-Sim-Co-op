@@ -16,6 +16,7 @@ class ByteWriter
     void u8(std::uint8_t v);
     void u16(std::uint16_t v);
     void u32(std::uint32_t v);
+    void u64(std::uint64_t v);
     void f32(float v);
     void f64(double v);
     void str(std::string_view s);               // u8 length + UTF-8 bytes, truncated to 255
@@ -44,6 +45,7 @@ class ByteReader
     std::uint8_t u8();
     std::uint16_t u16();
     std::uint32_t u32();
+    std::uint64_t u64();
     float f32();
     double f64();
     std::string str();

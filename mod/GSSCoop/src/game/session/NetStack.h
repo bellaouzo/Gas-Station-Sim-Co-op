@@ -68,6 +68,8 @@ class NetStack
     bool can_invite() const;
     void invite();
     bool join_lobby(std::uint64_t lobby_id);
+    // the lobby a client is in for its host, 0 if none
+    std::uint64_t joined_lobby() const;
     // false without Steam; otherwise a lobby event follows
     bool find_lobby_by_code(const std::string& code);
     // Steam friends in a lobby of this game, so Join can find a host without an invite

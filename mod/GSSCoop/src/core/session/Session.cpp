@@ -38,9 +38,10 @@ void Session::handle(const TransportEvent& event)
         m_connected = true;
         m_host_peer = event.peer;
         const auto purpose = m_config.fetch_world ? HelloPurpose::World : HelloPurpose::Play;
+        const std::uint64_t token = m_config.fetch_world ? 0 : m_config.rejoin_token;
         transmit(event.peer,
                  encode_checked(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity, purpose,
-                                         m_config.room}),
+                                         m_config.room, token}),
                  Channel::Reliable);
         return;
     }
@@ -80,6 +81,8 @@ void Session::tick(double now)
     {
         return;
     }
+    m_now = now;
+    m_rejoin.expire(now);
     // A connection that never says Hello, or a save transfer that stops, would hold a slot forever.
     std::vector<PeerId> stale;
     for (auto& r : m_remotes)
@@ -153,13 +156,19 @@ void Session::host_disconnected(PeerId peer, bool lost)
     {
         return;
     }
-    const PlayerId id = it->id;
+    const Remote gone = std::move(*it);
     m_remotes.erase(it);
-    if (id != k_no_player)
+    if (gone.id == k_no_player)
     {
-        m_events.emplace_back(ev::RemoteLeft{id, lost});
-        send_to_clients(PlayerLeftMsg{id}, Channel::Reliable, peer);
+        return;
     }
+    const bool held = lost && gone.token != 0;
+    if (held)
+    {
+        m_rejoin.hold({gone.token, gone.id, gone.name, m_now + k_rejoin_grace});
+    }
+    m_events.emplace_back(ev::RemoteLeft{gone.id, lost, held, gone.name});
+    send_to_clients(PlayerLeftMsg{gone.id}, Channel::Reliable, peer);
 }
 
 void Session::client_disconnected(bool lost, const std::string& reason)
@@ -188,7 +197,7 @@ void Session::client_end(std::string reason, bool reached_host, bool timed_out)
     m_local_id = k_no_player;
     m_connected = false;
     m_ended = true;
-    m_events.emplace_back(ev::Ended{std::move(reason), reached_host, was_joined});
+    m_events.emplace_back(ev::Ended{std::move(reason), reached_host, was_joined, timed_out});
 }
 
 void Session::say_goodbye(LeaveReason reason)
@@ -290,7 +299,7 @@ bool Session::kick(PlayerId id)
     const auto it = std::find_if(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; });
     if (it == m_remotes.end())
     {
-        return false;
+        return m_rejoin.release(id);
     }
     const PeerId peer = it->peer;
     m_remotes.erase(it);
@@ -422,17 +431,18 @@ void Session::transmit(PeerId peer, Bytes bytes, Channel channel)
     m_transport.send(peer, std::move(bytes), channel);
 }
 
-PlayerId Session::next_free_id() const
+PlayerId Session::next_free_id()
 {
     for (int id = k_host_player + 1; id <= k_max_players; ++id)
     {
         const bool taken = std::any_of(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; });
-        if (!taken)
+        if (!taken && !m_rejoin.reserved(static_cast<PlayerId>(id)))
         {
             return static_cast<PlayerId>(id);
         }
     }
-    return k_no_player;
+    const auto oldest = m_rejoin.drop_oldest();
+    return oldest ? oldest->id : k_no_player;
 }
 
 Session::Remote* Session::find_by_peer(PeerId peer)

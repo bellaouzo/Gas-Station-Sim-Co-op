@@ -114,6 +114,7 @@ Bytes hello_with_dlcs(const std::vector<std::uint32_t>& dlcs, std::size_t count)
     }
     w.u8(0);   // purpose: play
     w.str(""); // room
+    w.u64(0);  // rejoin token
     return w.take();
 }
 
@@ -360,7 +361,7 @@ TEST(protocol_world_messages_validated)
         encode(HelloMsg{k_protocol_version, "J", "M", GameIdentity{"0.1.0", 1, {}}, HelloPurpose::Play, "abc"}), m);
     CHECK(with_room != nullptr && with_room->room == "abc");
     Bytes bad = encode(HelloMsg{k_protocol_version, "J", "M"});
-    bad[bad.size() - 2] = 2; // no such purpose; the last byte is the empty room's length
+    bad[bad.size() - 10] = 2; // no such purpose; then the empty room's length and the rejoin token
     CHECK(!decode(bad).has_value());
 }
 

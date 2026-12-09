@@ -27,6 +27,10 @@ void ByteWriter::u32(std::uint32_t v)
 {
     raw(&v, sizeof v);
 }
+void ByteWriter::u64(std::uint64_t v)
+{
+    raw(&v, sizeof v);
+}
 void ByteWriter::f32(float v)
 {
     raw(&v, sizeof v);
@@ -102,6 +106,13 @@ std::uint16_t ByteReader::u16()
 std::uint32_t ByteReader::u32()
 {
     std::uint32_t v;
+    raw(&v, sizeof v);
+    return v;
+}
+
+std::uint64_t ByteReader::u64()
+{
+    std::uint64_t v;
     raw(&v, sizeof v);
     return v;
 }

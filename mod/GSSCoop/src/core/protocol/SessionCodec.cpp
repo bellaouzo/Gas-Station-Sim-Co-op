@@ -52,6 +52,7 @@ void write(ByteWriter& w, const HelloMsg& m)
     write_identity(w, m.identity);
     w.u8(static_cast<std::uint8_t>(m.purpose));
     w.str(m.room);
+    w.u64(m.rejoin_token);
 }
 
 bool read(ByteReader& r, HelloMsg& m)
@@ -71,6 +72,7 @@ bool read(ByteReader& r, HelloMsg& m)
     const std::uint8_t purpose = r.u8();
     m.purpose = static_cast<HelloPurpose>(purpose);
     m.room = r.str();
+    m.rejoin_token = r.u64();
     return purpose <= static_cast<std::uint8_t>(HelloPurpose::World);
 }
 
@@ -79,12 +81,18 @@ void write(ByteWriter& w, const WelcomeMsg& m)
     w.u8(m.your_id);
     fields::write_value(w, m.players);
     write_identity(w, m.host);
+    w.u64(m.rejoin_token);
 }
 
 bool read(ByteReader& r, WelcomeMsg& m)
 {
     m.your_id = r.u8();
-    return fields::read_value(r, m.players) && read_identity(r, m.host);
+    if (!fields::read_value(r, m.players) || !read_identity(r, m.host))
+    {
+        return false;
+    }
+    m.rejoin_token = r.u64();
+    return true;
 }
 
 } // namespace gsscoop::core

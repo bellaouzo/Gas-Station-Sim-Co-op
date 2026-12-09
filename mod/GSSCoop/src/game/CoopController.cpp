@@ -92,6 +92,7 @@ void CoopController::tick()
     handle_commands(now);
     handle_lobby(now);
     handle_menu(now);
+    tick_rejoin(now);
     tick_world_join(now);
     m_sync.set_suppressing(core::suppression_active(m_suppress_mode, m_session != nullptr,
                                                     m_session ? m_session->role() : core::Role::Host));
@@ -155,7 +156,7 @@ void CoopController::check_join_deadline(double now)
     }
     log_error("session",
               std::format("{} answered but never accepted the join; is it running the same GSSCoop?", host_address()));
-    leave_host("no answer from the host", false, now);
+    leave_host("no answer from the host", false, now, m_rejoin.active());
 }
 
 std::string CoopController::host_address() const
@@ -202,6 +203,8 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     m_transport = transport;
     core::SessionConfig config{role, shown_name(), m_net.identity()};
     config.room = room;
+    m_sent_token = role == core::Role::Client ? saved_rejoin_token() : 0;
+    config.rejoin_token = m_sent_token;
     m_session = std::make_unique<core::Session>(*m_transport, std::move(config));
     m_sync.start(*m_session, core::suppression_active(m_suppress_mode, true, role), now);
     m_session->set_map(map);
@@ -228,7 +231,7 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     return true;
 }
 
-void CoopController::stop(std::string_view reason, core::LeaveReason why)
+void CoopController::stop(std::string_view reason, core::LeaveReason why, bool keep_rejoin)
 {
     const bool was_client = m_session && m_session->role() == core::Role::Client;
     if (m_session)
@@ -249,6 +252,10 @@ void CoopController::stop(std::string_view reason, core::LeaveReason why)
     {
         m_client_saves.after_leave();
         m_left_host_world = true;
+        if (!keep_rejoin)
+        {
+            forget_rejoin();
+        }
     }
 }
 
@@ -260,6 +267,10 @@ void CoopController::on_game_quit()
     }
     m_quitting = true;
     restore_at_quit();
+    if (m_rejoin.active() || (m_session && m_session->role() == core::Role::Client))
+    {
+        forget_rejoin();
+    }
     if (!m_session)
     {
         return;
@@ -313,6 +324,7 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             if constexpr (std::is_same_v<T, core::ev::Welcomed>)
             {
                 log_info("session", std::format("joined {} as player {}", host_address(), e.your_id));
+                on_welcomed(e, now);
             }
             else if constexpr (std::is_same_v<T, core::ev::Rejected>)
             {
@@ -348,15 +360,15 @@ void CoopController::apply(const core::SessionEvent& event, double now)
                                                 "firewall blocking UDP {}?)",
                                                 host_address(), m_config.port));
                 }
-                leave_host(e.reason, e.was_joined, now);
+                on_session_ended(e, now);
             }
         },
         event);
 }
 
-void CoopController::leave_host(const std::string& reason, bool joined, double now)
+void CoopController::leave_host(const std::string& reason, bool joined, double now, bool keep_rejoin)
 {
-    stop(reason);
+    stop(reason, core::LeaveReason::Stopped, keep_rejoin);
     m_end_notice = sentence(reason);
     m_end_notice_until = now + k_end_notice_seconds;
     return_to_menu(joined, now);

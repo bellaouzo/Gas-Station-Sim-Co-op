@@ -37,8 +37,9 @@ class FakeTransport final : public StubTransport
 struct Node
 {
     Node(Role role, std::string name, std::string map, GameIdentity identity = SessionConfig{}.identity,
-         std::string room = {})
-        : session(transport, SessionConfig{role, std::move(name), std::move(identity), false, std::move(room)})
+         std::string room = {}, std::uint64_t rejoin_token = 0)
+        : session(transport,
+                  SessionConfig{role, std::move(name), std::move(identity), false, std::move(room), rejoin_token})
     {
         session.set_map(std::move(map));
     }
@@ -76,19 +77,19 @@ class Loopback
     static PeerId peer_of(std::size_t i) { return k_first_peer + static_cast<PeerId>(i); }
 
     std::size_t connect(std::string name, std::string map = {}, GameIdentity identity = SessionConfig{}.identity,
-                        std::string room = {})
+                        std::string room = {}, std::uint64_t rejoin_token = 0)
     {
-        const std::size_t i = open(std::move(name), std::move(map), std::move(identity), std::move(room));
+        const std::size_t i = open(std::move(name), std::move(map), std::move(identity), std::move(room), rejoin_token);
         pump();
         return i;
     }
 
     // connects without delivering anything yet
     std::size_t open(std::string name, std::string map = {}, GameIdentity identity = SessionConfig{}.identity,
-                     std::string room = {})
+                     std::string room = {}, std::uint64_t rejoin_token = 0)
     {
         m_clients.push_back(std::make_unique<Node>(Role::Client, std::move(name), map.empty() ? m_map : map,
-                                                   std::move(identity), std::move(room)));
+                                                   std::move(identity), std::move(room), rejoin_token));
         m_open.push_back(true);
         const std::size_t i = m_clients.size() - 1;
         m_host.session.handle({Kind::Connected, peer_of(i), {}});
@@ -99,6 +100,13 @@ class Loopback
     void drop(std::size_t i)
     {
         drop_quiet(i);
+        pump();
+    }
+
+    // both sides time out instead of closing
+    void lose(std::size_t i)
+    {
+        drop_quiet(i, true);
         pump();
     }
 
@@ -193,13 +201,13 @@ class Loopback
         return true;
     }
 
-    void drop_quiet(std::size_t i)
+    void drop_quiet(std::size_t i, bool lost = false)
     {
         if (i < m_open.size() && m_open[i])
         {
             m_open[i] = false;
-            m_host.session.handle({Kind::Disconnected, peer_of(i), {}});
-            client(i).session.handle({Kind::Disconnected, k_host_peer, {}});
+            m_host.session.handle({Kind::Disconnected, peer_of(i), {}, lost});
+            client(i).session.handle({Kind::Disconnected, k_host_peer, {}, lost});
         }
     }
 

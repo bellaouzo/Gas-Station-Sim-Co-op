@@ -5,10 +5,12 @@
 #include "core/Types.h"
 #include "core/Version.h"
 #include "NetStats.h"
+#include "RejoinTable.h"
 #include "WorldTransfer.h"
 
 #include <memory>
 #include <optional>
+#include <random>
 #include <set>
 #include <string>
 #include <variant>
@@ -31,8 +33,9 @@ struct SessionConfig
     Role role{Role::Host};
     std::string player_name{"Player"};
     GameIdentity identity{k_mod_version, 0, {}};
-    bool fetch_world{}; // client: only download the host's save, never join as a player
-    std::string room;   // host: required of every Hello unless empty; client: sent in its Hello
+    bool fetch_world{};           // client: only download the host's save, never join as a player
+    std::string room;             // host: required of every Hello unless empty; client: sent in its Hello
+    std::uint64_t rejoin_token{}; // client: from this host's earlier Welcome, to get the same player id back
 };
 
 namespace ev
@@ -40,6 +43,7 @@ namespace ev
 struct Welcomed
 {
     PlayerId your_id;
+    std::uint64_t rejoin_token{};
 }; // client only
 struct Rejected
 {
@@ -49,22 +53,27 @@ struct Rejected
 struct RemoteJoined
 {
     PlayerInfo player;
+    bool rejoined{}; // host: came back to the slot held for it after a lost connection
 };
 struct RemoteLeft
 {
     PlayerId id;
     bool timed_out{};
+    bool held{}; // host: its id is kept for k_rejoin_grace in case it comes back
+    std::string name;
 };
 struct RemoteTransform
 {
     PlayerTransform transform;
 };
 // Client only: the host left, dropped us or never answered. was_joined: the host had welcomed us.
+// lost: the connection timed out instead of being closed.
 struct Ended
 {
     std::string reason;
     bool reached_host{true};
     bool was_joined{};
+    bool lost{};
 };
 // Never a reject. On the host: per joining player. On the client: after Welcome, player is the host.
 struct DlcMismatch
@@ -129,8 +138,10 @@ class Session
 
     // sorted by id, ourselves included; empty on a client before Welcome
     std::vector<PlayerView> players() const;
-    // host only: Reject{Kicked}, drop the peer and tell everyone it left
+    // host only: Reject{Kicked}, drop the peer and tell everyone it left. Also clears a held slot.
     bool kick(PlayerId id);
+    // host: ids held for clients that lost their connection
+    const RejoinTable& held_slots() const { return m_rejoin; }
     // Tells the other side (every client, or the host) we are leaving on purpose. The transport should be
     // stopped right after, which flushes it.
     void say_goodbye(LeaveReason reason);
@@ -166,12 +177,16 @@ class Session
         std::optional<WorldSender> sender;
         std::optional<double> waiting_since; // host only: set by tick, reset when a transfer moves on
         std::uint32_t last_acked{};
+        std::uint64_t token{}; // host only: the rejoin token sent in its Welcome
     };
 
     void host_receive(PeerId peer, const Message& msg);
     void host_hello(PeerId peer, const HelloMsg& hello);
     bool host_refuses(PeerId peer, const HelloMsg& hello, bool check_map);
     void host_world_hello(PeerId peer, Remote& client, const HelloMsg& hello);
+    // a Hello with the token of a connection the host still thinks is up: that one is gone
+    void drop_stale_holder(PeerId peer, std::uint64_t token);
+    std::uint64_t new_token();
     void host_world_ack(Remote& client, const WorldAckMsg& ack);
     // true if msg was part of the save transfer
     bool client_world(const Message& msg);
@@ -184,7 +199,8 @@ class Session
     void send_to_clients(const Message& msg, Channel channel, PeerId except);
     Bytes encode_checked(const Message& msg);
     void transmit(PeerId peer, Bytes bytes, Channel channel);
-    PlayerId next_free_id() const;
+    // gives up the oldest held slot when nothing else is free
+    PlayerId next_free_id();
     Remote* find_by_peer(PeerId peer);
 
     Transport& m_transport;
@@ -201,6 +217,9 @@ class Session
     std::set<MsgType> m_truncated_types;
     NetStats m_stats;
     std::uint64_t m_failures_before{};
+    RejoinTable m_rejoin; // host only
+    double m_now{};       // host: from the last tick
+    std::mt19937_64 m_rng{std::random_device{}()};
 };
 
 } // namespace gsscoop::core

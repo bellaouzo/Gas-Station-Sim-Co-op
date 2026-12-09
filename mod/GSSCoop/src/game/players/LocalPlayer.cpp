@@ -1,5 +1,6 @@
 #include "LocalPlayer.h"
 
+#include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 
 #include <Unreal/AActor.hpp>
@@ -128,6 +129,32 @@ std::optional<core::Pose> LocalPlayer::sample(double now)
     m_prev_time = now;
     m_has_prev = true;
     return pose;
+}
+
+bool LocalPlayer::teleport(const core::Pose& pose, double now)
+{
+    UObject* pawn = this->pawn(now);
+    if (!pawn)
+    {
+        return false;
+    }
+    FunctionCall move(pawn, STR("K2_SetActorLocationAndRotation"));
+    if (!move.set<core::Vec3>("NewLocation", pose.pos) || !move.set<core::Rot3>("NewRotation", {0, pose.rot.yaw, 0}) ||
+        !move.set<bool>("bTeleport", true) || !move.invoke())
+    {
+        log_warn("session", "could not move the player back to where the connection dropped");
+        return false;
+    }
+    m_has_prev = false;
+    if (UObject* pc = controller(now))
+    {
+        FunctionCall turn(pc, STR("SetControlRotation"));
+        if (turn.set<core::Rot3>("NewRotation", pose.rot))
+        {
+            turn.invoke();
+        }
+    }
+    return true;
 }
 
 } // namespace gsscoop::game
