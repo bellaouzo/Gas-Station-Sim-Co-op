@@ -54,6 +54,7 @@ class CarWashShare final : public SyncSystem
         std::uint8_t painted{}; // percent of the host's progress already painted onto that replica
         int paint_failures{};
         core::NetId progress_logged{core::k_no_entity};
+        int logged_pct{};
     };
 
     bool on_finish(RC::Unreal::UObject* station);
@@ -83,6 +84,8 @@ class CarWashShare final : public SyncSystem
     std::vector<RC::Unreal::FWeakObjectPtr> m_stations;
     core::Every m_station_search{k_object_search_interval};
     core::Every m_poll{k_poll_interval};
+    core::Every m_pressure_resend{5.0};
+    core::Every m_measure{1.0};
     std::vector<Bay> m_bays;
     std::vector<core::NetId> m_asks;                    // client: cars to report, from the finish hook
     std::map<core::NetId, std::uint8_t> m_host_painted; // host: a client's progress painted on each car

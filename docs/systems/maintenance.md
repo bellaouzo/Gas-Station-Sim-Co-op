@@ -345,6 +345,22 @@ Third two-player test (2026-12-08, with `PutInCar` on the replica):
 
 Hypotheses: `GetMaterial(0)` on `CarWashMesh` is the dynamic material on the replica too once it is washable (the spray works there, so most likely); one `ApplyBrushWashes` point per grid cell covers that cell, so the host's car is not cleaned much more or less than the client's share.
 
+Fourth two-player test (2026-12-08 22:04): the client's shift view worked (`shift view on the car in CarWashStation_BP_2: dirt shown`), but progress still did not cross. The client's pump sat at 0 until the host changed it (the join snapshot arrived before the client's car wash sync started, and the host only sent on change), and no progress was ever sent.
+
+### Implemented: wash progress read the way the game reads it (fourth pass)
+
+Read from the shipping exe (build 22000268), and it overturns what the first passes assumed:
+- **`GetWashProgress` is the dirt left**, not a clean share: the average red of the low-res dirt render target, in an unreflected float right after `MainMaterialIndex` (0x2E8). The dirt at the start sits in the next float (0x2EC). The car is washed when dirt over start falls to `CarWashPercentTarget`.
+- **`CalculateWashProgress`** reads the low-res target back synchronously (`ReadPixels`), stores the dirt, and broadcasts `OnReachedWashTarget` once the target is reached. Once the start is known it returns early unless the world's first `CarWashStation` has a car and this machine's first local player holds a `CarWashPistol`. `StartWashing` (from `PutInCar`) runs it every `WashProgressCheckSecondsInterval` and once after 0.1 s to take the start.
+- **Only `Tick` captures** the low-res dirt map (every 3 s, only while the local player holds a pistol). `ApplyBrushWashes` paints the wash target and measures nothing. So a car painted from another player's washing never shows new progress on its own.
+- **The render targets are shared** by every car (assets on `UWashRenderTargetData`), so only one car per machine can be washed at a time without the readings mixing.
+
+What the mod does now:
+- `core::wash_percent(dirt, start, target)`: 0 at the start, 100 once dirt over start reaches the target, 99 at most short of it. `CarWashCar.progress`, `CarWashProgress` and the client's clean ask all use it.
+- `measure_wash`: `CaptureScene` on `LowResDirtMapCaptureComponent`, then `CalculateWashProgress` with the start set to 0 for the call and put back after, which skips the pistol check and the finish. The host measures after painting a client's share; a client measures after painting the host's share, and once a second while its own player holds the pistol.
+- The host sends its pump pressure again every 5 s.
+- Logs: the client logs every 5 points of its own reading (`host car N here: P% (D of its dirt left, target T), host H%, pistol in hand; sent to the host`); the host logs every bay step (`sent CarWashStation_BP_2: car N, hand wash, P%`) and every client report (`player P washed car N to Q%; painted it here from R% (K points)` or `nothing to paint`).
+
 Not synced yet: the other player's pistol and spray as seen by anyone, the exact strokes of a wash (only the share), and the pistol in another player's hands.
 
 Hypotheses for the first two-player test:

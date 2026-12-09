@@ -47,11 +47,16 @@ TEST(car_wash_host_finishes_a_car_once)
 
 TEST(car_wash_percent_and_seconds)
 {
-    CHECK_EQ(wash_percent(0.45f, 0.9f), std::uint8_t{50});
-    CHECK_EQ(wash_percent(2.f, 0.9f), std::uint8_t{100});
-    CHECK_EQ(wash_percent(-1.f, 0.9f), std::uint8_t{0});
-    CHECK_EQ(wash_percent(0.5f, 0.f), std::uint8_t{0});
-    CHECK_EQ(wash_percent(std::numeric_limits<float>::quiet_NaN(), 1.f), std::uint8_t{0});
+    // dirt left, dirt at the start, the share of it left at the finish
+    CHECK_EQ(wash_percent(0.8f, 0.8f, 0.5f), std::uint8_t{0});
+    CHECK_EQ(wash_percent(0.6f, 0.8f, 0.5f), std::uint8_t{50});
+    CHECK_EQ(wash_percent(0.44f, 0.8f, 0.5f), std::uint8_t{90});
+    CHECK_EQ(wash_percent(0.4f, 0.8f, 0.5f), std::uint8_t{100});
+    CHECK_EQ(wash_percent(0.1f, 0.8f, 0.5f), std::uint8_t{100});
+    CHECK_EQ(wash_percent(0.9f, 0.8f, 0.5f), std::uint8_t{0});
+    CHECK_EQ(wash_percent(0.4f, 0.f, 0.5f), std::uint8_t{0});
+    CHECK_EQ(wash_percent(0.4f, 0.8f, 0.f), std::uint8_t{0});
+    CHECK_EQ(wash_percent(std::numeric_limits<float>::quiet_NaN(), 1.f, 0.5f), std::uint8_t{0});
     const auto s = wash_seconds(3.f, 1.5f);
     CHECK(s.has_value() && *s == 2.f);
     CHECK(!wash_seconds(3.f, 0.f).has_value());
@@ -80,13 +85,12 @@ TEST(car_wash_client_reports_a_clean_hand_wash_once)
 {
     CarWashSync s;
     const WashBay hand{12, 0, 40};
-    CHECK(!s.report_clean(hand, 0.5f, 0.9f));
-    CHECK(s.report_clean(hand, 0.9f, 0.9f));
-    CHECK(!s.report_clean(hand, 0.95f, 0.9f));
-    CHECK(!s.report_clean({13, k_wash_automatic, 0}, 1.f, 0.9f));
-    CHECK(!s.report_clean({14, k_wash_done, 100}, 1.f, 0.9f));
-    CHECK(!s.report_clean({k_no_entity, 0, 0}, 1.f, 0.9f));
-    CHECK(!s.report_clean({15, 0, 0}, 1.f, 0.f)); // no target known
+    CHECK(!s.report_clean(hand, 99));
+    CHECK(s.report_clean(hand, 100));
+    CHECK(!s.report_clean(hand, 100));
+    CHECK(!s.report_clean({13, k_wash_automatic, 0}, 100));
+    CHECK(!s.report_clean({14, k_wash_done, 100}, 100));
+    CHECK(!s.report_clean({k_no_entity, 0, 0}, 100));
 }
 
 TEST(car_wash_client_starts_the_machine_once_per_car)
@@ -155,7 +159,7 @@ TEST(car_wash_client_progress_goes_in_steps_ahead_of_the_host)
 TEST(car_wash_texture_share_follows_the_target)
 {
     CHECK(texture_percent(100, 0.5f) == 50);
-    CHECK(texture_percent(40, 0.46f) == 18);
+    CHECK(texture_percent(40, 0.45f) == 22);
     CHECK(texture_percent(40, 0.f) == 40);
     CHECK(texture_percent(40, 1.f) == 40);
     CHECK(texture_percent(200, 0.5f) == 50);

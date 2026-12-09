@@ -112,6 +112,8 @@ void CarWashShare::stop()
     m_stations.clear();
     m_station_search.reset();
     m_poll.reset();
+    m_pressure_resend.reset();
+    m_measure.reset();
     m_bays.clear();
     m_asks.clear();
     m_host_painted.clear();
@@ -145,7 +147,7 @@ void CarWashShare::tick(SyncContext& ctx)
         {
             for (const Bay& bay : m_bays)
             {
-                if (bay.host.vehicle == vehicle && m_sync.report_clean(bay.host, 1.f, 1.f))
+                if (bay.host.vehicle == vehicle && m_sync.report_clean(bay.host, core::k_wash_full))
                 {
                     ask_done(ctx, vehicle, "the game here finished it");
                 }
@@ -210,7 +212,7 @@ core::WashBay CarWashShare::read_bay(UObject* station, const Cars& cars)
     }
     else if (const auto p = automatic ? std::nullopt : wash_progress(car))
     {
-        bay.progress = core::wash_percent(p->progress, p->target);
+        bay.progress = p->percent;
     }
     return bay;
 }
@@ -247,10 +249,13 @@ bool CarWashShare::on_finish(UObject* station)
     }
     // A finish before the replica's dirt is gone (the setup call can fire it) must not finish the host's car.
     const auto p = wash_progress(station_car(station));
-    if (p && p->progress < p->target)
+    if (p && p->percent < core::k_wash_full)
     {
-        log_info(k_system, std::format("the game here finished a car wash at {:.2f} of {:.2f}; skipped, not asked",
-                                       p->progress, p->target));
+        log_info(
+            k_system,
+            std::format(
+                "the game here finished a car wash with {:.2f} of its dirt left (target {:.2f}); skipped, not asked",
+                p->dirt / p->start, p->target));
         return true;
     }
     for (const Bay& bay : m_bays)
@@ -267,6 +272,11 @@ bool CarWashShare::on_finish(UObject* station)
 void CarWashShare::host_tick(SyncContext& ctx)
 {
     UObject* wash = m_wash.get(ctx.now, [] { return first_live_of(L"CarWash"); });
+    if (m_pressure_resend.due(ctx.now))
+    {
+        // A client that started its car wash sync after the join snapshot would otherwise wait for a change.
+        m_sync.resend_pressure();
+    }
     if (const auto p = wash ? read_pressure(wash) : std::nullopt)
     {
         if (const auto send = m_sync.pressure_changed(*p))
@@ -298,7 +308,7 @@ void CarWashShare::host_tick(SyncContext& ctx)
         const bool step = bay->vehicle != core::k_no_entity && bay->progress > 0 && bay->progress < core::k_wash_full;
         if (step)
         {
-            trace(k_cat, k_system, "sent {}: {}", narrow(station->GetName()), core::wash_bay_text(*bay));
+            log_info(k_system, std::format("sent {}: {}", narrow(station->GetName()), core::wash_bay_text(*bay)));
         }
         else
         {
@@ -396,44 +406,43 @@ void CarWashShare::on_progress(core::PlayerId from, const core::CarWashProgressM
     UObject* car = car_of(m_customers.host_cars(), msg.vehicle);
     if (!hand_wash_station(car))
     {
-        trace(k_cat, k_system, "player {} sent car {} at {}%, but it is in no hand wash here", from, msg.vehicle,
-              msg.progress);
+        log_info(k_system, std::format("player {} washed car {} to {}%, but it is in no hand wash here", from,
+                                       msg.vehicle, msg.progress));
         return;
     }
     const auto local = wash_progress(car);
     if (!local)
     {
+        log_warn(k_system, std::format("player {} washed car {} to {}%, but its progress here is unreadable", from,
+                                       msg.vehicle, msg.progress));
         return;
     }
     const std::uint8_t want = std::min(msg.progress, k_host_paint_cap);
     std::uint8_t& painted = m_host_painted[msg.vehicle];
-    const std::uint8_t here = core::wash_percent(local->progress, local->target);
+    const std::uint8_t here = local->percent;
     if (want <= painted || here >= want)
     {
+        log_info(k_system, std::format("player {} washed car {} to {}%; nothing to paint (painted {}%, {}% here)", from,
+                                       msg.vehicle, msg.progress, painted, here));
         painted = std::max(painted, want);
         return;
     }
     const auto points = core::wash_strokes(core::texture_percent(std::max(painted, here), local->target),
                                            core::texture_percent(want, local->target));
     const std::size_t n = paint_clean(car, points);
-    const bool first = painted == 0;
+    // The host's game measures only while its own player holds a pistol, so the share sent to everyone
+    // would stand still otherwise.
+    measure_wash(car);
     painted = want;
     m_poll.reset();
     if (n != points.size())
     {
         log_warn(k_system, std::format("couldn't paint car {} for player {} (ApplyBrushWashes did {} of {} points)",
                                        msg.vehicle, from, n, points.size()));
+        return;
     }
-    else if (first)
-    {
-        log_info(k_system, std::format("player {} washed car {} to {}%; painted it here from {}% ({} points)", from,
-                                       msg.vehicle, msg.progress, here, n));
-    }
-    else
-    {
-        trace(k_cat, k_system, "player {} washed car {} to {}%; painted ({} points)", from, msg.vehicle, msg.progress,
-              n);
-    }
+    log_info(k_system, std::format("player {} washed car {} to {}%; painted it here from {}% ({} points)", from,
+                                   msg.vehicle, msg.progress, here, n));
 }
 
 core::ActionReply CarWashShare::on_done(core::PlayerId from, core::NetId vehicle)

@@ -34,8 +34,10 @@ struct WashBay
     std::uint8_t progress{};
 };
 
-// Progress in whole percent of the car's target, 0 to 100.
-std::uint8_t wash_percent(float progress, float target);
+// Progress in whole percent of the car's target, 0 to 100. The game measures the dirt left (the average of
+// the car's low-res dirt map), keeps what it measured at the start, and finishes the wash once dirt over
+// start falls to the target (CarWashPercentTarget). 0 while the start is unknown.
+std::uint8_t wash_percent(float dirt, float start, float target);
 // Seconds of washing that use this much pressure; none when the loss rate is unknown.
 std::optional<float> wash_seconds(float used, float loss_per_second);
 // For logs: "empty" or "car 12, hand wash, 40%".
@@ -53,8 +55,8 @@ inline constexpr int k_wash_grid_points = k_wash_grid * k_wash_grid;
 // The points that paint a replica's dirt from from_percent to to_percent clean: a grid over the whole
 // texture, taken row by row, so 100 covers every point once. Nothing when to_percent is not above from_percent.
 std::vector<WashUv> wash_strokes(std::uint8_t from_percent, std::uint8_t to_percent);
-// The share of the texture to paint for a progress in percent of the car's target (the target is the clean
-// share the game wants, 0 to 1).
+// The share of the texture to paint for a progress in percent of the car's target: a finished wash leaves
+// target of the dirt, so it cleaned 1 - target of the texture.
 std::uint8_t texture_percent(std::uint8_t of_target, float target);
 
 class CarWashSync
@@ -70,6 +72,7 @@ class CarWashSync
     // Host: a bay's state when it changed; progress counts once it moved k_progress_step or reached 100.
     std::optional<WashBay> bay_changed(std::uint64_t station, const WashBay& now);
     void resend();
+    void resend_pressure() { m_sent_pressure.reset(); }
     // Host: true the first time a car is finished; the game's own finish and a client's ask both count.
     bool finish(NetId vehicle);
     bool finished(NetId vehicle) const { return m_finished.contains(vehicle); }
@@ -84,8 +87,8 @@ class CarWashSync
     std::optional<WashPressure> due(const WashPressure& local, double now, double hold) const;
 
     // Client: true once per car, when the host says it is in a hand wash and its replica here reached
-    // its target.
-    bool report_clean(const WashBay& host, float progress, float target);
+    // its target (percent 100).
+    bool report_clean(const WashBay& host, std::uint8_t percent);
     // Client: true once per car the host washes automatically, to start the machine here.
     bool start_machine(const WashBay& host);
     // Client: true once per car the host washes by hand, to set its replica up for washing here.

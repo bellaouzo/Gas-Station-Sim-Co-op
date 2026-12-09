@@ -14,13 +14,20 @@ bool same_pressure(const WashPressure& a, const WashPressure& b)
     return std::fabs(a.pressure - b.pressure) < CarWashSync::k_step && std::fabs(a.max - b.max) < CarWashSync::k_step;
 }
 
-std::uint8_t wash_percent(float progress, float target)
+std::uint8_t wash_percent(float dirt, float start, float target)
 {
-    if (!std::isfinite(progress) || !std::isfinite(target) || target <= 0.f)
+    if (!std::isfinite(dirt) || !std::isfinite(start) || !std::isfinite(target) || start <= 0.f || target <= 0.f ||
+        target >= 1.f)
     {
         return 0;
     }
-    const float pct = std::clamp(progress / target * 100.f, 0.f, 100.f);
+    const float left = dirt / start;
+    if (left <= target)
+    {
+        return k_wash_full;
+    }
+    // Just short of the game's finish is 99, never 100.
+    const float pct = std::clamp((1.f - left) / (1.f - target) * 100.f, 0.f, 99.f);
     return static_cast<std::uint8_t>(pct);
 }
 
@@ -73,7 +80,7 @@ std::uint8_t texture_percent(std::uint8_t of_target, float target)
     {
         return static_cast<std::uint8_t>(pct);
     }
-    return static_cast<std::uint8_t>(std::lround(static_cast<float>(pct) * target));
+    return static_cast<std::uint8_t>(std::lround(static_cast<float>(pct) * (1.f - target)));
 }
 
 std::optional<std::uint8_t> CarWashSync::progress_to_send(const WashBay& host, std::uint8_t local)
@@ -167,10 +174,9 @@ std::optional<WashPressure> CarWashSync::due(const WashPressure& local, double n
     return m_host;
 }
 
-bool CarWashSync::report_clean(const WashBay& host, float progress, float target)
+bool CarWashSync::report_clean(const WashBay& host, std::uint8_t percent)
 {
-    if (host.vehicle == k_no_entity || (host.flags & (k_wash_automatic | k_wash_done)) != 0 ||
-        !std::isfinite(progress) || !std::isfinite(target) || target <= 0.f || progress < target)
+    if (host.vehicle == k_no_entity || (host.flags & (k_wash_automatic | k_wash_done)) != 0 || percent < k_wash_full)
     {
         return false;
     }

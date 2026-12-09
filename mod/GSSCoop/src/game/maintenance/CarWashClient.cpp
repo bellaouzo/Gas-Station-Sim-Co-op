@@ -8,6 +8,7 @@
 #include "game/PlayerActions.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 #include <iterator>
 #include <string>
@@ -149,32 +150,37 @@ void CarWashShare::client_bay(SyncContext& ctx, Bay& bay, const std::vector<UObj
     {
         return;
     }
+    // The game here measures every 3 s at best while this player holds the pistol; once a second keeps the
+    // host closer behind.
+    if (washing_here && m_measure.due(ctx.now))
+    {
+        measure_wash(car);
+    }
     const auto p = wash_progress(car);
     if (!p)
     {
         return;
     }
-    if (washing_here)
+    const std::uint8_t pct = p->percent;
+    const auto send = washing_here ? m_sync.progress_to_send(host, pct) : std::nullopt;
+    if (send)
     {
-        if (const auto send = m_sync.progress_to_send(host, core::wash_percent(p->progress, p->target)))
-        {
-            ctx.out.to_host(core::CarWashProgressMsg{host.vehicle, *send});
-            const bool first = bay.progress_logged != host.vehicle;
-            bay.progress_logged = host.vehicle;
-            if (first)
-            {
-                log_info(k_system, std::format("washing host car {} here: {}% ({:.2f} of {:.2f}); sent to the host",
-                                               host.vehicle, *send, p->progress, p->target));
-            }
-            else
-            {
-                trace(k_cat, k_system, "washing host car {} here: {}%; sent to the host", host.vehicle, *send);
-            }
-        }
+        ctx.out.to_host(core::CarWashProgressMsg{host.vehicle, *send});
     }
-    if (m_sync.report_clean(host, p->progress, p->target))
+    if (bay.progress_logged != host.vehicle ||
+        std::abs(int{pct} - bay.logged_pct) >= core::CarWashSync::k_progress_step)
     {
-        ask_done(ctx, host.vehicle, std::format("{:.2f} of {:.2f} here", p->progress, p->target).c_str());
+        bay.progress_logged = host.vehicle;
+        bay.logged_pct = pct;
+        log_info(k_system,
+                 std::format("host car {} here: {}% ({:.2f} of its dirt left, target {:.2f}), host {}%, pistol {}{}",
+                             host.vehicle, pct, p->dirt / p->start, p->target, host.progress,
+                             washing_here ? "in hand" : "not in hand", send ? "; sent to the host" : ""));
+    }
+    if (m_sync.report_clean(host, pct))
+    {
+        ask_done(ctx, host.vehicle,
+                 std::format("{:.2f} dirt left, target {:.2f}", p->dirt / p->start, p->target).c_str());
     }
 }
 
@@ -215,7 +221,7 @@ void CarWashShare::client_paint(Bay& bay, UObject* replica, bool done)
         return;
     }
     const auto local = wash_progress(replica);
-    if (!done && local && core::wash_percent(local->progress, local->target) >= want)
+    if (!done && local && local->percent >= want)
     {
         bay.painted = want;
         return;
@@ -227,6 +233,7 @@ void CarWashShare::client_paint(Bay& bay, UObject* replica, bool done)
                                            done ? core::k_wash_full : core::texture_percent(want, target));
     m_painting = true;
     const std::size_t n = paint_clean(replica, points);
+    measure_wash(replica);
     m_painting = false;
     if (n == points.size())
     {
@@ -234,8 +241,7 @@ void CarWashShare::client_paint(Bay& bay, UObject* replica, bool done)
                  std::format("car {} painted from {}% to {}% clean like the host's ({} points); progress here {}",
                              bay.host.vehicle, bay.painted, want, n, [&] {
                                  const auto p = wash_progress(replica);
-                                 return p ? std::format("{:.2f} of {:.2f}", p->progress, p->target)
-                                          : std::string("unreadable");
+                                 return p ? std::format("{}%", p->percent) : std::string("unreadable");
                              }()));
         bay.painted = want;
     }

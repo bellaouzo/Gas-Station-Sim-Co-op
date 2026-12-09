@@ -66,13 +66,21 @@ bool shine_car(RC::Unreal::UObject* pistol, RC::Unreal::UObject* car, bool on);
 // Forgets the material shine_car stored, once the car left.
 void clear_pistol_shine(RC::Unreal::UObject* pistol);
 
-// A customer car's wash progress and the progress that counts as clean.
+// A customer car's wash state as the game last measured it: the dirt left, the dirt at the start, and the
+// share of it that may be left when the car counts as washed (CarWashPercentTarget). None until the game
+// measured the start.
 struct WashProgress
 {
-    float progress{};
+    float dirt{};
+    float start{};
     float target{};
+    std::uint8_t percent{}; // core::wash_percent of the three
 };
 std::optional<WashProgress> wash_progress(RC::Unreal::UObject* car);
+// Measures the car's dirt now, as the game does only while this machine's player holds a pistol: captures
+// its low-res dirt map, then CalculateWashProgress with the start set aside, so the call neither skips
+// for want of a pistol nor ends the wash. A synchronous GPU read, so not every frame.
+bool measure_wash(RC::Unreal::UObject* car);
 // ApplyBrushWashes on the car's washable mesh: the points are cleaned like a spray that hit them.
 std::size_t paint_clean(RC::Unreal::UObject* car, const std::vector<core::WashUv>& points);
 

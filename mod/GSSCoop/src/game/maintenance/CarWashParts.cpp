@@ -30,11 +30,21 @@ const Prop<bool> k_automatic{L"CarWashIsAutomatic"};
 const Prop<float> k_target{L"CarWashPercentTarget"};
 const Prop<bool> k_picked{L"bIsPickedUp"};
 const Prop<UObject*> k_mid{L"Mid"};
+const Prop<std::int32_t> k_main_index{L"MainMaterialIndex"};
 const LayoutTable k_layout{"car wash",
                            {{L"/Script/GSS2.CarWash", {&k_pressure, &k_max_pressure, &k_used, &k_loss}},
                             {L"/Script/GSS2.CarWashStation", {&k_vehicle, &k_automatic}},
                             {L"/Script/GSS2.CarWashPistol", {&k_picked, &k_mid}},
-                            {L"/Script/GSS2.WashableCarMesh", {&k_target}}}};
+                            {L"/Script/GSS2.WashableCarMesh", {&k_target, &k_main_index}}}};
+
+// AWashableCarMesh keeps two unreflected floats right after MainMaterialIndex (0x2E4): the dirt left as
+// last measured (0x2E8, what GetWashProgress returns) and the dirt measured at the start (0x2EC), read
+// from the shipping exe. Two floats from there.
+float* dirt_slot(UObject* mesh)
+{
+    auto* index = static_cast<std::uint8_t*>(k_main_index.address(mesh));
+    return index ? reinterpret_cast<float*>(index + sizeof(std::int32_t)) : nullptr;
+}
 
 constexpr std::uint8_t k_task_success = 0; // ETaskResult::TaskSuccess
 
@@ -140,17 +150,28 @@ std::optional<WashProgress> wash_progress(UObject* car)
 {
     UObject* mesh = child_actor(car, STR("WashableCarMesh"));
     const auto target = k_target.get(mesh);
-    if (!mesh || !target)
+    float* dirt = dirt_slot(mesh);
+    if (!mesh || !target || !dirt || !(dirt[1] > 0.f))
     {
         return std::nullopt;
     }
-    FunctionCall call(mesh, STR("GetWashProgress"));
-    if (!call.invoke())
+    return WashProgress{dirt[0], dirt[1], *target, core::wash_percent(dirt[0], dirt[1], *target)};
+}
+
+bool measure_wash(UObject* car)
+{
+    UObject* mesh = child_actor(car, STR("WashableCarMesh"));
+    UObject* capture = field_object(mesh, STR("LowResDirtMapCaptureComponent"));
+    float* dirt = dirt_slot(mesh);
+    if (!capture || !dirt || !(dirt[1] > 0.f) || !FunctionCall(capture, STR("CaptureScene")).invoke())
     {
-        return std::nullopt;
+        return false;
     }
-    const auto progress = call.get<float>("ReturnValue");
-    return progress ? std::optional<WashProgress>(WashProgress{*progress, *target}) : std::nullopt;
+    const float start = dirt[1];
+    dirt[1] = 0.f;
+    const bool ok = FunctionCall(mesh, STR("CalculateWashProgress")).invoke();
+    dirt[1] = start;
+    return ok;
 }
 
 bool put_in_car(UObject* station, UObject* car)
