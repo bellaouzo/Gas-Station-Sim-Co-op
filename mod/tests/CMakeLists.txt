@@ -59,6 +59,7 @@ add_executable(GSSCoopTests
     test_delivery_status.cpp
     test_vehicle_call.cpp
     test_tanker_hose.cpp
+    test_vehicle_states.cpp
     test_toggles.cpp
     test_quest.cpp
     test_bins.cpp
@@ -150,6 +151,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/TrunkSync.cpp"
     "${COOP_SRC}/core/sync/UnlockSync.cpp"
     "${COOP_SRC}/core/sync/VehicleCall.cpp"
+    "${COOP_SRC}/core/sync/VehicleStates.cpp"
     "${COOP_SRC}/core/sync/WallPaintSync.cpp"
     "${COOP_SRC}/core/sync/WorkerEnergy.cpp"
     "${COOP_SRC}/core/sync/WorkerPairing.cpp"

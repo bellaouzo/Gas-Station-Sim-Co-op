@@ -1,6 +1,6 @@
 #include "DeliveryShare.h"
+#include "game/customers/CarControls.h"
 #include "game/customers/CustomerShare.h"
-#include "game/customers/replicas/CarReplicas.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
@@ -97,8 +97,7 @@ void DeliveryShare::apply_truck(core::NetId id, const core::TruckState& state, A
     if (parked != a.parked)
     {
         // Lets players use the doors and the crate, as when the host's driver parks.
-        set_interact_mode(parts.truck, parked);
-        make_car_inert(parts.truck);
+        park_replica(parts.truck, parked);
         a.parked = parked;
         log_info(k_system, std::format("truck {} {}", id, parked ? "parked: doors and crate usable" : "drives off"));
     }

@@ -90,18 +90,6 @@ bool toggle_door(UObject* door)
     return door && FunctionCall(door, STR("OpenDoorR")).invoke();
 }
 
-bool set_interact_mode(UObject* truck, bool enable)
-{
-    FunctionCall call(truck, STR("VehicleInteractMode"));
-    return call.set<bool>("bEnable", enable) && call.invoke();
-}
-
-std::optional<bool> interact_mode(UObject* truck)
-{
-    FunctionCall mode(truck, STR("GetVehicleInteractMode"));
-    return mode.invoke() ? mode.get<bool>("ReturnValue") : std::nullopt;
-}
-
 void refresh_crate(const TruckParts& parts)
 {
     if (!parts.crate || !parts.cargo)

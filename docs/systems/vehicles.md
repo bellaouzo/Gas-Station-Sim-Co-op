@@ -1,6 +1,6 @@
 # Vehicles
 
-> **Status:** mapped (open: a client-side check of delivery replicas, and a stuck car that actually teleports. Earlier steps: static: dumps and bytecode; customer car spawn and the delivery truck traced, truck spawn path traced 2026-12-02; tanker order and pour traced 2026-12-02; repair customer spawn partly traced; delivery replicas checked statically 2026-12-03; Rudy and the products truck exit traced 2026-12-03; stuck car traced but no unstuck happened).
+> **Status:** syncing (customer cars' parked flag, lamps, alarm and hood; see "Implemented" under the sync design). Still mapped only (open: a client-side check of delivery replicas, and a stuck car that actually teleports. Earlier steps: static: dumps and bytecode; customer car spawn and the delivery truck traced, truck spawn path traced 2026-12-02; tanker order and pour traced 2026-12-02; repair customer spawn partly traced; delivery replicas checked statically 2026-12-03; Rudy and the products truck exit traced 2026-12-03; stuck car traced but no unstuck happened).
 > **Sources:** `research/traces/2026-12-03_rudy-drive-dig.log` (Rudy 1.9-61.2 s), `research/traces/2026-12-03_products-truck-arrival-exit.log` (truck 29.9-240.0 s), `research/traces/2026-12-03_stuck-car.log`, `research/traces/2026-12-01_register-checkout-params.log` (car spawns 6.649, 7.582), `research/traces/2026-12-01_pc-order-and-delivery.log` (truck 11.8-99.1 s), `research/traces/2026-12-02_products-order-truck-spawn-second-order.log` (truck spawn 50.8 s), `research/traces/2026-12-02_fuel-order-tanker-pour.log` (tanker 20.7-356 s), `research/traces/2026-12-02_workshop-restore-upgrade.log` (repair customer 35.4 s), `research/dumps/build-22000268-full` (headers, bytecode, object dump).
 > **Needed by:** "Delivery truck arrival and unloading", "Fuel tank levels and tanker refills", and every card that shows a customer car (customers, fuel, car services).
 
@@ -193,7 +193,7 @@ The customer car path (`CustomerSpawn` with a car, `AiTransforms`, `CustomerGone
 
 | Message | Dir | Channel | Fields |
 |---|---|---|---|
-| VehicleState | host to all | reliable | `u32 vehicleNetId`, `u8 flags` (interact mode, lamps, alarm, hood open, doors L/R), `u8 nBroken`, `nBroken x str partName`. Interact mode can go through the field mirror if the BP flag is a plain field; broken parts belong to car services |
+| VehicleState (shipped, 88) | host to all | reliable | `u32 vehicle`, `u8 flags` (parked, lamps, alarm, hood open). See "Implemented" below. Truck doors stay in `DeliveryTruck`; broken parts belong to car services |
 | AiTransforms (existing) | host to all | unreliable | add a snap bit for teleports |
 | TankerHose (shipped, 67) | host to all | reliable | The hose and pour sound only (`fuel.md`). The tank level already comes through `TankLevel`; a state for "waiting for the valve" isn't sent |
 | SeatRequest / SeatResult | client to host / host to all | reliable | `str vehiclePath` (world-placed, e.g. `Digger_BP_3`) or `u32 netId`, `u8 playerId`, `u8 enter`, `u8 granted` |
@@ -201,6 +201,15 @@ The customer car path (`CustomerSpawn` with a car, `AiTransforms`, `CustomerGone
 | RuinStage | host to all | reliable | `str ruinPath`, `i32 stage` (owned by `world.md` / `building.md` once written) |
 
 Identity: spawned vehicles use mod net ids; world-placed ones (Rudy, `Digger_BP_3`; the dunes, `Ruins_<n>`) use their actor path, which is the same on every machine. `AGSSWheeledVehicle.VehicleID` could map saved cars across save/load and join *(hypothesis)*.
+
+### Implemented: parked, lamps, alarm and hood of customer cars (protocol 32, `game/customers/VehicleStateShare`, `core/sync/VehicleStates`)
+
+Off with `ShareCustomers=off`. The wire format is in `docs/protocol.md` (`VehicleState`, 88).
+
+- **Why its own message:** interact mode is not a reflected field (only `GetVehicleInteractMode` and the saved `FSavedVehicles.InteactionMode`), the alarm has no field at all, and customer cars are not in `EntityRegistry` (they only take an id from `allocate_id`), so the field mirror can't address them.
+- **Host:** twice a second, and at once after a hooked call, every car in `CustomerShare::host_cars()` except `ProductsTruck_BP_C` (`DeliveryShare`) and `OilTruck_BP_C` (`TankerHose`) is read: parked from a post-hook on `00_Vehicle_C:VehicleInteractMode` (`bEnable`), else `GetVehicleInteractMode`; lamps from `00_Vehicle_C.LightEnabled`; alarm from a post-hook on `00_Vehicle_C:VehicleAlarm` (`bEnabled`); hood from `VehicleHoodState`, with `OPEN` and `OPENING` counted as open. A change is broadcast; a joiner gets every car after `CustomerShare` has sent the cars. Cars that are gone are forgotten.
+- **Client:** flags wait until the car's replica exists, and a respawned replica gets them all again. Parked runs `VehicleInteractMode` and then `make_car_inert` again (`park_replica` in `game/customers/CarControls`, also used by the products truck replica and `FuelClient::prepare_car`), so the doors, fuel cap and hood become usable as on the host. Lamps run `EnableLamps` when `LightEnabled` differs, checked after interact mode since that call sets the lamps too. The alarm runs `VehicleAlarm`. The hood runs `SetVehicleHoodState(OPENING / CLOSING)` on a change and `SetVehicleHoodState` plus `SnapHoodToLocation(OPEN / CLOSED)` on a new replica.
+- **Not checked in game yet:** that `SetVehicleHoodState(OPENING)` animates the hood without `OnHoodInteraction`, and that the alarm ends with a `VehicleAlarm(false)` call (if it stops on its own timer, the host keeps sending it as on until the next call). A client's own hood or trunk click on a replica only changes its own copy.
 
 ## Open questions / next traces
 

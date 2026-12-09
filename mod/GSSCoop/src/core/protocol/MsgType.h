@@ -44,6 +44,7 @@ enum class MsgType : std::uint8_t
     CustomerTask = 85,
     CheckoutBasket = 86,
     CheckoutResult = 87,
+    VehicleState = 88,
     WorldBegin = 90,
     WorldChunk = 91,
     WorldAck = 92,

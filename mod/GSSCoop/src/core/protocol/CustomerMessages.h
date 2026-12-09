@@ -213,6 +213,24 @@ struct CheckoutResultMsg
     }
 };
 
+inline constexpr std::uint8_t k_vehicle_parked = 1; // VehicleInteractMode: doors, fuel cap and hood usable
+inline constexpr std::uint8_t k_vehicle_lamps = 2;
+inline constexpr std::uint8_t k_vehicle_alarm = 4;
+inline constexpr std::uint8_t k_vehicle_hood_open = 8;
+inline constexpr std::uint8_t k_vehicle_flags = 15;
+
+// What the host's car shows: parked, lamps, alarm and hood, as k_vehicle_* bits. Vehicle is the car's id
+// from CustomerSpawn. Sent on every change and to joiners.
+struct VehicleStateMsg
+{
+    static constexpr MsgType k_type = MsgType::VehicleState;
+    NetId vehicle{k_no_entity};
+    std::uint8_t flags{};
+
+    static constexpr auto k_fields = std::tuple{&VehicleStateMsg::vehicle, &VehicleStateMsg::flags};
+    bool valid() const { return vehicle != k_no_entity && flags <= k_vehicle_flags; }
+};
+
 // Where the host's customers and their cars are, sent with the player transforms.
 struct AiTransformsMsg
 {

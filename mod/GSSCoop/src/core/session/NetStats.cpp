@@ -86,6 +86,8 @@ const char* known_name(MsgType type)
         return "CheckoutBasket";
     case MsgType::CheckoutResult:
         return "CheckoutResult";
+    case MsgType::VehicleState:
+        return "VehicleState";
     case MsgType::WorldBegin:
         return "WorldBegin";
     case MsgType::WorldChunk:
