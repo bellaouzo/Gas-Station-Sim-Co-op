@@ -1,5 +1,6 @@
 #include "CarWashParts.h"
 
+#include "BrushWashHook.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -13,6 +14,7 @@
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
 
 namespace gsscoop::game
 {
@@ -31,11 +33,25 @@ const Prop<float> k_target{L"CarWashPercentTarget"};
 const Prop<bool> k_picked{L"bIsPickedUp"};
 const Prop<UObject*> k_mid{L"Mid"};
 const Prop<std::int32_t> k_main_index{L"MainMaterialIndex"};
-const LayoutTable k_layout{"car wash",
-                           {{L"/Script/GSS2.CarWash", {&k_pressure, &k_max_pressure, &k_used, &k_loss}},
-                            {L"/Script/GSS2.CarWashStation", {&k_vehicle, &k_automatic}},
-                            {L"/Script/GSS2.CarWashPistol", {&k_picked, &k_mid}},
-                            {L"/Script/GSS2.WashableCarMesh", {&k_target, &k_main_index}}}};
+struct RawLinearColor
+{
+    float r, g, b, a;
+};
+
+const Prop<RawLinearColor> k_color{L"CarColor"};
+const Prop<float> k_coat{L"RandomCoatVal"};
+const Prop<UObject*> k_wash_mid{L"DynamicMaterialForWashing"};
+const Prop<RawArray> k_nozzles{L"ValidNozzles"};
+const Prop<std::int32_t> k_nozzle_index{L"NozzleIndex"};
+const Prop<UObject*> k_params{L"CarWashParamCollection"};
+const Prop<float> k_strength{L"WashingStrength"};
+const LayoutTable k_layout{
+    "car wash",
+    {{L"/Script/GSS2.CarWash", {&k_pressure, &k_max_pressure, &k_used, &k_loss}},
+     {L"/Script/GSS2.CarWashStation", {&k_vehicle, &k_automatic}},
+     {L"/Script/GSS2.CarWashPistol", {&k_picked, &k_mid, &k_nozzles, &k_nozzle_index, &k_params}},
+     {L"/Script/GSS2.NozzleData", {&k_strength}},
+     {L"/Script/GSS2.WashableCarMesh", {&k_target, &k_main_index, &k_color, &k_coat, &k_wash_mid}}}};
 
 // AWashableCarMesh keeps two unreflected floats right after MainMaterialIndex (0x2E4): the dirt left as
 // last measured (0x2E8, what GetWashProgress returns) and the dirt measured at the start (0x2EC), read
@@ -156,6 +172,114 @@ std::optional<WashProgress> wash_progress(UObject* car)
         return std::nullopt;
     }
     return WashProgress{dirt[0], dirt[1], *target, core::wash_percent(dirt[0], dirt[1], *target)};
+}
+
+UObject* wash_mesh(UObject* car)
+{
+    return car ? child_actor(car, STR("WashableCarMesh")) : nullptr;
+}
+
+std::optional<float> nozzle_strength(UObject* pistol)
+{
+    const RawArray* nozzles = k_nozzles.ptr(pistol);
+    const auto index = k_nozzle_index.get(pistol);
+    if (!nozzles || !index || *index < 0 || *index >= nozzles->num || !nozzles->data)
+    {
+        return std::nullopt;
+    }
+    UObject* nozzle = reinterpret_cast<UObject* const*>(nozzles->data)[*index];
+    return nozzle ? k_strength.get(nozzle) : std::nullopt;
+}
+
+std::size_t replay_strokes(UObject* car, UObject* pistol, float strength, const std::vector<core::WashStroke>& strokes)
+{
+    UObject* mesh = wash_mesh(car);
+    if (!mesh)
+    {
+        return 0;
+    }
+    UObject* params = k_params.object(pistol);
+    static UObject* library = UObjectGlobals::StaticFindObject<UObject*>(
+        nullptr, nullptr, STR("/Script/Engine.Default__KismetMaterialLibrary"));
+    const FName name(STR("WahingStrenght"), FNAME_Add); // the game's spelling
+    std::optional<float> before;
+    if (params && library)
+    {
+        FunctionCall get(library, STR("GetScalarParameterValue"));
+        if (get.set<UObject*>("WorldContextObject", pistol) && get.set<UObject*>("Collection", params) &&
+            get.set<FName>("ParameterName", name) && get.invoke())
+        {
+            before = get.get<float>("ReturnValue");
+        }
+    }
+    const auto set_strength = [&](float value) {
+        FunctionCall set(library, STR("SetScalarParameterValue"));
+        return set.set<UObject*>("WorldContextObject", pistol) && set.set<UObject*>("Collection", params) &&
+               set.set<FName>("ParameterName", name) && set.set<float>("ParameterValue", value) && set.invoke();
+    };
+    if (before)
+    {
+        set_strength(strength);
+    }
+    ModBrushCalls mine;
+    std::size_t done = 0;
+    for (const core::WashStroke& stroke : strokes)
+    {
+        // The block is never destroyed, so the array can borrow the points for the call.
+        std::vector<core::WashPoint> points = stroke.points;
+        FunctionCall call(mesh, STR("ApplyBrushWashes"));
+        if (!call.set<RawArray>("WashUvs", RawArray{reinterpret_cast<std::uint8_t*>(points.data()),
+                                                    static_cast<std::int32_t>(points.size()),
+                                                    static_cast<std::int32_t>(points.size())}) ||
+            !call.invoke())
+        {
+            break;
+        }
+        ++done;
+    }
+    if (before)
+    {
+        set_strength(*before);
+    }
+    return done;
+}
+
+std::optional<core::WashLook> wash_look(UObject* car)
+{
+    UObject* mesh = child_actor(car, STR("WashableCarMesh"));
+    const auto color = k_color.get(mesh);
+    const auto coat = k_coat.get(mesh);
+    if (!color || !coat)
+    {
+        return std::nullopt;
+    }
+    return core::WashLook{color->r, color->g, color->b, color->a, *coat};
+}
+
+bool set_wash_look(UObject* car, const core::WashLook& look)
+{
+    UObject* mesh = child_actor(car, STR("WashableCarMesh"));
+    if (!k_color.set(mesh, RawLinearColor{look.red, look.green, look.blue, look.alpha}) || !k_coat.set(mesh, look.coat))
+    {
+        return false;
+    }
+    // Once washing started the material already has the old values: the parameters StartWashing sets.
+    UObject* mid = k_wash_mid.object(mesh);
+    if (!mid)
+    {
+        return true;
+    }
+    FunctionCall color(mid, STR("SetVectorParameterValue"));
+    bool ok = color.set<FName>("ParameterName", FName(STR("BaseColour"), FNAME_Add)) &&
+              color.set<RawLinearColor>("Value", RawLinearColor{look.red, look.green, look.blue, look.alpha}) &&
+              color.invoke();
+    for (const wchar_t* name : {STR("BareMetal_Brightness"), STR("ClearCoat_amount")})
+    {
+        FunctionCall scalar(mid, STR("SetScalarParameterValue"));
+        ok = scalar.set<FName>("ParameterName", FName(name, FNAME_Add)) && scalar.set<float>("Value", look.coat) &&
+             scalar.invoke() && ok;
+    }
+    return ok;
 }
 
 bool measure_wash(UObject* car)
@@ -290,6 +414,7 @@ std::string wash_setup_text(UObject* station, UObject* car)
 std::size_t paint_clean(UObject* car, const std::vector<core::WashUv>& points)
 {
     UObject* mesh = child_actor(car, STR("WashableCarMesh"));
+    ModBrushCalls mine;
     std::size_t done = 0;
     while (mesh && done < points.size())
     {

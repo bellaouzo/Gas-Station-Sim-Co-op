@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
@@ -74,6 +75,11 @@ class CarWashShare final : public SyncSystem
     void client_start(Bay& bay, RC::Unreal::UObject* station, RC::Unreal::UObject* car);
     void client_paint(Bay& bay, RC::Unreal::UObject* replica, bool done);
     void on_shine(RC::Unreal::UObject* pistol, bool pressed);
+    // strokes (CarWashStrokes.cpp)
+    void on_brush(RC::Unreal::UObject* mesh, const std::vector<core::WashPoint>& points);
+    void on_strokes(SyncContext& ctx, core::PlayerId from, const core::CarWashStrokesMsg& msg);
+    void stroke_tick(SyncContext& ctx);
+    core::NetId vehicle_of_mesh(RC::Unreal::UObject* mesh, RC::Unreal::UObject*& station);
     void on_car(const core::CarWashCarMsg& msg);
     void ask_done(SyncContext& ctx, core::NetId vehicle, const char* how);
 
@@ -86,6 +92,14 @@ class CarWashShare final : public SyncSystem
     core::Every m_poll{k_poll_interval};
     core::Every m_pressure_resend{5.0};
     core::Every m_measure{1.0};
+    core::StrokeBatch m_stroke_batch;
+    std::vector<core::CarWashStrokesMsg> m_stroke_out; // closed batches, sent on the next tick
+    std::set<core::NetId> m_stroked;                   // cars another player's real strokes arrived for
+    std::set<core::NetId> m_to_measure;                // cars strokes were drawn on since the last measure
+    core::Every m_stroke_measure{1.0};
+    double m_now{};
+    std::size_t m_strokes_sent{};
+    std::size_t m_strokes_drawn{};
     std::vector<Bay> m_bays;
     std::vector<core::NetId> m_asks;                    // client: cars to report, from the finish hook
     std::map<core::NetId, std::uint8_t> m_host_painted; // host: a client's progress painted on each car

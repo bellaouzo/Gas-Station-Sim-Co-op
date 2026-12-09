@@ -195,14 +195,17 @@ void CarWashShare::client_start(Bay& bay, UObject* station, UObject* car)
     const std::string before = wash_setup_text(station, car);
     const bool relinked = relink_pistol(station);
     m_painting = true;
+    // The washing material is made from the wash mesh look, which the replica rolled itself.
+    const bool look = bay.host.look && set_wash_look(car, *bay.host.look);
     const bool put = put_in_car(station, car);
     m_painting = false;
     const bool ok = start_hand_wash(station);
     prime_wash_mesh(car);
-    log_info(k_system, std::format("host car {} is in a hand wash; setup before: {}; pistol relinked {}; PutInCar {}; "
-                                   "StartNonAutomaticWashing {}; after: {}",
-                                   bay.host.vehicle, before, relinked ? "yes" : "no", put ? "ok" : "failed",
-                                   ok ? "ok" : "failed", wash_setup_text(station, car)));
+    log_info(k_system,
+             std::format("host car {} is in a hand wash; setup before: {}; pistol relinked {}; PutInCar {}; "
+                         "StartNonAutomaticWashing {}; look {}; after: {}",
+                         bay.host.vehicle, before, relinked ? "yes" : "no", put ? "ok" : "failed", ok ? "ok" : "failed",
+                         look ? "the host's" : "its own", wash_setup_text(station, car)));
 }
 
 // The host's progress, shown on the replica by the game's own brush call over a grid of the texture. It
@@ -221,7 +224,8 @@ void CarWashShare::client_paint(Bay& bay, UObject* replica, bool done)
         return;
     }
     const auto local = wash_progress(replica);
-    if (!done && local && local->percent >= want)
+    // A car the host's spray reaches as strokes already looks like it; the grid would only add blotches.
+    if (!done && ((local && local->percent >= want) || m_stroked.contains(bay.host.vehicle)))
     {
         bay.painted = want;
         return;
@@ -276,7 +280,8 @@ void CarWashShare::on_car(const core::CarWashCarMsg& msg)
     {
         return;
     }
-    const core::WashBay next{msg.vehicle, msg.flags, msg.progress};
+    const core::WashBay next{msg.vehicle, msg.flags, msg.progress,
+                             core::WashLook{msg.red, msg.green, msg.blue, msg.alpha, msg.coat}};
     auto it = std::find_if(m_bays.begin(), m_bays.end(), [&](const Bay& b) {
         return core::squared_distance(b.pos, msg.station_pos) <= k_same_bay * k_same_bay;
     });

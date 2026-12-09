@@ -26,12 +26,23 @@ struct WashPressure
 
 bool same_pressure(const WashPressure& a, const WashPressure& b);
 
-// One station as the host sees it.
+// A car's wash mesh look: CarColor and RandomCoatVal.
+struct WashLook
+{
+    float red{};
+    float green{};
+    float blue{};
+    float alpha{};
+    float coat{};
+};
+
+// One station as the host sees it. The look rides along; it doesn't count as a change.
 struct WashBay
 {
     NetId vehicle{k_no_entity};
     std::uint8_t flags{}; // k_wash_automatic, k_wash_done
     std::uint8_t progress{};
+    std::optional<WashLook> look;
 };
 
 // Progress in whole percent of the car's target, 0 to 100. The game measures the dirt left (the average of
@@ -58,6 +69,25 @@ std::vector<WashUv> wash_strokes(std::uint8_t from_percent, std::uint8_t to_perc
 // The share of the texture to paint for a progress in percent of the car's target: a finished wash leaves
 // target of the dirt, so it cleaned 1 - target of the texture.
 std::uint8_t texture_percent(std::uint8_t of_target, float target);
+
+// Gathers the strokes a pistol paints on a car into messages: one every k_interval, sooner when k_max_strokes
+// are waiting, and on its own when the car or the strength changes.
+class StrokeBatch
+{
+  public:
+    static constexpr double k_interval = 0.1;
+
+    // Adds one ApplyBrushWashes call (points past k_max_stroke_points are dropped, as the game ignores them).
+    // Returns a message to send now when the batch had to be closed for it.
+    std::optional<CarWashStrokesMsg> add(NetId vehicle, float strength, std::vector<WashPoint> points, double now);
+    // The batch, once it has waited k_interval.
+    std::optional<CarWashStrokesMsg> due(double now);
+    void reset() { m_pending.reset(); }
+
+  private:
+    std::optional<CarWashStrokesMsg> m_pending;
+    double m_started{};
+};
 
 class CarWashSync
 {

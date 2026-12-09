@@ -1,5 +1,6 @@
 #include "CarWashShare.h"
 
+#include "BrushWashHook.h"
 #include "CarWashParts.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/ActorRead.h"
@@ -52,7 +53,16 @@ UObject* car_of(const Cars& cars, core::NetId id)
 
 core::CarWashCarMsg to_msg(UObject* station, const core::WashBay& b)
 {
-    return core::CarWashCarMsg{actor_location(station), b.vehicle, b.flags, b.progress};
+    const core::WashLook look = b.look.value_or(core::WashLook{});
+    return core::CarWashCarMsg{actor_location(station),
+                               b.vehicle,
+                               b.flags,
+                               b.progress,
+                               look.red,
+                               look.green,
+                               look.blue,
+                               look.alpha,
+                               look.coat};
 }
 
 } // namespace
@@ -72,6 +82,11 @@ void CarWashShare::install(HookRegistry& hooks)
     });
     m_actions.handle(core::k_action_car_wash_done,
                      [this](core::PlayerId from, core::NetId vehicle, auto) { return on_done(from, vehicle); });
+    if (install_brush_hook())
+    {
+        set_brush_watcher(
+            [this](UObject* mesh, const std::vector<core::WashPoint>& points) { on_brush(mesh, points); });
+    }
 }
 
 void CarWashShare::routes(SyncRouter& router)
@@ -87,6 +102,8 @@ void CarWashShare::routes(SyncRouter& router)
     router.on<core::CarWashCarMsg>([this](SyncContext&, core::PlayerId, const core::CarWashCarMsg& m) { on_car(m); });
     router.on<core::CarWashProgressMsg>(
         [this](SyncContext&, core::PlayerId from, const core::CarWashProgressMsg& m) { on_progress(from, m); });
+    router.on<core::CarWashStrokesMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::CarWashStrokesMsg& m) { on_strokes(ctx, from, m); });
 }
 
 void CarWashShare::start(SyncContext& ctx)
@@ -114,6 +131,13 @@ void CarWashShare::stop()
     m_poll.reset();
     m_pressure_resend.reset();
     m_measure.reset();
+    m_stroke_batch.reset();
+    m_stroke_out.clear();
+    m_stroked.clear();
+    m_to_measure.clear();
+    m_stroke_measure.reset();
+    m_strokes_sent = 0;
+    m_strokes_drawn = 0;
     m_bays.clear();
     m_asks.clear();
     m_host_painted.clear();
@@ -131,8 +155,8 @@ void CarWashShare::stop()
 
 std::string CarWashShare::dump() const
 {
-    return std::format("car wash: {} sent, {} uses, {} applied, {} cars finished", m_sent, m_used, m_applied,
-                       m_finished);
+    return std::format("car wash: {} sent, {} uses, {} applied, {} cars finished, {} strokes sent, {} drawn", m_sent,
+                       m_used, m_applied, m_finished, m_strokes_sent, m_strokes_drawn);
 }
 
 void CarWashShare::tick(SyncContext& ctx)
@@ -154,6 +178,7 @@ void CarWashShare::tick(SyncContext& ctx)
             }
         }
     }
+    stroke_tick(ctx);
     if (!m_poll.due(ctx.now))
     {
         return;
@@ -203,6 +228,7 @@ core::WashBay CarWashShare::read_bay(UObject* station, const Cars& cars)
     {
         return bay;
     }
+    bay.look = wash_look(car);
     const bool automatic = station_automatic(station);
     bay.flags = static_cast<std::uint8_t>((automatic ? core::k_wash_automatic : 0) |
                                           (m_sync.finished(bay.vehicle) ? core::k_wash_done : 0));
@@ -420,6 +446,10 @@ void CarWashShare::on_progress(core::PlayerId from, const core::CarWashProgressM
     const std::uint8_t want = std::min(msg.progress, k_host_paint_cap);
     std::uint8_t& painted = m_host_painted[msg.vehicle];
     const std::uint8_t here = local->percent;
+    if (m_stroked.contains(msg.vehicle))
+    {
+        return;
+    }
     if (want <= painted || here >= want)
     {
         log_info(k_system, std::format("player {} washed car {} to {}%; nothing to paint (painted {}%, {}% here)", from,

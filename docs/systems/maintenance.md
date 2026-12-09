@@ -363,6 +363,20 @@ What the mod does now:
 
 Not synced yet: the other player's pistol and spray as seen by anyone, the exact strokes of a wash (only the share), and the pistol in another player's hands.
 
+### Implemented: the spray's strokes and the car's colour (fifth pass)
+
+The fourth pass got progress across, but the clean patches didn't match: the grid painted a different part of the car than the player sprayed. Read from the exe:
+- **The spray never goes through a UFunction.** `ACarWashPistol::Tick` calls `WashLineTrace` natively, which traces `NumberOfTraces` rays from the camera (spread by the nozzle's `TraceOffset`), turns hits into UVs with `FindCollisionUV` and calls `AWashableCarMesh::ApplyBrushWashes(uvs)` directly (body at image offset 0x156a750). Point i is drawn with brush MID i, at most 10 per call.
+- **Strength** is the global `CarWashParamCollection` scalar `WahingStrenght` (the game's spelling), set from `ValidNozzles[NozzleIndex]->WashingStrength`.
+- **`StartWashing` sets the colour** of the washing material: `BaseColour` from `CarColor`, `BareMetal_Brightness` and `ClearCoat_amount` from `RandomCoatVal`. A replica car has its own random values, so its colour changed when it went into the wash.
+
+What the mod does now:
+- `BrushWashHook`: a PolyHook detour on `ApplyBrushWashes`, installed after checking the first 16 bytes match the shipping exe (otherwise one warning and no spray sync). It runs the original and hands the points to `CarWashShare`; calls the mod makes itself are left out.
+- `core::StrokeBatch` groups calls per car and strength into one `CarWashStrokes` every 0.1 s (48 strokes at most). The receiver sets `WahingStrenght` to the sender's strength, calls `ApplyBrushWashes` with the same points, puts the strength back, and measures the car once a second.
+- A car that gets strokes no longer gets the progress grid, except to finish it at 100.
+- `CarWashCar` carries `CarColor` and `RandomCoatVal`; a client writes them before `PutInCar`, and on the washing material if it already exists.
+- Logs: `watching ApplyBrushWashes at 0x...` at start, `sending this player's spray on car N (K strokes in the first batch)` and `player P's spray on car N: drew X of Y strokes here (strength S)`.
+
 Hypotheses for the first two-player test:
 - `PressureSinceLastSpawn` is what washing adds to and what triggers `SpawnTrash`; `CarWashUsageNotification(DeltaTime)` is the per-frame use.
 - A client's pistol washes the replica once the station's `CurrentVehicle` is set, without `StartNonAutomaticWashing`.

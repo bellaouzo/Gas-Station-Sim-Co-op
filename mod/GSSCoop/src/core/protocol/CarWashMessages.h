@@ -4,9 +4,12 @@
 #include "core/Types.h"
 #include "MsgType.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <tuple>
+#include <vector>
 
 namespace gsscoop::core
 {
@@ -57,10 +60,77 @@ struct CarWashCarMsg
     NetId vehicle{k_no_entity}; // k_no_entity = empty
     std::uint8_t flags{};
     std::uint8_t progress{};
+    // The car's wash mesh look (AWashableCarMesh.CarColor and RandomCoatVal), which its washing material is
+    // made from; a replica rolled its own.
+    float red{};
+    float green{};
+    float blue{};
+    float alpha{};
+    float coat{};
 
-    static constexpr auto k_fields = std::tuple{&CarWashCarMsg::station_pos, &CarWashCarMsg::vehicle,
-                                                &CarWashCarMsg::flags, &CarWashCarMsg::progress};
-    bool valid() const { return plausible_pos(station_pos) && (flags & ~k_wash_flags) == 0 && progress <= k_wash_full; }
+    static constexpr auto k_fields =
+        std::tuple{&CarWashCarMsg::station_pos, &CarWashCarMsg::vehicle, &CarWashCarMsg::flags,
+                   &CarWashCarMsg::progress,    &CarWashCarMsg::red,     &CarWashCarMsg::green,
+                   &CarWashCarMsg::blue,        &CarWashCarMsg::alpha,   &CarWashCarMsg::coat};
+    bool valid() const
+    {
+        return plausible_pos(station_pos) && (flags & ~k_wash_flags) == 0 && progress <= k_wash_full &&
+               std::isfinite(red) && std::isfinite(green) && std::isfinite(blue) && std::isfinite(alpha) &&
+               std::isfinite(coat);
+    }
+};
+
+// A point on a car's dirt texture that a spray hit, 0 to 1 each way.
+struct WashPoint
+{
+    float u{};
+    float v{};
+
+    static constexpr auto k_fields = std::tuple{&WashPoint::u, &WashPoint::v};
+    bool valid() const
+    {
+        return std::isfinite(u) && std::isfinite(v) && u >= -1.f && u <= 2.f && v >= -1.f && v <= 2.f;
+    }
+    bool operator==(const WashPoint&) const = default;
+};
+
+// ApplyBrushWashes draws point i with brush i, and has 10 brushes.
+inline constexpr std::size_t k_max_stroke_points = 10;
+inline constexpr std::size_t k_max_strokes = 48;
+
+// One ApplyBrushWashes call of a pistol's spray, its points in the order the game passed them.
+struct WashStroke
+{
+    std::vector<WashPoint> points;
+
+    static constexpr auto k_fields = std::tuple{&WashStroke::points};
+    bool valid() const
+    {
+        return !points.empty() && points.size() <= k_max_stroke_points &&
+               std::all_of(points.begin(), points.end(), [](const WashPoint& p) { return p.valid(); });
+    }
+    bool operator==(const WashStroke&) const = default;
+};
+
+// The spray of the player holding a car wash pistol, as the game painted it into the car's dirt: a client
+// sends its own to the host, which repeats it and passes it to the other players; the host sends its own to
+// everyone. strength is the nozzle's WashingStrength the brushes were drawn with.
+struct CarWashStrokesMsg
+{
+    static constexpr MsgType k_type = MsgType::CarWashStrokes;
+    NetId vehicle{k_no_entity};
+    float strength{};
+    std::vector<WashStroke> strokes;
+
+    static constexpr auto k_fields =
+        std::tuple{&CarWashStrokesMsg::vehicle, &CarWashStrokesMsg::strength, &CarWashStrokesMsg::strokes};
+    bool valid() const
+    {
+        return vehicle != k_no_entity && std::isfinite(strength) && strength >= 0.f && strength <= 1000.f &&
+               !strokes.empty() && strokes.size() <= k_max_strokes &&
+               std::all_of(strokes.begin(), strokes.end(), [](const WashStroke& s) { return s.valid(); });
+    }
+    bool operator==(const CarWashStrokesMsg&) const = default;
 };
 
 // Client: how far its own pistol washed a host car in a hand wash, in percent of the car's target.

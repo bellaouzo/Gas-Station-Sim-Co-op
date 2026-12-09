@@ -77,6 +77,19 @@ struct WashProgress
     std::uint8_t percent{}; // core::wash_percent of the three
 };
 std::optional<WashProgress> wash_progress(RC::Unreal::UObject* car);
+// The car's WashableCarMesh child actor, the one ApplyBrushWashes runs on.
+RC::Unreal::UObject* wash_mesh(RC::Unreal::UObject* car);
+// The WashingStrength of the pistol's current nozzle; its brushes draw with it.
+std::optional<float> nozzle_strength(RC::Unreal::UObject* pistol);
+// Draws another player's strokes into the car's dirt with the game's ApplyBrushWashes, one call per stroke
+// so each point keeps its brush, with the pistol's strength parameter set to theirs for the calls. The count
+// of strokes drawn.
+std::size_t replay_strokes(RC::Unreal::UObject* car, RC::Unreal::UObject* pistol, float strength,
+                           const std::vector<core::WashStroke>& strokes);
+// The car's wash mesh look (CarColor, RandomCoatVal), which StartWashing builds the washing material from.
+std::optional<core::WashLook> wash_look(RC::Unreal::UObject* car);
+// Writes the look, and into the washing material too if washing already started.
+bool set_wash_look(RC::Unreal::UObject* car, const core::WashLook& look);
 // Measures the car's dirt now, as the game does only while this machine's player holds a pistol: captures
 // its low-res dirt map, then CalculateWashProgress with the start set aside, so the call neither skips
 // for want of a pistol nor ends the wash. A synchronous GPU read, so not every frame.

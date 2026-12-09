@@ -236,9 +236,10 @@ inline std::vector<core::Message> every_message()
         RegisterWornMsg{5, -12.5f, true},
         CarWashStateMsg{42.5f, 100.f},
         CarWashUsedMsg{1.25f, 0.5f},
-        CarWashCarMsg{pos, 12, k_wash_automatic, 35},
+        CarWashCarMsg{pos, 12, k_wash_automatic, 35, 0.2f, 0.4f, 0.6f, 1.f, 0.35f},
         CarWashCarMsg{pos, k_no_entity, 0, 0},
         CarWashProgressMsg{12, 45},
+        CarWashStrokesMsg{12, 1.5f, {WashStroke{{{0.25f, 0.75f}, {0.5f, 0.5f}}}}},
         UnlockTagsMsg{
             {{"UnlockableGameplayStuff.CarWash", k_stuff_unlocked}},
             {{"UI.UnlockableWidgets.Tabs.Employees", k_ui_unlocked}, {"UI.UnlockableWidgets.Tabs.VIP", k_ui_hidden}}},

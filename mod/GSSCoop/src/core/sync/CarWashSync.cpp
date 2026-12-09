@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <utility>
 
 namespace gsscoop::core
 {
@@ -99,6 +100,41 @@ std::optional<std::uint8_t> CarWashSync::progress_to_send(const WashBay& host, s
     }
     m_progress_sent[host.vehicle] = local;
     return local;
+}
+
+std::optional<CarWashStrokesMsg> StrokeBatch::add(NetId vehicle, float strength, std::vector<WashPoint> points,
+                                                  double now)
+{
+    if (vehicle == k_no_entity || points.empty())
+    {
+        return std::nullopt;
+    }
+    if (points.size() > k_max_stroke_points)
+    {
+        points.resize(k_max_stroke_points);
+    }
+    std::optional<CarWashStrokesMsg> out;
+    if (m_pending && (m_pending->vehicle != vehicle || m_pending->strength != strength ||
+                      m_pending->strokes.size() >= k_max_strokes))
+    {
+        out = std::exchange(m_pending, std::nullopt);
+    }
+    if (!m_pending)
+    {
+        m_pending = CarWashStrokesMsg{vehicle, strength, {}};
+        m_started = now;
+    }
+    m_pending->strokes.push_back(WashStroke{std::move(points)});
+    return out;
+}
+
+std::optional<CarWashStrokesMsg> StrokeBatch::due(double now)
+{
+    if (!m_pending || now - m_started < k_interval)
+    {
+        return std::nullopt;
+    }
+    return std::exchange(m_pending, std::nullopt);
 }
 
 void CarWashSync::reset()

@@ -120,6 +120,8 @@ TEST(car_wash_messages_reject_bad_values)
     CHECK(!(CarWashCarMsg{{1.f, 2.f, 3.f}, 12, 4, 0}.valid()));
     CHECK(!(CarWashCarMsg{{1.f, 2.f, 3.f}, 12, 0, 101}.valid()));
     CHECK(!(CarWashCarMsg{{nan, 2.f, 3.f}, 12, 0, 0}.valid()));
+    CHECK(!(CarWashCarMsg{{1.f, 2.f, 3.f}, 12, 0, 0, nan}.valid()));
+    CHECK(!(CarWashCarMsg{{1.f, 2.f, 3.f}, 12, 0, 0, 0.f, 0.f, 0.f, 0.f, nan}.valid()));
 }
 
 TEST(car_wash_messages_round_trip_and_go_the_right_way)
@@ -199,4 +201,51 @@ TEST(car_wash_hand_wash_starts_once_per_car)
     CHECK(!s.start_hand_wash({14, k_wash_done, 100}));
     s.reset();
     CHECK(s.start_hand_wash({12, 0, 0}));
+}
+
+TEST(car_wash_spray_strokes_batch_per_car)
+{
+    StrokeBatch b;
+    CHECK(!b.due(0.0).has_value());
+    CHECK(!b.add(12, 2.f, {{0.1f, 0.2f}, {0.3f, 0.4f}}, 0.0).has_value());
+    CHECK(!b.add(12, 2.f, {{0.5f, 0.5f}}, 0.05).has_value());
+    CHECK(!b.due(0.05).has_value());
+    const auto sent = b.due(0.2);
+    CHECK(sent.has_value() && sent->vehicle == 12 && sent->strokes.size() == 2 && sent->strength == 2.f);
+    CHECK(sent.has_value() && sent->valid());
+    CHECK(!b.due(0.5).has_value());
+
+    std::vector<WashPoint> many(k_max_stroke_points + 4, WashPoint{0.5f, 0.5f});
+    CHECK(!b.add(12, 2.f, many, 1.0).has_value());
+    const auto other_car = b.add(13, 2.f, {{0.5f, 0.5f}}, 1.01);
+    CHECK(other_car.has_value() && other_car->vehicle == 12 &&
+          other_car->strokes.front().points.size() == k_max_stroke_points);
+    const auto other_strength = b.add(13, 3.f, {{0.5f, 0.5f}}, 1.02);
+    CHECK(other_strength.has_value() && other_strength->vehicle == 13 && other_strength->strength == 2.f);
+    b.reset();
+    CHECK(!b.due(5.0).has_value());
+
+    std::optional<CarWashStrokesMsg> full;
+    for (std::size_t i = 0; i <= k_max_strokes && !full; ++i)
+    {
+        full = b.add(12, 1.f, {{0.5f, 0.5f}}, 2.0);
+    }
+    CHECK(full.has_value() && full->strokes.size() == k_max_strokes);
+}
+
+TEST(car_wash_spray_strokes_message_checks)
+{
+    const CarWashStrokesMsg ok{12, 1.5f, {WashStroke{{{0.25f, 0.75f}}}}};
+    CHECK(ok.valid());
+    CHECK(direction_of(Message{ok}) == Direction::Both);
+    const auto back = decode(encode(Message{ok}));
+    CHECK(back.has_value() && std::holds_alternative<CarWashStrokesMsg>(*back));
+    CHECK(std::get<CarWashStrokesMsg>(*back).strokes.front().points.front().v == 0.75f);
+    CHECK(!(CarWashStrokesMsg{k_no_entity, 1.f, ok.strokes}.valid()));
+    CHECK(!(CarWashStrokesMsg{12, 1.f, {}}.valid()));
+    CHECK(!(CarWashStrokesMsg{12, -1.f, ok.strokes}.valid()));
+    CHECK(!(CarWashStrokesMsg{12, 1.f, {WashStroke{}}}.valid()));
+    CHECK(!(CarWashStrokesMsg{12, 1.f, {WashStroke{{{5.f, 0.5f}}}}}.valid()));
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    CHECK(!(CarWashStrokesMsg{12, nan, ok.strokes}.valid()));
 }

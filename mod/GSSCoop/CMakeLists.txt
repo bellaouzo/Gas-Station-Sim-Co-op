@@ -174,6 +174,8 @@ add_library(${TARGET} SHARED
 
     src/game/maintenance/BinReceive.cpp
     src/game/maintenance/BinShare.cpp
+    src/game/maintenance/BrushWashHook.cpp
+    src/game/maintenance/CarWashStrokes.cpp
     src/game/maintenance/CarWashClient.cpp
     src/game/maintenance/CarWashParts.cpp
     src/game/maintenance/CarWashShare.cpp
