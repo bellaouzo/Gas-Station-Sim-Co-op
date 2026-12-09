@@ -142,7 +142,7 @@ No Blueprint calls `SetWaterPressure`, `SpawnTrash`, `CarWashUsageNotification`,
 | `AICharacterBase:SpawnDirtyActorByCustomer` | n/a | Same as above. **Host:** the decal is caught by the scan and sent as `LitterSpawn` |
 | `ADirtyDecal` / `ATrashItemBase` BeginPlay (`NotifyOnNewObject` on the classes) | post | **Host:** the general spawn watcher for every source (customers, `EmptyTrash`, car wash, Dennis). Assign a net id |
 | `00_DirtyActor_C:ReceiveDestroyed`, `00_TrashItem_C:ReceiveDestroyed` | post | **Host:** send `DirtRemoved` / `TrashRemoved`. **Client:** a local destroy not applied by the mod is a desync; log it |
-| `AICharacterBase:UpdateCharacterDirtyStatus`, `AICharacterBase:CheckIsDirty` | pre | **Client:** block (customer mood is host state) |
+| `AICharacterBase:UpdateCharacterDirtyStatus`, `AICharacterBase:CheckIsDirty` | pre | **Client:** can't be blocked (natives, ADR 0002). Block their Blueprint overlap callers on replicas instead; see `satisfaction.md`, gap 4 |
 | `Dirty_Widget_C:OnDirtyLevelUpdated_Event_0` | post | Debug only: compare the percents on both sides after a sync |
 | `GSSGameState:GetDirtyStatus` | call | Read the three percents for logs and tests |
 | `InteractableDecal:SetBeingCleaned`, `TrashItemBase:SetBeingCleaned` | post | **Host:** a claim. Use it as the lock for employee targets, so a player can't sweep what an employee is cleaning |

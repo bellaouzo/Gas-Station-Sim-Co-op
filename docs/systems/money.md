@@ -129,7 +129,7 @@ Native only (no Blueprint caller): `TryOrderProducts`, `UPC_FuelOrder:TryOrderFu
 | Decision / change | Who decides | Clients do |
 |---|---|---|
 | Wallet balance | **host**: one shared wallet, the host's `AGSSPlayerState` | Mirror `MoneyState`; report local changes as `MoneyDelta` (shipped) |
-| Customer income (amount, task result, tip, VIP bonus, employee multiplier) | **host** (`Task Result` runs only there for host customers). A client serving one sends `CheckoutResult`; the host clamps it and runs the payout | Block `Task Result` on replicas (shipped) |
+| Customer income (amount, task result, tip, VIP bonus, employee multiplier) | **host** (`Task Result` runs only there for host customers). A client serving one sends `CheckoutResult` (its own minigame's amount and tip); the host clamps it and runs the payout | Block `Task Result` on replicas (shipped) |
 | Purchases (orders, fuel, upgrades, decorations, shelves, lottery) | **host** re-checks `HasEnoughMoney` / `CanBePaid` and pays. Use the request and result actions in `core/session/Actions.h` or call forwarding to run the game's own purchase function on the host | Pre-check against the mirrored balance (UI only); send a request; apply the result |
 | Prices (buy curves per day, fuel sell price) | **host** (curves depend on the synced day; `SetFuelSellPrice` per `fuel.md`, a call forwarding candidate) | Display only. Client-side price reads are fine once the day matches |
 | Station stats (`CashMoney`, `FuelEarnedMoney`, `FuelSpendMoney`, `GarageMoney`), `StatKeeper` | **host** | `StatsShare` (`stats.md`): clients copy the host's totals and send their own changes |
@@ -203,7 +203,7 @@ Join-in-progress needs `MoneyState` (shipped) and the field mirror snapshot.
 
 - What feeds the economy charts (`AddCashMoney`, `StatKeeper:AddValue` or native) and the exact amount `AddCashMoney` gets on a cancelled checkout. The host's charts are correct as is.
 - Economy charts on a client's PC: show the client's own (local) charts for now; mirror the daily data later if players ask.
-- VIP bonus and tip sizes: computed inside `Task Result` on the host.
+- VIP bonus: applied inside `Task Result` on the host. Tips are not: the register and pump minigames compute them natively and pass them to `CashShop_BP_C:UI_EndOfMinigameNotification(TipMoney)` and `FuelStation_Bp_C:OnExtraMoney(ExtraMoney)`, which only show a popup. Whether `TotalMoney` includes the tip, and whether `TIPS` / `TIP_TIMES` are ever credited, is open (`satisfaction.md`).
 - Lottery, minigames, DLC fares, RV camp, money transfer events: low traffic; the wallet watcher already shares their money.
 
 ## Sources
