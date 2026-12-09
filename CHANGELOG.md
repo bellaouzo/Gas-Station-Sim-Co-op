@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Desync check:** every 10 s the host sends a summary of money, time, entities, shelves, the warehouse and the fuel tank. A client that stays out of step on a part logs which one and gets it from the host again, at most once every 30 s. Shift+F6 shows how many checks ran. Protocol 32 (`StateDigest`, `ResyncRequest`), always on.
+- **Bad connection simulation (testing):** `NetLagMs`, `NetLossPercent` and `NetDuplicatePercent` under `[Debug]` add lag and lose or repeat what this machine sends, to test co-op on a poor connection without other tools. Reliable messages are only delayed. All 0 by default.
 - **Mail read state:** mail read on the PC by any player is read for everyone, and the new mail notification clears. Protocol 31 (`MailRead`, `MailOpened`), `CopyHostValues`.
 - **Wall paint:** painting a wall, plain, metallic or wallpaper, shows for everyone, and joiners get the current colours. Protocol 31 (`WallPaint`, `WallPainted`), `ShareBuilding`.
 - **Placing shelves and decorations:** placing, moving and storing shelves and decorations shows for everyone; a client's placing is done by the host, and joiners get the layout. Protocol 31 (`PieceSpawn`, `PieceMove`, `PieceGone`, `PiecesSynced`, actions 130 to 132), `ShareBuilding`.
@@ -54,6 +56,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
 
 ### Fixed
+- **Rebinding entities:** an entity the host binds again with the same kind, key and place keeps its actor instead of losing it for a frame.
 - **Saves made while a client carries something:** a save the host made while a client carried a delivery pallet lost the pallet's goods, and products in a client's hand were saved floating where the hand was. The host now saves again once clients have put everything down.
 - **Pallet lost at session end:** when the host ended the session while a client carried a delivery pallet, the goods were lost; they now go into the host's warehouse.
 - **Fuel delivery notification on clients:** the "Fuel delivery next to [STATION]" side notification now shows on clients while the host's tanker waits at the station tank, and goes when the pour ends.

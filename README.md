@@ -121,6 +121,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 | Quests | The host's quest lines, objectives and counts show for everyone. A client's own progress on a player objective (buying, clearing trash, reading a mail) is made in the host's game, and rewards are paid once, by the host. Customers served by a client count once, through the host's game. | none (always on) |
 | Mail | Mail read on the PC by any player is read for everyone, and the new mail notification goes away once nothing is unread. A player who joins later gets the read mail. | `CopyHostValues` |
 | Popularity | The host's popularity level and progress, copied every second. The number by the cash on a client's HUD follows it. | `CopyHostValues` |
+| Desync check | Every 10 s the host sends a summary of money, time, entities, shelves, the warehouse and the fuel tank. A client whose game stays different on a part for two checks logs it and gets that part from the host again. | none (always on) |
 
 ### Customers and money
 
