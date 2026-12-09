@@ -8,7 +8,7 @@ jobs:
   unit-tests:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # The tests only need ENet. RE-UE4SS pulls in private submodules (UEPseudo), so it is left out.
       - name: Fetch ENet
