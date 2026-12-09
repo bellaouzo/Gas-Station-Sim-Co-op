@@ -32,6 +32,7 @@
 #include "game/quests/MailShare.h"
 #include "game/quests/QuestShare.h"
 #include "game/quests/UnlockShare.h"
+#include "game/session/DesyncCheck.h"
 #include "game/shop/checkout/CheckoutWatch.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/delivery/DeliveryShare.h"
@@ -118,6 +119,8 @@ class SyncSystems
     SyncContext context(const core::Session& session, double now);
     void joined(SyncContext& ctx, const core::PlayerInfo& player);
     void left(SyncContext& ctx, const core::ev::RemoteLeft& e);
+    // host: sends one player these digest parts again, like joined() does without adding a puppet
+    void resync(SyncContext& ctx, core::PlayerId player, std::uint8_t parts);
 
     const platform::Config& m_config;
     Notices m_notices;
@@ -164,6 +167,7 @@ class SyncSystems
     UnlockShare m_unlocks;
     MailShare m_mail;
     EventShare m_events;
+    DesyncCheck m_desync{m_money, m_clock, m_shelves, m_warehouse, m_fuel_tank};
     // In tick order; stopped in reverse.
     std::vector<Entry> m_list;
     SyncRouter m_router;

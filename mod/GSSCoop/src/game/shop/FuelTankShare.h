@@ -21,6 +21,8 @@ class FuelTankShare final : public SyncSystem
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override;
 
+    std::optional<float> known_level() const { return m_sync.known(); }
+
   private:
     void on_delta(SyncContext& ctx, core::PlayerId from, const core::TankDeltaMsg& d); // host
     void on_level(SyncContext& ctx, const core::TankLevelMsg& level);                  // client

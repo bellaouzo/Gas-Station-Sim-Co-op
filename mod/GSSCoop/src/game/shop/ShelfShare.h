@@ -34,6 +34,8 @@ class ShelfShare final : public SyncSystem
     std::string dump() const override;
     void dump_state(std::vector<std::string>& out, double now) const override;
 
+    const core::StockReplica& stock() const { return m_stock; }
+
   private:
     void on_delta(SyncContext& ctx, core::PlayerId from, const core::ShelfDeltaMsg& d); // host
     void on_contents(const core::ShelfContentsMsg& contents);                           // client

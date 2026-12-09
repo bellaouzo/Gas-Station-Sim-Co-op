@@ -57,6 +57,7 @@ add_library(${TARGET} SHARED
     src/core/sync/QuestSync.cpp
     src/core/sync/RegisterWearSync.cpp
     src/core/sync/ServeClaims.cpp
+    src/core/sync/StateDigest.cpp
     src/core/sync/StatsSync.cpp
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
@@ -206,6 +207,7 @@ add_library(${TARGET} SHARED
     src/game/quests/UnlockTags.cpp
 
     src/game/session/ClientSaves.cpp
+    src/game/session/DesyncCheck.cpp
     src/game/session/NetStack.cpp
     src/game/session/SaveShare.cpp
     src/game/session/SaveSlotList.cpp

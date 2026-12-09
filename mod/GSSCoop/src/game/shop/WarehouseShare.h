@@ -38,6 +38,9 @@ class WarehouseShare final : public SyncSystem
     void expect_gain(const core::StockCounts& counts) { m_expected.expect(counts); }
     // client: what of them never showed up; stops expecting it
     core::StockCounts end_expected() { return m_expected.take_left(); }
+    bool expecting() const { return !m_expected.empty(); }
+
+    const core::StockReplica& stock() const { return m_stock; }
 
   private:
     void on_delta(SyncContext& ctx, core::PlayerId from, const core::WarehouseDeltaMsg& d); // host

@@ -34,7 +34,7 @@ template <class M> constexpr Direction direction_of()
                                  CheckoutResultMsg, ActionRequestMsg, ItemAnnounceMsg, ItemUpdateMsg, TruckDoorMsg,
                                  PalletDoneMsg, DeliveryOrderMsg, TankDeltaMsg, FuelOrderMsg, QuestReportMsg,
                                  LitterAnnounceMsg, BinFillMsg, RegisterWornMsg, WallPaintedMsg, MailOpenedMsg,
-                                 StationChangesMsg, StatAddedMsg, CarWashUsedMsg, CarWashProgressMsg>)
+                                 StationChangesMsg, StatAddedMsg, CarWashUsedMsg, CarWashProgressMsg, ResyncRequestMsg>)
     {
         return Direction::ToHost;
     }
@@ -48,7 +48,7 @@ template <class M> constexpr Direction direction_of()
                                  GameEventsMsg, RuinStateMsg, TrunkLootMsg, BinStateMsg, RegisterWearMsg, WallPaintMsg,
                                  PieceSpawnMsg, PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg, MailReadMsg,
                                  StationTotalsMsg, CarWashStateMsg, CarWashCarMsg, UnlockTagsMsg, WorkerSpawnMsg,
-                                 WorkerGoneMsg, WorkerEnergyMsg, WorkerRosterMsg>)
+                                 WorkerGoneMsg, WorkerEnergyMsg, WorkerRosterMsg, StateDigestMsg>)
 
     {
         return Direction::ToClient;

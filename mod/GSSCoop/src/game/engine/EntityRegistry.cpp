@@ -229,6 +229,13 @@ void EntityRegistry::on_bind(const core::EntityBindMsg& bind)
     {
         return;
     }
+    // A resync sends every bind again; unbinding a live match would leave the id without an actor until the
+    // next resolve, so messages for it in between would be dropped.
+    const core::EntityDesc* known = m_table.desc(bind.id);
+    if (known && actor(bind.id) && core::same_desc(*known, core::EntityDesc{bind.kind, bind.key, bind.pos}))
+    {
+        return;
+    }
     m_table.unbind(bind.id);
     m_actors.erase(bind.id);
     m_table.put(bind.id, core::EntityDesc{bind.kind, bind.key, bind.pos});

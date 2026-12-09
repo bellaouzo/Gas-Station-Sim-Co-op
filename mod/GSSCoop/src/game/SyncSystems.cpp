@@ -81,7 +81,11 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         // Clients skip their own event rolls with shared customers.
         {&m_events, [](const Config& c) { return c.share_customers; }, false},
         {&m_actions, [](const Config&) { return true; }, false},
+        // Compares what the systems above hold, so it goes last.
+        {&m_desync, [](const Config&) { return true; }, false},
     };
+    m_desync.on_resync(
+        [this](SyncContext& ctx, core::PlayerId player, std::uint8_t parts) { resync(ctx, player, parts); });
     m_customers.also_animate([this](core::EntityHandle pawn) { return m_worker_share.worker_id(pawn); });
     m_router.on<core::EntityBindMsg>(
         [this](SyncContext&, core::PlayerId, const core::EntityBindMsg& m) { m_entities.on_bind(m); });
@@ -263,6 +267,30 @@ void SyncSystems::joined(SyncContext& ctx, const core::PlayerInfo& player)
     for (const Entry& e : m_list)
     {
         e.system->on_join(ctx, player.id);
+    }
+}
+
+void SyncSystems::resync(SyncContext& ctx, core::PlayerId player, std::uint8_t parts)
+{
+    namespace part = core::digest_part;
+    if (parts & part::k_entities)
+    {
+        for (const auto& msg : m_entities.snapshot())
+        {
+            m_out.to_player(player, msg);
+        }
+    }
+    const std::pair<std::uint8_t, SyncSystem*> systems[] = {{part::k_money, &m_money},
+                                                            {part::k_time, &m_clock},
+                                                            {part::k_shelves, &m_shelves},
+                                                            {part::k_warehouse, &m_warehouse},
+                                                            {part::k_tank, &m_fuel_tank}};
+    for (const auto& [bit, system] : systems)
+    {
+        if (parts & bit)
+        {
+            system->on_join(ctx, player);
+        }
     }
 }
 
