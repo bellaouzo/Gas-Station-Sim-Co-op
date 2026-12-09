@@ -69,6 +69,8 @@ class Loopback
     {
     }
 
+    virtual ~Loopback() = default;
+
     Node& host() { return m_host; }
     Node& client(std::size_t i) { return *m_clients[i]; }
     static PeerId peer_of(std::size_t i) { return k_first_peer + static_cast<PeerId>(i); }
@@ -76,13 +78,21 @@ class Loopback
     std::size_t connect(std::string name, std::string map = {}, GameIdentity identity = SessionConfig{}.identity,
                         std::string room = {})
     {
+        const std::size_t i = open(std::move(name), std::move(map), std::move(identity), std::move(room));
+        pump();
+        return i;
+    }
+
+    // connects without delivering anything yet
+    std::size_t open(std::string name, std::string map = {}, GameIdentity identity = SessionConfig{}.identity,
+                     std::string room = {})
+    {
         m_clients.push_back(std::make_unique<Node>(Role::Client, std::move(name), map.empty() ? m_map : map,
                                                    std::move(identity), std::move(room)));
         m_open.push_back(true);
         const std::size_t i = m_clients.size() - 1;
         m_host.session.handle({Kind::Connected, peer_of(i), {}});
         client(i).session.handle({Kind::Connected, k_host_peer, {}});
-        pump();
         return i;
     }
 
@@ -104,6 +114,44 @@ class Loopback
         }
     }
 
+  protected:
+    // What a node's transport lets through this round. Node 0 is the host, node i + 1 is client i.
+    virtual std::vector<Sent> outgoing(std::size_t, FakeTransport& from) { return std::exchange(from.sent, {}); }
+    // what the node still holds for the peer, sent before the connection closes
+    virtual std::vector<Sent> held_for(std::size_t, PeerId) { return {}; }
+    virtual bool holding() const { return false; }
+
+    bool deliver_round()
+    {
+        // Like disconnect_later, a disconnect only lands after the sends queued before it.
+        const std::vector<std::size_t> drops = take_drops();
+        bool moved = !drops.empty();
+        for (auto& s : outgoing(0, m_host.transport))
+        {
+            moved |= to_client(std::move(s));
+        }
+        for (std::size_t i = 0; i < m_clients.size(); ++i)
+        {
+            for (auto& s : outgoing(i + 1, client(i).transport))
+            {
+                moved |= to_host(i, std::move(s));
+            }
+        }
+        for (const std::size_t i : drops)
+        {
+            for (auto& s : held_for(0, peer_of(i)))
+            {
+                to_client(std::move(s));
+            }
+            for (auto& s : held_for(i + 1, k_host_peer))
+            {
+                to_host(i, std::move(s));
+            }
+            drop_quiet(i);
+        }
+        return moved || holding();
+    }
+
   private:
     std::vector<std::size_t> take_drops()
     {
@@ -122,38 +170,27 @@ class Loopback
         return drops;
     }
 
-    bool deliver_round()
+    bool to_client(Sent s)
     {
-        // Like disconnect_later, a disconnect only lands after the sends queued before it.
-        const std::vector<std::size_t> drops = take_drops();
-        bool moved = !drops.empty();
-        for (auto& s : std::exchange(m_host.transport.sent, {}))
+        const std::size_t i = s.peer - k_first_peer;
+        CHECK(i < m_clients.size());
+        if (i >= m_clients.size() || !m_open[i])
         {
-            const std::size_t i = s.peer - k_first_peer;
-            CHECK(i < m_clients.size());
-            if (i < m_clients.size() && m_open[i])
-            {
-                client(i).session.handle({Kind::Received, k_host_peer, std::move(s.data)});
-                moved = true;
-            }
+            return false;
         }
-        for (std::size_t i = 0; i < m_clients.size(); ++i)
+        client(i).session.handle({Kind::Received, k_host_peer, std::move(s.data)});
+        return true;
+    }
+
+    bool to_host(std::size_t i, Sent s)
+    {
+        CHECK_EQ(s.peer, k_host_peer);
+        if (!m_open[i])
         {
-            for (auto& s : std::exchange(client(i).transport.sent, {}))
-            {
-                CHECK_EQ(s.peer, k_host_peer);
-                if (m_open[i])
-                {
-                    m_host.session.handle({Kind::Received, peer_of(i), std::move(s.data)});
-                    moved = true;
-                }
-            }
+            return false;
         }
-        for (const std::size_t i : drops)
-        {
-            drop_quiet(i);
-        }
-        return moved;
+        m_host.session.handle({Kind::Received, peer_of(i), std::move(s.data)});
+        return true;
     }
 
     void drop_quiet(std::size_t i)

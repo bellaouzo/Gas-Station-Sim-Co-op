@@ -10,6 +10,7 @@ add_library(${TARGET} SHARED
     src/core/HookTable.cpp
     src/core/Layout.cpp
     src/core/LogCategories.cpp
+    src/core/LossModel.cpp
     src/core/UiState.cpp
 
     src/core/protocol/Protocol.cpp
@@ -81,6 +82,7 @@ add_library(${TARGET} SHARED
 
     src/net/EnetThread.cpp
     src/net/EnetTransport.cpp
+    src/net/LossyTransport.cpp
     src/net/MultiTransport.cpp
     src/net/SteamLobby.cpp
     src/net/SteamTransport.cpp

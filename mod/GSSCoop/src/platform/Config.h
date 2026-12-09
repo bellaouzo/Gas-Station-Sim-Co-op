@@ -47,6 +47,9 @@ struct Config
     bool always_hide_own_customers{false};
     bool host_tools{false};        // HostTools, or GSSCOOP_HOST_TOOLS=1
     std::string host_tools_backup; // HostToolsBackup: a SaveGames_backup_* folder name
+    int net_lag_ms{};
+    int net_loss_percent{};
+    int net_duplicate_percent{};
 
     bool migrated{}; // an old-style file was rewritten in the current layout; the old one is kept beside it
 };

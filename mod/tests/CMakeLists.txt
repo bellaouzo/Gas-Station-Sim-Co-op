@@ -82,11 +82,15 @@ add_executable(GSSCoopTests
     test_worker_energy.cpp
     test_worker_plans.cpp
     test_workers.cpp
+    test_lossy_model.cpp
+    test_lossy_session.cpp
+    test_lossy_transport.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/Layout.cpp"
     "${COOP_SRC}/core/LogCategories.cpp"
+    "${COOP_SRC}/core/LossModel.cpp"
     "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/protocol/Protocol.cpp"
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"
@@ -153,6 +157,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/tools/UnlockPresets.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"
+    "${COOP_SRC}/net/LossyTransport.cpp"
     "${COOP_SRC}/net/MultiTransport.cpp"
     "${COOP_SRC}/net/SteamLobby.cpp"
     "${COOP_SRC}/net/SteamTransport.cpp"

@@ -1,6 +1,7 @@
 #include "NetStack.h"
 
 #include "common/Ini.h"
+#include "common/Platform.h"
 #include "core/Version.h"
 #include "game/engine/Log.h"
 #include "platform/steam/SteamApi.h"
@@ -61,6 +62,9 @@ std::optional<std::uint64_t> steam_id_from_address(std::string_view address)
 
 NetStack::NetStack(const platform::Config& config) : m_pref(transport_pref(config.transport)), m_port(config.port)
 {
+    const double lag = config.net_lag_ms / 1000.0;
+    m_loss = core::LossPolicy{0, lag, lag / 2, static_cast<double>(config.net_loss_percent),
+                              static_cast<double>(config.net_duplicate_percent)};
     m_launch_lobby = net::SteamLobby::lobby_from_command_line(GetCommandLineW());
     m_identity.mod_version = core::k_mod_version;
 }
@@ -73,6 +77,7 @@ NetStack::~NetStack()
 void NetStack::shutdown()
 {
     stop();
+    m_lossy.reset(); // it holds a reference to the Steam transport about to go
     m_enet.stop();
     forget_steam();
     platform::steam::shutdown();
@@ -160,7 +165,7 @@ core::Transport* NetStack::start_host(const std::string& room, bool by_code, std
         return nullptr;
     }
     error.clear();
-    return &m_multi;
+    return maybe_lossy(m_multi);
 }
 
 core::Transport* NetStack::start_client(std::uint64_t host_steam_id, const std::string& address, std::string& error)
@@ -182,13 +187,30 @@ core::Transport* NetStack::start_client(std::uint64_t host_steam_id, const std::
             return nullptr;
         }
         m_using_steam = true;
-        return m_steam.get();
+        return maybe_lossy(*m_steam);
     }
     if (!m_enet.start_client(address, m_port, error))
     {
         return nullptr;
     }
-    return &m_enet;
+    return maybe_lossy(m_enet);
+}
+
+core::Transport* NetStack::maybe_lossy(core::Transport& inner)
+{
+    m_lossy.reset();
+    if (!m_loss.active())
+    {
+        return &inner;
+    }
+    core::LossPolicy policy = m_loss;
+    policy.seed = static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+    m_lossy.emplace(inner, policy, [] { return platform::now_seconds(); });
+    log_warn("net", std::format("simulating a bad connection on what we send: {} ms lag, {} ms jitter, {}% loss, "
+                                "{}% duplicates (seed {})",
+                                policy.lag * 1000, policy.jitter * 1000, policy.loss_percent, policy.duplicate_percent,
+                                policy.seed));
+    return &*m_lossy;
 }
 
 void NetStack::stop()
@@ -202,6 +224,10 @@ void NetStack::stop()
 
 void NetStack::stop_transports()
 {
+    if (m_lossy)
+    {
+        m_lossy->stop(); // sends what it still holds, such as a Goodbye
+    }
     m_multi.stop();
     m_enet.stop();
     if (m_steam)

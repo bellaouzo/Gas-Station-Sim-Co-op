@@ -4,6 +4,7 @@
 #include "core/protocol/Protocol.h"
 #include "core/Transport.h"
 #include "net/EnetTransport.h"
+#include "net/LossyTransport.h"
 #include "net/MultiTransport.h"
 #include "net/SteamLobby.h"
 #include "net/SteamTransport.h"
@@ -82,6 +83,8 @@ class NetStack
   private:
     void try_steam(double now);
     void forget_steam();
+    // the transport itself, or a LossyTransport over it when the ini asks for a bad connection
+    core::Transport* maybe_lossy(core::Transport& inner);
 
     TransportPref m_pref;
     std::uint16_t m_port;
@@ -90,6 +93,8 @@ class NetStack
     std::unique_ptr<net::SteamTransport> m_steam;
     std::unique_ptr<net::SteamLobby> m_lobby;
     net::MultiTransport m_multi;
+    core::LossPolicy m_loss;
+    std::optional<net::LossyTransport> m_lossy;
     std::optional<std::uint64_t> m_launch_lobby;
     core::GameIdentity m_identity;
     double m_next_steam_try{};

@@ -2,6 +2,7 @@
 
 #include "common/Ini.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <system_error>
 #include <utility>
@@ -97,6 +98,13 @@ HostTools=off
 ; The SaveGames_backup_ folder beside SaveGames that the Host tools' restore button puts back. Leave it
 ; empty to pick from every backup.
 HostToolsBackup=
+; Hold back everything this game sends by about this many milliseconds, to try a slow connection. Position
+; updates vary by half that either way, so some arrive out of order.
+NetLagMs=0
+; Throw away this share of the position updates and other unreliable packets this game sends.
+NetLossPercent=0
+; Send this share of the unreliable packets twice.
+NetDuplicatePercent=0
 )";
 
 constexpr const char* k_missing = "\x01";
@@ -253,6 +261,9 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.always_hide_own_customers = switch_on(path, L"Debug", L"AlwaysHideOwnCustomers", c.always_hide_own_customers);
     c.host_tools = switch_on(path, L"Debug", L"HostTools", c.host_tools) || env_is_one("GSSCOOP_HOST_TOOLS");
     c.host_tools_backup = ini_string(path, L"Debug", L"HostToolsBackup", c.host_tools_backup);
+    c.net_lag_ms = std::clamp(ini_int(path, L"Debug", L"NetLagMs", 0), 0, 10000);
+    c.net_loss_percent = std::clamp(ini_int(path, L"Debug", L"NetLossPercent", 0), 0, 100);
+    c.net_duplicate_percent = std::clamp(ini_int(path, L"Debug", L"NetDuplicatePercent", 0), 0, 100);
     return c;
 }
 
