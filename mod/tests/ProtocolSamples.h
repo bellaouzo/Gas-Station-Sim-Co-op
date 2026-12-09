@@ -261,6 +261,10 @@ inline std::vector<core::Message> every_message()
                          WorkerJob{k_job_none, false, ""}}},
              WorkerPlan{32, 0, false, 1, 0.f, {}}}},
         WorkerRosterMsg{},
+        StateDigestMsg{
+            StateDigest{digest_part::k_all, 1234.56f, 14500, 42, 0xdeadbeef, 0x12345678, 0x9abcdef0, 812.5f}},
+        StateDigestMsg{},
+        ResyncRequestMsg{digest_part::k_shelves | digest_part::k_money},
     };
 }
 

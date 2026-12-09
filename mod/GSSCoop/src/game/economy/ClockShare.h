@@ -3,6 +3,7 @@
 #include "game/engine/CachedObject.h"
 #include "game/SyncSystem.h"
 
+#include <cstdint>
 #include <optional>
 
 namespace RC::Unreal
@@ -23,6 +24,9 @@ class ClockShare final : public SyncSystem
     void stop() override;
     void tick(SyncContext& ctx) override;                       // host
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+
+    // the game clock in minutes, or nullopt while it can't be read
+    std::optional<std::int64_t> total_minutes(double now);
 
   private:
     void on_sync(const core::TimeSyncMsg& host, double now); // client

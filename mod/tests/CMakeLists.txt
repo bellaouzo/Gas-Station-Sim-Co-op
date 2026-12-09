@@ -76,6 +76,7 @@ add_executable(GSSCoopTests
     test_mail.cpp
     test_layout.cpp
     test_logging.cpp
+    test_state_digest.cpp
     test_stats.cpp
     test_car_wash.cpp
     test_unlocks.cpp
@@ -130,6 +131,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/QuestSync.cpp"
     "${COOP_SRC}/core/sync/RegisterWearSync.cpp"
     "${COOP_SRC}/core/sync/ServeClaims.cpp"
+    "${COOP_SRC}/core/sync/StateDigest.cpp"
     "${COOP_SRC}/core/sync/StatsSync.cpp"
     "${COOP_SRC}/core/sync/StockReplica.cpp"
     "${COOP_SRC}/core/sync/StockSync.cpp"

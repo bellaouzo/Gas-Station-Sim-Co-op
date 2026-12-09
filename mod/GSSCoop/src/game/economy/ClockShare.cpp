@@ -131,6 +131,15 @@ void ClockShare::on_join(SyncContext& ctx, core::PlayerId id)
     }
 }
 
+std::optional<std::int64_t> ClockShare::total_minutes(double now)
+{
+    if (const auto t = m_running ? read(now) : std::nullopt)
+    {
+        return core::total_minutes(clock_of(*t));
+    }
+    return std::nullopt;
+}
+
 void ClockShare::on_sync(const core::TimeSyncMsg& host, double now)
 {
     if (!m_running)

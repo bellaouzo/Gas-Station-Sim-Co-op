@@ -3,6 +3,8 @@
 #include "game/SyncSystem.h"
 #include "Wallet.h"
 
+#include <optional>
+
 namespace gsscoop::game
 {
 
@@ -16,6 +18,9 @@ class MoneyShare final : public SyncSystem
     void stop() override;
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override;
+
+    std::optional<float> known_balance() const { return m_sync.known(); }
+    bool holding() const { return m_sync.held().has_value(); }
 
   private:
     void on_delta(SyncContext& ctx, core::PlayerId from, float delta); // host

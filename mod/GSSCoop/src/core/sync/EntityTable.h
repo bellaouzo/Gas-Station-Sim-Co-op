@@ -21,6 +21,11 @@ struct EntityDesc
     Vec3 pos;
 };
 
+inline bool same_desc(const EntityDesc& a, const EntityDesc& b)
+{
+    return a.kind == b.kind && a.key == b.key && a.pos.x == b.pos.x && a.pos.y == b.pos.y && a.pos.z == b.pos.z;
+}
+
 // Handles are opaque to core; the game layer uses the actor's address.
 using EntityHandle = std::uint64_t;
 

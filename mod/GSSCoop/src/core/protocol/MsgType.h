@@ -103,6 +103,8 @@ enum class MsgType : std::uint8_t
     StationTotals = 250,
     StationChanges = 251,
     StatAdded = 252,
+    StateDigest = 253,
+    ResyncRequest = 254,
 };
 
 } // namespace gsscoop::core

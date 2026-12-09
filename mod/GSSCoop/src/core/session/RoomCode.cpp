@@ -1,5 +1,7 @@
 #include "RoomCode.h"
 
+#include "core/Hash.h"
+
 #include <format>
 
 namespace gsscoop::core
@@ -46,12 +48,7 @@ bool room_matches(std::string_view host_room, std::string_view client_room)
 std::string room_code_key(std::string_view code)
 {
     // FNV-1a, salted so the key isn't a hash anyone else uses for the same text
-    std::uint64_t hash = 0xcbf29ce484222325ull;
-    for (const char c : "gsscoop-room:" + normalize_room_code(code))
-    {
-        hash = (hash ^ static_cast<std::uint8_t>(c)) * 0x100000001b3ull;
-    }
-    return std::format("{:016x}", hash);
+    return std::format("{:016x}", Fnv1a{}.add("gsscoop-room:").add(normalize_room_code(code)).value());
 }
 
 } // namespace gsscoop::core
