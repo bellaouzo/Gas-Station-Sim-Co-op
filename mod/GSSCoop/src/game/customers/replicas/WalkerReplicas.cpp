@@ -33,6 +33,19 @@ void set_hidden(UObject* actor, bool hidden)
     static_cast<AActor*>(actor)->SetActorEnableCollision(!hidden);
 }
 
+// The speech bubble listens to the same dialog event as the head, but in the pawn's Blueprint, which
+// a replay on the head's animation Blueprint doesn't reach (docs/systems/customers.md).
+void show_dialog(UObject* actor, std::int32_t dialog)
+{
+    FunctionCall get(field_object(actor, STR("Dialog3D")), STR("GetUserWidgetObject"));
+    UObject* widget = get.invoke() ? get.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    FunctionCall call(widget, STR("OnCharacterDialogStart"));
+    if (call.valid() && call.set<std::int32_t>("DialogID", dialog) && call.set<UObject*>("AICharacterBase", actor))
+    {
+        call.invoke();
+    }
+}
+
 } // namespace
 
 void WalkerReplicas::add(const core::CustomerSpawnMsg& spawn)
@@ -162,6 +175,10 @@ void WalkerReplicas::play(const core::CustomerAnimMsg& anim)
         {
             call.invoke();
         }
+    }
+    if (!action)
+    {
+        show_dialog(actor, anim.anim);
     }
 }
 

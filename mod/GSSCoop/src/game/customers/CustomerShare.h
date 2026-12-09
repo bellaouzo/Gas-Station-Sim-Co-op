@@ -7,6 +7,7 @@
 #include "core/sync/CustomerTasks.h"
 #include "core/sync/ItemMotion.h"
 #include "game/customers/replicas/CustomerReplicas.h"
+#include "game/mirror/CustomerLookup.h"
 #include "game/SyncSystem.h"
 
 #include <functional>
@@ -30,7 +31,7 @@ namespace gsscoop::game
 class EntityRegistry;
 class HookRegistry;
 
-class CustomerShare final : public SyncSystem
+class CustomerShare final : public SyncSystem, public CustomerLookup
 {
   public:
     void install(HookRegistry& hooks) override;
@@ -53,9 +54,9 @@ class CustomerShare final : public SyncSystem
     void also_animate(std::function<core::NetId(core::EntityHandle)> id_of) { m_other_id = std::move(id_of); }
     // Host: a customer's pawn and its id.
     RC::Unreal::UObject* host_customer(core::NetId id) const;
-    core::NetId customer_id(RC::Unreal::UObject* pawn) const;
+    core::NetId customer_id(RC::Unreal::UObject* pawn) const override;
     // Client: a host customer's replica and its id.
-    RC::Unreal::UObject* replica(core::NetId id) const { return m_replicas.actor(id); }
+    RC::Unreal::UObject* replica(core::NetId id) const override { return m_replicas.actor(id); }
     core::NetId replica_id(RC::Unreal::UObject* actor) const { return m_replicas.id_of(actor); }
     // Client: the replica of a host customer's car, if it came by car.
     RC::Unreal::UObject* replica_car(core::NetId id) const;

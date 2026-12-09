@@ -1,6 +1,7 @@
 #pragma once
 #include "core/protocol/MirrorMessages.h"
 #include "core/protocol/Protocol.h"
+#include "CustomerLookup.h"
 #include "game/SyncSystem.h"
 #include "MirrorTargets.h"
 #include "platform/Config.h"
@@ -31,8 +32,11 @@ class HookRegistry;
 class CallForward final : public SyncSystem
 {
   public:
-    // config must outlive this
-    explicit CallForward(const platform::Config& config) : m_config(config) {}
+    // config and customers must outlive this
+    CallForward(const platform::Config& config, const CustomerLookup& customers)
+        : m_config(config), m_customers(customers)
+    {
+    }
 
     // once, when the mod loads; only switched-on entries get hooks
     void install(HookRegistry& hooks) override;
@@ -68,6 +72,7 @@ class CallForward final : public SyncSystem
     void problem(std::uint16_t index, Problem kind, const std::string& what);
 
     const platform::Config& m_config;
+    const CustomerLookup& m_customers;
     std::vector<bool> m_active;
     std::vector<std::vector<std::string>> m_keep_default;
     // one per listed call in progress on the host, innermost last; empty when it isn't sent

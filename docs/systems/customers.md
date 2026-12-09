@@ -114,7 +114,7 @@ UE4SS can't cancel a call; `HookRegistry::block` skips Blueprint functions in `P
 | `ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature` | block (client) | Planned: the client's exit trigger destroys replica cars and riders |
 | `00_MaskBack_C:RandomAwards` | block (client) | **Shipped** (`ClientAuthority`): replica trunks roll nothing. The host reads its trunks by polling instead of a post hook (see "Implemented: trunk loot") |
 | `00_MaskBack_C:OpenMask` | block (client, replicas) / pre (host) | **Shipped** (`TrunkShare`): a client's open waits for the host's leave; the host marks a trunk its own player opened as looted |
-| `GSSGameState:UpdateHappyAngry` | post (host) | Planned: popularity, or a field mirror of `HappyAmount` / `PopularityLevel` |
+| `GSSGameState:UpdateHappyAngry` | none (popularity) / post (host, mood face) | **Shipped** for the value: field mirror of `RenownPopularity.RenownProgress` / `RenownLevel` (`MirrorTables.cpp`), refreshed with `UpdateHappyAngry(0)`. Planned: a host post hook for the face over the customer (`satisfaction.md`) |
 | `AIHumanBase_BP_C:ReceiveTick` | block (client, replicas) | Only if replicas litter (see the open questions). It is the Blueprint caller of `AICharacterBase:SpawnTrashByCustomer` |
 
 ## Authority plan
@@ -128,7 +128,7 @@ UE4SS can't cancel a call; `HookRegistry::block` skips Blueprint functions in `P
 | Task, target, assistant, result | host | Read `CustomerTask` (shipped): queue order, HUD queue counts |
 | Checkout and fuelling outcome, money, popularity | host | Run the minigame locally on a staged replica, skip `Task Result`, send `CheckoutResult` (shipped). The host pays and finishes the task |
 | Who serves a customer | host | Ask with the Serve action when a checkout starts and stops (shipped, protocol 26). The host sets the client's puppet as the task's assistant, or refuses if the host player, an employee or another client serves it |
-| Popularity (`RenownPopularity.RenownProgress`, `RenownLevel`) | host | Field mirror row in `MirrorTables.cpp` (protocol 25, on with `CopyHostValues`), no update function yet |
+| Popularity (`RenownPopularity.RenownProgress`, `RenownLevel`) | host | Field mirror row in `MirrorTables.cpp` (protocol 25, on with `CopyHostValues`); the client then calls `UpdateHappyAngry` with a count of 0 to redraw the HUD. Moods, tips and complaints: `satisfaction.md` |
 | Trunk loot, lock difficulty, lockpicks | host | Skip the local roll, write the host's trunk onto the replica (`TrunkLoot`), loot through the host (action 80) and report lock changes (action 81). Shipped, untested in game |
 | Despawn | host | Destroy on `CustomerGone` (shipped). Planned: skip the local exit overlap |
 | Car lamps, horn, per-customer mood widget | host | Planned: call forwarding (`ADDING.md`) |
@@ -148,6 +148,7 @@ Wire formats are in `docs/protocol.md`.
 - **Seated customers (`CustomerAnimState`):** pose flags carry "attached to its car" (bit 1), the anim Blueprint's `Vehicle` / `Ground` / `bCarEnterFinished` (bits 2-4) and the pawn's `MovementType` (bits 5-6). The client attaches the replica to the replica car, checks these every frame and writes any that differ (montage notifies can change them), and zeroes its velocity while seated. Calling `VehicleEnteringFinished` on a replica moved it to the world origin, so only the flag is set. Raw data: `research/probe/2026-12-01_carwatch_*`, `2026-12-01_animdump_*`.
 - **The client's own customers:** the save brings back the customers a client had. `CustomerReplicas` calls `DestroySelf` on every non-employee `AI_Human_C` pawn and destroys its car while showing replicas: every second for the first 10 s, then every 10 s.
 - **Tasks:** the host polls `CurrentActiveTask`, `TargetActor`, the task's `Assistant`, `TaskResult` and `FuelAmount` five times a second and sends `CustomerTask` on change. Polling avoids hooking natives the game also calls from C++.
+- **Speech bubbles and missing products (protocol 33):** a replica's dialog replay also calls `WBP_3D_Dialog_C:OnCharacterDialogStart` on its `Dialog3D` widget, since the bubble and voice listen to the pawn's dialog event, which the head's anim Blueprint replay doesn't reach (`customer-visit-angry.log` 105.054). `AIHumanBase_BP_C:CustomerProductNotFound` is a forwarded call row on `Target::Customers` (`CallForward`, `CustomerLookup`), replayed on the replica so the missing-product icon shows. The frustrated montage already came through `CustomerMontage`.
 - **Queue notifications (`QueueNotifications`):** both sides set the register and fuel side notifications to the host's counts through `SideNotification:UpdateNotification`.
 
 ### Implemented: serving host customers (protocols 18, 21, 22; `game/shop/checkout/`)

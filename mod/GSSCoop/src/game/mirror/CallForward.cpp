@@ -147,11 +147,15 @@ std::optional<core::ForwardedCallMsg> CallForward::capture(std::uint16_t index, 
     if (entry.target == Target::Entities)
     {
         msg.entity = m_entities ? m_entities->id_of(call.self()) : core::k_no_entity;
-        if (msg.entity == core::k_no_entity)
-        {
-            problem(index, NotEntity, "ran on an object that isn't a shared entity; not sent");
-            return std::nullopt;
-        }
+    }
+    else if (entry.target == Target::Customers)
+    {
+        msg.entity = m_customers.customer_id(call.self());
+    }
+    if (entry.target != Target::Singleton && msg.entity == core::k_no_entity)
+    {
+        problem(index, NotEntity, "ran on an object that isn't a shared entity; not sent");
+        return std::nullopt;
     }
     const auto params = function_params(call.function());
     const auto& keep = m_keep_default[index];
@@ -234,7 +238,7 @@ UObject* CallForward::target(EntityRegistry& entities, std::uint16_t index, core
         }
         return obj;
     }
-    UObject* obj = entities.actor(entity);
+    UObject* obj = entry.target == Target::Customers ? m_customers.replica(entity) : entities.actor(entity);
     if (!obj)
     {
         problem(index, NoTarget, std::format("entity {} isn't resolved here; dropped", entity));

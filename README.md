@@ -109,7 +109,7 @@ Your own saves are safe as a client. Joining backs up your saves before the host
 
 ## What syncs
 
-Current as of protocol 32. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
+Current as of protocol 33. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
 
 ### Players and the session
 
@@ -128,7 +128,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 
 | What | How it works | Setting |
 |---|---|---|
-| Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. While a client checks out a host customer, the host's game marks that customer as being served by the client. The money for a client's fuel fill still comes from the client's game, capped by the host at twice the litres times its own price. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers` |
+| Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), with the same speech bubbles and missing-product icons, and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. While a client checks out a host customer, the host's game marks that customer as being served by the client. The money for a client's fuel fill still comes from the client's game, capped by the host at twice the litres times its own price. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers`, `RepeatHostEvents` |
 | Customer cars | A parked car's doors, fuel cap and hood can be used on every machine, and its lamps, alarm and open hood match the host's. | `ShareCustomers` |
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
 | Station stats | The host's register, fuel and garage earnings, fuel spent, money earned and spent, and throw record are copied to everyone. What a client's own game adds is sent to the host and counted once, and a client's stat counters (register, lockpicking, painting, decorations) also count in the host's challenges. | `ShareStats` |
@@ -183,7 +183,7 @@ Current as of protocol 32. Each row can be switched off in the `[Sharing]` part 
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 32 |
+| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 33 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
 

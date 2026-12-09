@@ -33,6 +33,9 @@ constexpr FieldEntry k_fields[] = {
 // instigator is an object in the host's world that may not exist on the client.
 constexpr CallEntry k_calls[] = {
     {"/Script/GSS2.TrafficManagerSubsystem:SetFuelSellPrice", Target::Singleton, false, "ActionInstigator", nullptr},
+    // docs/systems/customers.md: the icon of the products a customer couldn't find, over its head.
+    {"/Game/Blueprints/AICharacters/AIHumanBase_BP.AIHumanBase_BP_C:CustomerProductNotFound", Target::Customers, false,
+     "", &platform::Config::share_customers},
 };
 
 } // namespace
