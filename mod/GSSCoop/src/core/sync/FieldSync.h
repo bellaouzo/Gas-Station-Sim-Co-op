@@ -43,6 +43,10 @@ class FieldSync
     std::vector<FieldValuesMsg> take_held();
     bool holding() const { return !m_held.empty(); }
 
+    // client: the host's latest value of every field written here, so this game's own changes can be put back
+    void applied(const FieldValuesMsg& msg);
+    std::vector<FieldValuesMsg> host_values() const;
+
     void clear();
 
   private:
@@ -54,6 +58,7 @@ class FieldSync
     std::map<std::uint16_t, double> m_next;
     std::map<Key, Values> m_sent;
     std::map<Key, Values> m_held;
+    std::map<Key, Values> m_applied;
 };
 
 } // namespace gsscoop::core

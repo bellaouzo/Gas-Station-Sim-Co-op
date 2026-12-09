@@ -1,15 +1,19 @@
 #include "ClientAuthority.h"
 
+#include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 
 #include <format>
 #include <iterator>
+#include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
 {
 namespace
 {
+
+using namespace RC::Unreal;
 
 constexpr const char* k_system = "suppress";
 
@@ -17,6 +21,7 @@ struct RuleDef
 {
     std::string_view path;
     std::string_view what;
+    std::string_view ai_param{}; // if set, skipped only when this actor parameter is a customer or worker
 };
 
 // A system's rules only belong here once the host replicates that system, otherwise the client just
@@ -50,6 +55,21 @@ constexpr RuleDef k_rules[] = {
      "exit point removing a car"},
     // The host's pump trash comes as litter; a client's own counter is also kept at 0 (CarWashShare).
     {"/Script/GSS2.CarWash:SpawnTrash", "car wash pump trash"},
+    // Popularity is the host's (docs/systems/satisfaction.md). Customers and workers here are copies of the
+    // host's, so their dirt must not cost popularity a second time, and a level reached here only by drift
+    // must not pay its rewards.
+    {"/Game/Blueprints/Items/TrashItems/00_TrashItem.00_TrashItem_C:OnAiCharacterOverlap",
+     "customer stepping in trash"},
+    {"/Game/Blueprints/Buildings/A_Decoration/"
+     "TrashBinSmall_BP.TrashBinSmall_BP_C:BndEvt__Box_0_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__"
+     "DelegateSignature",
+     "customer at a full trash bin", "OtherActor"},
+    {"/Game/Blueprints/Interactables/"
+     "SewerManhole_01_BP.SewerManhole_01_BP_C:BndEvt__Box_0_K2Node_ComponentBoundEvent_2_"
+     "ComponentBeginOverlapSignature__DelegateSignature",
+     "customer at an open manhole", "OtherActor"},
+    {"/Game/Blueprints/GSSGameState_BP.GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0",
+     "popularity level-up rewards"},
 };
 
 } // namespace
@@ -60,12 +80,19 @@ void ClientAuthority::install(HookRegistry& hooks)
     m_rules.reserve(std::size(k_rules));
     for (const auto& def : k_rules)
     {
-        m_rules.push_back(Rule{def.path, def.what});
+        m_rules.push_back(Rule{def.path, def.what, def.ai_param});
     }
     // m_rules never grows after this, so the references captured below stay valid.
     for (Rule& rule : m_rules)
     {
-        hooks.block(rule.path, k_system, [this, &rule](HookCall&) { return on_call(rule); });
+        hooks.block(rule.path, k_system, [this, &rule](HookCall& call) {
+            if (!rule.ai_param.empty() &&
+                !is_a(call.get<UObject*>(rule.ai_param).value_or(nullptr), STR("AICharacterBase")))
+            {
+                return false;
+            }
+            return on_call(rule);
+        });
     }
 }
 

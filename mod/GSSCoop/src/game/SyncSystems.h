@@ -7,6 +7,7 @@
 #include "game/building/ToggleShare.h"
 #include "game/building/WallPaintShare.h"
 #include "game/customers/ClientAuthority.h"
+#include "game/customers/CustomerMoods.h"
 #include "game/customers/CustomerShare.h"
 #include "game/customers/QueueNotifications.h"
 #include "game/customers/TrunkShare.h"
@@ -144,6 +145,7 @@ class SyncSystems
     ToolCarry m_tools{m_puppets};
     CustomerShare m_customers;
     VehicleStateShare m_vehicle_states{m_customers};
+    CustomerMoods m_moods{m_customers};
     WorkerFreeze m_workers;
     WorkerShare m_worker_share;
     WorkerStats m_worker_stats{m_worker_share};

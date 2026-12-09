@@ -85,6 +85,8 @@ inline std::vector<core::Message> every_message()
         AiTransformsMsg{11, 13.5, {AiPose{7, {1, 2, 3}, {0, 0, 0}, k_pose_hidden | k_pose_movement_mask}}},
         CustomerAnimMsg{7, CustomerAnimKind::Action, 3},
         CustomerAnimMsg{7, CustomerAnimKind::Dialog, -1},
+        CustomerMoodMsg{7, 1, -5, 5, true, 3, "SHOP_CUSTOMER_SERVED"},
+        CustomerMoodMsg{8, -1, 0, 0, false, 0, ""},
         CustomerMontageMsg{7, "CharacterMesh0", "/Game/Anims/Enter.Enter", 1.5f, 0.25f},
         CustomerTaskMsg{7, "GoToCash_C", 40, 3, 2, 45.5f},
         CustomerTaskMsg{8, "Wander_C", k_no_entity, k_no_player, 0, 0.f},

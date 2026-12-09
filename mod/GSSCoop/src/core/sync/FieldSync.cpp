@@ -134,11 +134,31 @@ std::vector<FieldValuesMsg> FieldSync::take_held()
     return out;
 }
 
+void FieldSync::applied(const FieldValuesMsg& msg)
+{
+    Values& kept = m_applied[{msg.entry, msg.entity}];
+    for (const auto& value : msg.values)
+    {
+        kept[value.index] = value.text;
+    }
+}
+
+std::vector<FieldValuesMsg> FieldSync::host_values() const
+{
+    std::vector<FieldValuesMsg> out;
+    for (const auto& [key, values] : m_applied)
+    {
+        out.push_back(to_msg(key, values));
+    }
+    return out;
+}
+
 void FieldSync::clear()
 {
     m_next.clear();
     m_sent.clear();
     m_held.clear();
+    m_applied.clear();
 }
 
 } // namespace gsscoop::core

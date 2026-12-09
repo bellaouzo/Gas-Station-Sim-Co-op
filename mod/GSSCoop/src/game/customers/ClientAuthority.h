@@ -21,6 +21,7 @@ class ClientAuthority
     {
         std::string_view path;
         std::string_view what;
+        std::string_view ai_param;
         std::uint64_t blocked{};
     };
 

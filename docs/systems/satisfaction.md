@@ -1,6 +1,6 @@
 # Customer satisfaction, tips and complaints
 
-> **Status:** mapped. Station popularity syncs (field mirror, host owns). The complaint bubble and voice and the missing-product icon are being added to replicas (protocol 33, uncommitted at the time of writing). Not synced yet: the mood face over each customer, client-local popularity changes. Trace-pending: tip sizes and whether `TotalMoney` includes them, the angry `Count`, dirt and trash moods, what a client changes locally.
+> **Status:** syncing. Station popularity, the mood face over each customer, the complaint bubble and voice and the missing-product icon sync (protocol 33); a client's own popularity changes are put back and its dirt overlaps and level-up rewards skipped. Not yet: client-caused popularity, tip stats, the "+$" over replicas (P2). Trace-pending: tip sizes and whether `TotalMoney` includes them, the angry `Count`, dirt and trash moods, what a client changes locally.
 > **Sources:** `research/traces/2026-12-01_register-checkout-params.log`, `2026-12-01_register-checkout.log`, `2026-12-01_customer-visit-angry.log`, `2026-12-01_fuel-up-with-payment.log`, `2026-12-03_host-station-open.log`, `2026-12-02_fuel-price-board-apply-reset.log`; dump build `research/dumps/build-22000268-full` (`CXXHeaderDump`, `UHTHeaderDump`, `bytecode/`). Builds on `money.md`, `customers.md`, `shop.md`, `fuel.md`, `maintenance.md`, `stats.md`, `quests.md`.
 > **Needed by:** "Satisfaction, tips and complaints".
 
@@ -123,10 +123,16 @@ Tips have no state: the amount lives only in the call arguments.
 - Visit outcome, money (tip included if it is in `TotalMoney`) and the popularity point for client-served customers: `CheckoutResult` (`core/protocol/CustomerMessages.h:197-214`), settled by `CheckoutHost` with `OnFinishedTask` (`game/shop/checkout/CheckoutHost.cpp:192-198`).
 - The tip popup for the player who served: their own minigame shows it.
 - Stats from `CashShop_BP_C`'s `AddValue`: `StatsShare` (`stats.md`).
-- The angry head animation on replicas: `CustomerAnim`. The bubble and voice (`show_dialog`) and the missing-product icon (`CustomerProductNotFound` call row) are in the working tree for protocol 33.
+- The angry head animation on replicas: `CustomerAnim`. The bubble and voice (`WalkerReplicas::show_dialog`) and the missing-product icon (`CustomerProductNotFound` call row on `Target::Customers`), protocol 33.
 - Worker `TotalHappy` / `TotalAngry`.
 
-### Double-popularity risk
+### Implemented: faces and the host's popularity (protocol 33)
+
+- **Mood face (`game/customers/CustomerMoods`):** the host post-hooks `TestScalingWidget_C:UpdateHappy` and keeps only the call whose `Instaginator` is the face's own `AICharREF` and a shared customer, then sends its arguments as `CustomerMood`. The client calls `UpdateHappy` on the replica's `Test3DWidget` with the replica as the instigator, setting `AICharREF` first if the face has none.
+- **Drift (`FieldMirror`, `core/sync/FieldSync`):** a client keeps the host's latest text of every mirrored field and checks it once a second; a field its own game changed is written back and the row's update function runs. This covers changes with no hookable call, such as the pump closing. Applies to every field row, since the host owns all of them.
+- **Skipped on clients (`ClientAuthority`):** `00_TrashItem_C:OnAiCharacterOverlap`, the `TrashBinSmall_BP_C` and `SewerManhole_01_BP_C` box overlaps when the other actor is an `AICharacterBase`, and `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0`. A rule can now name an actor parameter, and is then skipped only for customers and workers.
+
+### Double-popularity risk (before protocol 33)
 
 Replicas are full `AIHumanBase_BP_C` pawns with collision on (`WalkerReplicas.cpp:33`), and `AIHumanBase_BP_C:ReceiveTick` is not blocked. So on a client, trash, small bins, manholes and maybe stains can reach `UpdateCharacterDirtyStatus` on a replica, and a client player can hurt one. Any popularity change these make is local: nothing reports popularity to the host. The mirror only writes when the host's value changes, so the client's bar stays off by those points until the host's next change, and a client can count the same dirt event the host already counted. If a local change crosses a level, the client may run `OnHappyAngryPopularityLevelUp` (stream levels, rewards) on its own. The value the host keeps is never doubled; the client's view and its level-up handler are.
 

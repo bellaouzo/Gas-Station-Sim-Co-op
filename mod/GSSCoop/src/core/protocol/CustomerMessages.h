@@ -128,6 +128,26 @@ struct CustomerAnimMsg
     }
 };
 
+inline constexpr std::size_t k_max_mood_reason = 64;
+
+// The happy or angry face over the host's customer (TestScalingWidget_C:UpdateHappy, its own call).
+struct CustomerMoodMsg
+{
+    static constexpr MsgType k_type = MsgType::CustomerMood;
+    NetId id{k_no_entity};
+    std::int32_t count{};
+    std::int32_t min{};
+    std::int32_t max{};
+    bool happy{};
+    std::int32_t level{};
+    std::string reason;
+
+    static constexpr auto k_fields =
+        std::tuple{&CustomerMoodMsg::id,    &CustomerMoodMsg::count, &CustomerMoodMsg::min,   &CustomerMoodMsg::max,
+                   &CustomerMoodMsg::happy, &CustomerMoodMsg::level, &CustomerMoodMsg::reason};
+    bool valid() const { return id != k_no_entity && reason.size() <= k_max_mood_reason; }
+};
+
 // A montage the host's customer started (getting in or out of a car, paying, ...).
 struct CustomerMontageMsg
 {

@@ -52,13 +52,14 @@ class FieldMirror final : public SyncSystem
         NoAfterApply,
         Waiting,
         Applied,
+        Reverted,
     };
 
     void read_entry(SyncContext& ctx, EntityRegistry& entities, std::uint16_t index, double now);
     void send_changes(SyncContext& ctx, std::uint16_t index, core::NetId entity, RC::Unreal::UObject* obj);
     std::optional<std::string> read_field(std::uint16_t index, RC::Unreal::UObject* obj, const std::string& name);
-    // false if the object isn't there (yet)
-    bool apply(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now);
+    // false if the object isn't there (yet); recheck: the host's kept values, put back if this game changed them
+    bool apply(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now, bool recheck = false);
     bool write_field(std::uint16_t index, RC::Unreal::UObject* obj, const core::TextValue& value);
     void after_apply(std::uint16_t index, RC::Unreal::UObject* obj, double now);
     void problem(std::uint16_t index, Problem kind, const std::string& what);
@@ -73,6 +74,7 @@ class FieldMirror final : public SyncSystem
     SingletonCache m_singletons;
     ProblemLog m_problems;
     core::Every m_retry{1.0};
+    core::Every m_recheck{1.0};
 };
 
 } // namespace gsscoop::game

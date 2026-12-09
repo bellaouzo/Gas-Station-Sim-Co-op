@@ -43,6 +43,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_customers, [](const Config& c) { return c.share_customers; }, false},
         // Joiners get the cars' states after CustomerShare has sent the cars.
         {&m_vehicle_states, [](const Config& c) { return c.share_customers; }, false},
+        {&m_moods, [](const Config& c) { return c.share_customers; }, false},
         // The host's workers are copies here, like its customers.
         {&m_workers, [](const Config& c) { return c.share_customers; }, false},
         // The host's workers, where its own are posed from the host's or replaced by replicas.

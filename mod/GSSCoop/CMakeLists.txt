@@ -129,6 +129,7 @@ add_library(${TARGET} SHARED
     src/game/customers/CarControls.cpp
     src/game/customers/ClientAuthority.cpp
     src/game/customers/CustomerActors.cpp
+    src/game/customers/CustomerMoods.cpp
     src/game/customers/CustomerShare.cpp
     src/game/customers/CustomerTaskRead.cpp
     src/game/customers/QueueNotifications.cpp

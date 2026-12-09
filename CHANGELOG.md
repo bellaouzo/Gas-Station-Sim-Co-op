@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Customer faces and popularity on clients:** the happy or angry face over a host customer now shows on clients. A client's popularity can no longer drift from the host's: if the client's own game changes it, the host's value is put back within a second. Customers on a client no longer cost popularity a second time by stepping in trash or passing a full bin or an open manhole, and a client no longer pays popularity level-up rewards of its own. Protocol 33 (`CustomerMood`), `ShareCustomers`, `CopyHostValues`.
 - **Customer reactions on clients:** when a host customer can't find a product, clients see the missing product over its head, and customers' speech bubbles and voice lines now show on clients too, not only the talking head. Protocol 33 (a forwarded call row), `ShareCustomers`, `RepeatHostEvents`.
 - **Reconnect after a drop:** the host keeps a dropped client's player slot for 5 minutes. The client goes back to the menu, rejoins on its own every 15 s (Esc to stop) and is put back where it was. After a crash, joining the same host by hand within 5 minutes gets the old slot and player number back (`config/rejoin.txt`). Protocol 32 (`rejoinToken` in `Hello` and `Welcome`).
 - **Customer cars:** a parked customer car's doors, fuel cap and hood can be used on clients, not only at a pump, and its lamps, alarm and hood match the host's. Protocol 32 (`VehicleState`), `ShareCustomers`.

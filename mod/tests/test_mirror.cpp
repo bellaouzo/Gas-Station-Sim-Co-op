@@ -142,6 +142,24 @@ TEST(mirror_held_values_merge_newest_first)
     }
 }
 
+TEST(mirror_host_values_keep_the_latest_of_each_field)
+{
+    FieldSync s;
+    CHECK(s.host_values().empty());
+    s.applied(FieldValuesMsg{1, 0, {TextValue{0, text_bytes("10.5")}, TextValue{1, text_bytes("2")}}});
+    s.applied(FieldValuesMsg{1, 0, {TextValue{0, text_bytes("11.0")}}});
+    const auto values = s.host_values();
+    CHECK_EQ(values.size(), std::size_t{1});
+    if (values.size() == 1 && values[0].values.size() == 2)
+    {
+        CHECK_EQ(values[0].entry, std::uint16_t{1});
+        CHECK(text_of(values[0].values[0]) == "11.0");
+        CHECK(text_of(values[0].values[1]) == "2");
+    }
+    s.clear();
+    CHECK(s.host_values().empty());
+}
+
 TEST(mirror_messages_reject_long_text)
 {
     FieldValuesMsg ok{1, 0, {TextValue{0, Bytes(k_max_mirror_text, 'a')}}};

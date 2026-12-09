@@ -63,6 +63,7 @@ void FieldMirror::stop()
     m_singletons.clear();
     m_problems.clear();
     m_retry.reset();
+    m_recheck.reset();
 }
 
 void FieldMirror::tick(SyncContext& ctx)
@@ -90,6 +91,16 @@ void FieldMirror::tick(SyncContext& ctx)
         for (const auto& msg : m_sync.take_held())
         {
             apply(entities, msg, now);
+        }
+    }
+    // The host only sends a field when its own value changes, so a change this game makes by itself (a
+    // customer copy's dirt, a pump closing) would otherwise stay until then.
+    if (!m_recheck.waiting(now))
+    {
+        m_recheck.wait(now);
+        for (const auto& msg : m_sync.host_values())
+        {
+            apply(entities, msg, now, true);
         }
     }
 }
@@ -208,14 +219,17 @@ std::optional<std::string> FieldMirror::read_field(std::uint16_t index, UObject*
     return export_text(prop, prop->ContainerPtrToValuePtr<void>(obj), obj);
 }
 
-bool FieldMirror::apply(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now)
+bool FieldMirror::apply(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now, bool recheck)
 {
     const FieldEntry& entry = field_entries()[msg.entry];
     UObject* obj = find_object(entry, msg.entity, entities, now);
     if (!obj)
     {
-        problem(msg.entry, Waiting, "waiting for its object to exist here");
-        m_sync.hold(msg);
+        if (!recheck)
+        {
+            problem(msg.entry, Waiting, "waiting for its object to exist here");
+            m_sync.hold(msg);
+        }
         return false;
     }
     if (!is_a(obj, entry.class_name))
@@ -223,6 +237,10 @@ bool FieldMirror::apply(EntityRegistry& entities, const core::FieldValuesMsg& ms
         problem(msg.entry, WrongClass,
                 std::format("entity {} is not a {}; dropped", msg.entity, narrow(entry.class_name)));
         return true;
+    }
+    if (!recheck)
+    {
+        m_sync.applied(msg);
     }
     bool wrote = false;
     for (const auto& value : msg.values)
@@ -232,7 +250,14 @@ bool FieldMirror::apply(EntityRegistry& entities, const core::FieldValuesMsg& ms
     if (wrote)
     {
         after_apply(msg.entry, obj, now);
-        problem(msg.entry, Applied, "applied the host's values; later ones are logged only with ExtraLogging");
+        if (recheck)
+        {
+            problem(msg.entry, Reverted, "this game changed it itself; put the host's value back");
+        }
+        else
+        {
+            problem(msg.entry, Applied, "applied the host's values; later ones are logged only with ExtraLogging");
+        }
     }
     return true;
 }
@@ -300,7 +325,7 @@ void FieldMirror::problem(std::uint16_t index, Problem kind, const std::string& 
     }
     const std::string name =
         index < field_entries().size() ? std::string(field_entries()[index].name) : std::format("entry {}", index);
-    if (kind == Waiting || kind == Applied)
+    if (kind == Waiting || kind == Applied || kind == Reverted)
     {
         log_info(k_system, std::format("{}: {}", name, what));
     }
