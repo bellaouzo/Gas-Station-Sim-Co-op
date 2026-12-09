@@ -3,6 +3,7 @@
 #include "CashRegister.h"
 #include "CheckoutLayout.h"
 #include "core/DumpText.h"
+#include "game/customers/CarControls.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -357,11 +358,7 @@ UObject* FuelClient::bind_car(Staged& staged, UObject* replica)
 // set up for fuel when it spawned (CustomerSpawn.vehicle_setup).
 void FuelClient::prepare_car(UObject* car)
 {
-    FunctionCall interact(car, STR("VehicleInteractMode"));
-    if (interact.set<bool>("bEnable", true))
-    {
-        interact.invoke();
-    }
+    park_replica(car, true);
     UObject* cap = field_object(field_object(car, STR("FuelEnter")), STR("ChildActor"));
     if (!cap)
     {

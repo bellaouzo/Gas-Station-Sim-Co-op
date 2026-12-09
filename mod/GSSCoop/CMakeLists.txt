@@ -68,6 +68,7 @@ add_library(${TARGET} SHARED
     src/core/sync/TrunkSync.cpp
     src/core/sync/UnlockSync.cpp
     src/core/sync/VehicleCall.cpp
+    src/core/sync/VehicleStates.cpp
     src/core/sync/WallPaintSync.cpp
     src/core/sync/WorkerEnergy.cpp
     src/core/sync/WorkerPairing.cpp
@@ -121,6 +122,7 @@ add_library(${TARGET} SHARED
     src/game/building/WallPaintShare.cpp
     src/game/building/Walls.cpp
 
+    src/game/customers/CarControls.cpp
     src/game/customers/ClientAuthority.cpp
     src/game/customers/CustomerActors.cpp
     src/game/customers/CustomerShare.cpp
@@ -128,6 +130,7 @@ add_library(${TARGET} SHARED
     src/game/customers/QueueNotifications.cpp
     src/game/customers/TrunkContents.cpp
     src/game/customers/TrunkShare.cpp
+    src/game/customers/VehicleStateShare.cpp
     src/game/customers/WorkerFreeze.cpp
     src/game/customers/WorkerPlanApply.cpp
     src/game/customers/WorkerPlanHost.cpp

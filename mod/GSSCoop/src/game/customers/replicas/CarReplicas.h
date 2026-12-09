@@ -36,6 +36,8 @@ class CarReplicas
 
     std::size_t count() const { return m_cars.size(); }
     RC::Unreal::UObject* actor(core::NetId id) const;
+    // shown or waiting to be
+    bool has(core::NetId id) const { return m_cars.contains(id); }
 
   private:
     struct Car

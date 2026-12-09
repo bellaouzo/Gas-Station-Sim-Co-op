@@ -10,6 +10,7 @@
 #include "game/customers/CustomerShare.h"
 #include "game/customers/QueueNotifications.h"
 #include "game/customers/TrunkShare.h"
+#include "game/customers/VehicleStateShare.h"
 #include "game/customers/WorkerFreeze.h"
 #include "game/customers/WorkerPlans.h"
 #include "game/customers/WorkerShare.h"
@@ -142,6 +143,7 @@ class SyncSystems
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
     CustomerShare m_customers;
+    VehicleStateShare m_vehicle_states{m_customers};
     WorkerFreeze m_workers;
     WorkerShare m_worker_share;
     WorkerStats m_worker_stats{m_worker_share};

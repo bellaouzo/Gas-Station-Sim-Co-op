@@ -76,6 +76,8 @@ inline std::vector<core::Message> every_message()
                          2},
         CustomerSpawnMsg{7, k_no_entity, "/Game/C.C_C", "", {}, {}, {}, {}},
         CustomerGoneMsg{6},
+        VehicleStateMsg{8, k_vehicle_parked | k_vehicle_hood_open},
+        VehicleStateMsg{9, 0},
         AiTransformsMsg{9, 12.5, {AiPose{5, {1, 2, 3}, {0, 90, 0}}, AiPose{6, {4, 5, 6}, {0, 180, 0}}}},
         AiTransformsMsg{10, 13.0, {}},
         AiTransformsMsg{11, 13.5, {AiPose{7, {1, 2, 3}, {0, 0, 0}, k_pose_hidden | k_pose_movement_mask}}},

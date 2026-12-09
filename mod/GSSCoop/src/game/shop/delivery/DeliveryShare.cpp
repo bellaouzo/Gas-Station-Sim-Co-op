@@ -1,5 +1,6 @@
 #include "DeliveryShare.h"
 
+#include "game/customers/CarControls.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"

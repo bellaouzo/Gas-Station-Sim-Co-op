@@ -31,6 +31,7 @@ class CustomerReplicas
     RC::Unreal::UObject* actor(core::NetId id) const { return m_walkers.actor(id); }
     core::NetId id_of(RC::Unreal::UObject* actor) const { return m_walkers.id_of(actor); }
     RC::Unreal::UObject* car(core::NetId vehicle) const { return m_cars.actor(vehicle); }
+    bool has_car(core::NetId vehicle) const { return m_cars.has(vehicle); }
 
   private:
     CarReplicas m_cars;
