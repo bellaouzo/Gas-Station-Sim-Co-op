@@ -1,0 +1,19 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The tests only need ENet. RE-UE4SS pulls in private submodules (UEPseudo), so it is left out.
+      - name: Fetch ENet
+        run: git submodule update --init --depth 1 external/enet
+
+      - name: Build and run unit tests
+        shell: powershell
+        run: .\scripts\build.ps1 -Tests

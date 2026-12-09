@@ -28,6 +28,8 @@ git -C external/RE-UE4SS -c url."https://github.com/".insteadOf="git@github.com:
 
 `-Tests` builds only the unit tests. Run the plain build before deploying.
 
+GitHub Actions runs the unit tests on every push and pull request (`.github/workflows/tests.yml`). It checks out only `external/enet`, since the mod build needs the private UEPseudo submodule.
+
 ## Run it in the game
 
 ```powershell
