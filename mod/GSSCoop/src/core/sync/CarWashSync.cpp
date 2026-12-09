@@ -66,6 +66,34 @@ std::vector<WashUv> wash_strokes(std::uint8_t from_percent, std::uint8_t to_perc
     return out;
 }
 
+std::uint8_t texture_percent(std::uint8_t of_target, float target)
+{
+    const int pct = std::min<int>(of_target, k_wash_full);
+    if (!std::isfinite(target) || target <= 0.f || target >= 1.f)
+    {
+        return static_cast<std::uint8_t>(pct);
+    }
+    return static_cast<std::uint8_t>(std::lround(static_cast<float>(pct) * target));
+}
+
+std::optional<std::uint8_t> CarWashSync::progress_to_send(const WashBay& host, std::uint8_t local)
+{
+    if (host.vehicle == k_no_entity || (host.flags & (k_wash_automatic | k_wash_done)) != 0 || local == 0 ||
+        local > k_wash_full || local <= host.progress)
+    {
+        return std::nullopt;
+    }
+    const auto it = m_progress_sent.find(host.vehicle);
+    const int sent = it != m_progress_sent.end() ? it->second : 0;
+    const bool moved = local >= sent + k_progress_step || (local == k_wash_full && sent < k_wash_full);
+    if (!moved)
+    {
+        return std::nullopt;
+    }
+    m_progress_sent[host.vehicle] = local;
+    return local;
+}
+
 void CarWashSync::reset()
 {
     resend();
@@ -75,6 +103,7 @@ void CarWashSync::reset()
     m_reported.clear();
     m_machines.clear();
     m_hands.clear();
+    m_progress_sent.clear();
 }
 
 void CarWashSync::resend()

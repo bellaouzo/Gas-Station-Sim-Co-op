@@ -123,12 +123,19 @@ void CarWashShare::client_bay(SyncContext& ctx, Bay& bay, const std::vector<UObj
                                    : std::format("{} is empty here", narrow(station->GetName())));
         }
         bay.written = now_in;
+        if (!car)
+        {
+            clear_pistol_shine(station_pistol(station));
+        }
     }
     if (car && station_car(station) == car)
     {
         client_start(bay, station, car);
     }
-    if (replica)
+    // The pistol here is only ever in this player's hands. While it is, this player's washing leads and the
+    // host's progress is only the echo of it.
+    const bool washing_here = pistol_held(station_pistol(station));
+    if (replica && (done || !washing_here))
     {
         client_paint(bay, replica, done);
     }
@@ -142,7 +149,30 @@ void CarWashShare::client_bay(SyncContext& ctx, Bay& bay, const std::vector<UObj
     {
         return;
     }
-    if (const auto p = wash_progress(car); p && m_sync.report_clean(host, p->progress, p->target))
+    const auto p = wash_progress(car);
+    if (!p)
+    {
+        return;
+    }
+    if (washing_here)
+    {
+        if (const auto send = m_sync.progress_to_send(host, core::wash_percent(p->progress, p->target)))
+        {
+            ctx.out.to_host(core::CarWashProgressMsg{host.vehicle, *send});
+            const bool first = bay.progress_logged != host.vehicle;
+            bay.progress_logged = host.vehicle;
+            if (first)
+            {
+                log_info(k_system, std::format("washing host car {} here: {}% ({:.2f} of {:.2f}); sent to the host",
+                                               host.vehicle, *send, p->progress, p->target));
+            }
+            else
+            {
+                trace(k_cat, k_system, "washing host car {} here: {}%; sent to the host", host.vehicle, *send);
+            }
+        }
+    }
+    if (m_sync.report_clean(host, p->progress, p->target))
     {
         ask_done(ctx, host.vehicle, std::format("{:.2f} of {:.2f} here", p->progress, p->target).c_str());
     }
@@ -190,7 +220,11 @@ void CarWashShare::client_paint(Bay& bay, UObject* replica, bool done)
         bay.painted = want;
         return;
     }
-    const auto points = core::wash_strokes(bay.painted, want);
+    // Progress counts against the car's target, so only that share of the texture is painted (all of it once
+    // the host is done).
+    const float target = local ? local->target : 1.f;
+    const auto points = core::wash_strokes(core::texture_percent(bay.painted, target),
+                                           done ? core::k_wash_full : core::texture_percent(want, target));
     m_painting = true;
     const std::size_t n = paint_clean(replica, points);
     m_painting = false;
@@ -210,6 +244,23 @@ void CarWashShare::client_paint(Bay& bay, UObject* replica, bool done)
         log_warn(k_system, std::format("couldn't paint car {} clean (ApplyBrushWashes did {} of {} points); giving up",
                                        bay.host.vehicle, n, points.size()));
         bay.painted = want;
+    }
+}
+
+void CarWashShare::on_shine(UObject* pistol, bool pressed)
+{
+    UObject* station = pistol ? pistol_station(pistol) : nullptr;
+    UObject* car = station ? station_car(station) : nullptr;
+    if (!car)
+    {
+        return;
+    }
+    const bool ok = shine_car(pistol, car, pressed);
+    if (pressed && car != m_shine_logged)
+    {
+        m_shine_logged = car;
+        log_info(k_system, std::format("shift view on the car in {}: {}", narrow(station->GetName()),
+                                       ok ? "dirt shown" : "the car has no wash material to show it on"));
     }
 }
 

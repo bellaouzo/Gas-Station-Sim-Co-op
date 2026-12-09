@@ -34,7 +34,7 @@ template <class M> constexpr Direction direction_of()
                                  CheckoutResultMsg, ActionRequestMsg, ItemAnnounceMsg, ItemUpdateMsg, TruckDoorMsg,
                                  PalletDoneMsg, DeliveryOrderMsg, TankDeltaMsg, FuelOrderMsg, QuestReportMsg,
                                  LitterAnnounceMsg, BinFillMsg, RegisterWornMsg, WallPaintedMsg, MailOpenedMsg,
-                                 StationChangesMsg, StatAddedMsg, CarWashUsedMsg>)
+                                 StationChangesMsg, StatAddedMsg, CarWashUsedMsg, CarWashProgressMsg>)
     {
         return Direction::ToHost;
     }

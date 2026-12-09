@@ -53,6 +53,9 @@ inline constexpr int k_wash_grid_points = k_wash_grid * k_wash_grid;
 // The points that paint a replica's dirt from from_percent to to_percent clean: a grid over the whole
 // texture, taken row by row, so 100 covers every point once. Nothing when to_percent is not above from_percent.
 std::vector<WashUv> wash_strokes(std::uint8_t from_percent, std::uint8_t to_percent);
+// The share of the texture to paint for a progress in percent of the car's target (the target is the clean
+// share the game wants, 0 to 1).
+std::uint8_t texture_percent(std::uint8_t of_target, float target);
 
 class CarWashSync
 {
@@ -87,6 +90,9 @@ class CarWashSync
     bool start_machine(const WashBay& host);
     // Client: true once per car the host washes by hand, to set its replica up for washing here.
     bool start_hand_wash(const WashBay& host);
+    // Client: the progress to send while its own pistol washes a host car by hand: once it moved
+    // k_progress_step past the last one sent (or reached 100) and is ahead of the host's.
+    std::optional<std::uint8_t> progress_to_send(const WashBay& host, std::uint8_t local);
 
   private:
     std::optional<WashPressure> m_sent_pressure;
@@ -97,6 +103,7 @@ class CarWashSync
     std::set<NetId> m_reported;
     std::set<NetId> m_machines;
     std::set<NetId> m_hands;
+    std::map<NetId, std::uint8_t> m_progress_sent;
 };
 
 } // namespace gsscoop::core

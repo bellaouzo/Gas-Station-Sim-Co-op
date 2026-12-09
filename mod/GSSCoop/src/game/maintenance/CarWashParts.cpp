@@ -1,5 +1,6 @@
 #include "CarWashParts.h"
 
+#include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/Prop.h"
@@ -10,6 +11,7 @@
 #include <cstdint>
 #include <format>
 #include <Unreal/FWeakObjectPtr.hpp>
+#include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
@@ -27,10 +29,11 @@ const Prop<UObject*> k_vehicle{L"CurrentVehicle"};
 const Prop<bool> k_automatic{L"CarWashIsAutomatic"};
 const Prop<float> k_target{L"CarWashPercentTarget"};
 const Prop<bool> k_picked{L"bIsPickedUp"};
+const Prop<UObject*> k_mid{L"Mid"};
 const LayoutTable k_layout{"car wash",
                            {{L"/Script/GSS2.CarWash", {&k_pressure, &k_max_pressure, &k_used, &k_loss}},
                             {L"/Script/GSS2.CarWashStation", {&k_vehicle, &k_automatic}},
-                            {L"/Script/GSS2.CarWashPistol", {&k_picked}},
+                            {L"/Script/GSS2.CarWashPistol", {&k_picked, &k_mid}},
                             {L"/Script/GSS2.WashableCarMesh", {&k_target}}}};
 
 constexpr std::uint8_t k_task_success = 0; // ETaskResult::TaskSuccess
@@ -196,17 +199,42 @@ bool relink_pistol(UObject* station)
     return true;
 }
 
-std::string pistol_text(UObject* pistol)
+bool shine_car(UObject* pistol, UObject* car, bool on)
 {
-    const auto* owner =
-        pistol ? pistol->GetValuePtrByPropertyNameInChain<FWeakObjectPtr>(STR("OwningStation")) : nullptr;
-    UObject* station = owner ? owner->Get() : nullptr;
-    UObject* car = station ? station_car(station) : nullptr;
-    const auto* by = pistol ? pistol->GetValuePtrByPropertyNameInChain<FWeakObjectPtr>(STR("HeldByPawn")) : nullptr;
-    return std::format("station {}, car in it {}, in hand {} (flag {}, pawn {})",
-                       station ? narrow(station->GetName()) : "none", car ? "yes" : "no",
-                       pistol_held(pistol) ? "yes" : "no", k_picked.get(pistol).value_or(false) ? "yes" : "no",
-                       by && by->Get() ? "yes" : "no");
+    UObject* mesh = field_object(child_actor(car, STR("WashableCarMesh")), STR("CarWashMesh"));
+    if (!pistol || !mesh)
+    {
+        return false;
+    }
+    FunctionCall get(mesh, STR("GetMaterial"));
+    if (!get.set<std::int32_t>("ElementIndex", 0) || !get.invoke())
+    {
+        return false;
+    }
+    UObject* mid = get.get<UObject*>("ReturnValue").value_or(nullptr);
+    if (!mid || !is_a(mid, STR("MaterialInstanceDynamic")))
+    {
+        return false;
+    }
+    FunctionCall set(mid, STR("SetScalarParameterValue"));
+    if (!set.set<FName>("ParameterName", FName(STR("CarWashSense"), FNAME_Add)) ||
+        !set.set<float>("Value", on ? 20.f : 0.f) || !set.invoke())
+    {
+        return false;
+    }
+    if (on)
+    {
+        k_mid.set(pistol, mid);
+    }
+    return true;
+}
+
+void clear_pistol_shine(UObject* pistol)
+{
+    if (pistol && k_mid.object(pistol))
+    {
+        k_mid.set(pistol, nullptr);
+    }
 }
 
 void prime_wash_mesh(UObject* car)

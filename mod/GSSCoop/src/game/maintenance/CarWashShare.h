@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
@@ -40,7 +41,8 @@ class CarWashShare final : public SyncSystem
     static constexpr double k_poll_interval = 0.2;
     // A client keeps its own gauge this long after its washing last used the pump.
     static constexpr double k_hold = 1.0;
-    static constexpr int k_pistol_logs = 16;
+    // The host paints a client's washing up to this share of the target; the rest comes with the finish.
+    static constexpr std::uint8_t k_host_paint_cap = 90;
 
     struct Bay // client: one station as the host last sent it
     {
@@ -51,6 +53,7 @@ class CarWashShare final : public SyncSystem
         core::NetId painted_car{core::k_no_entity};
         std::uint8_t painted{}; // percent of the host's progress already painted onto that replica
         int paint_failures{};
+        core::NetId progress_logged{core::k_no_entity};
     };
 
     bool on_finish(RC::Unreal::UObject* station);
@@ -60,6 +63,8 @@ class CarWashShare final : public SyncSystem
     // host
     void host_tick(SyncContext& ctx);
     void on_used(core::PlayerId from, const core::CarWashUsedMsg& msg);
+    void on_progress(core::PlayerId from, const core::CarWashProgressMsg& msg);
+    RC::Unreal::UObject* hand_wash_station(RC::Unreal::UObject* car);
     core::ActionReply on_done(core::PlayerId from, core::NetId vehicle);
     // client
     void client_tick(SyncContext& ctx);
@@ -67,6 +72,7 @@ class CarWashShare final : public SyncSystem
     void client_bay(SyncContext& ctx, Bay& bay, const std::vector<RC::Unreal::UObject*>& here);
     void client_start(Bay& bay, RC::Unreal::UObject* station, RC::Unreal::UObject* car);
     void client_paint(Bay& bay, RC::Unreal::UObject* replica, bool done);
+    void on_shine(RC::Unreal::UObject* pistol, bool pressed);
     void on_car(const core::CarWashCarMsg& msg);
     void ask_done(SyncContext& ctx, core::NetId vehicle, const char* how);
 
@@ -78,11 +84,12 @@ class CarWashShare final : public SyncSystem
     core::Every m_station_search{k_object_search_interval};
     core::Every m_poll{k_poll_interval};
     std::vector<Bay> m_bays;
-    std::vector<core::NetId> m_asks; // client: cars to report, from the finish hook
+    std::vector<core::NetId> m_asks;                    // client: cars to report, from the finish hook
+    std::map<core::NetId, std::uint8_t> m_host_painted; // host: a client's progress painted on each car
     std::optional<float> m_last_gauge;
     bool m_applying{};
     bool m_painting{};
-    int m_pistol_logs{};
+    RC::Unreal::UObject* m_shine_logged{}; // client: the last car whose shift view was logged; compared only
     bool m_announced{};
     bool m_fallback_logged{};
     std::size_t m_sent{};

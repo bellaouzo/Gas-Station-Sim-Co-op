@@ -63,4 +63,15 @@ struct CarWashCarMsg
     bool valid() const { return plausible_pos(station_pos) && (flags & ~k_wash_flags) == 0 && progress <= k_wash_full; }
 };
 
+// Client: how far its own pistol washed a host car in a hand wash, in percent of the car's target.
+struct CarWashProgressMsg
+{
+    static constexpr MsgType k_type = MsgType::CarWashProgress;
+    NetId vehicle{k_no_entity};
+    std::uint8_t progress{};
+
+    static constexpr auto k_fields = std::tuple{&CarWashProgressMsg::vehicle, &CarWashProgressMsg::progress};
+    bool valid() const { return vehicle != k_no_entity && progress > 0 && progress <= k_wash_full; }
+};
+
 } // namespace gsscoop::core

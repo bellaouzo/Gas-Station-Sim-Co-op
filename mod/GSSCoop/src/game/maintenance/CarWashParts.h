@@ -58,8 +58,13 @@ std::string wash_setup_text(RC::Unreal::UObject* station, RC::Unreal::UObject* c
 // Calls the mesh's material getters, in case they build the wash materials the replica never got.
 void prime_wash_mesh(RC::Unreal::UObject* car);
 
-// For the log: the pistol's station, what that station holds, and whether the pistol is in hand.
-std::string pistol_text(RC::Unreal::UObject* pistol);
+// The shift view on a car: the CarWashSense scalar (20 on, 0 off) on the dynamic material in slot 0 of
+// its wash mesh, which the pistol's ShineMaterial sets. That native finds the car through the station's
+// first queued customer, which a replica doesn't have. Turning it on also stores the material in the
+// pistol's Mid, so the game's StopShiningMaterial turns it off. False when the car has no such material.
+bool shine_car(RC::Unreal::UObject* pistol, RC::Unreal::UObject* car, bool on);
+// Forgets the material shine_car stored, once the car left.
+void clear_pistol_shine(RC::Unreal::UObject* pistol);
 
 // A customer car's wash progress and the progress that counts as clean.
 struct WashProgress

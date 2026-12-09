@@ -62,20 +62,14 @@ void CarWashShare::install(HookRegistry& hooks)
     // The car reaching its wash target and the automatic machine's end both land here (hypothesis: through
     // their delegates, so the call can be skipped).
     hooks.block(k_finish, k_system, [this](HookCall& call) { return on_finish(call.self()); });
-    // What the pistol's shift view (hypothesis: ExtraAction, then ShineMaterial) does on each machine.
-    for (const char* name : {"ExtraAction", "ShineMaterial", "StopShiningMaterial"})
-    {
-        hooks.post(std::format("/Script/GSS2.CarWashPistol:{}", name), k_system, [this, name](HookCall& call) {
-            if (m_running && m_pistol_logs < k_pistol_logs)
-            {
-                ++m_pistol_logs;
-                const auto pressed = call.get<bool>("bPressed");
-                log_info(k_system,
-                         std::format("pistol {}{}: {}", name, pressed ? (*pressed ? " (pressed)" : " (released)") : "",
-                                     pistol_text(call.self())));
-            }
-        });
-    }
+    // The shift view. ShineMaterial finds the car through the station's first queued customer, so on a
+    // client, where the car is a replica with no customer, the mod shines the car itself.
+    hooks.post("/Script/GSS2.CarWashPistol:ExtraAction", k_system, [this](HookCall& call) {
+        if (m_running && m_role == core::Role::Client)
+        {
+            on_shine(call.self(), call.get<bool>("bPressed").value_or(false));
+        }
+    });
     m_actions.handle(core::k_action_car_wash_done,
                      [this](core::PlayerId from, core::NetId vehicle, auto) { return on_done(from, vehicle); });
 }
@@ -91,6 +85,8 @@ void CarWashShare::routes(SyncRouter& router)
     router.on<core::CarWashUsedMsg>(
         [this](SyncContext&, core::PlayerId from, const core::CarWashUsedMsg& m) { on_used(from, m); });
     router.on<core::CarWashCarMsg>([this](SyncContext&, core::PlayerId, const core::CarWashCarMsg& m) { on_car(m); });
+    router.on<core::CarWashProgressMsg>(
+        [this](SyncContext&, core::PlayerId from, const core::CarWashProgressMsg& m) { on_progress(from, m); });
 }
 
 void CarWashShare::start(SyncContext& ctx)
@@ -118,10 +114,11 @@ void CarWashShare::stop()
     m_poll.reset();
     m_bays.clear();
     m_asks.clear();
+    m_host_painted.clear();
     m_last_gauge.reset();
     m_applying = false;
     m_painting = false;
-    m_pistol_logs = 0;
+    m_shine_logged = nullptr;
     m_announced = false;
     m_fallback_logged = false;
     m_sent = 0;
@@ -375,6 +372,70 @@ void CarWashShare::on_used(core::PlayerId from, const core::CarWashUsedMsg& msg)
     trace(k_cat, k_system, "player {} used {:.2f} of pump pressure, gauge fell {:.2f}", from, msg.used, msg.drop);
 }
 
+UObject* CarWashShare::hand_wash_station(UObject* car)
+{
+    for (const auto& weak : m_stations)
+    {
+        UObject* obj = weak.Get();
+        if (car && obj && live_actor(obj) && station_car(obj) == car && !station_automatic(obj))
+        {
+            return obj;
+        }
+    }
+    return nullptr;
+}
+
+// A client's pistol cleaned part of a host car: the host's car is painted that clean too, the same way a
+// client follows the host's progress, but only up to k_host_paint_cap so the finish stays the client's ask.
+void CarWashShare::on_progress(core::PlayerId from, const core::CarWashProgressMsg& msg)
+{
+    if (!m_running || m_role != core::Role::Host || m_sync.finished(msg.vehicle))
+    {
+        return;
+    }
+    UObject* car = car_of(m_customers.host_cars(), msg.vehicle);
+    if (!hand_wash_station(car))
+    {
+        trace(k_cat, k_system, "player {} sent car {} at {}%, but it is in no hand wash here", from, msg.vehicle,
+              msg.progress);
+        return;
+    }
+    const auto local = wash_progress(car);
+    if (!local)
+    {
+        return;
+    }
+    const std::uint8_t want = std::min(msg.progress, k_host_paint_cap);
+    std::uint8_t& painted = m_host_painted[msg.vehicle];
+    const std::uint8_t here = core::wash_percent(local->progress, local->target);
+    if (want <= painted || here >= want)
+    {
+        painted = std::max(painted, want);
+        return;
+    }
+    const auto points = core::wash_strokes(core::texture_percent(std::max(painted, here), local->target),
+                                           core::texture_percent(want, local->target));
+    const std::size_t n = paint_clean(car, points);
+    const bool first = painted == 0;
+    painted = want;
+    m_poll.reset();
+    if (n != points.size())
+    {
+        log_warn(k_system, std::format("couldn't paint car {} for player {} (ApplyBrushWashes did {} of {} points)",
+                                       msg.vehicle, from, n, points.size()));
+    }
+    else if (first)
+    {
+        log_info(k_system, std::format("player {} washed car {} to {}%; painted it here from {}% ({} points)", from,
+                                       msg.vehicle, msg.progress, here, n));
+    }
+    else
+    {
+        trace(k_cat, k_system, "player {} washed car {} to {}%; painted ({} points)", from, msg.vehicle, msg.progress,
+              n);
+    }
+}
+
 core::ActionReply CarWashShare::on_done(core::PlayerId from, core::NetId vehicle)
 {
     const core::ActionReply denied{core::ActionStatus::Denied, {}, {}};
@@ -382,23 +443,25 @@ core::ActionReply CarWashShare::on_done(core::PlayerId from, core::NetId vehicle
     {
         return denied;
     }
-    UObject* car = car_of(m_customers.host_cars(), vehicle);
-    UObject* station = nullptr;
-    for (const auto& weak : m_stations)
+    if (m_sync.finished(vehicle))
     {
-        UObject* obj = weak.Get();
-        if (car && obj && live_actor(obj) && station_car(obj) == car)
-        {
-            station = obj;
-        }
+        // The host's game got there first, for instance from the client's progress painted here.
+        log_info(k_system, std::format("player {} washed car {} clean; it was already finished", from, vehicle));
+        return core::ActionReply{core::ActionStatus::Accepted, {}, {}};
     }
-    if (!station || station_automatic(station) || m_sync.finished(vehicle))
+    UObject* car = car_of(m_customers.host_cars(), vehicle);
+    UObject* station = hand_wash_station(car);
+    if (!station)
     {
-        const char* why = !station                   ? "in no hand wash"
-                          : m_sync.finished(vehicle) ? "already finished"
-                                                     : "in the automatic wash";
-        log_info(k_system, std::format("player {} washed car {} clean, but it is {} here", from, vehicle, why));
+        log_info(k_system, std::format("player {} washed car {} clean, but it is in no hand wash here", from, vehicle));
         return denied;
+    }
+    // The car leaves clean here too, not only as far as the painted progress went.
+    if (const auto p = wash_progress(car))
+    {
+        const auto it = m_host_painted.find(vehicle);
+        const std::uint8_t from_pct = it != m_host_painted.end() ? it->second : 0;
+        paint_clean(car, core::wash_strokes(core::texture_percent(from_pct, p->target), core::k_wash_full));
     }
     m_applying = true;
     const bool ok = finish_wash(station);
