@@ -103,6 +103,17 @@ UObject* lift_car(UObject* lift)
     return lift ? actor_field(lift, L"CurrentVehicle") : nullptr;
 }
 
+bool set_lift_car(UObject* lift, UObject* car)
+{
+    auto** slot = lift ? lift->GetValuePtrByPropertyNameInChain<UObject*>(STR("CurrentVehicle")) : nullptr;
+    if (!slot)
+    {
+        return false;
+    }
+    *slot = car;
+    return true;
+}
+
 std::optional<bool> lift_up(UObject* lift)
 {
     return lift ? read_bool_property(lift, L"bIsLiftedUp") : std::nullopt;

@@ -24,6 +24,7 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "garage";
 constexpr const char* k_lift_click = "/Game/Blueprints/Buildings/Toilets/CarLift_BP.CarLift_BP_C:SimpleInteraction";
+constexpr const char* k_lift_usable = "/Game/Blueprints/Buildings/Toilets/CarLift_BP.CarLift_BP_C:CanBeInteractable";
 constexpr std::size_t k_max_presses = 4;
 
 struct LiftSeat
@@ -52,6 +53,13 @@ void GarageShare::install(HookRegistry& hooks)
     // A client's lift has no car of its own, so its button would do nothing; the host's lift is pressed.
     hooks.block(k_lift_click, k_system, [this](HookCall& call) {
         return on_press(call.self(), call.get<UObject*>("UPrimitiveComponent").value_or(nullptr));
+    });
+    // The lift's own checks fail here (no customer of this game is at it); the host checks the press.
+    hooks.post(k_lift_usable, k_system, [this](HookCall& call) {
+        if (can_press(call.self(), call.get<UObject*>("UPrimitiveComponent").value_or(nullptr)))
+        {
+            call.set_return(true);
+        }
     });
     m_actions.handle(core::k_action_garage_fix,
                      [this](core::PlayerId from, core::NetId vehicle, std::span<const std::uint8_t> args) {
@@ -99,13 +107,21 @@ void GarageShare::start(SyncContext& ctx)
 
 void GarageShare::stop()
 {
-    // Lifts this client raised for the host go back down.
+    // Lifts this client raised for the host go back down, and give back the host's cars.
     for (const auto& [id, up] : m_lifts_up)
     {
         UObject* lift = m_entities && up ? m_entities->actor(id) : nullptr;
         if (lift && live_actor(lift))
         {
             move_lift(lift, false);
+        }
+    }
+    for (const auto& [id, vehicle] : m_seated)
+    {
+        UObject* lift = m_entities ? m_entities->actor(id) : nullptr;
+        if (lift && live_actor(lift))
+        {
+            set_lift_car(lift, nullptr);
         }
     }
     m_running = false;
@@ -115,7 +131,9 @@ void GarageShare::stop()
     m_shown.clear();
     m_presses.clear();
     m_lifts_up.clear();
+    m_seated.clear();
     m_mismatch_logged.clear();
+    m_parts_logged.clear();
     m_poll.reset();
 }
 
@@ -154,6 +172,7 @@ void GarageShare::tick(SyncContext& ctx)
     else if (ctx.suppressed && m_customers.showing_replicas())
     {
         apply(ctx);
+        seat_cars(ctx);
         apply_lifts(ctx);
     }
 }
@@ -256,7 +275,14 @@ void GarageShare::apply(SyncContext& ctx)
             continue; // set once the replica spawns
         }
         const auto parts = car_parts(car);
-        const auto plan = m_client.plan(id, key_of(id, car), part_states(parts));
+        const auto local = part_states(parts);
+        const auto plan = m_client.plan(id, key_of(id, car), local);
+        if (m_parts_logged.insert(id).second)
+        {
+            log_info(k_system, std::format("host car {}: its replica here has {}; the host's {}; {} to set", id,
+                                           core::garage_car_text(core::GarageCar{core::k_no_entity, 0, local}),
+                                           core::garage_car_text(*m_client.host(id)), plan.set.size()));
+        }
         if (plan.size_mismatch && m_mismatch_logged.insert(id).second)
         {
             log_warn(k_system, std::format("host car {} has {} parts, its replica here {}; only the first ones match",
@@ -367,6 +393,48 @@ void GarageShare::send_presses(SyncContext& ctx)
         });
     }
     m_presses.clear();
+}
+
+bool GarageShare::can_press(UObject* lift, UObject* component) const
+{
+    if (!m_running || m_role != core::Role::Client || !m_entities || !lift_button_index(lift, component))
+    {
+        return false;
+    }
+    return m_seated.contains(m_entities->id_of(lift));
+}
+
+void GarageShare::seat_cars(SyncContext& ctx)
+{
+    std::map<core::NetId, core::NetId> wanted;
+    for (const core::NetId id : m_client.vehicles())
+    {
+        const core::GarageCar* car = m_client.host(id);
+        if (car && (car->flags & core::k_garage_on_lift) && m_customers.replica_vehicle(id))
+        {
+            wanted[car->lift] = id;
+        }
+    }
+    for (const auto& [lift_id, vehicle] : m_seated)
+    {
+        wanted.try_emplace(lift_id, core::k_no_entity);
+    }
+    // The game's lift needs its car to take presses and to outline the broken parts.
+    for (const auto& [lift_id, vehicle] : wanted)
+    {
+        UObject* lift = ctx.entities.actor(lift_id);
+        UObject* car = vehicle != core::k_no_entity ? m_customers.replica_vehicle(vehicle) : nullptr;
+        if (!lift || lift_car(lift) == car)
+        {
+            continue;
+        }
+        const bool ok = set_lift_car(lift, car);
+        log_info(k_system,
+                 car ? std::format("host car {} is on lift {} here{}", vehicle, lift_id, ok ? "" : "; couldn't set it")
+                     : std::format("lift {} is empty here", lift_id));
+    }
+    std::erase_if(wanted, [](const auto& e) { return e.second == core::k_no_entity; });
+    m_seated = std::move(wanted);
 }
 
 void GarageShare::apply_lifts(SyncContext& ctx)

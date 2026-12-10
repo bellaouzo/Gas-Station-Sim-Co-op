@@ -27,6 +27,8 @@ bool set_part_state(RC::Unreal::UObject* part, std::uint8_t state);
 // Every live car lift, and the car on it (ACarLift.CurrentVehicle) or null.
 std::vector<RC::Unreal::UObject*> car_lifts();
 RC::Unreal::UObject* lift_car(RC::Unreal::UObject* lift);
+// Writes CurrentVehicle only, without the game's PutInCar.
+bool set_lift_car(RC::Unreal::UObject* lift, RC::Unreal::UObject* car);
 std::optional<bool> lift_up(RC::Unreal::UObject* lift);
 // CarLift_BP_C.Button (0) or Button1 (1), and which of them `component` is.
 RC::Unreal::UObject* lift_button(RC::Unreal::UObject* lift, int index);

@@ -63,6 +63,8 @@ class GarageShare final : public SyncSystem
     void send_presses(SyncContext& ctx);
     void apply(SyncContext& ctx);
     void apply_lifts(SyncContext& ctx);
+    void seat_cars(SyncContext& ctx);
+    bool can_press(RC::Unreal::UObject* lift, RC::Unreal::UObject* component) const;
     void report(SyncContext& ctx, core::NetId vehicle, std::size_t part, bool success);
     core::EntityHandle key_of(core::NetId vehicle, RC::Unreal::UObject* actor);
 
@@ -72,10 +74,12 @@ class GarageShare final : public SyncSystem
     core::GarageClient m_client;
     EntityRegistry* m_entities{};
     RC::Unreal::FWeakObjectPtr m_pawn;
-    std::map<core::NetId, Shown> m_shown;    // client
-    std::map<core::NetId, bool> m_lifts_up;  // client: lifts moved here, and which way
-    std::vector<Press> m_presses;            // client
-    std::set<core::NetId> m_mismatch_logged; // client
+    std::map<core::NetId, Shown> m_shown;        // client
+    std::map<core::NetId, bool> m_lifts_up;      // client: lifts moved here, and which way
+    std::map<core::NetId, core::NetId> m_seated; // client: lifts given a host car here, and which
+    std::vector<Press> m_presses;                // client
+    std::set<core::NetId> m_mismatch_logged;     // client
+    std::set<core::NetId> m_parts_logged;        // client
     core::EntityHandle m_next_key{1};
     core::Every m_poll{0.25};
 };
