@@ -61,6 +61,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
 
 ### Fixed
+- **Delivery box put back in the truck:** a client who right-clicks the delivery box back into the host's truck now puts the goods back on the truck for everyone. Before, the host moved them straight into the warehouse while the client still saw them on the truck.
 - **Rebinding entities:** an entity the host binds again with the same kind, key and place keeps its actor instead of losing it for a frame.
 - **Saves made while a client carries something:** a save the host made while a client carried a delivery pallet lost the pallet's goods, and products in a client's hand were saved floating where the hand was. The host now saves again once clients have put everything down.
 - **Pallet lost at session end:** when the host ended the session while a client carried a delivery pallet, the goods were lost; they now go into the host's warehouse.

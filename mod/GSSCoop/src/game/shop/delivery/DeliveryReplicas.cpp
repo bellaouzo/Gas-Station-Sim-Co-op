@@ -281,6 +281,22 @@ void DeliveryShare::watch_pallet(double now)
     {
         return;
     }
+    // Right-click puts the pallet back in the truck: the goods are in the replica's crate again, not stored.
+    const TruckParts parts = truck_parts(m_customers.replica_vehicle(m_carry->truck));
+    const core::StockCounts returned = parts.cargo ? read_counts(parts.cargo) : core::StockCounts{};
+    if (!returned.empty())
+    {
+        set_counts(parts.cargo, {});
+        refresh_crate(parts);
+        m_applied[m_carry->truck].seen = false;
+        m_outgoing.push_back(core::PalletDoneMsg{m_carry->truck, false});
+        log_info(k_system, std::format("the pallet of truck {} went back into the truck ({}); the host puts it back "
+                                       "on its truck",
+                                       m_carry->truck, describe(returned)));
+        m_carry.reset();
+        end_expected();
+        return;
+    }
     m_outgoing.push_back(core::PalletDoneMsg{m_carry->truck, true});
     log_info(k_system,
              std::format("the pallet of truck {} is gone; the host puts its goods into the warehouse", m_carry->truck));

@@ -251,7 +251,7 @@ The request/result pairs can use the generic actions in `core/session/Actions.h`
 - [ ] **Check in game: the queued truck for a client's order** (2026-12-04 fix). Client orders; the host log should show `queued a products truck`, then `products truck ProductsTruck_BP_C is on its way` and no `went straight into the warehouse`.
 - [ ] **Probe: host-side truck for a client's order.** What does the order set besides `ProductsInventory` that makes the spawn tick send a truck (probe 1: the goods alone don't)? Diff `UAIManager` and `AGSSGameState` around a real `TryOrderProducts`, reproduce it with `AddSoftItem` and no PC, and wait for the truck.
 - [ ] **Client order today.** Does a client's own order get a truck while `ClientAuthority` blocks `AIManager_BP_C:TrySpawnVehicle`? Order on a client and look for the truck and the `skipped customer car spawn` log line.
-- [ ] **Trace: pallet edge cases** (blocks "Delivery truck arrival and unloading"). Take the pallet, press RMB, then pick it up again and quick-save (F5) while carrying it. Watch `LiftBox_C:InpActEvt_RPM_K2Node_InputActionEvent_0`, `LiftBox_C:OnGameSaveStarted`, `LiftBox_C:OnGameSaveCompleted`, `InventoryComponent:ExportInventoryItems`, `GSSPlayerCharacter:ReleaseHeldItem`, `LiftBox_C:ReceiveDestroyed`. Answers: can a pallet be put down or thrown, and what the save does with its goods.
+- [x] **Pallet edge cases** (seen in game on 2026-12-09): a pallet can't be put down or thrown. RMB puts it back in the truck. On a client that leaves the goods in the replica's crate, so `DeliveryShare::watch_pallet` sends `PalletDone` with `dropped` false and the host puts them back on its own truck. What a quick save does with a carried pallet is still untraced.
 
 ### Deferred
 
