@@ -3,6 +3,7 @@
 // from AiTransforms, destroyed on CustomerGone. Game thread only.
 #include "core/protocol/CustomerMessages.h"
 #include "core/sync/Interpolator.h"
+#include "core/sync/SettleBlend.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <map>
@@ -38,6 +39,8 @@ class CarReplicas
     RC::Unreal::UObject* actor(core::NetId id) const;
     // shown or waiting to be
     bool has(core::NetId id) const { return m_cars.contains(id); }
+    // After a game call that may have moved the replica (a wash station's PutInCar), so the move never shows.
+    void put_back(core::NetId id);
 
   private:
     struct Car
@@ -48,13 +51,18 @@ class CarReplicas
         std::uint8_t setup{};
         core::Pose start;
         core::Interpolator interp;
+        core::SettleBlend settle;
         RC::Unreal::FWeakObjectPtr actor;
         ActorPlacement placement;
         double next_spawn{};
         bool shown{};
         bool lost_logged{};
+        bool jump_logged{};
+        bool moved_logged{};
     };
 
+    // Puts the replica back where it was placed if this game moved it.
+    void keep_in_place(core::NetId id, Car& car, RC::Unreal::UObject* actor);
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::NetId id, const Car& car, const core::Pose& pose);
 
     std::map<core::NetId, Car> m_cars;

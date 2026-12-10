@@ -112,4 +112,9 @@ std::optional<Pose> Interpolator::sample(double local_time) const
     return p;
 }
 
+std::optional<Pose> Interpolator::newest() const
+{
+    return m_snapshots.empty() ? std::nullopt : std::optional<Pose>(m_snapshots.back().pose);
+}
+
 } // namespace gsscoop::core

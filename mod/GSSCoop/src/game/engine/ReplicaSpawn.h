@@ -46,6 +46,9 @@ class ActorPlacement
     // False if the pose is the one placed last time.
     bool place(RC::Unreal::UObject* actor, const core::Pose& pose, double now);
     void reset() { m_placed = false; }
+    // How far something else moved the actor from where place() last put it, in cm; 0 if never placed.
+    float drift(RC::Unreal::UObject* actor) const;
+    void put_back(RC::Unreal::UObject* actor) const;
 
   private:
     core::Pose m_pose;

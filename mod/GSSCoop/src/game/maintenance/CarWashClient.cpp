@@ -200,6 +200,8 @@ void CarWashShare::client_start(Bay& bay, UObject* station, UObject* car)
     // The washing material is made from the wash mesh look, which the replica rolled itself.
     const bool look = bay.host.look && set_wash_look(car, *bay.host.look);
     const bool put = put_in_car(station, car);
+    // PutInCar snaps the car onto the bay's spot, which the host's car may not have reached here yet.
+    m_customers.put_back_car(bay.host.vehicle);
     m_painting = false;
     const bool ok = start_hand_wash(station);
     prime_wash_mesh(car);

@@ -18,6 +18,7 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "customers";
 constexpr double k_spawn_retry = 2.0;
+constexpr float k_moved_cm = 2.f;
 
 // The replica only follows the host: no physics, no driving logic of its own.
 void make_inert(UObject* actor)
@@ -94,7 +95,13 @@ void CarReplicas::update(UWorld* world, double now, int& spawn_budget)
     }
     for (auto& [id, car] : m_cars)
     {
-        const core::Pose pose = car.interp.sample(now).value_or(car.start);
+        const core::Pose sampled = car.interp.sample(now).value_or(car.start);
+        const core::Pose pose = car.settle.apply(sampled, car.interp.newest().value_or(sampled), now);
+        if (const float jump = car.settle.started_jump(); jump > 0.f && !std::exchange(car.jump_logged, true))
+        {
+            log_info(k_system,
+                     std::format("car {} jumped {:.0f} cm on the host after standing still; eased in here", id, jump));
+        }
         UObject* actor = car.actor.Get();
         if (!actor)
         {
@@ -117,7 +124,32 @@ void CarReplicas::update(UWorld* world, double now, int& spawn_budget)
             car.shown = true;
             car.placement.reset();
         }
+        keep_in_place(id, car, actor);
         car.placement.place(actor, pose, now);
+    }
+}
+
+void CarReplicas::put_back(core::NetId id)
+{
+    const auto it = m_cars.find(id);
+    if (it != m_cars.end())
+    {
+        keep_in_place(id, it->second, it->second.actor.Get());
+    }
+}
+
+void CarReplicas::keep_in_place(core::NetId id, Car& car, UObject* actor)
+{
+    const float moved = car.placement.drift(actor);
+    if (moved <= k_moved_cm)
+    {
+        return;
+    }
+    car.placement.put_back(actor);
+    if (!std::exchange(car.moved_logged, true))
+    {
+        log_info(k_system,
+                 std::format("car {} was moved {:.0f} cm by the game here; put it back on the host's pose", id, moved));
     }
 }
 

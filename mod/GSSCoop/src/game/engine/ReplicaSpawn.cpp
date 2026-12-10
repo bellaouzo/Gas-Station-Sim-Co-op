@@ -4,6 +4,7 @@
 #include "Log.h"
 #include "RawTypes.h"
 
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <set>
@@ -100,6 +101,27 @@ bool ActorPlacement::place(UObject* actor, const core::Pose& pose, double now)
         m_refresh_at = now + k_place_refresh;
     }
     return !same;
+}
+
+float ActorPlacement::drift(UObject* actor) const
+{
+    if (!m_placed || !actor)
+    {
+        return 0.f;
+    }
+    const FVector l = static_cast<AActor*>(actor)->K2_GetActorLocation();
+    const double dx = l.X() - m_pose.pos.x;
+    const double dy = l.Y() - m_pose.pos.y;
+    const double dz = l.Z() - m_pose.pos.z;
+    return static_cast<float>(std::sqrt(dx * dx + dy * dy + dz * dz));
+}
+
+void ActorPlacement::put_back(UObject* actor) const
+{
+    if (m_placed && actor)
+    {
+        place_actor(actor, m_pose);
+    }
 }
 
 void destroy_actor(FWeakObjectPtr& actor)
