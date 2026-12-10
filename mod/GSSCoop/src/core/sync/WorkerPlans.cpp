@@ -136,6 +136,9 @@ Verdict check_schedule(const ScheduleCall& call, const WorkerPlan& plan)
         return {};
     case ScheduleOp::JobActive:
         return slot < plan.jobs.size() ? Verdict{} : Verdict{false, "no job in that slot"};
+    case ScheduleOp::Fire:
+        // The game won't fire a worker it still owes; it shows a message and asks you to pay first.
+        return plan.owed > 0.f ? Verdict{false, "still owed wages, pay first"} : Verdict{};
     default:
         return {};
     }

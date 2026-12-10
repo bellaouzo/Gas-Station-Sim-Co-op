@@ -156,7 +156,9 @@ TEST(worker_plans_schedule_checks_against_the_workers_slots)
     CHECK(!check_schedule(call(ScheduleOp::Job, 1, 4), one).ok); // can't skip the first
     CHECK(!check_schedule(call(ScheduleOp::JobActive, 0, 1), one).ok);
     CHECK(check_schedule(call(ScheduleOp::JobActive, 1, 1), p).ok);
+    one.owed = 0.f;
     CHECK(check_schedule(call(ScheduleOp::Fire), one).ok);
+    CHECK(!check_schedule(call(ScheduleOp::Fire), p).ok); // still owed wages
 }
 
 TEST(worker_plans_noop_calls_are_spotted)

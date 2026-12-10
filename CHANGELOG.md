@@ -64,6 +64,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 - **Registers staffed by a host worker:** a client can no longer start a checkout of a customer one of the host's workers is serving; it gets the game's own "can't use it right now", as on the host. Before, the client's checkout ran and was thrown away. Protocol 33 (`CustomerTask` assistant 255).
 - **Workers hired during a session:** a client's PC schedule now shows the jobs of a worker hired after it joined, and the log no longer repeats "a job slot couldn't be made" every second.
+- **Firing an unpaid worker:** a client can no longer fire a worker who is still owed wages. The game refuses that in single player and asks you to pay first; the host now does the same.
 - **Delivery box put back in the truck:** a client who right-clicks the delivery box back into the host's truck now puts the goods back on the truck for everyone. Before, the host moved them straight into the warehouse while the client still saw them on the truck.
 - **Rebinding entities:** an entity the host binds again with the same kind, key and place keeps its actor instead of losing it for a frame.
 - **Saves made while a client carries something:** a save the host made while a client carried a delivery pallet lost the pallet's goods, and products in a client's hand were saved floating where the hand was. The host now saves again once clients have put everything down.
