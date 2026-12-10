@@ -84,6 +84,12 @@ const Kind* kind_of(std::uint8_t sub)
     return nullptr;
 }
 
+// EItemTypeCategory car parts, oil and batteries: what the garage shelves hold.
+bool is_garage_kind(std::uint8_t sub)
+{
+    return sub == 29 || sub == 35 || sub == 36;
+}
+
 std::string item_key(const std::string& id)
 {
     return id.substr(std::string_view("item:").size());
@@ -151,6 +157,7 @@ void ProductTools::load(const ToolContext& ctx)
         p.tag = kind ? kind->tag : "PR";
         p.unlock_tag = name_at(row + k_row_tag);
         p.dlc = row[k_row_dlc];
+        p.car_part = main == k_main_car_parts || is_garage_kind(row[k_row_sub]);
         m_products.push_back(std::move(p));
     }
     std::sort(m_products.begin(), m_products.end(),
@@ -292,6 +299,19 @@ std::optional<ToolResult> ProductTools::run(const ToolContext& ctx, std::string_
         }
     }
     return std::nullopt;
+}
+
+std::vector<std::string> ProductTools::car_part_keys() const
+{
+    std::vector<std::string> keys;
+    for (const auto& p : m_products)
+    {
+        if (p.car_part)
+        {
+            keys.push_back(p.key);
+        }
+    }
+    return keys;
 }
 
 bool ProductTools::remove(const std::vector<std::pair<std::string, std::int32_t>>& stock, double now)

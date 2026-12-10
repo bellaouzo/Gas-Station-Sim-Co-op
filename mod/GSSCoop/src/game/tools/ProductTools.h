@@ -20,6 +20,9 @@ class ProductTools final : public ToolSet
     std::optional<ToolResult> run(const ToolContext& ctx, std::string_view id, core::GiveAmount amount) override;
     void forget() override;
 
+    // The class paths of the products DT_All_Items files under car parts; empty until the table is read.
+    std::vector<std::string> car_part_keys() const;
+
     // Undo: takes each count back out of the warehouse.
     bool remove(const std::vector<std::pair<std::string, std::int32_t>>& stock, double now);
 
@@ -33,6 +36,7 @@ class ProductTools final : public ToolSet
         std::string unlock_tag;
         std::uint8_t dlc{};
         bool locked{};
+        bool car_part{};
     };
 
     void load(const ToolContext& ctx);

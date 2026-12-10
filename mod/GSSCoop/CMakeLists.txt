@@ -267,6 +267,7 @@ add_library(${TARGET} SHARED
     src/game/tools/CustomerTools.cpp
     src/game/tools/EconomyTools.cpp
     src/game/tools/EventTools.cpp
+    src/game/tools/GarageTools.cpp
     src/game/tools/HostTools.cpp
     src/game/tools/MaintenanceTools.cpp
     src/game/tools/ProductTools.cpp

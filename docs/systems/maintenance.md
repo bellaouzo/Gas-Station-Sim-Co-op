@@ -134,6 +134,15 @@ No Blueprint calls `SetWaterPressure`, `SpawnTrash`, `CarWashUsageNotification`,
 - **Automatic:** `AutomaticCarWash_BP_C:StartAutomaticWashing` plays the `AutoCarWashSequence_C` level sequence (bound to the station) and its audio, and spins the brushes through a material parameter collection (`StartAutoCarWash` / `StopAutoCarWash`, `ElectricityValue` timeline). The end fires `DidEndAutomaticWashingDelegate(ETaskResult)`, again the signature of `FinishCarWashGame` (hypothesis). Pressure costs `AutomaticCarWashPressureCostMultiplier` more (hypothesis).
 - **The dirt** is a render target per car (`UWashRenderTargetData`, `LowResDirtMapCaptureComponent`), so a car's clean patches can't be copied as values; only the strokes (`ApplyBrushWashes` UVs) or the end result could be.
 
+### Garage repair (static, no trace yet)
+
+- **Customer:** `GoToCarRepair_C` (a `UCustomerRepairCar`) drives in, calls `CarLift_BP_C:LoadLift` and `PutInCar`, and checks `GSSWheeledVehicle.bVehicleWasFixed`.
+- **Lift:** `ACarLift.CurrentVehicle` (0x578) is the car on it, and `bIsLiftedUp` / `bIsBlockedLiftedDown` its state. `CarLift_BP_C:StartGarageGame` checks `ActionManagerSubsystem:IsGameplayStuffUnlocked` and fires `Garage.OnGarageGameStartedEvent`; its ubergraph calls `CarLift:FinishCarLiftGame` and fires `OnGarageGameFinishedEvent`.
+- **Parts:** `AGSSWheeledVehicle.VehiclesParts` (0x4B0, `TArray<AVehiclePart*>`), each with `bIsBroken` (0x389), `bNeedsFixing` and `RequirmentVehiclePartToFix`. The part BPs (`Wheel_BP_C`, `MirroFix_C`, `Oil_Check_C`, `Coolant_Fix_BP_C`, ...) call `VehiclePart:UpdateVehiclePart(Broken, WasFixedSuccessfully)` when a fix ends; it fires `OnVehiclePartUpdated`, which `CarLift_BP_C` and `Garage_Minigame_C` (`CheckCarIsFixed`) listen to. The traces only show it at car spawn (`00_MaskBack_C`), so the step from the last fixed part to payment is a hypothesis.
+- **Minigames:** `EGarageMinigame` (`WHEEL_REPLACE`, `MIRROR`, `SCRATCH_REMOVER`, `OIL_CHECK`, `BATTERY_CHECK`, `COOLANT_CHECK`, `SPARKPLUG_CHECK`).
+- **Stock:** the workshop's stands (`BigStandTire_C`, `StandMirror_C`, `StandScratchFix_C`) are plain `AShelf`s that stream in with `Garage_lvl1`; `ShelfShare` already shares them.
+- **Host tools:** "Fill garage shelves" fills every shelf that takes or holds a `DT_All_Items` car part, oil or battery (`HasProductSpace`, `AddProduct`). "Fix the cars on the lifts" calls `UpdateVehiclePart(false, true)` on each broken part of each lift's car (`game/tools/GarageTools`).
+
 ## Hook points
 
 | Function | Pre/Post | Use |

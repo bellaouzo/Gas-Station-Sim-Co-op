@@ -20,6 +20,8 @@ UnlockSet building_unlocks(std::string_view building_class, int level);
 
 // The car wash station, lever and pistol, as at car wash level 2.
 UnlockSet car_wash_unlocks();
+// The workshop at level 1: its upgrade tag, the car lifts and the car parts tab.
+UnlockSet garage_unlocks();
 // The PC Employees tab and the employee caravan.
 UnlockSet employee_unlocks();
 // Every feature tag known from the saves: the buildings, tools, pickups and PC tabs.

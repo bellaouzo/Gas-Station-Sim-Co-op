@@ -115,6 +115,11 @@ TEST(unlocks_tool_presets)
     CHECK(has(wash.gameplay, "UnlockableGameplayStuff.CarWash"));
     CHECK(has(wash.gameplay, "UnlockableGameplayStuff.Upgrades.CarWash.2"));
 
+    const auto garage = garage_unlocks();
+    CHECK(has(garage.gameplay, "UnlockableGameplayStuff.CarLifts"));
+    CHECK(has(garage.gameplay, "UnlockableGameplayStuff.Upgrades.Garage.1"));
+    CHECK(has(garage.ui, "UI.UnlockableWidgets.Tabs.OrderCarParts"));
+
     const auto staff = employee_unlocks();
     CHECK(has(staff.ui, "UI.UnlockableWidgets.Tabs.Employees"));
     CHECK(has(staff.gameplay, "UnlockableGameplayStuff.Upgrades.EmpolyeeCaraven.1"));

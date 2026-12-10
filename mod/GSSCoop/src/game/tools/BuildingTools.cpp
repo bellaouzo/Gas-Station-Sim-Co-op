@@ -74,6 +74,7 @@ struct UnlockRow
 
 const UnlockRow k_unlock_rows[] = {
     {"unlock:carwash", "Unlock car wash", "Station, lever and pistol tags", &core::car_wash_unlocks},
+    {"unlock:garage", "Unlock garage", "Builds the workshop; car lift and car parts tab tags", &core::garage_unlocks},
     {"unlock:employees", "Unlock employees (PC tab and hiring)", "Employees tab, caravan tag, first camper",
      &core::employee_unlocks},
     {"unlock:all", "Unlock all features", "Every feature and PC tab tag", &core::all_unlocks},
@@ -364,7 +365,7 @@ ToolResult BuildingTools::unlock_tags(const ToolContext& ctx, std::string_view i
     {
         text += build_first_level(ctx, "CarWash", "car wash");
     }
-    if (id == "unlock:all")
+    if (id == "unlock:garage" || id == "unlock:all")
     {
         text += build_first_level(ctx, "Garage", "garage");
     }

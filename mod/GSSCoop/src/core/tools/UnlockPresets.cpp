@@ -102,6 +102,11 @@ UnlockSet car_wash_unlocks()
     return building_unlocks("CarWash_Building_BP_C", 2);
 }
 
+UnlockSet garage_unlocks()
+{
+    return building_unlocks("Garage_BP_C", 1);
+}
+
 UnlockSet employee_unlocks()
 {
     return building_unlocks("Caravan_Base_C", 1);
