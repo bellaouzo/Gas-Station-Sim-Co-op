@@ -89,6 +89,7 @@ add_executable(GSSCoopTests
     test_lossy_model.cpp
     test_lossy_session.cpp
     test_lossy_transport.cpp
+    test_garage.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
@@ -129,6 +130,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/FuelPriceSync.cpp"
     "${COOP_SRC}/core/sync/FuelOrderSync.cpp"
     "${COOP_SRC}/core/sync/FuelTankSync.cpp"
+    "${COOP_SRC}/core/sync/GarageSync.cpp"
     "${COOP_SRC}/core/sync/Interpolator.cpp"
     "${COOP_SRC}/core/sync/ItemMotion.cpp"
     "${COOP_SRC}/core/sync/ItemTable.cpp"

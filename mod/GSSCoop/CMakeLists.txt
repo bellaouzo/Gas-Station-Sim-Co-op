@@ -48,6 +48,7 @@ add_library(${TARGET} SHARED
     src/core/sync/FuelPriceSync.cpp
     src/core/sync/FuelOrderSync.cpp
     src/core/sync/FuelTankSync.cpp
+    src/core/sync/GarageSync.cpp
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
     src/core/sync/ItemTable.cpp
@@ -194,6 +195,8 @@ add_library(${TARGET} SHARED
     src/game/maintenance/CarWashParts.cpp
     src/game/maintenance/CarWashShare.cpp
     src/game/maintenance/CashWear.cpp
+    src/game/maintenance/GarageParts.cpp
+    src/game/maintenance/GarageShare.cpp
     src/game/maintenance/Graffiti.cpp
     src/game/maintenance/LitterActors.cpp
     src/game/maintenance/LitterReceive.cpp

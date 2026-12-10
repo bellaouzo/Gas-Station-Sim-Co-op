@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/Prop.h"
+#include "game/maintenance/GarageParts.h"
 #include "ProductTools.h"
 
 #include <algorithm>
@@ -24,10 +25,9 @@ using namespace RC::Unreal;
 constexpr double k_count_interval = 2.0;
 
 // AShelf.CompatibileItemClasses is TArray<TSubclassOf<AItem>>; Products is TArray<FProductsStruct>, which
-// starts with the item class. AGSSWheeledVehicle.VehiclesParts is TArray<AVehiclePart*>.
+// starts with the item class.
 const ArrayLayout k_compatible{L"CompatibileItemClasses", sizeof(void*)};
 const ArrayLayout k_products{L"Products", 0x10, {{L"ItemClass", 0x0, 8}}};
-const ArrayLayout k_parts{L"VehiclesParts", sizeof(void*)};
 
 std::vector<UObject*> live_of(const wchar_t* class_name)
 {
@@ -104,21 +104,6 @@ bool add_product(UObject* shelf, UClass* cls, std::int32_t count)
     return call.set<UClass*>("ItemClass", cls) && call.set<std::int32_t>("Amount", count) && call.invoke();
 }
 
-std::vector<UObject*> broken_parts(UObject* vehicle)
-{
-    std::vector<UObject*> out;
-    const RawArray* parts = k_parts.array(vehicle);
-    for (std::int32_t i = 0; parts && parts->data && i < parts->num && i < 64; ++i)
-    {
-        UObject* part = *reinterpret_cast<UObject**>(k_parts.entry(*parts, i));
-        if (part && live_actor(part) && read_bool_property(part, L"bIsBroken").value_or(false))
-        {
-            out.push_back(part);
-        }
-    }
-    return out;
-}
-
 std::set<std::string> key_set(const ProductTools& products)
 {
     const auto keys = products.car_part_keys();
@@ -162,9 +147,9 @@ void GarageTools::count(double now)
     }
     int cars = 0;
     std::size_t broken = 0;
-    for (UObject* lift : live_of(STR("CarLift")))
+    for (UObject* lift : car_lifts())
     {
-        if (UObject* car = actor_field(lift, L"CurrentVehicle"))
+        if (UObject* car = lift_car(lift))
         {
             ++cars;
             broken += broken_parts(car).size();
@@ -235,9 +220,9 @@ ToolResult GarageTools::fix_cars()
     int cars = 0;
     int fixed = 0;
     int failed_parts = 0;
-    for (UObject* lift : live_of(STR("CarLift")))
+    for (UObject* lift : car_lifts())
     {
-        UObject* car = actor_field(lift, L"CurrentVehicle");
+        UObject* car = lift_car(lift);
         if (!car)
         {
             continue;
@@ -245,10 +230,7 @@ ToolResult GarageTools::fix_cars()
         ++cars;
         for (UObject* part : broken_parts(car))
         {
-            FunctionCall call(part, STR("UpdateVehiclePart"));
-            const bool ok = call.set<bool>("Broken", false) && call.set<bool>("WasFixedSuccessfully", true) &&
-                            call.invoke() && !read_bool_property(part, L"bIsBroken").value_or(true);
-            ok ? ++fixed : ++failed_parts;
+            set_part_broken(part, false) ? ++fixed : ++failed_parts;
         }
     }
     m_next_count = 0;

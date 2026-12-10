@@ -30,6 +30,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Quests, events and the tutorial | `quests.md` | mapped (static; quest lines syncing, events and challenges not yet) | Quests, Progression & Achievements |
 | Random world events: sandstorm, graffiti, tourist bus | `events.md` | syncing (static: dumps and bytecode; not traced) | Quests, Progression & Achievements |
 | Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` | syncing (trash and dirt in the world and in hands, bins, graffiti, wall paint; sponge and car wash mapped) | Shop, Stock & Checkout / Station Building & Upgrades |
+| Garage: repairs and tires | `garage.md` | syncing (broken parts, fixes, lift button and movement; first pass, untested) | Fuel, Pumps & Car Services |
 | Customer satisfaction: popularity, mood faces, tips, complaints | `satisfaction.md` | mapped (popularity syncing; faces, tips and client-side changes still to do) | Customers & AI |
 | Shop machines: lottery, ice cream stand, popcorn (no coffee machine, grill or fridge in this build) | `machines.md` | lottery implemented, untested; ice cream and popcorn mapped (static, not traced) | Shop, Stock & Checkout |
 | Randomness audit (collects every RNG site from the files above) | `rng.md` | mapped (open: repair replicas, traffic events, lottery) | Research & Reverse Engineering |

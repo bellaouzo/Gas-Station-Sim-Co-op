@@ -27,6 +27,7 @@
 #include "game/items/ToolCarry.h"
 #include "game/maintenance/BinShare.h"
 #include "game/maintenance/CarWashShare.h"
+#include "game/maintenance/GarageShare.h"
 #include "game/maintenance/LitterShare.h"
 #include "game/maintenance/RegisterWearShare.h"
 #include "game/mirror/CallForward.h"
@@ -163,6 +164,7 @@ class SyncSystems
     BinShare m_bins{m_actions, m_notices};
     RegisterWearShare m_register_wear;
     CarWashShare m_car_wash{m_actions, m_customers};
+    GarageShare m_garage{m_actions, m_customers};
     LotteryShare m_lottery{m_actions};
     FieldMirror m_field_mirror{m_config, m_worker_share};
     CallForward m_call_forward{m_config, m_customers};

@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Garage repairs in co-op:** a repair customer's broken parts are the host's, so every player sees the same job. Any player can raise the lift and fix tires, mirrors, scratches, oil, coolant, batteries and spark plugs; a client's repair is made in the host's game, which pays once, and the lift moves for everyone. Protocol 34 (`GarageCar`, `GarageCarGone`, actions 102 and 103), `ShareCustomers`.
 - **Host tools: garage:** an Unlocks row builds the workshop and sets its car lift and car parts tags, a Maintenance row fills every garage shelf with tires and parts, and another fixes the broken parts of the cars on the lifts. Both show the shelf stock and the cars on the lifts.
 - **Host tools: buy another caravan:** an Unlocks row buys the next worker caravan, without the station level the game asks for.
 - **Lottery machine:** the lottery round is the host's, and any player can run it from the machine's screen. A client's presses are made on the host's screen, so the stake and the payout happen once, and everyone sees the same screen, timer, earnings, winner and lights. Host tools rows unlock the machine's section and sell a ticket. Protocol 33 (`LotteryScreen`, action 150), `ShareCustomers`.

@@ -61,7 +61,7 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 | Site | Rolls / decides | When | Reaches clients today | Plan |
 |---|---|---|---|---|
 | `00_Vehicle_C:SetupCarColors` (`AWashableCarMesh.RandomCoatVal`) | Paint colour and coat | car BeginPlay (57 hits) | Replicas roll, then `CarPaint` overwrites them from `CustomerSpawn` | (a) done |
-| `00_Vehicle_C:ExecuteUbergraph_00_Vehicle` calling `VehiclePart:TryBroke(ChanceToBroke, RequirmentGarageLevel)` (native) | Which parts are broken on a repair car (`AVehiclePart.bIsBroken`) | spawn, after `00_Vehicle_C:IsRepairQuest`, one `TryBroke` per candidate part (traced on the host: `2026-12-02_workshop-restore-upgrade.log` 35.461; the parent was muted, probably `VehicleStartSetup`) | **Not blocked, not sent.** The client sets `VehicleOptymalizeType` before BeginPlay, so a repair replica rolls its own broken parts | (a) field mirror: `VehicleState.nBroken` |
+| `00_Vehicle_C:ExecuteUbergraph_00_Vehicle` calling `VehiclePart:TryBroke(ChanceToBroke, RequirmentGarageLevel)` (native) | Which parts are broken on a repair car (`AVehiclePart.bIsBroken`) | spawn, after `00_Vehicle_C:IsRepairQuest`, one `TryBroke` per candidate part (traced on the host: `2026-12-02_workshop-restore-upgrade.log` 35.461; the parent was muted, probably `VehicleStartSetup`) | **Not blocked; overwritten.** A repair replica still rolls its own, and the host's `GarageCar` (protocol 34) sets every part's `bNeedsFixing` and `bIsBroken` to the host's (`garage.md`) | (a) done |
 | `PathManager_BP_C:ExecuteUbergraph_PathManager_BP` | `RandomIntegerInRange` next to `DrawDebugLine` and `GenerateNavLinks` | debug | Local | (b) debug |
 
 ### Random events (`quests.md`, `time.md`)

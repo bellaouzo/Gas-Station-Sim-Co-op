@@ -1,0 +1,83 @@
+#pragma once
+// Repair cars of the host's customers (docs/systems/garage.md). The host sends each repair car's parts and
+// lift; a client sets its replica's parts to match, and a part its player fixes there is fixed on the host,
+// which pays when the job ends. A client's lift button is pressed on the host's lift, and its own lift moves
+// with the host's. Runs with ShareCustomers. Game thread only.
+#include "core/Every.h"
+#include "core/session/Actions.h"
+#include "core/sync/GarageSync.h"
+#include "game/SyncSystem.h"
+
+#include <cstddef>
+#include <map>
+#include <set>
+#include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
+#include <vector>
+
+namespace RC::Unreal
+{
+class UObject;
+class UWorld;
+} // namespace RC::Unreal
+
+namespace gsscoop::game
+{
+
+class CustomerShare;
+class EntityRegistry;
+class PlayerActions;
+
+class GarageShare final : public SyncSystem
+{
+  public:
+    GarageShare(PlayerActions& actions, CustomerShare& customers) : m_actions(actions), m_customers(customers) {}
+
+    void install(HookRegistry& hooks) override;
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    void stop() override;
+    void tick(SyncContext& ctx) override;
+    void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+    void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
+    std::string dump() const override;
+
+  private:
+    struct Shown
+    {
+        RC::Unreal::FWeakObjectPtr actor;
+        core::EntityHandle key{};
+    };
+    struct Press
+    {
+        core::NetId lift{core::k_no_entity};
+        std::uint8_t button{};
+    };
+
+    // host
+    void poll(SyncContext& ctx);
+    core::ActionReply on_fix(core::PlayerId from, core::NetId vehicle, std::size_t part, bool success);
+    core::ActionReply on_lift(core::PlayerId from, core::NetId lift, int button);
+    // client
+    bool on_press(RC::Unreal::UObject* lift, RC::Unreal::UObject* component);
+    void send_presses(SyncContext& ctx);
+    void apply(SyncContext& ctx);
+    void apply_lifts(SyncContext& ctx);
+    void report(SyncContext& ctx, core::NetId vehicle, std::size_t part, bool success);
+    core::EntityHandle key_of(core::NetId vehicle, RC::Unreal::UObject* actor);
+
+    PlayerActions& m_actions;
+    CustomerShare& m_customers;
+    core::GarageHost m_host;
+    core::GarageClient m_client;
+    EntityRegistry* m_entities{};
+    RC::Unreal::FWeakObjectPtr m_pawn;
+    std::map<core::NetId, Shown> m_shown;    // client
+    std::map<core::NetId, bool> m_lifts_up;  // client: lifts moved here, and which way
+    std::vector<Press> m_presses;            // client
+    std::set<core::NetId> m_mismatch_logged; // client
+    core::EntityHandle m_next_key{1};
+    core::Every m_poll{0.25};
+};
+
+} // namespace gsscoop::game

@@ -109,7 +109,7 @@ Your own saves are safe as a client. Joining backs up your saves before the host
 
 ## What syncs
 
-Current as of protocol 33. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
+Current as of protocol 34. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
 
 ### Players and the session
 
@@ -168,6 +168,7 @@ Current as of protocol 33. Each row can be switched off in the `[Sharing]` part 
 | Workers | The host's workers show on every machine, standing, walking and animating where they do on the host, including ones hired during the session. Their jobs and wages run on the host only. A client can hire, set jobs and shifts, fire and pay from its PC, and the PC tabs list the same workers with the same offers, shift, pay owed, skills and energy. | `ShareCustomers`, `CopyHostValues` |
 | Unlocks | Features, tabs and buildings the host unlocks during a session (from quests or upgrades) unlock for everyone. | always on |
 | Register wear | The register gets dirty from scanning and is cleaned with the sponge the same way for everyone. Whoever scans or scrubs, the host keeps the value, and a player who joins later sees it. | `ShareCustomers` |
+| Garage repairs | A repair customer's broken parts are the host's, so every player sees the same parts to fix. Any player can raise the lift and fix a part with the right replacement; a client's fix is made in the host's game, which pays once when the job is done, and everyone's lift moves with the host's. | `ShareCustomers` |
 
 ### Not synced yet
 
@@ -175,6 +176,7 @@ Current as of protocol 33. Each row can be switched off in the `[Sharing]` part 
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **The PC's daily economy charts**, and stats credited back to the player who served a customer.
 - **The car wash pistol and spray in another player's hands.** Only the dirt they clean shows, not the pistol or the water.
+- **Another player's garage minigame, the repair timer and the lift's screens on clients.** Only the repaired parts and the lift's movement are shared.
 - **The graffiti artist.** The graffiti itself is shared, but the artist isn't.
 - **Mail red dots and mismatched mail.** The PC's red dot for mail read on another machine may stay, and mail only one player has received while their quest lines differ isn't added for the other.
 - **Extra features, walls changed with the hammer, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
@@ -184,7 +186,7 @@ Current as of protocol 33. Each row can be switched off in the `[Sharing]` part 
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 33 |
+| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 34 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
 

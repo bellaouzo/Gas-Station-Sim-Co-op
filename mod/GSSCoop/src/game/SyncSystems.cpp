@@ -68,6 +68,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_register_wear, [](const Config& c) { return c.share_customers; }, false},
         // The pump trash and the cars in the wash come from the host, like the litter.
         {&m_car_wash, [](const Config& c) { return c.share_customers; }, false},
+        // The repair cars are the host's customers too.
+        {&m_garage, [](const Config& c) { return c.share_customers; }, false},
         // The lottery's tickets come from the host's customers, so its round is the host's.
         {&m_lottery, [](const Config& c) { return c.share_customers; }, false},
         {&m_field_mirror, [](const Config& c) { return c.mirror_host_values; }, false},

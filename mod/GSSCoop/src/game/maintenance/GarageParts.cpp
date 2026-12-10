@@ -1,0 +1,160 @@
+#include "GarageParts.h"
+
+#include "core/protocol/GarageMessages.h"
+#include "game/engine/ActorRead.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/Prop.h"
+
+#include <cstdint>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+constexpr std::int32_t k_max_parts = 64;
+const ArrayLayout k_parts{L"VehiclesParts", sizeof(void*)};
+
+} // namespace
+
+std::vector<UObject*> car_parts(UObject* car)
+{
+    std::vector<UObject*> out;
+    const RawArray* parts = car ? k_parts.array(car) : nullptr;
+    for (std::int32_t i = 0; parts && parts->data && i < parts->num && i < k_max_parts; ++i)
+    {
+        UObject* part = *reinterpret_cast<UObject**>(k_parts.entry(*parts, i));
+        out.push_back(part && live_actor(part) ? part : nullptr);
+    }
+    return out;
+}
+
+std::vector<std::uint8_t> part_states(const std::vector<UObject*>& parts)
+{
+    std::vector<std::uint8_t> out;
+    for (UObject* part : parts)
+    {
+        std::uint8_t state = 0;
+        if (part && read_bool_property(part, L"bIsBroken").value_or(false))
+        {
+            state |= core::k_part_broken;
+        }
+        if (part && read_bool_property(part, L"bNeedsFixing").value_or(false))
+        {
+            state |= core::k_part_needs_fixing;
+        }
+        out.push_back(state);
+    }
+    return out;
+}
+
+std::vector<UObject*> broken_parts(UObject* car)
+{
+    std::vector<UObject*> out;
+    for (UObject* part : car_parts(car))
+    {
+        if (part && read_bool_property(part, L"bIsBroken").value_or(false))
+        {
+            out.push_back(part);
+        }
+    }
+    return out;
+}
+
+bool replacement_failed(UObject* part)
+{
+    return part && read_bool_property(part, L"bReplacementFailed").value_or(false);
+}
+
+bool set_part_broken(UObject* part, bool broken, bool success)
+{
+    if (!part)
+    {
+        return false;
+    }
+    FunctionCall call(part, STR("UpdateVehiclePart"));
+    return call.set<bool>("Broken", broken) && call.set<bool>("WasFixedSuccessfully", !broken && success) &&
+           call.invoke() && read_bool_property(part, L"bIsBroken") == broken;
+}
+
+bool set_part_state(UObject* part, std::uint8_t state)
+{
+    if (!part || !write_bool_property(part, L"bNeedsFixing", (state & core::k_part_needs_fixing) != 0))
+    {
+        return false;
+    }
+    return set_part_broken(part, (state & core::k_part_broken) != 0);
+}
+
+std::vector<UObject*> car_lifts()
+{
+    std::vector<UObject*> found;
+    UObjectGlobals::FindAllOf(STR("CarLift"), found);
+    std::erase_if(found, [](UObject* o) { return !live_actor(o); });
+    return found;
+}
+
+UObject* lift_car(UObject* lift)
+{
+    return lift ? actor_field(lift, L"CurrentVehicle") : nullptr;
+}
+
+std::optional<bool> lift_up(UObject* lift)
+{
+    return lift ? read_bool_property(lift, L"bIsLiftedUp") : std::nullopt;
+}
+
+UObject* lift_button(UObject* lift, int index)
+{
+    if (!lift || index < 0 || index > 1)
+    {
+        return nullptr;
+    }
+    auto** slot = lift->GetValuePtrByPropertyNameInChain<UObject*>(index == 0 ? STR("Button") : STR("Button1"));
+    return slot ? *slot : nullptr;
+}
+
+std::optional<int> lift_button_index(UObject* lift, UObject* component)
+{
+    for (int i = 0; component && i < 2; ++i)
+    {
+        if (lift_button(lift, i) == component)
+        {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+bool press_lift(UObject* lift, UObject* pawn, int button)
+{
+    UObject* component = lift_button(lift, button);
+    if (!component || !pawn)
+    {
+        return false;
+    }
+    FunctionCall call(lift, STR("SimpleInteraction"));
+    return call.set<UObject*>("Pawn", pawn) && call.set<UObject*>("UPrimitiveComponent", component) && call.invoke();
+}
+
+bool move_lift(UObject* lift, bool up)
+{
+    auto** timeline = lift ? lift->GetValuePtrByPropertyNameInChain<UObject*>(STR("MoveLift")) : nullptr;
+    if (!timeline || !*timeline)
+    {
+        return false;
+    }
+    FunctionCall call(*timeline, up ? STR("Play") : STR("Reverse"));
+    if (!call.invoke())
+    {
+        return false;
+    }
+    write_bool_property(lift, L"bIsLiftedUp", up);
+    return true;
+}
+
+} // namespace gsscoop::game

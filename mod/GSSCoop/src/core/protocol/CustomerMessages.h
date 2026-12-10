@@ -35,6 +35,7 @@ struct PaintScalar
 };
 
 inline constexpr std::uint8_t k_max_vehicle_setup = 3;
+inline constexpr std::uint8_t k_vehicle_setup_repair = 2; // EVehicleOptymalizeType::Repair
 
 // A customer the host spawned, with its car if it came in one. Classes are class paths, e.g.
 // "/Game/.../Customer_NBM_FE_16.Customer_NBM_FE_16_C".
