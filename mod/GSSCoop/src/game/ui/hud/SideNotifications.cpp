@@ -27,8 +27,9 @@ UObject* find_manager()
     return first_live_of(L"GSS_NotificationManager_WBP_C");
 }
 
-UObject* find_line(UObject* manager, std::uint8_t type)
+std::vector<UObject*> find_lines(UObject* manager, std::uint8_t type)
 {
+    std::vector<UObject*> out;
     const RawArray* lines = k_lines.ptr(manager);
     for (std::int32_t i = 0; lines && lines->data && i < lines->num; ++i)
     {
@@ -37,10 +38,16 @@ UObject* find_line(UObject* manager, std::uint8_t type)
         const auto c = k_line_character.get(line);
         if (t && c && *t == type && *c == k_default_character && !line->IsUnreachable())
         {
-            return line;
+            out.push_back(line);
         }
     }
-    return nullptr;
+    return out;
+}
+
+UObject* find_line(UObject* manager, std::uint8_t type)
+{
+    const auto lines = find_lines(manager, type);
+    return lines.empty() ? nullptr : lines.front();
 }
 
 bool create(UObject* manager, std::uint8_t type)
@@ -53,7 +60,11 @@ bool create(UObject* manager, std::uint8_t type)
 bool remove(UObject* manager, UObject* line)
 {
     FunctionCall call(manager, STR("RemoveNotification"));
-    return call.set<UObject*>("Notification", line) && call.invoke();
+    const bool dropped = call.set<UObject*>("Notification", line) && call.invoke();
+    // RemoveNotification alone left the line on screen, out of the manager's list, and the next
+    // CreateNotification added a second line under it. The game itself never calls it.
+    FunctionCall off(line, STR("RemoveFromParent"));
+    return off.invoke() && dropped;
 }
 
 } // namespace gsscoop::game::notice

@@ -280,6 +280,15 @@ TEST(customers_tasks_report_changes_once_and_order_each_station)
     CHECK_EQ(tasks.count(CustomerStage::Service), std::size_t{2});
     CHECK_EQ(tasks.count_task("GoToCarWash_C"), std::size_t{1});
     CHECK_EQ(tasks.count_task("GoToCash_C"), std::size_t{2});
+    const std::vector<NetId> repair{62};
+    CHECK(tasks.with_task("GoToCarRepair_C") == repair);
+    CHECK(tasks.observe({63, "GoToCarRepair_C", 0, 0, 2}));
+    const std::vector<NetId> two{62, 63};
+    CHECK(tasks.with_task("GoToCarRepair_C") == two);
+    CHECK(tasks.observe({62, "GoToHome_C", 0, 0, 0})); // repaired and leaving
+    const std::vector<NetId> one{63};
+    CHECK(tasks.with_task("GoToCarRepair_C") == one);
+    CHECK(tasks.with_task("Nothing_C").empty());
 }
 
 TEST(customers_checkout_messages_round_trip_and_reject_bad_ones)
