@@ -180,6 +180,17 @@ void BuildingTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out
         }
         out.push_back(std::move(row));
     }
+    {
+        const auto campers = camper_maps(m_buildings.singleton(L"GSSWorldSettings", ctx.now));
+        const auto owned = MapUnlocks::unlocked(ctx.game_state);
+        const auto have = std::count_if(campers.begin(), campers.end(), [&](const std::string& map) {
+            return std::find(owned.begin(), owned.end(), map) != owned.end();
+        });
+        auto row = tool_row("camper:next", core::ToolCategory::Unlocks, "UN", "Buy another caravan (worker bed)",
+                            "The next camper not owned, without the station level the game asks for", "Buy");
+        row.have = std::format("{} of {} owned", have, campers.size());
+        out.push_back(std::move(row));
+    }
     load_maps(ctx);
     const auto owned = MapUnlocks::unlocked(ctx.game_state);
     for (const auto& map : m_maps)
@@ -379,6 +390,23 @@ std::string BuildingTools::first_camper(const ToolContext& ctx)
     return why.empty() ? "; bought camper " + core::pretty_name(campers.front()) : "; camper not bought: " + why;
 }
 
+// Each camper is a bed for one more worker. The game asks for a station level first; this doesn't.
+ToolResult BuildingTools::next_camper(const ToolContext& ctx)
+{
+    const auto campers = camper_maps(m_buildings.singleton(L"GSSWorldSettings", ctx.now));
+    const auto owned = MapUnlocks::unlocked(ctx.game_state);
+    for (const auto& map : campers)
+    {
+        if (std::find(owned.begin(), owned.end(), map) == owned.end())
+        {
+            const std::string why = m_share.unlock_for_host_tools(map, ctx.now);
+            m_maps_loaded = false;
+            return why.empty() ? done("Bought camper " + core::pretty_name(map)) : failed(why);
+        }
+    }
+    return failed(campers.empty() ? "no camper list found" : "every camper is owned");
+}
+
 std::vector<std::string> BuildingTools::map_names(const ToolContext& ctx)
 {
     load_maps(ctx);
@@ -406,6 +434,10 @@ std::optional<ToolResult> BuildingTools::run(const ToolContext& ctx, std::string
     if (id.starts_with("building:"))
     {
         return level_up(ctx, std::string(id.substr(9)), amount);
+    }
+    if (id == "camper:next")
+    {
+        return next_camper(ctx);
     }
     if (id.starts_with("unlock:"))
     {

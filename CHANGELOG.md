@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Host tools: buy another caravan:** an Unlocks row buys the next worker caravan, without the station level the game asks for.
 - **Lottery machine:** the lottery round is the host's, and any player can run it from the machine's screen. A client's presses are made on the host's screen, so the stake and the payout happen once, and everyone sees the same screen, timer, earnings, winner and lights. Host tools rows unlock the machine's section and sell a ticket. Protocol 33 (`LotteryScreen`, action 150), `ShareCustomers`.
 - **Customer faces and popularity on clients:** the happy or angry face over a host customer now shows on clients. A client's popularity can no longer drift from the host's: if the client's own game changes it, the host's value is put back within a second. Customers on a client no longer cost popularity a second time by stepping in trash or passing a full bin or an open manhole, and a client no longer pays popularity level-up rewards of its own. Protocol 33 (`CustomerMood`), `ShareCustomers`, `CopyHostValues`.
 - **Customer reactions on clients:** when a host customer can't find a product, clients see the missing product over its head, and customers' speech bubbles and voice lines now show on clients too, not only the talking head. Protocol 33 (a forwarded call row), `ShareCustomers`, `RepeatHostEvents`.

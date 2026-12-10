@@ -60,6 +60,7 @@ class BuildingTools final : public ToolSet
     ToolResult unlock_tags(const ToolContext& ctx, std::string_view id);
     // Buys the first employee camper if none is owned; text for the result line.
     std::string first_camper(const ToolContext& ctx);
+    ToolResult next_camper(const ToolContext& ctx);
 
     BuildingShare& m_share;
     Buildings m_buildings;
