@@ -37,6 +37,7 @@ inline bool owner_fits(PlayerId owner, ItemPhase phase)
 struct ItemSpawnMsg
 {
     static constexpr MsgType k_type = MsgType::ItemSpawn;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     std::string item_class;
     Vec3 pos;
@@ -61,6 +62,7 @@ struct ItemSpawnMsg
 struct ItemAnnounceMsg
 {
     static constexpr MsgType k_type = MsgType::ItemAnnounce;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::uint32_t token{};
     std::string item_class;
     Vec3 pos;
@@ -81,6 +83,7 @@ struct ItemAnnounceMsg
 struct ItemUpdateMsg
 {
     static constexpr MsgType k_type = MsgType::ItemUpdate;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId id{k_no_entity};
     ItemPhase phase{ItemPhase::Held};
     Vec3 pos;
@@ -95,6 +98,7 @@ struct ItemUpdateMsg
 struct ItemStateMsg
 {
     static constexpr MsgType k_type = MsgType::ItemState;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     PlayerId owner{k_no_player};
     ItemPhase phase{ItemPhase::Resting};
@@ -126,6 +130,7 @@ struct ItemPose
 struct ItemTransformsMsg
 {
     static constexpr MsgType k_type = MsgType::ItemTransforms;
+    static constexpr Direction k_dir = Direction::Both;
     PlayerId sender{k_no_player};
     std::uint32_t seq{};
     double time{}; // sender clock, seconds
@@ -143,6 +148,7 @@ inline constexpr std::size_t k_max_item_poses = 40;
 struct ItemGoneMsg
 {
     static constexpr MsgType k_type = MsgType::ItemGone;
+    static constexpr Direction k_dir = Direction::Both;
     NetId id{k_no_entity};
 
     static constexpr auto k_fields = std::tuple{&ItemGoneMsg::id};
@@ -180,6 +186,7 @@ inline constexpr std::size_t k_max_tool_parts = 4;
 struct ToolCarryMsg
 {
     static constexpr MsgType k_type = MsgType::ToolCarry;
+    static constexpr Direction k_dir = Direction::Both;
     PlayerId sender{k_no_player};
     std::string tool_class;
     Rot3 grip; // the tool actor's rotation relative to the holder's view

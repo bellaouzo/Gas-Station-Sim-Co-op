@@ -2,7 +2,7 @@
 // Which client serves which host customer (the Serve action, docs/protocol.md "Actions"). A client
 // asks when its checkout or fill of a host customer starts and says when it stops without a result
 // (ServeTracker); the host keeps the record (ServeClaims) and marks the customer as served in its game.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
 
 #include <map>
 #include <optional>

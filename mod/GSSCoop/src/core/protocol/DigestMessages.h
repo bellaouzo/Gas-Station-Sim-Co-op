@@ -42,6 +42,7 @@ struct StateDigest
 struct StateDigestMsg
 {
     static constexpr MsgType k_type = MsgType::StateDigest;
+    static constexpr Direction k_dir = Direction::ToClient;
     StateDigest digest;
 
     static constexpr auto k_fields = std::tuple{&StateDigestMsg::digest};
@@ -52,6 +53,7 @@ struct StateDigestMsg
 struct ResyncRequestMsg
 {
     static constexpr MsgType k_type = MsgType::ResyncRequest;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::uint8_t parts{};
 
     static constexpr auto k_fields = std::tuple{&ResyncRequestMsg::parts};

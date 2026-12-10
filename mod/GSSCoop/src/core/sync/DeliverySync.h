@@ -1,7 +1,9 @@
 #pragma once
 // Delivery trucks, their pallet and client orders (docs/systems/orders.md). The host decides who carries
 // each truck's pallet and tracks what clients were told; clients keep the host's truck states.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/DeliveryMessages.h"
+#include "core/protocol/StockMessages.h"
 #include "core/Types.h"
 #include "StockSync.h"
 

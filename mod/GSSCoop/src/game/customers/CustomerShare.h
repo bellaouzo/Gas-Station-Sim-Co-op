@@ -3,6 +3,8 @@
 // the host's roster and, while its own spawning is skipped, shows the host's cars (docs/systems/customers.md).
 // Game thread only.
 #include "core/Every.h"
+#include "core/protocol/CustomerMessages.h"
+#include "core/protocol/MessageList.h"
 #include "core/sync/CustomerRoster.h"
 #include "core/sync/CustomerTasks.h"
 #include "core/sync/ItemMotion.h"
@@ -92,7 +94,7 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     core::CustomerTasks m_tasks;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors; // host only
     std::map<core::NetId, SentPose> m_sent; // host: the pose and flags clients last got
-    std::vector<core::Message> m_outgoing;
+    core::MessageList m_outgoing;
     std::function<core::NetId(core::EntityHandle)> m_other_id;
     std::set<std::string> m_montages_seen; // host, for the first-time log line
     CustomerReplicas m_replicas;           // client only

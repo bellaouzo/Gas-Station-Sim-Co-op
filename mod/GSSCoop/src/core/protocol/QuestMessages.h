@@ -44,6 +44,7 @@ struct QuestLine
 struct QuestStateMsg
 {
     static constexpr MsgType k_type = MsgType::QuestState;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::vector<QuestLine> lines;
 
     static constexpr auto k_fields = std::tuple{&QuestStateMsg::lines};
@@ -54,6 +55,7 @@ struct QuestStateMsg
 struct QuestReportMsg
 {
     static constexpr MsgType k_type = MsgType::QuestReport;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::string objective;
     std::int32_t added{};
     bool done{};

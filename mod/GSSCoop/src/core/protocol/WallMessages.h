@@ -45,6 +45,7 @@ struct WallPaint
 struct WallPaintMsg
 {
     static constexpr MsgType k_type = MsgType::WallPaint;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId wall{k_no_entity};
     std::uint8_t side{};
     WallPaint paint;
@@ -57,6 +58,7 @@ struct WallPaintMsg
 struct WallPaintedMsg
 {
     static constexpr MsgType k_type = MsgType::WallPainted;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId wall{k_no_entity};
     std::uint8_t side{};
     WallPaint paint;

@@ -1,7 +1,8 @@
 #pragma once
 // Doors, levers and switches the host owns (docs/systems/world.md, "Doors, levers and switches"). The host
 // sends each state when it changes; a client changes its own copy until it matches.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/ToggleMessages.h"
 
 #include <compare>
 #include <cstdint>

@@ -1,5 +1,6 @@
 #include "PlacementShare.h"
 
+#include "core/protocol/ActionMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
@@ -102,9 +103,9 @@ void PlacementShare::tick(SyncContext& ctx)
         return;
     }
     m_now = ctx.now;
-    for (auto& msg : m_outgoing)
+    for (const auto& msg : m_outgoing)
     {
-        ctx.out.broadcast(std::move(msg));
+        ctx.out.broadcast(msg);
     }
     m_outgoing.clear();
     if (m_scan.waiting(ctx.now) || !world())

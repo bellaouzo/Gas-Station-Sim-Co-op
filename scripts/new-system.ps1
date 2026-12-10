@@ -218,9 +218,9 @@ Write-Host @"
 
 Scaffolded $Name. Still to do by hand (docs/systems/ADDING.md):
   1. Message ids: $p/core/protocol/MsgType.h (a free block of ten).
-  2. Message structs with k_type, k_fields and valid(): $p/core/protocol/Protocol.h or a new ${Name}Messages.h,
+  2. Message structs with k_type, k_fields and valid(): a new $p/core/protocol/${Name}Messages.h,
      each added to the Message variant in Protocol.h.
-  3. Direction: each message in direction_of in $p/core/session/MessageRouter.h, and taken in ${Name}Share::routes.
+  3. Direction: k_dir in each message struct, and taken in ${Name}Share::routes.
   4. Bump k_protocol_version in $p/core/Version.h.
   5. Wiring: a member in $p/game/SyncSystems.h and its line in the list in $p/game/SyncSystems.cpp.
   6. Setting: Share$Name under [Sharing] in $p/platform/Config.h and $p/platform/Config.cpp.

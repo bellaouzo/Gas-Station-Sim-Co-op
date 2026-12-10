@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Every.h"
+#include "core/protocol/QuestMessages.h"
 #include "core/sync/QuestSync.h"
 #include "game/SyncSystem.h"
 #include "Quests.h"

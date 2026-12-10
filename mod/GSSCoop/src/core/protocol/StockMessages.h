@@ -34,6 +34,7 @@ struct ShelfItem
 struct ShelfContentsMsg
 {
     static constexpr MsgType k_type = MsgType::ShelfContents;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId shelf{k_no_entity};
     std::vector<ShelfItem> items;
 
@@ -44,6 +45,7 @@ struct ShelfContentsMsg
 struct ShelfStockMsg
 {
     static constexpr MsgType k_type = MsgType::ShelfStock;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId shelf{k_no_entity};
     std::string item;
     std::int32_t amount{};
@@ -55,6 +57,7 @@ struct ShelfStockMsg
 struct ShelfDeltaMsg
 {
     static constexpr MsgType k_type = MsgType::ShelfDelta;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId shelf{k_no_entity};
     std::string item;
     std::int32_t delta{};
@@ -67,6 +70,7 @@ struct ShelfDeltaMsg
 struct WarehouseContentsMsg
 {
     static constexpr MsgType k_type = MsgType::WarehouseContents;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::vector<ShelfItem> items;
 
     static constexpr auto k_fields = std::tuple{&WarehouseContentsMsg::items};
@@ -75,6 +79,7 @@ struct WarehouseContentsMsg
 struct WarehouseStockMsg
 {
     static constexpr MsgType k_type = MsgType::WarehouseStock;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::string item;
     std::int32_t amount{};
 
@@ -85,6 +90,7 @@ struct WarehouseStockMsg
 struct WarehouseDeltaMsg
 {
     static constexpr MsgType k_type = MsgType::WarehouseDelta;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::string item;
     std::int32_t delta{};
 
@@ -96,6 +102,7 @@ struct WarehouseDeltaMsg
 struct LockClaimMsg
 {
     static constexpr MsgType k_type = MsgType::LockClaim;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId station{k_no_entity};
 
     static constexpr auto k_fields = std::tuple{&LockClaimMsg::station};
@@ -105,6 +112,7 @@ struct LockClaimMsg
 struct LockReleaseMsg
 {
     static constexpr MsgType k_type = MsgType::LockRelease;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId station{k_no_entity};
 
     static constexpr auto k_fields = std::tuple{&LockReleaseMsg::station};
@@ -114,6 +122,7 @@ struct LockReleaseMsg
 struct LockStateMsg
 {
     static constexpr MsgType k_type = MsgType::LockState;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId station{k_no_entity};
     PlayerId holder{k_no_player}; // k_no_player = free
 
@@ -126,6 +135,7 @@ struct LockStateMsg
 struct NozzlePoseMsg
 {
     static constexpr MsgType k_type = MsgType::NozzlePose;
+    static constexpr Direction k_dir = Direction::Both;
     PlayerId sender{k_no_player};
     NetId station{k_no_entity};
     std::uint32_t seq{};

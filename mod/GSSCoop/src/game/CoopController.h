@@ -1,5 +1,7 @@
 #pragma once
 // runs one co-op session from the game thread tick
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/SessionMessages.h"
 #include "core/session/Actions.h"
 #include "core/session/RejoinRetry.h"
 #include "core/session/RejoinTicket.h"

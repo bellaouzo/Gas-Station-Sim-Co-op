@@ -3,6 +3,7 @@
 // the nozzle on its pump with no user. The holder streams the nozzle's pose; the host relays it.
 // Game thread only.
 #include "core/Every.h"
+#include "core/protocol/StockMessages.h"
 #include "core/sync/Interpolator.h"
 #include "core/sync/ItemMotion.h"
 #include "core/sync/NozzleTable.h"

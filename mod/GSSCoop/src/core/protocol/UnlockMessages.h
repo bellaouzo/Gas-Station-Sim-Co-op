@@ -39,6 +39,7 @@ struct UnlockTag
 struct UnlockTagsMsg
 {
     static constexpr MsgType k_type = MsgType::UnlockTags;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::vector<UnlockTag> gameplay;
     std::vector<UnlockTag> ui;
 

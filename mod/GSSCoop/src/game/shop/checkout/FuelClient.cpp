@@ -210,9 +210,9 @@ void FuelClient::tick(double now, core::Outbox& out)
     {
         return;
     }
-    for (auto& msg : std::exchange(m_outgoing, {}))
+    for (const auto& msg : m_outgoing.take())
     {
-        out.to_host(std::move(msg));
+        out.to_host(msg);
     }
     if (!m_customers->showing_replicas())
     {
@@ -497,7 +497,7 @@ bool FuelClient::on_task_result(HookCall& call)
             }
             log_info(k_fuel, std::format("fuelled host customer {}: {}, {:.2f} L, {:.2f}; the host pays", id,
                                          result_text(msg.result), msg.spent_fuel, msg.money));
-            m_outgoing.push_back(msg);
+            m_outgoing.push(msg);
         }
     }
     return true;

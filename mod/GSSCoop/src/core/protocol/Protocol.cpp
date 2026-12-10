@@ -4,6 +4,7 @@
 #include "core/Bytes.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <iterator>
 #include <type_traits>
@@ -108,28 +109,71 @@ std::vector<AiTransformsMsg> split_transforms(const AiTransformsMsg& msg)
     return parts;
 }
 
-Bytes encode(const Message& msg, bool& truncated)
+namespace
+{
+
+template <std::size_t... I> constexpr auto types_of(std::index_sequence<I...>)
+{
+    return std::array{MessageAt<I>::k_type...};
+}
+
+template <std::size_t... I> constexpr auto directions_of(std::index_sequence<I...>)
+{
+    return std::array{direction_of<MessageAt<I>>()...};
+}
+
+constexpr auto k_types = types_of(k_all_messages);
+constexpr auto k_directions = directions_of(k_all_messages);
+
+template <std::size_t... I> const void* held_by(const Message& msg, std::index_sequence<I...>)
+{
+    const void* held = nullptr;
+    (void)((msg.index() == I && (held = std::get_if<I>(&msg), true)) || ...);
+    return held;
+}
+
+template <std::size_t... I> void write_body(ByteWriter& w, MessageRef msg, std::index_sequence<I...>)
+{
+    (void)((MessageAt<I>::k_type == msg.type() && (write(w, msg.as<MessageAt<I>>()), true)) || ...);
+}
+
+template <std::size_t... I> Message copy_of(MessageRef msg, std::index_sequence<I...>)
+{
+    Message out;
+    (void)((MessageAt<I>::k_type == msg.type() && (out.template emplace<I>(msg.as<MessageAt<I>>()), true)) || ...);
+    return out;
+}
+
+} // namespace
+
+MessageRef::MessageRef(const Message& msg)
+    : m_type(k_types[msg.index()]), m_dir(k_directions[msg.index()]), m_msg(held_by(msg, k_all_messages))
+{
+}
+
+Bytes encode(MessageRef msg, bool& truncated)
 {
     ByteWriter w;
-    std::visit(
-        [&](const auto& m) {
-            w.u8(static_cast<std::uint8_t>(std::decay_t<decltype(m)>::k_type));
-            write(w, m);
-        },
-        msg);
+    w.u8(static_cast<std::uint8_t>(msg.type()));
+    write_body(w, msg, k_all_messages);
     truncated = w.truncated();
     return w.take();
 }
 
-Bytes encode(const Message& msg)
+Bytes encode(MessageRef msg)
 {
     bool truncated = false;
     return encode(msg, truncated);
 }
 
+Message to_message(MessageRef msg)
+{
+    return copy_of(msg, k_all_messages);
+}
+
 MsgType type_of(const Message& msg)
 {
-    return std::visit([](const auto& m) { return std::decay_t<decltype(m)>::k_type; }, msg);
+    return k_types[msg.index()];
 }
 
 } // namespace gsscoop::core

@@ -1,5 +1,6 @@
 #include "FuelValve.h"
 
+#include "core/protocol/ActionMessages.h"
 #include "core/sync/FuelTankSync.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"

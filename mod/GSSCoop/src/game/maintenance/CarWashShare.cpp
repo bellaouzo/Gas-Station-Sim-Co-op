@@ -2,6 +2,7 @@
 
 #include "BrushWashHook.h"
 #include "CarWashParts.h"
+#include "core/protocol/ActionMessages.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"

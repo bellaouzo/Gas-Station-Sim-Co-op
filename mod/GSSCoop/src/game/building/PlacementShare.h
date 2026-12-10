@@ -3,6 +3,8 @@
 // "Implemented: placing"). The host names every piece and tells everyone where it stands; a client's own
 // placing goes to the host as an action. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/MessageList.h"
+#include "core/protocol/PlacementMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/PlacementSync.h"
 #include "game/mirror/MirrorTargets.h"
@@ -81,13 +83,13 @@ class PlacementShare final : public SyncSystem
     core::PlayerId m_local{core::k_no_player};
     double m_now{};
     core::Every m_scan{k_scan_interval};
-    std::vector<core::Message> m_outgoing; // host: from action handlers, sent on the next tick
-    std::set<core::NetId> m_spawn_failed;  // client: logged once each
-    bool m_named{};                        // host: the pieces there at the start are named
-    bool m_synced{};                       // client: the host's list has arrived
-    bool m_settle_due{};                   // client: leave this game's own unnamed pieces alone
-    bool m_reported{};                     // the first scan is logged in detail
-    std::string m_hand;                    // what the player held last scan, for the log
+    core::MessageList m_outgoing;         // host: from action handlers, sent on the next tick
+    std::set<core::NetId> m_spawn_failed; // client: logged once each
+    bool m_named{};                       // host: the pieces there at the start are named
+    bool m_synced{};                      // client: the host's list has arrived
+    bool m_settle_due{};                  // client: leave this game's own unnamed pieces alone
+    bool m_reported{};                    // the first scan is logged in detail
+    std::string m_hand;                   // what the player held last scan, for the log
     std::size_t m_placed{};
     std::size_t m_moved{};
     std::size_t m_removed{};

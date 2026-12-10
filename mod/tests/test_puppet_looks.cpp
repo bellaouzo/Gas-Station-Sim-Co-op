@@ -1,5 +1,5 @@
 #include "Check.h"
-#include "core/sync/PuppetLooks.h"
+#include "core/sync/PuppetLookPick.h"
 
 #include <set>
 #include <string>

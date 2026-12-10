@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Every.h"
+#include "core/protocol/StockMessages.h"
 #include "core/sync/StockReplica.h"
 #include "game/engine/CachedObject.h"
 #include "game/SyncSystem.h"

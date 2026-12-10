@@ -1,5 +1,6 @@
 #include "WorkerStats.h"
 
+#include "core/protocol/WorkerMessages.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 

@@ -2,7 +2,7 @@
 // game thread only. puppets are held weakly so a map change just respawns them.
 // A puppet is a character spawned without AI, animated from its speed. Its look is one no NPC uses (PuppetLooks). If
 // that class can't be loaded it falls back to a cube.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/SessionMessages.h"
 #include "core/sync/Interpolator.h"
 #include "core/Types.h"
 #include "game/customers/replicas/CustomerAnimState.h"

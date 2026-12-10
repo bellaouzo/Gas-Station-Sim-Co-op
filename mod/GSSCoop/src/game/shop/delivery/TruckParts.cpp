@@ -1,6 +1,6 @@
 #include "TruckParts.h"
 
-#include "core/protocol/Protocol.h"
+#include "core/protocol/DeliveryMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"

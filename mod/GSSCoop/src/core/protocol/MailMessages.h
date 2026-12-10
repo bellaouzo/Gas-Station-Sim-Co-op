@@ -26,6 +26,7 @@ inline bool valid_mail_list(const std::vector<std::string>& mails)
 struct MailReadMsg
 {
     static constexpr MsgType k_type = MsgType::MailRead;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::vector<std::string> mails;
 
     static constexpr auto k_fields = std::tuple{&MailReadMsg::mails};
@@ -36,6 +37,7 @@ struct MailReadMsg
 struct MailOpenedMsg
 {
     static constexpr MsgType k_type = MsgType::MailOpened;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::vector<std::string> mails;
 
     static constexpr auto k_fields = std::tuple{&MailOpenedMsg::mails};

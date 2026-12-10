@@ -1,6 +1,7 @@
 #pragma once
 // Reading and driving the car wash in place, for CarWashShare: the pump (ACarWash), the wash stations
 // (ACarWashStation) and the washable mesh of a customer car (AWashableCarMesh). Game thread only.
+#include "core/protocol/CarWashMessages.h"
 #include "core/sync/CarWashSync.h"
 
 #include <cstddef>

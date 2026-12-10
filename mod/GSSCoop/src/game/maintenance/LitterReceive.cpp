@@ -1,4 +1,6 @@
 // The part of LitterShare that handles messages and actions from other players.
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/LitterMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"

@@ -1,4 +1,6 @@
 #include "Check.h"
+#include "core/protocol/MessageList.h"
+#include "core/protocol/Protocol.h"
 #include "core/session/MessageRouter.h"
 #include "core/session/Outbox.h"
 #include "SessionLoopback.h"
@@ -123,4 +125,44 @@ TEST(outbox_client_sends_only_to_the_host)
     out.clear();
     out.flush(lb.client(0).session);
     CHECK(lb.client(0).transport.sent.empty());
+}
+
+TEST(message_ref_knows_type_and_direction)
+{
+    const MoneyDeltaMsg delta{4.f};
+    const MessageRef typed = delta;
+    CHECK(typed.type() == MsgType::MoneyDelta && typed.direction() == Direction::ToHost);
+    CHECK(typed.get_if<MoneyDeltaMsg>() == &delta && !typed.get_if<MoneyStateMsg>());
+
+    const Message held{delta};
+    const MessageRef any = held;
+    CHECK(any.type() == MsgType::MoneyDelta && any.direction() == Direction::ToHost);
+    CHECK(any.get_if<MoneyDeltaMsg>() == &std::get<MoneyDeltaMsg>(held));
+    CHECK(encode(typed) == encode(any));
+
+    const Message copy = to_message(typed);
+    CHECK(std::holds_alternative<MoneyDeltaMsg>(copy) && std::get<MoneyDeltaMsg>(copy).delta == 4.f);
+    CHECK(MessageRef(Message{HelloMsg{}}).direction() == Direction::None);
+}
+
+TEST(message_list_keeps_copies_in_order)
+{
+    MessageList list;
+    {
+        const MoneyDeltaMsg gone_after_push{2.f};
+        list.push(gone_after_push);
+    }
+    list.push(Message{EntityGoneMsg{7}});
+    CHECK_EQ(list.size(), std::size_t{2});
+    CHECK(list.at(0).get_if<MoneyDeltaMsg>() && list.at(0).get_if<MoneyDeltaMsg>()->delta == 2.f);
+
+    std::vector<MsgType> seen;
+    const MessageList taken = list.take();
+    for (const auto& msg : taken)
+    {
+        seen.push_back(msg.type());
+    }
+    CHECK(seen == std::vector<MsgType>({MsgType::MoneyDelta, MsgType::EntityGone}));
+    CHECK_EQ(list.size(), std::size_t{0});
+    CHECK(!(list.begin() != list.end()));
 }

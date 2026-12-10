@@ -1,5 +1,6 @@
 // CoopController's part for the Host tools tab and its test save restore.
 #include "CoopController.h"
+#include "core/protocol/SessionMessages.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/session/SaveSlotList.h"

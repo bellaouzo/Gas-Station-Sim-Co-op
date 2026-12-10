@@ -4,6 +4,7 @@
 // its own pressure counter stays at 0, so its game never drops pump trash of its own. A client that washes
 // a host car clean asks the host to finish it. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/CarWashMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/CarWashSync.h"
 #include "game/engine/CachedObject.h"

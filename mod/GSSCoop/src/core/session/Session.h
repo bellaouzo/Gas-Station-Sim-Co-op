@@ -1,6 +1,8 @@
 #pragma once
 // host/client protocol state machine, pure logic; the game layer applies the SessionEvents it emits
-#include "core/protocol/Protocol.h"
+#include "core/protocol/MessageRef.h"
+#include "core/protocol/SessionMessages.h"
+#include "core/protocol/WorldMessages.h"
 #include "core/Transport.h"
 #include "core/Types.h"
 #include "core/Version.h"
@@ -88,7 +90,7 @@ struct DlcMismatch
 struct Received
 {
     PlayerId from;
-    Message msg;
+    std::shared_ptr<const Message> msg;
 };
 struct WorldRequested
 {
@@ -126,14 +128,14 @@ class Session
     void send_local_pose(const Pose& pose, double time);
 
     // host only, reliable; ignored on a client
-    void broadcast(const Message& msg);
-    void broadcast_unreliable(const Message& msg);
+    void broadcast(MessageRef msg);
+    void broadcast_unreliable(MessageRef msg);
     // host only: every client but one, to relay what that client sent
-    void broadcast_except(PlayerId except, const Message& msg, Channel channel);
-    void send_to_player(PlayerId id, const Message& msg);
+    void broadcast_except(PlayerId except, MessageRef msg, Channel channel);
+    void send_to_player(PlayerId id, MessageRef msg);
     // client only, after Welcome
-    void send_to_host(const Message& msg);
-    void send_to_host_unreliable(const Message& msg);
+    void send_to_host(MessageRef msg);
+    void send_to_host_unreliable(MessageRef msg);
     std::vector<SessionEvent> take_events();
 
     // sorted by id, ourselves included; empty on a client before Welcome
@@ -196,8 +198,8 @@ class Session
     void client_end(std::string reason, bool reached_host, bool timed_out);
     void client_receive(const Message& msg);
     void reject(PeerId peer, RejectReason reason, std::string message);
-    void send_to_clients(const Message& msg, Channel channel, PeerId except);
-    Bytes encode_checked(const Message& msg);
+    void send_to_clients(MessageRef msg, Channel channel, PeerId except);
+    Bytes encode_checked(MessageRef msg);
     void transmit(PeerId peer, Bytes bytes, Channel channel);
     // gives up the oldest held slot when nothing else is free
     PlayerId next_free_id();

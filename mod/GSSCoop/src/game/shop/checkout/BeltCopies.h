@@ -2,6 +2,7 @@
 // The products on another player's register counter as this machine shows them: spawned from their
 // class, no physics, no collision and nothing to interact with, moved along the sender's pose stream.
 // They never touch this machine's register, basket or stock. Game thread only.
+#include "core/protocol/WatchMessages.h"
 #include "core/sync/CheckoutView.h"
 #include "core/sync/Interpolator.h"
 #include "game/engine/ReplicaSpawn.h"

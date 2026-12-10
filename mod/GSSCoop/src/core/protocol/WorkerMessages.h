@@ -22,6 +22,7 @@ inline constexpr std::uint8_t k_no_roster_index = 255;
 struct WorkerSpawnMsg
 {
     static constexpr MsgType k_type = MsgType::WorkerSpawn;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     std::string pawn_class;
     std::string name;                      // the pawn's object name, to pair it with a copy in the client's save
@@ -40,6 +41,7 @@ struct WorkerSpawnMsg
 struct WorkerGoneMsg
 {
     static constexpr MsgType k_type = MsgType::WorkerGone;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
 
     static constexpr auto k_fields = std::tuple{&WorkerGoneMsg::id};
@@ -53,6 +55,7 @@ inline constexpr std::int32_t k_max_worker_energy = 100000;
 struct WorkerEnergyMsg
 {
     static constexpr MsgType k_type = MsgType::WorkerEnergy;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     std::int32_t energy{};
 
@@ -104,6 +107,7 @@ struct WorkerPlan
 struct WorkerRosterMsg
 {
     static constexpr MsgType k_type = MsgType::WorkerRoster;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::vector<WorkerPlan> workers;
 
     static constexpr auto k_fields = std::tuple{&WorkerRosterMsg::workers};

@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Every.h"
+#include "core/protocol/MailMessages.h"
 #include "core/sync/MailSync.h"
 #include "game/SyncSystem.h"
 #include "Mail.h"

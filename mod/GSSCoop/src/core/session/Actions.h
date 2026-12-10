@@ -1,7 +1,7 @@
 #pragma once
 // Player actions the host decides: a client asks, the host's handler answers, and an accepted action
 // may tell every client what changed. Pure logic; the game layer sends the messages.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
 
 #include <cstddef>
 #include <functional>

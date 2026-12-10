@@ -1,5 +1,7 @@
 #include "TrunkShare.h"
 
+#include "core/protocol/CustomerMessages.h"
+#include "core/protocol/TrunkMessages.h"
 #include "CustomerShare.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"

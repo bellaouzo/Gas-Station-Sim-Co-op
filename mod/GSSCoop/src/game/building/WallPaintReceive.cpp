@@ -1,4 +1,5 @@
 // The part of WallPaintShare that applies paint from other players.
+#include "core/protocol/WallMessages.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
 #include "WallPaintShare.h"

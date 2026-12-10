@@ -1,5 +1,7 @@
 // WorkerPlans, host side: a client's hire and schedule actions, and the roster going out.
 #include "core/DumpText.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/WorkerMessages.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/PropertyText.h"

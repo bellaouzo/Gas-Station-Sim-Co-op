@@ -18,6 +18,7 @@ namespace gsscoop::core
 struct PieceSpawnMsg
 {
     static constexpr MsgType k_type = MsgType::PieceSpawn;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     std::string piece_class;
     Vec3 pos;
@@ -35,6 +36,7 @@ struct PieceSpawnMsg
 struct PieceMoveMsg
 {
     static constexpr MsgType k_type = MsgType::PieceMove;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     Vec3 pos;
     Rot3 rot;
@@ -47,6 +49,7 @@ struct PieceMoveMsg
 struct PieceGoneMsg
 {
     static constexpr MsgType k_type = MsgType::PieceGone;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
 
     static constexpr auto k_fields = std::tuple{&PieceGoneMsg::id};
@@ -57,6 +60,7 @@ struct PieceGoneMsg
 struct PiecesSyncedMsg
 {
     static constexpr MsgType k_type = MsgType::PiecesSynced;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::uint32_t count{};
 
     static constexpr auto k_fields = std::tuple{&PiecesSyncedMsg::count};

@@ -1,5 +1,6 @@
 #include "EventShare.h"
 
+#include "core/protocol/EventMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"

@@ -1,7 +1,8 @@
 #pragma once
 // Building levels, bought maps and purchase sublevels (docs/systems/building.md, "Implemented"). The host
 // reports changes; a client follows them and reports purchases its own game made without asking first.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/BuildingMessages.h"
 
 #include <map>
 #include <optional>

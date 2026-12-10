@@ -1,7 +1,7 @@
 #pragma once
 // This machine's actor for each shared item, and the motion of items another player moves.
 // Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ItemMessages.h"
 #include "core/sync/EntityTable.h"
 #include "core/sync/Interpolator.h"
 #include "core/sync/ItemTable.h"

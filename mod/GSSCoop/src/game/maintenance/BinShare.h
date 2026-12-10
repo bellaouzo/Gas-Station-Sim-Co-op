@@ -3,6 +3,7 @@
 // capacity: a client reports its player's throws, asks before emptying a bin into its bag, and keeps its
 // bins at the host's values. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/BinMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/BinSync.h"
 #include "game/SyncSystem.h"

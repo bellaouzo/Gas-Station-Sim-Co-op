@@ -42,6 +42,7 @@ struct RunningEvent
 struct GameEventsMsg
 {
     static constexpr MsgType k_type = MsgType::GameEvents;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::vector<RunningEvent> running;
 
     static constexpr auto k_fields = std::tuple{&GameEventsMsg::running};
@@ -51,6 +52,7 @@ struct GameEventsMsg
 struct RuinStateMsg
 {
     static constexpr MsgType k_type = MsgType::RuinState;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::vector<NetId> with_ruin;
 
     static constexpr auto k_fields = std::tuple{&RuinStateMsg::with_ruin};

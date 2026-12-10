@@ -242,7 +242,7 @@ template <class M> std::vector<Got<M>> received_of(const std::vector<SessionEven
     std::vector<Got<M>> out;
     for (const auto& r : events_of<ev::Received>(events))
     {
-        if (const auto* m = std::get_if<M>(&r.msg))
+        if (const auto* m = std::get_if<M>(r.msg.get()))
         {
             out.push_back({r.from, *m});
         }

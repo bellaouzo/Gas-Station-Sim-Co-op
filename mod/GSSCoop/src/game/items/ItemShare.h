@@ -3,6 +3,7 @@
 // The host names every item and decides who holds it; the machine that moves an item streams its pose.
 // Game thread only.
 #include "core/Every.h"
+#include "core/protocol/ItemMessages.h"
 #include "core/sync/ItemTable.h"
 #include "game/SyncSystem.h"
 #include "HeldItems.h"

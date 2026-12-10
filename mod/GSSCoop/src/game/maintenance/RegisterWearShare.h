@@ -3,6 +3,7 @@
 // register's durability. A client's checkouts and sponge run in its own game; it reports the change as
 // a delta and copies the host's value once it stops changing its own. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/RegisterMessages.h"
 #include "core/sync/RegisterWearSync.h"
 #include "game/SyncSystem.h"
 

@@ -1,3 +1,6 @@
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/DeliveryMessages.h"
+#include "core/protocol/Protocol.h"
 #include "DeliveryShare.h"
 #include "game/customers/CarControls.h"
 #include "game/customers/CustomerShare.h"
@@ -174,7 +177,7 @@ void DeliveryShare::on_door_click(UObject* door_actor)
     // The click already moved the door here; the host does the same and tells everyone.
     Applied& a = m_applied[id];
     a.doors[door] = !a.doors[door];
-    m_outgoing.push_back(core::TruckDoorMsg{id, static_cast<std::uint8_t>(door), a.doors[door]});
+    m_outgoing.push(core::TruckDoorMsg{id, static_cast<std::uint8_t>(door), a.doors[door]});
     log_info(k_system, std::format("{} the {} door of truck {}", a.doors[door] ? "opened" : "closed",
                                    door == 0 ? "left" : "right", id));
 }
@@ -263,7 +266,7 @@ void DeliveryShare::on_answer(const core::ActionOutcome& outcome)
         refresh_crate(parts);
     }
     m_applied[ask->truck].seen = false;
-    m_outgoing.push_back(core::PalletDoneMsg{ask->truck, false});
+    m_outgoing.push(core::PalletDoneMsg{ask->truck, false});
     log_warn(k_system, std::format("the host gave this player the pallet of truck {}, but it could not be made here; "
                                    "the host takes the goods back",
                                    ask->truck));
@@ -289,7 +292,7 @@ void DeliveryShare::watch_pallet(double now)
         set_counts(parts.cargo, {});
         refresh_crate(parts);
         m_applied[m_carry->truck].seen = false;
-        m_outgoing.push_back(core::PalletDoneMsg{m_carry->truck, false});
+        m_outgoing.push(core::PalletDoneMsg{m_carry->truck, false});
         log_info(k_system, std::format("the pallet of truck {} went back into the truck ({}); the host puts it back "
                                        "on its truck",
                                        m_carry->truck, describe(returned)));
@@ -297,7 +300,7 @@ void DeliveryShare::watch_pallet(double now)
         end_expected();
         return;
     }
-    m_outgoing.push_back(core::PalletDoneMsg{m_carry->truck, true});
+    m_outgoing.push(core::PalletDoneMsg{m_carry->truck, true});
     log_info(k_system,
              std::format("the pallet of truck {} is gone; the host puts its goods into the warehouse", m_carry->truck));
     m_carry.reset();

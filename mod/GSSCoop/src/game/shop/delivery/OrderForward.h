@@ -5,6 +5,7 @@
 // along. What is still pending after a while goes straight into the warehouse (docs/systems/orders.md).
 // Game thread only.
 #include "core/Every.h"
+#include "core/protocol/DeliveryMessages.h"
 #include "core/sync/DeliverySync.h"
 #include "DeliveryQueue.h"
 #include "game/mirror/MirrorTargets.h"

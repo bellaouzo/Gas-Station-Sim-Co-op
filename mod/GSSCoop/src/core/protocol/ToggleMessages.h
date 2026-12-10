@@ -28,6 +28,7 @@ struct ToggleState
 struct WorldTogglesMsg
 {
     static constexpr MsgType k_type = MsgType::WorldToggles;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::vector<ToggleState> toggles;
 
     static constexpr auto k_fields = std::tuple{&WorldTogglesMsg::toggles};

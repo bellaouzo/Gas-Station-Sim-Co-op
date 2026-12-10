@@ -6,7 +6,7 @@
 // (FuelClient), without a basket. Game thread only.
 #include "CheckoutClient.h"
 #include "CheckoutHost.h"
-#include "core/protocol/Protocol.h"
+#include "core/Types.h"
 #include "FuelClient.h"
 #include "game/SyncSystem.h"
 

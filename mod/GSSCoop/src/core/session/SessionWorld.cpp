@@ -1,4 +1,5 @@
 // Session: sending the host's save to a client that asked for it (docs/protocol.md, "World").
+#include "core/protocol/Protocol.h"
 #include "Session.h"
 
 namespace gsscoop::core

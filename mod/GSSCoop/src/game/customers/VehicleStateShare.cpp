@@ -1,6 +1,7 @@
 #include "VehicleStateShare.h"
 
 #include "CarControls.h"
+#include "core/protocol/CustomerMessages.h"
 #include "CustomerShare.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"

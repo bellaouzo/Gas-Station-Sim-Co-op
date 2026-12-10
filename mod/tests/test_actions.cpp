@@ -177,7 +177,7 @@ TEST(actions_dummy_action_round_trips_through_sessions)
     for (const auto& e : net.host.take_events())
     {
         const auto* got = std::get_if<ev::Received>(&e);
-        if (const auto* req = got ? std::get_if<ActionRequestMsg>(&got->msg) : nullptr)
+        if (const auto* req = got ? std::get_if<ActionRequestMsg>(got->msg.get()) : nullptr)
         {
             CHECK_EQ(got->from, PlayerId{2});
             auto out = host_actions.handle(got->from, *req);
@@ -192,11 +192,11 @@ TEST(actions_dummy_action_round_trips_through_sessions)
     for (const auto& e : net.client.take_events())
     {
         const auto* got = std::get_if<ev::Received>(&e);
-        if (const auto* r = got ? std::get_if<ActionResultMsg>(&got->msg) : nullptr)
+        if (const auto* r = got ? std::get_if<ActionResultMsg>(got->msg.get()) : nullptr)
         {
             client_actions.on_result(*r);
         }
-        else if (const auto* a = got ? std::get_if<ActionAppliedMsg>(&got->msg) : nullptr)
+        else if (const auto* a = got ? std::get_if<ActionAppliedMsg>(got->msg.get()) : nullptr)
         {
             client_actions.on_applied(*a);
         }

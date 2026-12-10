@@ -126,7 +126,7 @@ void CallForward::on_post(std::uint16_t index)
     {
         problem(index, Sent, "sent a call to the clients; later ones are logged only with ExtraLogging");
         log_verbose(k_system, std::format("sending {}", call_entries()[index].path));
-        m_outgoing.emplace_back(std::move(*msg));
+        m_outgoing.push(*msg);
     }
 }
 

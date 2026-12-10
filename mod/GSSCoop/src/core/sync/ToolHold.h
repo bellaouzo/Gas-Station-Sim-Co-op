@@ -1,7 +1,7 @@
 #pragma once
 // Where a tool copy sits in a puppet's hand (docs/systems/interaction.md, "Tools in hand"), and the rotator
 // maths behind it. Rotators follow Unreal: x forward, y right, z up, degrees.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ItemMessages.h"
 #include "core/Types.h"
 
 #include <cstdint>

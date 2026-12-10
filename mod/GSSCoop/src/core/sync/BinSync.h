@@ -1,7 +1,7 @@
 #pragma once
 // Trash bin fill (docs/systems/maintenance.md, "Implemented: trash bins"). The host owns every bin's
 // capacity; a client reports its player's throws and puts its bins back to the host's values.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
 #include "core/Types.h"
 
 #include <map>

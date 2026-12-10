@@ -1,7 +1,7 @@
 #pragma once
 // The host's worker pawns by net id (docs/systems/workers.md). On the host it decides what to announce;
 // on a client it mirrors the host's messages.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/WorkerMessages.h"
 #include "EntityTable.h"
 
 #include <cstddef>

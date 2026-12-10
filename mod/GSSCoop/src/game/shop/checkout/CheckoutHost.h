@@ -3,7 +3,7 @@
 // as served while a client checks it out (the Serve action), and pays and finishes it when that
 // checkout ends. Game thread only.
 #include "core/Every.h"
-#include "core/protocol/Protocol.h"
+#include "core/protocol/CustomerMessages.h"
 #include "core/session/Actions.h"
 #include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"

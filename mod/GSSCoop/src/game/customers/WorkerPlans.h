@@ -3,8 +3,10 @@
 // clients"). The client's PC tabs ask the host; the host runs the game's own hire and schedule calls and sends the
 // roster, which the client writes into its own ShiftsManager so its tabs list every host worker. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/WorkerMessages.h"
 #include "core/session/Actions.h"
-#include "core/sync/WorkerPlans.h"
+#include "core/sync/WorkerPlanRules.h"
 #include "game/SyncSystem.h"
 
 #include <set>

@@ -1,6 +1,7 @@
 #include "FuelTankSync.h"
 
 #include "core/Bytes.h"
+#include "core/protocol/Checks.h"
 
 #include <algorithm>
 #include <cmath>

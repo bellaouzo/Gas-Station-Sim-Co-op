@@ -32,6 +32,7 @@ struct TrunkItem
 struct TrunkLootMsg
 {
     static constexpr MsgType k_type = MsgType::TrunkLoot;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId vehicle{k_no_entity};
     std::int32_t mask_difficulty{};
     std::int32_t mask_picks{};

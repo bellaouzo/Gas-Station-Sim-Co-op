@@ -1,5 +1,6 @@
 #include "ToggleShare.h"
 
+#include "core/protocol/ActionMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"

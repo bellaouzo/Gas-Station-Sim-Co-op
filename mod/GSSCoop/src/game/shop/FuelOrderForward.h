@@ -4,6 +4,7 @@
 // to the host, which adds it to its own pending fuel and queues its tanker; what is still pending after a
 // while is poured straight into the tank (docs/systems/fuel.md). Airport fuel stays local. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/FuelMessages.h"
 #include "core/sync/FuelOrderSync.h"
 #include "FuelTank.h"
 #include "game/mirror/MirrorTargets.h"

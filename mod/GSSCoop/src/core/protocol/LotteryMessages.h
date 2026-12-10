@@ -16,6 +16,7 @@ inline constexpr std::int32_t k_max_lottery_index = 255;
 struct LotteryScreenMsg
 {
     static constexpr MsgType k_type = MsgType::LotteryScreen;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::uint8_t state{}; // eLotteryState: 0 ready, 1 running, 2 finished
     std::int32_t preset{};
     float earnings{};

@@ -2,7 +2,8 @@
 // The lottery machine (docs/systems/machines.md, "Implemented: lottery"). The host's machine and screen are
 // the only real ones: a client's button presses are replayed on the host's screen, and every client shows
 // what the host's screen shows.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/LotteryMessages.h"
 
 #include <cstdint>
 #include <optional>

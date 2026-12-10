@@ -1,4 +1,5 @@
 #pragma once
+#include "core/protocol/ClockMessages.h"
 #include "core/sync/ClockSync.h"
 #include "game/engine/CachedObject.h"
 #include "game/SyncSystem.h"

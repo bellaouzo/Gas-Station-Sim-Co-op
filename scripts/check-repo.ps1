@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Repo consistency checks beyond file size: versions, the protocol table, CMake source lists,
-  include layering, banned characters, README settings, line endings and clang-format.
+  include layering, build-speed rules, banned characters, README settings, line endings and clang-format.
 .DESCRIPTION
   Exits 1 on any FAIL. Commit messages already on origin/main are WARN and only fail with -Strict.
   -NoFormat skips clang-format (the slowest check).
@@ -127,9 +127,17 @@ foreach ($f in Get-ChildItem (Join-Path $Root 'mod') -Recurse -Include '*.cpp', 
         if (-not $mayUse -and $inc -match $ue4ss) { Write-Fail "${rel}:$n includes UE4SS header $inc"; $bad++ }
         elseif ($layer -and $inc -like 'game/*') { Write-Fail "${rel}:$n includes $inc from $layer/"; $bad++ }
         elseif ($layer -eq 'core' -and $inc.Contains('/') -and $inc -notlike 'core/*') { Write-Fail "${rel}:$n includes $inc from core/"; $bad++ }
+        elseif ($inc -eq 'core/protocol/Protocol.h' -and $f.Extension -eq '.h' -and $rel -like 'mod/GSSCoop/src/*') {
+            Write-Fail "${rel}:$n includes Protocol.h in a header; include the message headers it uses (BUILDING.md, Keeping builds fast)"; $bad++
+        }
     }
 }
-if (-not $bad) { Write-Ok "UE4SS headers only in game/ and the dllmains, layers include downwards only" }
+if (-not $bad) { Write-Ok "UE4SS headers only in game/ and the dllmains, layers include downwards only, Protocol.h in no header" }
+
+# MSBuild compiles files that share a name one at a time, after everything else.
+$twins = @(Get-ChildItem (Join-Path $Root 'mod/GSSCoop/src') -Recurse -Filter '*.cpp' | Group-Object Name | Where-Object Count -gt 1)
+foreach ($t in $twins) { Write-Fail "two files named $($t.Name): $(($t.Group | ForEach-Object { Get-Rel $_.FullName }) -join ', ')" }
+if (-not $twins.Count) { Write-Ok "no two .cpp files in GSSCoop share a name" }
 
 # Arrows, em dashes, box drawing and emoji. Docs are exempt (CONVENTIONS section 3).
 $ranges = @(0x2190, 0x21FF), @(0x27F0, 0x27FF), @(0x2900, 0x297F), @(0x2B00, 0x2BFF), @(0x2014, 0x2015), @(0x2500, 0x259F), @(0x2600, 0x27BF), @(0xFE0F, 0xFE0F)

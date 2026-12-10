@@ -3,7 +3,7 @@
 // The face listens to every popularity change and shows only the one its own customer caused; a client's
 // popularity changes come from the field mirror with no customer, so its replicas never showed one.
 // Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/CustomerMessages.h"
 #include "game/SyncSystem.h"
 
 #include <vector>

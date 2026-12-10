@@ -1,5 +1,7 @@
 #include "SessionUi.h"
 
+#include "core/protocol/SessionMessages.h"
+
 #include <format>
 #include <type_traits>
 #include <variant>

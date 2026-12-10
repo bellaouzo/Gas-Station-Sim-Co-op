@@ -1,7 +1,7 @@
 #pragma once
 // Quest lines owned by the host (docs/systems/quests.md, "Implemented"). The host sends its lines; a
 // client catches its own up to them and reports the objective work its player did.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/QuestMessages.h"
 
 #include <cstddef>
 #include <cstdint>

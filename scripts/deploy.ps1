@@ -7,11 +7,13 @@
 .EXAMPLE
   .\scripts\deploy.ps1 -Mod CoopProbe
   .\scripts\deploy.ps1 -Mod GSSCoop
+  .\scripts\deploy.ps1 -Mod GSSCoop -Fast    # the unoptimized build from build.ps1 -Fast
 #>
 param(
     [Parameter(Mandatory)] [string] $Mod,
     [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
-    [string] $Config = 'Game__Shipping__Win64'
+    [string] $Config = 'Game__Shipping__Win64',
+    [switch] $Fast
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -32,10 +34,11 @@ function Install-LuaMod {
 }
 
 function Install-CppMod {
-    $dll = Get-ChildItem (Join-Path $root 'build\mod') -Recurse -Filter "$Mod.dll" -ErrorAction SilentlyContinue |
+    $name = if ($Fast) { "${Mod}Fast" } else { $Mod }
+    $dll = Get-ChildItem (Join-Path $root 'build\mod') -Recurse -Filter "$name.dll" -ErrorAction SilentlyContinue |
         Where-Object { $_.DirectoryName -like "*$Config*" } |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if (-not $dll) { throw "No built $Mod.dll for $Config. Run .\scripts\build.ps1 first." }
+    if (-not $dll) { throw "No built $name.dll for $Config. Run .\scripts\build.ps1 first." }
 
     $dlls = Join-Path $dst 'dlls'
     New-Item -ItemType Directory -Force $dlls | Out-Null

@@ -1,5 +1,5 @@
 #pragma once
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ItemMessages.h"
 #include "core/Types.h"
 
 #include <cstddef>

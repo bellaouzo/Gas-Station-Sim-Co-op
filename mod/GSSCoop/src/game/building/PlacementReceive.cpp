@@ -1,4 +1,6 @@
 // The part of PlacementShare that handles messages and actions from other players.
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/PlacementMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -73,7 +75,7 @@ core::ActionReply PlacementShare::on_place(core::PlayerId from, std::span<const 
         const core::PieceRecord* r = m_table.find(id);
         if (r && r->piece_class == record.piece_class && distance_cm(r->pos, record.pos) <= k_repeat_cm)
         {
-            m_outgoing.emplace_back(core::piece_spawn_msg(id, *r, args->token));
+            m_outgoing.push(core::piece_spawn_msg(id, *r, args->token));
             log_info(k_system,
                      std::format("player {} asked again to place {} {}; answered with the same one", from, name, id));
             return core::ActionReply{};
@@ -99,7 +101,7 @@ core::ActionReply PlacementShare::on_place(core::PlayerId from, std::span<const 
     m_table.put(id, record);
     m_table.bind(id, handle_of(actor), true);
     traffic(actor, true);
-    m_outgoing.emplace_back(core::piece_spawn_msg(id, record, args->token));
+    m_outgoing.push(core::piece_spawn_msg(id, record, args->token));
     ++m_placed;
     log_info(k_system, std::format("player {} placed {} {} at {} (yaw {:.0f}); placed here too", from, name, id,
                                    where(record.pos), record.rot.yaw));
@@ -127,7 +129,7 @@ core::ActionReply PlacementShare::on_move(core::PlayerId from, core::NetId id, s
     {
         m_entities->set_pos(id, args->pos);
     }
-    m_outgoing.emplace_back(core::PieceMoveMsg{id, args->pos, args->rot});
+    m_outgoing.push(core::PieceMoveMsg{id, args->pos, args->rot});
     ++m_moved;
     log_info(k_system, std::format("player {} moved {} {} to {} (yaw {:.0f}); moved here too", from, name, id,
                                    where(args->pos), args->rot.yaw));
@@ -152,7 +154,7 @@ core::ActionReply PlacementShare::on_remove(core::PlayerId from, core::NetId id)
         m_actors.destroy(*handle);
     }
     m_table.remove(id);
-    m_outgoing.emplace_back(core::PieceGoneMsg{id});
+    m_outgoing.push(core::PieceGoneMsg{id});
     ++m_removed;
     log_info(k_system, std::format("player {} stored or removed {} {}; removed here too", from, name, id));
     return core::ActionReply{};

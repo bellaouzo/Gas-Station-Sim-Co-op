@@ -1,5 +1,6 @@
 #include "ClockShare.h"
 
+#include "core/protocol/DigestMessages.h"
 #include "game/engine/Log.h"
 #include "game/engine/Prop.h"
 

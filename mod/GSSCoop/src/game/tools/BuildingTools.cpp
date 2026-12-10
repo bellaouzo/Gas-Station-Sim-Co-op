@@ -1,5 +1,6 @@
 #include "BuildingTools.h"
 
+#include "core/protocol/UnlockMessages.h"
 #include "game/building/BuildingShare.h"
 #include "game/building/MapUnlocks.h"
 #include "game/engine/Log.h"

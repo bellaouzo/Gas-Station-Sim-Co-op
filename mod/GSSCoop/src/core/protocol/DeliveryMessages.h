@@ -25,6 +25,7 @@ inline constexpr std::uint8_t k_truck_flags = 15;
 struct DeliveryTruckMsg
 {
     static constexpr MsgType k_type = MsgType::DeliveryTruck;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId truck{k_no_entity};
     std::uint8_t flags{};
     std::vector<ShelfItem> cargo;
@@ -43,6 +44,7 @@ inline constexpr std::uint8_t k_coming_kinds = 3;
 struct DeliveryComingMsg
 {
     static constexpr MsgType k_type = MsgType::DeliveryComing;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::uint8_t queued{};
 
     static constexpr auto k_fields = std::tuple{&DeliveryComingMsg::queued};
@@ -53,6 +55,7 @@ struct DeliveryComingMsg
 struct TruckDoorMsg
 {
     static constexpr MsgType k_type = MsgType::TruckDoor;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId truck{k_no_entity};
     std::uint8_t door{}; // 0 left, 1 right
     bool open{};
@@ -66,6 +69,7 @@ struct TruckDoorMsg
 struct PalletDoneMsg
 {
     static constexpr MsgType k_type = MsgType::PalletDone;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId truck{k_no_entity};
     bool dropped{};
 
@@ -77,6 +81,7 @@ struct PalletDoneMsg
 struct DeliveryOrderMsg
 {
     static constexpr MsgType k_type = MsgType::DeliveryOrder;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::vector<ShelfItem> items;
 
     static constexpr auto k_fields = std::tuple{&DeliveryOrderMsg::items};
@@ -88,6 +93,7 @@ struct DeliveryOrderMsg
 struct PalletCarryMsg
 {
     static constexpr MsgType k_type = MsgType::PalletCarry;
+    static constexpr Direction k_dir = Direction::Both;
     PlayerId sender{k_no_player};
     bool carrying{};
     std::string mesh; // the pallet's static mesh path; empty when not carrying

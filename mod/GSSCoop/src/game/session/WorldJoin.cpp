@@ -1,6 +1,7 @@
 #include "WorldJoin.h"
 
 #include "ClientSaves.h"
+#include "core/protocol/SessionMessages.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/ui/MainMenuButtons.h"

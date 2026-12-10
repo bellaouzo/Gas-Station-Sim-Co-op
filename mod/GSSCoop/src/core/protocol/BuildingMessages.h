@@ -15,6 +15,7 @@ inline constexpr std::int32_t k_max_building_level = 1000;
 struct BuildingLevelMsg
 {
     static constexpr MsgType k_type = MsgType::BuildingLevel;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId building{k_no_entity};
     std::int32_t level{};
     bool upgrade{}; // the host just raised it; false for a joiner's snapshot
@@ -28,6 +29,7 @@ struct BuildingLevelMsg
 struct MapUnlockedMsg
 {
     static constexpr MsgType k_type = MsgType::MapUnlocked;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::string map;
     bool live{}; // bought just now; false for a joiner's snapshot
 
@@ -39,6 +41,7 @@ struct MapUnlockedMsg
 struct LevelStateMsg
 {
     static constexpr MsgType k_type = MsgType::LevelState;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::string level;
     bool loaded{};
     bool visible{};

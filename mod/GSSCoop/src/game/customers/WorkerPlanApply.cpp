@@ -1,4 +1,5 @@
 // WorkerPlans, client side: the host's roster written into this game's ShiftsManager.
+#include "core/protocol/WorkerMessages.h"
 #include "game/engine/Log.h"
 #include "WorkerPlanRead.h"
 #include "WorkerPlans.h"

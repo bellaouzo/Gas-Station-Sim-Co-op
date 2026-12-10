@@ -1,7 +1,7 @@
 #pragma once
 // Owns every transport and the Steam lobby, and picks which ones a session runs on. A host listens on
 // ENet and Steam together unless the ini says otherwise. Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/SessionMessages.h"
 #include "core/Transport.h"
 #include "net/EnetTransport.h"
 #include "net/LossyTransport.h"

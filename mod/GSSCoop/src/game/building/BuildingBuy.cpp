@@ -1,5 +1,6 @@
 // BuildingShare's decoration and camper purchases through the host.
 #include "BuildingShare.h"
+#include "core/protocol/ActionMessages.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/PlayerActions.h"

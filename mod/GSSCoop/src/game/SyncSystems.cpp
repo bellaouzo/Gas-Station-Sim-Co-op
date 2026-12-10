@@ -226,7 +226,7 @@ bool SyncSystems::apply(core::Session& session, const core::SessionEvent& event,
     bool taken = true;
     if (const auto* r = std::get_if<core::ev::Received>(&event))
     {
-        m_router.route(ctx, ctx.role, r->from, r->msg);
+        m_router.route(ctx, ctx.role, r->from, *r->msg);
     }
     else if (const auto* j = std::get_if<core::ev::RemoteJoined>(&event))
     {

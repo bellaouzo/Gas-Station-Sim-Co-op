@@ -2,6 +2,7 @@
 
 #include "CashRegister.h"
 #include "CheckoutLayout.h"
+#include "core/protocol/WatchMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"

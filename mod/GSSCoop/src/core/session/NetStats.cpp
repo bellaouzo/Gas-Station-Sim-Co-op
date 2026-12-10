@@ -1,5 +1,8 @@
 #include "NetStats.h"
 
+#include "core/protocol/DigestMessages.h"
+#include "core/protocol/WallMessages.h"
+
 #include <algorithm>
 #include <format>
 

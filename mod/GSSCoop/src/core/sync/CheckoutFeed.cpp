@@ -1,5 +1,7 @@
 #include "CheckoutFeed.h"
 
+#include "core/protocol/Checks.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>

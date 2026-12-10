@@ -3,6 +3,7 @@
 // sends each car's trunk and decides who loots it; a client writes it onto its replica car and asks the host
 // before its player takes the loot. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/ActionMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/TrunkSync.h"
 #include "game/engine/ReplicaSpawn.h"

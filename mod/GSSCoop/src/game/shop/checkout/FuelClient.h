@@ -3,7 +3,7 @@
 // customer at a pump becomes the pump's queued customer, so the nozzle and the fill work as for a real
 // one; the result goes to the host, which pays. Game thread only.
 #include "core/Every.h"
-#include "core/protocol/Protocol.h"
+#include "core/protocol/MessageList.h"
 #include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"
 #include "game/engine/ReplicaSpawn.h"
@@ -71,7 +71,7 @@ class FuelClient
     std::map<core::NetId, Staged> m_staged; // by pump
     std::set<core::NetId> m_reported;       // customers whose fill went to the host
     std::set<core::NetId> m_failed;         // customers that couldn't be staged
-    std::vector<core::Message> m_outgoing;
+    core::MessageList m_outgoing;
     core::ServeTracker m_serve;
     core::Every m_refresh{0.5};
     ReplicaSpawner m_classes;

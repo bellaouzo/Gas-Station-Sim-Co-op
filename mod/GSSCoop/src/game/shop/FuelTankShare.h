@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Every.h"
+#include "core/protocol/FuelMessages.h"
 #include "core/sync/FuelTankSync.h"
 #include "FuelTank.h"
 #include "game/SyncSystem.h"

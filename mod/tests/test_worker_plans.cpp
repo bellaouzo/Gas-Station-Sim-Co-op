@@ -2,7 +2,7 @@
 #include "core/protocol/Protocol.h"
 #include "core/session/Actions.h"
 #include "core/session/MessageRouter.h"
-#include "core/sync/WorkerPlans.h"
+#include "core/sync/WorkerPlanRules.h"
 
 #include <cmath>
 #include <limits>

@@ -1,5 +1,6 @@
 #include "MoneyShare.h"
 
+#include "core/protocol/MoneyMessages.h"
 #include "game/engine/Log.h"
 
 #include <cmath>

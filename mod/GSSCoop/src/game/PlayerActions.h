@@ -1,5 +1,6 @@
 #pragma once
 // Actions a client asks the host to decide (core/session/Actions.h), for every system that has some.
+#include "core/protocol/ActionMessages.h"
 #include "core/session/Actions.h"
 #include "SyncSystem.h"
 

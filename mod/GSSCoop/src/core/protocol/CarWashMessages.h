@@ -27,6 +27,7 @@ inline bool plausible_pressure(float v)
 struct CarWashStateMsg
 {
     static constexpr MsgType k_type = MsgType::CarWashState;
+    static constexpr Direction k_dir = Direction::ToClient;
     float pressure{};
     float max_pressure{};
 
@@ -39,6 +40,7 @@ struct CarWashStateMsg
 struct CarWashUsedMsg
 {
     static constexpr MsgType k_type = MsgType::CarWashUsed;
+    static constexpr Direction k_dir = Direction::ToHost;
     float used{};
     float drop{};
 
@@ -56,6 +58,7 @@ inline constexpr std::uint8_t k_wash_full = 100;
 struct CarWashCarMsg
 {
     static constexpr MsgType k_type = MsgType::CarWashCar;
+    static constexpr Direction k_dir = Direction::ToClient;
     Vec3 station_pos;
     NetId vehicle{k_no_entity}; // k_no_entity = empty
     std::uint8_t flags{};
@@ -118,6 +121,7 @@ struct WashStroke
 struct CarWashStrokesMsg
 {
     static constexpr MsgType k_type = MsgType::CarWashStrokes;
+    static constexpr Direction k_dir = Direction::Both;
     NetId vehicle{k_no_entity};
     float strength{};
     std::vector<WashStroke> strokes;
@@ -137,6 +141,7 @@ struct CarWashStrokesMsg
 struct CarWashProgressMsg
 {
     static constexpr MsgType k_type = MsgType::CarWashProgress;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId vehicle{k_no_entity};
     std::uint8_t progress{};
 

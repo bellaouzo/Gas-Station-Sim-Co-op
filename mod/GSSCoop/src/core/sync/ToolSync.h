@@ -1,7 +1,7 @@
 #pragma once
 // Tools in players' hands (docs/systems/interaction.md, "Tools in hand"). Only how they look is shared:
 // each player reports its tool's meshes, and the others show plain copies in its puppet's hand.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ItemMessages.h"
 #include "core/Types.h"
 
 #include <cstdint>

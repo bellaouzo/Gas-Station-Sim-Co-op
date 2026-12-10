@@ -1,5 +1,6 @@
 #include "TankerHose.h"
 
+#include "core/protocol/FuelMessages.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"

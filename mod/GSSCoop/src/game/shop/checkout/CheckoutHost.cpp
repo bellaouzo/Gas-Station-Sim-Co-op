@@ -3,6 +3,7 @@
 #include "CashRegister.h"
 #include "CheckoutLayout.h"
 #include "core/DumpText.h"
+#include "core/protocol/ActionMessages.h"
 #include "core/sync/FuelTankSync.h"
 #include "game/customers/CustomerActors.h"
 #include "game/customers/CustomerShare.h"

@@ -1,6 +1,6 @@
 #pragma once
+#include "core/protocol/MessageList.h"
 #include "core/protocol/MirrorMessages.h"
-#include "core/protocol/Protocol.h"
 #include "CustomerLookup.h"
 #include "game/SyncSystem.h"
 #include "MirrorTargets.h"
@@ -77,7 +77,7 @@ class CallForward final : public SyncSystem
     std::vector<std::vector<std::string>> m_keep_default;
     // one per listed call in progress on the host, innermost last; empty when it isn't sent
     std::vector<std::optional<core::ForwardedCallMsg>> m_open;
-    std::vector<core::Message> m_outgoing;
+    core::MessageList m_outgoing;
     EntityRegistry* m_entities{};
     SingletonCache m_singletons;
     ProblemLog m_problems;

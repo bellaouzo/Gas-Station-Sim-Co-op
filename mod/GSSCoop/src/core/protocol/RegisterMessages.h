@@ -17,6 +17,7 @@ inline constexpr float k_max_register_durability = 1'000'000.f;
 struct RegisterWearMsg
 {
     static constexpr MsgType k_type = MsgType::RegisterWear;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId station{k_no_entity};
     float current{};
     float max{};
@@ -36,6 +37,7 @@ struct RegisterWearMsg
 struct RegisterWornMsg
 {
     static constexpr MsgType k_type = MsgType::RegisterWorn;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId station{k_no_entity};
     float delta{};
     bool critical{};

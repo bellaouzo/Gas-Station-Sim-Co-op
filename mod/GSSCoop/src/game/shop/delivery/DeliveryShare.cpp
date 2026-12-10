@@ -1,5 +1,6 @@
 #include "DeliveryShare.h"
 
+#include "core/protocol/ActionMessages.h"
 #include "game/customers/CarControls.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/ActorRead.h"
@@ -173,9 +174,9 @@ void DeliveryShare::tick(SyncContext& ctx)
         return;
     }
     m_now = ctx.now;
-    for (auto& msg : std::exchange(m_outgoing, {}))
+    for (const auto& msg : m_outgoing.take())
     {
-        ctx.out.to_host(std::move(msg));
+        ctx.out.to_host(msg);
     }
     if (m_role == core::Role::Host)
     {
@@ -259,7 +260,7 @@ void DeliveryShare::poll_trucks(SyncContext& ctx)
     {
         log_info(k_system, std::format("products truck {} is gone", msg.truck));
         m_trucks.erase(msg.truck);
-        ctx.out.broadcast(std::move(msg));
+        ctx.out.broadcast(msg);
     }
     report_queue(ctx);
 }

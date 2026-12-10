@@ -95,9 +95,9 @@ void CheckoutClient::tick(double now, core::Outbox& out)
     {
         reset_registers();
     }
-    for (auto& msg : std::exchange(m_outgoing, {}))
+    for (const auto& msg : m_outgoing.take())
     {
-        out.to_host(std::move(msg));
+        out.to_host(msg);
     }
     settle_queues();
     const bool watch = !m_watch.waiting(now);
@@ -339,7 +339,7 @@ bool CheckoutClient::on_task_result(HookCall& call)
             {
                 log_verbose(k_system, "register at the end: " + register_state(obj, call.self()));
             }
-            m_outgoing.push_back(msg);
+            m_outgoing.push(msg);
         }
     }
     return true;

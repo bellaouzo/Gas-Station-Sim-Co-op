@@ -1,7 +1,7 @@
 #pragma once
 // Client copies of the host's customer cars: spawned from CustomerSpawn without AI or physics, moved
 // from AiTransforms, destroyed on CustomerGone. Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/CustomerMessages.h"
 #include "core/sync/Interpolator.h"
 #include "game/engine/ReplicaSpawn.h"
 

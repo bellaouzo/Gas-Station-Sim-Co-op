@@ -1,7 +1,8 @@
 #pragma once
 // Car trunks (docs/systems/customers.md, "Implemented: trunk loot"). The host rolls every trunk and decides
 // who loots it; clients show the host's trunks on their replica cars and ask before looting one.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/TrunkMessages.h"
 #include "core/Types.h"
 
 #include <map>

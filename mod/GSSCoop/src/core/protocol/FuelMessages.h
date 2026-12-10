@@ -23,6 +23,7 @@ inline bool plausible_tank_delta(float delta)
 struct TankLevelMsg
 {
     static constexpr MsgType k_type = MsgType::TankLevel;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::uint8_t magazine{};
     float level{};
     float capacity{};
@@ -38,6 +39,7 @@ struct TankLevelMsg
 struct TankDeltaMsg
 {
     static constexpr MsgType k_type = MsgType::TankDelta;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::uint8_t magazine{};
     float delta{};
 
@@ -49,6 +51,7 @@ struct TankDeltaMsg
 struct FuelOrderMsg
 {
     static constexpr MsgType k_type = MsgType::FuelOrder;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::uint8_t magazine{};
     float litres{};
 
@@ -68,6 +71,7 @@ inline constexpr std::uint8_t k_hose_flags = 7;
 struct TankerHoseMsg
 {
     static constexpr MsgType k_type = MsgType::TankerHose;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId tanker{k_no_entity};
     std::uint8_t flags{};
     std::string target;

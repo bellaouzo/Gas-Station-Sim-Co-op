@@ -1,7 +1,9 @@
 #pragma once
 // Shelves and decorations placed, moved and removed in construction mode (docs/systems/building.md,
 // "Implemented: placing"). The host names every piece; each machine pairs the names with its own actors.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/Checks.h"
+#include "core/protocol/PlacementMessages.h"
 #include "core/sync/EntityTable.h"
 #include "core/Types.h"
 

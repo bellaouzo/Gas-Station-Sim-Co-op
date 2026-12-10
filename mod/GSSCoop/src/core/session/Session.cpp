@@ -1,5 +1,6 @@
 #include "Session.h"
 
+#include "core/protocol/Protocol.h"
 #include "core/Version.h"
 
 #include <algorithm>
@@ -145,7 +146,7 @@ void Session::host_receive(PeerId peer, const Message& msg)
     }
     else
     {
-        m_events.emplace_back(ev::Received{from->id, msg});
+        m_events.emplace_back(ev::Received{from->id, std::make_shared<const Message>(msg)});
     }
 }
 
@@ -260,7 +261,7 @@ void Session::client_receive(const Message& msg)
     }
     else if (active())
     {
-        m_events.emplace_back(ev::Received{k_host_player, msg});
+        m_events.emplace_back(ev::Received{k_host_player, std::make_shared<const Message>(msg)});
     }
 }
 
@@ -309,7 +310,7 @@ bool Session::kick(PlayerId id)
     return true;
 }
 
-void Session::send_to_host(const Message& msg)
+void Session::send_to_host(MessageRef msg)
 {
     if (m_config.role == Role::Client && active())
     {
@@ -317,7 +318,7 @@ void Session::send_to_host(const Message& msg)
     }
 }
 
-void Session::send_to_host_unreliable(const Message& msg)
+void Session::send_to_host_unreliable(MessageRef msg)
 {
     if (m_config.role == Role::Client && active())
     {
@@ -325,7 +326,7 @@ void Session::send_to_host_unreliable(const Message& msg)
     }
 }
 
-void Session::broadcast(const Message& msg)
+void Session::broadcast(MessageRef msg)
 {
     if (m_config.role == Role::Host)
     {
@@ -333,7 +334,7 @@ void Session::broadcast(const Message& msg)
     }
 }
 
-void Session::broadcast_unreliable(const Message& msg)
+void Session::broadcast_unreliable(MessageRef msg)
 {
     if (m_config.role == Role::Host)
     {
@@ -341,7 +342,7 @@ void Session::broadcast_unreliable(const Message& msg)
     }
 }
 
-void Session::broadcast_except(PlayerId except, const Message& msg, Channel channel)
+void Session::broadcast_except(PlayerId except, MessageRef msg, Channel channel)
 {
     if (m_config.role != Role::Host)
     {
@@ -363,7 +364,7 @@ bool Session::has_clients() const
     return std::any_of(m_remotes.begin(), m_remotes.end(), [](const Remote& r) { return r.id != k_no_player; });
 }
 
-void Session::send_to_player(PlayerId id, const Message& msg)
+void Session::send_to_player(PlayerId id, MessageRef msg)
 {
     if (m_config.role != Role::Host || id == k_no_player)
     {
@@ -402,7 +403,7 @@ void Session::reject(PeerId peer, RejectReason reason, std::string message)
     m_transport.disconnect(peer);
 }
 
-void Session::send_to_clients(const Message& msg, Channel channel, PeerId except)
+void Session::send_to_clients(MessageRef msg, Channel channel, PeerId except)
 {
     const Bytes bytes = encode_checked(msg);
     for (const auto& r : m_remotes)
@@ -414,13 +415,13 @@ void Session::send_to_clients(const Message& msg, Channel channel, PeerId except
     }
 }
 
-Bytes Session::encode_checked(const Message& msg)
+Bytes Session::encode_checked(MessageRef msg)
 {
     bool truncated = false;
     Bytes bytes = encode(msg, truncated);
-    if (truncated && m_truncated_types.insert(type_of(msg)).second)
+    if (truncated && m_truncated_types.insert(msg.type()).second)
     {
-        m_events.emplace_back(ev::Truncated{type_of(msg)});
+        m_events.emplace_back(ev::Truncated{msg.type()});
     }
     return bytes;
 }

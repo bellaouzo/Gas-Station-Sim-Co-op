@@ -54,6 +54,7 @@ struct LitterDecal
 struct LitterSpawnMsg
 {
     static constexpr MsgType k_type = MsgType::LitterSpawn;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     std::string item_class;
     Vec3 pos;
@@ -76,6 +77,7 @@ struct LitterSpawnMsg
 struct LitterGoneMsg
 {
     static constexpr MsgType k_type = MsgType::LitterGone;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
 
     static constexpr auto k_fields = std::tuple{&LitterGoneMsg::id};
@@ -86,6 +88,7 @@ struct LitterGoneMsg
 struct LitterAnnounceMsg
 {
     static constexpr MsgType k_type = MsgType::LitterAnnounce;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::uint32_t token{};
     std::string item_class;
     Vec3 pos;
@@ -105,6 +108,7 @@ struct LitterAnnounceMsg
 struct LitterSyncedMsg
 {
     static constexpr MsgType k_type = MsgType::LitterSynced;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::uint32_t count{};
 
     static constexpr auto k_fields = std::tuple{&LitterSyncedMsg::count};

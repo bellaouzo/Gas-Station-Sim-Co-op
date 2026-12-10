@@ -2,7 +2,7 @@
 // The items this machine moves: the one in the local player's hands, and ones it dropped or threw
 // until they lie still. Each keeps the phase the host last heard, so ItemShare reports only changes.
 // Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ItemMessages.h"
 #include "core/sync/ItemMotion.h"
 #include "ItemActors.h"
 

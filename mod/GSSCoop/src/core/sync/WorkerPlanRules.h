@@ -1,7 +1,8 @@
 #pragma once
 // Hiring and the schedule for a joined client (docs/systems/workers.md, "Implemented: hiring and the
 // schedule on clients"). The host decides, a client asks.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/WorkerMessages.h"
 
 #include <cstdint>
 #include <map>

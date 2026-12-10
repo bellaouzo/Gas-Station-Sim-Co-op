@@ -1,5 +1,4 @@
 #pragma once
-#include "core/protocol/Protocol.h"
 #include "core/Types.h"
 
 #include <cstdint>

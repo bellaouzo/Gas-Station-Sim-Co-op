@@ -28,6 +28,7 @@ struct TextValue
 struct FieldValuesMsg
 {
     static constexpr MsgType k_type = MsgType::FieldValues;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::uint16_t entry{};
     NetId entity{k_no_entity}; // k_no_entity for a singleton entry
     std::vector<TextValue> values;
@@ -39,6 +40,7 @@ struct FieldValuesMsg
 struct ForwardedCallMsg
 {
     static constexpr MsgType k_type = MsgType::ForwardedCall;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::uint16_t entry{};
     NetId entity{k_no_entity}; // the object it ran on; k_no_entity for a singleton entry
     std::vector<TextValue> args;

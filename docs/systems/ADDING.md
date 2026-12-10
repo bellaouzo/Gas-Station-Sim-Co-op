@@ -54,12 +54,13 @@ One row each:
 ## 2. Wire messages
 
 - Pick free ids in `core/protocol/MsgType.h`. Systems use blocks of ten (30 money, 50 stock, 60 locks, 80 customers).
-- Add a struct per message. Small ones go in `core/protocol/Protocol.h`; a system with several gets its own header like `StockMessages.h`, included from `Protocol.h`. List the wire fields in order as `k_fields`, and reject bad values in `valid()`:
+- Add a struct per message. They go in the system's own header in `core/protocol/`, like `StockMessages.h`, included from `Protocol.h`. Code that uses the messages includes that header, never `Protocol.h` (see "Keeping builds fast" in `docs/BUILDING.md`). List the wire fields in order as `k_fields`, and reject bad values in `valid()`:
 
   ```cpp
   struct ShelfDeltaMsg
   {
       static constexpr MsgType k_type = MsgType::ShelfDelta;
+      static constexpr Direction k_dir = Direction::ToHost;
       NetId shelf{k_no_entity};
       std::string item;
       std::int32_t delta{};
@@ -74,7 +75,7 @@ One row each:
   - A message that needs something the field list can't say (a list capped below 255, a different count size, a check that stops reading early) gets a hand-written `write`/`read` pair declared in `core/protocol/Codec.h` and implemented in `SessionCodec.cpp` or a new `<X>Codec.cpp` added to both CMake lists. Leave out `k_fields` then.
 - Add every struct to the `Message` variant in `Protocol.h`. `Protocol.cpp` fails to compile if two messages share a type, and decodes through the variant, so nothing else needs a switch.
 - `test_fields.cpp` already round-trips every field-list message in the variant with sample values, and checks that truncated and padded copies are rejected. Add a test for each value `valid()` should reject, to `test_protocol.cpp` or your own test file.
-- Give each message its direction in `direction_of` in `core/session/MessageRouter.h`: `ToHost` for client reports, `ToClient` for host state, `Both` for streams the host relays. A message that arrives the other way is dropped, and so is one no system takes.
+- Give each message its direction as `k_dir`, on the line after `k_type`: `ToHost` for client reports, `ToClient` for host state, `Both` for streams the host relays. A message that arrives the other way is dropped, and so is one no system takes.
 - Bump `k_protocol_version` in `core/Version.h`.
 - Update `docs/protocol.md`: a row in the message table (type, name, direction, channel, fields with their limits), the version history sentence under "Protocol version", and a short paragraph if the system has rules a reader needs.
 

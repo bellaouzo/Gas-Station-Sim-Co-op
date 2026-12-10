@@ -41,6 +41,7 @@ inline constexpr std::uint8_t k_max_vehicle_setup = 3;
 struct CustomerSpawnMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerSpawn;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     NetId vehicle{k_no_entity}; // k_no_entity = walked in, or the car is already gone
     std::string character_class;
@@ -78,6 +79,7 @@ struct CustomerSpawnMsg
 struct CustomerGoneMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerGone;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
 
     static constexpr auto k_fields = std::tuple{&CustomerGoneMsg::id};
@@ -117,6 +119,7 @@ enum class CustomerAnimKind : std::uint8_t
 struct CustomerAnimMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerAnim;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     CustomerAnimKind kind{CustomerAnimKind::Action};
     std::int32_t anim{};
@@ -134,6 +137,7 @@ inline constexpr std::size_t k_max_mood_reason = 64;
 struct CustomerMoodMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerMood;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     std::int32_t count{};
     std::int32_t min{};
@@ -152,6 +156,7 @@ struct CustomerMoodMsg
 struct CustomerMontageMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerMontage;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     std::string mesh;    // the skeletal mesh component's object name on the customer
     std::string montage; // object path of the UAnimMontage
@@ -172,6 +177,7 @@ inline constexpr float k_max_fuel_amount = 100000.f;
 struct CustomerTaskMsg
 {
     static constexpr MsgType k_type = MsgType::CustomerTask;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     std::string task;                // task class name, e.g. "GoToCash_C"
     NetId target{k_no_entity};       // the register, pump or shelf it targets, if that is an entity
@@ -202,6 +208,7 @@ struct BasketItem
 struct CheckoutBasketMsg
 {
     static constexpr MsgType k_type = MsgType::CheckoutBasket;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId station{k_no_entity};
     NetId customer{k_no_entity};
     std::vector<BasketItem> items;
@@ -217,6 +224,7 @@ inline constexpr float k_max_checkout_money = 100000.f;
 struct CheckoutResultMsg
 {
     static constexpr MsgType k_type = MsgType::CheckoutResult;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId station{k_no_entity};
     NetId customer{k_no_entity};
     std::uint8_t result{}; // ETaskResult
@@ -244,6 +252,7 @@ inline constexpr std::uint8_t k_vehicle_flags = 15;
 struct VehicleStateMsg
 {
     static constexpr MsgType k_type = MsgType::VehicleState;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId vehicle{k_no_entity};
     std::uint8_t flags{};
 
@@ -255,6 +264,7 @@ struct VehicleStateMsg
 struct AiTransformsMsg
 {
     static constexpr MsgType k_type = MsgType::AiTransforms;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::uint32_t seq{};
     double time{}; // host clock, seconds
     std::vector<AiPose> poses;

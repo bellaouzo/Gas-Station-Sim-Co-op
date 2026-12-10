@@ -1,6 +1,7 @@
 #include "WorkerShare.h"
 
 #include "core/DumpText.h"
+#include "core/protocol/CustomerMessages.h"
 #include "core/sync/WorkerPairing.h"
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ActorRead.h"

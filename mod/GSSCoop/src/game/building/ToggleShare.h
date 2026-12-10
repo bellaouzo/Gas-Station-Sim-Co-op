@@ -3,6 +3,7 @@
 // switches"). A client's click is made on the host instead, so the host's AI sees it; the host sends every
 // state and clients change theirs with the game's own functions. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/ToggleMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/ToggleSync.h"
 #include "game/mirror/MirrorTargets.h"

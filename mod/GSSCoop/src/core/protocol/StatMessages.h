@@ -48,6 +48,7 @@ inline bool valid_counters(const std::vector<CounterValue>& values)
 struct StationTotalsMsg
 {
     static constexpr MsgType k_type = MsgType::StationTotals;
+    static constexpr Direction k_dir = Direction::ToClient;
     std::vector<CounterValue> totals;
 
     static constexpr auto k_fields = std::tuple{&StationTotalsMsg::totals};
@@ -58,6 +59,7 @@ struct StationTotalsMsg
 struct StationChangesMsg
 {
     static constexpr MsgType k_type = MsgType::StationChanges;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::vector<CounterValue> changes;
 
     static constexpr auto k_fields = std::tuple{&StationChangesMsg::changes};
@@ -68,6 +70,7 @@ struct StationChangesMsg
 struct StatAddedMsg
 {
     static constexpr MsgType k_type = MsgType::StatAdded;
+    static constexpr Direction k_dir = Direction::ToHost;
     std::uint8_t stat{};
     float amount{};
 

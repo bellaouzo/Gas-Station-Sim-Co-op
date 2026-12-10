@@ -24,9 +24,41 @@ git -C external/RE-UE4SS -c url."https://github.com/".insteadOf="git@github.com:
 ```powershell
 .\scripts\build.ps1 -Tests          # off-game unit tests (fast, no UE4SS)
 .\scripts\build.ps1                 # GSSCoop.dll (the first build compiles UE4SS and takes a while)
+.\scripts\build.ps1 -Fast           # GSSCoopFast.dll: the same mod, unoptimized, in about half the time
 ```
 
 `-Tests` builds only the unit tests. Run the plain build before deploying.
+
+Builds take turns: a second `build.ps1` started while one is running (another terminal, an agent in a worktree) waits for it, because each build already uses every core.
+
+### Fast builds
+
+`-Fast` compiles the same sources without the optimizer into a second DLL, `GSSCoopFast.dll`, with its own object files. `deploy.ps1 -Mod GSSCoop -Fast` installs it.
+
+| After changing | `build.ps1` | `build.ps1 -Fast` |
+|---|---|---|
+| one `.cpp` | 6 to 8 s | about the same |
+| a message header | 25 to 40 s | 15 to 25 s |
+| `MsgType.h`, or a full rebuild | about 70 s | about 35 s |
+
+- **Use it** while a change takes several build-and-try rounds and touches headers many files include: a new message, a change to `core/`, a refactor.
+- **Don't use it** for a one-file change (it saves nothing), for anything you measure (frame time, hitches, packet rates), or for a build someone else will run. The unoptimized mod does the same things, only slower.
+- **Before handing a change over,** run the plain `build.ps1` and deploy without `-Fast`. `package.ps1` only ever takes `GSSCoop.dll`.
+- The two DLLs don't share object files, so switching to the other one compiles whatever changed since it was last built.
+
+### Keeping builds fast
+
+What makes this build slow is the `Message` variant in `core/protocol/Protocol.h`, which holds every message, and the Unreal headers. The layout keeps both away from most files. `check-repo.ps1` fails on the first and the last of these rules; the others are up to you.
+
+- **Include the message header you use, not `Protocol.h`.** `StockMessages.h` costs nothing; `Protocol.h` costs seconds per file and makes the file rebuild on every protocol change. No header may include it.
+- **Send, queue and route without the variant.** `Session`, `Outbox` and `MessageRouter` take a `MessageRef`, which any message struct converts to. To keep messages for later, hold a `core::MessageList`, never a `std::vector<core::Message>`.
+- **A new message** gets its struct in its system's `*Messages.h` with `k_type`, `k_dir` and `k_fields`, and one line in the variant in `Protocol.h`. Nothing else needs to list it.
+- **Only a `.cpp` that reads a message of unknown type includes `Protocol.h`** (`decode`, `std::get_if` on a `Message`). Today that is the session, the codec and two game files.
+- **Don't add to the precompiled header** (the list in `mod/GSSCoop/CMakeLists.txt`) anything that changes often: every edit to a header in it recompiles all 260 files. It holds the Unreal and standard headers plus `Session.h`.
+- **Keep headers light.** Forward-declare classes and Unreal types in headers and include them in the `.cpp`. A header included by `CoopController.h` or `SyncSystems.h` reaches most of the game layer.
+- **Give every `.cpp` a name of its own.** MSBuild compiles files that share a name one at a time after everything else, which added about 7 s to a full build.
+
+To see where the time goes, set `$env:_CL_ = '/Bt+'` before `build.ps1`: the compiler then prints the front-end (`c1xx`) and optimizer (`c2`) time of every file. Things that were tried and did not help here: unity builds, Ninja, `UseMultiToolTask`, a bigger precompiled header and less inlining.
 
 GitHub Actions runs the unit tests on every push and pull request (`.github/workflows/tests.yml`). It checks out only `external/enet`, since the mod build needs the private UEPseudo submodule.
 
@@ -34,6 +66,7 @@ GitHub Actions runs the unit tests on every push and pull request (`.github/work
 
 ```powershell
 .\scripts\deploy.ps1 -Mod GSSCoop   # copies the build into ue4ss\Mods and adds its mods.txt line
+.\scripts\deploy.ps1 -Mod GSSCoop -Fast   # the same for the unoptimized build
 .\scripts\launch-two.ps1            # two windows: left is the host, right is the client
 .\scripts\launch-two.ps1 -Auto      # the same, but they host and join by themselves
 ```
@@ -45,7 +78,7 @@ GitHub Actions runs the unit tests on every push and pull request (`.github/work
 ```powershell
 .\scripts\smoke-test.ps1            # two instances connect by themselves, then both logs are checked (PASS/FAIL)
 .\scripts\check-size.ps1            # file size limits, after large changes (see CONVENTIONS.md)
-.\scripts\check-repo.ps1            # versions, protocol table, CMake lists, includes, README settings, clang-format
+.\scripts\check-repo.ps1            # versions, protocol table, CMake lists, includes, build-speed rules, README settings, clang-format
 ```
 
 ## Package a release

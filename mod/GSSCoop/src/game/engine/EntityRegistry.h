@@ -1,6 +1,7 @@
 #pragma once
 // game thread only
-#include "core/protocol/Protocol.h"
+#include "core/protocol/EntityMessages.h"
+#include "core/protocol/MessageList.h"
 #include "core/session/Session.h"
 #include "core/sync/EntityTable.h"
 
@@ -31,8 +32,8 @@ class EntityRegistry
     std::size_t add_all_of(std::wstring_view class_name);
     // add_all_of now and on every check, for actors that stream in or come back later
     std::size_t track_all_of(std::wstring_view class_name);
-    std::vector<core::Message> snapshot() const;
-    std::vector<core::Message> take_outgoing();
+    core::MessageList snapshot() const;
+    core::MessageList take_outgoing();
     // An id from the same space, for systems that announce their own actors (customers).
     core::NetId allocate_id() { return m_table.allocate(); }
     // A placed actor was moved: joiners match it where it stands now.
@@ -63,7 +64,7 @@ class EntityRegistry
 
     core::EntityTable m_table;
     std::unordered_map<core::NetId, RC::Unreal::FWeakObjectPtr> m_actors;
-    std::vector<core::Message> m_outgoing;
+    core::MessageList m_outgoing;
     std::vector<std::wstring> m_tracked;
     core::Role m_role{core::Role::Host};
     bool m_running{};

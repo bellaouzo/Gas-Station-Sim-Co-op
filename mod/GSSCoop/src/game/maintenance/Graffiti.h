@@ -1,7 +1,7 @@
 #pragma once
 // Graffiti decals (DenisDecal_C, BikerDecals_C): their look and the wall that lists them
 // (docs/systems/events.md). Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/LitterMessages.h"
 
 #include <optional>
 

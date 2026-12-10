@@ -49,6 +49,7 @@ struct CheckoutCounters
 struct CheckoutEventMsg
 {
     static constexpr MsgType k_type = MsgType::CheckoutEvent;
+    static constexpr Direction k_dir = Direction::Both;
     PlayerId sender{k_no_player};
     NetId station{k_no_entity};
     CheckoutStep step{CheckoutStep::Begin};
@@ -90,6 +91,7 @@ struct BeltItemPose
 struct CheckoutItemsMsg
 {
     static constexpr MsgType k_type = MsgType::CheckoutItems;
+    static constexpr Direction k_dir = Direction::Both;
     PlayerId sender{k_no_player};
     NetId station{k_no_entity};
     std::uint32_t seq{};
@@ -109,6 +111,7 @@ struct CheckoutItemsMsg
 struct FuelProgressMsg
 {
     static constexpr MsgType k_type = MsgType::FuelProgress;
+    static constexpr Direction k_dir = Direction::Both;
     PlayerId sender{k_no_player};
     NetId station{k_no_entity};
     std::uint32_t seq{};

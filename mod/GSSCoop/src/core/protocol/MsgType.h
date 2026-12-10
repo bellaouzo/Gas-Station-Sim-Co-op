@@ -110,4 +110,25 @@ enum class MsgType : std::uint8_t
     ResyncRequest = 254,
 };
 
+// Which way a message travels. Each routed message names its own as k_dir; the ones without are the session's.
+enum class Direction : std::uint8_t
+{
+    None,     // the session's own; never routed
+    ToHost,   // sent by a client; only the host takes it
+    ToClient, // sent by the host; only a client takes it
+    Both,
+};
+
+template <class M> constexpr Direction direction_of()
+{
+    if constexpr (requires { M::k_dir; })
+    {
+        return M::k_dir;
+    }
+    else
+    {
+        return Direction::None;
+    }
+}
+
 } // namespace gsscoop::core

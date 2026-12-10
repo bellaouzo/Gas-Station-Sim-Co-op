@@ -1,7 +1,8 @@
 #pragma once
 // The station fuel tank (docs/systems/fuel.md, "Implemented: shared fuel tank"). The host owns the level;
 // every machine polls its own, clients report what their game changed and copy the host's level.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/FuelMessages.h"
 
 #include <optional>
 #include <span>

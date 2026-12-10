@@ -1,7 +1,7 @@
 #pragma once
 // A client's fuel price change (docs/systems/fuel.md, "Implemented: fuel price"). The client's board doesn't
 // apply it; the host's board does, and the new price reaches everyone the way the host's own changes do.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
 
 #include <optional>
 #include <span>

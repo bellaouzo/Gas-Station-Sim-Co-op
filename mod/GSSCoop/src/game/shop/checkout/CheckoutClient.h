@@ -2,7 +2,8 @@
 // Client side of the remote checkout: stages the host's customers at this game's registers and reports
 // each checkout's result instead of paying locally. Game thread only.
 #include "core/Every.h"
-#include "core/protocol/Protocol.h"
+#include "core/protocol/CustomerMessages.h"
+#include "core/protocol/MessageList.h"
 #include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"
 #include "game/engine/ReplicaSpawn.h"
@@ -57,7 +58,7 @@ class CheckoutClient
 
     std::map<core::NetId, StagedCustomer> m_staged;           // by register
     std::map<core::NetId, core::CheckoutBasketMsg> m_pending; // next basket, once the checkout ends
-    std::vector<core::Message> m_outgoing;
+    core::MessageList m_outgoing;
     std::set<core::NetId> m_reported; // customers whose result went to the host
     core::ServeTracker m_serve;
     std::set<core::NetId> m_allow_logged;

@@ -1,7 +1,7 @@
 #pragma once
 // Unlock tags owned by the host (docs/systems/building.md, "Implemented: unlock tags"). The host sends every
 // tag of its ActionManagerSubsystem; a client sets the ones its own game has in another state.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/UnlockMessages.h"
 
 #include <optional>
 #include <span>

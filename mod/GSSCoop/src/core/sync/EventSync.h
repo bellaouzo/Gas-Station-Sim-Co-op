@@ -1,7 +1,7 @@
 #pragma once
 // Host-only world events (docs/systems/events.md): which mirrored GSSEvents run and which ruin spawners
 // hold a ruin. The host reports changes; a client works out what to start, end, spawn or remove.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/EventMessages.h"
 
 #include <map>
 #include <optional>

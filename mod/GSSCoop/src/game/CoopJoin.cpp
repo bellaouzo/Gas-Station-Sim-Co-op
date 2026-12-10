@@ -2,6 +2,7 @@
 #include "common/Ini.h"
 #include "common/Platform.h"
 #include "CoopController.h"
+#include "core/protocol/SessionMessages.h"
 #include "core/session/RoomCode.h"
 #include "game/engine/Log.h"
 #include "platform/steam/SteamApi.h"

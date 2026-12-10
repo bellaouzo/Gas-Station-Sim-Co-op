@@ -16,6 +16,7 @@ inline constexpr float k_max_bin_capacity = 100'000.f;
 struct BinStateMsg
 {
     static constexpr MsgType k_type = MsgType::BinState;
+    static constexpr Direction k_dir = Direction::ToClient;
     NetId bin{k_no_entity};
     float capacity{};
     bool full{};
@@ -31,6 +32,7 @@ struct BinStateMsg
 struct BinFillMsg
 {
     static constexpr MsgType k_type = MsgType::BinFill;
+    static constexpr Direction k_dir = Direction::ToHost;
     NetId bin{k_no_entity};
     float amount{};
     bool ignore_limit{};

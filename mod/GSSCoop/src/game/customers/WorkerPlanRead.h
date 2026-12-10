@@ -1,6 +1,7 @@
 #pragma once
 // Reads and writes a worker's schedule (UEmployeeShift) and the wage owed on its pawn. Game thread only.
-#include "core/sync/WorkerPlans.h"
+#include "core/protocol/WorkerMessages.h"
+#include "core/sync/WorkerPlanRules.h"
 
 #include <string_view>
 

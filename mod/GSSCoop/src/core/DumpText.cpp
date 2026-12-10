@@ -1,5 +1,7 @@
 #include "DumpText.h"
 
+#include "core/protocol/EntityMessages.h"
+
 #include <format>
 
 namespace gsscoop::core

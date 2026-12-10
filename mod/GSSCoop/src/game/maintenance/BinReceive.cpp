@@ -1,6 +1,7 @@
 // The part of BinShare that handles hooks, messages and actions.
 #include "BinShare.h"
 #include "core/Bytes.h"
+#include "core/protocol/Protocol.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -211,9 +212,8 @@ core::ActionReply BinShare::on_empty(core::PlayerId from, core::NetId id)
     ++m_emptied;
     log_info(k_system, std::format("player {} emptied bin {} ({}); the bag is made in their game", from, id,
                                    bin_level_text(before)));
-    return core::ActionReply{core::ActionStatus::Accepted,
-                             core::encode(core::Message{core::BinStateMsg{id, before.capacity, before.full}}),
-                             {}};
+    return core::ActionReply{
+        core::ActionStatus::Accepted, core::encode(core::BinStateMsg{id, before.capacity, before.full}), {}};
 }
 
 void BinShare::on_empty_answer(const core::ActionOutcome& outcome)

@@ -145,7 +145,7 @@ core::NetId EntityRegistry::add(UObject* actor)
         desc.key = class_path(actor);
     }
     const core::NetId id = m_table.allocate();
-    m_outgoing.push_back(bind_msg(id, desc));
+    m_outgoing.push(bind_msg(id, desc));
     m_table.put(id, std::move(desc));
     attach(id, actor);
     return id;
@@ -200,27 +200,27 @@ void EntityRegistry::rescan()
     {
         return;
     }
-    const auto* bind = std::get_if<core::EntityBindMsg>(&m_outgoing[first]);
+    const auto* bind = m_outgoing.at(first).get_if<core::EntityBindMsg>();
     log_info("entities", std::format("{} shared actor(s) appeared mid-session, e.g. '{}'", added,
                                      bind ? bind->key : std::string()));
 }
 
-std::vector<core::Message> EntityRegistry::snapshot() const
+core::MessageList EntityRegistry::snapshot() const
 {
-    std::vector<core::Message> out;
+    core::MessageList out;
     for (const core::NetId id : m_table.ids())
     {
         if (const auto* d = m_table.desc(id))
         {
-            out.emplace_back(bind_msg(id, *d));
+            out.push(bind_msg(id, *d));
         }
     }
     return out;
 }
 
-std::vector<core::Message> EntityRegistry::take_outgoing()
+core::MessageList EntityRegistry::take_outgoing()
 {
-    return std::exchange(m_outgoing, {});
+    return m_outgoing.take();
 }
 
 void EntityRegistry::on_bind(const core::EntityBindMsg& bind)
@@ -325,7 +325,7 @@ void EntityRegistry::drop_dead()
         if (m_role == core::Role::Host)
         {
             m_table.remove(id);
-            m_outgoing.emplace_back(core::EntityGoneMsg{id});
+            m_outgoing.push(core::EntityGoneMsg{id});
         }
         else
         {

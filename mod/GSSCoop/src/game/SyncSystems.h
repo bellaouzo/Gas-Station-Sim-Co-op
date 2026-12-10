@@ -1,6 +1,8 @@
 #pragma once
 // Every synced game system: hooks installed once, started and stopped with each session, ticked
 // and fed the session's events. Game thread only.
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/SessionMessages.h"
 #include "core/session/Session.h"
 #include "game/building/BuildingShare.h"
 #include "game/building/PlacementShare.h"

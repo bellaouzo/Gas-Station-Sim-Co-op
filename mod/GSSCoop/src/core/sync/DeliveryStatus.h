@@ -3,6 +3,7 @@
 // the vehicle class is in AIManager.ComingVehicles or its driver runs the delivery task; a client's
 // replicas have no driver task, so the client puts the class into its own ComingVehicles while the
 // host's vehicle is queued or on its way.
+#include "core/protocol/DeliveryMessages.h"
 #include "CustomerRoster.h"
 #include "CustomerTasks.h"
 #include "DeliverySync.h"

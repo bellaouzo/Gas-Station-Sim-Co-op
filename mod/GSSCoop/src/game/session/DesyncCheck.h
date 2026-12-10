@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Every.h"
+#include "core/protocol/DigestMessages.h"
 #include "core/sync/StateDigest.h"
 #include "game/SyncSystem.h"
 

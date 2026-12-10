@@ -2,7 +2,7 @@
 // Parked, lamps, alarm and hood of the host's cars (docs/systems/vehicles.md). The host tracks what
 // clients were told; clients keep the host's flags until the car's replica exists and note what each
 // replica was given, so a respawned replica gets everything again.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/CustomerMessages.h"
 #include "core/sync/EntityTable.h"
 #include "core/Types.h"
 

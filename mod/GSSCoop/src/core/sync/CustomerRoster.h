@@ -1,7 +1,7 @@
 #pragma once
 // The host's live customers and their cars, by net id (docs/systems/customers.md). On the host it
 // decides what to announce; on a client it mirrors the host's messages.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/CustomerMessages.h"
 #include "EntityTable.h"
 
 #include <cstddef>

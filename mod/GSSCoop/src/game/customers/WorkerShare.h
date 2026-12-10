@@ -3,6 +3,7 @@
 // with the copy its own save put in the world, or shows a replica, and moves and animates it from the host's
 // data (docs/systems/workers.md). Game thread only.
 #include "core/Every.h"
+#include "core/protocol/WorkerMessages.h"
 #include "core/sync/ItemMotion.h"
 #include "core/sync/WorkerRoster.h"
 #include "core/Version.h"

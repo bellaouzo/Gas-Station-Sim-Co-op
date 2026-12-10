@@ -1,5 +1,6 @@
 #include "EventTools.h"
 
+#include "core/protocol/EventMessages.h"
 #include "core/tools/ClockJump.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"

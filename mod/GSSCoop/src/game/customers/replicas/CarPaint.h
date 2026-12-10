@@ -1,7 +1,7 @@
 #pragma once
 // A customer car's paint: the parameters its BeginPlay (SetupCarColors) set on the car's DynamicMaterial.
 // Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/CustomerMessages.h"
 
 #include <string_view>
 #include <vector>

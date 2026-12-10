@@ -1,6 +1,7 @@
 #include "ToggleSync.h"
 
 #include "core/Bytes.h"
+#include "core/protocol/Checks.h"
 
 #include <cmath>
 

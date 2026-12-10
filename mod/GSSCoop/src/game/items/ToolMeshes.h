@@ -1,6 +1,6 @@
 #pragma once
 // Reads the meshes of a held tool and builds plain mesh copies of them for ToolCarry. Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ItemMessages.h"
 #include "core/sync/ToolHold.h"
 #include "core/Types.h"
 

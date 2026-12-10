@@ -3,6 +3,7 @@
 // meshes of the tool its player holds (HandleActor is an AKeyItem) and how they sit in the tool; the others
 // show mesh-only copies in that player's puppet's right hand. A real tool actor would add HUD widgets and take input
 // there, so what a tool does is left to the systems it affects. Game thread only.
+#include "core/protocol/ItemMessages.h"
 #include "core/sync/ToolHold.h"
 #include "core/sync/ToolSync.h"
 #include "game/SyncSystem.h"

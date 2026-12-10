@@ -104,7 +104,7 @@ void CustomerShare::install(HookRegistry& hooks)
             const core::NetId id = pawn ? animated_id(*pawn) : core::k_no_entity;
             if (id != core::k_no_entity && anim)
             {
-                m_outgoing.push_back(core::CustomerAnimMsg{id, hook.kind, *anim});
+                m_outgoing.push(core::CustomerAnimMsg{id, hook.kind, *anim});
             }
         });
     }
@@ -264,7 +264,7 @@ void CustomerShare::on_montage_started(UObject* mesh, UObject* montage, float ra
         {
             log_info(k_system, std::format("customer montage {} on {} sent to clients", msg.montage, msg.mesh));
         }
-        m_outgoing.push_back(std::move(msg));
+        m_outgoing.push(msg);
     }
 }
 
@@ -378,7 +378,7 @@ void CustomerShare::track(UObject* controller)
             if (const core::NetId gone = m_roster.remove(handle_of(obj)); gone != core::k_no_entity)
             {
                 m_sent.erase(gone);
-                m_outgoing.push_back(core::CustomerGoneMsg{gone});
+                m_outgoing.push(core::CustomerGoneMsg{gone});
             }
         }
     }
@@ -404,7 +404,7 @@ void CustomerShare::track(UObject* controller)
     {
         m_actors[handle_of(vehicle)] = FWeakObjectPtr(vehicle);
     }
-    m_outgoing.push_back(*msg);
+    m_outgoing.push(*msg);
     log_info(k_system, std::format("customer {} spawned: {}{}", msg->id, short_name(msg->character_class),
                                    vehicle ? std::format(" in car {} ({}, {} paint values)", msg->vehicle,
                                                          short_name(msg->vehicle_class),

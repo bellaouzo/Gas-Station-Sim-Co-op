@@ -1,7 +1,7 @@
 #pragma once
 // The fuel tanker's hose and pour sound (docs/systems/fuel.md). The host tracks what clients were told;
 // clients keep the host's tanker states. A pour is seen from the tanker's own fuel going down.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/FuelMessages.h"
 #include "core/Types.h"
 
 #include <cstddef>

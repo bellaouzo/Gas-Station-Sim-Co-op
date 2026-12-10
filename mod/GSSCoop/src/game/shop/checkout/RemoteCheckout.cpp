@@ -2,6 +2,8 @@
 
 #include "CashRegister.h"
 #include "CheckoutLayout.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/CustomerMessages.h"
 #include "core/sync/ServeClaims.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"

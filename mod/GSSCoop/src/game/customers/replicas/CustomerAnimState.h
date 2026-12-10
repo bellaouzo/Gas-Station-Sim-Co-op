@@ -2,7 +2,7 @@
 // A customer's animation state that the host copies to the client's replica: sitting in its car (the
 // game attaches a seated customer to the car) and montages (getting in and out, paying, ...).
 // Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/CustomerMessages.h"
 
 #include <cstdint>
 #include <Unreal/FWeakObjectPtr.hpp>

@@ -1,5 +1,7 @@
 // BuildingShare's client side.
 #include "BuildingShare.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/BuildingMessages.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
 #include "game/PlayerActions.h"

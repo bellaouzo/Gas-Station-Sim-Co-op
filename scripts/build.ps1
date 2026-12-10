@@ -3,6 +3,7 @@
   Configure and build the mod (or the off-game unit tests) with Visual Studio's bundled CMake.
 .EXAMPLE
   .\scripts\build.ps1                  # build GSSCoop.dll (Game__Shipping__Win64)
+  .\scripts\build.ps1 -Fast            # build GSSCoopFast.dll, unoptimized, in about half the time
   .\scripts\build.ps1 -Target UE4SS    # build only UE4SS (toolchain smoke test)
   .\scripts\build.ps1 -Tests           # build + run core unit tests (no UE4SS needed)
   .\scripts\build.ps1 -Tests -Asan     # the same with AddressSanitizer, in build\tests-asan
@@ -11,6 +12,7 @@
 param(
     [string] $Target = 'GSSCoop',
     [string] $Config = 'Game__Shipping__Win64',
+    [switch] $Fast,
     [switch] $Tests,
     [switch] $Asan,
     [switch] $Reconfigure
@@ -24,10 +26,10 @@ $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\c
 if (-not (Test-Path $cmake)) { $cmake = 'cmake' }
 $generator = if ($vs -match '\\18\\') { 'Visual Studio 18 2026' } else { 'Visual Studio 17 2022' }
 
-function Invoke-Checked([string[]] $cmdArgs) {
+function Invoke-Checked([string[]] $cmdArgs, [string] $hide = '') {
     # PowerShell 5.1 turns native stderr into terminating errors under 'Stop'; judge by exit code instead.
     $ErrorActionPreference = 'Continue'
-    & $cmake @cmdArgs
+    if ($hide) { & $cmake @cmdArgs | Where-Object { $_ -notmatch $hide } } else { & $cmake @cmdArgs }
     if ($LASTEXITCODE -ne 0) { throw "cmake $($cmdArgs -join ' ') failed ($LASTEXITCODE)" }
 }
 
@@ -52,6 +54,7 @@ try {
 }
 
 $testExit = 0
+$clBefore = $env:_CL_
 try {
     if ($Tests) {
         $src = Join-Path $root 'mod\tests'
@@ -72,10 +75,19 @@ try {
     } else {
         $bin = Join-Path $root 'build\mod'
         Initialize-BuildDir $root $bin
-        Invoke-Checked @('--build', $bin, '--config', $Config, '--target', $Target, '--', '/m', '/v:minimal')
+        $hide = ''
+        if ($Fast) {
+            # cl appends _CL_ to its command line, so this turns the optimizer off for this build only.
+            # GSSCoopFast keeps its own objects, so the optimized ones of GSSCoop are never mixed in.
+            $Target = 'GSSCoopFast'
+            $env:_CL_ = '/Od /Ob0'
+            $hide = 'D9025' # cl says once per batch that /Od replaced /O2
+        }
+        Invoke-Checked @('--build', $bin, '--config', $Config, '--target', $Target, '--', '/m', '/v:minimal') $hide
         Write-Host "Built $Target ($Config). Output under $bin"
     }
 } finally {
+    if ($Fast) { $env:_CL_ = $clBefore }
     $buildLock.ReleaseMutex()
 }
 exit $testExit

@@ -3,7 +3,7 @@
 // AiTransforms with the velocity their animation Blueprint reads, seated in the replica car while the
 // host's customer sits in its car, and given the host's montages and one-off animations. Game thread only.
 #include "CarReplicas.h"
-#include "core/protocol/Protocol.h"
+#include "core/protocol/CustomerMessages.h"
 #include "core/sync/Interpolator.h"
 #include "CustomerAnimState.h"
 #include "game/engine/ReplicaSpawn.h"

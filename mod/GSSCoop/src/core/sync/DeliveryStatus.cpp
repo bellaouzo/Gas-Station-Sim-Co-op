@@ -1,5 +1,7 @@
 #include "DeliveryStatus.h"
 
+#include "core/protocol/CustomerMessages.h"
+
 namespace gsscoop::core
 {
 

@@ -3,6 +3,7 @@
 // names every piece and tells everyone when one appears or goes; a client's cleanup goes to the host as an
 // action. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/LitterMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/LitterSync.h"
 #include "game/SyncSystem.h"

@@ -1,5 +1,6 @@
 #include "LitterShare.h"
 
+#include "core/protocol/ActionMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"

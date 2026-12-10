@@ -1,7 +1,7 @@
 #pragma once
 // Making a replica a queued customer of a station (register or pump), the way the game's own station
 // tasks do for a real customer. Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/Types.h"
 
 #include <string>
 #include <utility>

@@ -1,6 +1,6 @@
 #pragma once
 // Decorations and campers a client buys through the host (docs/systems/building.md, "Implemented").
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
 
 #include <cstdint>
 #include <map>

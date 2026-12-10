@@ -1,6 +1,6 @@
 #include "PuppetLooks.h"
 
-#include "core/sync/PuppetLooks.h"
+#include "core/sync/PuppetLookPick.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"

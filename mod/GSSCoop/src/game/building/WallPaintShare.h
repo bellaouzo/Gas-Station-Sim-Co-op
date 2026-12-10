@@ -4,6 +4,7 @@
 // report, and never sends a repaint back to the player who made it. Wear is not sent. Walls are shared
 // actors (EntityRegistry), named by their level path. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/WallMessages.h"
 #include "core/sync/WallPaintSync.h"
 #include "game/SyncSystem.h"
 

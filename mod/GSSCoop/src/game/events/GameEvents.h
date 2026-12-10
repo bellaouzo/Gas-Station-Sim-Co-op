@@ -1,6 +1,6 @@
 #pragma once
 // Reads and calls on the game's GSSEvents and ruin spawners (docs/systems/events.md). Game thread only.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/EventMessages.h"
 
 #include <optional>
 #include <set>

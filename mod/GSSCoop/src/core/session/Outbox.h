@@ -12,17 +12,20 @@ namespace gsscoop::core
 class Outbox
 {
   public:
+    Outbox();
+    ~Outbox();
+
     // client only; dropped on the host when flushed, like Session::send_to_host
-    void to_host(Message msg, Channel channel = Channel::Reliable);
+    void to_host(MessageRef msg, Channel channel = Channel::Reliable);
     // host only
-    void broadcast(Message msg, Channel channel = Channel::Reliable);
-    void broadcast_except(PlayerId except, Message msg, Channel channel);
-    void to_player(PlayerId id, Message msg);
+    void broadcast(MessageRef msg, Channel channel = Channel::Reliable);
+    void broadcast_except(PlayerId except, MessageRef msg, Channel channel);
+    void to_player(PlayerId id, MessageRef msg);
 
     // Sends everything queued, in order, and empties the queue.
     void flush(Session& session);
-    void clear() { m_queue.clear(); }
-    std::size_t size() const { return m_queue.size(); }
+    void clear();
+    std::size_t size() const;
 
   private:
     enum class Target
@@ -32,14 +35,7 @@ class Outbox
         AllBut,
         Player,
     };
-
-    struct Entry
-    {
-        Target target;
-        PlayerId player;
-        Channel channel;
-        Message msg;
-    };
+    struct Entry;
 
     std::vector<Entry> m_queue;
 };

@@ -58,7 +58,7 @@ add_library(${TARGET} SHARED
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
     src/core/sync/PlacementSync.cpp
-    src/core/sync/PuppetLooks.cpp
+    src/core/sync/PuppetLookPick.cpp
     src/core/sync/QuestSync.cpp
     src/core/sync/RegisterWearSync.cpp
     src/core/sync/ServeClaims.cpp
@@ -78,7 +78,7 @@ add_library(${TARGET} SHARED
     src/core/sync/WallPaintSync.cpp
     src/core/sync/WorkerEnergy.cpp
     src/core/sync/WorkerPairing.cpp
-    src/core/sync/WorkerPlans.cpp
+    src/core/sync/WorkerPlanRules.cpp
     src/core/sync/WorkerRoster.cpp
 
     src/core/tools/ClockJump.cpp
@@ -293,34 +293,42 @@ add_library(${TARGET} SHARED
     src/game/ui/hud/ToastStack.cpp
 )
 
-target_include_directories(${TARGET} PRIVATE
-    src
-    "${PROJECT_SOURCE_DIR}/external/enet/include"
-)
-target_link_libraries(${TARGET} PUBLIC UE4SS PRIVATE GSSCommon enet)
-
-# UObject.hpp and the Message variant in Protocol.h cost seconds per file, so precompile them.
-# platform/ sets its own Windows macros and skips it. The test build compiles core/ without
-# UE4SS, so a core file that leans on a UE4SS header from the PCH still fails there.
-target_precompile_headers(${TARGET} PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/core/protocol/Protocol.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/core/session/Session.h"
-    <Unreal/UObject.hpp>
-    <Unreal/UObjectGlobals.hpp>
-    <Unreal/FWeakObjectPtr.hpp>
-    <Unreal/UClass.hpp>
-    <Unreal/NameTypes.hpp>
-    <algorithm>
-    <cstdint>
-    <format>
-    <map>
-    <optional>
-    <set>
-    <string>
-    <string_view>
-    <utility>
-    <vector>
-)
+# The same sources as a second target with its own object files. build.ps1 -Fast compiles it
+# without optimization, which takes about half as long; releases are always GSSCoop.
 get_target_property(_coop_sources ${TARGET} SOURCES)
+add_library(${TARGET}Fast SHARED EXCLUDE_FROM_ALL ${_coop_sources})
+
+foreach(_coop_target ${TARGET} ${TARGET}Fast)
+    target_include_directories(${_coop_target} PRIVATE
+        src
+        "${PROJECT_SOURCE_DIR}/external/enet/include"
+    )
+    target_link_libraries(${_coop_target} PUBLIC UE4SS PRIVATE GSSCommon enet)
+
+    # UObject.hpp costs seconds per file, so precompile it with the headers nearly every file uses.
+    # Protocol.h stays out: only the few files that need the whole Message variant include it.
+    # The test build compiles core/ without UE4SS, so a core file that leans on a UE4SS header from
+    # here still fails there.
+    target_precompile_headers(${_coop_target} PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/core/session/Session.h"
+        <Unreal/UObject.hpp>
+        <Unreal/UObjectGlobals.hpp>
+        <Unreal/FWeakObjectPtr.hpp>
+        <Unreal/UClass.hpp>
+        <Unreal/NameTypes.hpp>
+        <algorithm>
+        <cstdint>
+        <format>
+        <map>
+        <optional>
+        <set>
+        <string>
+        <string_view>
+        <utility>
+        <vector>
+    )
+endforeach()
+
+# platform/ sets its own Windows macros, so it skips the precompiled header.
 list(FILTER _coop_sources INCLUDE REGEX "^src/platform/")
 set_source_files_properties(${_coop_sources} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)

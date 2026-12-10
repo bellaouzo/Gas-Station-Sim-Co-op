@@ -1,4 +1,5 @@
 // The part of ItemShare that handles item messages from other players.
+#include "core/protocol/ItemMessages.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"

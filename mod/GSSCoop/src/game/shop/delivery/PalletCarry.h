@@ -2,6 +2,7 @@
 // Delivery pallets in other players' hands (docs/systems/orders.md). Each machine reports whether its player
 // carries one (HandleActor is a LiftBox_C) and where it sits; the others show a mesh-only copy in front of
 // that player's puppet. A real LiftBox_C would trace for racks and take input there. Game thread only.
+#include "core/protocol/DeliveryMessages.h"
 #include "core/sync/DeliverySync.h"
 #include "game/SyncSystem.h"
 

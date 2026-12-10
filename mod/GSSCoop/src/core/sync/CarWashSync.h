@@ -2,7 +2,8 @@
 // Car wash (docs/systems/maintenance.md, "Implemented: car wash"). The host owns the pump pressure and
 // decides when a customer's car is washed; a client reports the pressure its own washing used and asks
 // the host to finish a car it washed clean.
-#include "core/protocol/Protocol.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/CarWashMessages.h"
 #include "core/Types.h"
 
 #include <cstdint>

@@ -1,6 +1,8 @@
 #pragma once
 #include "Buildings.h"
 #include "core/Every.h"
+#include "core/protocol/ActionMessages.h"
+#include "core/protocol/BuildingMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/BuildingSync.h"
 #include "core/sync/MapPurchase.h"

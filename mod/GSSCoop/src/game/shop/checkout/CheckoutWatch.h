@@ -6,6 +6,7 @@
 // touches a real checkout. Game thread only.
 #include "BeltCopies.h"
 #include "core/Every.h"
+#include "core/protocol/WatchMessages.h"
 #include "core/sync/CheckoutFeed.h"
 #include "core/sync/CheckoutView.h"
 #include "game/SyncSystem.h"
