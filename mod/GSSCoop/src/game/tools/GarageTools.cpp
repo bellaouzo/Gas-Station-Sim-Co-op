@@ -150,16 +150,19 @@ void GarageTools::count(double now)
     {
         const auto shelves = garage_shelves(keys);
         std::int64_t parts = 0;
+        std::size_t full = 0;
         for (const auto& g : shelves)
         {
+            bool room = false;
             for (UClass* cls : g.classes)
             {
                 parts += amount_of(g.shelf, cls);
+                room = room || space_for(g.shelf, cls) > 0;
             }
+            full += room ? 0 : 1;
         }
-        m_stock_text = shelves.empty()
-                           ? "no garage shelves"
-                           : std::format("{} on {} shel{}", parts, shelves.size(), shelves.size() == 1 ? "f" : "ves");
+        m_stock_text = shelves.empty() ? "no garage shelves"
+                                       : std::format("{} parts, {} of {} shelves full", parts, full, shelves.size());
     }
     int cars = 0;
     std::size_t broken = 0;
