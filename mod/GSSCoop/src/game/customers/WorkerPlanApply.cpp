@@ -78,8 +78,16 @@ void WorkerPlans::apply()
         }
         const bool ok = write_plan(shift, pawn, plan, diff);
         ++m_changed;
-        log_info(k_system,
-                 std::format("worker {}: {}{}", id, describe(plan), ok ? "" : " (a job slot couldn't be made)"));
+        if (ok)
+        {
+            m_slot_failed.erase(id);
+            log_info(k_system, std::format("worker {}: {}", id, describe(plan)));
+        }
+        else if (m_slot_failed.insert(id).second)
+        {
+            log_warn(k_system,
+                     std::format("worker {}: {} (a job slot couldn't be made; logged once)", id, describe(plan)));
+        }
     }
     for (UObject* shift : owned_shifts())
     {

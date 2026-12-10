@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstring>
 #include <format>
+#include <Unreal/FMemory.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
@@ -99,6 +100,28 @@ core::WorkerPlan read_plan(UObject* shift, UObject* pawn)
     return plan;
 }
 
+// A worker hired after the join has an empty job list here, often with nothing allocated. The engine's own
+// allocator grows it, since the engine frees this array later.
+static bool room_for(RawArray& tasks, std::int32_t count)
+{
+    if (tasks.max >= count)
+    {
+        return tasks.data != nullptr;
+    }
+    if (!GMalloc || !*GMalloc)
+    {
+        return false;
+    }
+    void* data = (*GMalloc)->Realloc(tasks.data, static_cast<std::size_t>(count) * k_task_size, 8);
+    if (!data)
+    {
+        return false;
+    }
+    tasks.data = static_cast<std::uint8_t*>(data);
+    tasks.max = count;
+    return true;
+}
+
 bool write_plan(UObject* shift, UObject* pawn, const core::WorkerPlan& want, const core::PlanDiff& diff)
 {
     bool ok = true;
@@ -127,9 +150,7 @@ bool write_plan(UObject* shift, UObject* pawn, const core::WorkerPlan& want, con
         }
         if (static_cast<std::int32_t>(i) >= tasks->num)
         {
-            // Only a slot the array already has room for, since growing it takes the engine's allocator.
-            if (!tasks->data || static_cast<std::int32_t>(i) >= tasks->max ||
-                static_cast<std::int32_t>(i) != tasks->num)
+            if (static_cast<std::int32_t>(i) != tasks->num || !room_for(*tasks, tasks->num + 1))
             {
                 ok = false;
                 continue;

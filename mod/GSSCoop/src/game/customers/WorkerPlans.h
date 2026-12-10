@@ -77,7 +77,8 @@ class WorkerPlans final : public SyncSystem
     core::RosterWatch m_watch;
     core::PlanBook m_book;
     std::vector<Ask> m_asks;
-    std::set<core::NetId> m_refused; // client: workers EmployeeHired didn't take
+    std::set<core::NetId> m_refused;     // client: workers EmployeeHired didn't take
+    std::set<core::NetId> m_slot_failed; // client: workers whose job slot failure was logged
     core::Every m_poll{0.5};
     core::Every m_apply{1.0};
     bool m_client_active{};

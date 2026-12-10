@@ -133,6 +133,7 @@ void WorkerPlans::stop()
     m_book.clear();
     m_asks.clear();
     m_refused.clear();
+    m_slot_failed.clear();
     m_have_roster = false;
     m_dirty = false;
     m_added = m_changed = m_asked = m_denied = 0;
