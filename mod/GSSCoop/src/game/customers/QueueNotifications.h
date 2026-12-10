@@ -10,6 +10,9 @@
 
 #include <cstdint>
 #include <set>
+#include <string_view>
+#include <Unreal/FWeakObjectPtr.hpp>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -24,17 +27,27 @@ class CustomerShare;
 class QueueNotifications final : public SyncSystem
 {
   public:
-    QueueNotifications(const platform::Config& config, const CustomerShare& customers)
-        : m_config(config), m_customers(customers)
-    {
-    }
+    QueueNotifications(const platform::Config& config, const CustomerShare& customers);
 
     void tick(SyncContext& ctx) override;
     void stop() override;
 
   private:
+    // Car lifts or wash stations here, found again every few seconds.
+    struct Holders
+    {
+        const wchar_t* class_name{};
+        RC::Unreal::UObject* (*car)(RC::Unreal::UObject*){};
+        std::vector<RC::Unreal::FWeakObjectPtr> found;
+        core::Every search{5.0};
+
+        std::vector<RC::Unreal::UObject*> live(double now);
+    };
+
     // services: also the car wash and garage lines, which the host's game keeps itself
     void count(const core::CustomerTasks& tasks, double now, bool services);
+    // Host customers with this task whose replica car is on one of the holders.
+    std::int32_t parked(const core::CustomerTasks& tasks, std::string_view task, Holders& holders, double now) const;
     RC::Unreal::UObject* manager(double now);
     void show(RC::Unreal::UObject* manager, std::uint8_t type, std::int32_t amount);
 
@@ -42,6 +55,8 @@ class QueueNotifications final : public SyncSystem
     const CustomerShare& m_customers;
     CachedObject m_manager;
     core::Every m_tick{0.5};
+    Holders m_lifts;
+    Holders m_stations;
     std::set<std::uint8_t> m_logged;
 };
 

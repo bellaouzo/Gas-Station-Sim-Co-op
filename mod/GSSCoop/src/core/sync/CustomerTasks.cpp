@@ -130,6 +130,19 @@ std::size_t CustomerTasks::count_task(std::string_view task) const
         m_tasks.begin(), m_tasks.end(), [task](const auto& entry) { return entry.second.task.task == task; }));
 }
 
+std::vector<NetId> CustomerTasks::with_task(std::string_view task) const
+{
+    std::vector<NetId> ids;
+    for (const auto& [id, entry] : m_tasks)
+    {
+        if (entry.task.task == task)
+        {
+            ids.push_back(id);
+        }
+    }
+    return ids;
+}
+
 std::vector<NetId> CustomerTasks::at(NetId station) const
 {
     std::vector<std::pair<std::uint64_t, NetId>> found;
