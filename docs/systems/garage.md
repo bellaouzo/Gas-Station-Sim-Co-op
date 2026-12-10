@@ -1,6 +1,6 @@
 # Garage: repairs and tires
 
-> **Status:** syncing (broken parts, fixes, the lift button and the lift's movement; first pass, not yet tested with two players). Mapped from static sources only: no trace covers a repair yet (see the open questions).
+> **Status:** syncing, tested with two players on 2026-12-10 (broken parts, fixes, the lift button, its movement and countdown, one player per part). Another player's minigame isn't shown yet. Mapped from static sources only: no trace covers a repair yet (see the open questions).
 > **Sources:** dumps `research/dumps/build-22000268-full` (headers, UHT specifiers, bytecode), native bodies read from the shipping exe (build 22000268), `research/traces/2026-12-02_workshop-restore-upgrade.log` (a repair customer spawning, 35.4 s).
 > **Needed by:** "Garage, repairs and tires".
 
