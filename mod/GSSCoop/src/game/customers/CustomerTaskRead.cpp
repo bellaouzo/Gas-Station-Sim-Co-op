@@ -29,8 +29,18 @@ core::CustomerTaskMsg read_task(UObject* pawn, core::NetId id, const EntityRegis
         {
             msg.task = narrow(cls->GetName());
         }
-        // Employees aren't players. A client's puppet (the Serve action) is reported as nobody for now.
-        msg.assistant = assistant_of(task) == Assistant::LocalPlayer ? core::k_host_player : core::k_no_player;
+        // A client's puppet (the Serve action) is reported as nobody for now.
+        switch (assistant_of(task))
+        {
+        case Assistant::LocalPlayer:
+            msg.assistant = core::k_host_player;
+            break;
+        case Assistant::Employee:
+            msg.assistant = core::k_worker_assistant;
+            break;
+        default:
+            msg.assistant = core::k_no_player;
+        }
         if (const auto* result = task->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("TaskResult")))
         {
             msg.result = *result <= core::k_task_result_max ? *result : core::k_task_result_max;

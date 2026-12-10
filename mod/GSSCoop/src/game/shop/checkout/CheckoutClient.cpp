@@ -203,6 +203,12 @@ core::NetId CheckoutClient::staged_at(UObject* station) const
         // Starting a checkout on an empty basket crashed the game once, so never allow that.
         if (s.queued() && s.station() == station && array_size(station, k_products_to_scan) > 0)
         {
+            // A host worker is serving it: the game's own "can't use it right now" stands, as on the host.
+            const auto* task = m_customers ? m_customers->tasks().find(s.basket().customer) : nullptr;
+            if (task && task->assistant == core::k_worker_assistant)
+            {
+                return core::k_no_entity;
+            }
             return s.basket().customer;
         }
     }

@@ -15,6 +15,8 @@ using PeerId = std::uint32_t;  // transport-level connection handle
 
 inline constexpr PlayerId k_no_player = 0;
 inline constexpr PlayerId k_host_player = 1;
+// CustomerTask only: one of the host's workers serves the customer.
+inline constexpr PlayerId k_worker_assistant = 255;
 
 using NetId = std::uint32_t; // host-assigned entity id
 inline constexpr NetId k_no_entity = 0;

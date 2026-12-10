@@ -88,9 +88,14 @@ From call lists unless a trace time is given.
 - Shift: the shift picker calls `CanAssignEmployeeShift`, `SetEmployeeAssignedShift`, `CheckIfHasShiftConsent`, `EmployeeShift:ShiftStarted`.
 - Autopay: `ShiftsManager:SetEmployeeAutopay`.
 - Fire: the fire button opens a confirm; `OnClickedYes` runs `ShiftsManager:EmployeeFired`.
-- Pay or rest: `GSSPlayerState:HasEnoughMoney`, `GSSPlayerState:AddMoney` (negative, hypothesis), `AICharacterBase:AddMoney`, `AICharacterBase:AddEnergy`, `ShiftsManager:ResetEmployeeLocation`, then `ResumeWork`.
+- Pay (`neumorph_button_1`, `ComponentBoundEvent_11`; traced in `2026-12-09_worker-wages.log` at 240.273): `HasEnoughMoney`, `GSSPlayerState:AddMoney(SALARIES, -wage, bTrackEconomy=True)`, `AICharacterBase:AddMoney(+wage)` on the worker, `RefreshVisualsAfterPay`, `ShiftsManager:CheckIfHasShiftConsent`, `EmployeeShift:ShiftStarted`. No `AddEnergy` or `ResetEmployeeLocation`.
+- Premium (`neumorph_button`, `ComponentBoundEvent_8`; traced in `2026-12-09_worker-hire-schedule.log` at 166.369): `HasEnoughMoney`, `GSSPlayerState:AddMoney(SALARIES, -200)`, `AICharacterBase:AddMoney` on the worker (9.59 here), `AICharacterBase:AddEnergy`, `RefreshVisualsAfterPay`. A paid energy refill.
+- `Button_146` (`ComponentBoundEvent_16`) only shows an alert (`ShowMessageOnScreen`). It is the cover over the shift picker that says the shift can only change while the worker rests; the game decides that when it builds the row, not at the click.
+- `Button_info` (`ComponentBoundEvent_12`) toggles the skill and level view; UI only.
 - Resume: `WBP_OwnedEmployee_New_C:ResumeWork` calls `TaskBase:RemoveReasonToStopTask` and `GSSFunctionLibrary:LoadTaskIfNeeded`.
 - Pay all: `PC_Employe_C:PayAllEmployeSalary` sums `CurrentMoneyEarned` for the label; the ubergraph pays with `AICharacterBase:AddMoney` and `InventoryComponent:AddMoneyInventory` on the player's `ItemInventory` (the wallet, `money.md`).
+
+**Hire** (`2026-12-09_worker-hire-schedule.log`, 8.982): `WBP_Employee_C` button, `PC_Employe_C:Clicked Employee`, `AIManager:SpawnAICharacterSynchronously(class, Home=caravan)`, `Caravan:AddOwnerCharacter`, `StartAI` (job `Employee_Home_C`), then `ShiftsManager:EmployeeHired`. Hiring is free: no money call. Picking the first job runs `AssignNewEmployeeTask_byTaskEnum`; the job checkboxes run `SetAssignedTaskActivationPossibility`. `PC_Employe_C` is destroyed when the PC closes and rebuilt when it opens.
 
 **Shifts**
 1. Every game hour: `ShiftsManager:NextShiftStartsCheck(Hour)` (N, top level, so a delegate through `ProcessEvent`), traced every 60 s in all traces.
@@ -107,12 +112,13 @@ From call lists unless a trace time is given.
 
 **Claims against players**
 - Register, pump, lift: the player takes the customer with the same `StartAssistant` (`CashShop_BP_C:SimpleInteraction`, `FuelPistol_C`, `CarLift_BP_C`). Only the employee path checks `CanAssistant` in Blueprint. On the host, a client's Serve sets the client's puppet as `Assistant`, so the host's workers probably skip that customer *(hypothesis: `CanAssistant` refuses a task that has an assistant)*.
-- `FuelStation_Bp_C:CanBeInteractable` reads `GetCurrentEmployee` and `GetCurrentUser`, so a staffed pump is probably closed to the player. `CashShop_BP_C:CanBeInteractable` doesn't read the employee; it calls `GSSFunctionLibrary:HasAllowPlayerAndCustomer`.
+- A staffed register or pump is closed to the player (`2026-12-09_worker-cash-fuel.log`): the click runs `ShowInteractionAlertMessage` ("can't use it right now") and nothing else, at the register at 46.085 and the pump at 129.221. The pump checks `GetCurrentEmployee` in `CanBeInteractable`; the register's check goes through `HasAllowPlayerAndCustomer`. Since the host now reports a worker as the customer's assistant (`CustomerTask` assistant 255), a client's register no longer overrides that check for such a customer.
+- Worker sales pay like a player's: `Task Result` with the worker as `Instaginator`, then `AddMoney(PRODUCTS)` scaled by the worker's skill (x1.11 at the register, x0.9 at the pump here). The task ends TaskIgnore, or TaskFalse with `UpdateHappyAngry(-1)`, never TaskSuccess, and `CalculateHappyAngry` never ran.
 - `GoToCash_C:OnTaskSuccess` reads `GetCurrentEmployee` (the customer reacts to a cashier).
 
-**Wages** (native; from names and fields, hypothesis)
-1. `UEmployeeTask:WorkTime(FTimeStruct)` per game minute: work time, energy, and `CurrentMoneyEarned` from `MoneyPerMinute` and the skill rate (`GetHourlyRate`); fires `OnEmployeeWorkTimeIncreased`. Its `FTimeStruct` parameter fits `GSSGameState.OnGameTimeUpdated`, so it may be a bound delegate (seen by `ProcessEvent`).
-2. `UEmployeeShift:TryToPaySalary` (returns bool): with `bAutopay` it takes the owed wage from the wallet (`SALARIES` yield, `money.md`), zeroes `CurrentMoneyEarned` and fires `OnEmployeePaid`. Nothing in Blueprint calls it; the hour tick or `WorkTime` probably does.
+**Wages** (`2026-12-09_worker-wages.log`; one game hour is 60 s there)
+1. `UEmployeeTask:WorkTime(FTimeStruct)` runs once per game minute (N, top level, 244 calls in 243 s) alongside the clock widgets, so it is a delegate through `ProcessEvent` and a client block on it works. It adds work time, energy and `CurrentMoneyEarned` *(from the fields)*.
+2. `UEmployeeShift:TryToPaySalary` never ran in 4 game hours, two of them with autopay on, and no wage left the wallet by itself. So autopay doesn't pay hourly. It may pay at the shift's end, or C++ calls it directly where no hook sees it. Still open: see "Trace: shift change".
 3. Unpaid or tired workers stop with a stop reason (`Employee_Base_C` calls `TaskBase:AddReasonToStopTask`); `ResumeWork` removes it.
 
 **On a joined client today** (static, hypothesis until traced)
@@ -135,7 +141,7 @@ Blockable means a Blueprint function or a native reached through `ProcessEvent`.
 | `WBP_ScheduleEmployee_C:BndEvt__WBP_ScheduleEmployee_Shift_Picker_K2Node_ComponentBoundEvent_7_OnSelectionChangedEvent__DelegateSignature` | BP, blockable | block (client) | Shift |
 | `WBP_ScheduleEmployee_C:BndEvt__WBP_ScheduleEmployee_AutoPay_CheckBox_K2Node_ComponentBoundEvent_9_OnCheckBoxComponentStateChanged__DelegateSignature` | BP, blockable | block (client) | Autopay |
 | `WBP_ScheduleEmployee_C:OnClickedYes` | BP, blockable | block (client) | Fire, after the confirm |
-| `WBP_ScheduleEmployee_C:BndEvt__WBP_ScheduleEmployee_neumorph_button_K2Node_ComponentBoundEvent_8_ButtonClicked__DelegateSignature`, `..._neumorph_button_1_K2Node_ComponentBoundEvent_11_...`, `..._Button_146_K2Node_ComponentBoundEvent_16_OnButtonClickedEvent__DelegateSignature` | BP, blockable | block (client) | Pay, rest and reset location *(hypothesis: which is which; trace "hire and schedule")* |
+| `WBP_ScheduleEmployee_C:BndEvt__WBP_ScheduleEmployee_neumorph_button_K2Node_ComponentBoundEvent_8_ButtonClicked__DelegateSignature`, `..._neumorph_button_1_K2Node_ComponentBoundEvent_11_...`, `..._Button_146_K2Node_ComponentBoundEvent_16_OnButtonClickedEvent__DelegateSignature` | BP, blockable | block (client) | Premium ($200 energy refill), pay, and the shift alert (traced) |
 | `PC_Employe_C:BndEvt__PayAllEmployeeSalary_K2Node_ComponentBoundEvent_7_OnButtonClickedEvent__DelegateSignature` | BP, blockable | block (client) | Pay all |
 | `WBP_OwnedEmployee_New_C:ResumeWork` | BP, blockable | block (client) | Resume |
 | `ShiftsManager:SetEmployeeAssignedShift`, `AssignNewEmployeeTask_byTaskEnum`, `RemoveTask`, `SetAssignedTaskActivationPossibility`, `SetEmployeeAutopay`, `ResetEmployeeLocation` | native from bytecode | post (host) | Observe only. The host sends `WorkerRoster` after any of them; the client applies them by calling the same natives with its own `UEmployeeShift` |
@@ -239,12 +245,12 @@ Log lines (subsystem `mirror`): "sending current shift to clients" and "sending 
 ## Open questions / next traces
 
 - [ ] **Do workers show on a joined client?** *(hypothesis: a replica `Employee_Base_C` spawns and animates like a customer, and the save's copies pair by class)*. Host with Host tools: unlock employees, hire, then look from the client; log lines under "Implemented: workers on clients".
-- [ ] **Wages and work time** *(hypothesis: `WorkTime` runs each game minute through a delegate and `TryToPaySalary` at the hour)*. Settles whether a client block can stop wages. Single player, see "Trace: wages".
+- [ ] **When autopay pays.** `WorkTime` per game minute through `ProcessEvent` is confirmed, but `TryToPaySalary` never ran in 4 game hours (`2026-12-09_worker-wages.log`). The shift change trace should show whether it runs at the shift's end.
 - [ ] **What the client's copies do** *(hypothesis: they restock and clean the host's station and report it as the client's changes)*. Now that they are frozen, the same trace checks that nothing is left: no `AddProduct`, `RemoveSoftItem`, `SetBeingCleaned` or wage from the client after the session starts. Two instances, see "Trace: client copies".
 - [ ] **Do both machines build `OwnedEmployees` in the same order, and do loaded pawns keep their saved names?** *(hypothesis: yes and maybe)*. The same client trace answers it from the instance names.
 - [ ] **Shift start hours** (`FShiftsAvailable.StartShiftHour`) and what changes at a shift start. See "Trace: shift change".
-- [ ] **Which schedule buttons are pay, rest and reset** (`neumorph_button`, `neumorph_button_1`, `Button_146`), and is hiring free. See "Trace: hire and schedule".
-- [ ] **Does `CanAssistant` refuse a customer whose task already has an `Assistant`?** *(hypothesis: yes, so host workers leave a client's customer alone)*. See "Trace: cashier and pump worker".
+- [x] **Schedule buttons and hiring cost** (`2026-12-09_worker-hire-schedule.log`): premium, pay, and the shift alert; hiring is free. Still untraced: autopay, the shift change, fire, and whether a load re-rolls the offers (the recording stopped before them).
+- [ ] **Does `CanAssistant` refuse a customer whose task already has an `Assistant`?** Not answered: the player is refused earlier, at the building's use check (`2026-12-09_worker-cash-fuel.log`). Needs a co-op case: a client serving at a register a host worker also staffs.
 - [ ] Are worker moods rolled in `CalculateHappyAngry` on each service *(hypothesis)*? Host-only either way once workers are frozen on clients, so it only matters for the stats.
 - [ ] Do workers stop for a VIP (`Employee_Base_C` reads `VIPSubsystem.CurrentVIP`)? Host-only behaviour; no sync impact beyond poses.
 
@@ -252,7 +258,7 @@ Log lines (subsystem `mirror`): "sending current shift to clients" and "sending 
 
 All on the host's own game (single player) unless stated. GSSTracer reads its INI once at start, so edit `[Params] Functions` (and `[Baseline] Keep` where given) before launching. Don't press F3 in these traces, or add the functions to `Keep` first. Note the in-game clock when you start.
 
-**Trace: wages** (`research/traces/YYYY-MM-DD_worker-wages.log`)
+**Trace: wages** (done: `research/traces/2026-12-09_worker-wages.log`)
 1. Load a save with at least one hired worker on the current shift with a job (Cleaning or Cash), autopay on. Note the wallet.
 2. F2 to start. Wait two full game hours (about 2 real minutes) without touching anything.
 3. Open the PC, Employees, schedule. Note the worker's owed wage. Turn autopay off, close the PC and wait one more game hour.
@@ -262,7 +268,7 @@ All on the host's own game (single player) unless stated. GSSTracer reads its IN
 - `[Baseline] Keep`: add `:WorkTime;:TryToPaySalary`
 - Answers: whether `EmployeeTask:WorkTime` and `EmployeeShift:TryToPaySalary` show up at all (they do only when called through `ProcessEvent` or bytecode), at what time, and what an unpaid worker does.
 
-**Trace: hire and schedule** (`research/traces/YYYY-MM-DD_worker-hire-schedule.log`)
+**Trace: hire and schedule** (first part done: `research/traces/2026-12-09_worker-hire-schedule.log`; still needed: autopay, a shift change while the worker rests, fire, and F5/F9 then the hire tab. Keep recording until after the fire)
 1. Load a save with a free caravan bed and money. F2 to start.
 2. Open the PC, Employees, hire tab. Note the offered names. Hire one. Note the wallet.
 3. Schedule tab: set its first job to Cleaning, tick and untick the second job, set the shift to NIGHT and back to DAY, toggle autopay twice. Wait 5 s between each and say which you did when.
@@ -278,7 +284,7 @@ All on the host's own game (single player) unless stated. GSSTracer reads its IN
 - `[Params] Functions`: `:NextShiftStartsCheck;:CheckSetCurrentShift;:NewShiftStarted;:ShiftStarted;:ShiftFinished;:GoHome;:ResetSpecificShiftEmployeesStamina;:AssignNewTask;:AddNewTask;:TryToPaySalary`
 - Answers: the two start hours, and what runs at each.
 
-**Trace: cashier and pump worker** (`research/traces/YYYY-MM-DD_worker-cash-fuel.log`)
+**Trace: cashier and pump worker** (done: `research/traces/2026-12-09_worker-cash-fuel.log`)
 1. A worker on Cash. F2. Let two customers check out with the worker. While the worker serves a third, press E on the register.
 2. Put the worker on Fuel and let one car fill up; while it fills, try to take the nozzle. F2 to stop.
 - `[Params] Functions`: `:CanAssistant;:StartAssistant;:StopAssistant;:AddItemToGroup;:FinishCashGame;Task Result;:AddMoney;:FinishFuelMiniGame;:CalculateHappyAngry`
