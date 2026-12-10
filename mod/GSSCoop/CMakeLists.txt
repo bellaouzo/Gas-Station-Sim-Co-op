@@ -41,6 +41,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CustomerRoster.cpp
     src/core/sync/CustomerTasks.cpp
     src/core/sync/DeliveryStatus.cpp
+    src/core/sync/DriveOwner.cpp
     src/core/sync/DeliverySync.cpp
     src/core/sync/EntityTable.cpp
     src/core/sync/EventSync.cpp
@@ -296,6 +297,10 @@ add_library(${TARGET} SHARED
     src/game/ui/hud/SideNotifications.cpp
     src/game/ui/hud/StatusBar.cpp
     src/game/ui/hud/ToastStack.cpp
+
+    src/game/vehicles/DuneShare.cpp
+    src/game/vehicles/PlayerVehicles.cpp
+    src/game/vehicles/VehicleShare.cpp
 )
 
 # The same sources as a second target with its own object files. build.ps1 -Fast compiles it

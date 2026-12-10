@@ -131,6 +131,10 @@ const char* known_name(MsgType type)
         return "PalletCarry";
     case MsgType::DeliveryComing:
         return "DeliveryComing";
+    case MsgType::VehiclePose:
+        return "VehiclePose";
+    case MsgType::DuneStage:
+        return "DuneStage";
     case MsgType::WorldToggles:
         return "WorldToggles";
     case MsgType::LitterSpawn:

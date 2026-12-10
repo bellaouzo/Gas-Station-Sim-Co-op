@@ -33,6 +33,7 @@ struct Config
     bool load_host_world{true};
     bool share_building{true}; // upgrades, bought sectors and decorations, their sublevels, wall paint, placed pieces
     bool share_doors{true};    // doors, levers and switches placed in the world
+    bool share_vehicles{true}; // player-driven vehicles (Rudy) and the dunes they dig
     bool mirror_host_values{true}; // the field mirror table (game/mirror/MirrorTables.cpp) and mail read state
     bool replay_host_calls{true};  // the call forwarding table
     // [Game]

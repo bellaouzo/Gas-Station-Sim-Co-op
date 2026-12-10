@@ -16,8 +16,8 @@ namespace
 using Config = platform::Config;
 
 // station actors every later sync system refers to; native class names, subclasses included
-constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf",   L"FuelStation", L"CashShop",      L"TrashBin",
-                                                     L"CarLift", L"Computer",    L"CarWashStation"};
+constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf",   L"FuelStation", L"CashShop",       L"TrashBin",
+                                                     L"CarLift", L"Computer",    L"CarWashStation", L"PlayerVehicle"};
 
 } // namespace
 
@@ -36,6 +36,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_fuel_orders, [](const Config& c) { return c.share_fuel_tank && c.share_customers; }, false},
         {&m_locks, [](const Config& c) { return c.lock_stations; }, false},
         {&m_nozzles, [](const Config& c) { return c.sync_players; }, false},
+        {&m_vehicles, [](const Config& c) { return c.share_vehicles; }, false},
+        {&m_dunes, [](const Config& c) { return c.share_vehicles; }, false},
         {&m_watch, [](const Config& c) { return c.sync_players; }, false},
         {&m_items, [](const Config& c) { return c.share_items; }, false},
         {&m_tools, [](const Config& c) { return c.share_items; }, false},

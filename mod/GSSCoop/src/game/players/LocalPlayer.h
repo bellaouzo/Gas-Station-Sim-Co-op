@@ -28,6 +28,9 @@ class LocalPlayer
 
     // the controller's pawn, or nullptr
     RC::Unreal::UObject* pawn(double now);
+    // The walking character: the pawn, or while the player drives a vehicle the character left standing
+    // beside it. nullptr without a pawn.
+    RC::Unreal::UObject* character(double now);
 
     // GSSGameInstance.bIsGameLoading: the pawn exists a moment before the save's money, clock and other
     // state are applied. nullopt if the flag can't be read.

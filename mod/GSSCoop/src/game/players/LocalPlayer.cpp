@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/vehicles/PlayerVehicles.h"
 
 #include <Unreal/AActor.hpp>
 #include <Unreal/UObject.hpp>
@@ -89,6 +90,17 @@ UObject* LocalPlayer::pawn(double now)
     return pawn_ptr && *pawn_ptr && !(*pawn_ptr)->IsUnreachable() ? *pawn_ptr : nullptr;
 }
 
+UObject* LocalPlayer::character(double now)
+{
+    UObject* pawn = this->pawn(now);
+    if (!is_player_vehicle(pawn))
+    {
+        return pawn;
+    }
+    UObject* walker = original_character(pawn);
+    return walker ? walker : pawn;
+}
+
 std::optional<bool> LocalPlayer::game_loading(double now)
 {
     RC::Unreal::UWorld* w = world(now);
@@ -104,7 +116,7 @@ std::optional<bool> LocalPlayer::game_loading(double now)
 
 std::optional<core::Pose> LocalPlayer::sample(double now)
 {
-    auto* pawn = static_cast<AActor*>(this->pawn(now));
+    auto* pawn = static_cast<AActor*>(character(now));
     if (!pawn)
     {
         m_has_prev = false;
@@ -133,7 +145,7 @@ std::optional<core::Pose> LocalPlayer::sample(double now)
 
 bool LocalPlayer::teleport(const core::Pose& pose, double now)
 {
-    UObject* pawn = this->pawn(now);
+    UObject* pawn = character(now);
     if (!pawn)
     {
         return false;

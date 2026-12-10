@@ -134,7 +134,7 @@ void CoopController::tick()
         send_local_pose(now);
         m_pause.set_active(m_config.no_pause_in_session);
         m_pause.tick(m_local.world(now), m_local.pawn(now));
-        m_sync.update(m_local.world(now), m_local.pawn(now), now);
+        m_sync.update(m_local.world(now), m_local.character(now), now);
         m_sync.tick(*m_session, now);
         for (auto& notice : m_sync.take_notices())
         {

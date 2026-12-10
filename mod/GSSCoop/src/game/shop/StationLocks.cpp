@@ -1,11 +1,13 @@
 #include "StationLocks.h"
 
 #include "core/DumpText.h"
+#include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/maintenance/CarWashParts.h"
 #include "game/shop/checkout/StationUse.h"
+#include "game/vehicles/PlayerVehicles.h"
 
 #include <format>
 #include <string>
@@ -22,6 +24,8 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "locks";
 constexpr auto k_cat = core::LogCat::Locks;
+constexpr const char* k_interact_key =
+    "/Game/Blueprints/PlayerCharacter_BP.PlayerCharacter_BP_C:InpActEvt_Interaction_F_K2Node_InputActionEvent_17";
 
 } // namespace
 
@@ -50,6 +54,9 @@ void StationLocks::install(HookRegistry& hooks)
                 [this](HookCall& call) { return blocks(call.self()); });
     hooks.block("/Script/GSS2.CarWashPistol:PickUpByPawn", k_system,
                 [this](HookCall& call) { return blocks_pistol(call.self()); });
+    // PossesPlayerVehicle is a native called straight from this event's bytecode, so the key press is skipped.
+    // A player who gets in anyway (the target read missed it, or a race) is put out once the host answers.
+    hooks.block(k_interact_key, k_system, [this](HookCall& call) { return blocks_vehicle(call.self()); });
 }
 
 void StationLocks::routes(SyncRouter& router)
@@ -88,6 +95,8 @@ StationLocks::Kind StationLocks::kind_of(UObject* obj)
         m_register_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.CashShop"));
         m_pump_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.FuelStation"));
         m_wash_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.CarWashStation"));
+        m_vehicle_class =
+            UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.PlayerVehicle"));
     }
     if (m_register_class && obj->IsA(m_register_class))
     {
@@ -100,6 +109,10 @@ StationLocks::Kind StationLocks::kind_of(UObject* obj)
     if (m_wash_class && obj->IsA(m_wash_class))
     {
         return Kind::Wash;
+    }
+    if (m_vehicle_class && obj->IsA(m_vehicle_class))
+    {
+        return Kind::Vehicle;
     }
     return Kind::None;
 }
@@ -114,6 +127,10 @@ bool StationLocks::in_use(UObject* obj, Kind kind)
     if (kind == Kind::Wash)
     {
         return pistol_held(station_pistol(obj));
+    }
+    if (kind == Kind::Vehicle)
+    {
+        return driven_here(obj);
     }
     // The station BP's PistolInUse stays false while the nozzle is held; the nozzle actor knows its user.
     return nozzle_user(obj) != nullptr;
@@ -142,6 +159,25 @@ bool StationLocks::blocks_pistol(UObject* pistol)
 {
     UObject* station = pistol ? pistol_station(pistol) : nullptr;
     return station && blocks(station);
+}
+
+bool StationLocks::blocks_vehicle(UObject* character)
+{
+    if (!m_running || !m_entities || !character)
+    {
+        return false;
+    }
+    UObject* controller = actor_field(character, STR("Controller"));
+    // The bytecode reads both before it possesses; which one picks the vehicle isn't known.
+    for (UObject* target : {actor_field(character, STR("DisplayedActor")),
+                            controller ? actor_field(controller, STR("PlayerOverlapActor")) : nullptr})
+    {
+        if (target && kind_of(target) == Kind::Vehicle && blocks(target))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool StationLocks::claim_local(SyncContext& ctx, core::NetId id)
@@ -194,6 +230,10 @@ void StationLocks::give_up(core::NetId id)
     else if (kind == Kind::Pump && nozzle_user(obj))
     {
         done = put_back_nozzle(obj) ? "put the nozzle back" : "could not put the nozzle back";
+    }
+    else if (kind == Kind::Vehicle && driven_here(obj))
+    {
+        done = leave_vehicle(obj) ? "got out" : "could not get out";
     }
     log_info(k_system, std::format("player {} won {} while this player was already using it; {}", m_locks.holder(id),
                                    obj ? narrow(obj->GetName()) : std::format("station {}", id), done));

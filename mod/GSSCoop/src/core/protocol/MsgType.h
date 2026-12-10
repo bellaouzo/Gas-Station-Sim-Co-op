@@ -66,6 +66,8 @@ enum class MsgType : std::uint8_t
     DeliveryOrder = 133,
     PalletCarry = 134,
     DeliveryComing = 135,
+    VehiclePose = 136,
+    DuneStage = 137,
     WorldToggles = 140,
     LitterSpawn = 150,
     LitterGone = 151,

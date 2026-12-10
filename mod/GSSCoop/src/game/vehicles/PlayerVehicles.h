@@ -1,0 +1,46 @@
+#pragma once
+// Reads and calls on a player-driven vehicle (APlayerVehicle; Rudy the digger is Digger_BP_C) that the
+// seat lock and the pose stream share (docs/systems/vehicles.md). Game thread only.
+#include "core/protocol/VehicleMessages.h"
+
+#include <optional>
+
+namespace RC::Unreal
+{
+class UObject;
+}
+
+namespace gsscoop::game
+{
+
+bool is_player_vehicle(RC::Unreal::UObject* obj);
+// A player controller possesses it. Other players never possess this machine's copy, so that is the local player.
+bool driven_here(RC::Unreal::UObject* vehicle);
+// The walking character the local player left to drive it (APlayerVehicle.OriginalCharacter), or null.
+RC::Unreal::UObject* original_character(RC::Unreal::UObject* vehicle);
+// UnPossesPlayerVehicle: the player gets out and walks again.
+bool leave_vehicle(RC::Unreal::UObject* vehicle);
+
+// Everything but the sender, vehicle and sequence of a VehiclePoseMsg.
+struct VehicleRead
+{
+    core::Vec3 pos;
+    core::Rot3 rot;
+    float hold{};
+    float target_hold{};
+    float forward{};
+    float right{};
+    float fuel{};
+    float overheat{};
+    bool full{};
+};
+
+VehicleRead read_vehicle(RC::Unreal::UObject* vehicle);
+// The arm, the input axes the anim Blueprint reads, fuel, overheat and the sand in the bucket. Not the pose.
+void write_vehicle(RC::Unreal::UObject* vehicle, const core::VehiclePoseMsg& msg);
+
+// Physics and the vehicle movement off, so the vehicle only goes where it is put, or back on.
+void hold_still(RC::Unreal::UObject* vehicle);
+void let_drive(RC::Unreal::UObject* vehicle);
+
+} // namespace gsscoop::game

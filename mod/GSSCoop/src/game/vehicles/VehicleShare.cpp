@@ -1,0 +1,372 @@
+#include "VehicleShare.h"
+
+#include "core/DumpText.h"
+#include "game/engine/ActorRead.h"
+#include "game/engine/EntityRegistry.h"
+#include "game/engine/HookRegistry.h"
+#include "game/engine/Log.h"
+#include "game/engine/ReplicaSpawn.h"
+#include "game/shop/StationLocks.h"
+#include "PlayerVehicles.h"
+
+#include <format>
+#include <string>
+#include <Unreal/UObject.hpp>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using RC::Unreal::FWeakObjectPtr;
+using RC::Unreal::UObject;
+
+constexpr const char* k_system = "vehicles";
+constexpr const char* k_reset_button =
+    "/Game/Blueprints/SpawnHelpers/DiggerResetButton_BP.DiggerResetButton_BP_C:SimpleInteraction";
+
+std::string name_of(UObject* obj)
+{
+    return obj ? narrow(obj->GetName()) : std::string{"a vehicle"};
+}
+
+core::Pose pose_of(const core::VehiclePoseMsg& msg)
+{
+    return core::Pose{msg.pos, msg.rot, {}};
+}
+
+} // namespace
+
+void VehicleShare::install(HookRegistry& hooks)
+{
+    // The button runs the native ResetDigger straight from its bytecode, so the button is what can be skipped.
+    hooks.block(k_reset_button, k_system, [this](HookCall&) { return reset_pressed(); });
+}
+
+void VehicleShare::routes(SyncRouter& router)
+{
+    // On a client, the host relays every player's pose and names the player in it.
+    router.on<core::VehiclePoseMsg>([this](SyncContext& ctx, core::PlayerId from, const core::VehiclePoseMsg& m) {
+        on_pose(ctx, ctx.role == core::Role::Host ? from : m.sender, m);
+    });
+}
+
+void VehicleShare::start(SyncContext& ctx)
+{
+    stop();
+    m_role = ctx.role;
+    m_entities = &ctx.entities;
+    m_locks = &m_lock_table;
+    m_local = ctx.session.local_id();
+    m_running = true;
+}
+
+void VehicleShare::stop()
+{
+    for (const auto& [id, weak] : m_held)
+    {
+        if (UObject* vehicle = weak.Get(); live_actor(vehicle))
+        {
+            let_drive(vehicle);
+        }
+    }
+    m_running = false;
+    m_entities = nullptr;
+    m_locks = nullptr;
+    m_vehicles.clear();
+    m_mine.clear();
+    m_outgoing.clear();
+    m_reset_pending = false;
+    m_drivers.clear();
+    m_shown.clear();
+    m_held.clear();
+    m_scan.reset();
+    m_read.reset();
+}
+
+bool VehicleShare::reset_pressed()
+{
+    if (!m_running || !m_locks)
+    {
+        return false;
+    }
+    for (const core::NetId id : m_vehicles)
+    {
+        const core::PlayerId holder = m_locks->holder(id);
+        if ((holder != core::k_no_player && holder != m_local) || m_shown.contains(id))
+        {
+            log_info(k_system, std::format("reset button skipped: player {} is driving or parking vehicle {}",
+                                           holder != core::k_no_player ? holder : m_shown.at(id).driver, id));
+            return true;
+        }
+    }
+    m_reset_pending = true;
+    return false;
+}
+
+void VehicleShare::find_vehicles(double now)
+{
+    if (!m_scan.due(now))
+    {
+        return;
+    }
+    m_vehicles.clear();
+    for (const core::NetId id : m_entities->ids())
+    {
+        if (is_player_vehicle(m_entities->actor(id)))
+        {
+            m_vehicles.push_back(id);
+        }
+    }
+}
+
+void VehicleShare::update(RC::Unreal::UWorld*, UObject*, double now)
+{
+    if (!m_running || !m_entities)
+    {
+        return;
+    }
+    find_vehicles(now);
+    if (m_read.due(now))
+    {
+        read_mine(now);
+    }
+    for (const core::NetId id : m_drivers.expire(now))
+    {
+        log_info(k_system, std::format("nothing heard about vehicle {} for a while; it stays where it was", id));
+        stop_showing(id, nullptr);
+    }
+    place_shown(now);
+}
+
+void VehicleShare::read_mine(double now)
+{
+    for (const core::NetId id : m_vehicles)
+    {
+        UObject* vehicle = m_entities->actor(id);
+        if (!live_actor(vehicle))
+        {
+            continue;
+        }
+        const bool driving = driven_here(vehicle);
+        core::DriveOwner& owner = m_mine[id];
+        const core::PlayerId holder = m_locks ? m_locks->holder(id) : core::k_no_player;
+        if (driving)
+        {
+            release(id);
+            m_shown.erase(id);
+        }
+        else if (owner.active() && holder != core::k_no_player && holder != m_local)
+        {
+            owner.cancel();
+        }
+        const VehicleRead r = read_vehicle(vehicle);
+        const std::uint8_t full = r.full ? core::k_drive_full : 0;
+        const core::DriveSample sample{r.pos, r.rot, r.hold, full};
+        if (m_reset_pending && !driving)
+        {
+            owner.moved(now, sample);
+            m_shown.erase(id);
+        }
+        const core::DriveSend send = owner.sample(now, core::k_send_interval, driving, sample);
+        if (send == core::DriveSend::None)
+        {
+            continue;
+        }
+        const bool last = send == core::DriveSend::Last;
+        const std::uint8_t flags = full | (last ? 0 : core::k_drive_moving);
+        m_outgoing.emplace_back(core::VehiclePoseMsg{core::k_no_player, id, ++m_seq, now, flags, r.pos, r.rot, r.hold,
+                                                     r.target_hold, r.forward, r.right, r.fuel, r.overheat},
+                                last);
+        if (last)
+        {
+            log_info(k_system, std::format("{} stopped; sent where it stands", name_of(vehicle)));
+        }
+    }
+    m_reset_pending = false;
+}
+
+void VehicleShare::tick(SyncContext& ctx)
+{
+    m_local = ctx.session.local_id();
+    m_entities = &ctx.entities;
+    const bool host = ctx.role == core::Role::Host;
+    for (auto& [msg, reliable] : m_outgoing)
+    {
+        if (!m_running || m_local == core::k_no_player)
+        {
+            break;
+        }
+        msg.sender = m_local;
+        const auto channel = reliable ? core::Channel::Reliable : core::Channel::Unreliable;
+        if (host)
+        {
+            ctx.out.broadcast(msg, channel);
+        }
+        else
+        {
+            ctx.out.to_host(msg, channel);
+        }
+    }
+    m_outgoing.clear();
+}
+
+void VehicleShare::on_pose(SyncContext& ctx, core::PlayerId from, const core::VehiclePoseMsg& msg)
+{
+    if (!m_running || !m_entities || from == ctx.session.local_id())
+    {
+        return;
+    }
+    const bool moving = (msg.flags & core::k_drive_moving) != 0;
+    // A late pose from a player who lost the seat to someone else.
+    const core::PlayerId seated = m_locks ? m_locks->holder(msg.vehicle) : core::k_no_player;
+    if (moving && seated != core::k_no_player && seated != from)
+    {
+        return;
+    }
+    switch (m_drivers.receive(msg.vehicle, from, msg.seq, moving, ctx.now))
+    {
+    case core::NozzleVerdict::Ignored:
+        return;
+    case core::NozzleVerdict::Moved:
+        show(msg.vehicle, from, msg, ctx.now);
+        break;
+    case core::NozzleVerdict::Released:
+        stop_showing(msg.vehicle, &msg);
+        break;
+    }
+    if (ctx.role == core::Role::Host)
+    {
+        core::VehiclePoseMsg relay = msg;
+        relay.sender = from;
+        ctx.out.broadcast_except(from, relay, moving ? core::Channel::Unreliable : core::Channel::Reliable);
+    }
+}
+
+void VehicleShare::show(core::NetId id, core::PlayerId from, const core::VehiclePoseMsg& msg, double now)
+{
+    UObject* vehicle = m_entities->actor(id);
+    if (live_actor(vehicle) && driven_here(vehicle))
+    {
+        return; // the seat lock sorts out who keeps it
+    }
+    m_mine[id].cancel();
+    Shown& shown = m_shown[id];
+    if (shown.driver != from)
+    {
+        // A new driver has its own clock and sequence numbers.
+        shown.driver = from;
+        shown.motion = core::Interpolator{};
+        log_info(k_system, std::format("player {} is driving {}", from, name_of(vehicle)));
+    }
+    shown.motion.push(core::PlayerTransform{from, msg.seq, msg.time, pose_of(msg)}, now);
+    shown.last = msg;
+    if (live_actor(vehicle))
+    {
+        hold(vehicle, id);
+        write_vehicle(vehicle, msg);
+    }
+}
+
+void VehicleShare::stop_showing(core::NetId id, const core::VehiclePoseMsg* last)
+{
+    const auto it = m_shown.find(id);
+    const core::VehiclePoseMsg* final_pose = last ? last : it != m_shown.end() ? &it->second.last : nullptr;
+    UObject* vehicle = m_entities ? m_entities->actor(id) : nullptr;
+    if (final_pose && live_actor(vehicle) && !driven_here(vehicle))
+    {
+        hold(vehicle, id);
+        place_actor(vehicle, pose_of(*final_pose));
+        write_vehicle(vehicle, *final_pose);
+        log_info(k_system, std::format("{} stopped at the other player's spot", name_of(vehicle)));
+    }
+    if (it != m_shown.end())
+    {
+        m_shown.erase(it);
+    }
+}
+
+void VehicleShare::place_shown(double now)
+{
+    for (auto it = m_shown.begin(); it != m_shown.end();)
+    {
+        UObject* vehicle = m_entities->actor(it->first);
+        if (!live_actor(vehicle))
+        {
+            ++it;
+            continue;
+        }
+        if (driven_here(vehicle))
+        {
+            it = m_shown.erase(it);
+            continue;
+        }
+        hold(vehicle, it->first);
+        if (const auto pose = it->second.motion.sample(now))
+        {
+            place_actor(vehicle, *pose);
+        }
+        ++it;
+    }
+}
+
+void VehicleShare::hold(UObject* vehicle, core::NetId id)
+{
+    const auto it = m_held.find(id);
+    if (it != m_held.end() && it->second.Get() == vehicle)
+    {
+        return;
+    }
+    hold_still(vehicle);
+    m_held[id] = FWeakObjectPtr(vehicle);
+    log_info(k_system, std::format("{} follows the other player's game now (physics off here)", name_of(vehicle)));
+}
+
+void VehicleShare::release(core::NetId id)
+{
+    const auto it = m_held.find(id);
+    if (it == m_held.end())
+    {
+        return;
+    }
+    if (UObject* vehicle = it->second.Get(); live_actor(vehicle))
+    {
+        let_drive(vehicle);
+        log_info(k_system, std::format("{} is driven here; physics back on", name_of(vehicle)));
+    }
+    m_held.erase(it);
+}
+
+void VehicleShare::on_left(SyncContext&, core::PlayerId id)
+{
+    for (const core::NetId vehicle : m_drivers.drop_player(id))
+    {
+        stop_showing(vehicle, nullptr);
+    }
+}
+
+void VehicleShare::dump_state(std::vector<std::string>& out, double) const
+{
+    std::set<core::NetId> mine;
+    for (const auto& [id, owner] : m_mine)
+    {
+        if (owner.active())
+        {
+            mine.insert(id);
+        }
+    }
+    std::set<core::NetId> shown;
+    for (const auto& [id, s] : m_shown)
+    {
+        shown.insert(id);
+    }
+    std::set<core::NetId> held;
+    for (const auto& [id, weak] : m_held)
+    {
+        held.insert(id);
+    }
+    out.push_back(std::format("vehicles: {} known, sending [{}], showing [{}], held still [{}]", m_vehicles.size(),
+                              core::id_list(mine), core::id_list(shown), core::id_list(held)));
+}
+
+} // namespace gsscoop::game

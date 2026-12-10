@@ -65,6 +65,8 @@ LoadHostStation=on
 ShareBuilding=on
 ; Doors, levers and switches (the warehouse doors, the open sign, the car wash) follow the host's game.
 ShareDoors=on
+; Rudy the digger: one driver at a time, and everyone sees it drive, dig and empty its bucket, and the dunes it digs.
+ShareVehicles=on
 ; Copy the host's values that have no setting of their own. Only switched-on entries are copied.
 ; Mail read on the PC is read for everyone.
 CopyHostValues=on
@@ -250,6 +252,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.load_host_world = switch_on(path, L"Sharing", L"LoadHostStation", c.load_host_world);
     c.share_building = switch_on(path, L"Sharing", L"ShareBuilding", c.share_building);
     c.share_doors = switch_on(path, L"Sharing", L"ShareDoors", c.share_doors);
+    c.share_vehicles = switch_on(path, L"Sharing", L"ShareVehicles", c.share_vehicles);
     c.mirror_host_values = switch_on(path, L"Sharing", L"CopyHostValues", c.mirror_host_values);
     c.replay_host_calls = switch_on(path, L"Sharing", L"RepeatHostEvents", c.replay_host_calls);
     c.no_pause_in_session = switch_on(path, L"Game", L"KeepPlayingWhenPaused", c.no_pause_in_session);

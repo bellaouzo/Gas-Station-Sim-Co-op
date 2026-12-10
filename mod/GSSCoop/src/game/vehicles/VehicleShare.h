@@ -1,0 +1,81 @@
+#pragma once
+// Player-driven vehicles (Rudy the digger; docs/systems/vehicles.md). The driver's game simulates the vehicle
+// and streams its pose, arm, sand, fuel and overheat; the host relays it. Everyone else holds the vehicle still
+// and puts it where the stream says. One driver at a time comes from the seat lock in StationLocks.
+// Game thread only.
+#include "core/Every.h"
+#include "core/protocol/VehicleMessages.h"
+#include "core/sync/DriveOwner.h"
+#include "core/sync/Interpolator.h"
+#include "core/sync/NozzleTable.h"
+#include "core/Version.h"
+#include "game/SyncSystem.h"
+
+#include <cstdint>
+#include <map>
+#include <set>
+#include <Unreal/FWeakObjectPtr.hpp>
+#include <vector>
+
+namespace RC::Unreal
+{
+class UObject;
+}
+
+namespace gsscoop::game
+{
+
+class EntityRegistry;
+class StationLocks;
+
+class VehicleShare final : public SyncSystem
+{
+  public:
+    explicit VehicleShare(const StationLocks& locks) : m_lock_table(locks) {}
+
+    void install(HookRegistry& hooks) override;
+    void routes(SyncRouter& router) override;
+    void start(SyncContext& ctx) override;
+    // Vehicles held still for another player can drive again.
+    void stop() override;
+
+    void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
+    void tick(SyncContext& ctx) override;
+    void on_left(SyncContext& ctx, core::PlayerId id) override;
+    void dump_state(std::vector<std::string>& out, double now) const override;
+
+  private:
+    struct Shown
+    {
+        core::Interpolator motion;
+        core::PlayerId driver{core::k_no_player};
+        core::VehiclePoseMsg last;
+    };
+
+    void on_pose(SyncContext& ctx, core::PlayerId from, const core::VehiclePoseMsg& msg);
+    bool reset_pressed();
+    void find_vehicles(double now);
+    void read_mine(double now);
+    void show(core::NetId id, core::PlayerId from, const core::VehiclePoseMsg& msg, double now);
+    void stop_showing(core::NetId id, const core::VehiclePoseMsg* last);
+    void place_shown(double now);
+    void hold(RC::Unreal::UObject* vehicle, core::NetId id);
+    void release(core::NetId id);
+
+    const StationLocks& m_lock_table;
+    const StationLocks* m_locks{};
+    EntityRegistry* m_entities{};
+    core::PlayerId m_local{core::k_no_player};
+    std::vector<core::NetId> m_vehicles;
+    core::Every m_scan{2.0};
+    core::Every m_read{core::k_send_interval};
+    std::map<core::NetId, core::DriveOwner> m_mine;
+    std::vector<std::pair<core::VehiclePoseMsg, bool>> m_outgoing; // reliable when true
+    std::uint32_t m_seq{};
+    bool m_reset_pending{};
+    core::NozzleTable m_drivers;
+    std::map<core::NetId, Shown> m_shown;
+    std::map<core::NetId, RC::Unreal::FWeakObjectPtr> m_held; // physics off here for another player's pose
+};
+
+} // namespace gsscoop::game

@@ -52,6 +52,8 @@
 #include "game/shop/StationLocks.h"
 #include "game/shop/TankerHose.h"
 #include "game/shop/WarehouseShare.h"
+#include "game/vehicles/DuneShare.h"
+#include "game/vehicles/VehicleShare.h"
 #include "platform/Config.h"
 #include "PlayerActions.h"
 #include "SyncSystem.h"
@@ -144,6 +146,8 @@ class SyncSystems
     FuelOrderForward m_fuel_orders;
     StationLocks m_locks;
     NozzleShare m_nozzles{m_locks};
+    VehicleShare m_vehicles{m_locks};
+    DuneShare m_dunes;
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
