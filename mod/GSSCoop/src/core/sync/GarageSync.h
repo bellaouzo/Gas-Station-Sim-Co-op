@@ -22,6 +22,9 @@ namespace gsscoop::core
 inline constexpr ActionId k_action_garage_fix = 102;
 // entity = the car lift; args = the button pressed, 0 for Button, 1 for Button1
 inline constexpr ActionId k_action_garage_lift = 103;
+// entity = the car; args = the part whose minigame the player is in, or k_no_part when they left it
+inline constexpr ActionId k_action_garage_busy = 104;
+inline constexpr std::uint8_t k_no_part = 0xFF;
 
 struct GarageCar
 {
@@ -51,6 +54,25 @@ class GarageHost
     std::map<NetId, GarageCar> m_sent;
 };
 
+// Host: the part each client is repairing (in its minigame), so the others can't start the same one.
+class GarageFixers
+{
+  public:
+    // Returns false when nothing changed.
+    bool set(PlayerId player, NetId vehicle, std::uint8_t part);
+    void drop_player(PlayerId player);
+    void drop_vehicle(NetId vehicle);
+    std::set<std::size_t> parts(NetId vehicle) const;
+    std::size_t size() const { return m_by_player.size(); }
+    void clear() { m_by_player.clear(); }
+
+  private:
+    std::map<PlayerId, std::pair<NetId, std::uint8_t>> m_by_player;
+};
+
+// Marks the `busy` parts in `parts` with k_part_busy.
+void mark_busy(Bytes& parts, const std::set<std::size_t>& busy);
+
 // What a client does to one replica this poll.
 struct GaragePlan
 {
@@ -73,7 +95,9 @@ class GarageClient
     GaragePlan plan(NetId vehicle, EntityHandle replica, const Bytes& local);
     // The host answered a report: denied puts the part back to the host's state on the next plan.
     void report_done(NetId vehicle, std::size_t part, bool accepted);
+    // Parts come without k_part_busy; busy() has them.
     const GarageCar* host(NetId vehicle) const;
+    std::set<std::size_t> busy(NetId vehicle) const;
     std::vector<NetId> vehicles() const;
     std::size_t size() const { return m_cars.size(); }
     void clear() { m_cars.clear(); }
@@ -85,6 +109,7 @@ class GarageClient
         EntityHandle replica{};
         Bytes known; // the replica's parts as last seen or set
         std::set<std::size_t> pending;
+        std::set<std::size_t> busy;
     };
 
     std::map<NetId, Car> m_cars;

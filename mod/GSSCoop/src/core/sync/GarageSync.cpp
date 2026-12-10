@@ -16,6 +16,12 @@ std::string garage_car_text(const GarageCar& car)
     const auto broken =
         std::count_if(car.parts.begin(), car.parts.end(), [](std::uint8_t p) { return (p & k_part_broken) != 0; });
     std::string text = std::format("{} of {} parts broken", broken, car.parts.size());
+    const auto busy =
+        std::count_if(car.parts.begin(), car.parts.end(), [](std::uint8_t p) { return (p & k_part_busy) != 0; });
+    if (busy > 0)
+    {
+        text += std::format(", {} being repaired", busy);
+    }
     if (car.flags & k_garage_on_lift)
     {
         text += std::format(", on lift {} ({})", car.lift, car.flags & k_garage_lifted ? "up" : "down");
@@ -70,10 +76,68 @@ const GarageCar* GarageHost::find(NetId vehicle) const
     return it == m_sent.end() ? nullptr : &it->second;
 }
 
+bool GarageFixers::set(PlayerId player, NetId vehicle, std::uint8_t part)
+{
+    if (part == k_no_part)
+    {
+        return m_by_player.erase(player) > 0;
+    }
+    const auto it = m_by_player.find(player);
+    if (it != m_by_player.end() && it->second == std::pair{vehicle, part})
+    {
+        return false;
+    }
+    m_by_player[player] = {vehicle, part};
+    return true;
+}
+
+void GarageFixers::drop_player(PlayerId player)
+{
+    m_by_player.erase(player);
+}
+
+void GarageFixers::drop_vehicle(NetId vehicle)
+{
+    std::erase_if(m_by_player, [&](const auto& e) { return e.second.first == vehicle; });
+}
+
+std::set<std::size_t> GarageFixers::parts(NetId vehicle) const
+{
+    std::set<std::size_t> out;
+    for (const auto& [player, fixing] : m_by_player)
+    {
+        if (fixing.first == vehicle)
+        {
+            out.insert(fixing.second);
+        }
+    }
+    return out;
+}
+
+void mark_busy(Bytes& parts, const std::set<std::size_t>& busy)
+{
+    for (const std::size_t i : busy)
+    {
+        if (i < parts.size())
+        {
+            parts[i] |= k_part_busy;
+        }
+    }
+}
+
 void GarageClient::on_msg(const GarageCarMsg& msg)
 {
     Car& car = m_cars[msg.vehicle];
     car.host = GarageCar{msg.lift, msg.flags, msg.parts};
+    car.busy.clear();
+    for (std::size_t i = 0; i < car.host.parts.size(); ++i)
+    {
+        if (car.host.parts[i] & k_part_busy)
+        {
+            car.busy.insert(i);
+        }
+        car.host.parts[i] &= k_part_state;
+    }
     // The host's answer to a report: a part it now has fixed is no longer waited for.
     std::erase_if(car.pending,
                   [&](std::size_t part) { return part >= msg.parts.size() || (msg.parts[part] & k_part_broken) == 0; });
@@ -140,6 +204,12 @@ const GarageCar* GarageClient::host(NetId vehicle) const
 {
     const auto it = m_cars.find(vehicle);
     return it == m_cars.end() ? nullptr : &it->second.host;
+}
+
+std::set<std::size_t> GarageClient::busy(NetId vehicle) const
+{
+    const auto it = m_cars.find(vehicle);
+    return it == m_cars.end() ? std::set<std::size_t>{} : it->second.busy;
 }
 
 std::vector<NetId> GarageClient::vehicles() const

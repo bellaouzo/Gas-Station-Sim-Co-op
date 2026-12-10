@@ -6,6 +6,7 @@
 #include "game/engine/Prop.h"
 
 #include <cstdint>
+#include <Unreal/AActor.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
@@ -90,6 +91,30 @@ bool set_part_state(UObject* part, std::uint8_t state)
     return set_part_broken(part, (state & core::k_part_broken) != 0);
 }
 
+std::vector<UObject*> parts_in_minigames()
+{
+    std::vector<UObject*> cameras;
+    UObjectGlobals::FindAllOf(STR("MinigameBaseCamera"), cameras);
+    std::vector<UObject*> out;
+    for (UObject* camera : cameras)
+    {
+        UObject* part = live_actor(camera) ? actor_field(camera, L"PartToFix") : nullptr;
+        if (part)
+        {
+            out.push_back(part);
+        }
+    }
+    return out;
+}
+
+void set_part_clickable(UObject* part, bool clickable)
+{
+    if (part && live_actor(part))
+    {
+        static_cast<AActor*>(part)->SetActorEnableCollision(clickable);
+    }
+}
+
 std::vector<UObject*> car_lifts()
 {
     std::vector<UObject*> found;
@@ -166,6 +191,35 @@ bool move_lift(UObject* lift, bool up)
     }
     write_bool_property(lift, L"bIsLiftedUp", up);
     return true;
+}
+
+bool play_countdown(UObject* lift, UObject* pawn)
+{
+    std::vector<UObject*> garages;
+    UObjectGlobals::FindAllOf(STR("Garage"), garages);
+    UObject* widget = nullptr;
+    for (UObject* garage : garages)
+    {
+        auto** slot =
+            live_actor(garage) ? garage->GetValuePtrByPropertyNameInChain<UObject*>(STR("GameWidgetREF")) : nullptr;
+        if (slot && *slot)
+        {
+            widget = *slot;
+        }
+    }
+    bool ok = false;
+    if (widget)
+    {
+        FunctionCall call(widget, STR("StartCountingAnimation"));
+        ok = call.set<UObject*>("Instigator", pawn) && call.invoke();
+    }
+    auto** sound = lift ? lift->GetValuePtrByPropertyNameInChain<UObject*>(STR("CarLiftSound")) : nullptr;
+    if (sound && *sound)
+    {
+        FunctionCall play(*sound, STR("Play"));
+        play.invoke();
+    }
+    return ok;
 }
 
 } // namespace gsscoop::game

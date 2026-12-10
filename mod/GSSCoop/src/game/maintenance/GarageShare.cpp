@@ -11,6 +11,7 @@
 #include "game/PlayerActions.h"
 #include "GarageParts.h"
 
+#include <algorithm>
 #include <format>
 #include <map>
 #include <Unreal/UObject.hpp>
@@ -69,6 +70,14 @@ void GarageShare::install(HookRegistry& hooks)
                          }
                          return on_fix(from, vehicle, args[0], args[1] == 1);
                      });
+    m_actions.handle(core::k_action_garage_busy,
+                     [this](core::PlayerId from, core::NetId vehicle, std::span<const std::uint8_t> args) {
+                         if (!m_running || m_role != core::Role::Host || args.size() != 1)
+                         {
+                             return core::ActionReply{core::ActionStatus::BadArgs, {}, {}};
+                         }
+                         return on_busy(from, vehicle, args[0]);
+                     });
     m_actions.handle(core::k_action_garage_lift,
                      [this](core::PlayerId from, core::NetId lift, std::span<const std::uint8_t> args) {
                          if (!m_running || m_role != core::Role::Host || args.size() != 1 || args[0] > 1)
@@ -116,6 +125,7 @@ void GarageShare::stop()
             move_lift(lift, false);
         }
     }
+    lock_parts({});
     for (const auto& [id, vehicle] : m_seated)
     {
         UObject* lift = m_entities ? m_entities->actor(id) : nullptr;
@@ -134,6 +144,10 @@ void GarageShare::stop()
     m_seated.clear();
     m_mismatch_logged.clear();
     m_parts_logged.clear();
+    m_lifts_down.clear();
+    m_fixers.clear();
+    m_fixing_car = core::k_no_entity;
+    m_fixing_part = core::k_no_part;
     m_poll.reset();
 }
 
@@ -185,9 +199,16 @@ void GarageShare::on_join(SyncContext& ctx, core::PlayerId id)
     }
 }
 
+void GarageShare::on_left(SyncContext&, core::PlayerId id)
+{
+    m_fixers.drop_player(id);
+}
+
 void GarageShare::poll(SyncContext& ctx)
 {
     const auto seats = cars_on_lifts(ctx.entities);
+    const auto mine = parts_in_minigames();
+    std::vector<UObject*> lock;
     std::set<core::NetId> live;
     for (const auto& [id, car] : m_customers.host_cars())
     {
@@ -198,7 +219,24 @@ void GarageShare::poll(SyncContext& ctx)
         }
         live.insert(id);
         core::GarageCar state;
-        state.parts = part_states(car_parts(car));
+        const auto parts = car_parts(car);
+        state.parts = part_states(parts);
+        std::set<std::size_t> busy = m_fixers.parts(id);
+        for (const std::size_t i : busy)
+        {
+            if (i < parts.size() && parts[i] && std::find(mine.begin(), mine.end(), parts[i]) == mine.end())
+            {
+                lock.push_back(parts[i]);
+            }
+        }
+        for (std::size_t i = 0; i < parts.size(); ++i)
+        {
+            if (parts[i] && std::find(mine.begin(), mine.end(), parts[i]) != mine.end())
+            {
+                busy.insert(i);
+            }
+        }
+        core::mark_busy(state.parts, busy);
         if (seat != seats.end() && seat->second.lift != core::k_no_entity)
         {
             state.lift = seat->second.lift;
@@ -216,8 +254,63 @@ void GarageShare::poll(SyncContext& ctx)
     }
     for (const core::NetId gone : m_host.keep_only(live))
     {
+        m_fixers.drop_vehicle(gone);
         ctx.out.broadcast(core::GarageCarGoneMsg{gone});
     }
+    lock_parts(lock);
+}
+
+core::ActionReply GarageShare::on_busy(core::PlayerId from, core::NetId vehicle, std::uint8_t part)
+{
+    if (part != core::k_no_part)
+    {
+        UObject* car = nullptr;
+        for (const auto& [id, actor] : m_customers.host_cars())
+        {
+            car = id == vehicle ? actor : car;
+        }
+        if (!car || part >= car_parts(car).size())
+        {
+            return core::ActionReply{core::ActionStatus::Denied, {}, {}};
+        }
+    }
+    if (m_fixers.set(from, vehicle, part))
+    {
+        log_info(k_system,
+                 part == core::k_no_part
+                     ? std::format("player {} stopped repairing car {}", from, vehicle)
+                     : std::format("player {} is repairing part {} of car {}; locked here", from, part, vehicle));
+        m_poll.reset();
+    }
+    return core::ActionReply{};
+}
+
+void GarageShare::lock_parts(const std::vector<UObject*>& parts)
+{
+    for (const auto& weak : m_locked)
+    {
+        UObject* part = weak.Get();
+        if (part && std::find(parts.begin(), parts.end(), part) == parts.end())
+        {
+            set_part_clickable(part, true);
+            log_info(k_system, std::format("{} can be repaired here again", narrow(part->GetName())));
+        }
+    }
+    std::vector<FWeakObjectPtr> locked;
+    for (UObject* part : parts)
+    {
+        // Every poll: the game's interact mode turns collision back on.
+        set_part_clickable(part, false);
+        const bool known =
+            std::any_of(m_locked.begin(), m_locked.end(), [&](const auto& w) { return w.Get() == part; });
+        if (!known)
+        {
+            log_info(k_system,
+                     std::format("another player is repairing {}; it can't be clicked here", narrow(part->GetName())));
+        }
+        locked.emplace_back(part);
+    }
+    m_locked = std::move(locked);
 }
 
 core::ActionReply GarageShare::on_fix(core::PlayerId from, core::NetId vehicle, std::size_t part, bool success)
@@ -267,6 +360,10 @@ core::EntityHandle GarageShare::key_of(core::NetId vehicle, UObject* actor)
 
 void GarageShare::apply(SyncContext& ctx)
 {
+    const auto mine = parts_in_minigames();
+    std::vector<UObject*> lock;
+    core::NetId fixing_car = core::k_no_entity;
+    std::uint8_t fixing_part = core::k_no_part;
     for (const core::NetId id : m_client.vehicles())
     {
         UObject* car = m_customers.replica_vehicle(id);
@@ -275,6 +372,19 @@ void GarageShare::apply(SyncContext& ctx)
             continue; // set once the replica spawns
         }
         const auto parts = car_parts(car);
+        const auto busy = m_client.busy(id);
+        for (std::size_t i = 0; i < parts.size(); ++i)
+        {
+            if (parts[i] && std::find(mine.begin(), mine.end(), parts[i]) != mine.end())
+            {
+                fixing_car = id;
+                fixing_part = static_cast<std::uint8_t>(i);
+            }
+            else if (parts[i] && busy.contains(i))
+            {
+                lock.push_back(parts[i]);
+            }
+        }
         const auto local = part_states(parts);
         const auto plan = m_client.plan(id, key_of(id, car), local);
         if (m_parts_logged.insert(id).second)
@@ -315,6 +425,28 @@ void GarageShare::apply(SyncContext& ctx)
             report(ctx, id, part, success);
         }
     }
+    lock_parts(lock);
+    if (fixing_car != m_fixing_car || fixing_part != m_fixing_part)
+    {
+        // Leaving a part is sent for the car it was on.
+        send_busy(ctx, fixing_car != core::k_no_entity ? fixing_car : m_fixing_car, fixing_part);
+        m_fixing_car = fixing_car;
+        m_fixing_part = fixing_part;
+    }
+}
+
+void GarageShare::send_busy(SyncContext& ctx, core::NetId vehicle, std::uint8_t part)
+{
+    log_info(k_system, part == core::k_no_part
+                           ? std::format("stopped repairing host car {}; telling the host", vehicle)
+                           : std::format("repairing part {} of host car {}; telling the host", part, vehicle));
+    m_actions.request(ctx, core::k_action_garage_busy, vehicle, {part}, [this, vehicle](const core::ActionOutcome& o) {
+        if (m_running && o.status != core::ActionStatus::Accepted)
+        {
+            log_warn(k_system, std::format("the host did not take this player's repair of car {} (status {})", vehicle,
+                                           static_cast<int>(o.status)));
+        }
+    });
 }
 
 void GarageShare::report(SyncContext& ctx, core::NetId vehicle, std::size_t part, bool success)
@@ -454,6 +586,10 @@ void GarageShare::apply_lifts(SyncContext& ctx)
     }
     for (const auto& [id, up] : wanted)
     {
+        if (!up && !m_lifts_up.contains(id))
+        {
+            m_lifts_down.insert(id);
+        }
         const auto shown = m_lifts_up.find(id);
         if ((shown == m_lifts_up.end() && !up) || (shown != m_lifts_up.end() && shown->second == up))
         {
@@ -467,6 +603,13 @@ void GarageShare::apply_lifts(SyncContext& ctx)
         const bool ok = move_lift(lift, up);
         log_info(k_system, std::format("host lift {} went {}; {}", id, up ? "up" : "down",
                                        ok ? "moved the lift here" : "couldn't run its MoveLift here"));
+        // A job starts with the lift going up; one already up when this player joined has had its countdown.
+        if (up && m_lifts_down.erase(id) > 0)
+        {
+            log_info(k_system, play_countdown(lift, m_pawn.Get())
+                                   ? std::format("lift {}: the job's countdown shown here", id)
+                                   : std::format("lift {}: couldn't show the job's countdown here", id));
+        }
         m_lifts_up[id] = up;
     }
     std::erase_if(m_lifts_up, [](const auto& e) { return !e.second; });

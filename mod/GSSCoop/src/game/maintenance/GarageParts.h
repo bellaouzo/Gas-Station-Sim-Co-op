@@ -24,6 +24,10 @@ bool replacement_failed(RC::Unreal::UObject* part);
 bool set_part_broken(RC::Unreal::UObject* part, bool broken, bool success = true);
 // Writes bNeedsFixing, then set_part_broken, so the outline matches both.
 bool set_part_state(RC::Unreal::UObject* part, std::uint8_t state);
+// The parts this machine's player is repairing now: PartToFix of each live minigame camera.
+std::vector<RC::Unreal::UObject*> parts_in_minigames();
+// Collision on or off, so another player's part can't be clicked.
+void set_part_clickable(RC::Unreal::UObject* part, bool clickable);
 // Every live car lift, and the car on it (ACarLift.CurrentVehicle) or null.
 std::vector<RC::Unreal::UObject*> car_lifts();
 RC::Unreal::UObject* lift_car(RC::Unreal::UObject* lift);
@@ -35,7 +39,9 @@ RC::Unreal::UObject* lift_button(RC::Unreal::UObject* lift, int index);
 std::optional<int> lift_button_index(RC::Unreal::UObject* lift, RC::Unreal::UObject* component);
 // CarLift_BP_C:SimpleInteraction, the press of that button by `pawn`.
 bool press_lift(RC::Unreal::UObject* lift, RC::Unreal::UObject* pawn, int button);
-// Runs the lift's MoveLift timeline up or down and sets bIsLiftedUp, for a lift that holds no car here.
+// Runs the lift's MoveLift timeline up or down and sets bIsLiftedUp, for a lift the game didn't start here.
 bool move_lift(RC::Unreal::UObject* lift, bool up);
+// The job's start as StartGarageGame shows it: the garage HUD's countdown for `pawn` and the lift's sound.
+bool play_countdown(RC::Unreal::UObject* lift, RC::Unreal::UObject* pawn);
 
 } // namespace gsscoop::game

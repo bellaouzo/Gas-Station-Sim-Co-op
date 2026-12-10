@@ -35,7 +35,8 @@ TEST(garage_msg_validates)
 {
     CHECK(car_msg(3, {ok, bad, fixed}).valid());
     CHECK(!car_msg(k_no_entity, {ok}).valid());
-    CHECK(!car_msg(3, {ok, 4}).valid());
+    CHECK(!car_msg(3, {ok, 8}).valid());
+    CHECK(car_msg(3, {ok, bad | k_part_busy}).valid());
     CHECK(!car_msg(3, {}, 5, 0).valid()); // a lift without the flag
     CHECK(!car_msg(3, {}, k_no_entity, k_garage_on_lift).valid());
     CHECK(car_msg(3, {}, 5, k_garage_on_lift).valid());
@@ -115,4 +116,35 @@ TEST(garage_client_handles_a_size_mismatch)
     CHECK(plan.set.size() == 1 && plan.set[0].part == 0);
     client.on_gone(4);
     CHECK(client.size() == 0 && client.plan(4, 100, {ok}).set.empty());
+}
+
+TEST(garage_fixers_track_one_part_per_player)
+{
+    GarageFixers fixers;
+    CHECK(fixers.set(2, 7, 1));
+    CHECK(!fixers.set(2, 7, 1));
+    CHECK(fixers.set(3, 7, 4));
+    CHECK(fixers.parts(7) == std::set<std::size_t>({1, 4}));
+    CHECK(fixers.set(2, 7, k_no_part));
+    CHECK(fixers.parts(7) == std::set<std::size_t>({4}));
+    fixers.drop_player(3);
+    CHECK(fixers.parts(7).empty());
+    fixers.set(2, 8, 0);
+    fixers.drop_vehicle(8);
+    CHECK(fixers.size() == 0);
+}
+
+TEST(garage_client_keeps_busy_parts_apart)
+{
+    Bytes parts{ok, bad, bad};
+    mark_busy(parts, {1, 9});
+    CHECK(parts[1] == (bad | k_part_busy) && parts[2] == bad);
+    GarageClient client;
+    client.on_msg(car_msg(4, parts));
+    CHECK(client.busy(4) == std::set<std::size_t>({1}));
+    CHECK(client.host(4)->parts[1] == bad);
+    // a busy part is not a difference to set
+    const auto plan = client.plan(4, 100, {ok, bad, bad});
+    CHECK(plan.set.empty());
+    CHECK(garage_car_text(GarageCar{k_no_entity, 0, parts}) == "2 of 3 parts broken, 1 being repaired");
 }

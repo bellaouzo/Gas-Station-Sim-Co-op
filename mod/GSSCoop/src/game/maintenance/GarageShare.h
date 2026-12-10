@@ -39,6 +39,7 @@ class GarageShare final : public SyncSystem
     void stop() override;
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+    void on_left(SyncContext& ctx, core::PlayerId id) override; // host
     void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
     std::string dump() const override;
 
@@ -58,6 +59,9 @@ class GarageShare final : public SyncSystem
     void poll(SyncContext& ctx);
     core::ActionReply on_fix(core::PlayerId from, core::NetId vehicle, std::size_t part, bool success);
     core::ActionReply on_lift(core::PlayerId from, core::NetId lift, int button);
+    core::ActionReply on_busy(core::PlayerId from, core::NetId vehicle, std::uint8_t part);
+    // both: another player's parts can't be clicked here
+    void lock_parts(const std::vector<RC::Unreal::UObject*>& parts);
     // client
     bool on_press(RC::Unreal::UObject* lift, RC::Unreal::UObject* component);
     void send_presses(SyncContext& ctx);
@@ -66,12 +70,15 @@ class GarageShare final : public SyncSystem
     void seat_cars(SyncContext& ctx);
     bool can_press(RC::Unreal::UObject* lift, RC::Unreal::UObject* component) const;
     void report(SyncContext& ctx, core::NetId vehicle, std::size_t part, bool success);
+    void send_busy(SyncContext& ctx, core::NetId vehicle, std::uint8_t part);
     core::EntityHandle key_of(core::NetId vehicle, RC::Unreal::UObject* actor);
 
     PlayerActions& m_actions;
     CustomerShare& m_customers;
     core::GarageHost m_host;
     core::GarageClient m_client;
+    core::GarageFixers m_fixers; // host: what each client is repairing
+    std::vector<RC::Unreal::FWeakObjectPtr> m_locked;
     EntityRegistry* m_entities{};
     RC::Unreal::FWeakObjectPtr m_pawn;
     std::map<core::NetId, Shown> m_shown;        // client
@@ -80,6 +87,9 @@ class GarageShare final : public SyncSystem
     std::vector<Press> m_presses;                // client
     std::set<core::NetId> m_mismatch_logged;     // client
     std::set<core::NetId> m_parts_logged;        // client
+    std::set<core::NetId> m_lifts_down;          // client: lifts seen down with a host car on them
+    core::NetId m_fixing_car{core::k_no_entity}; // client: the part its player is repairing, as last sent
+    std::uint8_t m_fixing_part{core::k_no_part};
     core::EntityHandle m_next_key{1};
     core::Every m_poll{0.25};
 };
