@@ -12,6 +12,7 @@
 #include "FuelMessages.h"
 #include "ItemMessages.h"
 #include "LitterMessages.h"
+#include "LotteryMessages.h"
 #include "MailMessages.h"
 #include "MirrorMessages.h"
 #include "MsgType.h"
@@ -310,7 +311,7 @@ using Message = std::variant<
     MailReadMsg, MailOpenedMsg, CheckoutEventMsg, CheckoutItemsMsg, FuelProgressMsg, StationTotalsMsg,
     StationChangesMsg, StatAddedMsg, RegisterWearMsg, RegisterWornMsg, CarWashStateMsg, CarWashUsedMsg, CarWashCarMsg,
     UnlockTagsMsg, WorkerSpawnMsg, WorkerGoneMsg, WorkerEnergyMsg, WorkerRosterMsg, CarWashProgressMsg,
-    CarWashStrokesMsg, StateDigestMsg, ResyncRequestMsg, VehicleStateMsg, CustomerMoodMsg>;
+    CarWashStrokesMsg, StateDigestMsg, ResyncRequestMsg, VehicleStateMsg, CustomerMoodMsg, LotteryScreenMsg>;
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

@@ -61,6 +61,7 @@ add_executable(GSSCoopTests
     test_tanker_hose.cpp
     test_vehicle_states.cpp
     test_toggles.cpp
+    test_lottery.cpp
     test_quest.cpp
     test_bins.cpp
     test_register_wear.cpp
@@ -146,6 +147,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/StockSync.cpp"
     "${COOP_SRC}/core/sync/TankerHoseSync.cpp"
     "${COOP_SRC}/core/sync/ToggleSync.cpp"
+    "${COOP_SRC}/core/sync/LotterySync.cpp"
     "${COOP_SRC}/core/sync/ToolHold.cpp"
     "${COOP_SRC}/core/sync/ToolSync.cpp"
     "${COOP_SRC}/core/sync/TrunkSync.cpp"

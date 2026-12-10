@@ -43,6 +43,7 @@
 #include "game/shop/FuelPriceShare.h"
 #include "game/shop/FuelTankShare.h"
 #include "game/shop/FuelValve.h"
+#include "game/shop/LotteryShare.h"
 #include "game/shop/NozzleShare.h"
 #include "game/shop/ShelfShare.h"
 #include "game/shop/StationLocks.h"
@@ -160,6 +161,7 @@ class SyncSystems
     BinShare m_bins{m_actions, m_notices};
     RegisterWearShare m_register_wear;
     CarWashShare m_car_wash{m_actions, m_customers};
+    LotteryShare m_lottery{m_actions};
     FieldMirror m_field_mirror{m_config, m_worker_share};
     CallForward m_call_forward{m_config, m_customers};
     BuildingShare m_building{m_actions};

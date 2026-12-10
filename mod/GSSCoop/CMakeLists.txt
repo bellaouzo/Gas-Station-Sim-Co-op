@@ -66,6 +66,7 @@ add_library(${TARGET} SHARED
     src/core/sync/StockSync.cpp
     src/core/sync/TankerHoseSync.cpp
     src/core/sync/ToggleSync.cpp
+    src/core/sync/LotterySync.cpp
     src/core/sync/ToolHold.cpp
     src/core/sync/ToolSync.cpp
     src/core/sync/TrunkSync.cpp
@@ -226,6 +227,8 @@ add_library(${TARGET} SHARED
     src/game/shop/FuelTank.cpp
     src/game/shop/FuelTankShare.cpp
     src/game/shop/FuelValve.cpp
+    src/game/shop/LotteryMachine.cpp
+    src/game/shop/LotteryShare.cpp
     src/game/shop/NozzleShare.cpp
     src/game/shop/ShelfShare.cpp
     src/game/shop/StationLocks.cpp
@@ -257,6 +260,7 @@ add_library(${TARGET} SHARED
 
     src/game/tools/BuildingTools.cpp
     src/game/tools/CarWashTools.cpp
+    src/game/tools/LotteryTools.cpp
     src/game/tools/CheatTools.cpp
     src/game/tools/CustomerTools.cpp
     src/game/tools/EconomyTools.cpp

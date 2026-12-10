@@ -1,6 +1,6 @@
 # Machines (ice cream stand, lottery, popcorn)
 
-> **Status:** mapped from the dumps only. No trace covers any of the three machines yet, and neither the ice cream stand nor the lottery machine was loaded in the dumped world, so their call order and money flow are hypotheses (see "Trace requests for Joel").
+> **Status:** the lottery machine syncs (see "Implemented: lottery"), untested in game. The rest is mapped from the dumps only. No trace covers any of the three machines yet, and neither the ice cream stand nor the lottery machine was loaded in the dumped world, so their call order and money flow are hypotheses (see "Trace requests for Joel").
 > **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump`, `UHTHeaderDump/GSS2/Public`, `bytecode/`, `UE4SS_ObjectDump.txt`, the actor CSV); traces only show the lottery relax task ending at once (`2026-12-02_continue-from-menu.log` and others) and `AICharacterBase:UpdatePopcornCooldownTime`; the mod's `CustomerTasks`, `WorkerFreeze`, `CustomerTools`.
 > **Needed by:** the "Appliances and machines" card on the Shop list, and the lottery rows in `rng.md`.
 
@@ -145,7 +145,7 @@ These classes were not loaded in the dump; the names are from the headers only.
 
 ## What the mod does today
 
-Nothing machine-specific. What reaches the machines comes from other systems:
+The lottery machine syncs (see "Implemented: lottery"). For the others, what reaches the machines comes from other systems:
 - **Customers.** Ice cream and lottery customers spawn on the host and show on clients as replicas. Their tasks run only on the host. `core/sync/CustomerTasks` maps `GoToLotteryRelax_C` and `GoToIceCreamRelax_C` to "waiting". `BP_BuyIceCream_C` logs as "other", and `TakeLotteryTicket_C` logs as "shopping" through the `Take*` rule. Both are log labels only.
 - **Workers.** A client's copy of the ice cream worker is frozen (`WorkerFreeze` blocks `Employee_IceCreams_C:ExecuteUbergraph_Employee_IceCreams`). The host's worker serves on the host, and its money reaches the client through `MoneyState`.
 - **Money.** The wallet watcher on each machine catches any payout, ticket, prize or stake. A client's change goes to the host as `MoneyDelta`.
@@ -153,7 +153,22 @@ Nothing machine-specific. What reaches the machines comes from other systems:
 
 What this means on a joined client today *(hypothesis until traced)*:
 - **Ice cream stand.** The client's stand has no real customer: replicas run no `BP_BuyIceCream_C`, so the order list stays empty. A client player entering the minigame has nothing to serve, or serves stale state from the save. Tub stock (`AmountLeft`) changes on each machine separately. Two players can be in the minigame at once.
-- **Lottery machine.** The client's machine resumes the saved round and runs its own timer, but sells no tickets (no customer tasks run there). If the client player starts a round, its stake leaves the shared wallet through `MoneyDelta` but the host's machine doesn't start. If the client ends a round, `FinishLottery` pays the client's stale `CurrentEarnings` and sends that as `MoneyDelta`, and the host can still collect its own round, so the payout can happen twice.
+- **Lottery machine.** Before `LotteryShare`, the client's machine resumed the saved round and ran its own timer, a client's start took its stake without starting the host's round, and a client's end could pay a second time.
+
+## Implemented: lottery
+
+`game/shop/LotteryShare`, `LotteryMachine` and `core/sync/LotterySync`, gated by `ShareCustomers` (tickets come from the host's customers). Protocol 33: `LotteryScreen` (226) and action 150 (LotteryPress).
+
+The design treats the machine's screen as one shared screen, because the dumps don't show which button pays or which one the yes and no confirm:
+- **Client presses.** All seven `Lottery_WBP_C` button handlers are blocked on a client and sent as action 150 with the button's index. The host checks the same button is enabled on its own screen and runs the same handler there, so the game's own checks, `SubtractMoney`, `SetLotteryParameters`, `CancelLottery` and `FinishLottery` run once, in the host's game. The host logs the machine before and after each replayed press.
+- **Host screen.** Every 0.25 s the host reads its machine's six fields and its screen's page (`WidgetSwitcher_0.ActiveWidgetIndex`) and preset choice (`CurrentParametersIndex`), and broadcasts `LotteryScreen` when any changed, and to joiners.
+- **Client screen.** Every 0.25 s the client writes the host's values into its own machine, so its own timer can't drift. A running round never shows less than 1 second there, so nothing on the client sees its timer end. When the round's state changes it runs the load path (`UpdateMachineStateAfterLoad`, `LotteryPrize_WBP_C:UpdatePrizeStateAfterLoad`) and `LightOn` or `LightOff`. Then it sets the page, runs `ChangeLotteryParameters` for a new choice while ready, and `UpdateTime`, `UpdateEarnings` and `UpdateSummaryValue` for those changes. The fields are written again after the redraw, which may call `SetLotteryParameters` itself.
+- **Host tools.** `lottery:unlock` buys the section named by the machine's `MachineMapName`, or the first unlockable map with "lottery" in its name (the map list goes to UE4SS.log if none). `lottery:ticket` calls `BuyTicket` on a running round, and `lottery:end` sets the timer to 5 seconds.
+
+Unknowns the first test answers:
+- Whether a replayed handler works with the host player away from the machine. The ubergraph reads `WidgetInteractionComponent:GetHoveredWidgetComponent`; if a handler checks it, the host's log shows the press with no change.
+- Whether `UpdateMachineStateAfterLoad` on a client starts anything (a notification, the round's sound) beyond the redraw.
+- Whether the timer ends a round by itself on the host or waits for the end button.
 
 ## Hook points
 
@@ -201,20 +216,20 @@ Listed in `rng.md`: `ALotteryMachine:BuyTicket` (`Chance`), `Lottery_WBP_C:Updat
 ## Generic pieces
 
 - **Field mirror (covers):**
-  - The lottery machine as `Target::Singleton` on `LotteryMachine` (one per world): `LotteryState`, `LotteryPreset`, `CurrentEarnings`, `CurrentTimeInSeconds`, `CurrentNameIndex`, at 1 s. Plain numbers and an enum. The update function is to be found: the candidates are `Lottery_WBP_C:UpdateMachineStateAfterLoad` (it calls `SetLotteryParameters` and `CreateNotification`, which may restart a round) or the lighter `UpdateEarnings` and `UpdateTime`. Pick one after the trace.
+  - The lottery machine was planned here, but the screen's page and choice live on the widget and its switcher, and the redraw depends on what changed, so `LotteryShare` sends them in its own message instead.
   - `IceCreamBuilding.OrderList` as `Target::Singleton` would show the host's current order on a client's stand screen. That is only useful once clients can serve.
 - **Field mirror (doesn't cover):** `AIceCreamContainer.AmountLeft`. The tubs are runtime-spawned actors with no stable path, so they need entity ids or a per-flavour list sent by a module.
 - **Call forwarding:** `LotteryMachine:SetLotteryParameters` takes a struct (`FLotteryPredefinedSettings`, with a `UStaticMesh*` asset reference that imports) and is called from bytecode, so a hook may not see it. The field mirror is simpler.
 - **Custom modules:**
-  - `LotteryShare`: three or four actions and the button blocks.
+  - `LotteryShare` (built): one action for every button, and the `LotteryScreen` message.
   - `IceCreamShare`: lock, tub amounts, and later client serving.
 
 ## Sync design (draft)
 
 | Message | Dir | Channel | Fields |
 |---|---|---|---|
-| Field mirror rows `lottery machine` | host to all | reliable | The five lottery fields above |
-| Action "lottery" (`ActionRequest`) | client to host | reliable | `entity` 0, args `u8 op` (preset, start, cancel, end), `u8 preset`. The host replays the button handler on its own `Lottery_WBP_C` and answers `ActionApplied` or `Denied` |
+| `LotteryScreen` (built) | host to all | reliable | The machine's six fields, the screen's page and choice (`docs/protocol.md`) |
+| Action 150 LotteryPress (built) | client to host | reliable | `u8 button`. The host replays that button's handler on its own `Lottery_WBP_C` |
 | `LockClaim` / `LockRelease` (existing) | both | reliable | The ice cream stand as a fourth station kind |
 | IceCreamStock | host to all | reliable, on change | Per tub: `u8 slot`, `u8 flavour`, `i32 amountLeft` |
 | Ice cream serve (later) | both | reliable | Like `CheckoutBasket` and `CheckoutResult`: the host sends the customer id and `OrderList`; the client sends the cones (size and flavours) and the tubs it scooped from |

@@ -22,6 +22,10 @@ class BuildingTools final : public ToolSet
     std::vector<ToolResult> later(const ToolContext& ctx) override;
     void forget() override;
 
+    // The sectors, decorations and campers the Unlocks rows list.
+    std::vector<std::string> map_names(const ToolContext& ctx);
+    ToolResult unlock(const ToolContext& ctx, const std::string& map);
+
   private:
     struct Map
     {
@@ -53,7 +57,6 @@ class BuildingTools final : public ToolSet
     // For the unlock rows: raises a building at level 0 to level 1. Text for the result line, empty if it is built.
     std::string build_first_level(const ToolContext& ctx, const char* class_part, const char* title);
     ToolResult level_up(const ToolContext& ctx, const std::string& name, core::GiveAmount amount);
-    ToolResult unlock(const ToolContext& ctx, const std::string& map);
     ToolResult unlock_tags(const ToolContext& ctx, std::string_view id);
     // Buys the first employee camper if none is owned; text for the result line.
     std::string first_camper(const ToolContext& ctx);

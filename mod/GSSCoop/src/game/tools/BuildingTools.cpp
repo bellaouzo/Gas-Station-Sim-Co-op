@@ -379,6 +379,17 @@ std::string BuildingTools::first_camper(const ToolContext& ctx)
     return why.empty() ? "; bought camper " + core::pretty_name(campers.front()) : "; camper not bought: " + why;
 }
 
+std::vector<std::string> BuildingTools::map_names(const ToolContext& ctx)
+{
+    load_maps(ctx);
+    std::vector<std::string> names;
+    for (const auto& map : m_maps)
+    {
+        names.push_back(map.name);
+    }
+    return names;
+}
+
 ToolResult BuildingTools::unlock(const ToolContext& ctx, const std::string& map)
 {
     const auto owned = MapUnlocks::unlocked(ctx.game_state);

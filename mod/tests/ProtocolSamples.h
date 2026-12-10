@@ -208,6 +208,8 @@ inline std::vector<core::Message> every_message()
         BinStateMsg{31, 75.5f, true},
         BinStateMsg{32, 0.f, false},
         BinFillMsg{31, 25.f, true},
+        LotteryScreenMsg{1, 2, 340.5f, 412, 7, 1.5f, 1, 2},
+        LotteryScreenMsg{0, 0, 0.f, 0, 0, 0.f, 0, 0},
         WallPaintMsg{40, 1, WallPaint{80.5f, 100.f, 0.25f, 0.5f, 0.75f, 1.f, 1, ""}},
         WallPaintMsg{41, 0,
                      WallPaint{12.f, 100.f, 1.f, 1.f, 1.f, 1.f, 2, "/Game/Materials/MI_Wallpaper_03.MI_Wallpaper_03"}},
