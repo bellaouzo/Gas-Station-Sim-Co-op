@@ -19,6 +19,7 @@ class Interpolator
 
     // Pose to show at local_time, or nullopt before the first snapshot.
     std::optional<Pose> sample(double local_time) const;
+    std::optional<Pose> newest() const;
 
   private:
     double m_delay;

@@ -68,6 +68,8 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     RC::Unreal::UObject* replica_vehicle(core::NetId vehicle) const { return m_replicas.car(vehicle); }
     // Client: the host still has this car, whether its replica is shown yet or not.
     bool knows_vehicle(core::NetId vehicle) const { return m_replicas.has_car(vehicle); }
+    // Client: after a game call that may have moved a car's replica, puts it back on the host's pose.
+    void put_back_car(core::NetId vehicle) { m_replicas.put_back_car(vehicle); }
 
   private:
     void on_spawn(const core::CustomerSpawnMsg& spawn);               // client

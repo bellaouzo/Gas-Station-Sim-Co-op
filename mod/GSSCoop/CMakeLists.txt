@@ -63,6 +63,7 @@ add_library(${TARGET} SHARED
     src/core/sync/QuestSync.cpp
     src/core/sync/RegisterWearSync.cpp
     src/core/sync/ServeClaims.cpp
+    src/core/sync/SettleBlend.cpp
     src/core/sync/StateDigest.cpp
     src/core/sync/StatsSync.cpp
     src/core/sync/StockReplica.cpp

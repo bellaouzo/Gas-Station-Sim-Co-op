@@ -18,6 +18,7 @@ add_executable(GSSCoopTests
     test_protocol_fuzz.cpp
     test_fields.cpp
     test_interpolator.cpp
+    test_settle_blend.cpp
     test_session.cpp
     test_rejoin.cpp
     test_goodbye.cpp
@@ -145,6 +146,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/QuestSync.cpp"
     "${COOP_SRC}/core/sync/RegisterWearSync.cpp"
     "${COOP_SRC}/core/sync/ServeClaims.cpp"
+    "${COOP_SRC}/core/sync/SettleBlend.cpp"
     "${COOP_SRC}/core/sync/StateDigest.cpp"
     "${COOP_SRC}/core/sync/StatsSync.cpp"
     "${COOP_SRC}/core/sync/StockReplica.cpp"
