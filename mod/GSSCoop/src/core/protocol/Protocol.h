@@ -296,7 +296,7 @@ struct ActionAppliedMsg
     bool valid() const { return action != 0; }
 };
 
-using Message = std::variant<
+using MessageVariant = std::variant<
     HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, GoodbyeMsg, TransformMsg, EntityBindMsg,
     EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg, ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg,
     LockClaimMsg, LockReleaseMsg, LockStateMsg, NozzlePoseMsg, WarehouseContentsMsg, WarehouseStockMsg,
@@ -312,6 +312,19 @@ using Message = std::variant<
     StationChangesMsg, StatAddedMsg, RegisterWearMsg, RegisterWornMsg, CarWashStateMsg, CarWashUsedMsg, CarWashCarMsg,
     UnlockTagsMsg, WorkerSpawnMsg, WorkerGoneMsg, WorkerEnergyMsg, WorkerRosterMsg, CarWashProgressMsg,
     CarWashStrokesMsg, StateDigestMsg, ResyncRequestMsg, VehicleStateMsg, CustomerMoodMsg, LotteryScreenMsg>;
+
+// Copying, moving and destroying a variant this wide is slow to compile, so those are defined once in
+// Protocol.cpp instead of in every file that holds a Message.
+struct Message : MessageVariant
+{
+    using MessageVariant::variant;
+    Message() = default;
+    Message(const Message& other);
+    Message(Message&& other) noexcept;
+    Message& operator=(const Message& other);
+    Message& operator=(Message&& other) noexcept;
+    ~Message();
+};
 
 Bytes encode(const Message& msg);
 // truncated: a string or list was too long for the wire and was cut short

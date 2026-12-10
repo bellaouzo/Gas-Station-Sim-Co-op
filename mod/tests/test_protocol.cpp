@@ -42,12 +42,12 @@ bool same_transform(const PlayerTransform& a, const PlayerTransform& b)
 
 template <std::size_t... I> constexpr auto message_types(std::index_sequence<I...>)
 {
-    return std::array<MsgType, sizeof...(I)>{std::variant_alternative_t<I, Message>::k_type...};
+    return std::array<MsgType, sizeof...(I)>{std::variant_alternative_t<I, MessageVariant>::k_type...};
 }
 
 constexpr auto message_types()
 {
-    return message_types(std::make_index_sequence<std::variant_size_v<Message>>{});
+    return message_types(std::make_index_sequence<std::variant_size_v<MessageVariant>>{});
 }
 
 } // namespace

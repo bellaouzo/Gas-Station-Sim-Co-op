@@ -19,7 +19,7 @@ using namespace gsscoop::core;
 namespace
 {
 
-template <std::size_t I> using MessageAt = std::variant_alternative_t<I, Message>;
+template <std::size_t I> using MessageAt = std::variant_alternative_t<I, MessageVariant>;
 
 // A value for every field that passes the usual checks: nonzero ids, non-empty strings, one list entry.
 template <class T> void fill(T& v)
@@ -112,7 +112,7 @@ Bytes golden(MsgType type, const std::function<void(ByteWriter&)>& body)
 
 TEST(fields_every_message_round_trips)
 {
-    check_every_message(std::make_index_sequence<std::variant_size_v<Message>>{});
+    check_every_message(std::make_index_sequence<std::variant_size_v<MessageVariant>>{});
 }
 
 // The layouts the hand-written codecs used before the field lists; these must never change silently.

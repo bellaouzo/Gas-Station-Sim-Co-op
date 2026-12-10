@@ -14,7 +14,7 @@ namespace gsscoop::core
 namespace
 {
 
-template <std::size_t I> using MessageAt = std::variant_alternative_t<I, Message>;
+template <std::size_t I> using MessageAt = std::variant_alternative_t<I, MessageVariant>;
 
 template <std::size_t... I> consteval bool types_are_unique(std::index_sequence<I...>)
 {
@@ -32,25 +32,8 @@ template <std::size_t... I> consteval bool types_are_unique(std::index_sequence<
     return true;
 }
 
-constexpr auto k_all_messages = std::make_index_sequence<std::variant_size_v<Message>>{};
+constexpr auto k_all_messages = std::make_index_sequence<std::variant_size_v<MessageVariant>>{};
 static_assert(types_are_unique(k_all_messages), "two messages share a MsgType");
-
-template <class M> std::optional<Message> read_as(ByteReader& r)
-{
-    M m;
-    if (!read(r, m))
-    {
-        return std::nullopt;
-    }
-    return Message{std::move(m)};
-}
-
-template <std::size_t... I> std::optional<Message> read_body(MsgType type, ByteReader& r, std::index_sequence<I...>)
-{
-    std::optional<Message> out;
-    (void)((MessageAt<I>::k_type == type && (out = read_as<MessageAt<I>>(r), true)) || ...);
-    return out;
-}
 
 } // namespace
 
@@ -147,22 +130,6 @@ Bytes encode(const Message& msg)
 MsgType type_of(const Message& msg)
 {
     return std::visit([](const auto& m) { return std::decay_t<decltype(m)>::k_type; }, msg);
-}
-
-std::optional<Message> decode(std::span<const std::uint8_t> data)
-{
-    ByteReader r(data);
-    const auto type = static_cast<MsgType>(r.u8());
-    if (!r.ok())
-    {
-        return std::nullopt;
-    }
-    auto msg = read_body(type, r, k_all_messages);
-    if (!msg || !r.ok() || !r.at_end())
-    {
-        return std::nullopt;
-    }
-    return msg;
 }
 
 } // namespace gsscoop::core

@@ -39,25 +39,43 @@ function Initialize-BuildDir([string] $src, [string] $bin, [string[]] $extra = @
     }
 }
 
-if ($Tests) {
-    $src = Join-Path $root 'mod\tests'
-    if ($Asan) {
-        $bin = Join-Path $root 'build\tests-asan'
-        Initialize-BuildDir $src $bin @('-DGSS_ASAN=ON')
-        # The ASan runtime DLL sits next to cl.exe and must match it, so take the compiler CMake picked.
-        $found = Select-String -Path (Join-Path $bin 'CMakeFiles\*\CMakeCXXCompiler.cmake') `
-            -Pattern 'set\(CMAKE_CXX_COMPILER "(.+)"\)' | Select-Object -First 1
-        if ($found) { $env:PATH = "$(Split-Path $found.Matches[0].Groups[1].Value);$env:PATH" }
-    } else {
-        $bin = Join-Path $root 'build\tests'
-        Initialize-BuildDir $src $bin
+# Every build already uses all cores, so two at once (agents in separate worktrees) only slow each
+# other down. Builds on this machine take turns.
+$buildLock = New-Object System.Threading.Mutex($false, 'GSSCoopBuild')
+try {
+    if (-not $buildLock.WaitOne(0)) {
+        Write-Host 'Another build is running, waiting for it to finish.'
+        [void] $buildLock.WaitOne()
     }
-    Invoke-Checked @('--build', $bin, '--config', 'Debug')
-    & (Join-Path $bin 'Debug\GSSCoopTests.exe')
-    exit $LASTEXITCODE
+} catch [System.Threading.AbandonedMutexException] {
+    # the previous build was killed while holding the lock; it is ours now
 }
 
-$bin = Join-Path $root 'build\mod'
-Initialize-BuildDir $root $bin
-Invoke-Checked @('--build', $bin, '--config', $Config, '--target', $Target, '--', '/m', '/v:minimal')
-Write-Host "Built $Target ($Config). Output under $bin"
+$testExit = 0
+try {
+    if ($Tests) {
+        $src = Join-Path $root 'mod\tests'
+        if ($Asan) {
+            $bin = Join-Path $root 'build\tests-asan'
+            Initialize-BuildDir $src $bin @('-DGSS_ASAN=ON')
+            # The ASan runtime DLL sits next to cl.exe and must match it, so take the compiler CMake picked.
+            $found = Select-String -Path (Join-Path $bin 'CMakeFiles\*\CMakeCXXCompiler.cmake') `
+                -Pattern 'set\(CMAKE_CXX_COMPILER "(.+)"\)' | Select-Object -First 1
+            if ($found) { $env:PATH = "$(Split-Path $found.Matches[0].Groups[1].Value);$env:PATH" }
+        } else {
+            $bin = Join-Path $root 'build\tests'
+            Initialize-BuildDir $src $bin
+        }
+        Invoke-Checked @('--build', $bin, '--config', 'Debug')
+        & (Join-Path $bin 'Debug\GSSCoopTests.exe')
+        $testExit = $LASTEXITCODE
+    } else {
+        $bin = Join-Path $root 'build\mod'
+        Initialize-BuildDir $root $bin
+        Invoke-Checked @('--build', $bin, '--config', $Config, '--target', $Target, '--', '/m', '/v:minimal')
+        Write-Host "Built $Target ($Config). Output under $bin"
+    }
+} finally {
+    $buildLock.ReleaseMutex()
+}
+exit $testExit

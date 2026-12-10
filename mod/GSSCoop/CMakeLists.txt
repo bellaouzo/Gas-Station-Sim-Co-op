@@ -13,6 +13,8 @@ add_library(${TARGET} SHARED
     src/core/LossModel.cpp
     src/core/UiState.cpp
 
+    src/core/protocol/Decode.cpp
+    src/core/protocol/Message.cpp
     src/core/protocol/Protocol.cpp
     src/core/protocol/SessionCodec.cpp
 
@@ -296,3 +298,29 @@ target_include_directories(${TARGET} PRIVATE
     "${PROJECT_SOURCE_DIR}/external/enet/include"
 )
 target_link_libraries(${TARGET} PUBLIC UE4SS PRIVATE GSSCommon enet)
+
+# UObject.hpp and the Message variant in Protocol.h cost seconds per file, so precompile them.
+# platform/ sets its own Windows macros and skips it. The test build compiles core/ without
+# UE4SS, so a core file that leans on a UE4SS header from the PCH still fails there.
+target_precompile_headers(${TARGET} PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/core/protocol/Protocol.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/core/session/Session.h"
+    <Unreal/UObject.hpp>
+    <Unreal/UObjectGlobals.hpp>
+    <Unreal/FWeakObjectPtr.hpp>
+    <Unreal/UClass.hpp>
+    <Unreal/NameTypes.hpp>
+    <algorithm>
+    <cstdint>
+    <format>
+    <map>
+    <optional>
+    <set>
+    <string>
+    <string_view>
+    <utility>
+    <vector>
+)
+get_target_property(_coop_sources ${TARGET} SOURCES)
+list(FILTER _coop_sources INCLUDE REGEX "^src/platform/")
+set_source_files_properties(${_coop_sources} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)

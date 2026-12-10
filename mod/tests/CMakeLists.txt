@@ -96,6 +96,8 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/LogCategories.cpp"
     "${COOP_SRC}/core/LossModel.cpp"
     "${COOP_SRC}/core/UiState.cpp"
+    "${COOP_SRC}/core/protocol/Decode.cpp"
+    "${COOP_SRC}/core/protocol/Message.cpp"
     "${COOP_SRC}/core/protocol/Protocol.cpp"
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"
     "${COOP_SRC}/core/session/Actions.cpp"
@@ -188,6 +190,22 @@ target_link_libraries(GSSCoopTests PRIVATE enet)
 if(MSVC)
     target_compile_options(GSSCoopTests PRIVATE /W4 /permissive- /utf-8 /MP /bigobj)
 endif()
+# The Message variant in Protocol.h costs seconds per file, so precompile it. The mod build
+# compiles core/ without this PCH, so a missing include there still fails somewhere.
+target_precompile_headers(GSSCoopTests PRIVATE
+    "${COOP_SRC}/core/protocol/Protocol.h"
+    "${COOP_SRC}/core/session/MessageRouter.h"
+    "${COOP_SRC}/core/session/Session.h"
+    <algorithm>
+    <cstdint>
+    <map>
+    <optional>
+    <set>
+    <string>
+    <variant>
+    <vector>
+)
+# enet is C and builds as its own target, so it is unaffected.
 
 option(GSS_ASAN "Build the tests with AddressSanitizer (build.ps1 -Tests -Asan)" OFF)
 if(MSVC AND GSS_ASAN)

@@ -101,7 +101,7 @@ template <class Context> class MessageRouter
     // Handlers for one type run in the order they were added; first puts this one ahead of the rest.
     template <class M, class Fn> void on(Fn&& fn, bool first = false)
     {
-        static_assert(message_index<M> < std::variant_size_v<Message>, "not a Message type");
+        static_assert(message_index<M> < std::variant_size_v<MessageVariant>, "not a Message type");
         static_assert(direction_of<M>() != Direction::None, "the session handles this message itself");
         Route route{direction_of<M>(), [fn = std::forward<Fn>(fn)](Context& ctx, PlayerId from, const Message& msg) {
                         fn(ctx, from, std::get<M>(msg));
@@ -132,7 +132,7 @@ template <class Context> class MessageRouter
         std::function<void(Context&, PlayerId, const Message&)> fn;
     };
 
-    std::array<std::vector<Route>, std::variant_size_v<Message>> m_routes;
+    std::array<std::vector<Route>, std::variant_size_v<MessageVariant>> m_routes;
 };
 
 } // namespace gsscoop::core
