@@ -214,6 +214,7 @@ add_library(${TARGET} SHARED
     src/game/players/LocalPlayer.cpp
     src/game/players/PuppetLooks.cpp
     src/game/players/PuppetManager.cpp
+    src/game/players/PuppetSeat.cpp
 
     src/game/quests/Mail.cpp
     src/game/quests/MailShare.cpp

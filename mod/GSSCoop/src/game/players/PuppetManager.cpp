@@ -47,6 +47,7 @@ constexpr float k_walk_rate_step = 0.01f; // smaller changes aren't visible
 // EMovementGroundType
 constexpr std::uint8_t k_ground_walk = 0;
 constexpr std::uint8_t k_ground_run = 2;
+constexpr std::uint8_t k_movement_vehicle = 1; // EMovementType::Vehicle
 
 // Engine meshes that are usually cooked into shipping games; first one found wins.
 constexpr const RC::CharType* k_cube_meshes[] = {
@@ -108,6 +109,7 @@ void PuppetManager::remove(core::PlayerId id)
     {
         return;
     }
+    stand(it->second);
     destroy_actor(it->second.actor);
     log_info("game", std::format("player {} '{}' left", id, it->second.name));
     m_puppets.erase(it);
@@ -127,10 +129,53 @@ void PuppetManager::face(core::PlayerId id, std::optional<core::Vec3> target)
     }
 }
 
+void PuppetManager::seat(core::PlayerId id, UObject* seat_mesh)
+{
+    if (auto it = m_puppets.find(id); it != m_puppets.end())
+    {
+        it->second.seat_wanted = seat_mesh ? RC::Unreal::FWeakObjectPtr(seat_mesh) : RC::Unreal::FWeakObjectPtr();
+    }
+}
+
+void PuppetManager::stand(Puppet& p)
+{
+    if (p.sitting)
+    {
+        stand_up(p.actor.Get(), p.seated);
+        p.sitting = false;
+    }
+}
+
+bool PuppetManager::update_seat(UObject* actor, core::PlayerId id, Puppet& p)
+{
+    UObject* want = p.character ? p.seat_wanted.Get() : nullptr;
+    if (p.sitting && (!want || p.seated.seat.Get() != want))
+    {
+        stand(p);
+        p.last_time = -1.0;
+        log_info("game", std::format("player {} got out; their character stands again", id));
+    }
+    if (want && !p.sitting && p.seat_failed.Get() != want)
+    {
+        p.sitting = sit_in(actor, want, p.seated);
+        p.seat_failed = p.sitting ? RC::Unreal::FWeakObjectPtr() : RC::Unreal::FWeakObjectPtr(want);
+        log_info("game", std::format("player {} is driving; {}", id,
+                                     p.sitting ? "their character sits in the driver's seat"
+                                               : "could not seat their character, it stays where they got in"));
+    }
+    if (!p.sitting)
+    {
+        return false;
+    }
+    p.anim.write(actor, core::k_pose_anim_vehicle | core::k_pose_anim_entered, k_movement_vehicle);
+    return true;
+}
+
 void PuppetManager::clear()
 {
     for (auto& [id, p] : m_puppets)
     {
+        stand(p);
         destroy_actor(p.actor);
     }
     m_puppets.clear();
@@ -268,6 +313,10 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
                 continue;
             }
         }
+        if (update_seat(actor, id, p))
+        {
+            continue;
+        }
         pose->rot.pitch = 0.f; // the pawn turns with yaw only; pitch is the camera
         pose->rot.roll = 0.f;
         if (p.face)
@@ -315,6 +364,9 @@ UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Pupp
     }
     p.actor = RC::Unreal::FWeakObjectPtr(actor);
     p.last_time = -1.0;
+    p.sitting = false;
+    p.seated = PuppetSeat{};
+    p.seat_failed = RC::Unreal::FWeakObjectPtr();
     log_info("game",
              std::format("spawned puppet for '{}' ({})", p.name, p.character ? short_class_name(p.look) : "cube"));
     return actor;

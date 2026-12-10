@@ -146,7 +146,7 @@ class SyncSystems
     FuelOrderForward m_fuel_orders;
     StationLocks m_locks;
     NozzleShare m_nozzles{m_locks};
-    VehicleShare m_vehicles{m_locks};
+    VehicleShare m_vehicles{m_locks, m_puppets};
     DuneShare m_dunes;
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;

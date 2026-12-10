@@ -72,6 +72,11 @@ UObject* original_character(UObject* vehicle)
     return actor_field(vehicle, STR("OriginalCharacter"));
 }
 
+UObject* driver_seat(UObject* vehicle)
+{
+    return field_object(vehicle, STR("SkeletalMesh"));
+}
+
 bool leave_vehicle(UObject* vehicle)
 {
     return vehicle && FunctionCall(vehicle, STR("UnPossesPlayerVehicle")).invoke();

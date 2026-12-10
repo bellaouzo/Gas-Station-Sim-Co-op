@@ -8,6 +8,7 @@
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/players/PuppetLooks.h"
+#include "game/players/PuppetSeat.h"
 #include "game/ui/hud/HudFrame.h"
 
 #include <map>
@@ -37,6 +38,9 @@ class PuppetManager
     void push(const core::PlayerTransform& transform, double now);
     // Turns the puppet towards target (a register or a car being fuelled) instead of the player's own yaw.
     void face(core::PlayerId id, std::optional<core::Vec3> target);
+    // Sits the puppet where seat_mesh (a vehicle's own driver mesh) is while the player drives it; null stands
+    // it up again where the player's transform says.
+    void seat(core::PlayerId id, RC::Unreal::UObject* seat_mesh);
 
     // Spawns missing puppets, then moves each one to its interpolated pose. local_pawn is only used
     // to put the puppet's feet where the remote player's capsule stands.
@@ -81,6 +85,10 @@ class PuppetManager
         float walk_rate{-1.f}; // last one set, -1 for none yet
         std::optional<core::Vec3> face;
         AnimStateWriter anim;
+        RC::Unreal::FWeakObjectPtr seat_wanted;
+        RC::Unreal::FWeakObjectPtr seat_failed; // not tried again until the seat changes
+        PuppetSeat seated;
+        bool sitting{};
     };
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose,
@@ -88,6 +96,9 @@ class PuppetManager
     RC::Unreal::UObject* spawn_character(RC::Unreal::UWorld* world, Puppet& p, const core::Pose& pose);
     RC::Unreal::UObject* spawn_cube(RC::Unreal::UWorld* world, const core::Pose& pose);
     void animate(RC::Unreal::UObject* actor, Puppet& p, const core::Pose& pose, double now);
+    // True while the puppet sits in a vehicle, which then carries it.
+    bool update_seat(RC::Unreal::UObject* actor, core::PlayerId id, Puppet& p);
+    static void stand(Puppet& p);
     float player_walk_speed();
 
     std::map<core::PlayerId, Puppet> m_puppets;

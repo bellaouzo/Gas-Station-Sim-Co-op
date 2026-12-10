@@ -1,7 +1,8 @@
 #pragma once
 // Player-driven vehicles (Rudy the digger; docs/systems/vehicles.md). The driver's game simulates the vehicle
 // and streams its pose, arm, sand, fuel and overheat; the host relays it. Everyone else holds the vehicle still
-// and puts it where the stream says. One driver at a time comes from the seat lock in StationLocks.
+// and puts it where the stream says, with the driver's character in the seat. One driver at a time comes from
+// the seat lock in StationLocks.
 // Game thread only.
 #include "core/Every.h"
 #include "core/protocol/VehicleMessages.h"
@@ -26,12 +27,13 @@ namespace gsscoop::game
 {
 
 class EntityRegistry;
+class PuppetManager;
 class StationLocks;
 
 class VehicleShare final : public SyncSystem
 {
   public:
-    explicit VehicleShare(const StationLocks& locks) : m_lock_table(locks) {}
+    VehicleShare(const StationLocks& locks, PuppetManager& puppets) : m_lock_table(locks), m_puppets(puppets) {}
 
     void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
@@ -61,8 +63,11 @@ class VehicleShare final : public SyncSystem
     void place_shown(double now);
     void hold(RC::Unreal::UObject* vehicle, core::NetId id);
     void release(core::NetId id);
+    void seat_drivers();
 
     const StationLocks& m_lock_table;
+    PuppetManager& m_puppets;
+    std::set<core::PlayerId> m_seated;
     const StationLocks* m_locks{};
     EntityRegistry* m_entities{};
     core::PlayerId m_local{core::k_no_player};

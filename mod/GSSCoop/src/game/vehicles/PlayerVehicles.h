@@ -18,6 +18,9 @@ bool is_player_vehicle(RC::Unreal::UObject* obj);
 bool driven_here(RC::Unreal::UObject* vehicle);
 // The walking character the local player left to drive it (APlayerVehicle.OriginalCharacter), or null.
 RC::Unreal::UObject* original_character(RC::Unreal::UObject* vehicle);
+// The mesh the vehicle shows its own driver with (Digger_BP_C.SkeletalMesh, the master pose of the driver's
+// body parts), or null for a vehicle without one.
+RC::Unreal::UObject* driver_seat(RC::Unreal::UObject* vehicle);
 // UnPossesPlayerVehicle: the player gets out and walks again.
 bool leave_vehicle(RC::Unreal::UObject* vehicle);
 

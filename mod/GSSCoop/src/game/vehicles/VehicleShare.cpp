@@ -6,12 +6,14 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "game/players/PuppetManager.h"
 #include "game/shop/StationLocks.h"
 #include "PlayerVehicles.h"
 
 #include <format>
 #include <string>
 #include <Unreal/UObject.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -63,6 +65,11 @@ void VehicleShare::start(SyncContext& ctx)
 
 void VehicleShare::stop()
 {
+    for (const core::PlayerId player : m_seated)
+    {
+        m_puppets.seat(player, nullptr);
+    }
+    m_seated.clear();
     for (const auto& [id, weak] : m_held)
     {
         if (UObject* vehicle = weak.Get(); live_actor(vehicle))
@@ -137,6 +144,37 @@ void VehicleShare::update(RC::Unreal::UWorld*, UObject*, double now)
         stop_showing(id, nullptr);
     }
     place_shown(now);
+    seat_drivers();
+}
+
+// The seat lock names the driver on every machine; without locks, the player whose pose moves the vehicle.
+void VehicleShare::seat_drivers()
+{
+    std::set<core::PlayerId> seated;
+    for (const core::NetId id : m_vehicles)
+    {
+        core::PlayerId driver = m_locks ? m_locks->holder(id) : core::k_no_player;
+        if (const auto it = m_shown.find(id); driver == core::k_no_player && it != m_shown.end())
+        {
+            driver = it->second.driver;
+        }
+        UObject* vehicle = m_entities->actor(id);
+        UObject* seat = live_actor(vehicle) ? driver_seat(vehicle) : nullptr;
+        if (driver == core::k_no_player || driver == m_local || !seat || seated.contains(driver))
+        {
+            continue;
+        }
+        m_puppets.seat(driver, seat);
+        seated.insert(driver);
+    }
+    for (const core::PlayerId player : m_seated)
+    {
+        if (!seated.contains(player))
+        {
+            m_puppets.seat(player, nullptr);
+        }
+    }
+    m_seated = std::move(seated);
 }
 
 void VehicleShare::read_mine(double now)
