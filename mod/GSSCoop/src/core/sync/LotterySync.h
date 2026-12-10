@@ -46,8 +46,4 @@ struct LotteryRedraw
 
 LotteryRedraw lottery_redraw(const std::optional<LotteryScreenMsg>& shown, const LotteryScreenMsg& host);
 
-// A running round never shows 0 seconds on a client, so its own machine has no timer end to act on; the
-// host's finished state comes in the same message as its 0.
-LotteryScreenMsg lottery_for_client(LotteryScreenMsg host);
-
 } // namespace gsscoop::core

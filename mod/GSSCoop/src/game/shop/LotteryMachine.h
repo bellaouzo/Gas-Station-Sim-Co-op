@@ -33,7 +33,6 @@ void redraw_lottery(RC::Unreal::UObject* machine, const core::LotteryScreenMsg& 
 
 // The section the machine stands in (MachineMapName); empty if unreadable.
 std::string lottery_map(RC::Unreal::UObject* machine);
-bool set_lottery_seconds(RC::Unreal::UObject* machine, int seconds);
 std::string lottery_text(const core::LotteryScreenMsg& msg);
 
 } // namespace gsscoop::game

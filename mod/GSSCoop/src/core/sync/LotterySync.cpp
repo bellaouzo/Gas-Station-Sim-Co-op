@@ -49,13 +49,4 @@ LotteryRedraw lottery_redraw(const std::optional<LotteryScreenMsg>& shown, const
     return r;
 }
 
-LotteryScreenMsg lottery_for_client(LotteryScreenMsg host)
-{
-    if (host.state == k_lottery_running && host.seconds < 1)
-    {
-        host.seconds = 1;
-    }
-    return host;
-}
-
 } // namespace gsscoop::core

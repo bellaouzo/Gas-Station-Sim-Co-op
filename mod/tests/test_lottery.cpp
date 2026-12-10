@@ -48,12 +48,3 @@ TEST(lottery_redraws_only_what_changed)
     r = lottery_redraw(running(30), host);
     CHECK(r.page && r.choice && !r.state);
 }
-
-TEST(lottery_running_round_never_reaches_zero_on_a_client)
-{
-    CHECK(lottery_for_client(running(0)).seconds == 1);
-    CHECK(lottery_for_client(running(12)).seconds == 12);
-    auto finished = running(0);
-    finished.state = 2;
-    CHECK(lottery_for_client(finished).seconds == 0);
-}

@@ -1,6 +1,6 @@
 #pragma once
-// Lottery machine rows: unlock its section, sell a ticket, run the round's timer down. They act on the host's
-// machine; LotteryShare carries the result to the clients.
+// Lottery machine rows: unlock its section and sell a ticket. They act on the host's machine; LotteryShare
+// carries the result to the clients.
 #include "game/engine/CachedObject.h"
 #include "ToolSet.h"
 
@@ -23,7 +23,6 @@ class LotteryTools final : public ToolSet
   private:
     ToolResult unlock(const ToolContext& ctx);
     ToolResult sell_ticket(const ToolContext& ctx);
-    ToolResult end_soon(const ToolContext& ctx);
 
     BuildingTools& m_building;
     CachedObject m_machine;

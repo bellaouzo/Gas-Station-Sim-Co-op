@@ -40,7 +40,7 @@ void LotteryShare::routes(SyncRouter& router)
     router.on<core::LotteryScreenMsg>([this](SyncContext&, core::PlayerId, const core::LotteryScreenMsg& m) {
         if (m_running && !host())
         {
-            m_host = core::lottery_for_client(m);
+            m_host = m;
             m_poll.reset();
         }
     });
@@ -184,7 +184,7 @@ void LotteryShare::client_tick(SyncContext& ctx)
         }
         return;
     }
-    // Written every poll: this machine's own timer keeps counting between the host's messages.
+    // Written every poll: this machine's own round timer keeps counting between the host's messages.
     write_lottery(found, *m_host);
     const core::LotteryRedraw what = core::lottery_redraw(m_shown, *m_host);
     if (!what.any())

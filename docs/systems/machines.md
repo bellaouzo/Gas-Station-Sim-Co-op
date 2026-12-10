@@ -76,10 +76,10 @@ Saved:
 
 | Where | Type | Meaning | Owner | Changes when |
 |---|---|---|---|---|
-| `LotteryState` (0x05C8) | `eLotteryState` | Ready, running or finished | host | Start (in `Lottery_WBP_C`), timer end, `FinishLottery`, `CancelLottery` |
+| `LotteryState` (0x05C8) | `eLotteryState` | Ready, running or finished | host | Start (in `Lottery_WBP_C`), `FinishLottery`, `CancelLottery` |
 | `LotteryPreset` (0x05CC) | int32 | Row of `DT_LotteryMachine` | host | Left and right buttons, `SetLotteryParameters` |
 | `CurrentEarnings` (0x05D0) | float | Ticket money taken this round | host | `BuyTicket` *(hypothesis)* |
-| `CurrentTimeInSeconds` (0x05D4) | int32 | Time left in the round | host | The machine's timer (`LotteryMachine_BP_C` tick and `K2_SetTimerDelegate`, `UpdateTime`) |
+| `CurrentTimeInSeconds` (0x05D4) | int32 | Time the round has run, counting up (seen in game) | host | The machine's timer (`LotteryMachine_BP_C` tick and `K2_SetTimerDelegate`, `UpdateTime`) |
 | `CurrentNameIndex` (0x05D8) | int32 | Winner name shown | host | `Lottery_WBP_C:UpdateWinState` (`RandomInteger`) *(hypothesis: the result is stored here)* |
 | `HappyAngryMultiplier` (0x05DC) | float | Popularity effect of the round | host | Preset; read by `Lottery_WBP_C` |
 | `MachineMapName` (0x05E0) | FName | The sector sublevel the machine is in (`CheckOpenedSection`) | level data | Never |
@@ -124,7 +124,7 @@ All of this comes from the call lists in `bytecode/`: no order or arguments are 
 2. **Choosing a preset.** The left and right buttons step `CurrentParametersIndex` through `DT_LotteryMachine` rows (`GetDataTableRowNames`, `GetDataTableRowFromName`). `ChangeLotteryParameters` shows the prize, the price and the popularity effect, and calls `LotteryMachine:SetLotteryParameters`. `UpdateStartButton` enables the start button with `GSSPlayerState:HasEnoughMoney`.
 3. **Starting** (the start button, then the yes and no confirm): the ubergraph calls `GSSPlayerState:SubtractMoney`, probably for the prize or a stake *(hypothesis)*. `OnLotteryStart` then fires, `LotteryPrize_WBP_C` shows the prize, and the BP turns its neon on.
 4. **Customers.** `GoToLotteryRelax_C` reads `LotteryState`. With no machine, or no running round, it ends at once: the traces show `FinishBeginTask(TaskState=TaskIgnore)`. `TakeLotteryTicket_C` queues (`AddToQueue`), plays the ticket montage, calls `LotteryMachine:BuyTicket` (native, called from bytecode), then waits for `OnLotteryFinish` or `IgnoreTaskOnCancelLottery` (`OnLotteryCancel`). `BuyTicket` probably adds `Price` to `CurrentEarnings` and rolls `Chance` *(hypothesis; `rng.md`)*.
-5. **End.** The timer counts `CurrentTimeInSeconds` down. Then, or when the end button is pressed, `Lottery_WBP_C` calls `LotteryMachine:FinishLottery`. On a win, `OnLotteryWin` triggers `LotteryMachine_BP_C:LotteryWin` (the `NS_Lottery_Win` effect, `SFX_Male` or `SFX_Female`) and `Lottery_WBP_C:UpdateWinState` picks a winner name with `RandomInteger`. `UpdateSummaryValue` and `UpdateEarnings` show the totals. The payout of `CurrentEarnings` (yield `LOTTERY`) and the popularity change (`ERenown_Reasons::LOTTERY`, `HappyAngryMultiplier`) are native, inside `FinishLottery` *(hypothesis)*.
+5. **End.** The timer counts `CurrentTimeInSeconds` up, the time the round has run. When the end button is pressed, `Lottery_WBP_C` calls `LotteryMachine:FinishLottery`. On a win, `OnLotteryWin` triggers `LotteryMachine_BP_C:LotteryWin` (the `NS_Lottery_Win` effect, `SFX_Male` or `SFX_Female`) and `Lottery_WBP_C:UpdateWinState` picks a winner name with `RandomInteger`. `UpdateSummaryValue` and `UpdateEarnings` show the totals. The payout of `CurrentEarnings` (yield `LOTTERY`) and the popularity change (`ERenown_Reasons::LOTTERY`, `HappyAngryMultiplier`) are native, inside `FinishLottery` *(hypothesis)*.
 6. **Cancel.** The cancel button calls `LotteryMachine:CancelLottery`, which fires `OnLotteryCancel`. Whether the money comes back is unknown.
 
 ### Popcorn machine (Drive-In Cinema DLC)
@@ -162,13 +162,12 @@ What this means on a joined client today *(hypothesis until traced)*:
 The design treats the machine's screen as one shared screen, because the dumps don't show which button pays or which one the yes and no confirm:
 - **Client presses.** All seven `Lottery_WBP_C` button handlers are blocked on a client and sent as action 150 with the button's index. The host checks the same button is enabled on its own screen and runs the same handler there, so the game's own checks, `SubtractMoney`, `SetLotteryParameters`, `CancelLottery` and `FinishLottery` run once, in the host's game. The host logs the machine before and after each replayed press.
 - **Host screen.** Every 0.25 s the host reads its machine's six fields and its screen's page (`WidgetSwitcher_0.ActiveWidgetIndex`) and preset choice (`CurrentParametersIndex`), and broadcasts `LotteryScreen` when any changed, and to joiners.
-- **Client screen.** Every 0.25 s the client writes the host's values into its own machine, so its own timer can't drift. A running round never shows less than 1 second there, so nothing on the client sees its timer end. When the round's state changes it runs the load path (`UpdateMachineStateAfterLoad`, `LotteryPrize_WBP_C:UpdatePrizeStateAfterLoad`) and `LightOn` or `LightOff`. Then it sets the page, runs `ChangeLotteryParameters` for a new choice while ready, and `UpdateTime`, `UpdateEarnings` and `UpdateSummaryValue` for those changes. The fields are written again after the redraw, which may call `SetLotteryParameters` itself.
-- **Host tools.** `lottery:unlock` buys the section named by the machine's `MachineMapName`, or the first unlockable map with "lottery" in its name (the map list goes to UE4SS.log if none). `lottery:ticket` calls `BuyTicket` on a running round, and `lottery:end` sets the timer to 5 seconds.
+- **Client screen.** Every 0.25 s the client writes the host's values into its own machine, so its own timer can't drift. When the round's state changes it runs the load path (`UpdateMachineStateAfterLoad`, `LotteryPrize_WBP_C:UpdatePrizeStateAfterLoad`) and `LightOn` or `LightOff`. Then it sets the page, runs `ChangeLotteryParameters` for a new choice while ready, and `UpdateTime`, `UpdateEarnings` and `UpdateSummaryValue` for those changes. The fields are written again after the redraw, which may call `SetLotteryParameters` itself.
+- **Host tools.** `lottery:unlock` buys the section named by the machine's `MachineMapName`, or the first unlockable map with "lottery" in its name (the map list goes to UE4SS.log if none). `lottery:ticket` calls `BuyTicket` on a running round.
 
-Unknowns the first test answers:
+Tested on 2026-12-09: presses from either player, the shared screen, stake, tickets and payout work. The timer counts up, so a round runs until a player ends it. Still open:
 - Whether a replayed handler works with the host player away from the machine. The ubergraph reads `WidgetInteractionComponent:GetHoveredWidgetComponent`; if a handler checks it, the host's log shows the press with no change.
 - Whether `UpdateMachineStateAfterLoad` on a client starts anything (a notification, the round's sound) beyond the redraw.
-- Whether the timer ends a round by itself on the host or waits for the end button.
 
 ## Hook points
 

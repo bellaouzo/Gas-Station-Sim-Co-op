@@ -194,15 +194,10 @@ std::string lottery_map(UObject* machine)
     return map ? narrow(map->ToString()) : std::string();
 }
 
-bool set_lottery_seconds(UObject* machine, int seconds)
-{
-    return k_seconds.set(machine, seconds);
-}
-
 std::string lottery_text(const core::LotteryScreenMsg& msg)
 {
     static constexpr const char* k_states[] = {"ready", "running", "finished"};
-    return std::format("{}, preset {}, {}s left, earnings {:.2f}, page {}, choice {}",
+    return std::format("{}, preset {}, {}s running, earnings {:.2f}, page {}, choice {}",
                        msg.state < 3 ? k_states[msg.state] : "?", msg.preset, msg.seconds, msg.earnings, msg.page,
                        msg.choice);
 }
