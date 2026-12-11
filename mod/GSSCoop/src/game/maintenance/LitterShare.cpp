@@ -27,6 +27,14 @@ std::string where(const core::Vec3& v)
     return std::format("({:.0f}, {:.0f}, {:.0f})", v.x, v.y, v.z);
 }
 
+// How big a graffiti decal is drawn, for comparing the host's with a copy.
+std::string graffiti_size(const core::LitterRecord& r)
+{
+    const core::LitterDecal& d = *r.decal;
+    return std::format("scale ({:.2f}, {:.2f}, {:.2f}), decal scale ({:.2f}, {:.2f}, {:.2f}), size {}", r.scale.x,
+                       r.scale.y, r.scale.z, d.decal_scale.x, d.decal_scale.y, d.decal_scale.z, where(d.decal_size));
+}
+
 } // namespace
 
 void LitterShare::install(HookRegistry&)
@@ -113,7 +121,7 @@ void LitterShare::host_scan(SyncContext& ctx, const std::vector<core::LitterSeen
         core::LitterRecord record = s.record;
         if (record.decal)
         {
-            name_wall(s.handle, *record.decal);
+            name_wall(s.handle, record);
         }
         m_table.put(id, record);
         m_table.bind(id, s.handle);
@@ -131,17 +139,16 @@ void LitterShare::host_scan(SyncContext& ctx, const std::vector<core::LitterSeen
     }
 }
 
-void LitterShare::name_wall(core::EntityHandle handle, core::LitterDecal& decal)
+void LitterShare::name_wall(core::EntityHandle handle, core::LitterRecord& record)
 {
+    core::LitterDecal& decal = *record.decal;
     if (UObject* actor = m_actors.actor(handle))
     {
         find_wall(actor, decal);
     }
-    log_info(k_system, decal.has_wall ? std::format("graffiti look: material {}, sort order {}{}, on the wall at {}",
-                                                    decal.array_index, decal.sort_order, decal.fake ? ", fake" : "",
-                                                    where(decal.wall_pos))
-                                      : std::format("graffiti look: material {}, sort order {}{}, on no wall",
-                                                    decal.array_index, decal.sort_order, decal.fake ? ", fake" : ""));
+    const std::string wall = decal.has_wall ? "on the wall at " + where(decal.wall_pos) : "on no wall";
+    log_info(k_system, std::format("graffiti look: material {}, sort order {}{}, {}, {}", decal.array_index,
+                                   decal.sort_order, decal.fake ? ", fake" : "", graffiti_size(record), wall));
 }
 
 void LitterShare::client_scan(SyncContext& ctx, const std::vector<core::LitterSeen>& seen)
@@ -189,6 +196,10 @@ void LitterShare::client_bind(const std::vector<core::LitterSeen>& seen)
         {
             m_table.bind(id, handle_of(obj));
             ++spawned;
+            if (record.decal)
+            {
+                log_info(k_system, std::format("graffiti {} made here, {}", id, graffiti_size(litter_record(obj))));
+            }
         }
     }
     m_spawned += spawned;

@@ -205,6 +205,7 @@ TEST(litter_graffiti_look_rides_with_the_spawn)
 {
     LitterRecord r = at(k_graffiti, 10.f);
     r.decal = graffiti();
+    r.scale = {1.f, 3.f, 3.f}; // Dennis's spawn scale
     const LitterSpawnMsg msg = spawn_msg(4, r, 0);
     CHECK(msg.valid());
     CHECK_EQ(msg.decal.size(), std::size_t{1});
@@ -214,9 +215,12 @@ TEST(litter_graffiti_look_rides_with_the_spawn)
     if (back)
     {
         const LitterRecord copy = record_of(*back);
+        CHECK_EQ(copy.scale.y, 3.f);
+        CHECK_EQ(copy.scale.z, 3.f);
         CHECK(copy.decal.has_value());
         if (copy.decal)
         {
+            CHECK_EQ(copy.decal->decal_size.y, 128.f);
             CHECK_EQ(copy.decal->array_index, 5);
             CHECK_EQ(copy.decal->red, 0.25f);
             CHECK_EQ(copy.decal->decal_rot.yaw, 90.f);

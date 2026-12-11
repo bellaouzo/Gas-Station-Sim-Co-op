@@ -79,7 +79,7 @@ Static unless a trace is named. No trace yet has a storm, Dennis or a bus; Joel'
 | Whether and when a storm, Dennis or a bus comes | host | Minute ticks blocked |
 | Storm running and ending | host | Spawn the host's `Event_SandstormSpawn_C`; end their copy when the host's ends |
 | Which ruins appear | host | `SelectSandPiles` blocked; `TrySpawnRuin` on the host's spawners; remove ruins the host no longer has |
-| Graffiti place, material and wall | host | The litter sync spawns a copy with the host's `ArrayIndex`, colour, decal transform and sort order, and lists it on the wall |
+| Graffiti place, material and wall | host | The litter sync spawns a copy with the host's `ArrayIndex`, colour, actor scale (1, 3, 3 from `Decalspawn`), decal transform and sort order, and lists it on the wall |
 | Cleaning or painting over graffiti | the cleaning player's machine, then the host | The litter sync's clean action (40) |
 | Bus, driver and tourists | host (AI) | Replicas through the customer sync |
 
@@ -111,7 +111,7 @@ Generic pieces: neither table fits. `SpawnEvent` is static, its controller argum
 - [ ] **Storm on a client:** does `SpawnEvent` with the client's controller and the host's `FGSSEventTime` show the storm, and does the client's copy end within a game minute of the host's? Log lines: `started the host's Event_SandstormSpawn_C` and `host's Event_SandstormSpawn_C ended`. If the storm never shows, trace the host's `Event_SandstormSpawn_C:InitializeEvent` with `[Params]` on it and `SandstormSpawner_BP_C:EnableSandstorm`.
 - [ ] **What ends the storm:** the client's ending relies on zeroing `CurrentTime` and `MaxTime` *(hypothesis: the minute tick compares them with the clock with `LessEqual_IntInt`)*. A host trace of a whole storm with `GSSEvent:SetCurrenTime` and `GSSEvent:FinishEvent` settles it.
 - [ ] **TrySpawnRuin:** does it always spawn on an empty spawner? Log line on the client: `TrySpawnRuin made none`.
-- [x] **Graffiti look through the litter sync:** done (`maintenance.md`, "Implemented: graffiti look"). Still to check in game: the client copy shows the same tag as the host's (log `graffiti look: material N` on the host), and painting the wall on either machine clears it on both. If the copy's material differs, `DenisDecal_C:ReceiveBeginPlay` rolls even with `ArrayIndex` set; trace it with `[Params]` on `KismetMathLibrary:RandomIntegerInRange`.
+- [x] **Graffiti look through the litter sync:** done (`maintenance.md`, "Implemented: graffiti look"). Still to check in game: the client copy shows the same tag at the same size as the host's (the host's `graffiti look: material N, ..., scale (...)` against the client's `graffiti N made here, scale (...)`), and painting the wall on either machine clears it on both. If the copy's material differs, `DenisDecal_C:ReceiveBeginPlay` rolls even with `ArrayIndex` set; trace it with `[Params]` on `KismetMathLibrary:RandomIntegerInRange`.
 - [ ] **What `Fake` marks:** a fake decal is not reported as cleaned by a client, on the guess that it removes itself (`DestroySelf`, the timer in its ubergraph). A host trace of Dennis spraying with `DenisDecal_C:DestroySelf` and `DenisDecal_C:ReceiveBeginPlay` settles it.
 - [ ] **Dennis himself:** spawned with `SpawnAIFromClass`; whether `StartAI` runs for him, so the customer sync shows him on clients, is unknown. Graffiti appears either way.
 - [ ] **Broom and employees on graffiti:** `maintenance.md` leaves open whether anything but painting removes it.

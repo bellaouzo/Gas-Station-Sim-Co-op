@@ -39,13 +39,10 @@ core::Vec3 scale_of(UObject* actor)
                         : core::Vec3{1.f, 1.f, 1.f};
 }
 
-void set_scale(UObject* actor, const core::Vec3& scale)
+bool set_scale(UObject* actor, const core::Vec3& scale)
 {
     FunctionCall set(actor, STR("SetActorScale3D"));
-    if (set.set<core::Vec3>("NewScale", scale))
-    {
-        set.invoke();
-    }
+    return set.set<core::Vec3>("NewScale3D", scale) && set.invoke();
 }
 
 bool unit_scale(const core::Vec3& s)
@@ -120,9 +117,12 @@ UObject* LitterActors::spawn(UWorld* world, const core::LitterRecord& record)
     {
         return nullptr;
     }
-    if (!unit_scale(record.scale))
+    // Dennis spawns his graffiti at scale (1, 3, 3), so without this the copy is a third of the size.
+    if (!unit_scale(record.scale) && !set_scale(obj, record.scale))
     {
-        set_scale(obj, record.scale);
+        log_warn("litter",
+                 std::format("could not scale the {} copy to ({:.2f}, {:.2f}, {:.2f})",
+                             short_class_name(record.item_class), record.scale.x, record.scale.y, record.scale.z));
     }
     if (record.decal && record.decal->has_wall && !add_to_wall(obj, *record.decal))
     {
