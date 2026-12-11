@@ -1,10 +1,12 @@
 #pragma once
-// Random world events the host rolls: running GSSEvents and sandstorm ruins
+// Random world events the host rolls: running GSSEvents, sandstorm ruins and Dennis
 // (docs/systems/events.md); part of the Message variant.
+#include "Checks.h"
 #include "core/Types.h"
 #include "MsgType.h"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <tuple>
@@ -67,6 +69,49 @@ struct RuinStateMsg
         }
         return true;
     }
+};
+
+// Dennis (Customer_Denis_C), the graffiti artist Event_Denis_C sends, on the host. His poses and montages
+// follow as AiTransforms and CustomerMontage under the same id. Sent when he appears and to joiners.
+struct DennisSpawnMsg
+{
+    static constexpr MsgType k_type = MsgType::DennisSpawn;
+    static constexpr Direction k_dir = Direction::ToClient;
+    NetId id{k_no_entity};
+    std::string pawn_class;
+    Vec3 pos;
+    Rot3 rot;
+
+    static constexpr auto k_fields =
+        std::tuple{&DennisSpawnMsg::id, &DennisSpawnMsg::pawn_class, &DennisSpawnMsg::pos, &DennisSpawnMsg::rot};
+    bool valid() const { return id != k_no_entity && !pawn_class.empty() && plausible_pos(pos) && finite_rot(rot); }
+};
+
+struct DennisGoneMsg
+{
+    static constexpr MsgType k_type = MsgType::DennisGone;
+    static constexpr Direction k_dir = Direction::ToClient;
+    NetId id{k_no_entity};
+
+    static constexpr auto k_fields = std::tuple{&DennisGoneMsg::id};
+    bool valid() const { return id != k_no_entity; }
+};
+
+inline constexpr std::size_t k_max_sound_path = 255;
+
+// A voice line the host's Dennis started: Customer_Denis_C:DenisSounds (on_pawn) or Dennis_Animbp_C:PlaySound.
+struct DennisSoundMsg
+{
+    static constexpr MsgType k_type = MsgType::DennisSound;
+    static constexpr Direction k_dir = Direction::ToClient;
+    NetId id{k_no_entity};
+    std::string sound; // object path of the USoundBase
+    bool interrupt{};
+    bool on_pawn{};
+
+    static constexpr auto k_fields =
+        std::tuple{&DennisSoundMsg::id, &DennisSoundMsg::sound, &DennisSoundMsg::interrupt, &DennisSoundMsg::on_pawn};
+    bool valid() const { return id != k_no_entity && !sound.empty() && sound.size() <= k_max_sound_path; }
 };
 
 } // namespace gsscoop::core

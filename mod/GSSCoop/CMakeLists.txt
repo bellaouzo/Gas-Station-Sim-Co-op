@@ -44,6 +44,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CustomerRoster.cpp
     src/core/sync/CustomerTasks.cpp
     src/core/sync/DecorationSync.cpp
+    src/core/sync/DennisSync.cpp
     src/core/sync/DeliveryStatus.cpp
     src/core/sync/DriveOwner.cpp
     src/core/sync/DeliverySync.cpp
@@ -195,6 +196,9 @@ add_library(${TARGET} SHARED
     src/game/engine/ReplicaSpawn.cpp
     src/game/engine/ScriptDump.cpp
 
+    src/game/events/DennisActors.cpp
+    src/game/events/DennisClient.cpp
+    src/game/events/DennisShare.cpp
     src/game/events/EventShare.cpp
     src/game/events/GameEvents.cpp
 
