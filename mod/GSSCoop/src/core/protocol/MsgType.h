@@ -16,6 +16,7 @@ enum class MsgType : std::uint8_t
     PlayerTransform = 10,
     EntityBind = 20,
     EntityGone = 21,
+    EntitiesSynced = 22,
     MoneyState = 30,
     MoneyDelta = 31,
     MoneyPopup = 32,

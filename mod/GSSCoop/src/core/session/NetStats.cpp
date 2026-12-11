@@ -33,6 +33,8 @@ const char* known_name(MsgType type)
         return "EntityBind";
     case MsgType::EntityGone:
         return "EntityGone";
+    case MsgType::EntitiesSynced:
+        return "EntitiesSynced";
     case MsgType::MoneyState:
         return "MoneyState";
     case MsgType::MoneyDelta:

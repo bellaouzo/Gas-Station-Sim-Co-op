@@ -36,16 +36,20 @@ Hashes are FNV-1a 64 (`core/Hash.h`) folded to 32 bits. They only need to tell t
 
 | Part | Sent again | On the client |
 |---|---|---|
-| entities | `EntityBind` for every entity | A bind that matches the id's current description and still has a live actor is skipped. Others are rebound as on joining. Entities the client has and the host doesn't are not removed |
+| entities | `EntityBind` for every entity, then `EntitiesSynced` | A bind that matches the id's current description and still has a live actor is skipped. Others are rebound as on joining. Then ids the client has and the host didn't send are dropped, as if by `EntityGone` |
 | money | `MoneyState` | Same as any balance broadcast |
 | time | `TimeSync` | Snaps only if 2 or more minutes off, as always |
 | shelves | `ShelfContents` for every shelf | Full replacement, as on joining |
 | warehouse | `WarehouseContents` | Full replacement, as on joining |
 | fuel tank | `TankLevel` | Same as any level broadcast |
 
+The binds go out in id order with nothing between them and `EntitiesSynced{count}`, and the reliable channel keeps that order, so the client's last `count` binds are exactly the host's table at that moment. Anything the host added or removed before then reached the client first; anything after comes after. The client only drops ids when those last binds are `count` long and ascending; otherwise it logs a warning and keeps everything. A client's entity table only holds ids from the host's `EntityBind`, so there are no ids of its own to protect.
+
 ## Log lines
 
 - Client, warning: `out of sync with the host on <parts>: <values>; asking for them again`.
 - Client, warning: `<parts> still differ after 3 resyncs; not asking again until they match`.
 - Host, info: `player N is out of sync on <parts>; sending them again`.
+- Client, info, after an entities resync: `resync: the host has N entities; dropped K it doesn't have, e.g. path 12, placed 40`.
+- Client, warning: `the host resent N entities but they didn't arrive as one list; keeping the ones it didn't name`.
 - The state dump shows how many digests were compared and resyncs asked for or sent.

@@ -113,6 +113,7 @@ void EntityRegistry::start(core::Role role)
 void EntityRegistry::stop()
 {
     m_table.clear();
+    m_run.clear();
     m_actors.clear();
     m_outgoing.clear();
     m_tracked.clear();
@@ -208,6 +209,7 @@ void EntityRegistry::rescan()
 core::MessageList EntityRegistry::snapshot() const
 {
     core::MessageList out;
+    // in id order, which BindRun checks
     for (const core::NetId id : m_table.ids())
     {
         if (const auto* d = m_table.desc(id))
@@ -229,6 +231,7 @@ void EntityRegistry::on_bind(const core::EntityBindMsg& bind)
     {
         return;
     }
+    m_run.bound(bind.id, m_table.size() + (m_table.desc(bind.id) ? 0 : 1));
     // A resync sends every bind again; unbinding a live match would leave the id without an actor until the
     // next resolve, so messages for it in between would be dropped.
     const core::EntityDesc* known = m_table.desc(bind.id);
@@ -246,6 +249,29 @@ void EntityRegistry::on_gone(core::NetId id)
 {
     m_table.remove(id);
     m_actors.erase(id);
+}
+
+void EntityRegistry::on_synced(std::uint32_t count)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    const auto extra = m_run.finish(m_table.ids(), count);
+    if (!extra)
+    {
+        log_warn("entities", std::format("the host resent {} entities but they didn't arrive as one list; "
+                                         "keeping the ones it didn't name",
+                                         count));
+        return;
+    }
+    const std::string examples = extra->empty() ? "" : ", e.g. " + core::kinds_and_ids(m_table, *extra, 3);
+    for (const core::NetId id : *extra)
+    {
+        on_gone(id);
+    }
+    log_info("entities", std::format("resync: the host has {} entities; dropped {} it doesn't have{}", count,
+                                     extra->size(), examples));
 }
 
 void EntityRegistry::bind_local(core::NetId id, UObject* actor)

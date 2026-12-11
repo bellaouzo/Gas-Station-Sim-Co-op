@@ -5,6 +5,7 @@
 #include "core/Version.h"
 #include "StubTransport.h"
 
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -36,6 +37,21 @@ TransportEvent connected(PeerId peer)
 TransportEvent received(PeerId peer, const Message& msg)
 {
     return TransportEvent{TransportEvent::Kind::Received, peer, encode(msg)};
+}
+
+// what the client's registry does with an EntityBind
+void client_bind(EntityTable& table, BindRun& run, NetId id)
+{
+    table.put(id, EntityDesc{EntityKind::Path, "/Game/X.X:PersistentLevel.A_" + std::to_string(id), {}});
+    run.bound(id, table.size());
+}
+
+void client_binds(EntityTable& table, BindRun& run, const std::vector<NetId>& ids)
+{
+    for (const NetId id : ids)
+    {
+        client_bind(table, run, id);
+    }
 }
 
 } // namespace
@@ -169,4 +185,80 @@ TEST(entity_session_host_targets_one_player_and_client_emits_events)
     CHECK(gone && std::holds_alternative<EntityGoneMsg>(*gone->msg));
     client.broadcast(EntityGoneMsg{1}); // clients can't broadcast
     CHECK(client_net.sent.size() == 1); // only the Hello
+}
+
+TEST(bind_run_drops_ids_the_host_no_longer_has)
+{
+    EntityTable table;
+    BindRun run;
+    client_binds(table, run, {1, 2, 3, 4, 5});
+    run.finish(table.ids(), 5);
+    // the host dropped 2 and 4 but the client never heard; 6 is new
+    client_binds(table, run, {1, 3, 5, 6});
+    const auto extra = run.finish(table.ids(), 4);
+    CHECK(extra.has_value());
+    CHECK_EQ(*extra, (std::vector<NetId>{2, 4}));
+    table.put(4, EntityDesc{EntityKind::Placed, "/Game/Props/Pump.Pump_C", {}});
+    CHECK_EQ(kinds_and_ids(table, *extra, 3), std::string("path 2, placed 4"));
+    CHECK_EQ(kinds_and_ids(table, *extra, 1), std::string("path 2"));
+}
+
+TEST(bind_run_drops_nothing_when_the_sets_match)
+{
+    EntityTable table;
+    BindRun run;
+    client_binds(table, run, {3, 8, 20});
+    client_binds(table, run, {3, 8, 20});
+    const auto extra = run.finish(table.ids(), 3);
+    CHECK(extra.has_value());
+    CHECK(extra->empty());
+}
+
+TEST(bind_run_counts_only_the_last_binds)
+{
+    EntityTable table;
+    BindRun run;
+    client_binds(table, run, {1, 2, 3, 4});
+    // live binds before the resync: 9 is still on the host, 7 is not
+    client_binds(table, run, {7, 9});
+    client_binds(table, run, {1, 2, 3, 4, 9});
+    const auto extra = run.finish(table.ids(), 5);
+    CHECK(extra.has_value());
+    CHECK_EQ(*extra, std::vector<NetId>{7});
+    CHECK(table.desc(9) != nullptr);
+}
+
+TEST(bind_run_drops_nothing_unless_the_run_is_whole)
+{
+    EntityTable table;
+    BindRun run;
+    client_binds(table, run, {1, 2, 3});
+    CHECK(!run.finish(table.ids(), 4).has_value()); // fewer binds than the host sent
+    client_binds(table, run, {9, 1, 2, 3});
+    CHECK(!run.finish(table.ids(), 4).has_value()); // not ascending, so not one snapshot
+    CHECK(!run.finish(table.ids(), 1).has_value()); // finish starts a new run
+    client_binds(table, run, {1, 2, 3, 9});
+    CHECK(run.finish(table.ids(), 4)->empty());
+}
+
+TEST(bind_run_keeps_a_long_session_bounded)
+{
+    EntityTable table;
+    BindRun run;
+    client_binds(table, run, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
+    for (int i = 0; i < 500; ++i)
+    {
+        client_bind(table, run, static_cast<NetId>(1 + i % 10));
+    }
+    client_binds(table, run, {1, 2, 3, 5, 6, 7, 8, 9, 10});
+    const auto extra = run.finish(table.ids(), 9);
+    CHECK(extra.has_value());
+    CHECK_EQ(*extra, std::vector<NetId>{4});
+}
+
+TEST(entities_synced_roundtrips_to_clients_only)
+{
+    const auto back = decode(encode(EntitiesSyncedMsg{1234}));
+    CHECK(back && std::get_if<EntitiesSyncedMsg>(&*back) && std::get<EntitiesSyncedMsg>(*back).count == 1234);
+    CHECK(direction_of<EntitiesSyncedMsg>() == Direction::ToClient);
 }

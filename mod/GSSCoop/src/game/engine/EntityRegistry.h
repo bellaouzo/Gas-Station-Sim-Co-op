@@ -42,6 +42,8 @@ class EntityRegistry
     // client
     void on_bind(const core::EntityBindMsg& bind);
     void on_gone(core::NetId id);
+    // after a resync's binds: drops ids the host no longer has
+    void on_synced(std::uint32_t count);
     void bind_local(core::NetId id, RC::Unreal::UObject* actor);
 
     std::vector<core::NetId> ids() const { return m_table.ids(); }
@@ -63,6 +65,7 @@ class EntityRegistry
     void log_progress();
 
     core::EntityTable m_table;
+    core::BindRun m_run;
     std::unordered_map<core::NetId, RC::Unreal::FWeakObjectPtr> m_actors;
     core::MessageList m_outgoing;
     std::vector<std::wstring> m_tracked;

@@ -40,4 +40,14 @@ struct EntityGoneMsg
     bool valid() const { return id != k_no_entity; }
 };
 
+// Host, after the EntityBind list of a resync: the last count binds were every entity it has.
+struct EntitiesSyncedMsg
+{
+    static constexpr MsgType k_type = MsgType::EntitiesSynced;
+    static constexpr Direction k_dir = Direction::ToClient;
+    std::uint32_t count{};
+
+    static constexpr auto k_fields = std::tuple{&EntitiesSyncedMsg::count};
+};
+
 } // namespace gsscoop::core

@@ -62,6 +62,26 @@ class EntityTable
     std::unordered_map<EntityHandle, NetId> m_by_handle;
 };
 
+// Client: a resync sends every host id as one unbroken run of EntityBinds, in ascending order, and then
+// EntitiesSynced with the run's length. The last count binds are then the host's whole table, and anything
+// else the client still holds is gone on the host.
+class BindRun
+{
+  public:
+    // table_size: entries after this bind; a run is never longer, so older binds are let go
+    void bound(NetId id, std::size_t table_size);
+    // The ids in have that the run didn't name, or nullopt when the last count binds can't be the run
+    // (too few, or not ascending). Starts a new run either way.
+    std::optional<std::vector<NetId>> finish(const std::vector<NetId>& have, std::uint32_t count);
+    void clear() { m_ids.clear(); }
+
+  private:
+    std::vector<NetId> m_ids;
+};
+
+// "path 12, placed 40" for the first most ids
+std::string kinds_and_ids(const EntityTable& table, const std::vector<NetId>& ids, std::size_t most);
+
 // Nearest candidate within tolerance (same units as pos), or nullopt. Callers pre-filter by class.
 std::optional<std::size_t> match_placed(const Vec3& pos, std::span<const Vec3> candidates, float tolerance);
 

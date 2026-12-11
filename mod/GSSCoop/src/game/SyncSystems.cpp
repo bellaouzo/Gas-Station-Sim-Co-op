@@ -109,6 +109,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         [this](SyncContext&, core::PlayerId, const core::EntityBindMsg& m) { m_entities.on_bind(m); });
     m_router.on<core::EntityGoneMsg>(
         [this](SyncContext&, core::PlayerId, const core::EntityGoneMsg& m) { m_entities.on_gone(m.id); });
+    m_router.on<core::EntitiesSyncedMsg>(
+        [this](SyncContext&, core::PlayerId, const core::EntitiesSyncedMsg& m) { m_entities.on_synced(m.count); });
     for (const Entry& e : m_list)
     {
         e.system->routes(m_router);
@@ -301,10 +303,12 @@ void SyncSystems::resync(SyncContext& ctx, core::PlayerId player, std::uint8_t p
     namespace part = core::digest_part;
     if (parts & part::k_entities)
     {
-        for (const auto& msg : m_entities.snapshot())
+        const auto binds = m_entities.snapshot();
+        for (const auto& msg : binds)
         {
             m_out.to_player(player, msg);
         }
+        m_out.to_player(player, core::EntitiesSyncedMsg{static_cast<std::uint32_t>(binds.size())});
     }
     const std::pair<std::uint8_t, SyncSystem*> systems[] = {{part::k_money, &m_money},
                                                             {part::k_time, &m_clock},

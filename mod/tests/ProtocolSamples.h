@@ -45,6 +45,8 @@ inline std::vector<core::Message> every_message()
         EntityBindMsg{0x01020304u, EntityKind::Placed, "/Game/Props/Pump.Pump_C", pos},
         EntityBindMsg{9, EntityKind::Path, "Station_01:PersistentLevel.Register_2", {}},
         EntityGoneMsg{0xFFFFFFFEu},
+        EntitiesSyncedMsg{412},
+        EntitiesSyncedMsg{0},
         MoneyStateMsg{-1234.75f},
         MoneyDeltaMsg{0.5f},
         MoneyPopupMsg{12.32f, "/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C", 0},

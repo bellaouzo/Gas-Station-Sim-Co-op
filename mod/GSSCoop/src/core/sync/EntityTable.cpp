@@ -1,5 +1,8 @@
 #include "EntityTable.h"
 
+#include <algorithm>
+#include <cstddef>
+
 namespace gsscoop::core
 {
 
@@ -97,6 +100,52 @@ std::vector<NetId> EntityTable::unbound() const
         {
             out.push_back(id);
         }
+    }
+    return out;
+}
+
+void BindRun::bound(NetId id, std::size_t table_size)
+{
+    m_ids.push_back(id);
+    if (m_ids.size() > 2 * table_size + 64)
+    {
+        m_ids.erase(m_ids.begin(), m_ids.end() - static_cast<std::ptrdiff_t>(table_size));
+    }
+}
+
+std::optional<std::vector<NetId>> BindRun::finish(const std::vector<NetId>& have, std::uint32_t count)
+{
+    std::vector<NetId> run;
+    if (count <= m_ids.size())
+    {
+        run.assign(m_ids.end() - static_cast<std::ptrdiff_t>(count), m_ids.end());
+    }
+    const bool whole = run.size() == count &&
+                       std::adjacent_find(run.begin(), run.end(), [](NetId a, NetId b) { return a >= b; }) == run.end();
+    m_ids.clear();
+    if (!whole)
+    {
+        return std::nullopt;
+    }
+    std::vector<NetId> extra;
+    for (const NetId id : have)
+    {
+        if (!std::binary_search(run.begin(), run.end(), id))
+        {
+            extra.push_back(id);
+        }
+    }
+    return extra;
+}
+
+std::string kinds_and_ids(const EntityTable& table, const std::vector<NetId>& ids, std::size_t most)
+{
+    std::string out;
+    for (std::size_t i = 0; i < ids.size() && i < most; ++i)
+    {
+        const EntityDesc* d = table.desc(ids[i]);
+        out += std::string(i ? ", " : "") + (d && d->kind == EntityKind::Placed ? "placed " : "path ") +
+               std::to_string(ids[i]);
     }
     return out;
 }
