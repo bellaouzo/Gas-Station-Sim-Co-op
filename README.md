@@ -10,7 +10,7 @@ Play **Gas Station Simulator** together: one station, one wallet, the same custo
 <!-- Screenshot idea: two players at the same register, or the host and a client side by side,
      with the co-op status bar and a name tag in view. Save it under docs/images/ and link it here. -->
 
-**Status: alpha (0.3.0-alpha).** Hosting and joining work over Steam (invite or room code) or a direct address. Joining loads the host's station, and customers, money, time, shelves and the warehouse are shared, along with the rest of [What syncs](#what-syncs). It has only been tested with two players so far (up to four can connect), and not everything syncs yet.
+**Status: alpha (0.4.0-alpha).** Hosting and joining work over Steam (invite or room code) or a direct address. Joining loads the host's station, and customers, money, time, shelves and the warehouse are shared, along with the rest of [What syncs](#what-syncs). It has only been tested with two players so far (up to four can connect), and not everything syncs yet.
 
 > [!WARNING]
 > This is an early alpha. Back up your saves and expect bugs.
@@ -190,7 +190,7 @@ Current as of protocol 38. Each row can be switched off in the `[Sharing]` part 
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 38 |
+| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 38 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |

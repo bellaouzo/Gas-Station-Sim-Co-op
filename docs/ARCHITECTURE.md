@@ -307,7 +307,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **Fail soft:** a missing class, function or mesh logs once and disables that one feature. Nothing asserts on game state.
 - **Pinned ABI:** `external/RE-UE4SS` is pinned to the UE4SS release that is installed (v4.0.0). Never ship our own `UE4SS.dll`.
 
-## Known limits (0.3.0-alpha)
+## Known limits (0.4.0-alpha)
 
 - Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.
 - Purchases the host can't check (workshops, warehouses, decorations needing blueprint items) still run in the client's own game and are then reported.

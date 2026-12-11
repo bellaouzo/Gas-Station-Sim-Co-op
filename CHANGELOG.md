@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.4.0-alpha] - 2026-12-11
+
+Walls, windows, doors and pillars swapped with the hammer and Dennis the graffiti artist are now shared, graffiti shows at the host's size, and syncing is smoother: steadier movement, polls spread over frames and better LAN connections. Protocol 38, so every player needs 0.4.0-alpha.
+
 ### Added
 - **Walls changed with the hammer:** swapping a wall, window, door or pillar with the hammer now does it for everyone, a client's swap included, and a joiner gets the changed walls. Host tools has an "Unlock hammer (wall editing)" row for the host. Protocol 38 (`WallSwap`, action 133).
 - **Dennis on clients:** the graffiti artist now shows on clients, walking to the same walls, spraying with his smoke and sounds, and going home. A client can hit him and the host's Dennis reacts. Host tools has a "Send Dennis" row. Protocol 38 (`DennisSpawn`, `DennisGone`, `DennisSound`, action 162).
