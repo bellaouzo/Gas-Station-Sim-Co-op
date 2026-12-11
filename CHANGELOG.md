@@ -66,6 +66,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
 
 ### Fixed
+- **New mail notification on clients:** when another player reads a mail, the "new mail" notification on the left of a client's screen now goes away along with the red dot.
 - **Garage and car wash notices on clients:** the "waiting at the garage" and car wash lines on the left now appear when the host's car reaches the lift or bay, not when the customer spawns, and go away when it leaves. A finished notice no longer stays on screen, so a second customer no longer shows two lines.
 - **Cars pulling into the lift or wash bay on clients:** the last small jump into place, which the host's game makes in one frame after the driver gets out, is now eased in, and the client's own car wash no longer snaps the car first.
 - **Registers staffed by a host worker:** a client can no longer start a checkout of a customer one of the host's workers is serving; it gets the game's own "can't use it right now", as on the host. Before, the client's checkout ran and was thrown away. Protocol 33 (`CustomerTask` assistant 255).

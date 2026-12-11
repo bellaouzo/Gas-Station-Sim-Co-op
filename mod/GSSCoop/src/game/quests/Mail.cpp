@@ -134,23 +134,51 @@ int Mail::mark_read(const std::vector<std::string>& mails, double now)
     return changed;
 }
 
-bool Mail::clear_notification(double now)
+UObject* Mail::mail_notification(UObject* manager) const
 {
-    UObject* manager = m_cache.find(L"GSS_NotificationManager_WBP_C", now);
     const RawArray* lines = k_notifications.ptr(manager);
     for (std::int32_t i = 0; lines && lines->data && i < lines->num; ++i)
     {
         UObject* line = reinterpret_cast<UObject* const*>(lines->data)[i];
         const std::uint8_t* type = k_notification_type.ptr(line);
         const std::uint8_t* character = k_notification_character.ptr(line);
-        if (!type || !character || *type != k_show_mail || *character != k_default_character || line->IsUnreachable())
+        if (type && character && *type == k_show_mail && *character == k_default_character && !line->IsUnreachable())
         {
-            continue;
+            return line;
         }
-        FunctionCall remove(manager, STR("RemoveNotification"));
-        return remove.set<UObject*>("Notification", line) && remove.invoke();
     }
-    return false;
+    return nullptr;
+}
+
+bool Mail::clear_notification(double now)
+{
+    UObject* manager = m_cache.find(L"GSS_NotificationManager_WBP_C", now);
+    if (!mail_notification(manager))
+    {
+        return false;
+    }
+    // The game's own way to take a side notification down, as its tasks do; one call per count it shows.
+    for (int i = 0; i < k_max_notification_calls && mail_notification(manager); ++i)
+    {
+        FunctionCall hide(manager, STR("CreateNotification"));
+        if (!hide.set<bool>("bShow", false) || !hide.set<std::uint8_t>("NotificationType", k_show_mail) ||
+            !hide.set<std::uint8_t>("CharacterType", k_default_character) || !hide.invoke())
+        {
+            break;
+        }
+    }
+    // RemoveNotification alone left the line on screen, so it is taken off its box too.
+    if (UObject* line = mail_notification(manager))
+    {
+        FunctionCall remove(manager, STR("RemoveNotification"));
+        if (remove.set<UObject*>("Notification", line))
+        {
+            remove.invoke();
+        }
+        FunctionCall detach(line, STR("RemoveFromParent"));
+        detach.invoke();
+    }
+    return true;
 }
 
 std::string Mail::red_dot_left(const std::vector<std::string>& mails, double now)

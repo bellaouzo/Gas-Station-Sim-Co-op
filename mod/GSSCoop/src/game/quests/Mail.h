@@ -26,6 +26,11 @@ class Mail
     void reset() { m_cache.clear(); }
 
   private:
+    static constexpr int k_max_notification_calls = 20;
+
+    // the "new mail" line of the notification manager, or null
+    RC::Unreal::UObject* mail_notification(RC::Unreal::UObject* manager) const;
+
     SingletonCache m_cache;
 };
 
