@@ -30,6 +30,7 @@ void MailShare::routes(SyncRouter& router)
     router.on<core::MailOpenedMsg>(
         [this](SyncContext&, core::PlayerId from, const core::MailOpenedMsg& m) { on_opened(from, m); });
     router.on<core::MailReadMsg>([this](SyncContext&, core::PlayerId, const core::MailReadMsg& m) { on_read(m); });
+    router.on<core::MailListMsg>([this](SyncContext&, core::PlayerId, const core::MailListMsg& m) { on_list(m); });
 }
 
 void MailShare::start(SyncContext& ctx)
@@ -43,6 +44,8 @@ void MailShare::stop()
 {
     SyncSystem::stop();
     m_sync.reset();
+    m_list.reset();
+    m_host_list.clear();
     m_mail.reset();
     m_poll.reset();
     m_send = false;
@@ -67,19 +70,36 @@ void MailShare::poll(SyncContext& ctx)
     {
         host_learn(local);
     }
-    else if (m_have_host)
+    else
     {
+        add_missing(local, ctx.now);
         // Only after the host's set, so mail read before the session isn't reported again.
-        if (const auto opened = m_sync.opened_here(local); !opened.empty())
+        const auto opened = m_have_host ? m_sync.opened_here(local) : std::vector<std::string>{};
+        if (!opened.empty())
         {
             ctx.out.to_host(core::MailOpenedMsg{opened});
             log_info(k_system, std::format("read here: {}; sent to the host", names(opened)));
         }
     }
     apply(local, ctx.now);
-    if (m_role == core::Role::Host && std::exchange(m_send, false))
+    if (m_role == core::Role::Host)
+    {
+        host_send(ctx, local);
+    }
+}
+
+void MailShare::host_send(SyncContext& ctx, const std::vector<core::MailEntry>& local)
+{
+    if (std::exchange(m_send, false))
     {
         ctx.out.broadcast(core::MailReadMsg{m_sync.read_list()});
+    }
+    // An empty read is a game state not there yet, not mail gone.
+    auto list = local.empty() ? std::nullopt : m_list.changed(local);
+    if (list)
+    {
+        log_info(k_system, std::format("mail list now {} mails; sent to everyone", list->size()));
+        ctx.out.broadcast(core::MailListMsg{std::move(*list)});
     }
 }
 
@@ -126,6 +146,32 @@ void MailShare::apply(const std::vector<core::MailEntry>& local, double now)
     }
 }
 
+void MailShare::add_missing(const std::vector<core::MailEntry>& local, double now)
+{
+    const auto missing = core::missing_mail(local, m_host_list, m_sync);
+    if (missing.empty())
+    {
+        return;
+    }
+    const auto added = m_mail.add(missing, now);
+    if (!added || added->empty())
+    {
+        return;
+    }
+    std::vector<std::string> paths;
+    int unread = 0;
+    for (const auto& m : *added)
+    {
+        paths.push_back(m.mail);
+        unread += m.opened ? 0 : 1;
+    }
+    if (unread > 0)
+    {
+        m_mail.notify(unread, now);
+    }
+    log_info(k_system, std::format("added {} mails the host has: {} ({} unread)", added->size(), names(paths), unread));
+}
+
 void MailShare::on_join(SyncContext& ctx, core::PlayerId id)
 {
     if (!m_running)
@@ -135,7 +181,10 @@ void MailShare::on_join(SyncContext& ctx, core::PlayerId id)
     host_learn(m_mail.read(ctx.now));
     const auto list = m_sync.read_list();
     ctx.out.to_player(id, core::MailReadMsg{list});
-    log_info(k_system, std::format("sent player {} the {} read mails", id, list.size()));
+    auto mails = core::mail_list(m_mail.read(ctx.now));
+    log_info(k_system,
+             std::format("sent player {} the {} read mails and the {} in the list", id, list.size(), mails.size()));
+    ctx.out.to_player(id, core::MailListMsg{std::move(mails)});
 }
 
 void MailShare::on_opened(core::PlayerId from, const core::MailOpenedMsg& m)
@@ -167,6 +216,16 @@ void MailShare::on_read(const core::MailReadMsg& m)
     {
         log_info(k_system, std::format("read elsewhere: {}", names(added)));
     }
+    m_poll.reset();
+}
+
+void MailShare::on_list(const core::MailListMsg& m)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    m_host_list = m.mails;
     m_poll.reset();
 }
 

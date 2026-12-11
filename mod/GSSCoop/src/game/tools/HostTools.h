@@ -14,6 +14,7 @@
 #include "game/ui/HostToolsBridge.h"
 #include "GarageTools.h"
 #include "LotteryTools.h"
+#include "MailTools.h"
 #include "MaintenanceTools.h"
 #include "ProductTools.h"
 #include "SaveTools.h"
@@ -71,11 +72,12 @@ class HostTools
     GarageTools m_garage{m_products};
     LotteryTools m_lottery{m_building};
     ChallengeTools m_challenges;
+    MailTools m_mail;
     CheatTools m_cheats;
     SaveTools m_saves;
-    std::array<ToolSet*, 13> m_sets{&m_economy, &m_products,    &m_building, &m_lottery, &m_customers,
+    std::array<ToolSet*, 14> m_sets{&m_economy, &m_products,    &m_building, &m_lottery, &m_customers,
                                     &m_events,  &m_maintenance, &m_car_wash, &m_garage,  &m_challenges,
-                                    &m_cheats,  &m_world,       &m_saves};
+                                    &m_mail,    &m_cheats,      &m_world,    &m_saves};
     SingletonCache m_singletons;
     core::ToolLog m_log;
     double m_next_publish{};

@@ -1,6 +1,6 @@
 # Quests, events and the tutorial
 
-> **Status:** mapped (static: dumps and bytecode; quest progress not traced yet). Existing traces only show the stat, challenge and achievement calls and the hourly event tick. Quest line sync, mail read state and timed challenges are implemented (see "Implemented: quest lines", "Implemented: mail read state" and "Implemented: challenges"); events and unlock state are not.
+> **Status:** mapped (static: dumps and bytecode; quest progress not traced yet). Existing traces only show the stat, challenge and achievement calls and the hourly event tick. Quest line sync, mail (read state and the host's list) and timed challenges are implemented (see "Implemented: quest lines", "Implemented: mail" and "Implemented: challenges"); events and unlock state are not.
 > **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump/GSS2.hpp`, `GSS2_enums.hpp`, `EOSManagers.hpp`, `bytecode/`), `research/traces/2026-12-01_fuel-up-with-payment.log`, `2026-12-01_register-checkout.log`, `2026-12-01_midnight-day-rollover.log`, `2026-12-01_shelf-restock_warehouse-and-hand.log`, the mod's `ClientAuthority`.
 > **Needed by:** the sync cards in the Trello list Quests, Progression & Achievements; the thief and new-employee rules in `ClientAuthority`; the RNG audit (`rng.md`).
 
@@ -39,7 +39,7 @@ Key findings:
 | Tutorial popups | native, BP | `ATutorialVolume` (`OnOverlapBegin`, `ShowOnce`), `UMinigameTutorialWidget` (`FillTutorialInfo`, `CreateTutorial`), `MiniGames_Tutorial_C`, `WBP_PressForTutorial_C`, `WBP_TutorialQuest_C`, `AGSS_NewHud:AddTutorial`. Data in `UTutorialsDataAsset` (`FTutorialData` per `EGameActivityType`) |
 | Quest HUD | BP widgets | `WBP_QuestHolder_C` (the "Current Tasks" panel *(hypothesis)*; binds the `UQuestSubsystem` delegates), `WBP_QuestInfo_C` (`UQuestInfoWidget`: `SetQuestInfo`, progress bar, +1 animation), `WBP_QuestTip_C`, `Quest_Complited_C`, `AObjectiveMarker` / `ObjectiveMarker_BP_C` (world markers, also used for non-quest items) |
 | Event displays | native, BP | `UEventDisplay` children (`DE_Popularity_C`, `DE_Skippable_C`): the popup when popularity levels up or a building is upgraded. `AGSSGameState:AddEventDisplay`, `UPopularityRewardsDataAsset.RewardPerLevel` (`MapsToUnlock`, `MapsToRemove`, `EventToDisplay`) |
-| Mail | native, BP | `UGSSMail` (`Mail_Uncle_01_C` ... ), sent by quests (`OnMailSend`), opened on the PC (`UPC_Mail:OpenMail`, `OnMailOpened`); history and `Opened` flags in `AGSSGameState.QuestHistory`. See "Implemented: mail read state" |
+| Mail | native, BP | `UGSSMail` (`Mail_Uncle_01_C` ... ), sent by quests (`OnMailSend`), opened on the PC (`UPC_Mail:OpenMail`, `OnMailOpened`); history and `Opened` flags in `AGSSGameState.QuestHistory`. See "Implemented: mail" |
 
 ## State
 
@@ -194,16 +194,16 @@ The station starts in sync because joining loads the host's save. These messages
 
 Hypotheses to confirm in game: the finish actions run inside `FinishObjective` (not a later frame); `SetObjectiveProgress` below the maximum doesn't finish; `FinishObjective` on the client starts the next objective in the same frame or soon after (async loads only delay the catch-up).
 
-### Implemented: mail read state (game/quests)
+### Implemented: mail (game/quests)
 
-`core/sync/MailSync`, `game/quests/MailShare` and `game/quests/Mail`. Setting `[Sharing] CopyHostValues`. Messages `MailRead` (180, host to clients) and `MailOpened` (181, client to host).
+`core/sync/MailSync`, `core/sync/MailListSync`, `game/quests/MailShare` and `game/quests/Mail`. Setting `[Sharing] CopyHostValues`. Messages `MailRead` (180, host to clients), `MailOpened` (181, client to host) and `MailList` (182, host to clients). Host tools row "Add a mail" in `game/tools/MailTools`.
 
 How the game does it (static, from `GSS2.hpp`, the bytecode lists and `2026-12-02_workshop-restore-upgrade.log` 25.983):
 - **The mail list is `AGSSGameState.QuestHistory`** (0x09B0), a `TArray<FQuestHistory>` of `{TSubclassOf<UGSSMail> Mail, FTimeStruct TimeHistory, bool Opened}` (0x20 bytes, `Opened` at 0x18). It is saved as `FGameStateSave.QuestHistory`. A mail is known by its class (`/Game/Blueprints/Events/Mails/Mail_Uncle_01.Mail_Uncle_01_C`), the same on every machine; the time it arrived differs.
 - **Arrival:** quest objectives carry `USendEmailGameAction` (`MailClass`) in their start or finish actions, which fires `GlobalEventSubsystem.OnMailSend`. `WBP_QuestHolder_C:OnMailSend` then calls `GSS_Notification_Manager:CreateNotification` for `ENotificationType::ShowMail` (14), the "new mail" side notification. DLC mails are added by `Gas_Station_1_BP_C:CheckDLCMails` at begin play from the station level (`Array_AddUnique` on `QuestHistory`, then `CreateNotification`).
 - **Reading:** the PC mail tab is native (`UPC_Mail:OpenMail`, `UPC_Mail_Position` with its own copy `MailStruct` and `RefreshImage`, `UPC_Mail_Description:SetDescription`). Opening one sets `Opened` and broadcasts `GlobalEventSubsystem.OnMailOpened(MailClass)`, which `UOpenMailObjective` listens to *(hypothesis: the native body isn't visible; not traced)*.
 - **Red dots:** `UGSSMail.RedDotTag`, `UActionManagerSubsystem:AddRedDotTagIfNotExists` and `AGSS_NewHud.CurrentRedDotTags` look like the PC's red dot for unread mail *(hypothesis)*.
-- **Both machines get the same mail.** Clients don't block game actions; quest catch-up only takes out the paying ones, so `USendEmailGameAction` runs when the client's objective starts or finishes, a little after the host's. DLC mails follow the station level, which comes from the host's save. Mail can differ only while a client's quest line is ahead of the host's (`QuestShare` leaves it alone then) or behind it. The read set is matched by class, so it doesn't matter when or whether the mail arrived: mail read elsewhere is marked read here as soon as it shows up. Adding or removing whole entries to make the host's list authoritative is not done.
+- **Both machines get the same mail.** Clients don't block game actions; quest catch-up only takes out the paying ones, so `USendEmailGameAction` runs when the client's objective starts or finishes, a little after the host's. DLC mails follow the station level, which comes from the host's save. Mail can differ only while a client's quest line is ahead of the host's (`QuestShare` leaves it alone then) or behind it. The read set is matched by class, so it doesn't matter when or whether the mail arrived: mail read elsewhere is marked read here as soon as it shows up. Mail the host has and a client lacks is added on the client (below); mail only a client has is left alone.
 
 Sync:
 - **Both sides** read `QuestHistory` every 0.5 s.
@@ -211,6 +211,12 @@ Sync:
 - **Client:** waits for the host's first `MailRead`, then reports mail its player opens as `MailOpened`. Mail read before the session isn't reported again unless the host hasn't read it.
 - **Applying:** an unread local entry in the station set gets `Opened = true`, as do the entries of an open PC mail list (`RefreshImage` redraws the icon). When no unread mail is left, the `ShowMail` side notification is taken down with the manager's `CreateNotification(bShow=false, ShowMail, DEFAULT)`, the call the game's tasks use for theirs. `RemoveNotification` alone left the line on a client's screen (Joel's test, 2026-12-10), so a line still there afterwards is also removed from its box (`RemoveFromParent`). The objective side needs nothing here: a client's own `OpenMailObjective` is reported through `QuestReport`, and the host's quest state reaches clients through `QuestState`.
 - Red dots aren't changed. If the HUD still lists a marked mail's `RedDotTag` in `CurrentRedDotTags`, `[GSSCoop/mail] the HUD still has red dot ...` is logged once.
+
+Mail list (which mail exists):
+- **Host:** sends `MailList` (each class in its `QuestHistory` once, with its `TimeHistory` and `Opened`; at most 255, the newest kept) when a class joins or leaves the history, and to each joiner right after `MailRead`. Reading a mail isn't a change; that goes through `MailRead`.
+- **Client:** keeps the host's last list and, on each 0.5 s poll, appends the classes its history lacks: the host's arrival time, `Opened` if the host opened it or the station read set has it. This is what `Gas_Station_1_BP_C:CheckDLCMails` does for DLC mail (append to `QuestHistory`, then `CreateNotification(true, ShowMail, DEFAULT)`), and the side notification is shown the same way, once per unread mail added. The array is grown with `GMalloc` like the other in-place arrays. `OnMailSend` isn't broadcast and no `USendEmailGameAction` runs, so no objective starts or finishes and nothing pays; mail has no reward of its own. A class that doesn't load is skipped (`ReplicaSpawner::load_class` logs it once per map) and one that isn't a `GSSMail` is skipped with one error line. One line per batch: `[GSSCoop/mail] added N mails the host has: ... (M unread)`.
+- **Mail only a client has stays.** It comes from that client's own quest line being ahead (its objectives ran there), the host gets the same mail when its line catches up, and the client's quest line may still need it (an `OpenMailObjective`). Taking entries out of an array the game owns is riskier than leaving one extra line in the PC list.
+- Not handled: a PC mail tab open while mail is added shows it only when reopened; red dot tags for added mail aren't set (the DLC path doesn't set them either). If the client's own quest line later sends the same mail natively, whether the game adds a second entry is unknown (*hypothesis: native code adds unique*).
 
 ### Implemented: challenges (game/quests)
 
