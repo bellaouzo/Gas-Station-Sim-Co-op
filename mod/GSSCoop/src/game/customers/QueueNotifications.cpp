@@ -89,7 +89,8 @@ void QueueNotifications::stop()
     m_manager.reset();
     m_tick.reset();
     m_set.clear();
-    m_reverted.clear();
+    m_stuck.clear();
+    m_moved.clear();
     for (Holders* h : {&m_lifts, &m_stations})
     {
         h->found.clear();
@@ -209,16 +210,22 @@ void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t 
     {
         return;
     }
-    const auto last = m_set.find(type);
-    if (last != m_set.end() && last->second == amount)
+    if (const auto after = k_line_amount.get(line); after != amount)
     {
-        if (m_reverted.insert(type).second)
+        if (m_stuck.insert(type).second)
         {
-            log_warn("customers", std::format("HUD notification {} read {} again after it was set to {} (now {}); "
-                                              "set again every tick, logged once",
-                                              line_name(type), *current, amount, k_line_amount.get(line).value_or(-1)));
+            log_warn("customers", std::format("HUD notification {} reads {} right after it was set to {}; logged once",
+                                              line_name(type), after.value_or(-1), amount));
         }
         return;
+    }
+    // The host's game adds or takes one as its own customers come and go.
+    const auto last = m_set.find(type);
+    if (last != m_set.end() && last->second != *current && m_moved.insert(type).second)
+    {
+        log_info("customers",
+                 std::format("the game changed the HUD notification {} from {} to {}; set to {}, logged once",
+                             line_name(type), last->second, *current, amount));
     }
     m_set[type] = amount;
     if (m_logged.insert(type).second || chatty)

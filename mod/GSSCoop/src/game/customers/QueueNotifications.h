@@ -60,7 +60,8 @@ class QueueNotifications final : public SyncSystem
     Holders m_stations;
     std::set<std::uint8_t> m_logged;
     std::map<std::uint8_t, std::int32_t> m_set; // the amount each line was last given
-    std::set<std::uint8_t> m_reverted;          // lines that read another amount again after being set
+    std::set<std::uint8_t> m_stuck;             // lines whose amount didn't change when set
+    std::set<std::uint8_t> m_moved;             // lines the game changed after they were set
 };
 
 } // namespace gsscoop::game
