@@ -19,7 +19,9 @@
 #include "game/customers/WorkerShare.h"
 #include "game/customers/WorkerStats.h"
 #include "game/economy/ClockShare.h"
+#include "game/economy/MoneyPopups.h"
 #include "game/economy/MoneyShare.h"
+#include "game/economy/PopularityShare.h"
 #include "game/economy/StatsShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/events/EventShare.h"
@@ -154,6 +156,8 @@ class SyncSystems
     CustomerShare m_customers;
     VehicleStateShare m_vehicle_states{m_customers};
     CustomerMoods m_moods{m_customers};
+    MoneyPopups m_money_popups;
+    PopularityShare m_popularity{m_actions};
     WorkerFreeze m_workers;
     WorkerShare m_worker_share;
     WorkerStats m_worker_stats{m_worker_share};

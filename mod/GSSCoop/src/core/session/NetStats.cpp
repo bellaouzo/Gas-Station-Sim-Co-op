@@ -37,6 +37,8 @@ const char* known_name(MsgType type)
         return "MoneyState";
     case MsgType::MoneyDelta:
         return "MoneyDelta";
+    case MsgType::MoneyPopup:
+        return "MoneyPopup";
     case MsgType::TimeSync:
         return "TimeSync";
     case MsgType::ShelfContents:

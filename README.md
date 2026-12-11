@@ -109,7 +109,7 @@ Your own saves are safe as a client. Joining backs up your saves before the host
 
 ## What syncs
 
-Current as of protocol 35. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
+Current as of protocol 36. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
 
 ### Players and the session
 
@@ -121,7 +121,7 @@ Current as of protocol 35. Each row can be switched off in the `[Sharing]` part 
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
 | Quests | The host's quest lines, objectives and counts show for everyone. A client's own progress on a player objective (buying, clearing trash, reading a mail) is made in the host's game, and rewards are paid once, by the host. Customers served by a client count once, through the host's game. | none (always on) |
 | Mail | Mail read on the PC by any player is read for everyone, and the new mail notification goes away once nothing is unread. A player who joins later gets the read mail. | `CopyHostValues` |
-| Popularity | The host's popularity level and progress, copied every second; a change the client's own game makes is put back. The number by the cash on a client's HUD follows it, and level-up rewards are paid once, by the host. | `CopyHostValues` |
+| Popularity | The host's popularity level and progress, copied every second; a change the client's own game makes is put back. A client's own littering or hurting a customer costs popularity in the host's game instead, so it counts for everyone. The number by the cash on a client's HUD follows it with the right up or down animation, and level-up rewards are paid once, by the host. | `CopyHostValues` |
 | Desync check | Every 10 s the host sends a summary of money, time, entities, shelves, the warehouse and the fuel tank. A client whose game stays different on a part for two checks logs it and gets that part from the host again. | none (always on) |
 
 ### Customers and money
@@ -130,7 +130,7 @@ Current as of protocol 35. Each row can be switched off in the `[Sharing]` part 
 |---|---|---|
 | Customers | The host's game spawns every customer and car. Clients show the same ones, walking, driving and animating like the host's (walk-ins included), with the same speech bubbles, happy and angry faces and missing-product icons, and know what each is doing and in what order they reached each station. A client can check out the host's customers at its register and fuel them at a pump; the host pays and the customer reacts and leaves on both screens. While a client checks out a host customer, the host's game marks that customer as being served by the client. The money for a client's fuel fill still comes from the client's game, capped by the host at twice the litres times its own price. With `ShareCustomers=off` each player gets their own customers instead. | `ShareCustomers`, `ServeSharedCustomers`, `RepeatHostEvents` |
 | Customer cars | A parked car's doors, fuel cap and hood can be used on every machine, and its lamps, alarm and open hood match the host's. | `ShareCustomers` |
-| Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone. | `ShareMoney` |
+| Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone, and the "+$" popup for each customer's payment shows on every screen. | `ShareMoney`, `ShareCustomers` for the popup |
 | Station stats | The host's register, fuel and garage earnings, fuel spent, money earned and spent, and throw record are copied to everyone. What a client's own game adds is sent to the host and counted once, and a client's stat counters (register, lockpicking, painting, decorations) also count in the host's challenges. | `ShareStats` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Watching checkouts and fill-ups | The player at a register or pump streams its belt products and counts (or litres) through the host. Everyone else sees look-only copies of the products on their own counter, the counts under the player's name tag, and the player facing the station. | `ShowOtherPlayers` |
@@ -176,6 +176,7 @@ Current as of protocol 35. Each row can be switched off in the `[Sharing]` part 
 - **What tools do.** Other players' tools show in their hands and move when used, but tool effects beyond trash, dirt and wall paint stay in the user's own game.
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **The PC's daily economy charts**, and stats credited back to the player who served a customer.
+- **Tip stats from a client's pump fills.** If the game counts a pump tip natively, a client's tips may be missing from the host's tip count.
 - **The car wash pistol and spray in another player's hands.** Only the dirt they clean shows, not the pistol or the water.
 - **Another player's garage minigame, the repair timer and the lift's screens on clients.** Only the repaired parts, who is repairing which part, the lift's movement and the start countdown are shared.
 - **Rudy's wheels and engine effects on other machines.** Rudy moves, turns and works its bucket, but its wheels don't spin and its exhaust, boost and overheat glow show only for the driver. Refuelling Rudy with a can isn't shared, and Towy (DLC) has only the seat lock and the pose, untested.
@@ -188,7 +189,7 @@ Current as of protocol 35. Each row can be switched off in the `[Sharing]` part 
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 35 |
+| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 36 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
 

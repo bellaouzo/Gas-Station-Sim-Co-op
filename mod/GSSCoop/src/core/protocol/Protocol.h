@@ -51,8 +51,8 @@ namespace gsscoop::core
 
 using MessageVariant = std::variant<
     HelloMsg, WelcomeMsg, RejectMsg, PlayerJoinedMsg, PlayerLeftMsg, GoodbyeMsg, TransformMsg, EntityBindMsg,
-    EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, TimeSyncMsg, ShelfContentsMsg, ShelfStockMsg, ShelfDeltaMsg,
-    LockClaimMsg, LockReleaseMsg, LockStateMsg, NozzlePoseMsg, WarehouseContentsMsg, WarehouseStockMsg,
+    EntityGoneMsg, MoneyStateMsg, MoneyDeltaMsg, MoneyPopupMsg, TimeSyncMsg, ShelfContentsMsg, ShelfStockMsg,
+    ShelfDeltaMsg, LockClaimMsg, LockReleaseMsg, LockStateMsg, NozzlePoseMsg, WarehouseContentsMsg, WarehouseStockMsg,
     WarehouseDeltaMsg, ActionRequestMsg, ActionResultMsg, ActionAppliedMsg, CustomerSpawnMsg, CustomerGoneMsg,
     AiTransformsMsg, CustomerAnimMsg, CustomerMontageMsg, CustomerTaskMsg, CheckoutBasketMsg, CheckoutResultMsg,
     WorldBeginMsg, WorldChunkMsg, WorldAckMsg, FieldValuesMsg, ForwardedCallMsg, ItemSpawnMsg, ItemAnnounceMsg,

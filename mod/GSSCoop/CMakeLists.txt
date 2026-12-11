@@ -72,6 +72,7 @@ add_library(${TARGET} SHARED
     src/core/sync/TankerHoseSync.cpp
     src/core/sync/ToggleSync.cpp
     src/core/sync/LotterySync.cpp
+    src/core/sync/PopularitySync.cpp
     src/core/sync/ToolHold.cpp
     src/core/sync/ToolSync.cpp
     src/core/sync/TrunkSync.cpp
@@ -159,7 +160,9 @@ add_library(${TARGET} SHARED
     src/game/customers/replicas/WalkerReplicas.cpp
 
     src/game/economy/ClockShare.cpp
+    src/game/economy/MoneyPopups.cpp
     src/game/economy/MoneyShare.cpp
+    src/game/economy/PopularityShare.cpp
     src/game/economy/StationCounters.cpp
     src/game/economy/StatsShare.cpp
     src/game/economy/Wallet.cpp

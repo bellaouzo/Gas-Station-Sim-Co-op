@@ -46,6 +46,9 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         // Joiners get the cars' states after CustomerShare has sent the cars.
         {&m_vehicle_states, [](const Config& c) { return c.share_customers; }, false},
         {&m_moods, [](const Config& c) { return c.share_customers; }, false},
+        {&m_money_popups, [](const Config& c) { return c.share_customers; }, false},
+        // Popularity is the host's through the mirror; changes only a client's player causes go to the host.
+        {&m_popularity, [](const Config& c) { return c.mirror_host_values; }, false},
         // The host's workers are copies here, like its customers.
         {&m_workers, [](const Config& c) { return c.share_customers; }, false},
         // The host's workers, where its own are posed from the host's or replaced by replicas.

@@ -47,6 +47,8 @@ inline std::vector<core::Message> every_message()
         EntityGoneMsg{0xFFFFFFFEu},
         MoneyStateMsg{-1234.75f},
         MoneyDeltaMsg{0.5f},
+        MoneyPopupMsg{12.32f, "/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C", 0},
+        MoneyPopupMsg{-3.5f, "", 35},
         TimeSyncMsg{412, 23, 59, 0.875f, 21.5f, 1300.25f},
         ShelfContentsMsg{17, {ShelfItem{"/Game/Items/Food_1.Food_1_C", 6}, ShelfItem{"/Game/Items/Oil.Oil_C", 0}}},
         ShelfContentsMsg{18, {}},
