@@ -4,6 +4,7 @@
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/SessionMessages.h"
 #include "core/session/Session.h"
+#include "core/TickProfile.h"
 #include "game/building/BuildingShare.h"
 #include "game/building/PlacementShare.h"
 #include "game/building/ToggleShare.h"
@@ -128,6 +129,7 @@ class SyncSystems
         SyncSystem* system;
         Gate on;               // started only while this is true
         bool always_installed; // hooks installed even while switched off
+        core::TickProfile::Part part{};
     };
 
     SyncContext context(const core::Session& session, double now);
@@ -198,6 +200,11 @@ class SyncSystems
     std::vector<Entry> m_list;
     SyncRouter m_router;
     core::Outbox m_out;
+    core::TickProfile m_profile;
+    core::TickProfile::Part m_part_puppets{};
+    core::TickProfile::Part m_part_entities{};
+    core::TickProfile::Part m_part_received{};
+    core::TickProfile::Part m_part_sending{};
     bool m_suppressed{};
 };
 

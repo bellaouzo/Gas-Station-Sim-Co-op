@@ -1,10 +1,14 @@
 #include "SyncSystems.h"
 
+#include "common/Platform.h"
 #include "core/DumpText.h"
 #include "game/engine/Log.h"
 
+#include <exception>
 #include <format>
 #include <string>
+#include <string_view>
+#include <typeinfo>
 #include <utility>
 #include <variant>
 
@@ -18,6 +22,28 @@ using Config = platform::Config;
 // station actors every later sync system refers to; native class names, subclasses included
 constexpr const wchar_t* k_shared_actor_classes[] = {L"Shelf",   L"FuelStation", L"CashShop",       L"TrashBin",
                                                      L"CarLift", L"Computer",    L"CarWashStation", L"PlayerVehicle"};
+
+// "class gsscoop::game::ShelfShare" as "ShelfShare"
+std::string system_name(const SyncSystem& system)
+{
+    const std::string_view name = typeid(system).name();
+    const auto colon = name.rfind(':');
+    return std::string(colon == std::string_view::npos ? name : name.substr(colon + 1));
+}
+
+// seconds since the last take()
+class Lap
+{
+  public:
+    double take()
+    {
+        const double now = platform::now_seconds();
+        return now - std::exchange(m_at, now);
+    }
+
+  private:
+    double m_at{platform::now_seconds()};
+};
 
 } // namespace
 
@@ -111,9 +137,14 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         [this](SyncContext&, core::PlayerId, const core::EntityGoneMsg& m) { m_entities.on_gone(m.id); });
     m_router.on<core::EntitiesSyncedMsg>(
         [this](SyncContext&, core::PlayerId, const core::EntitiesSyncedMsg& m) { m_entities.on_synced(m.count); });
-    for (const Entry& e : m_list)
+    m_part_received = m_profile.add_part("messages received");
+    m_part_puppets = m_profile.add_part("PuppetManager");
+    m_part_entities = m_profile.add_part("EntityRegistry");
+    m_part_sending = m_profile.add_part("sending");
+    for (Entry& e : m_list)
     {
         e.system->routes(m_router);
+        e.part = m_profile.add_part(system_name(*e.system));
     }
 }
 
@@ -163,6 +194,7 @@ SyncContext SyncSystems::context(const core::Session& session, double now)
 void SyncSystems::start(core::Session& session, bool suppressed, double now)
 {
     m_out.clear();
+    m_profile.reset();
     m_suppressed = suppressed;
     SyncContext ctx = context(session, now);
     m_entities.start(ctx.role);
@@ -195,7 +227,15 @@ void SyncSystems::stop()
     // The checkout goes before the customers: it takes the replicas out of the register queues.
     for (auto it = m_list.rbegin(); it != m_list.rend(); ++it)
     {
-        it->system->stop();
+        // One that throws must not leave the others running, with their blocks on and no session.
+        try
+        {
+            it->system->stop();
+        }
+        catch (const std::exception& e)
+        {
+            log_error("session", std::format("{} failed to stop: {}", system_name(*it->system), e.what()));
+        }
     }
     m_puppets.clear();
     m_entities.stop();
@@ -217,31 +257,43 @@ std::string SyncSystems::unsaved() const
 
 void SyncSystems::update(RC::Unreal::UWorld* world, RC::Unreal::UObject* local_pawn, double now)
 {
+    Lap lap;
     m_puppets.update(world, local_pawn, now);
+    m_profile.add(m_part_puppets, lap.take());
     for (const Entry& e : m_list)
     {
         e.system->update(world, local_pawn, now);
+        m_profile.add(e.part, lap.take());
     }
 }
 
 void SyncSystems::tick(core::Session& session, double now)
 {
     SyncContext ctx = context(session, now);
+    Lap lap;
     m_entities.tick(now);
     for (const auto& msg : m_entities.take_outgoing())
     {
         m_out.broadcast(msg);
     }
+    m_profile.add(m_part_entities, lap.take());
     for (const Entry& e : m_list)
     {
         e.system->tick(ctx);
+        m_profile.add(e.part, lap.take());
     }
     m_out.flush(session);
+    m_profile.add(m_part_sending, lap.take());
+    if (const auto slow = m_profile.end_frame(now))
+    {
+        log_info("perf", *slow);
+    }
 }
 
 bool SyncSystems::apply(core::Session& session, const core::SessionEvent& event, double now)
 {
     SyncContext ctx = context(session, now);
+    Lap lap;
     bool taken = true;
     if (const auto* r = std::get_if<core::ev::Received>(&event))
     {
@@ -272,6 +324,7 @@ bool SyncSystems::apply(core::Session& session, const core::SessionEvent& event,
     }
     // Sent before the next event, so a broadcast never reaches a player who joins after it.
     m_out.flush(session);
+    m_profile.add(m_part_received, lap.take());
     return taken;
 }
 
@@ -352,6 +405,10 @@ void SyncSystems::dump_state(const core::Session* session, double now) const
         {
             e.system->dump_state(lines, now);
         }
+    }
+    for (const auto& line : m_profile.lines())
+    {
+        lines.push_back(line);
     }
     for (const auto& line : lines)
     {

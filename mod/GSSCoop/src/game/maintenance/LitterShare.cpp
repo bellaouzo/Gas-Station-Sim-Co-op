@@ -85,7 +85,7 @@ void LitterShare::tick(SyncContext& ctx)
         return;
     }
     m_scan.wait(ctx.now);
-    const auto seen = m_actors.scan();
+    const auto seen = m_actors.scan([this](core::EntityHandle h) { return m_table.id_of(h) != core::k_no_entity; });
     if (host())
     {
         host_scan(ctx, seen);

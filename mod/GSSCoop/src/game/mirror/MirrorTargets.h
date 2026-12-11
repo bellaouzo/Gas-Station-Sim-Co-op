@@ -1,5 +1,6 @@
 #pragma once
 // Shared by the field mirror and call forwarding. Game thread only.
+#include "game/engine/ActorRead.h"
 #include "game/engine/CachedObject.h"
 
 #include <cstdint>
@@ -16,9 +17,6 @@ class UObject;
 
 namespace gsscoop::game
 {
-
-// The class or one of its parents has this short name.
-bool is_a(RC::Unreal::UObject* obj, std::wstring_view class_name);
 
 // Each problem of each entry is logged once per session.
 class ProblemLog

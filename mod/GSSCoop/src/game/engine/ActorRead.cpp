@@ -3,6 +3,9 @@
 #include "Log.h"
 
 #include <cstdint>
+#include <string>
+#include <string_view>
+#include <unordered_map>
 #include <Unreal/AActor.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UClass.hpp>
@@ -12,6 +15,30 @@ namespace gsscoop::game
 {
 
 using namespace RC::Unreal;
+
+namespace
+{
+
+struct WideHash
+{
+    using is_transparent = void;
+    std::size_t operator()(std::wstring_view text) const { return std::hash<std::wstring_view>{}(text); }
+};
+
+// Kept per name: is_a runs in loops over every entity, and a class's name as text is an allocation.
+FName class_fname(std::wstring_view name)
+{
+    static std::unordered_map<std::wstring, FName, WideHash, std::equal_to<>> names;
+    auto it = names.find(name);
+    if (it == names.end())
+    {
+        const std::wstring text(name);
+        it = names.emplace(text, FName(text.c_str(), FNAME_Add)).first;
+    }
+    return it->second;
+}
+
+} // namespace
 
 core::EntityHandle handle_of(UObject* obj)
 {
@@ -29,11 +56,17 @@ bool live_actor(UObject* obj)
     return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) && obj->IsA<AActor>();
 }
 
-bool is_a(UObject* obj, const wchar_t* class_name)
+bool is_a(UObject* obj, std::wstring_view class_name)
 {
-    for (UClass* cls = obj ? obj->GetClassPrivate() : nullptr; cls; cls = cls->GetSuperClass())
+    UClass* cls = obj ? obj->GetClassPrivate() : nullptr;
+    if (!cls)
     {
-        if (cls->GetName() == class_name)
+        return false;
+    }
+    const FName name = class_fname(class_name);
+    for (; cls; cls = cls->GetSuperClass())
+    {
+        if (cls->GetNamePrivate().Equals(name))
         {
             return true;
         }

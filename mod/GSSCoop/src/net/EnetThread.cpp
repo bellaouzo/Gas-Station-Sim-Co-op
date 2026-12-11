@@ -28,6 +28,7 @@ constexpr enet_uint32 k_peer_timeout_max_ms = 10000;
 constexpr enet_uint32 k_goodbye = 1;
 constexpr enet_uint8 k_reliable_channel = 0;
 constexpr enet_uint8 k_unreliable_channel = 1;
+constexpr auto k_rtt_publish_interval = std::chrono::milliseconds(250);
 static_assert(core::k_channel_count == 2, "channel mapping below assumes two channels");
 
 PeerId id_of(const ENetPeer* peer)
@@ -137,6 +138,12 @@ void EnetTransport::Impl::run()
 
 void EnetTransport::Impl::publish_rtt()
 {
+    const auto now = std::chrono::steady_clock::now();
+    if (now < next_rtt_publish)
+    {
+        return;
+    }
+    next_rtt_publish = now + k_rtt_publish_interval;
     std::lock_guard lock(rtt_mutex);
     rtt.clear();
     for (const auto& [id, peer] : peers)
@@ -194,7 +201,9 @@ void EnetTransport::Impl::execute(const Command& cmd)
         return;
     }
     const bool reliable = cmd.channel == Channel::Reliable;
-    ENetPacket* packet = enet_packet_create(cmd.data.data(), cmd.data.size(), reliable ? ENET_PACKET_FLAG_RELIABLE : 0);
+    // Without the fragment flag ENet sends an unreliable packet over the MTU as a reliable one.
+    const enet_uint32 flags = reliable ? ENET_PACKET_FLAG_RELIABLE : ENET_PACKET_FLAG_UNRELIABLE_FRAGMENT;
+    ENetPacket* packet = enet_packet_create(cmd.data.data(), cmd.data.size(), flags);
     if (packet == nullptr)
     {
         ++send_failures;
@@ -223,6 +232,10 @@ void EnetTransport::Impl::handle(const ENetEvent& event)
         {
             connecting = 0;
         }
+        // ENet's throttle drops unreliable packets and shrinks the reliable window when the round trip
+        // time jitters. This traffic is too small to congest a link, so it only added stutter.
+        enet_peer_throttle_configure(event.peer, ENET_PEER_PACKET_THROTTLE_INTERVAL, ENET_PEER_PACKET_THROTTLE_SCALE,
+                                     0);
         push(Kind::Connected, id);
         break;
     }

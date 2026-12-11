@@ -83,7 +83,7 @@ void LitterShare::on_announce(SyncContext& ctx, core::PlayerId from, const core:
     const core::LitterRecord record{msg.item_class, msg.pos, msg.rot, msg.scale, std::nullopt};
     const core::NetId id = ctx.entities.allocate_id();
     // Item sync may already have made a copy of it here, if the player picked it up.
-    const auto seen = m_actors.scan();
+    const auto seen = m_actors.scan([this](core::EntityHandle h) { return m_table.id_of(h) != core::k_no_entity; });
     const auto match = core::match_litter(std::map<core::NetId, core::LitterRecord>{{id, record}},
                                           m_table.strangers(seen), k_announce_match_cm);
     core::EntityHandle handle = match.empty() ? 0 : match.front().handle;

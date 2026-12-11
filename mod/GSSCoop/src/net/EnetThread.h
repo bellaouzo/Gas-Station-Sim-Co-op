@@ -73,6 +73,7 @@ struct EnetTransport::Impl
     std::chrono::steady_clock::time_point connect_deadline;
     std::string lookup_name; // client only: a host name the thread looks up before connecting
     enet_uint16 lookup_port{};
+    std::chrono::steady_clock::time_point next_rtt_publish;
 
     std::thread thread;
     bool enet_ref{};

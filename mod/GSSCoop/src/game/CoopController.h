@@ -141,9 +141,11 @@ class CoopController
 
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
-    SyncSystems m_sync{m_config}; // before m_hooks, like the next two: hook callbacks must outlive the hooks
+    SyncSystems m_sync{m_config}; // before m_hooks, like the next four: hook callbacks must outlive the hooks
     PauseGuard m_pause;
     SessionUi m_ui; // for the overlay's draw hook
+    MainMenuButtons m_menu;
+    SaveShare m_save_share; // host
     HookRegistry m_hooks;
     NetStack m_net; // before m_session, which holds a reference to its transport
     core::Transport* m_transport{};
@@ -159,9 +161,7 @@ class CoopController
         std::string target; // "room <code>" or "<friend>'s game", for the menu
         double since{};
     };
-    std::optional<LobbyWait> m_lobby_wait; // a Steam code search or lobby join is running
-    MainMenuButtons m_menu;
-    SaveShare m_save_share;                                          // host
+    std::optional<LobbyWait> m_lobby_wait;                           // a Steam code search or lobby join is running
     std::vector<std::pair<core::PeerId, std::string>> m_world_waits; // host: joiners waiting for the save
     WorldJoin m_world_join{m_net, m_client_saves, m_menu, m_ui};
     bool m_pending_host{};      // Host co-op pressed in the menu; hosts once the save is loaded

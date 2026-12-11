@@ -1,5 +1,4 @@
 #include "Check.h"
-#include "core/Every.h"
 #include "core/Layout.h"
 
 using namespace gsscoop::core;
@@ -40,19 +39,4 @@ TEST(layout_report_is_one_line_per_feature)
     CHECK_EQ(r.problems().size(), std::size_t{2});
     CHECK_EQ(r.line(), std::string("register checkout is off, the game's layout changed: CashShop has no "
                                    "ProductsToScan; Shelf.Products is 24 bytes, expected 16"));
-}
-
-TEST(every_is_due_first_then_once_per_interval)
-{
-    Every e(0.5);
-    CHECK(e.due(10.0));
-    CHECK(!e.due(10.2));
-    CHECK(e.waiting(10.4));
-    CHECK(e.due(10.5));
-    CHECK(!e.due(10.9));
-    e.reset();
-    CHECK(e.due(10.9));
-    e.wait(20.0);
-    CHECK(!e.due(20.4));
-    CHECK(e.due(20.5));
 }

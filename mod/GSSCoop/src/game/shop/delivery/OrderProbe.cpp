@@ -56,7 +56,8 @@ void add_object(std::map<std::string, std::string>& out, const std::string& labe
 
 void OrderProbe::before(UObject* game_state, double now, const char* what)
 {
-    if (!game_state)
+    // Each snapshot exports every property of three objects, which is a visible stutter per order.
+    if (!game_state || !log_on(core::LogCat::Delivery))
     {
         return;
     }

@@ -33,6 +33,13 @@ std::optional<float> FuelTankSync::observe(float level)
     return delta;
 }
 
+float FuelTankSync::follow(float host_level, float local_level)
+{
+    const float unsent = m_known ? local_level - *m_known : 0.f;
+    m_known = host_level;
+    return std::fabs(unsent) < k_epsilon ? host_level : host_level + unsent;
+}
+
 float tank_target(float level, float delta, float capacity)
 {
     const float wanted = std::max(level + delta, 0.f);

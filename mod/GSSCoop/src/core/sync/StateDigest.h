@@ -46,11 +46,12 @@ class DesyncTracker
     std::uint8_t m_requests[8]{};
 };
 
-// Host: a player gets a resync at most once per interval.
+// Host: a player gets a resync at most once per interval. Shorter than the 20 s between a client's
+// requests, or every second one would be dropped.
 class ResyncLimiter
 {
   public:
-    static constexpr double k_interval = 30.0;
+    static constexpr double k_interval = 15.0;
 
     bool allow(PlayerId player, double now);
     void forget(PlayerId player) { m_last.erase(player); }

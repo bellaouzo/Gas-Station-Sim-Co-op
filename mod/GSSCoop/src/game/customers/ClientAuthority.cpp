@@ -86,6 +86,10 @@ void ClientAuthority::install(HookRegistry& hooks)
     for (Rule& rule : m_rules)
     {
         hooks.block(rule.path, k_system, [this, &rule](HookCall& call) {
+            if (!m_active)
+            {
+                return false;
+            }
             if (!rule.ai_param.empty() &&
                 !is_a(call.get<UObject*>(rule.ai_param).value_or(nullptr), STR("AICharacterBase")))
             {

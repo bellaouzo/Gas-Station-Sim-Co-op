@@ -11,6 +11,7 @@
 #include <format>
 #include <memory>
 #include <polyhook2/Detour/x64Detour.hpp>
+#include <utility>
 #include <Windows.h>
 
 namespace gsscoop::game
@@ -33,6 +34,7 @@ std::unique_ptr<PLH::x64Detour> g_detour;
 BrushWatcher g_watcher;
 int g_mod_depth = 0;
 bool g_tried = false;
+bool g_threw_logged = false;
 
 void on_apply(void* mesh, const RawArray* uvs)
 {
@@ -41,9 +43,20 @@ void on_apply(void* mesh, const RawArray* uvs)
     {
         return;
     }
-    std::vector<core::WashPoint> points(static_cast<std::size_t>(uvs->num));
-    std::memcpy(points.data(), uvs->data, points.size() * sizeof(core::WashPoint));
-    g_watcher(static_cast<RC::Unreal::UObject*>(mesh), points);
+    // Called from the game's native code, so nothing may unwind out of here.
+    try
+    {
+        std::vector<core::WashPoint> points(static_cast<std::size_t>(uvs->num));
+        std::memcpy(points.data(), uvs->data, points.size() * sizeof(core::WashPoint));
+        g_watcher(static_cast<RC::Unreal::UObject*>(mesh), points);
+    }
+    catch (...)
+    {
+        if (!std::exchange(g_threw_logged, true))
+        {
+            log_error(k_system, "the ApplyBrushWashes watcher threw; that spray was not sent");
+        }
+    }
 }
 
 } // namespace

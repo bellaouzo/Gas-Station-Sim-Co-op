@@ -84,11 +84,12 @@ void CarWashShare::install(HookRegistry& hooks)
     });
     m_actions.handle(core::k_action_car_wash_done,
                      [this](core::PlayerId from, core::NetId vehicle, auto) { return on_done(from, vehicle); });
-    if (install_brush_hook())
-    {
-        set_brush_watcher(
-            [this](UObject* mesh, const std::vector<core::WashPoint>& points) { on_brush(mesh, points); });
-    }
+    m_brush_hooked = install_brush_hook();
+}
+
+void CarWashShare::detach()
+{
+    set_brush_watcher({});
 }
 
 void CarWashShare::routes(SyncRouter& router)
@@ -113,6 +114,11 @@ void CarWashShare::start(SyncContext& ctx)
     stop();
     m_role = ctx.role;
     m_running = check_car_wash_layout(k_system);
+    if (m_running && m_brush_hooked)
+    {
+        set_brush_watcher(
+            [this](UObject* mesh, const std::vector<core::WashPoint>& points) { on_brush(mesh, points); });
+    }
 }
 
 void CarWashShare::stop()
@@ -125,6 +131,7 @@ void CarWashShare::stop()
             set_station_car(station, nullptr);
         }
     }
+    set_brush_watcher({});
     m_running = false;
     m_sync.reset();
     m_wash.reset();

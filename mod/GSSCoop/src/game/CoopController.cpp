@@ -244,6 +244,7 @@ void CoopController::stop(std::string_view reason, core::LeaveReason why, bool k
     m_transport = nullptr;
     m_pause.set_active(false);
     m_sync.stop();
+    m_sync.set_suppressing(false); // not left to the next tick: a map load may come first
     m_session_map.clear();
     m_host_code.clear();
     m_world_waits.clear();
@@ -580,7 +581,9 @@ void CoopController::send_local_pose(double now)
     {
         return;
     }
-    m_next_send = now + core::k_send_interval;
+    // from when it was due, so 60 fps sends at 20 Hz and not every fourth frame
+    const bool on_time = now - m_next_send < core::k_send_interval * 0.5;
+    m_next_send = (on_time ? m_next_send : now) + core::k_send_interval;
     if (const auto pose = m_local.sample(now))
     {
         m_session->send_local_pose(*pose, now);

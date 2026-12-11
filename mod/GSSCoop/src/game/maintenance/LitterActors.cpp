@@ -75,9 +75,10 @@ core::LitterRecord describe_litter(UObject* actor)
     return r;
 }
 
-std::vector<core::LitterSeen> LitterActors::scan()
+std::vector<core::LitterSeen> LitterActors::scan(const Named& named)
 {
     m_actors.clear();
+    std::unordered_map<core::EntityHandle, Kept> kept;
     std::vector<core::LitterSeen> out;
     for (const wchar_t* name : k_classes)
     {
@@ -91,9 +92,22 @@ std::vector<core::LitterSeen> LitterActors::scan()
                 continue;
             }
             m_actors.emplace(h, FWeakObjectPtr(obj));
+            // The weak pointer tells a new actor at a freed address from the one read before.
+            const auto old = m_kept.find(h);
+            if (named && old != m_kept.end() && old->second.actor.Get() == obj && named(h))
+            {
+                out.push_back(old->second.seen);
+                kept.insert(m_kept.extract(old));
+                continue;
+            }
             out.push_back(core::LitterSeen{h, litter_record(obj), !attached(obj)});
+            if (named)
+            {
+                kept.emplace(h, Kept{FWeakObjectPtr(obj), out.back()});
+            }
         }
     }
+    m_kept = std::move(kept);
     return out;
 }
 

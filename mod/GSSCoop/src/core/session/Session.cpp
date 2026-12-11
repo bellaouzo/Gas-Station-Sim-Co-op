@@ -61,7 +61,7 @@ void Session::handle(const TransportEvent& event)
     }
 
     m_stats.received(event.data);
-    const auto msg = decode(event.data);
+    auto msg = decode(event.data);
     if (!msg)
     {
         return; // drop malformed or unknown packets
@@ -111,7 +111,7 @@ void Session::tick(double now)
     }
 }
 
-void Session::host_receive(PeerId peer, const Message& msg)
+void Session::host_receive(PeerId peer, Message& msg)
 {
     if (const auto* hello = std::get_if<HelloMsg>(&msg))
     {
@@ -146,7 +146,7 @@ void Session::host_receive(PeerId peer, const Message& msg)
     }
     else
     {
-        m_events.emplace_back(ev::Received{from->id, std::make_shared<const Message>(msg)});
+        m_events.emplace_back(ev::Received{from->id, std::make_shared<const Message>(std::move(msg))});
     }
 }
 
@@ -217,7 +217,7 @@ void Session::say_goodbye(LeaveReason reason)
     }
 }
 
-void Session::client_receive(const Message& msg)
+void Session::client_receive(Message& msg)
 {
     if (const auto* bye = std::get_if<GoodbyeMsg>(&msg))
     {
@@ -261,7 +261,7 @@ void Session::client_receive(const Message& msg)
     }
     else if (active())
     {
-        m_events.emplace_back(ev::Received{k_host_player, std::make_shared<const Message>(msg)});
+        m_events.emplace_back(ev::Received{k_host_player, std::make_shared<const Message>(std::move(msg))});
     }
 }
 
@@ -405,6 +405,10 @@ void Session::reject(PeerId peer, RejectReason reason, std::string message)
 
 void Session::send_to_clients(MessageRef msg, Channel channel, PeerId except)
 {
+    if (!has_clients())
+    {
+        return;
+    }
     const Bytes bytes = encode_checked(msg);
     for (const auto& r : m_remotes)
     {

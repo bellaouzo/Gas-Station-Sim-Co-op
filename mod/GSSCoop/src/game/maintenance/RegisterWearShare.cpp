@@ -53,7 +53,7 @@ void RegisterWearShare::install(HookRegistry& hooks)
 {
     // Only watched, to learn what the game passes as DirtyEffect when it wears or cleans the register.
     hooks.post(k_durability_update, k_system, [this](HookCall& call) {
-        if (!m_running || m_applying)
+        if (!m_running || m_applying || m_seen_effect.size() >= 2)
         {
             return;
         }

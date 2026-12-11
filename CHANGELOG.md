@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- **Frame time in the state dump:** the state dump (Shift+F6) now lists how long the mod takes per frame and which sync systems take the most. When frames spend 4 ms or more in the mod, the log says so with the system that took longest, at most once every 30 s.
+
+### Changed
+- **Steadier movement of other players and customers:** positions that are sent 20 times a second were really sent about 15 times a second at 60 fps, unevenly. They now keep their rate.
+- **Polls spread over frames:** checks with the same interval (most run every half second) all ran in the same frame for the whole session. Each now runs in a frame of its own.
+- **LAN and direct IP connections:** ENet no longer drops position updates or slows reliable messages when the ping jitters, and a large position update can no longer hold up everything behind it.
+- **Trash and dirt check:** the once-a-second check reads only pieces it has not named yet, not every piece in the world.
+- **Host order probe:** now only runs with `delivery` in `[Debug] ExtraLogging`. It caused a short stutter on the host at every products or fuel order.
+- **Resync limit:** the host answers a resync request once per 15 s per player, not 30 s, which dropped every second request.
+
+### Fixed
+- **Fuel tank message flood:** while a client filled a car, its game and the host answered each other's fuel tank message at once, up to one reliable message per frame each way. The client now reports its use twice a second.
+- **Car wash spray watcher:** an error in it could reach the game's own code, and it kept running without a session.
+- **A sync system that fails to stop** no longer leaves the systems before it running after the session ends.
+
 ## [0.3.0-alpha] - 2026-12-10
 
 Most of the station is now shared: deliveries and the fuel tank, trash, quests and timed challenges, workers, the car wash, garage repairs, the lottery, placing shelves and decorations, tools in hand, wall paint, mail and station stats. Clients reconnect after a drop, a desync check resends what drifted, and a Host tools tab helps with testing. Protocol 37, so every player needs 0.3.0-alpha.

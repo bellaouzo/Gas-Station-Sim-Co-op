@@ -182,7 +182,7 @@ class Session
         std::uint64_t token{}; // host only: the rejoin token sent in its Welcome
     };
 
-    void host_receive(PeerId peer, const Message& msg);
+    void host_receive(PeerId peer, Message& msg);
     void host_hello(PeerId peer, const HelloMsg& hello);
     bool host_refuses(PeerId peer, const HelloMsg& hello, bool check_map);
     void host_world_hello(PeerId peer, Remote& client, const HelloMsg& hello);
@@ -196,7 +196,7 @@ class Session
     void host_disconnected(PeerId peer, bool lost);
     void client_disconnected(bool lost, const std::string& reason);
     void client_end(std::string reason, bool reached_host, bool timed_out);
-    void client_receive(const Message& msg);
+    void client_receive(Message& msg);
     void reject(PeerId peer, RejectReason reason, std::string message);
     void send_to_clients(MessageRef msg, Channel channel, PeerId except);
     Bytes encode_checked(MessageRef msg);

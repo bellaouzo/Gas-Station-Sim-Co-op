@@ -28,7 +28,7 @@ Hashes are FNV-1a 64 (`core/Hash.h`) folded to 32 bits. They only need to tell t
 
 - **Two strikes.** One check that differs is normal: an update can be on its way while the digest is read. Only a second one in a row counts. Every request starts the count again.
 - **Gives up after 3 requests.** A part asked for 3 times without ever matching in between is logged once and not asked for again until a check finds it matching. This stops a loop when the client's game can't take the host's value (a shelf that holds less, for example).
-- **Host rate limit.** A player gets at most one resync per 30 s; extra requests are dropped.
+- **Host rate limit.** A player gets at most one resync per 15 s; extra requests are dropped.
 
 ## Resync
 

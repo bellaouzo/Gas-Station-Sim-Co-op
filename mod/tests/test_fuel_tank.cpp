@@ -113,3 +113,24 @@ TEST(fuel_valve_args_round_trip_and_reject_bad_input)
     short_args.pop_back();
     CHECK(!decode_fuel_valve(short_args).has_value());
 }
+
+TEST(fuel_tank_follow_keeps_an_unsent_change_for_the_next_report)
+{
+    FuelTankSync sync;
+    sync.observe(100.f);
+    // The pump took 3 L here since the last report; the host says 90.
+    CHECK_EQ(sync.follow(90.f, 97.f), 87.f);
+    const auto delta = sync.observe(87.f);
+    CHECK(delta.has_value());
+    CHECK_EQ(*delta, -3.f);
+    CHECK(!sync.observe(87.f).has_value());
+}
+
+TEST(fuel_tank_follow_without_a_local_change_is_the_host_level)
+{
+    FuelTankSync sync;
+    CHECK_EQ(sync.follow(50.f, 80.f), 50.f);
+    CHECK(!sync.observe(50.f).has_value());
+    CHECK_EQ(sync.follow(40.f, 50.f), 40.f);
+    CHECK(!sync.observe(40.f).has_value());
+}

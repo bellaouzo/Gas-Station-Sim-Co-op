@@ -75,6 +75,8 @@ add_executable(GSSCoopTests
     test_register_wear.cpp
     test_litter.cpp
     test_events.cpp
+    test_every.cpp
+    test_tick_profile.cpp
     test_map_purchase.cpp
     test_purchase_refusal.cpp
     test_placing.cpp
@@ -103,6 +105,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
+    "${COOP_SRC}/core/TickProfile.cpp"
     "${COOP_SRC}/core/Layout.cpp"
     "${COOP_SRC}/core/LogCategories.cpp"
     "${COOP_SRC}/core/LossModel.cpp"

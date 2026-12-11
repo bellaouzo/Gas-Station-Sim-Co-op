@@ -159,11 +159,7 @@ void FuelTankShare::on_level(SyncContext& ctx, const core::TankLevelMsg& level)
 
 void FuelTankShare::apply_level(SyncContext& ctx, const core::TankLevelMsg& level, const FuelTank::Reading& local)
 {
-    // A change made here since the last poll goes to the host before it is overwritten, or it would be lost.
-    if (const auto pending = m_sync.observe(local.level))
-    {
-        ctx.out.to_host(core::TankDeltaMsg{k_gas_station, *pending});
-    }
+    const float target = m_sync.follow(level.level, local.level);
     // AddFuel stops at the capacity, so a bigger tank on the host has to be set first.
     if (level.capacity > 0.f && std::fabs(level.capacity - local.capacity) >= k_epsilon &&
         m_tank.set_capacity(level.capacity, ctx.now))
@@ -171,19 +167,22 @@ void FuelTankShare::apply_level(SyncContext& ctx, const core::TankLevelMsg& leve
         log_info(k_system, std::format("this fuel tank held {:.0f} L, the host's {:.0f} L; using the host's",
                                        local.capacity, level.capacity));
     }
-    const float adjust = level.level - local.level;
+    const float adjust = target - local.level;
     if (std::fabs(adjust) >= k_epsilon)
     {
         m_tank.add(adjust, ctx.now);
     }
     const float actual = m_tank.read(ctx.now).value_or(local).level;
-    m_sync.set_known(actual);
+    if (std::fabs(actual - target) >= k_epsilon)
+    {
+        m_sync.set_known(actual); // the tank couldn't take it, so there is nothing left to report
+    }
     if (std::exchange(m_first_level, false))
     {
         log_info(k_system,
                  std::format("sharing the host's fuel tank: {:.1f} of {:.0f} L", level.level, level.capacity));
     }
-    if (std::fabs(actual - level.level) >= 0.5f && !std::exchange(m_mismatch_warned, true))
+    if (std::fabs(actual - target) >= 0.5f && !std::exchange(m_mismatch_warned, true))
     {
         log_warn(k_system,
                  std::format("couldn't set the fuel tank to the host's {:.1f} L; it is {:.1f} L", level.level, actual));

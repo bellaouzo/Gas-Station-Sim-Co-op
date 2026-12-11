@@ -34,6 +34,7 @@ class CarWashShare final : public SyncSystem
     void routes(SyncRouter& router) override;
     void start(SyncContext& ctx) override;
     void stop() override;
+    void detach() override;
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     std::string dump() const override;
@@ -87,6 +88,7 @@ class CarWashShare final : public SyncSystem
     PlayerActions& m_actions;
     CustomerShare& m_customers;
     core::CarWashSync m_sync;
+    bool m_brush_hooked{};
     CachedObject m_wash;
     std::vector<RC::Unreal::FWeakObjectPtr> m_stations;
     core::Every m_station_search{k_object_search_interval};
