@@ -166,6 +166,7 @@ add_library(${TARGET} SHARED
     src/game/customers/replicas/WalkerReplicas.cpp
 
     src/game/economy/ClockShare.cpp
+    src/game/economy/LevelUpCutscene.cpp
     src/game/economy/MoneyPopups.cpp
     src/game/economy/MoneyShare.cpp
     src/game/economy/PopularityShare.cpp

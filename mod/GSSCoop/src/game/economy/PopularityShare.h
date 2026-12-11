@@ -2,11 +2,12 @@
 // Station popularity a client's own player changes (docs/systems/satisfaction.md). The host owns popularity
 // and the field mirror puts a client's copy back; a change only the client's player can cause (littering,
 // hurting a customer) is sent to the host, which applies it so everyone gets it. Clients also pick the
-// HUD's plus or minus animation from the values themselves, since the mirror's redraw carries no sign.
-// Game thread only.
+// HUD's plus or minus animation from the values themselves, since the mirror's redraw carries no sign, and
+// play the host's level-up cutscene. Game thread only.
 #include "core/session/Actions.h"
 #include "core/sync/PopularitySync.h"
 #include "game/SyncSystem.h"
+#include "LevelUpCutscene.h"
 
 #include <cstddef>
 #include <optional>
@@ -38,6 +39,7 @@ class PopularityShare final : public SyncSystem
     core::ActionReply on_remote(core::PlayerId from, const core::PopularityChange& c); // host
 
     PlayerActions& m_actions;
+    LevelUpCutscene m_level_up;                     // client
     std::vector<core::PopularityChange> m_outgoing; // client
     std::optional<core::PopularityReading> m_shown; // client: what the HUD last drew
     std::size_t m_sent{};

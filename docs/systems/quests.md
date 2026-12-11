@@ -103,9 +103,18 @@ Only read-only quest calls show in existing traces: `ShelveToolBar_C:UnlockResto
 5. New employee: `Event_NewEmployee_C:RandomEmployees` picks candidates from `Employees_Stage_0_*` lists with `RandomIntegerInRange`, keyed on the central shop level (`OnActorLevelChange`).
 6. Others: `Event_Bus_C:SpawnBus` rolls and checks `QuestSubsystem:IsQuestCurrentlyFollowed`; `Event_Denis_C` rolls a house; `Event_Sandstorm_C` rolls and calls `SpawnEvent` for `Event_SandstormSpawn_C`, which grants an achievement through `NativeHandleAchievement`.
 
-### Popularity level-up (static)
+### Popularity level-up (static, client side shipped)
 
-`GSSGameState:UpdateHappyAngry` fills the bar; at the top `OnHappyAngryPopularityLevelUp` fires. `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0` runs the ubergraph, which reads `UnlockedMaps`, loads and unloads stream levels and calls `GSSGameState:AddEventDisplay` (`DE_Popularity_C`) per `UPopularityRewardsDataAsset.RewardPerLevel` *(hypothesis)*. `Happy_Widget_C` and `PC_Station_Renown_C` read the level from `RenownSubsystem:GetRenownByClass`.
+`GSSGameState:UpdateHappyAngry` fills the bar; at the top the native fires `OnHappyAngryPopularityLevelUp(Level)`. `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0` runs the ubergraph (disassembled from the cooked asset):
+
+1. `RewardPerLevel` of `GSSWorldSettings.PopularityAwardsData` is looked up for the level. No entry, or the entry's first `MapsToUnlock` sublevel is already loaded, and nothing happens.
+2. Each `MapsToUnlock` name is added to `UnlockedMaps`; each `MapsToRemove` name leaves `UnlockedMaps` and goes into `MapsToUnload`.
+3. `LoadStreamLevel` for each map to unlock, then `UnloadStreamLevel` for each map to remove (latent, one after another).
+4. `GSSGameState:AddEventDisplay(EventToDisplay)`. That is the cutscene: `DE_Popularity_C` or `DE_Popularity_10_20_C` (one for levels 2 to 13, the other for 14 to 22) creates `WBP_PopularitySequence_C` ("station level N", read from `RenownSubsystem:GetRenownByClass`) and plays the `/Game/Sequencers/PopularityAward` level sequence. `DE_Skippable_C` / `DE_Base_C` hide the HUD, stop the player, mute music and offer the skip button.
+
+`DA_DemoMapka_PopularityRewards` holds 22 levels. Levels 1 to 13 unlock `PopularityAward_N` and remove `PopularityAward_(N-1)` (level 1 has no display); 14 to 22 unlock `PopularutyAward_PartyTime_lvl02` to `lvl10`. The event grants nothing else: no money, mail or game actions.
+
+**Co-op:** the event is blocked on clients (`ClientAuthority`), and the mirror copies `RenownLevel` without firing it. The award maps reach clients as bought maps (`BuildingShare`, "map PopularityAward_3 bought like the host's"). The cutscene is played by `LevelUpCutscene`: after each mirror redraw (the Count 0 `UpdateHappyAngry`) the client reads `RenownLevel`; `core::LevelUpWatch` takes the first reading as the starting level, and a reading one above every earlier one waits until that level's first award map has been in `UnlockedMaps` for 1.5 s (at most 6 s), then calls `AddEventDisplay` with the level's `EventToDisplay`. Only the display runs, so nothing is granted twice. Jumps of more than one level (host tools) and a level reached again after a drop play nothing. *Unverified in game:* that the event's `Level` is the new `RenownLevel`, and how a cutscene looks if the award sublevel is still streaming in.
 
 ### Tutorial popups (traced)
 
@@ -126,7 +135,7 @@ Walking into an `ATutorialVolume` runs `TutorialVolume:OnOverlapBegin`, `MiniGam
 | `Event_Thief_C:CustomEvent`, `Event_NewEmployee_C:CustomEvent_0` | pre (client) | **Already blocked** in `ClientAuthority` |
 | `Event_Bus_C:OnGameTimeUpdated`, `Event_Denis_C:OnGameTimeUpdated`, `Event_Elvis_C:OnGameTimeUpdated`, `Event_Sandstorm_C:OnGameTimeUpdated`, `Event_PromotionActivateParent_C:OnGameTimeUpdated` | pre (client) | Block (roll dice or spawn); their actors come through `customers.md` |
 | `WBP_MagazineThief_C:StealProducts`, `StealSpecificCategoryItems` | post (host) | Read the loot list and send `ThiefResult`; the warehouse change itself syncs through the shop share |
-| `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0` | pre (client) | Block; apply `UnlockedMaps` from the host (world doc) |
+| `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0` | pre (client) | **Implemented:** blocked; `UnlockedMaps` come through `BuildingShare`, and `LevelUpCutscene` calls `AddEventDisplay` for the cutscene |
 | `StatKeeper:AddValue` | post (host) | When the host credits a stat for a client's action (a client-served customer), send `StatCredit` to that client |
 | `AchievementManager:NativeHandleAchievement`, `TutorialVolume:OnOverlapBegin` | none | Per player, leave alone |
 
