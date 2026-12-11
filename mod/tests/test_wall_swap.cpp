@@ -118,6 +118,19 @@ TEST(wall_swap_client_gives_up_after_a_few_tries)
     CHECK_EQ(s.due(here, {}).size(), std::size_t{1});
 }
 
+TEST(wall_swap_client_stops_once_the_part_is_made)
+{
+    WallSwapSync s;
+    s.on_host(k_door, part("Window", "/Game/M_A.M_A"));
+    const std::vector<WallSeen> here{at(k_door, 1, part("Wall"))};
+    CHECK_EQ(s.due(here, {}).size(), std::size_t{1});
+    s.made(k_door);
+    // The new part reads back without the host's material, but it isn't made again.
+    CHECK(s.due({at(k_door, 2, part("Window"))}, {}).empty());
+    s.on_host(k_door, part("Door"));
+    CHECK_EQ(s.due(here, {}).size(), std::size_t{1});
+}
+
 TEST(wall_swap_own_change_is_not_put_back)
 {
     WallSwapSync s;

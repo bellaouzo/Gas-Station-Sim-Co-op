@@ -94,8 +94,6 @@ void EventTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
     }
     out.push_back(tool_row("event:ruins", ToolCategory::Customers, "EV", "Remove sandstorm ruins",
                            "Every ruin the storms left", "Remove"));
-    out.push_back(tool_row("event:dennis", ToolCategory::Customers, "EV", "Send Dennis",
-                           "The graffiti artist comes now", "Send"));
     if (ctx.now >= m_next_litter)
     {
         m_next_litter = ctx.now + k_litter_interval;
@@ -156,24 +154,6 @@ ToolResult EventTools::end_sandstorm(const ToolContext& ctx)
 {
     UObject* event = storm(ctx);
     return event && end_event(event) ? done("Ended the sandstorm") : failed("no sandstorm to end");
-}
-
-// The quest's way of sending him (ForceSpawnDenis), which skips bDennisCanActivate.
-ToolResult EventTools::send_dennis(const ToolContext& ctx)
-{
-    (void)ctx;
-    std::vector<UObject*> events;
-    UObjectGlobals::FindAllOf(STR("Event_Denis_C"), events);
-    for (UObject* event : events)
-    {
-        if (event && !event->HasAnyFlags(RF_ClassDefaultObject) && !event->IsUnreachable())
-        {
-            FunctionCall force(event, STR("ForceDenis"));
-            return force.invoke() ? done("Sent Dennis; he walks from his house to a wall")
-                                  : failed("Event_Denis_C:ForceDenis failed");
-        }
-    }
-    return failed("no Event_Denis_C is running in this save");
 }
 
 ToolResult EventTools::clean(const ToolContext& ctx)
@@ -247,10 +227,6 @@ std::optional<ToolResult> EventTools::run(const ToolContext& ctx, std::string_vi
     if (id == "event:ruins")
     {
         return controller_cheat(ctx, STR("Cheat_RemoveAllRuins"), "Removed the sandstorm ruins");
-    }
-    if (id == "event:dennis")
-    {
-        return send_dennis(ctx);
     }
     if (id == "event:clean")
     {

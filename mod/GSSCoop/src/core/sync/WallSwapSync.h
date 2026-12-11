@@ -75,6 +75,9 @@ class WallSwapSync
     // one try.
     std::vector<std::pair<std::string, WallLook>> due(const std::vector<WallSeen>& seen,
                                                       const std::set<std::string>& busy);
+    // Client: the host's part for this place was made here. Its materials can read back differently, so the
+    // place isn't tried again until the host sends a new part.
+    void made(const std::string& slot);
     std::size_t host_count() const { return m_host.size(); }
 
   private:

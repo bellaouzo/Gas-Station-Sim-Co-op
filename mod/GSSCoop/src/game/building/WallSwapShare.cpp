@@ -209,6 +209,7 @@ void WallSwapShare::follow_host(const std::vector<core::WallSeen>& seen, const s
         const core::WallSeen* at = find_slot(seen, slot);
         if (at && replace(*at, look))
         {
+            m_sync.made(slot);
             log_info(k_system, std::format("wall {} is now {}, as on the host (was {})", short_slot(slot),
                                            part_text(look), part_text(at->look)));
         }

@@ -364,11 +364,22 @@ bool WallParts::replace(UObject* wall, const std::string& slot, const core::Wall
         why = "its class can't be loaded here";
         return false;
     }
-    if (!loads_as(look.mesh, L"StaticMesh") || !loads_as(look.material0, L"MaterialInterface") ||
-        !loads_as(look.material1, L"MaterialInterface"))
+    if (!loads_as(look.mesh, L"StaticMesh"))
     {
-        why = "its mesh or materials can't be loaded here";
+        why = std::format("its mesh {} can't be loaded here", look.mesh);
         return false;
+    }
+    // A material that won't load leaves the mesh's own, rather than no part at all.
+    std::string material0 = look.material0;
+    std::string material1 = look.material1;
+    for (std::string* material : {&material0, &material1})
+    {
+        if (!loads_as(*material, L"MaterialInterface"))
+        {
+            log_warn("walls", std::format("wall {} keeps its mesh's material, as {} can't be loaded here",
+                                          short_slot(slot), *material));
+            material->clear();
+        }
     }
     UObject* instance = UObjectGlobals::FindFirstOf(STR("GSSGameInstance"));
     FunctionCall get(wall, STR("GetTransform"));
@@ -389,8 +400,8 @@ bool WallParts::replace(UObject* wall, const std::string& slot, const core::Wall
     info.mesh = soft_path_of(look.mesh);
     info.edited = 1;
     info.class_path = string_of(class_name);
-    info.material0 = soft_path_of(look.material0);
-    info.material1 = soft_path_of(look.material1);
+    info.material0 = soft_path_of(material0);
+    info.material1 = soft_path_of(material1);
     info.wallpaper = soft_path_of(wallpaper_of(look));
     info.change_type = k_change_type.get(wall).value_or(0);
     info.tags = RawArray{reinterpret_cast<std::uint8_t*>(tag_names.data()), static_cast<std::int32_t>(tag_names.size()),

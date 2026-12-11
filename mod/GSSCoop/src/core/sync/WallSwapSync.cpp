@@ -88,6 +88,14 @@ void WallSwapSync::on_host(const std::string& slot, const WallLook& look)
     m_host[slot] = Remote{look, 0};
 }
 
+void WallSwapSync::made(const std::string& slot)
+{
+    if (auto it = m_host.find(slot); it != m_host.end())
+    {
+        it->second.tries = k_max_tries;
+    }
+}
+
 std::optional<WallLook> WallSwapSync::host_look(const std::string& slot) const
 {
     auto it = m_host.find(slot);
