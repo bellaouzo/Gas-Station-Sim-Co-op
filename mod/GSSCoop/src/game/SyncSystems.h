@@ -183,7 +183,7 @@ class SyncSystems
     LotteryShare m_lottery{m_actions};
     FieldMirror m_field_mirror{m_config, m_worker_share};
     CallForward m_call_forward{m_config, m_customers};
-    BuildingShare m_building{m_actions};
+    BuildingShare m_building{m_actions, m_notices};
     PlacementShare m_placing{m_actions};
     FuelPriceShare m_fuel_price{m_actions};
     ToggleShare m_toggles{m_actions};

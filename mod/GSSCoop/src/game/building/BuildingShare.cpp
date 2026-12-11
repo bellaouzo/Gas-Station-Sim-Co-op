@@ -293,12 +293,14 @@ core::ActionReply BuildingShare::on_upgrade(core::PlayerId from, std::span<const
         return {core::ActionStatus::BadArgs, {}, std::nullopt};
     }
     UObject* technology = m_running && m_role == core::Role::Host ? technology_at(*path) : nullptr;
-    const std::string why = technology ? m_buildings.upgrade(technology, m_now) : "it isn't a tech tree node here";
+    core::Refusal refusal = core::Refusal::Other;
+    const std::string why =
+        technology ? m_buildings.upgrade(technology, m_now, refusal) : "it isn't a tech tree node here";
     if (!why.empty())
     {
         log_warn(k_system,
                  std::format("player {} asked to buy tech tree node {}, but {}", from, short_asset(*path), why));
-        return {core::ActionStatus::Denied, {}, std::nullopt};
+        return {core::ActionStatus::Denied, core::encode_refusal(refusal), std::nullopt};
     }
     UObject* building = m_buildings.building_of(technology, m_now);
     log_info(k_system, std::format("player {} bought tech tree node {} through the host: {} is now level {}", from,
@@ -322,7 +324,8 @@ core::ActionReply BuildingShare::on_building_bought(core::PlayerId from, core::N
         log_warn(k_system, std::format("player {} raised {} to level {} in its own game, but it is level {} here; "
                                        "that purchase may have been paid twice",
                                        from, object_name(actor), *level, current.value_or(-1)));
-        return {core::ActionStatus::Denied, {}, std::nullopt};
+        const auto refusal = current ? core::Refusal::Owned : core::Refusal::Other;
+        return {core::ActionStatus::Denied, core::encode_refusal(refusal), std::nullopt};
     }
     const bool ok = Buildings::set_level(actor, *level, *level != *current + 1);
     log_info(k_system, std::format("player {} bought level {} of {} in its own game; {}", from, *level,
@@ -341,9 +344,11 @@ core::ActionReply BuildingShare::on_map_bought(core::PlayerId from, std::span<co
     }
     UObject* gs = m_running && m_role == core::Role::Host ? m_buildings.game_state(m_now) : nullptr;
     std::string why;
+    core::Refusal refusal = core::Refusal::Other;
     if (gs && contains(MapUnlocks::unlocked(gs), *map))
     {
         why = "it is already bought here, so it may have been paid twice";
+        refusal = core::Refusal::Owned;
     }
     else
     {
@@ -352,7 +357,7 @@ core::ActionReply BuildingShare::on_map_bought(core::PlayerId from, std::span<co
     if (!why.empty())
     {
         log_warn(k_system, std::format("player {} bought map {} in its own game, but {}", from, *map, why));
-        return {core::ActionStatus::Denied, {}, std::nullopt};
+        return {core::ActionStatus::Denied, core::encode_refusal(refusal), std::nullopt};
     }
     log_info(k_system,
              std::format("player {} bought map {} in its own game; bought here too ({})", from, *map,

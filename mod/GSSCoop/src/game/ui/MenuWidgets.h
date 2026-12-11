@@ -22,6 +22,8 @@ void set_text(RC::Unreal::UObject* text_block, const std::wstring& text);
 void set_hint(RC::Unreal::UObject* text_box, const wchar_t* hint);
 void set_visible(RC::Unreal::UObject* widget, bool visible);
 void set_keyboard_focus(RC::Unreal::UObject* widget);
+// GSSBaseWidget:ShowMessageOnScreen, the game's own alert ("not enough money"), shown for `seconds`.
+bool show_game_message(RC::Unreal::UObject* widget, const std::wstring& text, float seconds);
 // An EditableTextBox's current text. Leaks one engine string per call, so call it on a button press only.
 std::string text_box_string(RC::Unreal::UObject* text_box);
 

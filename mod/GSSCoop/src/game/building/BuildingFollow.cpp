@@ -2,9 +2,13 @@
 #include "BuildingShare.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/BuildingMessages.h"
+#include "core/sync/PurchaseRefusal.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
+#include "game/Notices.h"
 #include "game/PlayerActions.h"
+#include "game/ui/MenuWidgets.h"
 
 #include <algorithm>
 #include <format>
@@ -20,29 +24,13 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "building";
 constexpr double k_upgrade_maps_window = 5.0;
+constexpr float k_message_seconds = 4.f;
+
+const Prop<UObject*> k_current_tab{L"CurrentTab"}; // UMainPC
 
 const char* shown_text(core::StreamState s)
 {
     return !s.loaded ? "unloaded" : s.visible ? "loaded and shown" : "loaded and hidden";
-}
-
-core::ActionDone purchase_done(std::string what, bool close_pc)
-{
-    return [what = std::move(what), close_pc](const core::ActionOutcome& outcome) {
-        if (outcome.status == core::ActionStatus::Accepted)
-        {
-            log_info(k_system, std::format("the host applied {}", what));
-            if (close_pc && Buildings::close_pc_screen())
-            {
-                log_info(k_system, "closed the PC screen so the upgrade shows");
-            }
-        }
-        else
-        {
-            log_warn(k_system, std::format("the host did not apply {} (status {}); see the host's log", what,
-                                           static_cast<int>(outcome.status)));
-        }
-    };
 }
 
 } // namespace
@@ -57,12 +45,45 @@ void BuildingShare::routes(SyncRouter& router)
         [this](SyncContext& ctx, core::PlayerId, const core::LevelStateMsg& m) { on_level_state(m, ctx.now); });
 }
 
+core::ActionDone BuildingShare::purchase_done(std::string what, core::ActionId action)
+{
+    return [this, what = std::move(what), action](const core::ActionOutcome& outcome) {
+        if (outcome.status != core::ActionStatus::Accepted)
+        {
+            tell_refusal(what, outcome,
+                         action == core::k_action_building_bought || action == core::k_action_map_bought);
+            return;
+        }
+        log_info(k_system, std::format("the host applied {}", what));
+        if (action == core::k_action_upgrade && Buildings::close_pc_screen())
+        {
+            log_info(k_system, "closed the PC screen so the upgrade shows");
+        }
+    };
+}
+
+// The game's own alert on the open PC screen, where the purchase was made; a toast if the PC was closed.
+void BuildingShare::tell_refusal(const std::string& what, const core::ActionOutcome& outcome, bool reported)
+{
+    const core::Refusal why = core::decode_refusal(outcome.data);
+    const std::string text = core::refusal_text(outcome.status, why, reported);
+    UObject* pc = m_running ? Buildings::open_pc_screen() : nullptr;
+    UObject* tab = k_current_tab.object(pc);
+    const bool shown = show_game_message(tab ? tab : pc, widen(text), k_message_seconds);
+    if (!shown && m_running)
+    {
+        m_notices.add(text, core::ToastKind::Warning);
+    }
+    log_info(k_system, std::format("the host did not apply {} (status {}, reason {}); told the player \"{}\" {}", what,
+                                   static_cast<int>(outcome.status), static_cast<int>(why), text,
+                                   shown ? "on the PC screen" : "in a toast"));
+}
+
 void BuildingShare::send_requests(SyncContext& ctx)
 {
     for (auto& r : std::exchange(m_requests, {}))
     {
-        const bool close_pc = r.action == core::k_action_upgrade;
-        core::ActionDone done = purchase_done(std::move(r.what), close_pc);
+        core::ActionDone done = purchase_done(std::move(r.what), r.action);
         if (!r.map.empty())
         {
             done = [this, map = std::move(r.map), inner = std::move(done)](const core::ActionOutcome& outcome) {

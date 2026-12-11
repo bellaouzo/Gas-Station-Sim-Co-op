@@ -197,6 +197,13 @@ void set_hint(UObject* text_box, const wchar_t* hint)
     }
 }
 
+bool show_game_message(UObject* widget, const std::wstring& text, float seconds)
+{
+    const auto value = widget ? make_text(text.c_str()) : std::nullopt;
+    FunctionCall show(widget, STR("ShowMessageOnScreen"));
+    return value && show.set("ToShow", *value) && show.set("Duration", seconds) && show.invoke();
+}
+
 void set_visible(UObject* widget, bool visible)
 {
     if (widget)
