@@ -14,6 +14,8 @@ class VehicleCall
     static constexpr double k_retry_time = 5.0;
     // an entry gone from the queue with no vehicle seen by then is reported lost
     static constexpr double k_spawn_grace = 15.0;
+    // how long goods wait for a vehicle still in the game's queue before a fallback delivers them
+    static constexpr double k_queue_patience = 300.0;
 
     enum class Step
     {
@@ -42,11 +44,16 @@ class VehicleCall
     // Our entry waits in the queue, no vehicle yet.
     bool waiting() const { return m_queued_at.has_value(); }
     std::optional<double> queued_at() const { return m_queued_at; }
+    // Since when a vehicle of this kind has been in the queue, ours or the game's.
+    std::optional<double> in_queue_since() const { return m_in_queue_since; }
+    // A vehicle of this kind still waits in the queue, and not for too long yet.
+    bool worth_waiting(double now) const;
     void clear() { *this = VehicleCall{}; }
 
   private:
     std::optional<bool> m_on_road;
     std::optional<double> m_queued_at;
+    std::optional<double> m_in_queue_since;
     double m_retry_at{};
     bool m_wanted{};
     bool m_told_wait{};

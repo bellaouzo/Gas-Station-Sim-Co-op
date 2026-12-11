@@ -44,6 +44,7 @@ void DeliveryQueue::clear()
     m_call.clear();
     m_told_road = false;
     m_told_live = false;
+    m_spawn_blocked = false;
 }
 
 // GSSGameState.Vehicles is the live list the PC's delivery status walks to find the truck.
@@ -52,6 +53,8 @@ core::VehicleCall::Seen DeliveryQueue::seen(UObject* game_state)
     core::VehicleCall::Seen out;
     const RawArray* queue = coming_vehicles(field_object(game_state, STR("AIManager")));
     out.queued = queue && find_coming(*queue, m_name) >= 0;
+    const auto* blocked = game_state->GetValuePtrByPropertyNameInChain<bool>(STR("bSpawnNewVehiclesIsBlocked"));
+    m_spawn_blocked = blocked && *blocked;
     const auto* vehicles = game_state->GetValuePtrByPropertyNameInChain<RawArray>(STR("Vehicles"));
     if (!sane_array(vehicles))
     {
@@ -172,9 +175,14 @@ void DeliveryQueue::cancel(UObject* game_state)
 
 std::string DeliveryQueue::status(double now) const
 {
+    if (const auto since = m_call.in_queue_since())
+    {
+        return std::format("the {} has waited in ComingVehicles for {:.0f} s and the game hasn't sent it{}", m_what,
+                           now - *since, m_spawn_blocked ? " (GSSGameState.bSpawnNewVehiclesIsBlocked is set)" : "");
+    }
     if (const auto at = m_call.queued_at())
     {
-        return std::format("the {} this mod queued {:.0f} s ago never spawned; the queue didn't work", m_what,
+        return std::format("the {} this mod queued {:.0f} s ago left ComingVehicles but isn't on the road", m_what,
                            now - *at);
     }
     if (m_call.wanted())

@@ -26,6 +26,8 @@ class DeliveryQueue
     void tick(RC::Unreal::UObject* game_state, double now);
     // Nothing of this kind is pending any more. Takes our entry out of the queue if it still waits there.
     void cancel(RC::Unreal::UObject* game_state);
+    // A vehicle of this kind still waits in ComingVehicles, so goods can wait for it a while longer.
+    bool worth_waiting(double now) const { return m_call.worth_waiting(now); }
     // Why goods may still be pending, for the fallback's log.
     std::string status(double now) const;
     void clear();
@@ -42,6 +44,7 @@ class DeliveryQueue
     ReplicaSpawner m_loader;
     bool m_told_road{};
     bool m_told_live{};
+    bool m_spawn_blocked{};
 };
 
 } // namespace gsscoop::game

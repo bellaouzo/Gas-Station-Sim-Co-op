@@ -13,6 +13,14 @@ VehicleCall::Step VehicleCall::update(const Seen& seen, double now)
 {
     const bool arrived = m_on_road && !*m_on_road && seen.on_road;
     m_on_road = seen.on_road;
+    if (!seen.queued)
+    {
+        m_in_queue_since.reset();
+    }
+    else if (!m_in_queue_since)
+    {
+        m_in_queue_since = now;
+    }
     if (arrived)
     {
         m_wanted = false;
@@ -49,6 +57,12 @@ void VehicleCall::queued(double now)
 {
     m_wanted = false;
     m_queued_at = now;
+    m_in_queue_since = now;
+}
+
+bool VehicleCall::worth_waiting(double now) const
+{
+    return m_in_queue_since && now - *m_in_queue_since < k_queue_patience;
 }
 
 bool VehicleCall::cancel()

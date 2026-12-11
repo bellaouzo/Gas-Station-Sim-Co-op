@@ -54,6 +54,7 @@ class FuelOrderForward final : public SyncSystem
     bool m_suppressed{};
     bool m_watching{};
     bool m_forwarded{};
+    bool m_told_waiting{}; // host
 };
 
 } // namespace gsscoop::game

@@ -95,3 +95,26 @@ TEST(fuel_order_message_rejects_bad_values_and_goes_to_the_host)
     CHECK(m != nullptr && m->litres == 250.5f);
     CHECK(direction_of<FuelOrderMsg>() == Direction::ToHost);
 }
+
+TEST(fuel_order_any_due_leaves_the_orders_held)
+{
+    HeldFuel h;
+    CHECK(!h.any_due(100.0));
+    h.add(2, 100.f, 90.0);
+    CHECK(!h.any_due(89.0));
+    CHECK(h.any_due(90.0));
+    CHECK(h.size() == 1);
+}
+
+TEST(fuel_order_poured_fuel_is_not_charged_to_a_late_tanker)
+{
+    HeldFuel h;
+    h.observe(0.f);
+    h.add(2, 100.f, 90.0);
+    h.set_known(100.f);
+    const auto due = h.take_due(90.0, 100.f);
+    CHECK(due.size() == 1 && due[0].litres == 100.f);
+    h.set_known(0.f); // the pour took it out of the pending fuel
+    CHECK(h.observe(0.f).empty());
+    CHECK(h.size() == 0);
+}
