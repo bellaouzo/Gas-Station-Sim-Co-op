@@ -138,8 +138,9 @@ SpawnPointReport clear_spawn_points(UObject* station, const ItemShare& items)
     }
     UObject* held = k_item_held.get(station).value_or(nullptr);
     const float half = k_min_distance.get(station).value_or(10.f) + k_product_half_size;
+    const std::vector<core::Vec3> points = spawn_points(station);
     std::vector<UObject*> seen;
-    for (const core::Vec3& point : spawn_points(station))
+    for (const core::Vec3& point : points)
     {
         for (UObject* actor : overlapping(station, point, half))
         {
@@ -165,7 +166,7 @@ SpawnPointReport clear_spawn_points(UObject* station, const ItemShare& items)
     }
     if (report.found.empty())
     {
-        report.found = "nothing";
+        report.found = std::format("nothing at {} spawn point(s)", points.size());
     }
     return report;
 }
