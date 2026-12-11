@@ -3,6 +3,7 @@
 #include "game/customers/replicas/CarReplicas.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/UObject.hpp>
 
@@ -82,6 +83,18 @@ bool set_hood(UObject* car, std::uint8_t state, bool snap)
         ok = move.set<std::uint8_t>("HoodState", state) && move.invoke() && ok;
     }
     return ok;
+}
+
+bool toggle_hood(UObject* car)
+{
+    return car && FunctionCall(car, STR("OnHoodInteraction")).invoke();
+}
+
+UObject* hood_of(UObject* car)
+{
+    UObject* component = car ? field_object(car, STR("MaskFront")) : nullptr;
+    UObject* hood = component ? field_object(component, STR("ChildActor")) : nullptr;
+    return live_actor(hood) ? hood : nullptr;
 }
 
 } // namespace gsscoop::game

@@ -27,5 +27,9 @@ bool set_alarm(RC::Unreal::UObject* car, bool on);      // VehicleAlarm
 std::optional<std::uint8_t> hood_state(RC::Unreal::UObject* car);
 // SetVehicleHoodState; snap also moves the hood there at once (SnapHoodToLocation).
 bool set_hood(RC::Unreal::UObject* car, std::uint8_t state, bool snap);
+// OnHoodInteraction, what a click on the hood runs: closed or closing starts opening, else closing.
+bool toggle_hood(RC::Unreal::UObject* car);
+// The hood actor (child actor of MaskFront, a 00_Mask_C), if the car has one.
+RC::Unreal::UObject* hood_of(RC::Unreal::UObject* car);
 
 } // namespace gsscoop::game

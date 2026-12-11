@@ -3,7 +3,10 @@
 #include "core/session/MessageRouter.h"
 #include "core/sync/VehicleStates.h"
 
+#include <optional>
 #include <set>
+#include <string>
+#include <utility>
 
 using namespace gsscoop::core;
 
@@ -107,4 +110,53 @@ TEST(vehicle_state_msg_checks)
     CHECK(m && m->vehicle == 77 && m->flags == (k_vehicle_parked | k_vehicle_alarm));
     CHECK(direction_of<VehicleStateMsg>() == Direction::ToClient);
     CHECK(type_of(Message{VehicleStateMsg{1, 0}}) == MsgType::VehicleState);
+}
+
+TEST(hood_click_args_round_trip)
+{
+    CHECK(decode_hood_click(encode_hood_click(true)) == std::optional<bool>(true));
+    CHECK(decode_hood_click(encode_hood_click(false)) == std::optional<bool>(false));
+    const Bytes two{1, 0};
+    const Bytes bad{2};
+    CHECK(!decode_hood_click(Bytes{}).has_value());
+    CHECK(!decode_hood_click(two).has_value());
+    CHECK(!decode_hood_click(bad).has_value());
+}
+
+TEST(hood_click_check_toggles_only_a_parked_car_the_other_way)
+{
+    CHECK(check_hood_click(true, true, k_hood_closed, true) == HoodCheck::Toggle);
+    CHECK(check_hood_click(true, true, k_hood_closing, true) == HoodCheck::Toggle);
+    CHECK(check_hood_click(true, true, k_hood_open, false) == HoodCheck::Toggle);
+    CHECK(check_hood_click(true, true, k_hood_opening, false) == HoodCheck::Toggle);
+    CHECK(check_hood_click(true, true, k_hood_open, true) == HoodCheck::Already);
+    CHECK(check_hood_click(true, true, k_hood_opening, true) == HoodCheck::Already);
+    CHECK(check_hood_click(true, true, k_hood_closed, false) == HoodCheck::Already);
+    CHECK(check_hood_click(false, true, k_hood_closed, true) == HoodCheck::NoCar);
+    CHECK(check_hood_click(true, false, k_hood_closed, true) == HoodCheck::NotParked);
+    CHECK(check_hood_click(true, true, std::nullopt, true) == HoodCheck::Unknown);
+    CHECK(check_hood_click(true, true, std::uint8_t{4}, true) == HoodCheck::Unknown);
+    CHECK(std::string(hood_check_text(HoodCheck::NotParked)) == "the car isn't parked");
+}
+
+TEST(hood_asks_one_per_car_until_answered)
+{
+    HoodAsks asks;
+    CHECK(asks.add(5, true));
+    CHECK(!asks.add(5, false)); // still waiting
+    CHECK(asks.add(6, false));
+    CHECK(!asks.add(k_no_entity, true));
+    using Ask = std::pair<NetId, bool>;
+    const auto sent = asks.take_new();
+    CHECK_EQ(sent.size(), std::size_t{2});
+    CHECK(sent.size() == 2 && sent[0] == Ask(5, true) && sent[1] == Ask(6, false));
+    CHECK(asks.take_new().empty());
+    CHECK(asks.waiting(5));
+    CHECK(!asks.add(5, false));
+    asks.answered(5);
+    CHECK(!asks.waiting(5));
+    CHECK(asks.add(5, false));
+    asks.clear();
+    CHECK(asks.take_new().empty());
+    CHECK(!asks.waiting(6));
 }
