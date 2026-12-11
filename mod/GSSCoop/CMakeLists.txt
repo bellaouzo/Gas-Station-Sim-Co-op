@@ -62,6 +62,7 @@ add_library(${TARGET} SHARED
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
     src/core/sync/PlacementSync.cpp
+    src/core/sync/PurchaseRefusal.cpp
     src/core/sync/PuppetLookPick.cpp
     src/core/sync/QuestSync.cpp
     src/core/sync/RegisterTotalsSync.cpp

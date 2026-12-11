@@ -181,9 +181,11 @@ core::ActionReply BuildingShare::on_buy(core::PlayerId from, std::span<const std
     }
     const float money = m_purchases.money().value_or(std::numeric_limits<float>::quiet_NaN());
     std::string why;
+    core::Refusal refusal = core::Refusal::Other;
     if (const auto check = core::check_buy(offer, m_purchases.shop_level(m_now), money); check != core::BuyCheck::Ok)
     {
         why = core::buy_check_text(check);
+        refusal = core::refusal_of(check);
     }
     else if (!can_unlock(*map))
     {
@@ -201,7 +203,7 @@ core::ActionReply BuildingShare::on_buy(core::PlayerId from, std::span<const std
     if (!why.empty())
     {
         log_warn(k_system, std::format("player {} asked to buy {} {}, but {}", from, kind(camper), *map, why));
-        return {core::ActionStatus::Denied, {}, std::nullopt};
+        return {core::ActionStatus::Denied, core::encode_refusal(refusal), std::nullopt};
     }
     log_info(k_system,
              std::format("player {} bought {} {} through the host for {:.0f}", from, kind(camper), *map, offer.price));

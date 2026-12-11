@@ -92,7 +92,7 @@ std::optional<std::int32_t> Buildings::level(UObject* building)
     return p ? std::optional<std::int32_t>(*p) : std::nullopt;
 }
 
-bool Buildings::close_pc_screen()
+UObject* Buildings::open_pc_screen(UObject** hud_out)
 {
     std::vector<UObject*> huds;
     UObjectGlobals::FindAllOf(STR("GSS_NewHud"), huds);
@@ -107,15 +107,29 @@ bool Buildings::close_pc_screen()
         for (std::int32_t i = 0; i < open->num; ++i)
         {
             UObject* widget = reinterpret_cast<UObject**>(open->data)[i];
-            if (!widget || !is_a(widget, L"WBP_MainPC_C"))
+            if (widget && !widget->IsUnreachable() && is_a(widget, L"WBP_MainPC_C"))
             {
-                continue;
+                if (hud_out)
+                {
+                    *hud_out = hud;
+                }
+                return widget;
             }
-            FunctionCall close(hud, STR("DestroyGSSWidget"));
-            return close.set<UObject*>("WidegtToDestory", widget) && close.invoke();
         }
     }
-    return false;
+    return nullptr;
+}
+
+bool Buildings::close_pc_screen()
+{
+    UObject* hud = nullptr;
+    UObject* widget = open_pc_screen(&hud);
+    if (!widget)
+    {
+        return false;
+    }
+    FunctionCall close(hud, STR("DestroyGSSWidget"));
+    return close.set<UObject*>("WidegtToDestory", widget) && close.invoke();
 }
 
 bool Buildings::set_level(UObject* building, std::int32_t level, bool from_save)
@@ -157,8 +171,9 @@ UObject* Buildings::building_of(UObject* technology, double now)
     return nullptr;
 }
 
-std::string Buildings::upgrade(UObject* technology, double now)
+std::string Buildings::upgrade(UObject* technology, double now, core::Refusal& refusal)
 {
+    refusal = core::Refusal::Other;
     UObject* building = building_of(technology, now);
     const auto target = target_level(technology);
     const auto current = level(building);
@@ -168,6 +183,7 @@ std::string Buildings::upgrade(UObject* technology, double now)
     }
     if (*target != *current + 1)
     {
+        refusal = *target <= *current ? core::Refusal::Owned : core::Refusal::NotNext;
         return std::format("{} is at level {}, and this node is level {}", object_name(building), *current, *target);
     }
     UObject* manager = m_singletons.find(L"BP_TechTreeManager_C", now);
@@ -178,11 +194,13 @@ std::string Buildings::upgrade(UObject* technology, double now)
     }
     if (!cost.get<bool>("CanUnlock").value_or(false))
     {
-        return std::format(
-            "the game says no (money {}, quest {}, building level {}, items {}, contract points {})",
+        const core::UnlockConditions met{
             cost.get<bool>("MoneyCondition").value_or(false), cost.get<bool>("QuestCondition").value_or(false),
             cost.get<bool>("BuildingLevelCondition").value_or(false), cost.get<bool>("ItemsCondition").value_or(false),
-            cost.get<bool>("ContractPoints").value_or(false));
+            cost.get<bool>("ContractPoints").value_or(false)};
+        refusal = core::refusal_of(met);
+        return std::format("the game says no (money {}, quest {}, building level {}, items {}, contract points {})",
+                           met.money, met.quest, met.building_level, met.items, met.contract_points);
     }
     if (!set_level(building, *target, false))
     {

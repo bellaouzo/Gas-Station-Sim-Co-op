@@ -6,6 +6,7 @@
 #include "core/session/Actions.h"
 #include "core/sync/BuildingSync.h"
 #include "core/sync/MapPurchase.h"
+#include "core/sync/PurchaseRefusal.h"
 #include "game/SyncSystem.h"
 #include "LevelStreams.h"
 #include "MapPurchases.h"
@@ -25,6 +26,7 @@ namespace gsscoop::game
 
 class EntityRegistry;
 class HookRegistry;
+class Notices;
 class PlayerActions;
 
 // Building upgrades, bought maps and their sublevels (docs/systems/building.md, "Implemented"). The host's
@@ -42,7 +44,7 @@ class BuildingShare final : public SyncSystem
         std::string map;  // a decoration or camper being bought, until the host answers
     };
 
-    explicit BuildingShare(PlayerActions& actions) : m_actions(actions) {}
+    BuildingShare(PlayerActions& actions, Notices& notices) : m_actions(actions), m_notices(notices) {}
 
     void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
@@ -82,6 +84,8 @@ class BuildingShare final : public SyncSystem
     void poll(SyncContext& ctx);
     // client: asks the host for what this machine's game tried to buy
     void send_requests(SyncContext& ctx);
+    core::ActionDone purchase_done(std::string what, core::ActionId action);
+    void tell_refusal(const std::string& what, const core::ActionOutcome& outcome, bool reported);
 
     void host_buildings(SyncContext& ctx, double now);
     void host_maps(SyncContext& ctx, double now);
@@ -95,6 +99,7 @@ class BuildingShare final : public SyncSystem
     void apply_level_states(double now);
 
     PlayerActions& m_actions;
+    Notices& m_notices;
     EntityRegistry* m_entities{};
     Buildings m_buildings;
     MapUnlocks m_maps;
