@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "core/sync/CustomerHit.h"
 #include "core/sync/PopularitySync.h"
 
 #include <cstdint>
@@ -36,4 +37,16 @@ TEST(popularity_rose_compares_level_then_points)
     CHECK(popularity_rose({2, 49}, {3, 0}) == true);
     CHECK(popularity_rose({3, 0}, {2, 49}) == false);
     CHECK(!popularity_rose({2, 46}, {2, 46}));
+}
+
+TEST(customer_hit_takes_one_positive_damage)
+{
+    const auto back = decode_hit(encode_hit(25.f));
+    CHECK(back && *back == 25.f);
+    CHECK(!decode_hit(encode_hit(0.f)));
+    CHECK(!decode_hit(encode_hit(-1.f)));
+    CHECK(!decode_hit(encode_hit(k_max_hit_damage * 2.f)));
+    auto bytes = encode_hit(1.f);
+    bytes.push_back(0);
+    CHECK(!decode_hit(bytes));
 }

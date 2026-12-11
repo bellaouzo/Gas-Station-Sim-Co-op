@@ -76,6 +76,7 @@ void RegisterWearShare::stop()
     m_applying = false;
     m_seen_effect.clear();
     m_announced.clear();
+    m_reporters.clear();
     m_sent = 0;
     m_reports = 0;
     m_applied = 0;
@@ -209,6 +210,12 @@ void RegisterWearShare::on_worn(SyncContext& ctx, core::PlayerId from, const cor
         return;
     }
     ++m_reports;
+    if (m_reporters.insert({from, msg.station}).second)
+    {
+        log_info(k_system,
+                 std::format("player {} wore or cleaned register {} ({:+.3f}); applied here and sent to everyone", from,
+                             msg.station, msg.delta));
+    }
     const core::RegisterWear next{core::wear_target(local->current, msg.delta, local->max), local->max, msg.critical};
     apply(station, msg.station, next, std::format("player {}'s change of {:+.3f}", from, msg.delta).c_str());
 }

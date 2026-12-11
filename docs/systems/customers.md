@@ -182,6 +182,13 @@ Not covered: a failed pick (`Opened = false`) still runs only on the client that
 |---|---|---|---|
 | Popularity (or a field mirror) | H to all | reliable | `i32 happyAmount`, `i32 popularityLevel`; on change and on join |
 
+### Implemented: hits (protocol 36, action 161; `game/customers/CustomerHits`, `core/sync/CustomerHit`)
+
+- **Before:** a client's thrown product or bag hit its replica, whose `AIHumanBase_BP_C:ReceiveAnyDamage` ran there alone: the reaction montage and line played only on the thrower's screen, and the host's customer never knew.
+- **Client:** blocks `ReceiveAnyDamage` on replicas of host customers and sends the damage as action 161 (at most one per customer every 0.25 s, since a rolling item hits many times).
+- **Host:** `GameplayStatics:ApplyDamage(customer, damage)` with no instigator, causer or damage type, so its own `ReceiveAnyDamage` runs and the montage and dialog go out as usual. *Hypothesis:* that the ubergraph reacts the same without a `DamageCauser`.
+- **Logs** (`[GSSCoop/customers]`): client `hit customer N (D damage); the host's customer reacts`, host `player N hit customer N (D damage)`.
+
 ## Open questions / next traces
 
 - [ ] **Trace: replica cars removed by the client's game** (`vehicles.md`). Static cause: `ExitPoint_BP_C`'s overlap destroys any car touching it and calls `DestroySelf` on its riders, and replica cars keep collision. `CarReplicas` then respawns the car at once inside the trigger until `CustomerGone` arrives. Steps: host and client with customers shown, client stands where pass-by traffic leaves the map for 2 minutes, GSSTracer on the client. Pass: every client log line `car N was removed by this game; showing it again` matches an `ExitPoint_BP_C:BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature` on the client at the same time. Then add that function to `ClientAuthority`.

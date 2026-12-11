@@ -9,6 +9,7 @@
 #include "game/building/ToggleShare.h"
 #include "game/building/WallPaintShare.h"
 #include "game/customers/ClientAuthority.h"
+#include "game/customers/CustomerHits.h"
 #include "game/customers/CustomerMoods.h"
 #include "game/customers/CustomerShare.h"
 #include "game/customers/QueueNotifications.h"
@@ -156,6 +157,7 @@ class SyncSystems
     CustomerShare m_customers;
     VehicleStateShare m_vehicle_states{m_customers};
     CustomerMoods m_moods{m_customers};
+    CustomerHits m_hits{m_actions, m_customers};
     MoneyPopups m_money_popups;
     PopularityShare m_popularity{m_actions};
     WorkerFreeze m_workers;

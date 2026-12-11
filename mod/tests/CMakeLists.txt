@@ -123,6 +123,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/CheckoutView.cpp"
     "${COOP_SRC}/core/sync/ClockSync.cpp"
     "${COOP_SRC}/core/sync/BinSync.cpp"
+    "${COOP_SRC}/core/sync/CustomerHit.cpp"
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"
     "${COOP_SRC}/core/sync/CustomerTasks.cpp"
     "${COOP_SRC}/core/sync/DeliveryStatus.cpp"
