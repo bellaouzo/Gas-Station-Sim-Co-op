@@ -131,7 +131,8 @@ void set_graffiti(UObject* actor, const core::LitterDecal& d)
     k_colour.set(actor, RawColour{d.red, d.green, d.blue, d.alpha});
     k_on_wall.set(actor, d.on_wall);
     k_fake.set(actor, d.fake);
-    // The component registers in FinishSpawning, so it takes these as it starts.
+    // The native root (OverlapBox) has already registered the component, so these show once the copy is
+    // placed and scaled.
     if (UObject* decal = k_decal_component.object(actor))
     {
         k_decal_pos.set(decal, d.decal_pos);
