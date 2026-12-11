@@ -45,4 +45,52 @@ std::optional<bool> popularity_rose(const PopularityReading& before, const Popul
     return std::nullopt;
 }
 
+void LevelUpWatch::observe(std::int32_t level, double now)
+{
+    if (m_highest && level <= *m_highest)
+    {
+        return;
+    }
+    const bool one_up = m_highest && level == *m_highest + 1;
+    m_highest = level;
+    if (one_up)
+    {
+        m_waiting = level;
+        m_since = now;
+        m_map_since.reset();
+    }
+}
+
+std::optional<std::int32_t> LevelUpWatch::due(bool map_here, double now)
+{
+    if (!m_waiting)
+    {
+        return std::nullopt;
+    }
+    if (map_here && !m_map_since)
+    {
+        m_map_since = now;
+    }
+    const bool settled = m_map_since && now - *m_map_since >= k_level_up_settle;
+    if (!settled && now - m_since < k_level_up_max_wait)
+    {
+        return std::nullopt;
+    }
+    const auto level = m_waiting;
+    drop();
+    return level;
+}
+
+void LevelUpWatch::drop()
+{
+    m_waiting.reset();
+    m_map_since.reset();
+}
+
+void LevelUpWatch::reset()
+{
+    m_highest.reset();
+    drop();
+}
+
 } // namespace gsscoop::core

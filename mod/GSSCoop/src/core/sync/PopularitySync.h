@@ -45,4 +45,27 @@ struct PopularityReading
 // nullopt when nothing moved, to leave the game's own choice.
 std::optional<bool> popularity_rose(const PopularityReading& before, const PopularityReading& after);
 
+inline constexpr double k_level_up_settle = 1.5;   // seconds the level's award map is here before the cutscene
+inline constexpr double k_level_up_max_wait = 6.0; // seconds after the level rose; plays without the map then
+
+// The host's popularity level as a client reads it, so the client plays each level-up once. The first reading
+// after reset is where the session starts and plays nothing. A reading one above every earlier one waits for
+// its award map; bigger jumps (a host tool) and a level reached again after a drop play nothing, as on the host.
+class LevelUpWatch
+{
+  public:
+    void observe(std::int32_t level, double now);
+    std::optional<std::int32_t> waiting() const { return m_waiting; }
+    // The waiting level, once: its map has been here k_level_up_settle, or k_level_up_max_wait has passed.
+    std::optional<std::int32_t> due(bool map_here, double now);
+    void drop();
+    void reset();
+
+  private:
+    std::optional<std::int32_t> m_highest;
+    std::optional<std::int32_t> m_waiting;
+    double m_since{};
+    std::optional<double> m_map_since;
+};
+
 } // namespace gsscoop::core

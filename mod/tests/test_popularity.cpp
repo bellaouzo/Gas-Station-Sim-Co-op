@@ -39,6 +39,68 @@ TEST(popularity_rose_compares_level_then_points)
     CHECK(!popularity_rose({2, 46}, {2, 46}));
 }
 
+TEST(level_up_watch_skips_the_level_a_client_joins_at)
+{
+    LevelUpWatch watch;
+    watch.observe(5, 0.0);
+    CHECK(!watch.waiting());
+    CHECK(!watch.due(true, 100.0));
+    watch.observe(5, 1.0);
+    CHECK(!watch.waiting());
+}
+
+TEST(level_up_watch_plays_one_level_up_once)
+{
+    LevelUpWatch watch;
+    watch.observe(2, 0.0);
+    watch.observe(3, 10.0);
+    CHECK(watch.waiting() == 3);
+    watch.observe(3, 11.0);
+    CHECK(!watch.due(false, 11.0));
+    CHECK(watch.due(false, 10.0 + k_level_up_max_wait) == 3);
+    CHECK(!watch.waiting());
+    CHECK(!watch.due(true, 100.0));
+    watch.observe(3, 101.0);
+    CHECK(!watch.waiting());
+}
+
+TEST(level_up_watch_waits_for_the_award_map_to_settle)
+{
+    LevelUpWatch watch;
+    watch.observe(2, 0.0);
+    watch.observe(3, 10.0);
+    CHECK(!watch.due(true, 10.5));
+    CHECK(!watch.due(true, 10.5 + k_level_up_settle / 2));
+    CHECK(watch.due(true, 10.5 + k_level_up_settle) == 3);
+}
+
+TEST(level_up_watch_ignores_jumps_and_levels_seen_before)
+{
+    LevelUpWatch watch;
+    watch.observe(2, 0.0);
+    watch.observe(6, 1.0);
+    CHECK(!watch.waiting());
+    watch.observe(5, 2.0);
+    watch.observe(6, 3.0);
+    CHECK(!watch.waiting());
+    watch.observe(7, 4.0);
+    CHECK(watch.waiting() == 7);
+}
+
+TEST(level_up_watch_reset_starts_over)
+{
+    LevelUpWatch watch;
+    watch.observe(2, 0.0);
+    watch.observe(3, 1.0);
+    watch.reset();
+    CHECK(!watch.waiting());
+    watch.observe(4, 2.0);
+    CHECK(!watch.waiting());
+    watch.observe(5, 3.0);
+    watch.drop();
+    CHECK(!watch.due(true, 100.0));
+}
+
 TEST(customer_hit_takes_one_positive_damage)
 {
     const auto back = decode_hit(encode_hit(25.f));

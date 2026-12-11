@@ -44,10 +44,15 @@ void PopularityShare::stop()
     SyncSystem::stop();
     m_outgoing.clear();
     m_shown.reset();
+    m_level_up.reset();
 }
 
 void PopularityShare::tick(SyncContext& ctx)
 {
+    if (m_running && m_role == core::Role::Client)
+    {
+        m_level_up.tick(ctx.now);
+    }
     for (const core::PopularityChange& change : m_outgoing)
     {
         ++m_sent;
@@ -74,6 +79,7 @@ void PopularityShare::on_changed(HookCall& call)
     const std::uint8_t reason = call.get<std::uint8_t>("SourceOfRenown").value_or(0xFF);
     if (count == 0)
     {
+        m_level_up.redrawn();
         return;
     }
     if (!core::client_caused(reason) || count > core::k_max_popularity_change || count < -core::k_max_popularity_change)
@@ -127,11 +133,12 @@ core::ActionReply PopularityShare::on_remote(core::PlayerId from, const core::Po
 
 std::string PopularityShare::dump() const
 {
-    if (m_sent == 0 && m_applied == 0)
+    if (m_sent == 0 && m_applied == 0 && m_level_up.played() == 0)
     {
         return {};
     }
-    return std::format("popularity: {} changes sent to the host, {} applied from clients", m_sent, m_applied);
+    return std::format("popularity: {} changes sent to the host, {} applied from clients, {} level-ups played", m_sent,
+                       m_applied, m_level_up.played());
 }
 
 } // namespace gsscoop::game
