@@ -71,6 +71,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
 
 ### Fixed
+- **Client register checkouts:** the register's own queue reset every 8 s no longer drops the host's customer from a client's register mid-checkout; it is put back in the same moment, as the game does for its own customers. If products still stop coming onto the belt, the client log now says what is blocking it and nudges stuck products onto the belt.
 - **Popularity level-up cutscene on clients:** when the host's station levels up, clients now play the same "station level" cutscene once, after the new award area has loaded, instead of nothing.
 - **Customers floating without a car:** a customer whose car the host's game set up a moment late was sent to the others on foot, so they saw the driver sitting in mid-air. The host now sends the car as soon as it has one.
 - **Register and fuel notices:** the side lines count a customer only once it reaches the register or pump, as in single player, instead of from when it decides to go there. This also stops the host's lines flickering between the two counts. Protocol 37 (`arrived` in `CustomerTask`).

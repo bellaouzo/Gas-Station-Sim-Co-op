@@ -69,6 +69,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`ClockSync`:** game-clock arithmetic: once-per-minute detection for the host, the 2-minute snap rule for clients, and repeated-snap detection.
 - **`MoneySync`:** spots wallet changes by comparing readings with the last known balance; `plausible_money_delta` rejects garbage deltas.
 - **`StockReplica`:** what shelves and the warehouse share: the host counts waiting to be applied, when a reading is due, applying them while reporting local changes first, and the clamped target for a delta.
+- **`BeltStall`:** when a client's register belt has gone too long without putting out a product while products are left, judged from the game's own spawn timer.
 - **`FuelTankSync`:** the shared fuel tank's bookkeeping: the last known level, the client's unreported change as a delta, a host level held until the tank can be read, and the clamped target for a delta.
 - **`DeliverySync`:** delivery bookkeeping: which truck's pallet is given to whom, the client orders the host holds and when they go straight to the warehouse.
 - **`VehicleCall`:** whether the host should queue a delivery vehicle for a client's order: queue it, already queued, wait for the one on the road, spawned, or lost (left the queue with no vehicle).
