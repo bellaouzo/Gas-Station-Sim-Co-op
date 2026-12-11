@@ -1,6 +1,7 @@
 #include "CashWear.h"
 
 #include "game/engine/FunctionCall.h"
+#include "game/engine/MaterialOverrides.h"
 #include "game/engine/Prop.h"
 
 #include <Unreal/UObject.hpp>
@@ -15,7 +16,10 @@ using namespace RC::Unreal;
 const Prop<float> k_current{L"CurrentDurability"};
 const Prop<float> k_max{L"MaxDurability"};
 const Prop<bool> k_critical{L"bDurabilityIsUnderCriticLevel"};
-const LayoutTable k_layout{"register wear", {{L"/Script/GSS2.CashShop", {&k_current, &k_max, &k_critical}}}};
+const Prop<UObject*> k_belt{L"ConveyorBeltMID"};
+const Prop<UObject*> k_scanner{L"ScannerMID"};
+const LayoutTable k_layout{"register wear",
+                           {{L"/Script/GSS2.CashShop", {&k_current, &k_max, &k_critical, &k_belt, &k_scanner}}}};
 
 bool redraw(UObject* station, const core::RegisterWear& wear, bool dirtier)
 {
@@ -34,7 +38,21 @@ bool redraw(UObject* station, const core::RegisterWear& wear, bool dirtier)
 
 bool check_wear_layout(std::string_view system)
 {
-    return check_layout(system, k_layout);
+    return check_layout(system, k_layout) && check_material_layout(system);
+}
+
+core::RegisterLook read_look(UObject* station)
+{
+    return core::RegisterLook{core::dirt_only(read_material(k_belt.object(station))),
+                              core::dirt_only(read_material(k_scanner.object(station)))};
+}
+
+LookApplied apply_look(UObject* station, const core::RegisterLook& look)
+{
+    UObject* belt = k_belt.object(station);
+    UObject* scanner = k_scanner.object(station);
+    return LookApplied{apply_material(belt, look.belt) + apply_material(scanner, look.scanner), belt != nullptr,
+                       scanner != nullptr};
 }
 
 std::optional<core::RegisterWear> read_wear(UObject* station)

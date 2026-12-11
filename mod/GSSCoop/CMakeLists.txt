@@ -176,6 +176,7 @@ add_library(${TARGET} SHARED
     src/game/engine/HookProbe.cpp
     src/game/engine/HookRegistry.cpp
     src/game/engine/Log.cpp
+    src/game/engine/MaterialOverrides.cpp
     src/game/engine/Prop.cpp
     src/game/engine/PropertyText.cpp
     src/game/engine/ReplicaSpawn.cpp

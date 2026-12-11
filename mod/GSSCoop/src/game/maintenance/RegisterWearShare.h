@@ -8,6 +8,7 @@
 #include "game/SyncSystem.h"
 
 #include <cstddef>
+#include <map>
 #include <set>
 #include <string>
 #include <utility>
@@ -34,7 +35,9 @@ class RegisterWearShare final : public SyncSystem
 
     void host_tick(SyncContext& ctx);
     void client_tick(SyncContext& ctx);
-    void apply(RC::Unreal::UObject* station, core::NetId id, const core::RegisterWear& wear, const char* why);
+    void apply(RC::Unreal::UObject* station, core::NetId id, const core::RegisterWear& wear,
+               const core::RegisterLook& look, const std::string& why);
+    core::RegisterLook look_of(RC::Unreal::UObject* station, core::NetId id);
     void on_worn(SyncContext& ctx, core::PlayerId from, const core::RegisterWornMsg& msg); // host
     void on_wear(const core::RegisterWearMsg& msg);                                        // client
 
@@ -43,8 +46,10 @@ class RegisterWearShare final : public SyncSystem
     bool m_applying{};
     std::set<bool> m_seen_effect;        // DirtyEffect values the game's own calls used, logged once each
     std::set<core::NetId> m_announced;   // registers logged once with their first value
-    std::set<core::NetId> m_dirt_logged; // registers whose first dirtier redraw was logged
+    std::set<core::NetId> m_dirt_logged; // registers whose first applied dirt values were logged
     std::set<std::pair<core::PlayerId, core::NetId>> m_reporters; // host: logged once per player and register
+    std::set<core::NetId> m_looks_logged;                         // registers whose dirt overrides were logged
+    std::map<core::NetId, core::RegisterLook> m_host_look;        // client: the look the host last sent
     std::size_t m_sent{};
     std::size_t m_reports{};
     std::size_t m_applied{};

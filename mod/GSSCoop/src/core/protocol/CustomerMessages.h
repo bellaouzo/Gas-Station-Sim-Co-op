@@ -2,6 +2,7 @@
 // Customer messages (docs/protocol.md, "Customers"); part of the Message variant in Protocol.h.
 #include "Checks.h"
 #include "core/Types.h"
+#include "MaterialParams.h"
 #include "MsgType.h"
 
 #include <cmath>
@@ -13,26 +14,6 @@
 
 namespace gsscoop::core
 {
-
-// One overridden parameter of the car's paint material (the game picks a random colour per car).
-struct PaintColor
-{
-    std::string name;
-    float r{}, g{}, b{}, a{};
-
-    static constexpr auto k_fields =
-        std::tuple{&PaintColor::name, &PaintColor::r, &PaintColor::g, &PaintColor::b, &PaintColor::a};
-    bool valid() const { return !name.empty(); }
-};
-
-struct PaintScalar
-{
-    std::string name;
-    float value{};
-
-    static constexpr auto k_fields = std::tuple{&PaintScalar::name, &PaintScalar::value};
-    bool valid() const { return !name.empty(); }
-};
 
 inline constexpr std::uint8_t k_max_vehicle_setup = 3;
 inline constexpr std::uint8_t k_vehicle_setup_repair = 2; // EVehicleOptymalizeType::Repair

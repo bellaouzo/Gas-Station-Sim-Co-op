@@ -1,7 +1,10 @@
 #include "RegisterWearSync.h"
 
 #include <algorithm>
+#include <array>
+#include <cctype>
 #include <cmath>
+#include <string>
 
 namespace gsscoop::core
 {
@@ -16,6 +19,23 @@ float wear_target(float current, float delta, float max)
 {
     const float wanted = std::max(current + delta, 0.f);
     return max > 0.f ? std::min(wanted, max) : wanted;
+}
+
+bool dirt_param(std::string_view name)
+{
+    std::string lower(name);
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    constexpr std::array<std::string_view, 6> k_motion{"speed", "pan", "offset", "time", "distance", "scroll"};
+    return std::none_of(k_motion.begin(), k_motion.end(),
+                        [&](std::string_view word) { return lower.find(word) != std::string::npos; });
+}
+
+MaterialLook dirt_only(MaterialLook look)
+{
+    std::erase_if(look.colors, [](const PaintColor& c) { return !dirt_param(c.name); });
+    std::erase_if(look.scalars, [](const PaintScalar& s) { return !dirt_param(s.name); });
+    return look;
 }
 
 void RegisterWearSync::clear()

@@ -1,10 +1,12 @@
 #pragma once
 // Register wear (docs/systems/maintenance.md, "Implemented: register wear"). The host owns every
 // register's durability; a client reports what its own game changed as deltas and copies the host's value.
+#include "core/protocol/MaterialParams.h"
 #include "core/Types.h"
 
 #include <map>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -22,6 +24,11 @@ bool same_wear(const RegisterWear& a, const RegisterWear& b);
 
 // The durability a client's delta asks for, kept between 0 and the maximum (no upper bound without one).
 float wear_target(float current, float delta, float max);
+
+// False for parameters that move the belt (speed, panning, offsets, time) rather than show its dirt; those
+// stay local.
+bool dirt_param(std::string_view name);
+MaterialLook dirt_only(MaterialLook look);
 
 class RegisterWearSync
 {

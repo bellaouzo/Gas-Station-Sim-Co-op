@@ -102,6 +102,24 @@ TEST(register_wear_messages_reject_bad_values)
     CHECK(!(RegisterWornMsg{0, -3.f, false}.valid()));
     CHECK(!(RegisterWornMsg{1, 1e9f, false}.valid()));
     CHECK((RegisterWornMsg{1, -3.f, false}.valid()));
+    CHECK(!(RegisterWornMsg{1, -3.f, false, RegisterLook{{{}, {{"", 1.f}}}, {}}}.valid()));
+    CHECK(!(RegisterWornMsg{1, -3.f, false, RegisterLook{{{}, {{"Dirt", nan}}}, {}}}.valid()));
+    CHECK((RegisterWearMsg{1, 0.f, 100.f, true, RegisterLook{{{}, {{"Dirt", 1.f}}}, {}}}.valid()));
+}
+
+TEST(register_dirt_keeps_only_parameters_that_are_not_belt_motion)
+{
+    CHECK(dirt_param("Dirt"));
+    CHECK(dirt_param("DirtAmount"));
+    CHECK(!dirt_param("BeltSpeed"));
+    CHECK(!dirt_param("PanU"));
+    CHECK(!dirt_param("UV_Offset"));
+    MaterialLook look{{{"ScrollTint", 0.f, 0.f, 0.f, 1.f}, {"Grime", 0.5f, 0.4f, 0.3f, 1.f}},
+                      {{"Speed", 2.f}, {"Dirt", 0.7f}}};
+    const MaterialLook kept = dirt_only(look);
+    CHECK_EQ(kept.colors.size(), std::size_t{1});
+    CHECK_EQ(kept.scalars.size(), std::size_t{1});
+    CHECK_EQ(kept.scalars[0].name, std::string("Dirt"));
 }
 
 TEST(register_wear_messages_go_the_right_way)
