@@ -97,6 +97,42 @@ TEST(customers_host_announces_each_customer_once)
     CHECK(!roster.add(0, 0, spawn_desc(false), std::ref(ids)).has_value());
 }
 
+TEST(customers_host_sends_a_late_car_once)
+{
+    CustomerRoster roster;
+    Ids ids;
+    roster.add(0x1000, 0, spawn_desc(true), std::ref(ids)); // customer 50, its Vehicle not set yet
+    CHECK(roster.on_foot(0x1000));
+    CHECK(!roster.add_vehicle(0x1000, 0, spawn_desc(true), std::ref(ids)).has_value());
+
+    const auto late = roster.add_vehicle(0x1000, 0x2000, spawn_desc(true), std::ref(ids));
+    CHECK(late && late->id == 50 && late->vehicle == 51 && late->vehicle_class == k_car);
+    CHECK(late && late->vehicle_setup == 1 && late->paint_colors.size() == 1 && late->vehicle_pos.x == 110.f);
+    CHECK(late && decode(encode(*late)).has_value());
+    CHECK(!roster.on_foot(0x1000));
+    CHECK(!roster.add_vehicle(0x1000, 0x2000, spawn_desc(true), std::ref(ids)).has_value());
+    CHECK_EQ(roster.id_of(0x2000), NetId{51});
+    const auto snap = roster.snapshot();
+    CHECK(snap.size() == 1 && snap[0].vehicle == 51); // a joiner gets the car too
+
+    // A passenger whose car is already known keeps that car's id.
+    roster.add(0x3000, 0, spawn_desc(false), std::ref(ids)); // 52
+    const auto passenger = roster.add_vehicle(0x3000, 0x2000, spawn_desc(true), std::ref(ids));
+    CHECK(passenger && passenger->vehicle == 51);
+
+    // Customers that came by car, whose car has since gone, or that are unknown get nothing.
+    roster.add(0x4000, 0x5000, spawn_desc(true), std::ref(ids)); // 53, car 54
+    CHECK(!roster.on_foot(0x4000));
+    CHECK(!roster.add_vehicle(0x4000, 0x6000, spawn_desc(true), std::ref(ids)).has_value());
+    roster.remove(0x5000);
+    CHECK(!roster.add_vehicle(0x4000, 0x6000, spawn_desc(true), std::ref(ids)).has_value());
+    CHECK(!roster.add_vehicle(0x9999, 0x6000, spawn_desc(true), std::ref(ids)).has_value());
+
+    roster.add(0x7000, 0, spawn_desc(false), std::ref(ids)); // 55
+    roster.remove(0x7000);
+    CHECK(!roster.on_foot(0x7000));
+}
+
 TEST(customers_host_reports_gone_actors_and_snapshots_the_rest)
 {
     CustomerRoster roster;

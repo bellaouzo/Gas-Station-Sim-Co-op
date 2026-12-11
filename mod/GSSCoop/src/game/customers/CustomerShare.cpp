@@ -8,6 +8,7 @@
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
+#include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 
@@ -15,6 +16,8 @@
 #include <format>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
+#include <utility>
+#include <vector>
 
 namespace gsscoop::game
 {
@@ -64,6 +67,26 @@ std::string short_name(const std::string& path)
 {
     const auto dot = path.rfind('.');
     return dot == std::string::npos ? path : path.substr(dot + 1);
+}
+
+void describe_car(UObject* vehicle, core::CustomerSpawnMsg& spawn)
+{
+    spawn.vehicle_class = class_path(vehicle);
+    read_pose(vehicle, spawn.vehicle_pos, spawn.vehicle_rot);
+    read_paint(vehicle, spawn);
+    spawn.vehicle_setup = vehicle_setup(vehicle);
+}
+
+// Its Vehicle, or the car it is attached to (seated) if that isn't set.
+UObject* car_of(UObject* pawn)
+{
+    if (UObject* car = actor_field(pawn, STR("Vehicle")))
+    {
+        return car;
+    }
+    FunctionCall get(pawn, STR("GetAttachParentActor"));
+    UObject* parent = get.invoke() ? get.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    return live_actor(parent) && is_a(parent, STR("GSSWheeledVehicle")) ? parent : nullptr;
 }
 
 } // namespace
@@ -196,6 +219,7 @@ void CustomerShare::tick(SyncContext& ctx)
     {
         m_check.wait(now);
         drop_dead(ctx);
+        add_late_cars(ctx);
     }
     if (!m_task_poll.waiting(now))
     {
@@ -233,10 +257,19 @@ void CustomerShare::on_spawn(const core::CustomerSpawnMsg& spawn)
     {
         return;
     }
+    const core::CustomerSpawnMsg* known = m_roster.find(spawn.id);
+    const bool late_car = known && known->vehicle == core::k_no_entity && spawn.vehicle != core::k_no_entity;
     m_roster.on_spawn(spawn);
     if (m_show_cars)
     {
         m_replicas.add(spawn);
+    }
+    if (late_car)
+    {
+        log_info(k_system, std::format("host customer {} came on foot but is in car {} ({}, setup {}) on the host; "
+                                       "showing its car",
+                                       spawn.id, spawn.vehicle, short_name(spawn.vehicle_class), spawn.vehicle_setup));
+        return;
     }
     log_info(k_system, std::format("host customer {} ({}), {} live", spawn.id, short_name(spawn.character_class),
                                    m_roster.customers()));
@@ -390,10 +423,7 @@ void CustomerShare::track(UObject* controller)
     read_pose(pawn, spawn.pos, spawn.rot);
     if (vehicle)
     {
-        spawn.vehicle_class = class_path(vehicle);
-        read_pose(vehicle, spawn.vehicle_pos, spawn.vehicle_rot);
-        read_paint(vehicle, spawn);
-        spawn.vehicle_setup = vehicle_setup(vehicle);
+        describe_car(vehicle, spawn);
     }
     const auto msg =
         m_roster.add(handle_of(pawn), handle_of(vehicle), spawn, [this] { return m_entities->allocate_id(); });
@@ -412,6 +442,37 @@ void CustomerShare::track(UObject* controller)
                                                          short_name(msg->vehicle_class),
                                                          msg->paint_colors.size() + msg->paint_scalars.size())
                                            : std::string(" on foot")));
+}
+
+// A customer whose Vehicle wasn't set yet when StartAI announced it would float in its seat on the
+// clients with no car under it, so its car is sent once it has one.
+void CustomerShare::add_late_cars(SyncContext& ctx)
+{
+    std::vector<std::pair<UObject*, UObject*>> found;
+    for (const auto& [handle, weak] : m_actors)
+    {
+        UObject* pawn = m_roster.on_foot(handle) ? weak.Get() : nullptr;
+        if (UObject* car = pawn ? car_of(pawn) : nullptr)
+        {
+            found.emplace_back(pawn, car);
+        }
+    }
+    for (const auto& [pawn, car] : found)
+    {
+        core::CustomerSpawnMsg desc;
+        describe_car(car, desc);
+        const auto msg =
+            m_roster.add_vehicle(handle_of(pawn), handle_of(car), desc, [this] { return m_entities->allocate_id(); });
+        if (!msg)
+        {
+            continue;
+        }
+        m_actors[handle_of(car)] = FWeakObjectPtr(car);
+        ctx.out.broadcast(*msg);
+        log_info(k_system, std::format("customer {} was announced on foot but is in car {} ({}, setup {}); sent "
+                                       "again with its car",
+                                       msg->id, msg->vehicle, short_name(msg->vehicle_class), msg->vehicle_setup));
+    }
 }
 
 void CustomerShare::scan_existing()

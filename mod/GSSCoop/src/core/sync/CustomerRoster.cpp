@@ -27,8 +27,32 @@ std::optional<CustomerSpawnMsg> CustomerRoster::add(EntityHandle pawn, EntityHan
         spawn.paint_colors.clear();
         spawn.paint_scalars.clear();
         spawn.vehicle_setup = 0;
+        m_on_foot.insert(spawn.id);
     }
     m_customers[spawn.id] = spawn;
+    return spawn;
+}
+
+std::optional<CustomerSpawnMsg> CustomerRoster::add_vehicle(EntityHandle pawn, EntityHandle vehicle,
+                                                            const CustomerSpawnMsg& car,
+                                                            const std::function<NetId()>& allocate)
+{
+    const NetId id = id_of(pawn);
+    const auto it = m_customers.find(id);
+    if (vehicle == 0 || it == m_customers.end() || m_on_foot.erase(id) == 0)
+    {
+        return std::nullopt;
+    }
+    CustomerSpawnMsg& spawn = it->second;
+    const auto known = m_by_handle.find(vehicle);
+    spawn.vehicle = known != m_by_handle.end() ? known->second : allocate();
+    m_by_handle[vehicle] = spawn.vehicle;
+    spawn.vehicle_class = car.vehicle_class;
+    spawn.vehicle_pos = car.vehicle_pos;
+    spawn.vehicle_rot = car.vehicle_rot;
+    spawn.paint_colors = car.paint_colors;
+    spawn.paint_scalars = car.paint_scalars;
+    spawn.vehicle_setup = car.vehicle_setup;
     return spawn;
 }
 
@@ -93,6 +117,7 @@ void CustomerRoster::clear()
 {
     m_customers.clear();
     m_by_handle.clear();
+    m_on_foot.clear();
 }
 
 // The id is a customer (dropped) or a car (its customers walk on without it).
@@ -100,6 +125,7 @@ void CustomerRoster::forget(NetId id)
 {
     if (m_customers.erase(id) > 0)
     {
+        m_on_foot.erase(id);
         return;
     }
     for (auto& [cid, spawn] : m_customers)

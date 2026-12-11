@@ -82,6 +82,7 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     void track(RC::Unreal::UObject* controller);
     void scan_existing();
     void drop_dead(SyncContext& ctx);
+    void add_late_cars(SyncContext& ctx);
     void send_transforms(SyncContext& ctx, double now);
     void poll_tasks(SyncContext& ctx);
     core::NetId animated_id(RC::Unreal::UObject* pawn) const;

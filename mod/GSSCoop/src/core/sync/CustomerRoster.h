@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -22,6 +23,13 @@ class CustomerRoster
     // vehicle 0 = no car; a car already known keeps its id.
     std::optional<CustomerSpawnMsg> add(EntityHandle pawn, EntityHandle vehicle, CustomerSpawnMsg spawn,
                                         const std::function<NetId()>& allocate);
+    // Host: a customer announced without a car that has one now (its Vehicle wasn't set yet at
+    // StartAI). `car` carries the car's class, pose, paint and setup. Returns the customer's message
+    // again with the car, or nullopt if it wasn't announced on foot or already got one this way.
+    std::optional<CustomerSpawnMsg> add_vehicle(EntityHandle pawn, EntityHandle vehicle, const CustomerSpawnMsg& car,
+                                                const std::function<NetId()>& allocate);
+    // Host: announced on foot and still without a car.
+    bool on_foot(EntityHandle pawn) const { return m_on_foot.contains(id_of(pawn)); }
     // Host: an actor that no longer exists. Returns its id, or k_no_entity if it wasn't tracked.
     NetId remove(EntityHandle handle);
     std::vector<EntityHandle> handles() const;
@@ -43,6 +51,7 @@ class CustomerRoster
 
     std::map<NetId, CustomerSpawnMsg> m_customers;
     std::unordered_map<EntityHandle, NetId> m_by_handle; // host only: customers and cars
+    std::set<NetId> m_on_foot;                           // host only
 };
 
 } // namespace gsscoop::core
