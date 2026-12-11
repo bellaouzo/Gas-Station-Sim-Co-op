@@ -88,3 +88,39 @@ TEST(vehicle_call_cancel_says_whether_our_entry_waits)
     CHECK(c.cancel());
     CHECK(!c.waiting() && !c.wanted());
 }
+
+TEST(vehicle_call_waits_for_a_vehicle_still_in_the_queue)
+{
+    VehicleCall c;
+    c.update({false, false}, 0.0);
+    c.want();
+    c.update({false, false}, 1.0);
+    c.queued(1.0);
+    CHECK(c.worth_waiting(1.0));
+    CHECK(c.update({true, false}, 91.0) == Step::None);
+    CHECK(c.worth_waiting(91.0));
+    CHECK(c.in_queue_since() == 1.0);
+    CHECK(!c.worth_waiting(1.0 + VehicleCall::k_queue_patience));
+}
+
+TEST(vehicle_call_stops_waiting_once_the_queue_is_empty)
+{
+    VehicleCall c;
+    c.update({false, false}, 0.0);
+    c.want();
+    c.update({false, false}, 1.0);
+    c.queued(1.0);
+    CHECK(c.update({false, true}, 3.0) == Step::Spawned);
+    CHECK(!c.worth_waiting(3.0) && !c.in_queue_since());
+}
+
+TEST(vehicle_call_waits_for_a_vehicle_the_game_queued)
+{
+    VehicleCall c;
+    CHECK(!c.worth_waiting(0.0));
+    c.update({true, false}, 5.0);
+    c.want();
+    CHECK(c.update({true, false}, 6.0) == Step::AlreadyQueued);
+    CHECK(c.in_queue_since() == 5.0 && !c.queued_at());
+    CHECK(c.worth_waiting(100.0));
+}

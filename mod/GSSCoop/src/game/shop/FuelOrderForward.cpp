@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <format>
 #include <Unreal/UObject.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -119,6 +120,7 @@ void FuelOrderForward::stop()
     m_baseline.reset();
     m_watching = false;
     m_forwarded = false;
+    m_told_waiting = false;
     m_check.reset();
 }
 
@@ -265,11 +267,24 @@ void FuelOrderForward::follow_pending(SyncContext& ctx)
         log_info(k_system,
                  std::format("player {}'s fuel order: {:.1f} L left with a tanker", part.player, part.litres));
     }
+    if (m_held.any_due(ctx.now) && m_tanker.worth_waiting(ctx.now))
+    {
+        if (!std::exchange(m_told_waiting, true))
+        {
+            log_info(k_system,
+                     std::format("client fuel orders ({:.1f} L) are due, but {}; waiting for it up to "
+                                 "{:.0f} s before pouring them into the tank",
+                                 m_held.total(), m_tanker.status(ctx.now), core::VehicleCall::k_queue_patience));
+        }
+        return;
+    }
+    m_told_waiting = false;
     bool poured = false;
     for (const auto& order : m_held.take_due(ctx.now, *level))
     {
-        log_warn(k_system, std::format("player {}'s fuel order: {:.1f} L still pending after {:.0f} s: {}",
-                                       order.player, order.litres, k_hold_time, m_tanker.status(ctx.now)));
+        log_warn(k_system,
+                 std::format("player {}'s fuel order: {:.1f} L still pending after {:.0f} s: {}", order.player,
+                             order.litres, ctx.now - order.due + k_hold_time, m_tanker.status(ctx.now)));
         poured = true;
         if (!pour(order.player, order.litres, pending, ctx.now))
         {

@@ -55,6 +55,11 @@ void HeldFuel::add(PlayerId player, float litres, double due)
     }
 }
 
+bool HeldFuel::any_due(double now) const
+{
+    return std::ranges::any_of(m_orders, [now](const Order& o) { return o.due <= now; });
+}
+
 std::vector<HeldFuel::Order> HeldFuel::take_due(double now, float pending)
 {
     std::vector<Order> due;

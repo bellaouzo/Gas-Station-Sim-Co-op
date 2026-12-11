@@ -30,6 +30,7 @@ class HeldFuel
     // After the mod changed the pending fuel itself.
     void set_known(float pending) { m_known = pending; }
     void add(PlayerId player, float litres, double due);
+    bool any_due(double now) const;
     // Orders due by now, capped together at what is still pending.
     std::vector<Order> take_due(double now, float pending);
     float total() const;
