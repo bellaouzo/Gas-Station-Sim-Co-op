@@ -41,8 +41,9 @@ class RegisterWearShare final : public SyncSystem
     core::RegisterWearSync m_sync;
     core::Every m_poll{k_poll_interval};
     bool m_applying{};
-    std::set<bool> m_seen_effect;      // DirtyEffect values the game's own calls used, logged once each
-    std::set<core::NetId> m_announced; // registers logged once with their first value
+    std::set<bool> m_seen_effect;        // DirtyEffect values the game's own calls used, logged once each
+    std::set<core::NetId> m_announced;   // registers logged once with their first value
+    std::set<core::NetId> m_dirt_logged; // registers whose first dirtier redraw was logged
     std::set<std::pair<core::PlayerId, core::NetId>> m_reporters; // host: logged once per player and register
     std::size_t m_sent{};
     std::size_t m_reports{};

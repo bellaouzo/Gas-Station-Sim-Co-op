@@ -17,12 +17,12 @@ const Prop<float> k_max{L"MaxDurability"};
 const Prop<bool> k_critical{L"bDurabilityIsUnderCriticLevel"};
 const LayoutTable k_layout{"register wear", {{L"/Script/GSS2.CashShop", {&k_current, &k_max, &k_critical}}}};
 
-bool redraw(UObject* station, const core::RegisterWear& wear)
+bool redraw(UObject* station, const core::RegisterWear& wear, bool dirtier)
 {
-    // DirtyEffect=false is a guess: the wear and sponge calls carry no parameter values in any trace, and
-    // the Blueprint may spawn a dirt effect for true.
+    // The game passes true when a scan wears the register and false while the sponge cleans it. False
+    // alone never drew new dirt on another machine (Joel's test, 2026-12-10).
     FunctionCall call(station, STR("DurabilityUpdate"));
-    if (!call.set<bool>("DirtyEffect", false) || !call.set<float>("CurrentCashDurability", wear.current) ||
+    if (!call.set<bool>("DirtyEffect", dirtier) || !call.set<float>("CurrentCashDurability", wear.current) ||
         !call.set<float>("MaxCashDurability", wear.max))
     {
         return false;
@@ -53,6 +53,7 @@ WearApplied apply_wear(UObject* station, const core::RegisterWear& wear)
 {
     WearApplied out;
     const auto was_critical = k_critical.get(station);
+    const auto was = k_current.get(station);
     out.written = k_current.set(station, wear.current) && (wear.max <= 0.f || k_max.set(station, wear.max)) &&
                   k_critical.set(station, wear.critical);
     if (!out.written)
@@ -60,7 +61,8 @@ WearApplied apply_wear(UObject* station, const core::RegisterWear& wear)
         return out;
     }
     const core::RegisterWear now = read_wear(station).value_or(wear);
-    out.redrawn = redraw(station, now);
+    out.dirtier = was && now.current < *was - core::RegisterWearSync::k_step;
+    out.redrawn = redraw(station, now, out.dirtier);
     if (was_critical && *was_critical != wear.critical)
     {
         const wchar_t* event =

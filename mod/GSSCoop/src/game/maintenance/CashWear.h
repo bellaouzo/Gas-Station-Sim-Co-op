@@ -21,6 +21,7 @@ struct WearApplied
 {
     bool written{};
     bool redrawn{};       // DurabilityUpdate ran
+    bool dirtier{};       // the value fell, so it ran with DirtyEffect, as a scan does
     std::string critical; // the critical-level event called, if the flag changed
 };
 

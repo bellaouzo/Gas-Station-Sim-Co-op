@@ -77,6 +77,7 @@ void RegisterWearShare::stop()
     m_seen_effect.clear();
     m_announced.clear();
     m_reporters.clear();
+    m_dirt_logged.clear();
     m_sent = 0;
     m_reports = 0;
     m_applied = 0;
@@ -173,10 +174,14 @@ void RegisterWearShare::apply(UObject* station, core::NetId id, const core::Regi
     }
     const bool first = m_announced.insert(id).second;
     const std::string line =
-        std::format("register {} ({}) set to {}: {:.2f} of {:.2f} (was {:.2f}){}{}{}", id, name_of(station), why,
+        std::format("register {} ({}) set to {}: {:.2f} of {:.2f} (was {:.2f}){}{}{}{}", id, name_of(station), why,
                     after.current, after.max, before ? before->current : -1.f, done.redrawn ? "" : ", not redrawn",
-                    done.critical.empty() ? "" : ", called ", done.critical);
-    if (first || !done.critical.empty() || !done.redrawn)
+                    done.dirtier ? ", dirt drawn" : "", done.critical.empty() ? "" : ", called ", done.critical);
+    if (done.dirtier && m_dirt_logged.insert(id).second)
+    {
+        log_info(k_system, line);
+    }
+    else if (first || !done.critical.empty() || !done.redrawn)
     {
         log_info(k_system, line);
     }
