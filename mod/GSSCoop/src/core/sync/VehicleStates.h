@@ -2,6 +2,7 @@
 // Parked, lamps, alarm and hood of the host's cars (docs/systems/vehicles.md). The host tracks what
 // clients were told; clients keep the host's flags until the car's replica exists and note what each
 // replica was given, so a respawned replica gets everything again.
+#include "core/protocol/ActionMessages.h"
 #include "core/protocol/CustomerMessages.h"
 #include "core/sync/EntityTable.h"
 #include "core/Types.h"
@@ -11,6 +12,8 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
+#include <utility>
 #include <vector>
 
 namespace gsscoop::core
@@ -24,6 +27,42 @@ inline constexpr std::uint8_t k_hood_opening = 3;
 
 bool hood_is_open(std::uint8_t hood_state);
 std::uint8_t vehicle_flags(bool parked, bool lamps, bool alarm, std::uint8_t hood_state);
+
+// A client clicked the hood of a replica; the entity is the car's id, args from encode_hood_click.
+inline constexpr ActionId k_action_car_hood = 105;
+
+Bytes encode_hood_click(bool open);
+std::optional<bool> decode_hood_click(std::span<const std::uint8_t> args);
+
+enum class HoodCheck : std::uint8_t
+{
+    Toggle,    // the click flips the hood the asked way
+    Already,   // it is open or opening (closed or closing) already
+    NoCar,     // the host has no such car, or it is left to another sync
+    NotParked, // driving: the hood can't be clicked there
+    Unknown,   // the hood state can't be read
+};
+
+// Host: what a client's click asking for the hood open (or closed) does to its car.
+HoodCheck check_hood_click(bool car, bool parked, std::optional<std::uint8_t> hood_state, bool open);
+const char* hood_check_text(HoodCheck check);
+
+// Client: hood clicks to send, one unanswered ask per car. Clicks on a car still waiting are dropped.
+class HoodAsks
+{
+  public:
+    // False when the car already has an ask waiting.
+    bool add(NetId vehicle, bool open);
+    // The new asks, now waiting for their answers.
+    std::vector<std::pair<NetId, bool>> take_new();
+    void answered(NetId vehicle);
+    bool waiting(NetId vehicle) const { return m_waiting.contains(vehicle); }
+    void clear();
+
+  private:
+    std::vector<std::pair<NetId, bool>> m_new;
+    std::set<NetId> m_waiting;
+};
 
 class VehicleStateHost
 {

@@ -158,7 +158,7 @@ class SyncSystems
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
     CustomerShare m_customers;
-    VehicleStateShare m_vehicle_states{m_customers};
+    VehicleStateShare m_vehicle_states{m_actions, m_customers};
     CustomerMoods m_moods{m_customers};
     CustomerHits m_hits{m_actions, m_customers};
     MoneyPopups m_money_popups;

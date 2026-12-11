@@ -6,6 +6,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/PlayerActions.h"
 
 #include <format>
 #include <set>
@@ -22,6 +23,8 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "vehicles";
 constexpr const char* k_interact_mode = "/Game/Blueprints/Vehicles/00_Vehicle.00_Vehicle_C:VehicleInteractMode";
 constexpr const char* k_alarm = "/Game/Blueprints/Vehicles/00_Vehicle.00_Vehicle_C:VehicleAlarm";
+// The hood's click. It calls the car's native OnHoodInteraction from bytecode, where that can't be blocked.
+constexpr const char* k_hood_click = "/Game/Blueprints/Vehicles/VehicleParts/Mask/00_Mask.00_Mask_C:SimpleInteraction";
 // flags for a car CustomerShare hasn't heard of are kept this long, in case they came first
 constexpr double k_unknown_grace = 10.0;
 
@@ -47,6 +50,10 @@ void VehicleStateShare::install(HookRegistry& hooks)
                [this](HookCall& call) { record(m_parked, call.self(), call.get<bool>("bEnable").value_or(false)); });
     hooks.post(k_alarm, k_system,
                [this](HookCall& call) { record(m_alarms, call.self(), call.get<bool>("bEnabled").value_or(false)); });
+    hooks.block(k_hood_click, k_system, [this](HookCall& call) { return on_hood_click(call); });
+    m_actions.handle(core::k_action_car_hood, [this](core::PlayerId from, core::NetId vehicle, auto args) {
+        return on_hood_request(from, vehicle, args);
+    });
 }
 
 void VehicleStateShare::routes(SyncRouter& router)
@@ -90,6 +97,7 @@ void VehicleStateShare::stop()
     m_dirty = false;
     m_host.clear();
     m_client.clear();
+    m_hood_asks.clear();
     m_shown.clear();
     m_unknown_since.clear();
 }
@@ -106,6 +114,10 @@ std::string VehicleStateShare::dump() const
 void VehicleStateShare::tick(SyncContext& ctx)
 {
     m_show = ctx.role == core::Role::Client && ctx.suppressed;
+    if (m_running)
+    {
+        send_hood_asks(ctx);
+    }
     if (!m_running || (!m_dirty && m_poll.waiting(ctx.now)))
     {
         return;
@@ -242,6 +254,95 @@ void VehicleStateShare::apply_one(core::NetId id, UObject* car, const core::Vehi
         log_info(k_system,
                  std::format("host car {}{}: {}", id, change.fresh ? " shown" : "", flags_text(change.flags)));
     }
+}
+
+UObject* VehicleStateShare::host_car(core::NetId id) const
+{
+    for (const auto& [vehicle, car] : m_customers.host_cars())
+    {
+        if (vehicle == id)
+        {
+            return own_sync(car) ? nullptr : car;
+        }
+    }
+    return nullptr;
+}
+
+core::NetId VehicleStateShare::replica_with_hood(UObject* hood) const
+{
+    for (const core::NetId id : m_client.vehicles())
+    {
+        if (UObject* car = m_customers.replica_vehicle(id); car && hood_of(car) == hood)
+        {
+            return id;
+        }
+    }
+    return core::k_no_entity;
+}
+
+bool VehicleStateShare::on_hood_click(HookCall& call)
+{
+    if (!m_running || m_role != core::Role::Client || !m_show || !call.self())
+    {
+        return false;
+    }
+    const core::NetId id = replica_with_hood(call.self());
+    if (id == core::k_no_entity)
+    {
+        return false;
+    }
+    const auto state = hood_state(m_customers.replica_vehicle(id));
+    const bool open = !(state && core::hood_is_open(*state));
+    if (m_hood_asks.add(id, open))
+    {
+        log_info(k_system,
+                 std::format("hood of car {} clicked here; asking the host to {} it", id, open ? "open" : "close"));
+    }
+    return true;
+}
+
+void VehicleStateShare::send_hood_asks(SyncContext& ctx)
+{
+    for (const auto& [id, open] : m_hood_asks.take_new())
+    {
+        m_actions.request(ctx, core::k_action_car_hood, id, core::encode_hood_click(open),
+                          [this, id, open](const core::ActionOutcome& outcome) {
+                              m_hood_asks.answered(id);
+                              if (m_running && outcome.status != core::ActionStatus::Accepted)
+                              {
+                                  log_info(k_system,
+                                           std::format("the host did not {} the hood of car {} (status {})",
+                                                       open ? "open" : "close", id, static_cast<int>(outcome.status)));
+                              }
+                          });
+    }
+}
+
+core::ActionReply VehicleStateShare::on_hood_request(core::PlayerId from, core::NetId vehicle,
+                                                     std::span<const std::uint8_t> args)
+{
+    const auto open = core::decode_hood_click(args);
+    if (!open)
+    {
+        return core::ActionReply{core::ActionStatus::BadArgs, {}, {}};
+    }
+    UObject* car = m_running && m_role == core::Role::Host ? host_car(vehicle) : nullptr;
+    const core::HoodCheck check = core::check_hood_click(car != nullptr, car && (read(car) & core::k_vehicle_parked),
+                                                         car ? hood_state(car) : std::nullopt, *open);
+    if (check == core::HoodCheck::Toggle)
+    {
+        if (!toggle_hood(car))
+        {
+            log_warn(k_system,
+                     std::format("player {} clicked the hood of car {}; OnHoodInteraction failed here", from, vehicle));
+            return core::ActionReply{core::ActionStatus::Denied, {}, {}};
+        }
+        m_dirty = true; // the next tick sends the new VehicleState
+    }
+    log_info(k_system, std::format("player {} wants the hood of car {} {}: {}", from, vehicle,
+                                   *open ? "open" : "closed", core::hood_check_text(check)));
+    const bool done = check == core::HoodCheck::Toggle || check == core::HoodCheck::Already;
+    return done ? core::ActionReply{} : core::ActionReply{core::ActionStatus::Denied, {}, {}};
 }
 
 } // namespace gsscoop::game

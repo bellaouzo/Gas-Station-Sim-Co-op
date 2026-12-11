@@ -1,5 +1,7 @@
 #include "VehicleStates.h"
 
+#include <utility>
+
 namespace gsscoop::core
 {
 
@@ -13,6 +15,82 @@ std::uint8_t vehicle_flags(bool parked, bool lamps, bool alarm, std::uint8_t hoo
     return static_cast<std::uint8_t>((parked ? k_vehicle_parked : 0) | (lamps ? k_vehicle_lamps : 0) |
                                      (alarm ? k_vehicle_alarm : 0) |
                                      (hood_is_open(hood_state) ? k_vehicle_hood_open : 0));
+}
+
+Bytes encode_hood_click(bool open)
+{
+    return Bytes{static_cast<std::uint8_t>(open ? 1 : 0)};
+}
+
+std::optional<bool> decode_hood_click(std::span<const std::uint8_t> args)
+{
+    if (args.size() != 1 || args[0] > 1)
+    {
+        return std::nullopt;
+    }
+    return args[0] == 1;
+}
+
+HoodCheck check_hood_click(bool car, bool parked, std::optional<std::uint8_t> hood_state, bool open)
+{
+    if (!car)
+    {
+        return HoodCheck::NoCar;
+    }
+    if (!parked)
+    {
+        return HoodCheck::NotParked;
+    }
+    if (!hood_state || *hood_state > k_hood_opening)
+    {
+        return HoodCheck::Unknown;
+    }
+    return hood_is_open(*hood_state) == open ? HoodCheck::Already : HoodCheck::Toggle;
+}
+
+const char* hood_check_text(HoodCheck check)
+{
+    switch (check)
+    {
+    case HoodCheck::Toggle:
+        return "toggled";
+    case HoodCheck::Already:
+        return "already that way";
+    case HoodCheck::NoCar:
+        return "no such car";
+    case HoodCheck::NotParked:
+        return "the car isn't parked";
+    case HoodCheck::Unknown:
+        return "hood state unknown";
+    }
+    return "?";
+}
+
+bool HoodAsks::add(NetId vehicle, bool open)
+{
+    if (vehicle == k_no_entity || m_waiting.contains(vehicle))
+    {
+        return false;
+    }
+    m_waiting.insert(vehicle);
+    m_new.emplace_back(vehicle, open);
+    return true;
+}
+
+std::vector<std::pair<NetId, bool>> HoodAsks::take_new()
+{
+    return std::exchange(m_new, {});
+}
+
+void HoodAsks::answered(NetId vehicle)
+{
+    m_waiting.erase(vehicle);
+}
+
+void HoodAsks::clear()
+{
+    m_new.clear();
+    m_waiting.clear();
 }
 
 std::optional<VehicleStateMsg> VehicleStateHost::observe(NetId vehicle, std::uint8_t flags)
