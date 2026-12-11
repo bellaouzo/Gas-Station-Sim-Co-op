@@ -178,11 +178,13 @@ Current as of protocol 36. Each row can be switched off in the `[Sharing]` part 
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **The PC's daily economy charts**, and stats credited back to the player who served a customer.
 - **Tip stats from a client's pump fills.** If the game counts a pump tip natively, a client's tips may be missing from the host's tip count.
+- **A register in use, as others see it.** The belt doesn't move on the other machines while a player holds Shift, and the player stands where they clicked from instead of behind the register.
 - **The car wash pistol and spray in another player's hands.** Only the dirt they clean shows, not the pistol or the water.
 - **Another player's garage minigame, the repair timer and the lift's screens on clients.** Only the repaired parts, who is repairing which part, the lift's movement and the start countdown are shared.
 - **Rudy's wheels and engine effects on other machines.** Rudy moves, turns and works its bucket, but its wheels don't spin and its exhaust, boost and overheat glow show only for the driver. Refuelling Rudy with a can isn't shared, and Towy (DLC) has only the seat lock and the pose, untested.
 - **The graffiti artist.** The graffiti itself is shared, but the artist isn't.
-- **Mail red dots and mismatched mail.** The PC's red dot for mail read on another machine may stay, and mail only one player has received while their quest lines differ isn't added for the other.
+- **Mismatched mail.** Mail only one player has received while their quest lines differ isn't added for the other.
+- **Timed challenges.** Each player's game runs its own challenges; a client's aren't the host's.
 - **Extra features, walls changed with the hammer, and hiding owned decorations** done during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
 - **Saves.** Only the host's world is saved. What clients change goes into it, and things still in a client's hands are saved once they're put down. A client's own position, tools, trunk cards, stats and achievements aren't kept (a client that drops and rejoins within 5 minutes gets its place back, but what it held went back to the host), and a save made right before the host quits misses whatever a client is still holding. Clients' own saves are protected (see [Your saves](#your-saves)), and quick load (F9) is off for them while joined.
 
