@@ -16,6 +16,15 @@ bool same_mesh(const RepairMesh& a, const RepairMesh& b)
            near(a.part.scale.z, b.part.scale.z);
 }
 
+bool same_decal(const RepairDecal& a, const RepairDecal& b)
+{
+    const auto near = [](const Vec3& x, const Vec3& y) {
+        return std::fabs(x.x - y.x) < 0.5f && std::fabs(x.y - y.y) < 0.5f && std::fabs(x.z - y.z) < 0.5f;
+    };
+    return a.slot == b.slot && a.material == b.material && near(a.offset, b.offset) && near(a.size, b.size) &&
+           std::fabs(a.opacity - b.opacity) < RepairFeed::k_fade_step;
+}
+
 float turn(float a, float b)
 {
     float d = std::fmod(std::fabs(a - b), 360.f);
@@ -38,7 +47,8 @@ bool RepairFeed::moved(const SentPose& sent, const ToolPart& now)
 bool same_repair_shape(const RepairReading& a, const RepairReading& b)
 {
     return a.vehicle == b.vehicle && a.part == b.part && a.kind == b.kind && a.hidden == b.hidden &&
-           std::equal(a.meshes.begin(), a.meshes.end(), b.meshes.begin(), b.meshes.end(), same_mesh);
+           std::equal(a.meshes.begin(), a.meshes.end(), b.meshes.begin(), b.meshes.end(), same_mesh) &&
+           std::equal(a.decals.begin(), a.decals.end(), b.decals.begin(), b.decals.end(), same_decal);
 }
 
 std::string repair_kind_text(std::uint8_t kind)
@@ -75,8 +85,8 @@ void RepairFeed::clear()
 
 void RepairFeed::send_shape(const RepairReading& reading, double now)
 {
-    m_shapes_out.push_back(
-        RepairShapeMsg{k_no_player, reading.vehicle, reading.part, reading.kind, true, reading.meshes, reading.hidden});
+    m_shapes_out.push_back(RepairShapeMsg{k_no_player, reading.vehicle, reading.part, reading.kind, true,
+                                          reading.meshes, reading.hidden, reading.decals});
     m_sent = reading;
     m_shape_at = now;
     m_poses.clear();
@@ -151,7 +161,7 @@ bool RepairView::on_shape(PlayerId from, const RepairShapeMsg& msg, double now)
         m_players.erase(it);
         return true;
     }
-    RepairReading shape{msg.vehicle, msg.part, msg.kind, msg.meshes, msg.hidden};
+    RepairReading shape{msg.vehicle, msg.part, msg.kind, msg.meshes, msg.hidden, msg.decals};
     const bool changed = it == m_players.end() || !same_repair_shape(it->second.shape, shape);
     m_players[from] = Watched{std::move(shape), now};
     return changed;

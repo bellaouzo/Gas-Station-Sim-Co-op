@@ -21,7 +21,7 @@ RC::Unreal::UObject* minigame_of(RC::Unreal::UObject* part);
 
 struct ReadStats
 {
-    std::size_t skipped{}; // meshes too far from the car to send
+    std::size_t skipped{}; // meshes and scratches too far from the car to send, or past the limit
 };
 
 // The minigame's visible meshes against the car's pose, and the car meshes it hides. Ghost meshes (the

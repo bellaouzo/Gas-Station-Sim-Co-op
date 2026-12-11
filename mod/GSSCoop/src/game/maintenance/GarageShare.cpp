@@ -15,6 +15,8 @@
 #include <format>
 #include <map>
 #include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+#include <vector>
 
 namespace gsscoop::game
 {
@@ -149,6 +151,9 @@ void GarageShare::stop()
     m_fixing_car = core::k_no_entity;
     m_fixing_part = core::k_no_part;
     m_poll.reset();
+    m_garage_bp = FWeakObjectPtr{};
+    m_find_garage.reset();
+    m_outline_logged = false;
 }
 
 std::string GarageShare::dump() const
@@ -160,11 +165,23 @@ std::string GarageShare::dump() const
     return std::format("garage: {} repair cars sent, {} from the host", m_host.size(), m_client.size());
 }
 
-void GarageShare::update(RC::Unreal::UWorld*, UObject* pawn, double)
+void GarageShare::update(RC::Unreal::UWorld*, UObject* pawn, double now)
 {
     if (pawn != m_pawn.Get())
     {
         m_pawn = FWeakObjectPtr(pawn);
+    }
+    if (!m_garage_bp.Get() && m_find_garage.due(now))
+    {
+        std::vector<UObject*> found;
+        UObjectGlobals::FindAllOf(STR("Garage_BP_C"), found);
+        auto it = std::find_if(found.begin(), found.end(), [](UObject* g) { return live_actor(g); });
+        m_garage_bp = FWeakObjectPtr(it != found.end() ? *it : nullptr);
+    }
+    if (keep_parts_outlined(m_garage_bp.Get()) > 0 && !m_outline_logged)
+    {
+        m_outline_logged = true;
+        log_info(k_system, "a broken part lost its outline while the highlight key is held; put back (logged once)");
     }
 }
 

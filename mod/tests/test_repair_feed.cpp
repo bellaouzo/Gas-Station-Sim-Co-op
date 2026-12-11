@@ -145,3 +145,44 @@ TEST(repair_shape_checks_its_sizes)
     CHECK(!(HiddenPart{0, ""}.valid()));
     CHECK(!(RepairShapeMsg{2, k_no_entity, 1, 0, true}.valid()));
 }
+
+TEST(repair_feed_resends_scratches_as_they_fade)
+{
+    RepairFeed f;
+    auto r = wheel();
+    r.kind = k_garage_scratches;
+    r.decals = {RepairDecal{
+        0, "/Game/MI_Scratch.MI_Scratch", {100.f, 50.f, 60.f}, {}, {1.f, 1.f, 1.f}, {4.f, 20.f, 10.f}, 1.f}};
+    f.read(r, 0.0);
+    const auto first = f.take_shapes();
+    CHECK_EQ(first.size(), std::size_t{1});
+    CHECK_EQ(first[0].decals.size(), std::size_t{1});
+    CHECK(first[0].decals[0].valid());
+
+    r.decals[0].opacity = 0.95f; // under k_fade_step
+    f.read(r, 0.1);
+    CHECK(f.take_shapes().empty());
+    r.decals[0].opacity = 0.85f;
+    f.read(r, 0.2);
+    const auto faded = f.take_shapes();
+    CHECK_EQ(faded.size(), std::size_t{1});
+    CHECK_EQ(faded[0].decals[0].opacity, 0.85f);
+
+    r.decals.clear(); // rubbed off
+    f.read(r, 0.3);
+    CHECK_EQ(f.take_shapes().size(), std::size_t{1});
+}
+
+TEST(repair_decal_checks_its_values)
+{
+    RepairDecal d{0, "/Game/MI_Scratch.MI_Scratch", {}, {}, {1.f, 1.f, 1.f}, {4.f, 20.f, 10.f}, 0.5f};
+    CHECK(d.valid());
+    d.opacity = 1.5f;
+    CHECK(!d.valid());
+    d.opacity = 0.5f;
+    d.material.clear();
+    CHECK(!d.valid());
+    d.material = "/Game/MI_Scratch.MI_Scratch";
+    d.offset.x = 5000.f;
+    CHECK(!d.valid());
+}

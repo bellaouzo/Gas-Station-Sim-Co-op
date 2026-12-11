@@ -214,6 +214,7 @@ add_library(${TARGET} SHARED
     src/game/maintenance/RegisterWearShare.cpp
     src/game/maintenance/RepairReads.cpp
     src/game/maintenance/RepairWatch.cpp
+    src/game/maintenance/ScratchDecals.cpp
     src/game/maintenance/TrashBins.cpp
 
     src/game/mirror/CallForward.cpp

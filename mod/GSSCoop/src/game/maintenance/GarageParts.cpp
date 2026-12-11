@@ -19,6 +19,7 @@ using namespace RC::Unreal;
 
 constexpr std::int32_t k_max_parts = 64;
 const ArrayLayout k_parts{L"VehiclesParts", sizeof(void*)};
+const ArrayLayout k_lit_up{L"LitUpMeshes", sizeof(void*)};
 
 } // namespace
 
@@ -105,6 +106,30 @@ std::vector<UObject*> parts_in_minigames()
         }
     }
     return out;
+}
+
+int keep_parts_outlined(UObject* garage)
+{
+    if (!garage || !read_bool_property(garage, L"IsHighlightingVehicleParts_0").value_or(false))
+    {
+        return 0;
+    }
+    int restored = 0;
+    const RawArray* meshes = k_lit_up.array(garage);
+    for (std::int32_t i = 0; meshes && meshes->data && i < meshes->num && i < k_max_parts; ++i)
+    {
+        UObject* mesh = *reinterpret_cast<UObject**>(k_lit_up.entry(*meshes, i));
+        if (!mesh || mesh->IsUnreachable() || read_bool_property(mesh, L"bRenderCustomDepth").value_or(true))
+        {
+            continue;
+        }
+        FunctionCall call(mesh, STR("SetRenderCustomDepth"));
+        if (call.set<bool>("bValue", true) && call.invoke())
+        {
+            ++restored;
+        }
+    }
+    return restored;
 }
 
 void set_part_clickable(UObject* part, bool clickable)

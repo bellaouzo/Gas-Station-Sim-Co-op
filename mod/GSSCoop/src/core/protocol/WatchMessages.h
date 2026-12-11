@@ -131,8 +131,10 @@ struct FuelProgressMsg
 
 inline constexpr std::size_t k_max_repair_meshes = 24;
 inline constexpr std::size_t k_max_repair_hidden = 16;
+inline constexpr std::size_t k_max_repair_decals = 32;
 inline constexpr std::uint8_t k_hidden_on_car = 255;     // HiddenPart.owner: the car itself, not one of its parts
 inline constexpr std::uint8_t k_max_garage_minigame = 6; // EGarageMinigame::SPARKPLUG_CHECK
+inline constexpr std::uint8_t k_garage_scratches = 2;    // EGarageMinigame::SCRATCH_REMOVER
 
 // One mesh of a garage minigame, by slot; its offset and rotation are from the car.
 struct RepairMesh
@@ -155,9 +157,32 @@ struct HiddenPart
     bool operator==(const HiddenPart&) const = default;
 };
 
+// A scratch decal of the door minigame (AScratchActor), against the car. opacity is the material's Opacity,
+// which the game sets to the scratch's health left.
+struct RepairDecal
+{
+    std::uint8_t slot{};
+    std::string material; // the decal material instance the scratch was given
+    Vec3 offset;
+    Rot3 rot;
+    Vec3 scale{1.f, 1.f, 1.f};
+    Vec3 size; // DecalSize
+    float opacity{1.f};
+
+    static constexpr auto k_fields =
+        std::tuple{&RepairDecal::slot,  &RepairDecal::material, &RepairDecal::offset, &RepairDecal::rot,
+                   &RepairDecal::scale, &RepairDecal::size,     &RepairDecal::opacity};
+    bool valid() const
+    {
+        const auto sized = [](float v) { return std::isfinite(v) && v >= 0.f && v <= 1000.f; };
+        return ToolPart{material, false, {}, offset, rot, scale}.valid() && sized(size.x) && sized(size.y) &&
+               sized(size.z) && std::isfinite(opacity) && opacity >= 0.f && opacity <= 1.f;
+    }
+};
+
 // Another player's garage minigame (docs/systems/garage.md, "watching"): the meshes it shows and the car
-// components it hides. Sent when it starts, when a mesh shows or goes, every few seconds for late joiners,
-// and once with active false when it ends.
+// components it hides, and the scratches of a door. Sent when it starts, when a mesh shows or goes, every few seconds
+// for late joiners, and once with active false when it ends.
 struct RepairShapeMsg
 {
     static constexpr MsgType k_type = MsgType::RepairShape;
@@ -169,14 +194,16 @@ struct RepairShapeMsg
     bool active{};
     std::vector<RepairMesh> meshes;
     std::vector<HiddenPart> hidden;
+    std::vector<RepairDecal> decals;
 
     static constexpr auto k_fields =
-        std::tuple{&RepairShapeMsg::sender, &RepairShapeMsg::vehicle, &RepairShapeMsg::part,  &RepairShapeMsg::kind,
-                   &RepairShapeMsg::active, &RepairShapeMsg::meshes,  &RepairShapeMsg::hidden};
+        std::tuple{&RepairShapeMsg::sender, &RepairShapeMsg::vehicle, &RepairShapeMsg::part,   &RepairShapeMsg::kind,
+                   &RepairShapeMsg::active, &RepairShapeMsg::meshes,  &RepairShapeMsg::hidden, &RepairShapeMsg::decals};
     bool valid() const
     {
         return vehicle != k_no_entity && kind <= k_max_garage_minigame && meshes.size() <= k_max_repair_meshes &&
-               hidden.size() <= k_max_repair_hidden && (active || (meshes.empty() && hidden.empty()));
+               hidden.size() <= k_max_repair_hidden && decals.size() <= k_max_repair_decals &&
+               (active || (meshes.empty() && hidden.empty() && decals.empty()));
     }
 };
 

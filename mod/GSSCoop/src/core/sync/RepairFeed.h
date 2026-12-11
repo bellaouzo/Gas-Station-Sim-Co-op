@@ -21,6 +21,7 @@ struct RepairReading
     std::uint8_t kind{};
     std::vector<RepairMesh> meshes;
     std::vector<HiddenPart> hidden;
+    std::vector<RepairDecal> decals;
 };
 
 class RepairFeed
@@ -29,8 +30,9 @@ class RepairFeed
     static constexpr double k_interval = 0.1;
     static constexpr double k_resend = 5.0; // the whole shape again, for players who joined since
     static constexpr double k_pose_refresh = 1.0;
-    static constexpr float k_move = 0.2f; // cm
-    static constexpr float k_turn = 0.5f; // degrees
+    static constexpr float k_move = 0.2f;      // cm
+    static constexpr float k_turn = 0.5f;      // degrees
+    static constexpr float k_fade_step = 0.1f; // a scratch's opacity is sent again when it moves this much
 
     void clear();
     // A reading every k_interval; nullopt while no minigame runs here.
@@ -88,7 +90,8 @@ class RepairView
     std::map<PlayerId, Watched> m_players;
 };
 
-// Whether two readings show the same meshes on the same part, ignoring where the meshes are.
+// Whether two readings show the same meshes on the same part, ignoring where the meshes are, and the same
+// scratches to within k_fade_step of opacity.
 bool same_repair_shape(const RepairReading& a, const RepairReading& b);
 // "a wheel", "a mirror", ... for EGarageMinigame.
 std::string repair_kind_text(std::uint8_t kind);

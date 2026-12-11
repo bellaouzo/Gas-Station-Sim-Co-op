@@ -42,8 +42,9 @@ bool same_look(const core::ToolPart& a, const core::ToolPart& b)
 
 std::string shape_text(const core::RepairShapeMsg& msg)
 {
-    return std::format("{} on car {} (part {}, {} meshes, {} car meshes hidden)", core::repair_kind_text(msg.kind),
-                       msg.vehicle, msg.part, msg.meshes.size(), msg.hidden.size());
+    return std::format("{} on car {} (part {}, {} meshes, {} car meshes hidden, {} scratches)",
+                       core::repair_kind_text(msg.kind), msg.vehicle, msg.part, msg.meshes.size(), msg.hidden.size(),
+                       msg.decals.size());
 }
 
 } // namespace
@@ -79,6 +80,7 @@ void RepairWatch::stop()
     m_facing.clear();
     m_view.clear();
     m_feed.clear();
+    m_decal_slots.clear();
     m_read.reset();
     m_out_shapes.clear();
     m_out_poses.clear();
@@ -120,12 +122,22 @@ void RepairWatch::read_mine(double now)
         UObject* camera = broken ? repair::minigame_of(fixing) : nullptr;
         repair::ReadStats stats;
         reading = repair::read_minigame(camera, car, vehicle, part, stats);
+        if (reading && reading->kind == core::k_garage_scratches)
+        {
+            reading->decals = repair::read_scratches(repair::car_pose(car), m_decal_slots, stats.skipped);
+        }
         if (stats.skipped > 0 && !m_skip_logged)
         {
             m_skip_logged = true;
-            log_warn(k_system, std::format("{} mesh(es) of this repair are too far from the car to show to the others",
-                                           stats.skipped));
+            log_warn(k_system,
+                     std::format(
+                         "{} piece(s) of this repair can't be shown to the others (too far from the car or too many)",
+                         stats.skipped));
         }
+    }
+    if (!reading)
+    {
+        m_decal_slots.clear();
     }
     m_feed.read(reading, now);
     for (auto& msg : m_feed.take_shapes())
@@ -277,6 +289,7 @@ void RepairWatch::rebuild(core::PlayerId id)
         }
     }
     shown.slots = std::move(slots);
+    rebuild_decals(shown, watched->shape.decals);
 
     for (const auto& weak : shown.hidden)
     {
@@ -303,6 +316,13 @@ void RepairWatch::remove(core::PlayerId id)
         return;
     }
     for (auto& [slot, copy] : it->second.slots)
+    {
+        if (live_actor(copy.actor.Get()))
+        {
+            destroy_actor(copy.actor);
+        }
+    }
+    for (auto& [slot, copy] : it->second.decals)
     {
         if (live_actor(copy.actor.Get()))
         {
@@ -361,6 +381,7 @@ void RepairWatch::place(UWorld* world, double now)
             set_world_pose(actor, pose);
             look = look.value_or(pose.pos);
         }
+        place_decals(world, id, shown, frame);
         m_puppets.face(id, look.value_or(actor_location(car)));
         facing.insert(id);
     }
@@ -374,6 +395,70 @@ void RepairWatch::place(UWorld* world, double now)
     m_facing = std::move(facing);
 }
 
+void RepairWatch::rebuild_decals(Shown& shown, const std::vector<core::RepairDecal>& decals)
+{
+    std::map<std::uint8_t, Decal> kept;
+    for (const auto& decal : decals)
+    {
+        auto old = shown.decals.find(decal.slot);
+        if (old != shown.decals.end() && old->second.decal.material == decal.material)
+        {
+            kept[decal.slot] = std::move(old->second);
+            shown.decals.erase(old);
+        }
+        // A new size needs a new copy; DecalSize is only read when the decal is drawn again.
+        Decal& copy = kept[decal.slot];
+        const bool resized =
+            copy.decal.size.x != decal.size.x || copy.decal.size.y != decal.size.y || copy.decal.size.z != decal.size.z;
+        if (resized && live_actor(copy.actor.Get()))
+        {
+            destroy_actor(copy.actor);
+            copy.opacity = -1.f;
+        }
+        copy.decal = decal;
+    }
+    for (auto& [slot, gone] : shown.decals)
+    {
+        if (live_actor(gone.actor.Get()))
+        {
+            destroy_actor(gone.actor);
+        }
+    }
+    shown.decals = std::move(kept);
+}
+
+void RepairWatch::place_decals(UWorld* world, core::PlayerId id, Shown& shown, const core::Pose& frame)
+{
+    for (auto& [slot, copy] : shown.decals)
+    {
+        UObject* actor = copy.actor.Get();
+        if (!live_actor(actor))
+        {
+            if (copy.spawn_failed || !world)
+            {
+                continue;
+            }
+            actor = repair::spawn_scratch(world, copy.decal);
+            if (!actor)
+            {
+                copy.spawn_failed = true;
+                log_warn(k_system, std::format("can't show scratch {} of player {}'s repair", copy.decal.material, id));
+                continue;
+            }
+            copy.actor = FWeakObjectPtr(actor);
+            copy.opacity = copy.decal.opacity;
+            set_part_scale(actor, copy.decal.scale);
+        }
+        if (copy.opacity != copy.decal.opacity)
+        {
+            repair::set_scratch_opacity(actor, copy.decal.opacity);
+            copy.opacity = copy.decal.opacity;
+        }
+        const core::ToolPart at{"decal", false, {}, copy.decal.offset, copy.decal.rot, copy.decal.scale};
+        set_world_pose(actor, core::part_pose(frame, at));
+    }
+}
+
 void RepairWatch::dump_state(std::vector<std::string>& out, double) const
 {
     const auto& sent = m_feed.sent();
@@ -385,10 +470,13 @@ void RepairWatch::dump_state(std::vector<std::string>& out, double) const
     for (const auto& [id, watched] : m_view.players())
     {
         auto shown = m_shown.find(id);
-        out.push_back(std::format("repair watch: player {} repairing {} on car {} part {}: {} meshes, {} hidden here",
+        const std::size_t meshes = shown != m_shown.end() ? shown->second.slots.size() : 0;
+        const std::size_t scratches = shown != m_shown.end() ? shown->second.decals.size() : 0;
+        const std::size_t hidden = shown != m_shown.end() ? shown->second.hidden.size() : 0;
+        out.push_back(std::format("repair watch: player {} repairing {} on car {} part {}: {} meshes, {} scratches, "
+                                  "{} hidden here",
                                   id, core::repair_kind_text(watched.shape.kind), watched.shape.vehicle,
-                                  watched.shape.part, shown != m_shown.end() ? shown->second.slots.size() : 0,
-                                  shown != m_shown.end() ? shown->second.hidden.size() : 0));
+                                  watched.shape.part, meshes, scratches, hidden));
     }
 }
 

@@ -26,6 +26,10 @@ bool set_part_broken(RC::Unreal::UObject* part, bool broken, bool success = true
 bool set_part_state(RC::Unreal::UObject* part, std::uint8_t state);
 // The parts this machine's player is repairing now: PartToFix of each live minigame camera.
 std::vector<RC::Unreal::UObject*> parts_in_minigames();
+// Garage_BP_C outlines the broken parts (LitUpMeshes) while the player holds the highlight key, but looking at
+// one and away turns its outline off in the game's own code. Puts the outlines back while the key is held;
+// returns how many it put back.
+int keep_parts_outlined(RC::Unreal::UObject* garage);
 // Collision on or off, so another player's part can't be clicked.
 void set_part_clickable(RC::Unreal::UObject* part, bool clickable);
 // Every live car lift, and the car on it (ACarLift.CurrentVehicle) or null.

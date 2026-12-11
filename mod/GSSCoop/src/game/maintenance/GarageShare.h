@@ -98,6 +98,9 @@ class GarageShare final : public SyncSystem
     std::uint8_t m_fixing_part{core::k_no_part};
     core::EntityHandle m_next_key{1};
     core::Every m_poll{0.25};
+    RC::Unreal::FWeakObjectPtr m_garage_bp; // the garage building, for its part outlines
+    core::Every m_find_garage{5.0};
+    bool m_outline_logged{};
 };
 
 } // namespace gsscoop::game
