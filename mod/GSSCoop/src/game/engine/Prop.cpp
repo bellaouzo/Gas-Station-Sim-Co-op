@@ -38,15 +38,22 @@ FProperty* find_in_chain(UStruct* owner, const wchar_t* name)
     {
         return nullptr;
     }
+    // Equals ignores the name's number, so a Blueprint variable reusing a native name (Amount_0 on
+    // Side_Notification_WBP_C, a subclass field and so found first) matched too. An exact match wins.
+    FProperty* loose = nullptr;
     for (FProperty* prop :
          TFieldRange<FProperty>(owner, EFieldIterationFlags::IncludeSuper | EFieldIterationFlags::IncludeDeprecated))
     {
-        if (prop->GetFName().Equals(fname))
+        if (prop->GetFName().IsEqual(fname))
         {
             return prop;
         }
+        if (!loose && prop->GetFName().Equals(fname))
+        {
+            loose = prop;
+        }
     }
-    return nullptr;
+    return loose;
 }
 
 std::string short_name(UStruct* owner)
