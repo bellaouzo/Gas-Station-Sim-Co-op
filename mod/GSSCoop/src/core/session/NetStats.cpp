@@ -197,6 +197,8 @@ const char* known_name(MsgType type)
         return "WallPaint";
     case MsgType::WallPainted:
         return "WallPainted";
+    case MsgType::WallSwap:
+        return "WallSwap";
     case MsgType::PieceSpawn:
         return "PieceSpawn";
     case MsgType::PieceMove:

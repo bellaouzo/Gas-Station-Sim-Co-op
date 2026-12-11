@@ -89,6 +89,7 @@ add_library(${TARGET} SHARED
     src/core/sync/VehicleCall.cpp
     src/core/sync/VehicleStates.cpp
     src/core/sync/WallPaintSync.cpp
+    src/core/sync/WallSwapSync.cpp
     src/core/sync/WorkerEnergy.cpp
     src/core/sync/WorkerPairing.cpp
     src/core/sync/WorkerPlanRules.cpp
@@ -142,7 +143,9 @@ add_library(${TARGET} SHARED
     src/game/building/ToggleTable.cpp
     src/game/building/WallPaintReceive.cpp
     src/game/building/WallPaintShare.cpp
+    src/game/building/WallParts.cpp
     src/game/building/Walls.cpp
+    src/game/building/WallSwapShare.cpp
 
     src/game/customers/CarControls.cpp
     src/game/customers/ClientAuthority.cpp

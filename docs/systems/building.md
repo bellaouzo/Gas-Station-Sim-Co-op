@@ -1,7 +1,7 @@
 # Building, expansion and the tech tree
 
-> **Status:** syncing (building levels, bought maps and their sublevels, placed shelves and decorations, hidden decorations, extra features, unlock tags; see "Implemented" below). Traced: a workshop restore through the tech tree and a save load from the menu. Decoration and camper buys go through the host (actions 70 and 71), from the bytecode only. Placement and extra features are still static, so their sync is a hypothesis until the tests below pass.
-> **Sources:** `research/traces/2026-12-02_workshop-restore-upgrade.log` (14.282 tab open, 25.833-33.855 level up and cutscene), `research/traces/2026-12-02_continue-from-menu.log` (2.617-6.814), `2026-12-01_close-station-sign.log` (unlock-tag reads), dump build `research/dumps/build-22000268-full` (`GSS2.hpp`, `TechTree.hpp`, BP headers, `bytecode/`, `UE4SS_ObjectDump.txt`).
+> **Status:** syncing (building levels, bought maps and their sublevels, placed shelves and decorations, walls changed with the hammer, hidden decorations, extra features, unlock tags; see "Implemented" below). Traced: a workshop restore through the tech tree and a save load from the menu. Decoration and camper buys go through the host (actions 70 and 71), from the bytecode only. Placement, the hammer's wall changes and extra features are still static (headers, bytecode and the exe), so their sync is a hypothesis until the tests below pass.
+> **Sources:** `research/traces/2026-12-02_workshop-restore-upgrade.log` (14.282 tab open, 25.833-33.855 level up and cutscene), `research/traces/2026-12-02_continue-from-menu.log` (2.617-6.814), `2026-12-01_close-station-sign.log` (unlock-tag reads), dump build `research/dumps/build-22000268-full` (`GSS2.hpp`, `TechTree.hpp`, BP headers, `bytecode/`, `UE4SS_ObjectDump.txt`), and the game exe (`GSS2-Win64-Shipping.exe`, Steam build 22000268) for the hammer's natives, disassembled at the addresses given in "Wall changed with the hammer".
 > **Needed by:** "Expansion purchases and area unlocks" (Up Next), and later building upgrades, placement and decorations on the "Station Building & Upgrades" list.
 
 ## Summary
@@ -42,7 +42,9 @@ Key findings:
 | GameActions used by upgrades | native | `ULoadLevelGameAction` / `UUnLoadLevelGameAction` (`LevelName`), `UUnlockItemGameAction`, `ULockUnlockItemGameAction`, `ULockUnlockGameplayStufGameAction`, `USetUnlockableUIStateGameAction`, `UEnableGasStationGameAction`, `UAddGasStationFuelGameAction`. `UGameAction.bShouldPlayOnGameLoaded` decides which ones run again on load |
 | `UGlobalEventSubsystem` | native | `OnBuildingUpgraded`, `OnDecoractionCameraBought`, `OnMovableDecorationPlaced` / `Removed`, `OnPlaceableActorInitialized` / `DeInitialized`, `OnRuinsRemoved` |
 | `UUpgradeBuildingObjective` | native | Quest step bound to `OnBuildingUpgraded` (`MainGame_Q_77_UpgradeGasStationToLevel5`) |
-| `ACustomizationHousePart` (`Customization_Wall_BP_C`, `_Door_`, `_Window_`, `_Roof_`, `_Pillar_`) | native, BP | Walls and their paint and wallpaper (`SetWallColour`, `PaintingWall`, `ChangePaintType`). Listed in `AGSSGameState.CustomizationHouseParts`. Paint is synced by `WallPaintShare` (`maintenance.md`, "Implemented: wall paint") |
+| `ACustomizationHousePart` (`Customization_Wall_BP_C`, `_Door_`, `_Window_`, `_Roof_`, `_Pillar_`) | native, BP | Walls and their paint and wallpaper (`SetWallColour`, `PaintingWall`, `ChangePaintType`). Listed in `AGSSGameState.CustomizationHouseParts`. Paint is synced by `WallPaintShare` (`maintenance.md`, "Implemented: wall paint"). The hammer swaps a whole part for another (below) |
+| `AHammer : AKeyItem` | native only | The hammer. No Blueprint child in the dump; every UFunction is native. Holds the open wall in `EditedWall` (0x3B0), its preview in `PreviewWall` (0x3B8), the last part bought in `QuickAccessWall` (0x3D0) and the part classes in `DefaultWallClass` (0x4A8), `DefaultWindowClass` (0x4D0), `DefaultDoorClass` (0x4F8), `DefaultPillarClass` (0x520), `DefaultRoofClass` (0x548). `EditingType` (0x358, `EHammerEditType`) |
+| `UGSSGameInstance` wall natives | native | `SaveWalls`, `LoadWalls`, `SpawnEditedWall(WallClass, Transform, SavedWallInfo, MoveToLevel)`, `LoadWallStaticMesh` |
 | `ARuins`, `ARuinSpawner` | native | Rubble that blocks buildings and sectors (`AInteractableBuilding.Ruins`, `FUpgradingMap.RuinsToRemove`). Cleared with the digger (`Ruins:SetStageLevel` from `Digger_BP_C`) |
 | `AGSSPlayerCharacter` | native | Construction mode lives here: `SpawnGhostInteractableActor`, `ClearHandleActor(bClearConstructorModeLeftovers)`, snap and rotate actions. The piece being placed is the handle actor (`interaction.md`) |
 | Enums (`GSS2_enums.hpp`) | | `EBuildingType` (`MAIN_STATION`, `WORKSHOP`, `WAREHOUSE`, `CAR_WASH`, ...), `EUpgradeBuildingType`, `EBuildingAreaType`, `EBuildingPathStationState`, `EDecorationCameraType`, `EUnlockableUIState`, `EUnlockableGameplayStuffState`, `EConstructType` |
@@ -62,6 +64,8 @@ Key findings:
 | `AGSSGameState.CustomizationHouseParts` (0x800), `GasStationSections` (0x820), `GroundDecorationAreas` (0x830) | arrays | Walls, sections, build areas | map load |
 | `UActionManagerSubsystem.UnlockableUIStates` (0x50), `UnlockableGameplayStuffStates` (0x60) | tag arrays | Which tabs, buttons and gameplay features are unlocked | tutorial and quest steps, upgrade actions |
 | `UTechnologyTree.UnlockedTechnologies` (0x1C0) | map | Tech nodes shown as owned | `UnlockTechnology`; rebuilt from building levels when the upgrade tab opens (traced call, native write not seen) |
+| `ACustomizationHousePart.OriginalPathName` (0x2F0) | FString | **Which wall's place a part stands in**: the path of the wall the level put there. Empty on a level wall; kept through every later swap | hammer swap, `SpawnEditedWall` |
+| `ACustomizationHousePart.bWallTypeEdited` (0x2EA), `Material0` (0x240), `Material1` (0x258), `MainMesh` (0x228) `StaticMesh`, `AvaliableStructureTypeChange` (0x2E5) | bool, soft paths, mesh, enum | **The part**: its class, mesh and two materials, as `FSavedWallInfo` keeps them | hammer swap, `SpawnEditedWall` |
 | `APlaceableActor.bConstructionMode` (0x401), `CurrentSnapPoint` (0x480), actor transform | bool, ptr | A piece being placed and where it ends up | `StartMovingActor`, `PlaceActor` |
 | Save `UGSSSaveGame.SavedGasStation` (`GasStationLevel`, `GarageLevel`, `MagazineLevel`, `CarWashLevel`, `PartySpotLevel`, `PartyTimeLevel`, `RoofLevelName`) | ints, name | **Saved building levels** | `GSSGameInstance:SaveGasStation` |
 | Save `UGSSSaveGame.UnlockedMaps`, `UnlockedFeatures`, `DecorationsHidden`, `MapsToUnload`, `BoughtDecorationAmount` | arrays | **Saved unlocks** | `SaveMaps`, `SaveAdditionalUprades`, `SaveDecorations` |
@@ -139,6 +143,19 @@ Native and untraced. Static findings (`GSS2.hpp`, `bytecode/`, the object dump):
 - **Saving.** `GSSGameInstance:SaveShelves` writes `FSavedShelves` (`PathName`, `Actor` class, `Transform`, slots, restock settings) and `SaveDecorations` writes `FSavedDecorations` (`FSavedDefaultActor{Actor, Transform, PathtName, bIsLoaded, Tags}`, `SnapPointName`). On load `LoadShelves` / `LoadDecorations` spawn them in the persistent level with unstable `_2147xxxxxx` names (dump: `SmallStandFood_lvl1_C_2147480409`, `Decoration_Hanger_C_2147480462`). Some pieces are placed in levels instead and keep stable paths (`DemoMapka:PersistentLevel.Decoration_Clock_3`, `BigStandIceCreamlvl_2`, the `Garage_lvl1` shelves); the saved `PathName` probably lets the save move those *(hypothesis)*. Wall decorations snap to runtime `SnapPoint_Wall_C` actors (50 in the dump) by name.
 - **Identity.** Level pieces: their path (`EntityKind::Path`). Save-spawned pieces: class plus position (`EntityKind::Placed`), which matches because a joiner loads a save the host makes at join time. Pieces placed during a session: a host-assigned id from the entity id space. A shelf keeps its one `EntityRegistry` id however often it moves, so `ShelfShare` stock stays on it.
 
+### Wall changed with the hammer (exe, untraced)
+
+The hammer never builds, moves or removes a wall. Its wall menu **swaps the part in a wall's place** for another (wall, window, door, pillar), paid from the wallet. Everything is native, so this comes from the exe (addresses in Steam build 22000268) plus the headers:
+
+1. `Hammer:ConfirmSwapWalls(CustomizationPart, bIsTwoSided)` (impl 0x1413F6970; called natively at 0x14140F213 from the building widget, so a UFunction hook would not see it). It compares the wallet with `CustomizationPart.Price` and calls `DrawNoMoneyWarning` if short, then pays (0x1414E7160, `-Price`, detail type 3). With `EditingType == ROOF` it swaps roof sublevels through `UnlockedMaps` instead (not covered here). Otherwise it keeps the part in `QuickAccessWall` and picks the class by `StructureType`: `WALL` uses `DefaultWallClass`, `WINDOW` `DefaultWindowClass`, `GAS_STATION_DOOR` and `TOILET_DOOR` `DefaultDoorClass`, `PILLAR` `DefaultPillarClass`. It then loads class, mesh and material asynchronously ("RequestAsyncLoad ArrayDelegate").
+2. `Hammer:ConfirmSwapWalls_LoadComplete` (impl 0x1413F7210) needs `EditedWall`. The new part's `OriginalPathName` is `EditedWall.OriginalPathName`, or the old wall's path name if that is empty, so a place keeps its first name through every swap. A gas station door over the door limit only draws a warning (0x141632470). It spawns the class at the old wall's world transform (always spawn, persistent level), copies `Tags`, renames the actor into the old wall's level (UObject vfunc 0x148 with `GetLevel`), sets `OriginalPathName`, puts the part's mesh on `MainMesh`, sets `bWallTypeEdited`, copies `AvaliableStructureTypeChange`, and writes `Material0` / `Material1` from the part's material and `bIsTwoSided` (0x1414163B0, which also rebuilds `DynamicMaterials`). It hides the old mesh and the preview, destroys the old wall's `InteractableDecals` and every `ADecalToPaint` whose `WallLocation` (0x25C) is the old wall's spot, destroys the old wall, sets `EditedWall` to the new part and plays `PlaceNewWall`.
+3. `ACustomizationHousePart` BeginPlay (0x141314330) adds the part to `AGSSGameState.CustomizationHouseParts`; its end-of-play remove is at 0x14131DD60. So the list follows swaps by itself.
+4. `GSSGameInstance:SaveWalls` (0x1414C7940) writes one `FSavedWallInfo` per entry of that list: both sides' paint, `PathName`, `OriginalPathName`, decals, `StaticMeshPath`, `bWallTypeEdited`, `ClassPath`, `Material0Path`, `Material1Path`, `MaterialWallpaperPath`, `AvaliableStructureTypeChange`, `Tags`.
+5. `GSSGameInstance:LoadWalls` (0x1414AC950) looks, for each level wall, for a saved entry whose `OriginalPathName` is that wall's path. If one is found, it copies the wall's `Tags` into it, loads `ClassPath`, destroys the level wall and calls `SpawnEditedWall(class, the wall's transform, entry, the wall's level)` (0x1414ADC71).
+6. `GSSGameInstance:SpawnEditedWall` (impl 0x1414CF460) spawns the class, copies `Tags` and the transform, sets `bWallTypeEdited`, respawns the saved decals, calls `SetOriginalPathName`, `LoadWallColor` for both sides (a maximum of 0 becomes 75000), copies `AvaliableStructureTypeChange`, renames the part into `MoveToLevel`, loads mesh and materials and calls `LoadWallStaticMesh`.
+
+So the state that has to match is, per wall place (named by the level wall's path): the part's class, mesh, `Material0` and `Material1`. Paint is already synced. Other hammer edits are separate: the cash desk queue points (`EditCashRegisterQueue`), floors (`ConfirmFloorSwap`, the material of `EditedFloor`), roofs (`LoadNextRoof` and the roof branch above), and moving placeables (`InteractWithPlaceableActor`, covered by placing).
+
 ## Hook points
 
 | Function | Pre/Post | Use |
@@ -154,6 +171,8 @@ Native and untraced. Static findings (`GSS2.hpp`, `bytecode/`, the object dump):
 | `PlaceableActor:PlaceActor`, `StartMovingActor` | none | Native, called from native code; a hook would likely never fire. Placing is polled instead (below) |
 | **Piece watcher:** every live `Shelf` and `DecorationBase`, twice a second | poll | **Both:** new, moved and gone pieces. A piece is skipped while `bIsGhost` or `bConstructionMode` is set or while it is the local player's handle actor or the hammer's `EditedActor` |
 | `ActionManagerSubsystem.UnlockableGameplayStuffStates`, `UnlockableUIStates`, once a second | poll | **Host:** `UnlockTags` (implemented, below). Polled, since some tags are set natively without a setter call |
+| **Wall watcher:** every live `CustomizationHousePart` twice a second, and the local hammer's `EditedWall` every frame | poll | **Both:** a new actor in a wall's place, marked `bWallTypeEdited`, while the local hammer had that wall open in the last 5 s is this player's swap. `ConfirmSwapWalls` and its load callback are native and called natively, so they can't be hooked or blocked |
+| `GSSGameInstance:SpawnEditedWall` | call | **Both:** puts another player's part in a place, the way a save load does |
 | `UpgradeBuildingObjective:OnBuildingUpgraded` | none | Don't use as the detector: it only exists while that quest step is active |
 
 ## Authority plan
@@ -168,6 +187,7 @@ Native and untraced. Static findings (`GSS2.hpp`, `bytecode/`, the object dump):
 | Sector or decoration unlock | **host** | Add the name to `UnlockedMaps`, call `DecorationCamera:LoadDecorationLevel` on the matching camera (or `GameplayStatics:LoadStreamLevel` directly), broadcast `OnMapUnlocked` locally |
 | Tech tree display | derived from building levels | Nothing extra: every slot runs `CheckTechnologyByBuildingsLevel` when the tab opens (traced) |
 | Placement and transforms of shelves and decorations | **host** | Send the result; apply the host's transform |
+| The part in a wall's place (hammer swap) | **host** | The swap can't be blocked, so it runs and is paid in the client's own game (the wallet delta goes through `MoneyShare`); the client reports it and the host makes the same swap without paying |
 | Unlock tags | **host** | Apply `UnlockTags` |
 | Upgrade cutscenes | each machine, cosmetic | Play it, or skip it with the load path |
 
@@ -240,6 +260,29 @@ Not done or unverified:
 - Whether a spawned copy is saved by `SaveShelves` / `SaveDecorations` like a placed one.
 - A piece taken from a sublevel shelf (not persistent) is not removed for others.
 - The 25 m reach and 1 s settle times are guesses.
+
+### Implemented: walls changed with the hammer (`game/building/WallSwapShare`, `WallParts`, `core/sync/WallSwapSync`)
+
+Off with `ShareBuilding=off`. A wall's place is named by its level wall's path (`OriginalPathName`, or the path itself for a level wall), which is the same on every machine. Wire formats are below until `docs/protocol.md` has them.
+
+- **Watcher (both sides):** twice a second every live `CustomizationHousePart` but the local hammer's preview is read: its place, whether it is `bWallTypeEdited`, and its part (class, `MainMesh` mesh, `Material0`, `Material1`). Every frame the local player's hammer (`HandleActor`, if a `Hammer`) marks the place of its `EditedWall` as touched. A place that holds a new actor, marked edited, and was touched in the last 5 s is this player's swap. The first scan and places that appear later (a level streaming in, a save load) are only remembered, and a replacement the mod made itself is skipped.
+- **Host's own swap:** broadcast as `WallSwap` with the part and both sides' paint.
+- **Client's own swap:** it already ran and was paid in the client's game. It goes to the host as action 133; the host queues it, waits while its own hammer has that wall open, makes the same swap and sends `WallSwap` to everyone but that client. If the host can't make it, it sends that client its own part back.
+- **Making a swap (both sides):** `WallParts::replace` checks that the class is a `CustomizationHousePart` child and that mesh and materials load, destroys the wall's decals and the wall, and calls `GSSGameInstance:SpawnEditedWall` with the wall's transform and level and an `FSavedWallInfo` built from the message (both sides' paint, the wallpaper path, `Tags` and `AvaliableStructureTypeChange` of the old wall). That is the save load's own path, so the part ends up as a loaded one would.
+- **Client following:** it keeps the host's part per place and puts it in any place that differs, unless its own hammer has that wall open (it waits), at most 3 tries per host part. Its own reported swap counts as the host's part, so it is not put back.
+- **Joiners:** they load the host's save, which holds every swap. After that the host sends each place holding a changed part as `WallSwap`, and the client changes only those that differ.
+- **Entities and paint:** the old wall's entity goes (`EntityGone`); the new part is not `RF_WasLoaded`, so the host names it as a placed actor (class and position) and clients pair it with their own new part. Wall paint then follows the new id.
+
+| Message / action | Dir | Fields |
+|---|---|---|
+| 232 WallSwap | H to C | `str slot` (the level wall's path), then the part: `str class`, `str mesh`, `str material0`, `str material1` (empty or an object path), `u8 count` and per side `u8 side`, side paint as in `WallPaint` |
+| action 133 SwapWall | C to H | entity none; args `str slot`, then the part as in `WallSwap` |
+
+Not done or unverified:
+- All from the exe and headers; nothing traced. The 5 s touch window assumes `EditedWall` holds the wall at least one frame before the swap; a quick swap (`QuickSwapWall`) is the case to watch.
+- The host makes a client's swap without the old wall's `ADecalToPaint` cleanup, the swap sound or the VFX.
+- Roofs, floors and the cash desk queue points the hammer also edits are not synced.
+- A swap on a wall whose level isn't loaded on the host is dropped with a warning.
 
 ### Implemented: hidden decorations and extra features (protocol 37, `game/building/BuildingDecorations.cpp`, `Decorations`, `core/sync/DecorationSync`)
 
@@ -323,6 +366,12 @@ No `KismetMathLibrary:Random*` or `RandomStream` call in any building, tech tree
   - Fail if the `GSSButton_103` hook ever fires for a click that isn't a buy (for example the hide or show of an owned decoration): then the button guess is wrong.
 - [ ] **Two-player test of refusal messages.** The client's tree screen runs `CheckUnlockCost` itself and shows the game's own message before `TryToUnlockTechnology`, so a plain "no money" click never reaches the host; a refusal needs the two games to disagree. Host and client both open the tech tree on the same affordable node; the host buys it, then the client clicks it on its still-open tree. Pass: client log `the host did not apply tech tree node <TA_...> (status 1, reason 2); told the player "That's already bought." on the PC screen`, and the game's alert shows on the PC with that text. Fail if the log says "on the PC screen" but nothing shows (then `ShowMessageOnScreen` needs the clicked screen itself, not `CurrentTab`).
 - [ ] **Trace: buy a sector** (still open above) would confirm `GSSButton_103` and the `DT_Cameras` row name.
+- [ ] **Two-player test of walls changed with the hammer** (`ShareBuilding=on`, logged under `walls`). After loading, both logs show `watching N wall places for the hammer; M hold a changed part`.
+  - Host swaps a gas station wall for a window with the hammer. Host: `this player changed wall <place> to Customization_Window_BP_C (<mesh>); sent to everyone`. Client: `the host's wall <place> is ...`, then `wall <place> is now ..., as on the host (was Customization_Wall_BP_C (...))`. The window shows on both; the wallet drops once.
+  - Client swaps another wall for a door. Client: `this player changed wall <place> to ...; asking the host to make it too`. Host: `player N changed wall <place> to ...; made here and sent to the others`. The door shows on both; the wallet drops once. No `could not change wall` line anywhere.
+  - Client opens the hammer on a wall and leaves the menu open while the host swaps that same wall. Client: `...; it waits while this player's hammer has that wall open`; the change lands once the client closes the menu.
+  - Paint the swapped wall on either side: the paint shows for the other player (wall paint on the new part).
+  - Save on the host, then a second client joins (or the client rejoins). Host: `sent player N the K walls changed with the hammer`. The joiner shows the same parts with no `is now` lines (the save already had them).
 - [ ] Ruins: do sectors need rubble cleared first (`AInteractableBuilding:CanBeUnblocked`), and does digging need sync (maintenance doc)?
 
 ## Sources
