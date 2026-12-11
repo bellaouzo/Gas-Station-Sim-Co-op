@@ -260,6 +260,7 @@ add_library(${TARGET} SHARED
     src/game/shop/TankerHose.cpp
     src/game/shop/WarehouseShare.cpp
 
+    src/game/shop/checkout/BeltClear.cpp
     src/game/shop/checkout/BeltCopies.cpp
     src/game/shop/checkout/BeltMotion.cpp
     src/game/shop/checkout/CashRegister.cpp

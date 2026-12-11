@@ -18,13 +18,14 @@ namespace gsscoop::game
 
 class CustomerShare;
 class EntityRegistry;
+class ItemShare;
 class ReplicaSpawner;
 
 class StagedCustomer
 {
   public:
     StagedCustomer(core::CheckoutBasketMsg basket, EntityRegistry& entities, CustomerShare& customers,
-                   ReplicaSpawner& classes);
+                   const ItemShare& items, ReplicaSpawner& classes);
 
     // Makes the replica a queued customer of the register, like GoToCash_C does for a real one.
     // True once it is queued.
@@ -34,7 +35,8 @@ class StagedCustomer
     void keep_at_head();
     // The register's queue reset reran the replica's task, which is blocked: puts the replica back at once.
     void restore_head(RC::Unreal::UObject* replica);
-    // Logs a belt that stopped putting out products and lands the products that never landed.
+    // Logs a belt that stopped putting out products, lands the products that never landed and removes
+    // loose products from the spawn points.
     void check_belt();
     // Logs the checkout's state each time it changes.
     void watch();
@@ -55,6 +57,7 @@ class StagedCustomer
     RC::Unreal::FWeakObjectPtr m_replica;
     EntityRegistry* m_entities;
     CustomerShare* m_customers;
+    const ItemShare* m_items;
     ReplicaSpawner* m_classes;
     bool m_queued{};
     bool m_failed{};

@@ -169,7 +169,7 @@ class SyncSystems
     WorkerPlans m_worker_plans{m_actions, m_worker_share, m_notices};
     QueueNotifications m_notifications{m_config, m_customers};
     TrunkShare m_trunks{m_actions, m_customers, m_notices};
-    RemoteCheckout m_checkout{m_actions, m_customers, m_puppets};
+    RemoteCheckout m_checkout{m_actions, m_customers, m_puppets, m_items};
     DeliveryShare m_delivery{m_actions, m_customers, m_warehouse, m_notices};
     TankerHose m_tanker_hose{m_customers};
     PalletCarry m_pallets{m_puppets};

@@ -5,6 +5,11 @@
 namespace gsscoop::core
 {
 
+bool loose_product(const SpawnBlocker& b)
+{
+    return b.product && !b.in_checkout && !b.held && !b.shared;
+}
+
 BeltStall::Change BeltStall::update(const BeltSample& sample)
 {
     const float limit = std::max(sample.max_gap, 0.f) + k_grace;

@@ -40,6 +40,8 @@ class ItemShare final : public SyncSystem
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     void on_left(SyncContext& ctx, core::PlayerId id) override; // host
     std::string unsaved() const override;
+    // A shared item: the item sync keeps an actor for it on every machine.
+    bool shared(RC::Unreal::UObject* item) const { return m_replicas.bound(item); }
 
   private:
     void on_announce(SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& msg); // host

@@ -1,5 +1,6 @@
 #include "CheckoutClient.h"
 
+#include "BeltClear.h"
 #include "CashRegister.h"
 #include "CheckoutLayout.h"
 #include "core/DumpText.h"
@@ -55,11 +56,12 @@ void CheckoutClient::install(HookRegistry& hooks)
     }
 }
 
-void CheckoutClient::start(EntityRegistry& entities, CustomerShare& customers)
+void CheckoutClient::start(EntityRegistry& entities, CustomerShare& customers, const ItemShare& items)
 {
     stop();
     m_entities = &entities;
     m_customers = &customers;
+    m_items = &items;
     m_running = true;
 }
 
@@ -175,7 +177,8 @@ void CheckoutClient::settle_queues()
     }
 }
 
-// Its own customers were removed when it joined, but its registers may still think one waits.
+// Its own customers were removed when it joined, but its registers may still think one waits, and
+// products left on a belt stop every checkout there.
 void CheckoutClient::reset_registers()
 {
     const auto found = registers(*m_entities);
@@ -188,6 +191,19 @@ void CheckoutClient::reset_registers()
         FunctionCall(obj, STR("ResetQueue")).invoke();
         set_waiting(obj, false);
         clear_basket(obj); // the removed customer's products are still listed
+        const std::int32_t left = clear_leftovers(obj);
+        const SpawnPointReport points = clear_spawn_points(obj, *m_items);
+        if (left > 0 || points.removed > 0)
+        {
+            log_info(k_system, std::format("cleared the belt of register {}: {} product(s) from an earlier checkout, "
+                                           "{} loose product(s) at the spawn points; found there: {}",
+                                           narrow(obj->GetName()), left, points.removed, points.found));
+        }
+        else if (log_on(core::LogCat::Checkout))
+        {
+            log_verbose(k_system,
+                        std::format("belt spawn points of register {}: {}", narrow(obj->GetName()), points.found));
+        }
     }
     m_registers_reset = true;
     log_info(k_system, std::format("cleared {} register queue(s) left by this game's own customers", found.size()));
@@ -237,7 +253,7 @@ void CheckoutClient::on_basket(const core::CheckoutBasketMsg& basket)
         it->second.unstage();
         m_staged.erase(it);
     }
-    m_staged.emplace(basket.station, StagedCustomer(basket, *m_entities, *m_customers, m_classes));
+    m_staged.emplace(basket.station, StagedCustomer(basket, *m_entities, *m_customers, *m_items, m_classes));
 }
 
 void CheckoutClient::on_task(const core::CustomerTaskMsg& task)

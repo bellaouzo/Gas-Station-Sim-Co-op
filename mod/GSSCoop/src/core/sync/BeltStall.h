@@ -13,6 +13,19 @@ struct BeltSample
     float max_gap{};     // ACashShop.MaxBeltTimeToSpawnNextItem
 };
 
+// An actor the register's spawn check finds at a belt spawn point. The check counts every actor on the
+// Interactable object channel except the register itself and a DecorationBase.
+struct SpawnBlocker
+{
+    bool product{};     // an AProduct
+    bool in_checkout{}; // one of the register's spawned, to-scan or bagged products
+    bool held{};        // in the register's hand, or attached to someone
+    bool shared{};      // a shared item, which the item sync would only bring back
+};
+
+// A product no checkout or player uses: safe to remove so the belt can spawn again.
+bool loose_product(const SpawnBlocker& b);
+
 class BeltStall
 {
   public:

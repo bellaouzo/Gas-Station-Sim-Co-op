@@ -15,14 +15,16 @@ namespace gsscoop::game
 
 class CustomerShare;
 class HookRegistry;
+class ItemShare;
 class PlayerActions;
 class PuppetManager;
 
 class RemoteCheckout final : public SyncSystem
 {
   public:
-    RemoteCheckout(PlayerActions& actions, CustomerShare& customers, const PuppetManager& puppets)
-        : m_actions(actions), m_customers(customers), m_puppets(puppets)
+    RemoteCheckout(PlayerActions& actions, CustomerShare& customers, const PuppetManager& puppets,
+                   const ItemShare& items)
+        : m_actions(actions), m_customers(customers), m_puppets(puppets), m_items(items)
     {
     }
 
@@ -49,6 +51,7 @@ class RemoteCheckout final : public SyncSystem
     PlayerActions& m_actions;
     CustomerShare& m_customers;
     const PuppetManager& m_puppets;
+    const ItemShare& m_items;
     CheckoutHost m_host;
     CheckoutClient m_client;
     FuelClient m_fuel;

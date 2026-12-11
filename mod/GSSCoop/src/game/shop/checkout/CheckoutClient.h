@@ -24,6 +24,7 @@ namespace gsscoop::game
 
 class CustomerShare;
 class EntityRegistry;
+class ItemShare;
 class HookCall;
 class HookRegistry;
 
@@ -31,7 +32,7 @@ class CheckoutClient
 {
   public:
     void install(HookRegistry& hooks);
-    void start(EntityRegistry& entities, CustomerShare& customers);
+    void start(EntityRegistry& entities, CustomerShare& customers, const ItemShare& items);
     // Takes the replicas out of the register queues.
     void stop();
     // Like stop(), without touching game objects.
@@ -69,6 +70,7 @@ class CheckoutClient
     ReplicaSpawner m_classes;
     EntityRegistry* m_entities{};
     CustomerShare* m_customers{};
+    const ItemShare* m_items{};
     bool m_running{};
 };
 

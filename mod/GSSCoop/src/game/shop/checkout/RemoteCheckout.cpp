@@ -81,7 +81,7 @@ void RemoteCheckout::start(SyncContext& ctx)
     {
         if (registers)
         {
-            m_client.start(ctx.entities, m_customers);
+            m_client.start(ctx.entities, m_customers, m_items);
         }
         if (pumps)
         {

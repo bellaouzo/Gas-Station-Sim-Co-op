@@ -63,3 +63,12 @@ TEST(belt_stall_reset_forgets)
     CHECK(b.update({1, 10.f, 0.f}) == Change::Stalled);
     CHECK(b.update({1, 10.f, -1.f}) == Change::None); // a bad gap counts as none
 }
+
+TEST(belt_blocker_only_loose_products_go)
+{
+    CHECK(loose_product({true, false, false, false}));
+    CHECK(!loose_product({false, false, false, false})); // a box, a tool or anything else that isn't a product
+    CHECK(!loose_product({true, true, false, false}));   // the running checkout's own
+    CHECK(!loose_product({true, false, true, false}));   // in a hand
+    CHECK(!loose_product({true, false, false, true}));   // the item sync would bring it back
+}

@@ -1,5 +1,6 @@
 #include "StagedCustomer.h"
 
+#include "BeltClear.h"
 #include "CashRegister.h"
 #include "CheckoutLayout.h"
 #include "game/customers/CustomerShare.h"
@@ -80,8 +81,8 @@ std::string land_products(UObject* station, std::int32_t& landed_now)
 } // namespace
 
 StagedCustomer::StagedCustomer(core::CheckoutBasketMsg basket, EntityRegistry& entities, CustomerShare& customers,
-                               ReplicaSpawner& classes)
-    : m_basket(std::move(basket)), m_entities(&entities), m_customers(&customers), m_classes(&classes)
+                               const ItemShare& items, ReplicaSpawner& classes)
+    : m_basket(std::move(basket)), m_entities(&entities), m_customers(&customers), m_items(&items), m_classes(&classes)
 {
 }
 
@@ -114,6 +115,11 @@ bool StagedCustomer::stage()
         log_verbose(k_system, "register before staging: " + register_state(station, replica));
     }
     give_basket(replica);
+    if (const std::int32_t left = clear_leftovers(station); left > 0)
+    {
+        log_info(k_system, std::format("removed {} product(s) an earlier checkout left at register {}", left,
+                                       narrow(station->GetName())));
+    }
     // Written directly rather than with ShowProducts, which merges the customer's inventory into
     // ProductsToScan but skips product classes that aren't loaded yet. Calling both doubled the basket.
     clear_basket(station);
@@ -253,14 +259,17 @@ void StagedCustomer::check_belt()
     }
     std::int32_t landed_now = 0;
     const std::string waiting = land_products(station, landed_now);
-    if (change == core::BeltStall::Change::Stalled || landed_now > 0)
+    const SpawnPointReport points = clear_spawn_points(station, *m_items);
+    if (change == core::BeltStall::Change::Stalled || landed_now > 0 || points.removed > 0)
     {
         log_warn(k_system,
                  std::format("no product came onto the belt at register {} for {:.1f} s of running belt, with {} "
-                             "still to come; on the belt: {}; landed {} that never landed; current user {}",
+                             "still to come; on the belt: {}; landed {} that never landed; current user {}; at the "
+                             "spawn points: {}; removed {} loose product(s)",
                              narrow(station->GetName()), *since, left, waiting, landed_now,
                              current_user(station) == m_customers->replica(m_basket.customer) ? "the replica"
-                                                                                              : "NOT the replica"));
+                                                                                              : "NOT the replica",
+                             points.found, points.removed));
     }
 }
 
