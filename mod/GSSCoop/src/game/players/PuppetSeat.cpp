@@ -40,6 +40,9 @@ void set_hidden(UObject* actor, bool hidden)
     }
 }
 
+// FName compares without case, so "head" also finds "Head".
+constexpr std::array<const wchar_t*, 3> k_head_bones{STR("head"), STR("Head_M"), STR("neck_01")};
+
 bool ticking(UObject* component)
 {
     FunctionCall call(component, STR("IsComponentTickEnabled"));
@@ -86,6 +89,31 @@ bool sit_in(UObject* puppet, UObject* vehicle, PuppetSeat& state)
     }
     state.vehicle = RC::Unreal::FWeakObjectPtr(vehicle);
     return true;
+}
+
+std::optional<core::Vec3> driver_head(const PuppetSeat& state)
+{
+    UObject* body = field_object(state.vehicle.Get(), STR("SkeletalMesh"));
+    if (!body)
+    {
+        return std::nullopt;
+    }
+    for (const wchar_t* bone : k_head_bones)
+    {
+        const RC::Unreal::FName name(bone, RC::Unreal::FNAME_Add);
+        FunctionCall exists(body, STR("DoesSocketExist"));
+        if (!exists.set<RC::Unreal::FName>("InSocketName", name) || !exists.invoke() ||
+            !exists.get<bool>("ReturnValue").value_or(false))
+        {
+            continue;
+        }
+        FunctionCall where(body, STR("GetSocketLocation"));
+        if (where.set<RC::Unreal::FName>("InSocketName", name) && where.invoke())
+        {
+            return where.get<core::Vec3>("ReturnValue");
+        }
+    }
+    return std::nullopt;
 }
 
 void stand_up(UObject* puppet, PuppetSeat& state)

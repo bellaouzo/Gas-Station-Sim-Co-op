@@ -33,6 +33,7 @@ using RC::Unreal::UObject;
 
 constexpr double k_spawn_retry = 2.0;
 constexpr float k_tag_margin = 30.f;       // cm above the capsule top
+constexpr float k_head_tag_margin = 40.f;  // cm above a seated driver's head bone
 constexpr float k_cube_tag_height = 120.f; // the cube is 180 cm tall, centred on its location
 constexpr float k_face_min_cm = 30.f;      // closer than this, facing a target would spin the puppet
 
@@ -268,6 +269,11 @@ std::vector<NameTag> PuppetManager::name_tags() const
         auto* actor = static_cast<AActor*>(p.actor.Get());
         if (!actor || p.name.empty())
         {
+            continue;
+        }
+        if (const auto head = p.sitting ? driver_head(p.seated) : std::nullopt)
+        {
+            tags.push_back({head->x, head->y, head->z + k_head_tag_margin, p.name, id});
             continue;
         }
         const auto loc = actor->K2_GetActorLocation();
