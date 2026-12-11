@@ -52,6 +52,7 @@ add_executable(GSSCoopTests
     test_checkout_watch.cpp
     test_belt_stall.cpp
     test_building.cpp
+    test_decorations.cpp
     test_fuel_price.cpp
     test_fuel_tank.cpp
     test_fuel_order.cpp
@@ -132,6 +133,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/CustomerHit.cpp"
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"
     "${COOP_SRC}/core/sync/CustomerTasks.cpp"
+    "${COOP_SRC}/core/sync/DecorationSync.cpp"
     "${COOP_SRC}/core/sync/DeliveryStatus.cpp"
     "${COOP_SRC}/core/sync/DeliverySync.cpp"
     "${COOP_SRC}/core/sync/DriveOwner.cpp"

@@ -123,6 +123,8 @@ const char* known_name(MsgType type)
         return "MapUnlocked";
     case MsgType::LevelState:
         return "LevelState";
+    case MsgType::DecorationsHidden:
+        return "DecorationsHidden";
     case MsgType::DeliveryTruck:
         return "DeliveryTruck";
     case MsgType::TruckDoor:

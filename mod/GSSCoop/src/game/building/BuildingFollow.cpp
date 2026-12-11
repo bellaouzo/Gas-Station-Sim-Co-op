@@ -43,6 +43,8 @@ void BuildingShare::routes(SyncRouter& router)
         [this](SyncContext& ctx, core::PlayerId, const core::MapUnlockedMsg& m) { on_map(m, ctx.now); });
     router.on<core::LevelStateMsg>(
         [this](SyncContext& ctx, core::PlayerId, const core::LevelStateMsg& m) { on_level_state(m, ctx.now); });
+    router.on<core::DecorationsHiddenMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::DecorationsHiddenMsg& m) { on_hidden(m, ctx.now); });
 }
 
 core::ActionDone BuildingShare::purchase_done(std::string what, core::ActionId action)

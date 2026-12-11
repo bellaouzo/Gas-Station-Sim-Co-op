@@ -75,6 +75,7 @@ void BuildingShare::install(HookRegistry& hooks)
         m_actions.listen(action, [this](const core::ActionAppliedMsg& a) { on_applied(a); });
     }
     install_buys(hooks);
+    install_decorations();
 }
 
 bool BuildingShare::blocks_upgrade(UObject* technology)
@@ -119,6 +120,8 @@ void BuildingShare::stop()
     m_upgraded_at.reset();
     m_requests.clear();
     m_pending.clear();
+    m_hidden.clear();
+    m_toggle_requests.clear();
     m_poll.reset();
     m_track.reset();
     m_next_levels = 0.0;
@@ -128,6 +131,7 @@ void BuildingShare::tick(SyncContext& ctx)
 {
     poll(ctx);
     send_requests(ctx);
+    send_toggles(ctx);
 }
 
 void BuildingShare::poll(SyncContext& ctx)
@@ -142,6 +146,7 @@ void BuildingShare::poll(SyncContext& ctx)
     if (m_role == core::Role::Client)
     {
         client_buildings(now);
+        client_hidden(now);
         client_maps(now);
         apply_level_states(now);
         return;
@@ -197,14 +202,14 @@ void BuildingShare::host_maps(SyncContext& ctx, double now)
     }
     // Purchases that hide other sublevels, and decorations hidden or shown again, change these.
     auto unload = name_array(gs, STR("MapsToUnload"));
-    const std::size_t hidden = name_array(gs, STR("DecorationsHidden")).size();
+    auto hidden = core::normalize_hidden(Decorations::hidden(gs));
     if ((m_last_unload && *m_last_unload != unload) || (m_last_hidden && *m_last_hidden != hidden))
     {
         m_tracker.open_window(now);
         m_track.reset();
     }
     m_last_unload = std::move(unload);
-    m_last_hidden = hidden;
+    host_hidden(ctx, std::move(hidden));
 }
 
 void BuildingShare::track_levels(double now)
@@ -268,9 +273,16 @@ void BuildingShare::on_join(SyncContext& ctx, core::PlayerId id)
     {
         ctx.out.to_player(id, msg);
     }
+    const auto& hidden = m_last_hidden ? *m_last_hidden : std::vector<std::string>{};
+    ctx.out.to_player(id, core::DecorationsHiddenMsg{hidden});
+    std::size_t maps = 0;
     for (const auto& map : m_unlocked.all())
     {
-        ctx.out.to_player(id, core::MapUnlockedMsg{map, false});
+        if (!std::binary_search(hidden.begin(), hidden.end(), map))
+        {
+            ctx.out.to_player(id, core::MapUnlockedMsg{map, false});
+            ++maps;
+        }
     }
     std::size_t levels = 0;
     for (const auto& name : m_tracker.tracked())
@@ -281,8 +293,10 @@ void BuildingShare::on_join(SyncContext& ctx, core::PlayerId id)
             ++levels;
         }
     }
-    log_info(k_system, std::format("sent player {} {} building levels, {} bought maps and {} sublevel states", id,
-                                   m_levels.snapshot().size(), m_unlocked.all().size(), levels));
+    log_info(
+        k_system,
+        std::format("sent player {} {} building levels, {} bought maps, {} hidden decorations and {} sublevel states",
+                    id, m_levels.snapshot().size(), maps, hidden.size(), levels));
 }
 
 core::ActionReply BuildingShare::on_upgrade(core::PlayerId from, std::span<const std::uint8_t> args)
@@ -345,7 +359,7 @@ core::ActionReply BuildingShare::on_map_bought(core::PlayerId from, std::span<co
     UObject* gs = m_running && m_role == core::Role::Host ? m_buildings.game_state(m_now) : nullptr;
     std::string why;
     core::Refusal refusal = core::Refusal::Other;
-    if (gs && contains(MapUnlocks::unlocked(gs), *map))
+    if (gs && (contains(MapUnlocks::unlocked(gs), *map) || contains(Decorations::hidden(gs), *map)))
     {
         why = "it is already bought here, so it may have been paid twice";
         refusal = core::Refusal::Owned;
