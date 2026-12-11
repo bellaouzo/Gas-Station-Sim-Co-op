@@ -38,6 +38,7 @@
 #include "game/mirror/FieldMirror.h"
 #include "game/Notices.h"
 #include "game/players/PuppetManager.h"
+#include "game/quests/ChallengeShare.h"
 #include "game/quests/MailShare.h"
 #include "game/quests/QuestShare.h"
 #include "game/quests/UnlockShare.h"
@@ -188,6 +189,7 @@ class SyncSystems
     ToggleShare m_toggles{m_actions};
     WallPaintShare m_walls;
     QuestShare m_quests;
+    ChallengeShare m_challenges;
     UnlockShare m_unlocks;
     MailShare m_mail;
     EventShare m_events;

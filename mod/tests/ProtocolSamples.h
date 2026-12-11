@@ -156,6 +156,8 @@ inline std::vector<core::Message> every_message()
         QuestStateMsg{},
         QuestReportMsg{"/Game/Quests/Q_01/Q_01_O_02_Trash.Q_01_O_02_Trash_C", 3, false},
         QuestReportMsg{"/Game/Quests/Q_01/Q_01_O_03_Mail.Q_01_O_03_Mail_C", 0, true},
+        ChallengeStateMsg{3, ChallengeKind::PostGame, {ChallengePart{5, 10, 300.f, 2, 5}}, 120.f},
+        ChallengeStateMsg{},
         LitterSpawnMsg{120,
                        "/Game/Blueprints/Items/TrashItems/Trash_Cup_01.Trash_Cup_01_C",
                        pos,

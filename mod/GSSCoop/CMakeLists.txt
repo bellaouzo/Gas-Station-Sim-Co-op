@@ -34,6 +34,7 @@ add_library(${TARGET} SHARED
     src/core/sync/Authority.cpp
     src/core/sync/BinSync.cpp
     src/core/sync/BuildingSync.cpp
+    src/core/sync/ChallengeSync.cpp
     src/core/sync/CarWashSync.cpp
     src/core/sync/CheckoutFeed.cpp
     src/core/sync/CheckoutView.cpp
@@ -227,6 +228,8 @@ add_library(${TARGET} SHARED
     src/game/players/PuppetManager.cpp
     src/game/players/PuppetSeat.cpp
 
+    src/game/quests/ChallengeShare.cpp
+    src/game/quests/Challenges.cpp
     src/game/quests/Mail.cpp
     src/game/quests/MailShare.cpp
     src/game/quests/QuestShare.cpp
@@ -281,6 +284,7 @@ add_library(${TARGET} SHARED
 
     src/game/tools/BuildingTools.cpp
     src/game/tools/CarWashTools.cpp
+    src/game/tools/ChallengeTools.cpp
     src/game/tools/LotteryTools.cpp
     src/game/tools/CheatTools.cpp
     src/game/tools/CustomerTools.cpp

@@ -155,6 +155,8 @@ const char* known_name(MsgType type)
         return "QuestState";
     case MsgType::QuestReport:
         return "QuestReport";
+    case MsgType::ChallengeState:
+        return "ChallengeState";
     case MsgType::MailRead:
         return "MailRead";
     case MsgType::MailOpened:

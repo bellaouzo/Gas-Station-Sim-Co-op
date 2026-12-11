@@ -66,6 +66,7 @@ add_executable(GSSCoopTests
     test_lottery.cpp
     test_popularity.cpp
     test_quest.cpp
+    test_challenge_sync.cpp
     test_bins.cpp
     test_register_totals.cpp
     test_repair_feed.cpp
@@ -149,6 +150,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/NozzleTable.cpp"
     "${COOP_SRC}/core/sync/PlacementSync.cpp"
     "${COOP_SRC}/core/sync/PuppetLookPick.cpp"
+    "${COOP_SRC}/core/sync/ChallengeSync.cpp"
     "${COOP_SRC}/core/sync/QuestSync.cpp"
     "${COOP_SRC}/core/sync/RegisterTotalsSync.cpp"
     "${COOP_SRC}/core/sync/RepairFeed.cpp"

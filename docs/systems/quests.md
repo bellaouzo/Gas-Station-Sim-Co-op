@@ -1,6 +1,6 @@
 # Quests, events and the tutorial
 
-> **Status:** mapped (static: dumps and bytecode; quest progress not traced yet). Existing traces only show the stat, challenge and achievement calls and the hourly event tick. Quest line sync and mail read state are implemented (see "Implemented: quest lines" and "Implemented: mail read state"); events, challenges and unlock state are not.
+> **Status:** mapped (static: dumps and bytecode; quest progress not traced yet). Existing traces only show the stat, challenge and achievement calls and the hourly event tick. Quest line sync, mail read state and timed challenges are implemented (see "Implemented: quest lines", "Implemented: mail read state" and "Implemented: challenges"); events and unlock state are not.
 > **Sources:** dump build `research/dumps/build-22000268-full` (`CXXHeaderDump/GSS2.hpp`, `GSS2_enums.hpp`, `EOSManagers.hpp`, `bytecode/`), `research/traces/2026-12-01_fuel-up-with-payment.log`, `2026-12-01_register-checkout.log`, `2026-12-01_midnight-day-rollover.log`, `2026-12-01_shelf-restock_warehouse-and-hand.log`, the mod's `ClientAuthority`.
 > **Needed by:** the sync cards in the Trello list Quests, Progression & Achievements; the thief and new-employee rules in `ClientAuthority`; the RNG audit (`rng.md`).
 
@@ -202,6 +202,24 @@ Sync:
 - **Client:** waits for the host's first `MailRead`, then reports mail its player opens as `MailOpened`. Mail read before the session isn't reported again unless the host hasn't read it.
 - **Applying:** an unread local entry in the station set gets `Opened = true`, as do the entries of an open PC mail list (`RefreshImage` redraws the icon). When no unread mail is left, the `ShowMail` side notification is taken down with the manager's `CreateNotification(bShow=false, ShowMail, DEFAULT)`, the call the game's tasks use for theirs. `RemoveNotification` alone left the line on a client's screen (Joel's test, 2026-12-10), so a line still there afterwards is also removed from its box (`RemoveFromParent`). The objective side needs nothing here: a client's own `OpenMailObjective` is reported through `QuestReport`, and the host's quest state reaches clients through `QuestState`.
 - Red dots aren't changed. If the HUD still lists a marked mail's `RedDotTag` in `CurrentRedDotTags`, `[GSSCoop/mail] the HUD still has red dot ...` is logged once.
+
+### Implemented: challenges (game/quests)
+
+`core/sync/ChallengeSync`, `game/quests/Challenges` and `game/quests/ChallengeShare`, always on. Message `ChallengeState` (172, host to clients). Host tools rows in `game/tools/ChallengeTools`.
+
+How the game does it (static, from the exe, not traced):
+- **`AQuestChallengeManager` layout:** `ActiveChallenge` (0x2D8, `TArray<FQuestChallenge>`, 0x14 each: `ChallengeType` u8 at 0, `AmountNeeded` 4, `TimeToFinish` 8, `ActiveAmount` 0xC, `HappyAmountAwardOnComplete` 0x10), `ActiveQuestData` (0x2E8), `ActiveObjectiveData` (0x2F0), `TimeUntilChallenge` (0x2F8), `TimeUntilChallengeCompletitionCheck` (0x2FC, the running timer).
+- **Tick** (0x141516660): with no challenge, it counts `TimeUntilChallenge` down; below 0 it picks a random challenge from the data asset (CRT `rand`, unseeded) and starts it inline, so no hookable call shows it. If `AGSSGameState.bPostGameChallengesCanActivate` (0x943) is off, the countdown is reset instead. Then the timer is set to `TimeToFinish`. With a timed challenge running, the timer counts down and `OnPostGameChallengeTimerUpdate` fires each tick; at 0 it calls `FinishPostGameChallenge(IsActiveChallengeComplete())`.
+- **`StatUpdated(Stat, Value)`** adds `Value` (a delta) to the first matching part's `ActiveAmount`, fires `OnChallengeObjectiveUpdated` and checks completion natively. It is reached through `StatKeeper`'s dynamic delegate, so it can be hooked.
+- **`StartPostGameChallenge(C)`** (exec only) empties the quest and objective pointers, appends `C` and fires `OnPostGameChallengeStarted`. It doesn't set the timer.
+- **`FinishPostGameChallenge(bSuccess)`** (not a UFunction): on success, `UpdateHappyAngry(award, this, CHALLENGES, None)`; always `OnPostGameChallengeComplete`, empty array, `ResetTimeUntilChallenge`, tick on.
+- **Kinds:** a timed (post-game) challenge has parts and both pointers null; quest and objective challenges (`StartObjectiveChallenges`, not timed) set one pointer.
+
+Sync:
+- **Host:** reads the manager every 0.25 s and sends `ChallengeState` when a challenge starts, ends or counts, every 3 s while a timed one runs (for the timer), and to a joiner. Its counts already include clients' stats (`StatsShare` repeats a client's `StatKeeper:AddValue`).
+- **Client:** `StatUpdated` is blocked unless the mod calls it, and the countdown to a challenge of its own is held at 1,000,000 s (reset to the game's range when the session ends). For a new host timed challenge it empties its own, calls `StartPostGameChallenge` with each part (turning `bPostGameChallengesCanActivate` on for the call), adds the host's counts through `StatUpdated` and sets the timer to the host's, minus the message's age, never below 0.5 s. When the host's ends, the client's timer is set to 0.01 s so its own tick ends it with the host's counts: the popup shows and the reward goes through `UpdateHappyAngry`, which `PopularityShare` leaves to the host. Quest and objective challenges start with their quest on the client; only their counts are taken from the host.
+
+Parameter names are from `GSS2.hpp` (`StatUpdated(StatUpdated, ValueUpdated)`, `StartPostGameChallenge(ChallengeToStart)`). Not traced: whether the client's challenge panel and end popup read right when the mod starts and ends its challenge.
 
 ### Randomness
 
