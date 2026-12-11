@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Hidden decorations and extra features:** hiding or showing an owned decoration in the PC's decoration list now does it for everyone, a client's toggle included, and a joiner sees it as the host has it. Extra features (the automatic valve) are copied from the host. Protocol 37 (`DecorationsHidden`, action 72), `ShareBuilding`.
+- **Your own stats for your serves:** a register checkout, fill or hand wash done by a client now counts in that client's own player stats and achievements instead of the host's. Protocol 37 (`StatCredit`).
+- **Mail the host has:** a client now gets any mail the host's game has and its own lacks, with the host's date and the new mail notice, for example when their quest lines differ. Host tools has an "Add a mail" row to test it. Protocol 37 (`MailList`).
+- **Game update checklist:** `docs/GAME-UPDATE.md` lists what to check and redo when Steam updates the game.
 - **Customer car hoods for clients:** a client opening or closing the hood of a customer's parked car now does it on the host's car, so everyone sees it open and hears it. Protocol 37 (action 105).
 - **Refused purchases:** when the host turns down something a client tried to buy (not enough money, already bought, not unlocked yet), the client now sees why in the game's own message box on its PC, or a mod message if the PC is closed, instead of nothing. Protocol 37.
 - **A register in use, as others see it:** the player at a register stands behind it where a cashier would, and its conveyor belt runs with its start and stop sounds while they hold Shift. Protocol 37 (`belt` in `CheckoutEvent`), `ShowOtherPlayers`.
@@ -61,6 +65,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Network counters:** the Co-op tab's Network section shows packets and bytes in and out per message type, and failed sends. A failed send is now logged.
 
 ### Changed
+- **The host's own stats:** what a client does no longer adds to the host player's personal stats and achievements; it still counts in the host's challenges.
 - **Workers only work on the host:** a client's copies of the host's workers no longer restock, clean, serve or walk on their own; their jobs run on the host. They stand still on clients for now. `ShareCustomers`.
 - **Layout checks:** property reads use cached accessors checked against the game's layout. At session start checkout, shelves, the warehouse, the clock, mail and wall paint check the properties they use; if a game update changed one, the feature logs one error and turns off instead of writing to the wrong memory. A client's register checkout no longer writes a basket when the product layout has changed.
 - **Quieter logs:** the register and fuel investigation output only appears with `checkout` or `fuel` extra logging, and the fuel cap hooks only run in a session. Each log starts with the mod version, protocol and role, and logs the game build once Steam is up.
