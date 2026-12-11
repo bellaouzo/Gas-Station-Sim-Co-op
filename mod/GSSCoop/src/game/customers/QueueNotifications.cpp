@@ -88,6 +88,8 @@ void QueueNotifications::stop()
     m_running = false;
     m_manager.reset();
     m_tick.reset();
+    m_set.clear();
+    m_reverted.clear();
     for (Holders* h : {&m_lifts, &m_stations})
     {
         h->found.clear();
@@ -176,6 +178,7 @@ void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t 
     if (!line)
     {
         // the amount is set on the next tick
+        m_set.erase(type);
         if (amount > 0 && notice::create(manager, type) && (m_logged.insert(type).second || chatty))
         {
             log_info("customers",
@@ -186,6 +189,7 @@ void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t 
     if (amount <= 0)
     {
         notice::remove(manager, line);
+        m_set.erase(type);
         if (chatty)
         {
             log_info("customers",
@@ -205,6 +209,18 @@ void QueueNotifications::show(UObject* manager, std::uint8_t type, std::int32_t 
     {
         return;
     }
+    const auto last = m_set.find(type);
+    if (last != m_set.end() && last->second == amount)
+    {
+        if (m_reverted.insert(type).second)
+        {
+            log_warn("customers", std::format("HUD notification {} read {} again after it was set to {} (now {}); "
+                                              "set again every tick, logged once",
+                                              line_name(type), *current, amount, k_line_amount.get(line).value_or(-1)));
+        }
+        return;
+    }
+    m_set[type] = amount;
     if (m_logged.insert(type).second || chatty)
     {
         log_info("customers",

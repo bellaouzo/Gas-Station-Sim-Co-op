@@ -114,7 +114,10 @@ void RepairWatch::read_mine(double now)
         UObject* car = m_garage.repair_car(vehicle);
         const auto parts = car_parts(car);
         const std::uint8_t part = m_garage.repairing_part();
-        UObject* camera = part < parts.size() ? repair::minigame_of(parts[part]) : nullptr;
+        UObject* fixing = part < parts.size() ? parts[part] : nullptr;
+        // The minigame's actor outlives the fix by about 30 s with its meshes hidden; the repair ends with the fix.
+        const bool broken = fixing && read_bool_property(fixing, L"bIsBroken").value_or(false);
+        UObject* camera = broken ? repair::minigame_of(fixing) : nullptr;
         repair::ReadStats stats;
         reading = repair::read_minigame(camera, car, vehicle, part, stats);
         if (stats.skipped > 0 && !m_skip_logged)

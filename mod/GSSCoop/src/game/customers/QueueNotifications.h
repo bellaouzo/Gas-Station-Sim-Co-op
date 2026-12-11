@@ -9,6 +9,7 @@
 #include "platform/Config.h"
 
 #include <cstdint>
+#include <map>
 #include <set>
 #include <string_view>
 #include <Unreal/FWeakObjectPtr.hpp>
@@ -58,6 +59,8 @@ class QueueNotifications final : public SyncSystem
     Holders m_lifts;
     Holders m_stations;
     std::set<std::uint8_t> m_logged;
+    std::map<std::uint8_t, std::int32_t> m_set; // the amount each line was last given
+    std::set<std::uint8_t> m_reverted;          // lines that read another amount again after being set
 };
 
 } // namespace gsscoop::game
