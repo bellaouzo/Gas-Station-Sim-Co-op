@@ -3,6 +3,7 @@
 #include "CashRegister.h"
 #include "CheckoutLayout.h"
 #include "game/customers/CustomerShare.h"
+#include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -11,6 +12,8 @@
 #include "StationQueue.h"
 
 #include <format>
+#include <optional>
+#include <string>
 #include <Unreal/FMemory.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
@@ -22,6 +25,59 @@ namespace gsscoop::game
 
 using namespace RC::Unreal;
 using namespace cash;
+
+namespace
+{
+
+// ACashShop
+const Prop<float> k_since_spawn{L"TimeSinceLastSpawn", Miss::Quiet};
+const Prop<float> k_max_gap{L"MaxBeltTimeToSpawnNextItem", Miss::Quiet};
+const ArrayLayout k_items_to_scan{L"ItemsToScan", sizeof(void*)};
+
+std::int32_t products_left(UObject* station)
+{
+    const RawArray* products = k_products_to_scan.array(station);
+    std::int32_t left = 0;
+    for (std::int32_t i = 0; products && products->data && i < products->num; ++i)
+    {
+        left += *reinterpret_cast<const std::int32_t*>(k_products_to_scan.entry(*products, i) + 0x8);
+    }
+    return left;
+}
+
+bool product_landed(UObject* product)
+{
+    FunctionCall landed(product, STR("GetProductLanded"));
+    return landed.invoke() && landed.get<bool>("ReturnValue").value_or(false);
+}
+
+// The belt only moves a product once it has landed (AProduct::HandleLanding, half a second after its
+// first hit). One that never lands stays where it spawned, and while it blocks every spawn point no
+// new product comes. Returns the products waiting on the belt, for the log.
+std::string land_products(UObject* station, std::int32_t& landed_now)
+{
+    const RawArray* items = k_items_to_scan.array(station);
+    std::string out;
+    for (std::int32_t i = 0; items && items->data && i < items->num && i < 64; ++i)
+    {
+        UObject* product = reinterpret_cast<UObject* const*>(items->data)[i];
+        if (!live_actor(product))
+        {
+            continue;
+        }
+        const bool landed = product_landed(product);
+        if (!landed && FunctionCall(product, STR("HandleLanding")).invoke())
+        {
+            ++landed_now;
+        }
+        const core::Vec3 at = actor_location(product);
+        out += std::format("{}{} at ({:.0f}, {:.0f}, {:.0f}){}", out.empty() ? "" : ", ", class_name(product), at.x,
+                           at.y, at.z, landed ? "" : " not landed");
+    }
+    return out.empty() ? "none" : out;
+}
+
+} // namespace
 
 StagedCustomer::StagedCustomer(core::CheckoutBasketMsg basket, EntityRegistry& entities, CustomerShare& customers,
                                ReplicaSpawner& classes)
@@ -92,6 +148,7 @@ void StagedCustomer::unstage()
     }
     log_info(k_system, std::format("host customer {} leaves this game's register queue{}", m_basket.customer,
                                    minigame_active(station) ? " during a checkout" : ""));
+    m_queued = false;
     leave_station(station, replica);
     if (station)
     {
@@ -105,13 +162,12 @@ void StagedCustomer::unstage()
     {
         FunctionCall(inventory, STR("CleanInventory")).invoke();
     }
-    m_queued = false;
 }
 
 // The click only starts a checkout for the current user (the first queue slot), belt products are
-// spawned for it and only scan if they still belong to it, and ending the checkout needs its task. Tests
-// showed the game empties the queue every 8 s while it waits and every frame during the checkout, so it is
-// put back each frame. The first loss while waiting and the first during the checkout are logged.
+// spawned for it and only scan if they still belong to it, and ending the checkout needs its task. The
+// register's own 8 s queue reset is answered in restore_head, so a loss seen here came from something
+// else. The first loss while waiting and the first during the checkout are logged.
 void StagedCustomer::keep_at_head()
 {
     UObject* station = this->station();
@@ -152,6 +208,59 @@ void StagedCustomer::keep_at_head()
         {
             k_owner_character.set(reinterpret_cast<UObject* const*>(spawned->data)[i], replica);
         }
+    }
+}
+
+// ACashShop sets a looping 8 s timer on ResetQueue, which empties every queue slot and reruns each removed
+// customer's StartTask. A real customer's GoToCash_C adds itself back inside that call, so the register
+// never sees its queue empty. The replica's StartTask is blocked, so it is put back here, in the same call.
+void StagedCustomer::restore_head(UObject* replica)
+{
+    UObject* station = this->station();
+    if (!m_queued || !station || !replica || replica != m_customers->replica(m_basket.customer) ||
+        queue_head(station) == replica)
+    {
+        return;
+    }
+    put_at_head(station, replica);
+    if (!std::exchange(m_logged_reset, true) && log_on(core::LogCat::Checkout))
+    {
+        log_verbose(k_system, std::format("register {} reset its queue; host customer {} put straight back",
+                                          narrow(station->GetName()), m_basket.customer));
+    }
+}
+
+void StagedCustomer::check_belt()
+{
+    UObject* station = this->station();
+    const auto since = station ? k_since_spawn.get(station) : std::nullopt;
+    const auto gap = station ? k_max_gap.get(station) : std::nullopt;
+    if (!since || !gap || !minigame_active(station))
+    {
+        m_belt.reset();
+        return;
+    }
+    const std::int32_t left = products_left(station);
+    const auto change = m_belt.update({left, *since, *gap});
+    if (change == core::BeltStall::Change::Resumed)
+    {
+        log_info(k_system, std::format("the belt at register {} puts out products again", narrow(station->GetName())));
+        return;
+    }
+    if (change != core::BeltStall::Change::Stalled && change != core::BeltStall::Change::StillStalled)
+    {
+        return;
+    }
+    std::int32_t landed_now = 0;
+    const std::string waiting = land_products(station, landed_now);
+    if (change == core::BeltStall::Change::Stalled || landed_now > 0)
+    {
+        log_warn(k_system,
+                 std::format("no product came onto the belt at register {} for {:.1f} s of running belt, with {} "
+                             "still to come; on the belt: {}; landed {} that never landed; current user {}",
+                             narrow(station->GetName()), *since, left, waiting, landed_now,
+                             current_user(station) == m_customers->replica(m_basket.customer) ? "the replica"
+                                                                                              : "NOT the replica"));
     }
 }
 

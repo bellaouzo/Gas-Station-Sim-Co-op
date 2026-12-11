@@ -28,8 +28,8 @@ constexpr const char* k_register_click = "/Game/Blueprints/Buildings/CashShop_BP
 // It refuses a replica (no AI controller), which shows "You can't use it right now".
 constexpr const char* k_can_interact = "/Game/Blueprints/Buildings/CashShop_BP.CashShop_BP_C:CanBeInteractable";
 constexpr const char* k_allow_customer = "/Script/GSS2.GSSFunctionLibrary:HasAllowPlayerAndCustomer";
-// The register task's start. The game reruns it every 8 s for queued customers, and on a replica it adds
-// the basket to the register's product counter again each time.
+// The register task's start. The register's 8 s queue reset reruns it for every queued customer, and on a
+// replica it adds the basket to the register's product counter again each time.
 constexpr const char* k_task_start = "/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C:StartTask";
 // The register task's reactions (thanks or anger). A replica gets the host customer's reaction instead.
 constexpr const char* k_task_reactions[] = {"/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C:OnTaskSuccess",
@@ -48,7 +48,7 @@ void CheckoutClient::install(HookRegistry& hooks)
             log_info(k_system, std::format("the register may serve host customer {}", m_allowing));
         }
     });
-    hooks.block(k_task_start, k_system, [this](HookCall& call) { return is_replica_task(call); });
+    hooks.block(k_task_start, k_system, [this](HookCall& call) { return on_task_start(call); });
     for (const char* path : k_task_reactions)
     {
         hooks.block(path, k_system, [this](HookCall& call) { return is_replica_task(call); });
@@ -118,6 +118,7 @@ void CheckoutClient::tick(double now, core::Outbox& out)
         }
         if (s.queued() && watch)
         {
+            s.check_belt();
             s.watch();
         }
     }
@@ -305,6 +306,24 @@ void CheckoutClient::end_checkout(const StagedCustomer& s)
 bool CheckoutClient::is_replica_task(HookCall& call) const
 {
     return m_running && m_customers->replica_id(k_task_customer.object(call.self())) != core::k_no_entity;
+}
+
+bool CheckoutClient::on_task_start(HookCall& call)
+{
+    if (!is_replica_task(call))
+    {
+        return false;
+    }
+    UObject* replica = k_task_customer.object(call.self());
+    const core::NetId id = m_customers->replica_id(replica);
+    for (auto& [station, s] : m_staged)
+    {
+        if (s.basket().customer == id && !m_reported.contains(id) && k_current_task.object(replica) == call.self())
+        {
+            s.restore_head(replica);
+        }
+    }
+    return true;
 }
 
 // A replica must never pay locally. If it was checked out here, the host settles it instead.

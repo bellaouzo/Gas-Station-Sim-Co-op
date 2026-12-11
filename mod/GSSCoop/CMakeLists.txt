@@ -32,6 +32,7 @@ add_library(${TARGET} SHARED
     src/core/session/WorldTransfer.cpp
 
     src/core/sync/Authority.cpp
+    src/core/sync/BeltStall.cpp
     src/core/sync/BinSync.cpp
     src/core/sync/BuildingSync.cpp
     src/core/sync/ChallengeSync.cpp

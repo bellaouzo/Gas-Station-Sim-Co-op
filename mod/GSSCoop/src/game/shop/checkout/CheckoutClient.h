@@ -53,6 +53,7 @@ class CheckoutClient
     void end_checkout(const StagedCustomer& s);
     core::NetId staged_at(RC::Unreal::UObject* station) const; // host customer queued there
     bool is_replica_task(HookCall& call) const;
+    bool on_task_start(HookCall& call); // true: blocked
     void log_register(RC::Unreal::UObject* station, const char* when);
     void track_serving();
 

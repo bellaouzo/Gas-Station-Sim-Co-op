@@ -2,6 +2,7 @@
 // Client: a host customer standing at one of this game's registers, as its replica in the register's
 // queue. Game thread only.
 #include "core/protocol/CustomerMessages.h"
+#include "core/sync/BeltStall.h"
 
 #include <cstdint>
 #include <string>
@@ -31,6 +32,10 @@ class StagedCustomer
     void unstage();
     // While staged, the replica must stay the register's current user.
     void keep_at_head();
+    // The register's queue reset reran the replica's task, which is blocked: puts the replica back at once.
+    void restore_head(RC::Unreal::UObject* replica);
+    // Logs a belt that stopped putting out products and lands the products that never landed.
+    void check_belt();
     // Logs the checkout's state each time it changes.
     void watch();
 
@@ -56,7 +61,9 @@ class StagedCustomer
     bool m_leaving{};         // the host customer moved on during a checkout here
     bool m_logged_wait{};     // a lost queue head was logged while it waited
     bool m_logged_checkout{}; // and during the checkout
-    std::string m_watched;    // last checkout state logged
+    bool m_logged_reset{};
+    core::BeltStall m_belt;
+    std::string m_watched; // last checkout state logged
 };
 
 } // namespace gsscoop::game
