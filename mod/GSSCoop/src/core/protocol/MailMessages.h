@@ -1,5 +1,6 @@
 #pragma once
-// Mail read on the PC (docs/systems/quests.md, "Implemented: mail read state"); part of the Message variant.
+// Mail on the PC (docs/systems/quests.md, "Implemented: mail"); part of the Message variant.
+#include "EventMessages.h"
 #include "MsgType.h"
 
 #include <algorithm>
@@ -42,6 +43,32 @@ struct MailOpenedMsg
 
     static constexpr auto k_fields = std::tuple{&MailOpenedMsg::mails};
     bool valid() const { return !mails.empty() && valid_mail_list(mails); }
+};
+
+// One entry of the host's mail history. arrived is its FTimeStruct.
+struct MailListEntry
+{
+    std::string mail;
+    EventClock arrived;
+    bool opened{};
+
+    static constexpr auto k_fields = std::tuple{&MailListEntry::mail, &MailListEntry::arrived, &MailListEntry::opened};
+    bool valid() const { return !mail.empty() && mail.size() <= k_max_mail_path && arrived.valid(); }
+};
+
+// Host: every mail in its history, on change and to joiners.
+struct MailListMsg
+{
+    static constexpr MsgType k_type = MsgType::MailList;
+    static constexpr Direction k_dir = Direction::ToClient;
+    std::vector<MailListEntry> mails;
+
+    static constexpr auto k_fields = std::tuple{&MailListMsg::mails};
+    bool valid() const
+    {
+        return mails.size() <= k_max_mails &&
+               std::all_of(mails.begin(), mails.end(), [](const MailListEntry& e) { return e.valid(); });
+    }
 };
 
 } // namespace gsscoop::core

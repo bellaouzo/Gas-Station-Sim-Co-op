@@ -9,8 +9,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
+#include <Unreal/FMemory.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <utility>
@@ -26,20 +28,32 @@ constexpr const char* k_system = "mail";
 // ENotificationType::ShowMail, ESpecialCharacterType::DEFAULT
 constexpr std::uint8_t k_show_mail = 14;
 constexpr std::uint8_t k_default_character = 0;
+constexpr std::int32_t k_max_history = 10000;
+
+// FTimeStruct (GSS2.hpp): Minutes +0, Hours +4, Days +8, TimeOfDay +0xC.
+struct RawTime
+{
+    std::int32_t minutes;
+    std::int32_t hours;
+    std::int32_t days;
+    float time_of_day;
+};
 
 // FQuestHistory: TSubclassOf<UGSSMail> Mail, FTimeStruct TimeHistory, bool Opened.
 struct RawQuestHistory
 {
     UObject* mail;
-    std::uint8_t time[0x10];
+    RawTime time;
     bool opened;
     std::uint8_t pad[7];
 };
 static_assert(sizeof(RawQuestHistory) == 0x20);
 static_assert(offsetof(RawQuestHistory, opened) == 0x18);
 
-const std::initializer_list<EntryField> k_history_fields{{L"Mail", 0x0, 8}, {L"Opened", 0x18, 1}};
+const std::initializer_list<EntryField> k_history_fields{
+    {L"Mail", 0x0, 8}, {L"TimeHistory", 0x8, sizeof(RawTime)}, {L"Opened", 0x18, 1}};
 const ArrayLayout k_history{L"QuestHistory", sizeof(RawQuestHistory), k_history_fields};
+const Prop<RawTime> k_clock{L"TimeStruct"};
 const Prop<RawQuestHistory> k_mail_entry{L"MailStruct", k_history_fields}; // PC_Mail_Position_C
 // GSS_NotificationManager_WBP_C and its lines
 const Prop<RawArray> k_notifications{L"Notifications"};
@@ -52,7 +66,61 @@ const LayoutTable k_layout{"mail read state", {{L"/Script/GSS2.GSSGameState", {&
 RawArray* history(UObject* game_state)
 {
     RawArray* arr = k_history.array(game_state);
-    return arr && arr->data && arr->num > 0 && arr->num <= 10000 ? arr : nullptr;
+    return arr && arr->data && arr->num > 0 && arr->num <= k_max_history ? arr : nullptr;
+}
+
+// The history even when empty, for appending.
+RawArray* writable_history(UObject* game_state)
+{
+    RawArray* arr = k_history.array(game_state);
+    const bool sane =
+        arr && arr->num >= 0 && arr->num <= arr->max && arr->max <= k_max_history && (arr->num == 0 || arr->data);
+    return sane ? arr : nullptr;
+}
+
+// Grown with the engine's own allocator, since the engine frees and grows this array later.
+bool append(RawArray& arr, const RawQuestHistory& entry)
+{
+    if (arr.num == arr.max)
+    {
+        if (!GMalloc || !*GMalloc || arr.max >= k_max_history)
+        {
+            return false;
+        }
+        const std::int32_t max = arr.max < 4 ? 4 : arr.max * 2;
+        void* data = (*GMalloc)->Realloc(arr.data, static_cast<std::size_t>(max) * sizeof(RawQuestHistory), 8);
+        if (!data)
+        {
+            return false;
+        }
+        arr.data = static_cast<std::uint8_t*>(data);
+        arr.max = max;
+    }
+    std::memcpy(arr.data + static_cast<std::size_t>(arr.num) * sizeof(RawQuestHistory), &entry, sizeof(entry));
+    ++arr.num;
+    return true;
+}
+
+core::EventClock to_clock(const RawTime& t)
+{
+    return core::EventClock{t.days, t.hours, t.minutes, t.time_of_day};
+}
+
+RawTime to_raw(const core::EventClock& c)
+{
+    return RawTime{c.minutes, c.hours, c.days, c.time_of_day};
+}
+
+bool is_mail_class(UClass* cls)
+{
+    for (; cls; cls = cls->GetSuperClass())
+    {
+        if (cls->GetName() == STR("GSSMail"))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 std::string mail_path(UObject* mail_class)
@@ -104,10 +172,69 @@ std::vector<core::MailEntry> Mail::read(double now)
         std::string path = mail_path(items[i].mail);
         if (!path.empty())
         {
-            out.push_back(core::MailEntry{std::move(path), items[i].opened});
+            out.push_back(core::MailEntry{std::move(path), items[i].opened, to_clock(items[i].time)});
         }
     }
     return out;
+}
+
+UClass* Mail::mail_class(const std::string& path)
+{
+    if (m_skipped.contains(path))
+    {
+        return nullptr;
+    }
+    UClass* cls = m_classes.load_class(path);
+    if (cls && !is_mail_class(cls))
+    {
+        m_skipped.insert(path);
+        log_error(k_system, std::format("{} isn't mail; not added", path));
+        return nullptr;
+    }
+    return cls;
+}
+
+std::optional<std::vector<core::MailListEntry>> Mail::add(const std::vector<core::MailListEntry>& mails, double now)
+{
+    RawArray* arr = writable_history(m_cache.find(L"GSSGameState", now));
+    if (!arr)
+    {
+        return std::nullopt;
+    }
+    std::vector<core::MailListEntry> added;
+    for (const auto& m : mails)
+    {
+        UClass* cls = mail_class(m.mail);
+        RawQuestHistory entry{};
+        entry.mail = cls;
+        entry.time = to_raw(m.arrived);
+        entry.opened = m.opened;
+        if (cls && append(*arr, entry))
+        {
+            added.push_back(m);
+        }
+    }
+    return added;
+}
+
+void Mail::notify(int mails, double now)
+{
+    UObject* manager = m_cache.find(L"GSS_NotificationManager_WBP_C", now);
+    for (int i = 0; manager && i < mails && i < k_max_notification_calls; ++i)
+    {
+        FunctionCall show(manager, STR("CreateNotification"));
+        if (!show.set<bool>("bShow", true) || !show.set<std::uint8_t>("NotificationType", k_show_mail) ||
+            !show.set<std::uint8_t>("CharacterType", k_default_character) || !show.invoke())
+        {
+            return;
+        }
+    }
+}
+
+std::optional<core::EventClock> Mail::clock(double now)
+{
+    const RawTime* t = k_clock.ptr(m_cache.find(L"GSSGameState", now));
+    return t ? std::optional{to_clock(*t)} : std::nullopt;
 }
 
 int Mail::mark_read(const std::vector<std::string>& mails, double now)

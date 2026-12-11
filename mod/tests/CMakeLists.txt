@@ -147,6 +147,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ItemTable.cpp"
     "${COOP_SRC}/core/sync/LitterSync.cpp"
     "${COOP_SRC}/core/sync/LockTable.cpp"
+    "${COOP_SRC}/core/sync/MailListSync.cpp"
     "${COOP_SRC}/core/sync/MailSync.cpp"
     "${COOP_SRC}/core/sync/MapPurchase.cpp"
     "${COOP_SRC}/core/sync/MoneySync.cpp"

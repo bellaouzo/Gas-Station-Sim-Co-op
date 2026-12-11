@@ -58,6 +58,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ItemTable.cpp
     src/core/sync/LitterSync.cpp
     src/core/sync/LockTable.cpp
+    src/core/sync/MailListSync.cpp
     src/core/sync/MailSync.cpp
     src/core/sync/MapPurchase.cpp
     src/core/sync/MoneySync.cpp
@@ -297,6 +298,7 @@ add_library(${TARGET} SHARED
     src/game/tools/EventTools.cpp
     src/game/tools/GarageTools.cpp
     src/game/tools/HostTools.cpp
+    src/game/tools/MailTools.cpp
     src/game/tools/MaintenanceTools.cpp
     src/game/tools/ProductTools.cpp
     src/game/tools/SaveTools.cpp

@@ -1,5 +1,5 @@
 #pragma once
-// Which mail the station has read (docs/systems/quests.md, "Implemented: mail read state"). Mail is
+// Which mail the station has read (docs/systems/quests.md, "Implemented: mail"). Mail is
 // known by its class path, the same on every machine. Reading can't be undone, so the set only grows.
 #include "core/protocol/MailMessages.h"
 
@@ -16,6 +16,7 @@ struct MailEntry
 {
     std::string mail;
     bool opened{};
+    EventClock arrived;
 };
 
 class MailSync
