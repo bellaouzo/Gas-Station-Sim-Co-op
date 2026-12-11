@@ -68,6 +68,7 @@ add_executable(GSSCoopTests
     test_quest.cpp
     test_bins.cpp
     test_register_totals.cpp
+    test_repair_feed.cpp
     test_register_wear.cpp
     test_litter.cpp
     test_events.cpp
@@ -150,6 +151,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/PuppetLookPick.cpp"
     "${COOP_SRC}/core/sync/QuestSync.cpp"
     "${COOP_SRC}/core/sync/RegisterTotalsSync.cpp"
+    "${COOP_SRC}/core/sync/RepairFeed.cpp"
     "${COOP_SRC}/core/sync/RegisterWearSync.cpp"
     "${COOP_SRC}/core/sync/ServeClaims.cpp"
     "${COOP_SRC}/core/sync/SettleBlend.cpp"

@@ -61,11 +61,11 @@ using MessageVariant = std::variant<
     FuelOrderMsg, DeliveryComingMsg, TankerHoseMsg, WorldTogglesMsg, QuestStateMsg, QuestReportMsg, LitterSpawnMsg,
     LitterGoneMsg, LitterAnnounceMsg, LitterSyncedMsg, GameEventsMsg, RuinStateMsg, ToolCarryMsg, TrunkLootMsg,
     BinStateMsg, BinFillMsg, WallPaintMsg, WallPaintedMsg, PieceSpawnMsg, PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg,
-    MailReadMsg, MailOpenedMsg, CheckoutEventMsg, CheckoutItemsMsg, FuelProgressMsg, StationTotalsMsg,
-    StationChangesMsg, StatAddedMsg, RegisterWearMsg, RegisterWornMsg, RegisterTotalsMsg, RegisterCountedMsg,
-    CarWashStateMsg, CarWashUsedMsg, CarWashCarMsg, UnlockTagsMsg, WorkerSpawnMsg, WorkerGoneMsg, WorkerEnergyMsg,
-    WorkerRosterMsg, CarWashProgressMsg, CarWashStrokesMsg, StateDigestMsg, ResyncRequestMsg, VehicleStateMsg,
-    CustomerMoodMsg, LotteryScreenMsg, GarageCarMsg, GarageCarGoneMsg, VehiclePoseMsg, DuneStageMsg>;
+    MailReadMsg, MailOpenedMsg, CheckoutEventMsg, CheckoutItemsMsg, FuelProgressMsg, RepairShapeMsg, RepairPosesMsg,
+    StationTotalsMsg, StationChangesMsg, StatAddedMsg, RegisterWearMsg, RegisterWornMsg, RegisterTotalsMsg,
+    RegisterCountedMsg, CarWashStateMsg, CarWashUsedMsg, CarWashCarMsg, UnlockTagsMsg, WorkerSpawnMsg, WorkerGoneMsg,
+    WorkerEnergyMsg, WorkerRosterMsg, CarWashProgressMsg, CarWashStrokesMsg, StateDigestMsg, ResyncRequestMsg,
+    VehicleStateMsg, CustomerMoodMsg, LotteryScreenMsg, GarageCarMsg, GarageCarGoneMsg, VehiclePoseMsg, DuneStageMsg>;
 
 // Copying, moving and destroying a variant this wide is slow to compile, so those are defined once in
 // Message.cpp instead of in every file that holds a Message.

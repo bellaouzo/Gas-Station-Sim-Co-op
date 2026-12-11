@@ -3,6 +3,7 @@
 // (docs/systems/shop.md, fuel.md); part of the Message variant in Protocol.h. The player doing it
 // sends to the host, which relays to everyone else with sender set.
 #include "Checks.h"
+#include "ItemMessages.h"
 #include "MsgType.h"
 
 #include <cmath>
@@ -125,6 +126,86 @@ struct FuelProgressMsg
     bool valid() const
     {
         return station != k_no_entity && seq != 0 && plausible_litres(litres) && plausible_litres(target);
+    }
+};
+
+inline constexpr std::size_t k_max_repair_meshes = 24;
+inline constexpr std::size_t k_max_repair_hidden = 16;
+inline constexpr std::uint8_t k_hidden_on_car = 255;     // HiddenPart.owner: the car itself, not one of its parts
+inline constexpr std::uint8_t k_max_garage_minigame = 6; // EGarageMinigame::SPARKPLUG_CHECK
+
+// One mesh of a garage minigame, by slot; its offset and rotation are from the car.
+struct RepairMesh
+{
+    std::uint8_t slot{};
+    ToolPart part;
+
+    static constexpr auto k_fields = std::tuple{&RepairMesh::slot, &RepairMesh::part};
+};
+
+// A mesh component of the car (owner k_hidden_on_car) or of one of its parts (the index in its parts list)
+// that the minigame hides while it runs.
+struct HiddenPart
+{
+    std::uint8_t owner{k_hidden_on_car};
+    std::string component;
+
+    static constexpr auto k_fields = std::tuple{&HiddenPart::owner, &HiddenPart::component};
+    bool valid() const { return !component.empty() && component.size() <= 128; }
+    bool operator==(const HiddenPart&) const = default;
+};
+
+// Another player's garage minigame (docs/systems/garage.md, "watching"): the meshes it shows and the car
+// components it hides. Sent when it starts, when a mesh shows or goes, every few seconds for late joiners,
+// and once with active false when it ends.
+struct RepairShapeMsg
+{
+    static constexpr MsgType k_type = MsgType::RepairShape;
+    static constexpr Direction k_dir = Direction::Both;
+    PlayerId sender{k_no_player};
+    NetId vehicle{k_no_entity};
+    std::uint8_t part{};
+    std::uint8_t kind{}; // EGarageMinigame
+    bool active{};
+    std::vector<RepairMesh> meshes;
+    std::vector<HiddenPart> hidden;
+
+    static constexpr auto k_fields =
+        std::tuple{&RepairShapeMsg::sender, &RepairShapeMsg::vehicle, &RepairShapeMsg::part,  &RepairShapeMsg::kind,
+                   &RepairShapeMsg::active, &RepairShapeMsg::meshes,  &RepairShapeMsg::hidden};
+    bool valid() const
+    {
+        return vehicle != k_no_entity && kind <= k_max_garage_minigame && meshes.size() <= k_max_repair_meshes &&
+               hidden.size() <= k_max_repair_hidden && (active || (meshes.empty() && hidden.empty()));
+    }
+};
+
+struct RepairMeshPose
+{
+    std::uint8_t slot{};
+    Vec3 offset;
+    Rot3 rot;
+
+    static constexpr auto k_fields = std::tuple{&RepairMeshPose::slot, &RepairMeshPose::offset, &RepairMeshPose::rot};
+    bool valid() const { return ToolPart{"m", false, {}, offset, rot}.valid(); }
+};
+
+// The minigame meshes that moved since they were last sent, and each one again once a second.
+struct RepairPosesMsg
+{
+    static constexpr MsgType k_type = MsgType::RepairPoses;
+    static constexpr Direction k_dir = Direction::Both;
+    PlayerId sender{k_no_player};
+    NetId vehicle{k_no_entity};
+    std::uint32_t seq{};
+    double time{}; // sender clock, seconds
+    std::vector<RepairMeshPose> poses;
+
+    static constexpr auto k_fields = std::tuple{&RepairPosesMsg::sender, &RepairPosesMsg::vehicle, &RepairPosesMsg::seq,
+                                                &RepairPosesMsg::time, &RepairPosesMsg::poses};
+    bool valid() const
+    {
+        return vehicle != k_no_entity && seq != 0 && plausible_time(time) && poses.size() <= k_max_repair_meshes;
     }
 };
 

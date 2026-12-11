@@ -204,12 +204,30 @@ void GarageShare::on_left(SyncContext&, core::PlayerId id)
     m_fixers.drop_player(id);
 }
 
+UObject* GarageShare::repair_car(core::NetId vehicle) const
+{
+    if (m_role != core::Role::Host)
+    {
+        return m_customers.replica_vehicle(vehicle);
+    }
+    for (const auto& [id, car] : m_customers.host_cars())
+    {
+        if (id == vehicle)
+        {
+            return car;
+        }
+    }
+    return nullptr;
+}
+
 void GarageShare::poll(SyncContext& ctx)
 {
     const auto seats = cars_on_lifts(ctx.entities);
     const auto mine = parts_in_minigames();
     std::vector<UObject*> lock;
     std::set<core::NetId> live;
+    m_fixing_car = core::k_no_entity;
+    m_fixing_part = core::k_no_part;
     for (const auto& [id, car] : m_customers.host_cars())
     {
         const auto seat = seats.find(car);
@@ -234,6 +252,8 @@ void GarageShare::poll(SyncContext& ctx)
             if (parts[i] && std::find(mine.begin(), mine.end(), parts[i]) != mine.end())
             {
                 busy.insert(i);
+                m_fixing_car = id;
+                m_fixing_part = static_cast<std::uint8_t>(i);
             }
         }
         core::mark_busy(state.parts, busy);

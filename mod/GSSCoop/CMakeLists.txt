@@ -64,6 +64,7 @@ add_library(${TARGET} SHARED
     src/core/sync/PuppetLookPick.cpp
     src/core/sync/QuestSync.cpp
     src/core/sync/RegisterTotalsSync.cpp
+    src/core/sync/RepairFeed.cpp
     src/core/sync/RegisterWearSync.cpp
     src/core/sync/ServeClaims.cpp
     src/core/sync/SettleBlend.cpp
@@ -211,6 +212,8 @@ add_library(${TARGET} SHARED
     src/game/maintenance/LitterReceive.cpp
     src/game/maintenance/LitterShare.cpp
     src/game/maintenance/RegisterWearShare.cpp
+    src/game/maintenance/RepairReads.cpp
+    src/game/maintenance/RepairWatch.cpp
     src/game/maintenance/TrashBins.cpp
 
     src/game/mirror/CallForward.cpp

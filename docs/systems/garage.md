@@ -1,6 +1,6 @@
 # Garage: repairs and tires
 
-> **Status:** syncing, tested with two players on 2026-12-10 (broken parts, fixes, the lift button, its movement and countdown, one player per part). Another player's minigame isn't shown yet. Mapped from static sources only: no trace covers a repair yet (see the open questions).
+> **Status:** syncing, tested with two players on 2026-12-10 (broken parts, fixes, the lift button, its movement and countdown, one player per part). Another player's minigame is shown (untested). Mapped from static sources only: no trace covers a repair yet (see the open questions).
 > **Sources:** dumps `research/dumps/build-22000268-full` (headers, UHT specifiers, bytecode), native bodies read from the shipping exe (build 22000268), `research/traces/2026-12-02_workshop-restore-upgrade.log` (a repair customer spawning, 35.4 s).
 > **Needed by:** "Garage, repairs and tires".
 
@@ -92,7 +92,17 @@ From bytecode lists and native bodies; the order inside `CarLift_BP_C` is a hypo
 - **Client, lift:** when a host lift with a car goes up or down, the client's lift runs its `MoveLift` timeline that way and sets `bIsLiftedUp` (hypothesis: the timeline's update moves the platform and nothing else needs the car). Lifts raised this way go back down when the session ends.
 - **Logs** (`[GSSCoop/garage]`): host `repair car N: 2 of 14 parts broken, on lift 31 (up)`, `player P fixed part I (Wheel1) of car N; done here too`, `player P pressed button B of CarLift_BP_2 (car on it, was down); pressed here`; client `host car N: its replica here has 0 of 14 parts broken; the host's 3 of 14 parts broken, on lift L (down); 3 to set` (once per car), `host car N: set K part(s) to the host's (...)`, `host car N is on lift L here`, `lift L: the job's countdown shown here`, `repairing part I of host car N; telling the host`, `another player is repairing Wheel1_...; it can't be clicked here`; host `player P is repairing part I of car N; locked here`, `fixed part I (...) of host car N here; asking the host`, `pressed button B of lift L; asking the host`, `host lift L went up; moved the lift here`.
 
-Not synced yet: another player's minigame (only its result), the job timer and the HUD counters on clients, the replica car's position on a raised lift (it follows the host's car transform, if that is sent while parked), and one player per lift.
+### Implemented: watching
+
+Protocol 36 (`RepairShape`, `RepairPoses`), `ShareCustomers` and `ShowOtherPlayers`; `game/maintenance/RepairWatch`, `RepairReads`, `core/sync/RepairFeed`.
+
+- **Player in a minigame:** 10 times a second it finds the `MinigameBaseCamera` whose `PartToFix` is the part GarageShare saw it repairing, and reads the actor's mesh components (`K2_GetComponentsByClass`, slot = index, at most 24). Hidden ones and those named `*Ghost*` (the outline of where a piece goes) are left out. Each is read as a `ToolPart` against the car's pose. `PartsToHide` gives the car meshes the minigame hides, named by owner (the car, or a part's index) and component name. `GarageMingameType` gives the kind.
+- **Sending:** `RepairShape` when it starts, when a mesh shows, goes or changes, and every 5 s; `RepairPoses` with the meshes that moved more than 0.2 cm or 0.5 degrees, and each once a second. A new part ends the old one first; the end is `RepairShape` with `active` false. Through the host, which shows it and relays it, like checkouts.
+- **Watchers:** plain copies of the meshes (`StaticMeshActor` or `SkeletalMeshActor` with the anim, no collision) placed against their own copy of the car, so they follow a lift. Poses are interpolated 0.15 s behind. The listed car meshes get `SetHiddenInGame(true)` (only those that weren't hidden) and back when the minigame ends, the player leaves or 8 s pass with nothing heard. The name tag reads "Repairing a wheel" (mirror, scratches, the oil, battery, coolant, spark plugs) and the puppet faces the first mesh.
+- **Logs** (`[GSSCoop/garage]`): `sharing this repair of a wheel on car N (part I, M meshes, K car meshes hidden) with the other players`, `the repair of part I of car N ended`; watchers `player P is repairing a wheel on car N (...)`, `player P finished repairing part I of car N`.
+- **Not verified:** which meshes each minigame has and whether they sit within 1000 cm of the car (a skipped mesh logs `mesh(es) of this repair are too far from the car`); scratch decals are separate actors and don't show; the minigame's hands, if it has any, show as meshes too.
+
+Not synced yet: the job timer and the HUD counters on clients, the replica car's position on a raised lift (it follows the host's car transform, if that is sent while parked), and one player per lift.
 
 ## Randomness
 

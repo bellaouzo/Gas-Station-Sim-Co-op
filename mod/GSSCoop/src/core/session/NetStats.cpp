@@ -201,6 +201,10 @@ const char* known_name(MsgType type)
         return "CheckoutItems";
     case MsgType::FuelProgress:
         return "FuelProgress";
+    case MsgType::RepairShape:
+        return "RepairShape";
+    case MsgType::RepairPoses:
+        return "RepairPoses";
     }
     return nullptr;
 }

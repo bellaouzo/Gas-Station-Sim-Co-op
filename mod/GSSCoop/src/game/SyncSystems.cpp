@@ -78,6 +78,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_car_wash, [](const Config& c) { return c.share_customers; }, false},
         // The repair cars are the host's customers too.
         {&m_garage, [](const Config& c) { return c.share_customers; }, false},
+        // Another player's minigame on those cars, under its puppet's name tag.
+        {&m_repair_watch, [](const Config& c) { return c.share_customers && c.sync_players; }, false},
         // The lottery's tickets come from the host's customers, so its round is the host's.
         {&m_lottery, [](const Config& c) { return c.share_customers; }, false},
         {&m_field_mirror, [](const Config& c) { return c.mirror_host_values; }, false},
@@ -118,6 +120,10 @@ std::vector<NameTag> SyncSystems::name_tags() const
     for (NameTag& tag : tags)
     {
         tag.activity = m_watch.activity(tag.id);
+        if (tag.activity.empty())
+        {
+            tag.activity = m_repair_watch.activity(tag.id);
+        }
     }
     return tags;
 }

@@ -33,6 +33,7 @@
 #include "game/maintenance/GarageShare.h"
 #include "game/maintenance/LitterShare.h"
 #include "game/maintenance/RegisterWearShare.h"
+#include "game/maintenance/RepairWatch.h"
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
 #include "game/Notices.h"
@@ -177,6 +178,7 @@ class SyncSystems
     RegisterTotalsShare m_register_totals;
     CarWashShare m_car_wash{m_actions, m_customers};
     GarageShare m_garage{m_actions, m_customers};
+    RepairWatch m_repair_watch{m_puppets, m_garage};
     LotteryShare m_lottery{m_actions};
     FieldMirror m_field_mirror{m_config, m_worker_share};
     CallForward m_call_forward{m_config, m_customers};

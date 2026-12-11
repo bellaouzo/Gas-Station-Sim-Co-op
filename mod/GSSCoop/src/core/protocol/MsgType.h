@@ -110,6 +110,8 @@ enum class MsgType : std::uint8_t
     CheckoutEvent = 244,
     CheckoutItems = 245,
     FuelProgress = 246,
+    RepairShape = 247,
+    RepairPoses = 248,
     StationTotals = 250,
     StationChanges = 251,
     StatAdded = 252,

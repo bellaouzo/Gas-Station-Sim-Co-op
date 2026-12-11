@@ -43,6 +43,12 @@ class GarageShare final : public SyncSystem
     void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
     std::string dump() const override;
 
+    // The car and part this machine's player is repairing, as last polled; k_no_entity if none.
+    core::NetId repairing_car() const { return m_fixing_car; }
+    std::uint8_t repairing_part() const { return m_fixing_part; }
+    // A repair car by id: the host's own car, or its replica on a client.
+    RC::Unreal::UObject* repair_car(core::NetId vehicle) const;
+
   private:
     struct Shown
     {
@@ -88,7 +94,7 @@ class GarageShare final : public SyncSystem
     std::set<core::NetId> m_mismatch_logged;     // client
     std::set<core::NetId> m_parts_logged;        // client
     std::set<core::NetId> m_lifts_down;          // client: lifts seen down with a host car on them
-    core::NetId m_fixing_car{core::k_no_entity}; // client: the part its player is repairing, as last sent
+    core::NetId m_fixing_car{core::k_no_entity}; // the part this player is repairing; a client sends changes
     std::uint8_t m_fixing_part{core::k_no_part};
     core::EntityHandle m_next_key{1};
     core::Every m_poll{0.25};
