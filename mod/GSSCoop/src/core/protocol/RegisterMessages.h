@@ -5,7 +5,9 @@
 #include "MsgType.h"
 
 #include <cmath>
+#include <cstdint>
 #include <tuple>
+#include <vector>
 
 namespace gsscoop::core
 {
@@ -64,6 +66,75 @@ struct RegisterWornMsg
     {
         return station != k_no_entity && std::isfinite(delta) && delta != 0.f &&
                std::fabs(delta) <= k_max_register_durability && look.valid();
+    }
+};
+
+inline constexpr std::int32_t k_max_register_count = 10'000'000;
+inline constexpr std::uint32_t k_max_register_checkouts = 100'000;
+inline constexpr float k_max_scan_time = 100'000.f; // seconds per product
+
+inline bool valid_scan_time(float t)
+{
+    return std::isfinite(t) && t >= 0.f && t <= k_max_scan_time;
+}
+
+// Host: a register's checkout totals, shown at the bottom left of its minigame (ACashShop
+// TotalMinigameProducts, TotalMinigameScannedProducts, TotalMinigameFailedProducts) and the average of
+// AverageTimes, one entry per finished checkout, with its length. On change and to joiners.
+struct RegisterTotalsMsg
+{
+    static constexpr MsgType k_type = MsgType::RegisterTotals;
+    static constexpr Direction k_dir = Direction::ToClient;
+    NetId station{k_no_entity};
+    std::int32_t products{};
+    std::int32_t scanned{};
+    std::int32_t failed{};
+    std::uint32_t checkouts{};
+    float average{};
+
+    static constexpr auto k_fields =
+        std::tuple{&RegisterTotalsMsg::station, &RegisterTotalsMsg::products,  &RegisterTotalsMsg::scanned,
+                   &RegisterTotalsMsg::failed,  &RegisterTotalsMsg::checkouts, &RegisterTotalsMsg::average};
+    bool valid() const
+    {
+        const auto count_ok = [](std::int32_t n) { return n >= 0 && n <= k_max_register_count; };
+        return station != k_no_entity && count_ok(products) && count_ok(scanned) && count_ok(failed) &&
+               checkouts <= k_max_register_checkouts && valid_scan_time(average);
+    }
+};
+
+// Client: what its own checkouts added to a register's totals since the last report, and the time per
+// product of each checkout it finished.
+struct RegisterCountedMsg
+{
+    static constexpr MsgType k_type = MsgType::RegisterCounted;
+    static constexpr Direction k_dir = Direction::ToHost;
+    static constexpr std::size_t k_max_times = 32;
+    NetId station{k_no_entity};
+    std::int32_t products{};
+    std::int32_t scanned{};
+    std::int32_t failed{};
+    std::vector<float> times;
+
+    static constexpr auto k_fields =
+        std::tuple{&RegisterCountedMsg::station, &RegisterCountedMsg::products, &RegisterCountedMsg::scanned,
+                   &RegisterCountedMsg::failed, &RegisterCountedMsg::times};
+    bool valid() const
+    {
+        const auto delta_ok = [](std::int32_t n) { return n >= 0 && n <= k_max_register_count; };
+        if (station == k_no_entity || !delta_ok(products) || !delta_ok(scanned) || !delta_ok(failed) ||
+            times.size() > k_max_times)
+        {
+            return false;
+        }
+        for (const float t : times)
+        {
+            if (!valid_scan_time(t))
+            {
+                return false;
+            }
+        }
+        return products != 0 || scanned != 0 || failed != 0 || !times.empty();
     }
 };
 

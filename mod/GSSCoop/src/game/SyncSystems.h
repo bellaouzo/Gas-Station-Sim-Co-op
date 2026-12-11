@@ -42,6 +42,7 @@
 #include "game/quests/UnlockShare.h"
 #include "game/session/DesyncCheck.h"
 #include "game/shop/checkout/CheckoutWatch.h"
+#include "game/shop/checkout/RegisterTotalsShare.h"
 #include "game/shop/checkout/RemoteCheckout.h"
 #include "game/shop/delivery/DeliveryShare.h"
 #include "game/shop/delivery/PalletCarry.h"
@@ -173,6 +174,7 @@ class SyncSystems
     LitterShare m_litter{m_actions};
     BinShare m_bins{m_actions, m_notices};
     RegisterWearShare m_register_wear;
+    RegisterTotalsShare m_register_totals;
     CarWashShare m_car_wash{m_actions, m_customers};
     GarageShare m_garage{m_actions, m_customers};
     LotteryShare m_lottery{m_actions};

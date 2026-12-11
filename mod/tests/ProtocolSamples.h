@@ -254,6 +254,8 @@ inline std::vector<core::Message> every_message()
         RegisterWornMsg{5, -12.5f, true},
         RegisterWornMsg{5, -0.5f, false, RegisterLook{{{}, {{"Dirt", 0.4f}}}, {{{"Tint", 0.1f, 0.2f, 0.3f, 1.f}}, {}}}},
         RegisterWearMsg{5, 600.f, 1000.f, false, RegisterLook{{{}, {{"Dirt", 0.4f}}}, {}}},
+        RegisterTotalsMsg{5, 27, 20, 3, 4, 1.56f},
+        RegisterCountedMsg{5, 0, 8, 1, {1.25f}},
         CarWashStateMsg{42.5f, 100.f},
         CarWashUsedMsg{1.25f, 0.5f},
         CarWashCarMsg{pos, 12, k_wash_automatic, 35, 0.2f, 0.4f, 0.6f, 1.f, 0.35f},

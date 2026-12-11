@@ -63,6 +63,7 @@ add_library(${TARGET} SHARED
     src/core/sync/PlacementSync.cpp
     src/core/sync/PuppetLookPick.cpp
     src/core/sync/QuestSync.cpp
+    src/core/sync/RegisterTotalsSync.cpp
     src/core/sync/RegisterWearSync.cpp
     src/core/sync/ServeClaims.cpp
     src/core/sync/SettleBlend.cpp
@@ -251,11 +252,13 @@ add_library(${TARGET} SHARED
 
     src/game/shop/checkout/BeltCopies.cpp
     src/game/shop/checkout/CashRegister.cpp
+    src/game/shop/checkout/CashTotals.cpp
     src/game/shop/checkout/CheckoutLayout.cpp
     src/game/shop/checkout/CheckoutClient.cpp
     src/game/shop/checkout/CheckoutHost.cpp
     src/game/shop/checkout/CheckoutWatch.cpp
     src/game/shop/checkout/FuelClient.cpp
+    src/game/shop/checkout/RegisterTotalsShare.cpp
     src/game/shop/checkout/RemoteCheckout.cpp
     src/game/shop/checkout/StagedCustomer.cpp
     src/game/shop/checkout/StationQueue.cpp
