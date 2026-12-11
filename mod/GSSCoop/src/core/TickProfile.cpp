@@ -65,10 +65,10 @@ std::optional<std::string> TickProfile::end_frame(double now)
     {
         return std::nullopt;
     }
-    std::string line = std::format("{} frame(s) spent {:.0f} ms or more in the mod; the worst {:.1f} ms, {:.1f} of it "
-                                   "in {}",
-                                   m_slow_unreported, ms(k_slow_frame), ms(m_worst_unreported), ms(m_worst_part_time),
-                                   m_worst_part);
+    std::string line =
+        std::format("{} frame(s) spent {:.0f} ms or more in the mod; the worst {:.1f} ms, {:.1f} of it "
+                    "in {}",
+                    m_slow_unreported, ms(k_slow_frame), ms(m_worst_unreported), ms(m_worst_part_time), m_worst_part);
     m_slow_unreported = 0;
     m_worst_unreported = 0.0;
     m_next_report = now + k_report_interval;

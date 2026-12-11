@@ -109,7 +109,7 @@ Your own saves are safe as a client. Joining backs up your saves before the host
 
 ## What syncs
 
-Current as of protocol 37. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
+Current as of protocol 38. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
 
 ### Players and the session
 
@@ -136,7 +136,7 @@ Current as of protocol 37. Each row can be switched off in the `[Sharing]` part 
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Watching checkouts and fill-ups | The player at a register or pump streams its belt products and counts (or litres) through the host. Everyone else sees look-only copies of the products on their own counter, the counts under the player's name tag, and the player facing the station. A player at a register stands behind it where a cashier would, and its belt runs, with its sound, while they hold Shift. | `ShowOtherPlayers` |
 | Trunk loot | Clients see the same loot, money and lock in the trunks of the host's cars, and can pick and loot them. Each trunk is looted once, by whoever gets there first; its money goes into the shared wallet once. | `ShareCustomers` |
-| Random events | The host's sandstorm reaches clients, with its sand ruins in the same places, and a ruin dug away on the host goes for everyone. Tourist buses come as the host's customers. Clients never roll their own events. | `ShareCustomers` |
+| Random events | The host's sandstorm reaches clients, with its sand ruins in the same places, and a ruin dug away on the host goes for everyone. Tourist buses come as the host's customers. Dennis, the graffiti artist, shows on clients walking to the same walls and spraying, and a client can hit him. Clients never roll their own events. | `ShareCustomers` |
 
 ### Shop and stock
 
@@ -159,7 +159,7 @@ Current as of protocol 37. Each row can be switched off in the `[Sharing]` part 
 | What | How it works | Setting |
 |---|---|---|
 | Upgrades and bought areas | Building upgrades from the PC tech tree happen in the host's game, paid once from the shared wallet, and everyone sees the new level, its rooms and its cutscene. Sectors, decorations and campers bought on the PC show for everyone with their sublevels. Owned decorations hidden or shown again in the PC's decoration list are hidden or shown for everyone, and extra features (the automatic valve) are copied from the host. A player who joins later gets the host's current levels and areas, even ones bought since the host's last save. A client's decoration and camper purchases are paid by the host, once, even if two players buy at the same moment; purchases the host can't check (workshops, warehouses, decorations needing blueprint items) still run in the client's game and are copied to the host. | `ShareBuilding` |
-| Placing shelves and decorations | Shelves and decorations placed, moved or stored with the hammer show for everyone at the same spot, whoever did it; a client's placing is done by the host. Only the final spot syncs, not the preview while you aim. A moved shelf keeps its stock. A player who joins later gets the current layout. | `ShareBuilding` |
+| Placing shelves and decorations | Shelves and decorations placed, moved or stored with the hammer show for everyone at the same spot, whoever did it; a client's placing is done by the host. Only the final spot syncs, not the preview while you aim. A moved shelf keeps its stock. A player who joins later gets the current layout. Walls, windows, doors and pillars swapped with the hammer change for everyone, a client's swap included, and a joiner gets them too. | `ShareBuilding` |
 | Wall paint | Painting a wall with the roller, plain, metallic or wallpaper, shows on every machine, whoever paints it. The host keeps each wall side's colour and paint wear, and a player who joins later gets the current colours. | `ShareBuilding` |
 | Doors and switches | The warehouse door lever, the warehouse side door, the station's open sign, the car wash levers and the sewer doors and switches follow the host's game. A client's click is made by the host's own door or lever, so a delivery truck drives in whoever opens the warehouse. A locked side door is unlocked for everyone by whichever player has the key. | `ShareDoors` |
 | Tools in hand | The tool another player holds (trash bag, broom, jerry can, hammer and the rest) shows in their character's right hand, and moves when they use it (sweeping, painting, hammering). Only its look is shared. | `ShareItems` |
@@ -183,14 +183,14 @@ Current as of protocol 37. Each row can be switched off in the `[Sharing]` part 
 - **The car wash pistol and spray in another player's hands.** Only the dirt they clean shows, not the pistol or the water.
 - **The garage repair timer and the lift's screens on clients.** The repaired parts, who is repairing which part and what their minigame shows, the lift's movement and the start countdown are shared.
 - **Rudy's wheels and engine effects on other machines.** Rudy moves, turns and works its bucket, but its wheels don't spin and its exhaust, boost and overheat glow show only for the driver. Refuelling Rudy with a can isn't shared, and Towy (DLC) has only the seat lock and the pose, untested.
-- **The graffiti artist.** The graffiti itself is shared, but the artist isn't.
-- **Walls changed with the hammer** during a session. A joining player gets the state from the host's save, so anything done since the host's last save (or autosave) is missing for them until the next join.
+- **Roofs, floors and register queue points changed with the hammer.** Wall swaps are shared, but these reach another player only through the host's next save, so a joiner misses changes made since then. Dennis's stink bomb only hits the host's player.
 - **Saves.** Only the host's world is saved. What clients change goes into it, and things still in a client's hands are saved once they're put down. A client's own position, tools, trunk cards, stats and achievements aren't kept (a client that drops and rejoins within 5 minutes gets its place back, but what it held went back to the host), and a save made right before the host quits misses whatever a client is still holding. Clients' own saves are protected (see [Your saves](#your-saves)), and quick load (F9) is off for them while joined.
 
 ## Compatibility
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
+| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 38 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |

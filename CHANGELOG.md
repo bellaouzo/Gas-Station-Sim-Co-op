@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Walls changed with the hammer:** swapping a wall, window, door or pillar with the hammer now does it for everyone, a client's swap included, and a joiner gets the changed walls. Host tools has an "Unlock hammer (wall editing)" row for the host. Protocol 38 (`WallSwap`, action 133).
+- **Dennis on clients:** the graffiti artist now shows on clients, walking to the same walls, spraying with his smoke and sounds, and going home. A client can hit him and the host's Dennis reacts. Host tools has a "Send Dennis" row. Protocol 38 (`DennisSpawn`, `DennisGone`, `DennisSound`, action 162).
 - **Frame time in the state dump:** the state dump (Shift+F6) now lists how long the mod takes per frame and which sync systems take the most. When frames spend 4 ms or more in the mod, the log says so with the system that took longest, at most once every 30 s.
 
 ### Changed
@@ -16,6 +18,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Resync limit:** the host answers a resync request once per 15 s per player, not 30 s, which dropped every second request.
 
 ### Fixed
+- **Slow fuel tankers for clients' orders:** when the game holds a client's tanker in its spawn queue, the host now waits up to 5 minutes for it before pouring the fuel straight into the tank, and the log says the tanker is still queued instead of "never spawned".
+- **Graffiti size on clients:** graffiti and other scaled trash and dirt now show at the host's size on clients; the scale was never applied to the copies.
 - **Fuel tank message flood:** while a client filled a car, its game and the host answered each other's fuel tank message at once, up to one reliable message per frame each way. The client now reports its use twice a second.
 - **Car wash spray watcher:** an error in it could reach the game's own code, and it kept running without a session.
 - **A sync system that fails to stop** no longer leaves the systems before it running after the session ends.
