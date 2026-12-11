@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- **Customer car hoods for clients:** a client opening or closing the hood of a customer's parked car now does it on the host's car, so everyone sees it open and hears it. Protocol 37 (action 105).
 - **Refused purchases:** when the host turns down something a client tried to buy (not enough money, already bought, not unlocked yet), the client now sees why in the game's own message box on its PC, or a mod message if the PC is closed, instead of nothing. Protocol 37.
 - **A register in use, as others see it:** the player at a register stands behind it where a cashier would, and its conveyor belt runs with its start and stop sounds while they hold Shift. Protocol 37 (`belt` in `CheckoutEvent`), `ShowOtherPlayers`.
 - **Timed challenges:** the host's game picks the timed challenges; every player sees the same one, its count and its time left, and it ends for everyone at once, with the popularity reward paid once. Clients no longer roll their own. Host tools rows start a challenge, complete it or run its timer out. Protocol 37 (`ChallengeState`).
@@ -71,6 +72,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
 
 ### Fixed
+- **HUD side lines:** the "Customer at register", fuel and garage lines are set once when their count changes instead of twice a second, and no longer log a warning in every session. The mod was reading a leftover Blueprint value with the same name as the real count.
+- **Resync leftovers:** when a client falls out of step and asks the host for its entities again, it now also forgets the ones the host no longer has, so the two lists match afterwards. Protocol 37 (`EntitiesSynced`).
 - **Client register checkouts:** the register's own queue reset every 8 s no longer drops the host's customer from a client's register mid-checkout, and a product left lying at the far end of the belt no longer stops new products coming onto it. The client clears leftover products from the belt when it joins and before each customer, and removes a loose product that blocks the belt.
 - **Popularity level-up cutscene on clients:** when the host's station levels up, clients now play the same "station level" cutscene once, after the new award area has loaded, instead of nothing.
 - **Customers floating without a car:** a customer whose car the host's game set up a moment late was sent to the others on foot, so they saw the driver sitting in mid-air. The host now sends the car as soon as it has one.
