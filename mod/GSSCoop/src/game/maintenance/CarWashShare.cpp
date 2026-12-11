@@ -4,6 +4,7 @@
 #include "CarWashParts.h"
 #include "core/protocol/ActionMessages.h"
 #include "game/customers/CustomerShare.h"
+#include "game/economy/StatCredit.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -504,7 +505,12 @@ core::ActionReply CarWashShare::on_done(core::PlayerId from, core::NetId vehicle
         paint_clean(car, core::wash_strokes(core::texture_percent(from_pct, p->target), core::k_wash_full));
     }
     m_applying = true;
-    const bool ok = finish_wash(station);
+    bool ok = false;
+    {
+        // FinishCarWashGame adds CARS_WASHED to the host player's StatKeeper; it belongs to the player who washed.
+        StatCreditScope credit(from);
+        ok = finish_wash(station);
+    }
     m_applying = false;
     if (!ok)
     {

@@ -74,6 +74,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ServeClaims.cpp
     src/core/sync/SettleBlend.cpp
     src/core/sync/StateDigest.cpp
+    src/core/sync/StatCreditBook.cpp
     src/core/sync/StatsSync.cpp
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
@@ -174,7 +175,9 @@ add_library(${TARGET} SHARED
     src/game/economy/LevelUpCutscene.cpp
     src/game/economy/MoneyPopups.cpp
     src/game/economy/MoneyShare.cpp
+    src/game/economy/PlayerStats.cpp
     src/game/economy/PopularityShare.cpp
+    src/game/economy/StatCredit.cpp
     src/game/economy/StationCounters.cpp
     src/game/economy/StatsShare.cpp
     src/game/economy/Wallet.cpp

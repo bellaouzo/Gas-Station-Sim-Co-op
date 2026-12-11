@@ -7,6 +7,7 @@
 #include "core/sync/FuelTankSync.h"
 #include "game/customers/CustomerActors.h"
 #include "game/customers/CustomerShare.h"
+#include "game/economy/StatCredit.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -191,6 +192,8 @@ void CheckoutHost::on_result(core::PlayerId from, const core::CheckoutResultMsg&
     m_claims.forget(result.customer);
     m_claim_logged.erase(result.customer);
     const float money = fuel ? fuel_pay(from, result, station) : result.money;
+    // Task Result adds its stats to the host player's StatKeeper; they belong to the player who served.
+    StatCreditScope credit(from);
     FunctionCall finished(pawn, STR("OnFinishedTask"));
     const bool paid =
         finished.set<UObject*>("FinishedTaskClass", task->GetClassPrivate()) &&
