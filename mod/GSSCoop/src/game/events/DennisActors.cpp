@@ -1,0 +1,83 @@
+#include "DennisActors.h"
+
+#include "core/Types.h"
+#include "game/customers/replicas/CustomerAnimState.h"
+#include "game/engine/ActorRead.h"
+#include "game/engine/FunctionCall.h"
+#include "game/engine/Log.h"
+#include "game/engine/ReplicaSpawn.h"
+
+#include <cmath>
+#include <Unreal/NameTypes.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/UObjectGlobals.hpp>
+
+namespace gsscoop::game
+{
+namespace
+{
+
+using namespace RC::Unreal;
+
+// An RV customer's Dennis, which Event_Denis_C leaves alone too.
+bool rv_dennis(UObject* pawn)
+{
+    FunctionCall has(pawn, STR("ActorHasTag"));
+    return has.set<FName>("Tag", FName(STR("RV"), FNAME_Add)) && has.invoke() &&
+           has.get<bool>("ReturnValue").value_or(false);
+}
+
+} // namespace
+
+std::vector<UObject*> dennis_pawns()
+{
+    std::vector<UObject*> found;
+    UObjectGlobals::FindAllOf(STR("Customer_Denis_C"), found);
+    std::vector<UObject*> out;
+    for (UObject* pawn : found)
+    {
+        if (live_actor(pawn) && !rv_dennis(pawn))
+        {
+            out.push_back(pawn);
+        }
+    }
+    return out;
+}
+
+bool has_controller(UObject* pawn)
+{
+    return actor_field(pawn, STR("Controller")) != nullptr;
+}
+
+float ground_speed(UObject* pawn)
+{
+    UObject* movement = field_object(pawn, STR("CharacterMovement"));
+    const auto* v = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
+    return v ? std::sqrt(v->x * v->x + v->y * v->y) : 0.f;
+}
+
+bool write_gait(UObject* pawn, float speed, std::uint8_t movement_state)
+{
+    UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
+    auto* speed_field = instance ? instance->GetValuePtrByPropertyNameInChain<float>(STR("Speed")) : nullptr;
+    auto* state_field =
+        instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AiMovementState")) : nullptr;
+    if (!speed_field || !state_field)
+    {
+        return false;
+    }
+    *speed_field = speed;
+    *state_field = movement_state;
+    return true;
+}
+
+bool play_dennis_sound(UObject* pawn, const std::string& sound, bool interrupt, bool on_pawn)
+{
+    UObject* target = on_pawn ? pawn : anim_instance(field_object(pawn, STR("Mesh")));
+    UObject* asset = target ? find_or_load_object(sound) : nullptr;
+    FunctionCall call(target, on_pawn ? STR("DenisSounds") : STR("PlaySound"));
+    return asset && call.set<UObject*>("NewSound", asset) && call.set<bool>("CanInterrupt?", interrupt) &&
+           call.invoke();
+}
+
+} // namespace gsscoop::game

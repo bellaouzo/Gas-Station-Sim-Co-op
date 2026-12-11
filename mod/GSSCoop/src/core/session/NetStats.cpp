@@ -155,6 +155,12 @@ const char* known_name(MsgType type)
         return "GameEvents";
     case MsgType::RuinState:
         return "RuinState";
+    case MsgType::DennisSpawn:
+        return "DennisSpawn";
+    case MsgType::DennisGone:
+        return "DennisGone";
+    case MsgType::DennisSound:
+        return "DennisSound";
     case MsgType::QuestState:
         return "QuestState";
     case MsgType::QuestReport:

@@ -1,0 +1,31 @@
+#pragma once
+// Reads and calls on Dennis's pawn (Customer_Denis_C) and its animation Blueprint (Dennis_Animbp_C).
+// Game thread only.
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace RC::Unreal
+{
+class UObject;
+} // namespace RC::Unreal
+
+namespace gsscoop::game
+{
+
+// Every live Customer_Denis_C, replicas included, except one tagged RV (SetupForRV).
+std::vector<RC::Unreal::UObject*> dennis_pawns();
+
+bool has_controller(RC::Unreal::UObject* pawn);
+
+// The pawn's horizontal speed from CharacterMovement.Velocity, in cm/s.
+float ground_speed(RC::Unreal::UObject* pawn);
+
+// Dennis_Animbp_C copies Speed and AiMovementState from the AI controller, and a replica has none, so
+// they are written here. False if the fields aren't there.
+bool write_gait(RC::Unreal::UObject* pawn, float speed, std::uint8_t movement_state);
+
+// Customer_Denis_C:DenisSounds (on_pawn) or Dennis_Animbp_C:PlaySound, as the host's Dennis called it.
+bool play_dennis_sound(RC::Unreal::UObject* pawn, const std::string& sound, bool interrupt, bool on_pawn);
+
+} // namespace gsscoop::game

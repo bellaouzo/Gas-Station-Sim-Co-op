@@ -60,13 +60,14 @@ using MessageVariant = std::variant<
     DecorationsHiddenMsg, DeliveryTruckMsg, TruckDoorMsg, PalletDoneMsg, DeliveryOrderMsg, TankLevelMsg, TankDeltaMsg,
     PalletCarryMsg, FuelOrderMsg, DeliveryComingMsg, TankerHoseMsg, WorldTogglesMsg, QuestStateMsg, QuestReportMsg,
     ChallengeStateMsg, LitterSpawnMsg, LitterGoneMsg, LitterAnnounceMsg, LitterSyncedMsg, GameEventsMsg, RuinStateMsg,
-    ToolCarryMsg, TrunkLootMsg, BinStateMsg, BinFillMsg, WallPaintMsg, WallPaintedMsg, WallSwapMsg, PieceSpawnMsg,
-    PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg, MailReadMsg, MailOpenedMsg, MailListMsg, CheckoutEventMsg,
-    CheckoutItemsMsg, FuelProgressMsg, RepairShapeMsg, RepairPosesMsg, StationTotalsMsg, StationChangesMsg,
-    StatAddedMsg, StatCreditMsg, RegisterWearMsg, RegisterWornMsg, RegisterTotalsMsg, RegisterCountedMsg,
-    CarWashStateMsg, CarWashUsedMsg, CarWashCarMsg, UnlockTagsMsg, WorkerSpawnMsg, WorkerGoneMsg, WorkerEnergyMsg,
-    WorkerRosterMsg, CarWashProgressMsg, CarWashStrokesMsg, StateDigestMsg, ResyncRequestMsg, VehicleStateMsg,
-    CustomerMoodMsg, LotteryScreenMsg, GarageCarMsg, GarageCarGoneMsg, VehiclePoseMsg, DuneStageMsg, EntitiesSyncedMsg>;
+    DennisSpawnMsg, DennisGoneMsg, DennisSoundMsg, ToolCarryMsg, TrunkLootMsg, BinStateMsg, BinFillMsg, WallPaintMsg,
+    WallPaintedMsg, WallSwapMsg, PieceSpawnMsg, PieceMoveMsg, PieceGoneMsg, PiecesSyncedMsg, MailReadMsg, MailOpenedMsg,
+    MailListMsg, CheckoutEventMsg, CheckoutItemsMsg, FuelProgressMsg, RepairShapeMsg, RepairPosesMsg, StationTotalsMsg,
+    StationChangesMsg, StatAddedMsg, StatCreditMsg, RegisterWearMsg, RegisterWornMsg, RegisterTotalsMsg,
+    RegisterCountedMsg, CarWashStateMsg, CarWashUsedMsg, CarWashCarMsg, UnlockTagsMsg, WorkerSpawnMsg, WorkerGoneMsg,
+    WorkerEnergyMsg, WorkerRosterMsg, CarWashProgressMsg, CarWashStrokesMsg, StateDigestMsg, ResyncRequestMsg,
+    VehicleStateMsg, CustomerMoodMsg, LotteryScreenMsg, GarageCarMsg, GarageCarGoneMsg, VehiclePoseMsg, DuneStageMsg,
+    EntitiesSyncedMsg>;
 
 // Copying, moving and destroying a variant this wide is slow to compile, so those are defined once in
 // Message.cpp instead of in every file that holds a Message.

@@ -77,6 +77,7 @@ add_executable(GSSCoopTests
     test_events.cpp
     test_every.cpp
     test_tick_profile.cpp
+    test_dennis.cpp
     test_map_purchase.cpp
     test_purchase_refusal.cpp
     test_placing.cpp
@@ -139,6 +140,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"
     "${COOP_SRC}/core/sync/CustomerTasks.cpp"
     "${COOP_SRC}/core/sync/DecorationSync.cpp"
+    "${COOP_SRC}/core/sync/DennisSync.cpp"
     "${COOP_SRC}/core/sync/DeliveryStatus.cpp"
     "${COOP_SRC}/core/sync/DeliverySync.cpp"
     "${COOP_SRC}/core/sync/DriveOwner.cpp"

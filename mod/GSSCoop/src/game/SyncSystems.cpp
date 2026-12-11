@@ -125,13 +125,18 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_mail, [](const Config& c) { return c.mirror_host_values; }, false},
         // Clients skip their own event rolls with shared customers.
         {&m_events, [](const Config& c) { return c.share_customers; }, false},
+        // Dennis comes from the host's event rolls, like the storm.
+        {&m_dennis, [](const Config& c) { return c.share_customers; }, false},
         {&m_actions, [](const Config&) { return true; }, false},
         // Compares what the systems above hold, so it goes last.
         {&m_desync, [](const Config&) { return true; }, false},
     };
     m_desync.on_resync(
         [this](SyncContext& ctx, core::PlayerId player, std::uint8_t parts) { resync(ctx, player, parts); });
-    m_customers.also_animate([this](core::EntityHandle pawn) { return m_worker_share.worker_id(pawn); });
+    m_customers.also_animate([this](core::EntityHandle pawn) {
+        const core::NetId worker = m_worker_share.worker_id(pawn);
+        return worker != core::k_no_entity ? worker : m_dennis.dennis_id(pawn);
+    });
     m_router.on<core::EntityBindMsg>(
         [this](SyncContext&, core::PlayerId, const core::EntityBindMsg& m) { m_entities.on_bind(m); });
     m_router.on<core::EntityGoneMsg>(
