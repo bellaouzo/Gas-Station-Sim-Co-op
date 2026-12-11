@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.0-alpha] - 2026-12-10
+
+Most of the station is now shared: deliveries and the fuel tank, trash, quests and timed challenges, workers, the car wash, garage repairs, the lottery, placing shelves and decorations, tools in hand, wall paint, mail and station stats. Clients reconnect after a drop, a desync check resends what drifted, and a Host tools tab helps with testing. Protocol 37, so every player needs 0.3.0-alpha.
+
 ### Added
 - **Hidden decorations and extra features:** hiding or showing an owned decoration in the PC's decoration list now does it for everyone, a client's toggle included, and a joiner sees it as the host has it. Extra features (the automatic valve) are copied from the host. Protocol 37 (`DecorationsHidden`, action 72), `ShareBuilding`.
 - **Your own stats for your serves:** a register checkout, fill or hand wash done by a client now counts in that client's own player stats and achievements instead of the host's. Protocol 37 (`StatCredit`).

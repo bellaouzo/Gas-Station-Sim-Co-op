@@ -304,9 +304,9 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **Fail soft:** a missing class, function or mesh logs once and disables that one feature. Nothing asserts on game state.
 - **Pinned ABI:** `external/RE-UE4SS` is pinned to the UE4SS release that is installed (v4.0.0). Never ship our own `UE4SS.dll`.
 
-## Known limits (0.2.0-alpha)
+## Known limits (0.3.0-alpha)
 
 - Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.
-- Building upgrades and bought sectors follow the host, but decoration and camper purchases are still bought in the client's own game and then reported, so two players buying the same thing at once can pay twice.
-- Customers are the host's: clients show the host's customers and cars and serve them, but the price of a client's fuel fill still comes from the client's game. Tool effects and employees are still per player. Clients' saves are protected, but the host's save doesn't record anything co-op yet.
+- Purchases the host can't check (workshops, warehouses, decorations needing blueprint items) still run in the client's own game and are then reported.
+- Customers are the host's: clients show the host's customers and cars and serve them, but the price of a client's fuel fill still comes from the client's game. Clients' saves are protected; only the host's world is saved, and what a client holds is saved once it's put down.
 - Puppets don't animate holding or interacting. A product another player carries floats where their hand is.
