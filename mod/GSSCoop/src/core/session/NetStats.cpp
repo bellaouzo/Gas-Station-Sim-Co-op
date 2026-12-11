@@ -169,6 +169,8 @@ const char* known_name(MsgType type)
         return "StationChanges";
     case MsgType::StatAdded:
         return "StatAdded";
+    case MsgType::StatCredit:
+        return "StatCredit";
     case MsgType::StateDigest:
         return "StateDigest";
     case MsgType::ResyncRequest:

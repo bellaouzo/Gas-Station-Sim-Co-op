@@ -62,7 +62,7 @@ using MessageVariant = std::variant<
     LitterSpawnMsg, LitterGoneMsg, LitterAnnounceMsg, LitterSyncedMsg, GameEventsMsg, RuinStateMsg, ToolCarryMsg,
     TrunkLootMsg, BinStateMsg, BinFillMsg, WallPaintMsg, WallPaintedMsg, PieceSpawnMsg, PieceMoveMsg, PieceGoneMsg,
     PiecesSyncedMsg, MailReadMsg, MailOpenedMsg, CheckoutEventMsg, CheckoutItemsMsg, FuelProgressMsg, RepairShapeMsg,
-    RepairPosesMsg, StationTotalsMsg, StationChangesMsg, StatAddedMsg, RegisterWearMsg, RegisterWornMsg,
+    RepairPosesMsg, StationTotalsMsg, StationChangesMsg, StatAddedMsg, StatCreditMsg, RegisterWearMsg, RegisterWornMsg,
     RegisterTotalsMsg, RegisterCountedMsg, CarWashStateMsg, CarWashUsedMsg, CarWashCarMsg, UnlockTagsMsg,
     WorkerSpawnMsg, WorkerGoneMsg, WorkerEnergyMsg, WorkerRosterMsg, CarWashProgressMsg, CarWashStrokesMsg,
     StateDigestMsg, ResyncRequestMsg, VehicleStateMsg, CustomerMoodMsg, LotteryScreenMsg, GarageCarMsg,

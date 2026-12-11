@@ -1,10 +1,9 @@
 #include "StatsShare.h"
 
-#include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
-#include "game/engine/Prop.h"
 #include "game/mirror/MirrorTargets.h"
+#include "PlayerStats.h"
 
 #include <cstdint>
 #include <format>
@@ -30,28 +29,39 @@ constexpr const char* k_host_logic[] = {
     "/Game/Blueprints/AI/Humans/Employees/Employee_Fuel.Employee_Fuel_C:ExecuteUbergraph_Employee_Fuel",
 };
 
-// AGSSPlayerCharacter.StatKeeper (0x8E8)
-const Prop<UObject*> k_stat_keeper{L"StatKeeper"};
-const LayoutTable k_keeper_layout{"player stats", {{L"/Script/GSS2.GSSPlayerCharacter", {&k_stat_keeper}}}};
-
 std::string counter_name(std::uint8_t counter)
 {
     return counter < core::k_station_counters.size() ? std::string(core::k_station_counters[counter].name)
                                                      : std::format("counter {}", counter);
 }
 
+std::string stat_text(std::uint8_t stat, float amount)
+{
+    return std::format("{} {:+.2f}", core::stat_name(stat), amount);
+}
+
 } // namespace
+
+StatsShare::~StatsShare()
+{
+    if (stat_credit_sink() == this)
+    {
+        set_stat_credit_sink(nullptr);
+    }
+}
 
 void StatsShare::install(HookRegistry& hooks)
 {
-    hooks.post(k_add_value, k_system, [this](HookCall& call) {
-        const auto stat = call.get<std::uint8_t>("Stat");
-        const auto amount = call.get<float>("AddedValue");
-        if (stat && amount)
-        {
-            on_add_value(*stat, *amount);
-        }
-    });
+    hooks.on(
+        k_add_value, k_system, [this](HookCall& call) { before_add_value(call); },
+        [this](HookCall& call) {
+            const auto stat = call.get<std::uint8_t>("Stat");
+            const auto amount = call.get<float>("AddedValue");
+            if (stat && amount)
+            {
+                on_add_value(*stat, *amount);
+            }
+        });
     for (const char* path : k_host_logic)
     {
         hooks.on(
@@ -73,6 +83,8 @@ void StatsShare::routes(SyncRouter& router)
         [this](SyncContext& ctx, core::PlayerId from, const core::StationChangesMsg& m) { on_changes(ctx, from, m); });
     router.on<core::StatAddedMsg>(
         [this](SyncContext& ctx, core::PlayerId from, const core::StatAddedMsg& m) { on_stat_added(ctx, from, m); });
+    router.on<core::StatCreditMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::StatCreditMsg& m) { on_stat_credit(ctx, m); });
 }
 
 void StatsShare::start(SyncContext& ctx)
@@ -80,22 +92,35 @@ void StatsShare::start(SyncContext& ctx)
     stop();
     m_role = ctx.role;
     m_running = true;
+    m_now = ctx.now;
     m_counters.check_layout();
-    check_layout(k_system, k_keeper_layout);
+    player_stats::check_layout(k_system);
+    if (m_role == core::Role::Host)
+    {
+        set_stat_credit_sink(this);
+    }
     log_info(k_system, m_role == core::Role::Host ? "sending the station stats to clients"
                                                   : "copying the station stats from the host");
     m_first_totals = true;
     m_keeper_warned = false;
     m_stats_forwarded = 0;
+    m_credited = 0;
     m_changes = 0;
 }
 
 void StatsShare::stop()
 {
     m_running = false;
+    if (stat_credit_sink() == this)
+    {
+        set_stat_credit_sink(nullptr);
+    }
+    m_book.close({});
+    m_credit_keeper = nullptr;
     m_sync.reset();
     m_poll.reset();
     m_added.clear();
+    m_credits.clear();
     m_host_logic_depth = 0;
 }
 
@@ -118,9 +143,14 @@ void StatsShare::tick(SyncContext& ctx)
     {
         return;
     }
+    m_now = ctx.now;
     // Calls nest inside one frame; a depth left over means a post hook didn't run.
     m_host_logic_depth = 0;
     const bool active = ctx.session.active();
+    for (const auto& [player, msg] : std::exchange(m_credits, {}))
+    {
+        ctx.out.to_player(player, msg);
+    }
     if (m_role == core::Role::Client)
     {
         for (const auto& msg : std::exchange(m_added, {}))
@@ -245,21 +275,116 @@ void StatsShare::on_stat_added(SyncContext& ctx, core::PlayerId from, const core
     {
         return;
     }
-    UObject* keeper = k_stat_keeper.object(m_local.pawn(ctx.now));
-    FunctionCall call(keeper, STR("AddValue"));
-    const bool ok = call.valid() && call.set<std::uint8_t>("Stat", m.stat) && call.set<float>("AddedValue", m.amount);
-    if (!ok)
+    // The client counted it in its own profile; here it only feeds what the add drives, like challenges.
+    ReplayScope replay;
+    if (!player_stats::add_held(keeper(ctx.now), m.stat, m.amount))
     {
-        if (!std::exchange(m_keeper_warned, true))
-        {
-            log_warn(k_system, "no StatKeeper:AddValue on the local character; players' stats are not counted here");
-        }
+        warn_no_keeper();
         return;
     }
-    ReplayScope replay;
-    call.invoke();
     ++m_stats_forwarded;
-    log_verbose(k_system, std::format("player {} stat {} {:+.2f}", from, m.stat, m.amount));
+    log_verbose(k_system, std::format("player {} {}; the host's own count is kept", from, stat_text(m.stat, m.amount)));
+}
+
+UObject* StatsShare::keeper(double now)
+{
+    return player_stats::keeper(m_local.character(now));
+}
+
+void StatsShare::warn_no_keeper()
+{
+    if (!std::exchange(m_keeper_warned, true))
+    {
+        log_warn(k_system, "no StatKeeper:AddValue on the local character; players' stats are not counted here");
+    }
+}
+
+bool StatsShare::open_credit(core::PlayerId player)
+{
+    if (!m_running || m_role != core::Role::Host || m_book.is_open())
+    {
+        return false;
+    }
+    UObject* own = keeper(m_now);
+    if (!own || !m_book.open(player, player_stats::read(own)))
+    {
+        return false;
+    }
+    m_credit_keeper = own;
+    return true;
+}
+
+// The host's Blueprints add to its own StatKeeper (GSSFunctionLibrary:GetStatKeeper is the local
+// player's). While a credit is open the count is lowered first, so the add puts it back where it was.
+void StatsShare::before_add_value(HookCall& call)
+{
+    if (!m_book.is_open() || call.self() != m_credit_keeper)
+    {
+        return;
+    }
+    const auto stat = call.get<std::uint8_t>("Stat");
+    const auto amount = call.get<float>("AddedValue");
+    if (!stat || !amount || !m_book.on_add(*stat, *amount))
+    {
+        return;
+    }
+    if (float* count = player_stats::slot(m_credit_keeper, *stat))
+    {
+        *count = core::held_value(*stat, *amount, *count);
+    }
+}
+
+void StatsShare::close_credit()
+{
+    if (!m_book.is_open())
+    {
+        return;
+    }
+    UObject* own = std::exchange(m_credit_keeper, nullptr);
+    const auto closed = m_book.close(player_stats::read(own));
+    for (const auto& [stat, value] : closed.restore)
+    {
+        if (float* count = player_stats::slot(own, stat))
+        {
+            *count = value;
+        }
+    }
+    if (closed.credits.empty())
+    {
+        log_verbose(k_system, std::format("player {}'s serve added no personal stats here", closed.player));
+        return;
+    }
+    std::string text;
+    for (const auto& credit : closed.credits)
+    {
+        text += (text.empty() ? "" : ", ") + stat_text(credit.stat, credit.amount);
+        m_credits.emplace_back(closed.player, credit);
+        ++m_credited;
+    }
+    log_info(k_system, std::format("player {}'s serve added {} here; credited to them, the host's own count kept",
+                                   closed.player, text));
+}
+
+void StatsShare::on_stat_credit(SyncContext& ctx, const core::StatCreditMsg& m)
+{
+    if (!m_running || m_role != core::Role::Client)
+    {
+        return;
+    }
+    UObject* own = keeper(ctx.now);
+    // Not sent back as StatAdded: the host's challenges counted it already.
+    ReplayScope replay;
+    if (!player_stats::add(own, m.stat, m.amount))
+    {
+        warn_no_keeper();
+        log_verbose(k_system, std::format("the host credited {}; not counted", stat_text(m.stat, m.amount)));
+        return;
+    }
+    ++m_credited;
+    const float* count = player_stats::slot(own, m.stat);
+    log_info(k_system,
+             std::format("the host credited {} for a serve by this player; the count is now {}",
+                         stat_text(m.stat, m.amount), count ? std::format("{:.0f}", *count) : std::string("not kept")));
 }
 
 std::string StatsShare::dump() const
@@ -268,7 +393,8 @@ std::string StatsShare::dump() const
     {
         return {};
     }
-    return std::format("stats: {} stat adds forwarded, {} station counter changes", m_stats_forwarded, m_changes);
+    return std::format("stats: {} stat adds forwarded, {} stat credits, {} station counter changes", m_stats_forwarded,
+                       m_credited, m_changes);
 }
 
 } // namespace gsscoop::game

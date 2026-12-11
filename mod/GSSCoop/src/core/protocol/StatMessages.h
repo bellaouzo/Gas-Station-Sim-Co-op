@@ -66,6 +66,11 @@ struct StationChangesMsg
     bool valid() const { return !changes.empty() && valid_counters(changes); }
 };
 
+inline bool valid_stat_add(std::uint8_t stat, float amount)
+{
+    return stat < k_stat_count && std::isfinite(amount) && amount != 0.f && std::fabs(amount) <= k_max_stat_add;
+}
+
 // Client: a StatKeeper:AddValue its own game made (EGSS_Stat, amount).
 struct StatAddedMsg
 {
@@ -75,10 +80,19 @@ struct StatAddedMsg
     float amount{};
 
     static constexpr auto k_fields = std::tuple{&StatAddedMsg::stat, &StatAddedMsg::amount};
-    bool valid() const
-    {
-        return stat < k_stat_count && std::isfinite(amount) && amount != 0.f && std::fabs(amount) <= k_max_stat_add;
-    }
+    bool valid() const { return valid_stat_add(stat, amount); }
+};
+
+// Host: a stat its game added while applying a serve this client made, for the client's own StatKeeper.
+struct StatCreditMsg
+{
+    static constexpr MsgType k_type = MsgType::StatCredit;
+    static constexpr Direction k_dir = Direction::ToClient;
+    std::uint8_t stat{};
+    float amount{};
+
+    static constexpr auto k_fields = std::tuple{&StatCreditMsg::stat, &StatCreditMsg::amount};
+    bool valid() const { return valid_stat_add(stat, amount); }
 };
 
 } // namespace gsscoop::core

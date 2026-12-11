@@ -114,6 +114,7 @@ enum class MsgType : std::uint8_t
     FuelProgress = 246,
     RepairShape = 247,
     RepairPoses = 248,
+    StatCredit = 249,
     StationTotals = 250,
     StationChanges = 251,
     StatAdded = 252,
