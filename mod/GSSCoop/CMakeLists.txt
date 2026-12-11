@@ -43,6 +43,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CustomerHit.cpp
     src/core/sync/CustomerRoster.cpp
     src/core/sync/CustomerTasks.cpp
+    src/core/sync/DecorationSync.cpp
     src/core/sync/DeliveryStatus.cpp
     src/core/sync/DriveOwner.cpp
     src/core/sync/DeliverySync.cpp
@@ -124,9 +125,11 @@ add_library(${TARGET} SHARED
     src/game/SyncSystems.cpp
 
     src/game/building/BuildingBuy.cpp
+    src/game/building/BuildingDecorations.cpp
     src/game/building/BuildingFollow.cpp
     src/game/building/Buildings.cpp
     src/game/building/BuildingShare.cpp
+    src/game/building/Decorations.cpp
     src/game/building/LevelStreams.cpp
     src/game/building/MapPurchases.cpp
     src/game/building/MapUnlocks.cpp

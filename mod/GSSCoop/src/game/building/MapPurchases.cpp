@@ -1,6 +1,7 @@
 #include "MapPurchases.h"
 
 #include "Buildings.h"
+#include "Decorations.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -155,7 +156,9 @@ core::MapOffer MapPurchases::offer(const std::string& map, double now)
     if (UObject* gs = m_buildings.game_state(now))
     {
         const auto owned = MapUnlocks::unlocked(gs);
-        out.owned = std::find(owned.begin(), owned.end(), map) != owned.end();
+        const auto hidden = Decorations::hidden(gs);
+        out.owned = std::find(owned.begin(), owned.end(), map) != owned.end() ||
+                    std::find(hidden.begin(), hidden.end(), map) != hidden.end();
     }
     read_row(out, now);
     return out;

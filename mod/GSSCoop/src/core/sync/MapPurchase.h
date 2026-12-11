@@ -18,7 +18,7 @@ inline constexpr ActionId k_action_buy_camper = 71;
 struct MapOffer
 {
     std::string map;
-    bool owned{};        // already in UnlockedMaps
+    bool owned{};        // already in UnlockedMaps or DecorationsHidden
     bool next{true};     // the camera's next map to unlock, or a listed camper
     bool unlocked{true}; // required tag and DLC
     bool has_row{};      // found in the price table

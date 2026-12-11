@@ -114,6 +114,8 @@ inline std::vector<core::Message> every_message()
         MapUnlockedMsg{"Sector_Carwash", true},
         LevelStateMsg{"Carwash_Lvl", true, true},
         LevelStateMsg{"Garage_Lvl", true, false},
+        DecorationsHiddenMsg{{"Decoration_Fountain_lvl1", "Decoration_Picnic_lvl2"}},
+        DecorationsHiddenMsg{},
         TankLevelMsg{1, 160.25f, 200.f},
         TankDeltaMsg{1, -12.5f},
         FuelOrderMsg{0, 100.f},

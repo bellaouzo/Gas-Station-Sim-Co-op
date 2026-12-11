@@ -27,6 +27,10 @@ constexpr FieldEntry k_fields[] = {
      2.0, nullptr, nullptr},
     // docs/systems/workers.md: the hire tab builds its cards from this list when it opens.
     {"worker offers", Target::Singleton, L"Event_NewEmployee_C", "CurrentEmployee", 1.0, nullptr, nullptr},
+    // docs/systems/building.md: owned extra features (the automatic valve). The fuel wheel and the tanker's task
+    // ask CheckIfFeatureOwned when they run, so nothing needs a redraw.
+    {"unlocked features", Target::Singleton, L"GSSGameState", "UnlockedFeatures", 2.0, nullptr,
+     &platform::Config::share_building},
 };
 
 // docs/systems/fuel.md: clients apply the host's price by calling SetFuelSellPrice themselves. The

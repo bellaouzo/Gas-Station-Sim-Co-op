@@ -5,8 +5,10 @@
 #include "core/protocol/BuildingMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/BuildingSync.h"
+#include "core/sync/DecorationSync.h"
 #include "core/sync/MapPurchase.h"
 #include "core/sync/PurchaseRefusal.h"
+#include "Decorations.h"
 #include "game/SyncSystem.h"
 #include "LevelStreams.h"
 #include "MapPurchases.h"
@@ -70,11 +72,13 @@ class BuildingShare final : public SyncSystem
     core::ActionReply on_building_bought(core::PlayerId from, core::NetId building, std::span<const std::uint8_t> args);
     core::ActionReply on_map_bought(core::PlayerId from, std::span<const std::uint8_t> args);
     core::ActionReply on_buy(core::PlayerId from, std::span<const std::uint8_t> args, bool camper);
+    core::ActionReply on_toggle(core::PlayerId from, std::span<const std::uint8_t> args);
     // Adds the map on the host and streams it in. Returns an empty string when done, else why not.
     std::string unlock_map(const std::string& map);
     bool can_unlock(const std::string& map);
 
     void install_buys(HookRegistry& hooks);
+    void install_decorations();
     // client: true skips the screen's own purchase
     bool blocks_decoration(RC::Unreal::UObject* screen);
     bool blocks_camper(RC::Unreal::UObject* screen);
@@ -90,6 +94,7 @@ class BuildingShare final : public SyncSystem
     void host_buildings(SyncContext& ctx, double now);
     void host_maps(SyncContext& ctx, double now);
     void host_levels(SyncContext& ctx, double now);
+    void host_hidden(SyncContext& ctx, std::vector<std::string> hidden);
     void track_levels(double now);
 
     void client_buildings(double now);
@@ -97,6 +102,11 @@ class BuildingShare final : public SyncSystem
     void apply_level(const core::BuildingLevelMsg& msg);
     bool apply_map(const std::string& map, bool live, double now);
     void apply_level_states(double now);
+    void on_hidden(const core::DecorationsHiddenMsg& msg, double now);
+    void client_hidden(double now);
+    void send_toggles(SyncContext& ctx);
+    // The game's own hide or show of an owned decoration, on the camera that has it.
+    bool apply_toggle(const core::DecorationToggle& toggle);
 
     PlayerActions& m_actions;
     Notices& m_notices;
@@ -105,6 +115,7 @@ class BuildingShare final : public SyncSystem
     MapUnlocks m_maps;
     MapPurchases m_purchases{m_buildings};
     LevelStreams m_streams;
+    Decorations m_decorations;
     double m_now{};
     core::Every m_poll{0.5};
     double m_next_levels{};
@@ -115,7 +126,7 @@ class BuildingShare final : public SyncSystem
     core::NameSet m_unlocked;
     core::LevelTracker m_tracker;
     std::optional<std::vector<std::string>> m_last_unload;
-    std::optional<std::size_t> m_last_hidden;
+    std::optional<std::vector<std::string>> m_last_hidden; // sent to everyone
     bool m_camera_maps{};
 
     // client
@@ -128,6 +139,8 @@ class BuildingShare final : public SyncSystem
     std::optional<double> m_upgraded_at; // when this game last took a host level by upgrading
     std::vector<Request> m_requests;
     core::PendingBuys m_pending;
+    core::HiddenFollower m_hidden;
+    std::vector<core::DecorationToggle> m_toggle_requests;
 };
 
 } // namespace gsscoop::game

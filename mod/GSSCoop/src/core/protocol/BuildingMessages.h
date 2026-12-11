@@ -3,14 +3,19 @@
 #include "core/Types.h"
 #include "MsgType.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <tuple>
+#include <vector>
 
 namespace gsscoop::core
 {
 
 inline constexpr std::int32_t k_max_building_level = 1000;
+// A list on the wire holds at most 255 entries.
+inline constexpr std::size_t k_max_hidden_decorations = 255;
 
 struct BuildingLevelMsg
 {
@@ -48,6 +53,21 @@ struct LevelStateMsg
 
     static constexpr auto k_fields = std::tuple{&LevelStateMsg::level, &LevelStateMsg::loaded, &LevelStateMsg::visible};
     bool valid() const { return !level.empty() && (loaded || !visible); }
+};
+
+// AGSSGameState.DecorationsHidden: owned decorations the players hid, sorted.
+struct DecorationsHiddenMsg
+{
+    static constexpr MsgType k_type = MsgType::DecorationsHidden;
+    static constexpr Direction k_dir = Direction::ToClient;
+    std::vector<std::string> maps;
+
+    static constexpr auto k_fields = std::tuple{&DecorationsHiddenMsg::maps};
+    bool valid() const
+    {
+        return maps.size() <= k_max_hidden_decorations &&
+               std::all_of(maps.begin(), maps.end(), [](const std::string& m) { return !m.empty(); });
+    }
 };
 
 } // namespace gsscoop::core

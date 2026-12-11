@@ -1,6 +1,6 @@
 # Building, expansion and the tech tree
 
-> **Status:** syncing (building levels, bought maps and their sublevels, placed shelves and decorations; see "Implemented" below). Traced: a workshop restore through the tech tree and a save load from the menu. Decoration and camper buys go through the host (actions 70 and 71), from the bytecode only. Placement and extra features are still static, so their sync is a hypothesis until the tests below pass.
+> **Status:** syncing (building levels, bought maps and their sublevels, placed shelves and decorations, hidden decorations, extra features, unlock tags; see "Implemented" below). Traced: a workshop restore through the tech tree and a save load from the menu. Decoration and camper buys go through the host (actions 70 and 71), from the bytecode only. Placement and extra features are still static, so their sync is a hypothesis until the tests below pass.
 > **Sources:** `research/traces/2026-12-02_workshop-restore-upgrade.log` (14.282 tab open, 25.833-33.855 level up and cutscene), `research/traces/2026-12-02_continue-from-menu.log` (2.617-6.814), `2026-12-01_close-station-sign.log` (unlock-tag reads), dump build `research/dumps/build-22000268-full` (`GSS2.hpp`, `TechTree.hpp`, BP headers, `bytecode/`, `UE4SS_ObjectDump.txt`).
 > **Needed by:** "Expansion purchases and area unlocks" (Up Next), and later building upgrades, placement and decorations on the "Station Building & Upgrades" list.
 
@@ -56,8 +56,8 @@ Key findings:
 | `AGSSGameState.Buildings` (0xB70), `CentralShop` (0xB38), `Garage` (0xB40), `Magazine` (0xB48), `CarWash` (0xB50), `IceCreamBuilding` (0xB58), `PartySpot` (0xB60) | actor refs | Where to find the buildings to poll | `AddInteractableBuilding` at begin play |
 | `AGSSGameState.UnlockedMaps` (0x8A0) | `TArray<FName>` | **Bought sectors, decorations and campers** (sublevel names) | `PC_DecorationBase_WBP_C`, `WBP_CampersStatus_C` add a name |
 | `AGSSGameState.MapsToUnload` (0x8B0) | `TArray<FName>` | Sublevels hidden by later purchases | purchases *(hypothesis)* |
-| `AGSSGameState.UnlockedFeatures` (0x8C8) | `TArray<FName>` | Owned extra features | `SetNewAdditionalFeature` *(hypothesis)* |
-| `AGSSGameState.DecorationsHidden` (0x908) | `TArray<FName>` | Owned decorations the player hid | decoration management tab |
+| `AGSSGameState.UnlockedFeatures` (0x8C8) | `TArray<FName>` | Owned extra features. The only row of `AdditionalUpgrades` is `Automatic_Valve` (AIRSTRIP DLC) | Save load (`GSSGameInstance:LoadAdditionalUpgrades`); no Blueprint writes it (see "Implemented: hidden decorations and extra features") |
+| `AGSSGameState.DecorationsHidden` (0x908) | `TArray<FName>` | Owned decorations the player hid. A hidden one is not in `UnlockedMaps`; owned means in either list (`PC_DecorationBase_WBP_C:GetNextDecorationCamera`) | `DecorationCamera:UnloadDecorationLevel` adds, `DecorationCamera_BP_C:LoadDecorationLevel` removes (decoration management list) |
 | `AGSSGameState.BoughtDecorationAmount` (0xA5C) | int32 | Count for achievements | decoration purchase |
 | `AGSSGameState.CustomizationHouseParts` (0x800), `GasStationSections` (0x820), `GroundDecorationAreas` (0x830) | arrays | Walls, sections, build areas | map load |
 | `UActionManagerSubsystem.UnlockableUIStates` (0x50), `UnlockableGameplayStuffStates` (0x60) | tag arrays | Which tabs, buttons and gameplay features are unlocked | tutorial and quest steps, upgrade actions |
@@ -144,7 +144,7 @@ Native and untraced. Static findings (`GSS2.hpp`, `bytecode/`, the object dump):
 | Function | Pre/Post | Use |
 |---|---|---|
 | **Building watcher:** read `CurrentActorLevel` of each actor in `AGSSGameState.Buildings`, twice a second | poll | **Host:** the main detector. A level that rose goes out as `BuildingLevel`. Catches every caller, native or BP |
-| **Unlock watcher:** lengths (then contents) of `AGSSGameState.UnlockedMaps`, `UnlockedFeatures`, `DecorationsHidden`, `MapsToUnload` | poll | **Host:** new names go out as `MapUnlocked` / `FeatureUnlocked` / `DecorationVisibility` |
+| **Unlock watcher:** `AGSSGameState.UnlockedMaps`, `DecorationsHidden`, `MapsToUnload` twice a second, `UnlockedFeatures` every 2 s | poll | **Host:** new names go out as `MapUnlocked`, the hidden list as `DecorationsHidden`, features through the field mirror (implemented) |
 | `InteractableActor:SetActorLevel` | none at upgrade time | Did not fire as a hookable call in the traced upgrade (25.833). Fires on load. Don't use it as a detector or a hint |
 | `BP_TechTreeManager_C:TryToUnlockTechnology` | pre | **Client:** block; send `UpgradeRequest(techAsset)`. The traced entry point for the level-up button |
 | `BP_TechTreeManager_C:UnlockCurrentTechnology` or `InteractableActor:LoadMaps` | post | **Host:** optional instant hint for a level change (both traced); the poll stays the source of truth |
@@ -181,8 +181,8 @@ Requests use the existing action framework (`ActionRequest` / `ActionResult` / `
 | UnlockRequest (action) | C to H | reliable | `str mapName` (sector, decoration or camper) |
 | BuildingLevel | H to all | reliable, on change | `u32 buildingNetId` (or `u8 buildingType` + actor path), `i32 level`, `u8 byPlayer` |
 | MapUnlocked | H to all | reliable, on change | `str mapName`, `u8 cameraType` (`EDecorationCameraType`), `u8 byPlayer` |
-| FeatureUnlocked | H to all | reliable, on change | `str featureName` |
-| DecorationVisibility | H to all | reliable, on change | `str mapName`, `u8 hidden` |
+| FeatureUnlocked | H to all | reliable, on change | Done as a field mirror row instead (below) |
+| DecorationsHidden (123) | H to all | reliable, on change | The whole sorted list (below) |
 | UnlockTags | H to all | reliable, on change | `u16 count`, then per tag `str tag`, `u8 kind` (UI or gameplay), `u8 state` |
 
 Join-in-progress needs none of these while joining loads the host's save; they matter once a live join without a save exists.
@@ -241,6 +241,28 @@ Not done or unverified:
 - A piece taken from a sublevel shelf (not persistent) is not removed for others.
 - The 25 m reach and 1 s settle times are guesses.
 
+### Implemented: hidden decorations and extra features (protocol 37, `game/building/BuildingDecorations.cpp`, `Decorations`, `core/sync/DecorationSync`)
+
+On with `ShareBuilding=on`.
+
+**What the game does** (bytecode and exe, not traced):
+- The decoration management list (`DecorationManagementEntry_WBP_C`, inside the PC decorations screen) has a checkbox per owned decoration. Hiding calls `DecorationCamera:UnloadDecorationLevel(LevelName, 2)`. That native unloads the level (and the camera's depending maps or event level), adds the name to `DecorationsHidden` and removes it from `UnlockedMaps` (exe: `AddUnique` on 0x908, `Remove` on 0x8A0). Showing calls `LoadDecorationLevel(LevelName, 0)` (BP, `DecorationCamera_BP_C`), which removes the name and its depending maps from `DecorationsHidden`, adds them back to `UnlockedMaps` and streams them in, then `ShowAllActorsOnSameSpotLandmarks(false)` and `UnloadCollidingLevels()`. The list then redraws with `DecorationManagementContainer_WBP_C:RefreshDecorationManagementTab`.
+- `UnlockedFeatures` has one possible row, `Automatic_Valve` (`/Game/Assets/AirportTests/AdditionalUpgrades`, AIRSTRIP DLC). No Blueprint in the dump writes it, and `InteractableActor:SetNewAdditionalFeature` is a Blueprint event (in the object dump its function pointer is the script one, the same as `Actor:ReceiveBeginPlay`) that no Blueprint implements or calls. It is read through `GSSGameState:CheckIfFeatureOwned(Automatic_Valve)` by `GoToFuelMagazine_C` (the tanker driver's task: with the valve owned, no player has to turn the wheel) and `FuelWheel_C:SimpleInteraction` (owned: the wheel does nothing). So it only changes through the save or a mod, and nothing caches it.
+
+**Hidden decorations:**
+- **Host:** twice a second reads `DecorationsHidden` (sorted) and sends the whole list as `DecorationsHidden` (123) when it changes; a joiner gets it before the `MapUnlocked` list, and hidden names are left out of that list. Hidden names count as owned: they are added to the sent-map set (so showing one again is not a purchase), `MapOffer.owned` and action 12 treat them as bought.
+- **Client following:** for each difference with the host's list it makes the list's own calls on the decoration camera that has the map (`UnloadDecorationLevel`, or `LoadDecorationLevel` plus the two calls after it), then redraws an open management list and decoration screens. The 30 s sublevel window also opens on the host, so `LevelState` follows as before.
+- **Client toggling:** the client's own game hides or shows it first. The client sees the change in its next read and sends action 72 (`str map`, `u8 hidden`). The host checks the map is owned, makes the same calls and redraws its list; the new list then reaches everyone. Accepted: the client counts it in the host's list. Refused or timed out: the client puts its game back like the host's. A toggle being asked for is not put back by an older host list. Names in either list are marked known for the map follower, so showing one again is not reported as action 12.
+
+**Extra features:** a field mirror row (index 5, `GSSGameState.UnlockedFeatures`, every 2 s, gate `ShareBuilding`). The client's own changes are put back by the mirror's recheck.
+
+**Logs** (`[GSSCoop/building]`): host `decoration <map> was hidden here; sent to everyone` (or `shown`), `player N hid decoration <map>; hidden here too`, `player N showed decoration <map>; it already is here`, `player N hid decoration <map> in its own game, but it isn't bought here`, and `sent player N ... M hidden decorations ...` on join. Client `this player hid decoration <map>; asking the host`, `the host has decoration <map> hidden too`, `the host did not take decoration <map> as hidden (status S); putting it back like the host's`, `decoration <map> hidden like the host's` (or `shown`), and once `decoration <map> is hidden on the host, but no decoration camera here has it`. Features (`[GSSCoop/mirror]`): `sending unlocked features to clients` / `copying unlocked features from the host`, then once `unlocked features: applied the host's values; ...`.
+
+Not done or unverified:
+- Nothing is traced. That the client's `UnloadDecorationLevel` and `LoadDecorationLevel` calls hide and show exactly what the list does, and that `RefreshDecorationManagementTab` with default arguments redraws the list, are from bytecode.
+- `UnloadCollidingLevels` may hide other decorations on the same spot; both machines run it, so their lists should agree, but that is untested.
+- A feature's `LevelToLoad` sublevel is not streamed on a client: no game path buys one mid-session.
+
 ### Implemented: unlock tags (`game/quests/UnlockShare`, `UnlockTags`, `core/sync/UnlockSync`)
 
 `UnlockTags` (217, host to all): two lists of `{str tag, u8 state}`, gameplay tags (`EUnlockableGameplayStuffState`: 0 locked, 1 unlocked) and UI tags (`EUnlockableUIState`: 0 hidden, 1 locked, 2 unlocked), each sorted, at most 255. Always on, like the quests that set most of them.
@@ -271,11 +293,15 @@ No `KismetMathLibrary:Random*` or `RandomStream` call in any building, tech tree
 - [x] **Trace: tech tree upgrade.** Done with the workshop restore (`workshop-restore-upgrade.log`, see Flow). `AddMoney` is negative; `SetActorLevel` and `TechTreeManager:UnlockTechnology` did not show. `CurrentActorLevel` was not read before and after.
 - [x] **Trace: workshop level up from its own PC tab.** The home card's Restore opens the tech tree; `PayForWorkshop` was not used. Whether any UI still reaches `P_PC_Warehouse_C:PayForWarehouse` is unknown.
 - [ ] **Trace: buy a sector.** PC, decorations tab, pick a cheap unbought sector (`Camera_GS_Side_Sector` or a decoration), buy it. Watch every `PC_DecorationBase_WBP_C` event (to find the buy event), `AddMoney`, `RemoveFromPlayerInventories`, `DecorationCamera:LoadDecorationLevel`, `LoadStreamLevel`, `UnloadStreamLevel`, `OnMapUnlocked` listeners, `TrafficManagerSubsystem:UpdateCurrentTrafficImpact`. Read `UnlockedMaps` before and after.
-- [ ] **Trace: hide and show an owned decoration** in the decoration management list: `DecorationManagementEntry_WBP_C`, `UnloadDecorationLevel`, `DecorationsHidden`.
+- [ ] **Trace: hide and show an owned decoration** in the decoration management list: `DecorationManagementEntry_WBP_C`, `UnloadDecorationLevel`, `LoadDecorationLevel`, `DecorationsHidden`. The calls are known from bytecode (see "Implemented: hidden decorations"); the trace would confirm them.
+- [ ] **Two-player test of hidden decorations** (needs a save with an owned decoration).
+  - Host hides one on its PC (decorations, management list). Host: `decoration <map> was hidden here; sent to everyone`. Client: `decoration <map> hidden like the host's`; it disappears there and the client's open list shows it unchecked.
+  - Client shows it again. Client: `this player showed decoration <map>; asking the host`, then `the host has decoration <map> shown too`. Host: `player N showed decoration <map>; shown here too`. It shows on both. No `this game bought map ... by itself` line on the client.
+  - Late join with a decoration hidden since the last save. Client gets it hidden (`sent player N ... 1 hidden decorations ...` on the host), not shown and hidden again.
 - [x] **Trace: load a save with upgrades, part one** (`continue-from-menu.log`). `SetActorLevel(Level=1, bLoadedFromSaveGame=True, bNewVersion=False)` per interactable, after `LoadGameBeginPlay`; `UpgradeDecorationCamera_BP_C:UnblockMap` per camera; no `OnBuildingUpgraded` or cutscene.
 - [ ] **Load, still open:** the arguments for the main buildings (muted after 30 calls; retrace with `SetActorLevel` exempt from the mute), which GameActions run, and whether `GSSGameState_BP_C` streams `UnlockedMaps`.
 - [ ] **Trace: move a shelf and place a new decoration** (construction mode), file `research/traces/YYYY-MM-DD_place-move-store-decoration.log`. GSSTracer `[Params] Functions`: `GSSPlayerCharacter:SpawnGhostInteractableActor`, `GSSPlayerCharacter:SpawnInteractableActor`, `GSSPlayerCharacter:ClearHandleActor`, `PlaceableActor:StartMovingActor`, `PlaceableActor:PlaceActor`, `PlaceableActor:EnableGhostMode`, `PlaceableActor:CanBeSpawned`, `Hammer:InteractWithPlaceableActor`, `Hammer:StopInteractingWithPlaceableActor`, `Item:SpawnEventFinished`, `TrafficManagerSubsystem:OnMovableDecorationPlaced`, `TrafficManagerSubsystem:OnMovableDecorationRemoved`. Steps, a few seconds apart with times noted: (1) open the inventory and take out a decoration bought earlier, walk around with the preview, rotate it once, put it down; (2) take the hammer, pick up that decoration, move it 2 m, put it down; (3) with the hammer, move a shop shelf and put it down; (4) store or remove the decoration (whatever the hammer offers); (5) save with F5. Answers: is the preview the same actor that gets placed (ghost to real) or a new spawn, which of the polled flags are set while placing, whether `PlaceActor` shows up at all, and how storing works.
-- [ ] **Trace: buy an extra feature** (for example the automatic valve, if reachable): who calls `SetNewAdditionalFeature` and what fills `UnlockedFeatures`.
+- [x] **Buy an extra feature:** no screen does. The only row is the AIRSTRIP automatic valve, and `SetNewAdditionalFeature` is an unimplemented Blueprint event with no caller. `UnlockedFeatures` is mirrored anyway.
 - [ ] **Probe:** call `SetActorLevel(level, true, true)` on a client with CoopProbe and compare its world with the host's (meshes, sublevels, path points, new shelves).
 - [x] Is the tech tree rebuilt from building levels every time the tab opens? Yes: all 30 slots run `OnTechNodeInitialized`, `SetVizualAndInfo`, `CheckTechnologyByBuildingsLevel` when the tab is built (14.282), and the tab is destroyed with the PC. No `UnlockTechnology` replay needed.
 - [x] Do upgrade sublevels spawn station actors that `EntityRegistry` must register mid-session? Yes: `Garage_lvl1` brought 5 shelves, a car lift and a computer (25.900). The host's 2 s rescan registers them.
