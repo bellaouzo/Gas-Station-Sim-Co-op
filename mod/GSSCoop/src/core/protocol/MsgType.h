@@ -107,6 +107,7 @@ enum class MsgType : std::uint8_t
     RegisterCounted = 224,
     WallPaint = 230,
     WallPainted = 231,
+    WallSwap = 232,
     PieceSpawn = 240,
     PieceMove = 241,
     PieceGone = 242,

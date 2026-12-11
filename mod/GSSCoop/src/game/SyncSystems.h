@@ -9,6 +9,7 @@
 #include "game/building/PlacementShare.h"
 #include "game/building/ToggleShare.h"
 #include "game/building/WallPaintShare.h"
+#include "game/building/WallSwapShare.h"
 #include "game/customers/ClientAuthority.h"
 #include "game/customers/CustomerHits.h"
 #include "game/customers/CustomerMoods.h"
@@ -190,6 +191,7 @@ class SyncSystems
     FuelPriceShare m_fuel_price{m_actions};
     ToggleShare m_toggles{m_actions};
     WallPaintShare m_walls;
+    WallSwapShare m_wall_parts{m_actions};
     QuestShare m_quests;
     ChallengeShare m_challenges;
     UnlockShare m_unlocks;
