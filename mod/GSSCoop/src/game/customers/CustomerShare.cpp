@@ -70,6 +70,7 @@ std::string short_name(const std::string& path)
 
 void CustomerShare::install(HookRegistry& hooks)
 {
+    m_arrivals.install(hooks, k_system, [this] { return m_running && m_role == core::Role::Host; });
     hooks.post(k_start_ai, k_system, [this](HookCall& call) {
         if (m_running && m_role == core::Role::Host)
         {
@@ -143,6 +144,7 @@ void CustomerShare::stop()
     m_show_cars = false;
     m_roster.clear();
     m_tasks.clear();
+    m_arrivals.clear();
     m_actors.clear();
     m_sent.clear();
     m_outgoing.clear();
@@ -504,7 +506,7 @@ void CustomerShare::poll_tasks(SyncContext& ctx)
         {
             continue; // gone, or a car
         }
-        const auto task = read_task(pawn, id, *m_entities);
+        const auto task = read_task(pawn, id, *m_entities, m_arrivals);
         if (!m_tasks.observe(task))
         {
             continue;

@@ -292,13 +292,15 @@ TEST(fields_match_the_old_customer_layout)
                  w.f32(1.25f);
                  w.f32(0.5f);
              }));
-    CHECK_EQ(encode(CustomerTaskMsg{51, "GoToCash_C", 7, 2, 1, 13.5f}), golden(MsgType::CustomerTask, [](auto& w) {
+    CHECK_EQ(encode(CustomerTaskMsg{51, "GoToCash_C", 7, 2, 1, 13.5f, true}),
+             golden(MsgType::CustomerTask, [](auto& w) {
                  w.u32(51);
                  w.str("GoToCash_C");
                  w.u32(7);
                  w.u8(2);
                  w.u8(1);
                  w.f32(13.5f);
+                 w.u8(1); // arrived
              }));
     CHECK_EQ(encode(CheckoutBasketMsg{7, 51, {{"A", 3}, {"B", 1}}}), golden(MsgType::CheckoutBasket, [](auto& w) {
                  w.u32(7);

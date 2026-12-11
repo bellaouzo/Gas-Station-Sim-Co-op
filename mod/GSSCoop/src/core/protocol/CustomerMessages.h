@@ -166,10 +166,11 @@ struct CustomerTaskMsg
     PlayerId assistant{k_no_player}; // the player serving it
     std::uint8_t result{};           // ETaskResult of the task: 0 success, 1 failed, 2 ignore
     float fuel{};                    // AAICharacterBase.FuelAmount: what it wants at a pump
+    bool arrived{};                  // in line at its register or pump, where the game counts it on the HUD
 
-    static constexpr auto k_fields =
-        std::tuple{&CustomerTaskMsg::id,        &CustomerTaskMsg::task,   &CustomerTaskMsg::target,
-                   &CustomerTaskMsg::assistant, &CustomerTaskMsg::result, &CustomerTaskMsg::fuel};
+    static constexpr auto k_fields = std::tuple{
+        &CustomerTaskMsg::id,     &CustomerTaskMsg::task, &CustomerTaskMsg::target, &CustomerTaskMsg::assistant,
+        &CustomerTaskMsg::result, &CustomerTaskMsg::fuel, &CustomerTaskMsg::arrived};
     bool valid() const
     {
         return id != k_no_entity && !task.empty() && result <= k_task_result_max && std::isfinite(fuel) &&

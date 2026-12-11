@@ -288,6 +288,17 @@ TEST(customers_tasks_report_changes_once_and_order_each_station)
     CHECK(tasks.observe({62, "GoToHome_C", 0, 0, 0})); // repaired and leaving
     const std::vector<NetId> one{63};
     CHECK(tasks.with_task("GoToCarRepair_C") == one);
+
+    // the HUD lines count only customers that reached their station
+    CHECK_EQ(tasks.count_arrived(CustomerStage::Paying), std::size_t{0});
+    CHECK(tasks.observe({51, "GoToCash_C", 7, 0, 2, 0.f, true}));
+    CHECK(!tasks.observe({51, "GoToCash_C", 7, 0, 2, 0.f, true}));
+    CHECK_EQ(tasks.count_arrived(CustomerStage::Paying), std::size_t{1});
+    CHECK_EQ(tasks.count(CustomerStage::Paying), std::size_t{2});
+    CHECK(tasks.observe({60, "TakeFuel_C", 9, 0, 2, 0.f, true}));
+    CHECK_EQ(tasks.count_arrived(CustomerStage::Fueling), std::size_t{1});
+    CHECK(tasks.observe({60, "GoToHome_C", 0, 0, 0}));
+    CHECK_EQ(tasks.count_arrived(CustomerStage::Fueling), std::size_t{0});
     CHECK(tasks.with_task("Nothing_C").empty());
 }
 

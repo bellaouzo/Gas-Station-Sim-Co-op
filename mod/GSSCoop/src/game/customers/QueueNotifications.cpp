@@ -121,8 +121,8 @@ void QueueNotifications::count(const core::CustomerTasks& tasks, double now, boo
     }
     if (UObject* m = manager(now))
     {
-        show(m, notice::k_register, static_cast<std::int32_t>(tasks.count(core::CustomerStage::Paying)));
-        show(m, notice::k_fuel, static_cast<std::int32_t>(tasks.count(core::CustomerStage::Fueling)));
+        show(m, notice::k_register, static_cast<std::int32_t>(tasks.count_arrived(core::CustomerStage::Paying)));
+        show(m, notice::k_fuel, static_cast<std::int32_t>(tasks.count_arrived(core::CustomerStage::Fueling)));
         // The host's own GoToCarWash and GoToCarRepair tasks make these lines there; the copies here run no tasks.
         // The host's game adds its line when the car is put on a lift or in a wash station (StartTask, PutInCar),
         // not while the car drives in. The lifts and stations here are given the host's cars.

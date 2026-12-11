@@ -90,7 +90,7 @@ inline std::vector<core::Message> every_message()
         CustomerMoodMsg{7, 1, -5, 5, true, 3, "SHOP_CUSTOMER_SERVED"},
         CustomerMoodMsg{8, -1, 0, 0, false, 0, ""},
         CustomerMontageMsg{7, "CharacterMesh0", "/Game/Anims/Enter.Enter", 1.5f, 0.25f},
-        CustomerTaskMsg{7, "GoToCash_C", 40, 3, 2, 45.5f},
+        CustomerTaskMsg{7, "GoToCash_C", 40, 3, 2, 45.5f, true},
         CustomerTaskMsg{8, "Wander_C", k_no_entity, k_no_player, 0, 0.f},
         CheckoutBasketMsg{40, 7, {BasketItem{"/Game/Items/Soda.Soda_C", 2}, BasketItem{"/Game/Items/Oil.Oil_C", 1}}},
         CheckoutResultMsg{40, 7, 1, 23.75f, 8.5f},

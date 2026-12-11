@@ -78,7 +78,7 @@ bool CustomerTasks::observe(const CustomerTaskMsg& now)
     }
     CustomerTaskMsg& old = it->second.task;
     if (old.task == now.task && old.target == now.target && old.assistant == now.assistant &&
-        old.result == now.result && old.fuel == now.fuel)
+        old.result == now.result && old.fuel == now.fuel && old.arrived == now.arrived)
     {
         return false;
     }
@@ -121,6 +121,13 @@ std::size_t CustomerTasks::count(CustomerStage stage) const
 {
     return static_cast<std::size_t>(std::count_if(m_tasks.begin(), m_tasks.end(), [stage](const auto& entry) {
         return stage_of(entry.second.task.task) == stage;
+    }));
+}
+
+std::size_t CustomerTasks::count_arrived(CustomerStage stage) const
+{
+    return static_cast<std::size_t>(std::count_if(m_tasks.begin(), m_tasks.end(), [stage](const auto& entry) {
+        return entry.second.task.arrived && stage_of(entry.second.task.task) == stage;
     }));
 }
 

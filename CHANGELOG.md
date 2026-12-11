@@ -70,6 +70,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Code formatting:** every source file now follows `.clang-format`, and `check-repo.ps1` fails on any difference.
 
 ### Fixed
+- **Register and fuel notices:** the side lines count a customer only once it reaches the register or pump, as in single player, instead of from when it decides to go there. This also stops the host's lines flickering between the two counts. Protocol 37 (`arrived` in `CustomerTask`).
 - **Garage part outlines while holding Shift:** looking at a broken part and away again no longer takes its outline off until Shift is pressed again. This is the game's own bug; the mod puts the outline back while Shift is held.
 - **Register dirt on the other machines:** the dirt a player's scans leave on the register belt, and the cleaning with the sponge, now show on everyone's screen; before, only the wear value arrived and the belt stayed clean for the others.
 - **New mail notification on clients:** when another player reads a mail, the "new mail" notification on the left of a client's screen now goes away along with the red dot.

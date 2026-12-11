@@ -8,6 +8,7 @@
 #include "core/sync/CustomerRoster.h"
 #include "core/sync/CustomerTasks.h"
 #include "core/sync/ItemMotion.h"
+#include "game/customers/CustomerTaskRead.h"
 #include "game/customers/replicas/CustomerReplicas.h"
 #include "game/mirror/CustomerLookup.h"
 #include "game/SyncSystem.h"
@@ -94,6 +95,7 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
 
     core::CustomerRoster m_roster;
     core::CustomerTasks m_tasks;
+    TaskArrivals m_arrivals;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors; // host only
     std::map<core::NetId, SentPose> m_sent; // host: the pose and flags clients last got
     core::MessageList m_outgoing;
