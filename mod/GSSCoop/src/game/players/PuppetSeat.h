@@ -1,6 +1,7 @@
 #pragma once
-// A puppet sitting in a vehicle another player drives: attached where the vehicle shows its own driver,
-// posed like a customer in its car. Game thread only.
+// A puppet whose player drives a vehicle: hidden in the seat while the vehicle shows its own driver body,
+// which the game only shows on the driving machine. Game thread only.
+#include <cstdint>
 #include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
@@ -13,14 +14,14 @@ namespace gsscoop::game
 
 struct PuppetSeat
 {
-    RC::Unreal::FWeakObjectPtr seat; // the vehicle's driver mesh the puppet is attached to
-    bool hid_driver{};               // that mesh was visible and is hidden while the puppet sits there
-    bool movement_ticked{true};      // CharacterMovement ticked before, and does again on standing up
+    RC::Unreal::FWeakObjectPtr vehicle; // the vehicle the puppet sits in
+    std::uint32_t shown_parts{};        // driver body parts that were hidden and are shown while it sits
+    bool movement_ticked{true};         // CharacterMovement ticked before, and does again on standing up
 };
 
-// Attaches the puppet so its body mesh lines up with seat_mesh, stops its movement and hides the vehicle's
-// own driver. False if the puppet has no body mesh or the attach call fails.
-bool sit_in(RC::Unreal::UObject* puppet, RC::Unreal::UObject* seat_mesh, PuppetSeat& state);
+// Attaches the puppet to the vehicle's driver mesh, stops its movement, hides it and shows the vehicle's own
+// driver. False if the vehicle has no driver mesh or the attach call fails.
+bool sit_in(RC::Unreal::UObject* puppet, RC::Unreal::UObject* vehicle, PuppetSeat& state);
 // Undoes sit_in. The caller puts the puppet back where its player stands.
 void stand_up(RC::Unreal::UObject* puppet, PuppetSeat& state);
 

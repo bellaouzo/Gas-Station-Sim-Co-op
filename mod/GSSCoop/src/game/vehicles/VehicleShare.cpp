@@ -159,12 +159,12 @@ void VehicleShare::seat_drivers()
             driver = it->second.driver;
         }
         UObject* vehicle = m_entities->actor(id);
-        UObject* seat = live_actor(vehicle) ? driver_seat(vehicle) : nullptr;
-        if (driver == core::k_no_player || driver == m_local || !seat || seated.contains(driver))
+        if (driver == core::k_no_player || driver == m_local || !live_actor(vehicle) || !driver_seat(vehicle) ||
+            seated.contains(driver))
         {
             continue;
         }
-        m_puppets.seat(driver, seat);
+        m_puppets.seat(driver, vehicle);
         seated.insert(driver);
     }
     for (const core::PlayerId player : m_seated)

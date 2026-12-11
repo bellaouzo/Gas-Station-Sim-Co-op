@@ -47,7 +47,6 @@ constexpr float k_walk_rate_step = 0.01f; // smaller changes aren't visible
 // EMovementGroundType
 constexpr std::uint8_t k_ground_walk = 0;
 constexpr std::uint8_t k_ground_run = 2;
-constexpr std::uint8_t k_movement_vehicle = 1; // EMovementType::Vehicle
 
 // Engine meshes that are usually cooked into shipping games; first one found wins.
 constexpr const RC::CharType* k_cube_meshes[] = {
@@ -129,11 +128,11 @@ void PuppetManager::face(core::PlayerId id, std::optional<core::Vec3> target)
     }
 }
 
-void PuppetManager::seat(core::PlayerId id, UObject* seat_mesh)
+void PuppetManager::seat(core::PlayerId id, UObject* vehicle)
 {
     if (auto it = m_puppets.find(id); it != m_puppets.end())
     {
-        it->second.seat_wanted = seat_mesh ? RC::Unreal::FWeakObjectPtr(seat_mesh) : RC::Unreal::FWeakObjectPtr();
+        it->second.seat_wanted = vehicle ? RC::Unreal::FWeakObjectPtr(vehicle) : RC::Unreal::FWeakObjectPtr();
     }
 }
 
@@ -149,7 +148,7 @@ void PuppetManager::stand(Puppet& p)
 bool PuppetManager::update_seat(UObject* actor, core::PlayerId id, Puppet& p)
 {
     UObject* want = p.character ? p.seat_wanted.Get() : nullptr;
-    if (p.sitting && (!want || p.seated.seat.Get() != want))
+    if (p.sitting && (!want || p.seated.vehicle.Get() != want))
     {
         stand(p);
         p.last_time = -1.0;
@@ -160,15 +159,10 @@ bool PuppetManager::update_seat(UObject* actor, core::PlayerId id, Puppet& p)
         p.sitting = sit_in(actor, want, p.seated);
         p.seat_failed = p.sitting ? RC::Unreal::FWeakObjectPtr() : RC::Unreal::FWeakObjectPtr(want);
         log_info("game", std::format("player {} is driving; {}", id,
-                                     p.sitting ? "their character sits in the driver's seat"
-                                               : "could not seat their character, it stays where they got in"));
+                                     p.sitting ? "the vehicle shows its own driver"
+                                               : "could not hide their character, it stays where they got in"));
     }
-    if (!p.sitting)
-    {
-        return false;
-    }
-    p.anim.write(actor, core::k_pose_anim_vehicle | core::k_pose_anim_entered, k_movement_vehicle);
-    return true;
+    return p.sitting;
 }
 
 void PuppetManager::clear()

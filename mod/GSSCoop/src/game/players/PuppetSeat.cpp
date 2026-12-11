@@ -5,7 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/ReplicaSpawn.h"
 
-#include <cmath>
+#include <array>
 #include <cstdint>
 #include <Unreal/UObject.hpp>
 
@@ -19,12 +19,25 @@ using RC::Unreal::UObject;
 // EAttachmentRule / EDetachmentRule
 constexpr std::uint8_t k_keep_world = 1;
 constexpr std::uint8_t k_snap_to_target = 2;
-constexpr float k_deg_to_rad = 0.01745329f;
+
+// The digger's driver body: the master pose mesh and the parts that follow it.
+constexpr std::array<const wchar_t*, 10> k_driver_parts{
+    STR("SkeletalMesh"), STR("UpperBody"), STR("LowerBody"), STR("UpperArm"), STR("LowerArm"),
+    STR("UpperLeg"),     STR("LowerLeg"),  STR("Hair"),      STR("Beard"),    STR("Accessories")};
 
 bool set_visible(UObject* component, bool visible)
 {
     FunctionCall call(component, STR("SetVisibility"));
-    return call.set<bool>("bNewVisibility", visible) && call.set<bool>("bPropagateToChildren", true) && call.invoke();
+    return call.set<bool>("bNewVisibility", visible) && call.set<bool>("bPropagateToChildren", false) && call.invoke();
+}
+
+void set_hidden(UObject* actor, bool hidden)
+{
+    FunctionCall call(actor, STR("SetActorHiddenInGame"));
+    if (call.set<bool>("bNewHidden", hidden))
+    {
+        call.invoke();
+    }
 }
 
 bool ticking(UObject* component)
@@ -33,46 +46,23 @@ bool ticking(UObject* component)
     return component && call.invoke() ? call.get<bool>("ReturnValue").value_or(true) : true;
 }
 
-// The capsule's place relative to the seat, so that capsule * mesh-relative lands on the seat: the inverse of
-// the body mesh's relative transform. A character mesh only turns in yaw.
-void capsule_offset(UObject* body, core::Vec3& loc, core::Rot3& rot)
-{
-    const auto* rel_loc = body->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("RelativeLocation"));
-    const auto* rel_rot = body->GetValuePtrByPropertyNameInChain<core::Rot3>(STR("RelativeRotation"));
-    const core::Vec3 t = rel_loc ? *rel_loc : core::Vec3{};
-    const float yaw = rel_rot ? rel_rot->yaw : 0.f;
-    const float a = -yaw * k_deg_to_rad;
-    loc = {-(t.x * std::cos(a) - t.y * std::sin(a)), -(t.x * std::sin(a) + t.y * std::cos(a)), -t.z};
-    rot = {0.f, -yaw, 0.f};
-}
-
 } // namespace
 
-bool sit_in(UObject* puppet, UObject* seat_mesh, PuppetSeat& state)
+bool sit_in(UObject* puppet, UObject* vehicle, PuppetSeat& state)
 {
-    UObject* body = field_object(puppet, STR("Mesh"));
-    UObject* root = field_object(puppet, STR("RootComponent"));
-    if (!body || !root || !seat_mesh)
+    UObject* seat = field_object(vehicle, STR("SkeletalMesh"));
+    if (!puppet || !seat)
     {
         return false;
     }
+    // The hidden puppet rides along in the seat, so it is already near the player when they get out.
     FunctionCall attach(puppet, STR("K2_AttachToComponent"));
-    if (!attach.set<UObject*>("Parent", seat_mesh) || !attach.set<std::uint8_t>("LocationRule", k_snap_to_target) ||
-        !attach.set<std::uint8_t>("RotationRule", k_snap_to_target) ||
+    if (!attach.set<UObject*>("Parent", seat) || !attach.set<std::uint8_t>("LocationRule", k_snap_to_target) ||
+        !attach.set<std::uint8_t>("RotationRule", k_keep_world) ||
         !attach.set<std::uint8_t>("ScaleRule", k_keep_world) || !attach.invoke())
     {
         return false;
     }
-    core::Vec3 loc;
-    core::Rot3 rot;
-    capsule_offset(body, loc, rot);
-    FunctionCall place(root, STR("K2_SetRelativeLocationAndRotation"));
-    if (place.set<core::Vec3>("NewLocation", loc) && place.set<core::Rot3>("NewRotation", rot) &&
-        place.set<bool>("bTeleport", true))
-    {
-        place.invoke();
-    }
-    // Walking movement would pull an attached character to the ground; the seat carries it instead.
     UObject* movement = field_object(puppet, STR("CharacterMovement"));
     state.movement_ticked = ticking(movement);
     if (movement)
@@ -83,8 +73,18 @@ bool sit_in(UObject* puppet, UObject* seat_mesh, PuppetSeat& state)
             *velocity = {};
         }
     }
-    state.hid_driver = read_bool_property(seat_mesh, STR("bVisible")).value_or(false) && set_visible(seat_mesh, false);
-    state.seat = RC::Unreal::FWeakObjectPtr(seat_mesh);
+    set_hidden(puppet, true);
+    // The game shows the driver body only on the driving machine; everyone else shows it here.
+    state.shown_parts = 0;
+    for (std::size_t i = 0; i < k_driver_parts.size(); ++i)
+    {
+        UObject* part = field_object(vehicle, k_driver_parts[i]);
+        if (part && !read_bool_property(part, STR("bVisible")).value_or(true) && set_visible(part, true))
+        {
+            state.shown_parts |= 1u << i;
+        }
+    }
+    state.vehicle = RC::Unreal::FWeakObjectPtr(vehicle);
     return true;
 }
 
@@ -103,10 +103,20 @@ void stand_up(UObject* puppet, PuppetSeat& state)
         {
             set_component_tick(movement, true);
         }
+        set_hidden(puppet, false);
     }
-    if (UObject* seat = state.seat.Get(); seat && state.hid_driver)
+    if (UObject* vehicle = state.vehicle.Get())
     {
-        set_visible(seat, true);
+        for (std::size_t i = 0; i < k_driver_parts.size(); ++i)
+        {
+            if (state.shown_parts & (1u << i))
+            {
+                if (UObject* part = field_object(vehicle, k_driver_parts[i]))
+                {
+                    set_visible(part, false);
+                }
+            }
+        }
     }
     state = PuppetSeat{};
 }

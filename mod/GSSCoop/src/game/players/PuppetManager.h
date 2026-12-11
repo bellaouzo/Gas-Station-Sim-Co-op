@@ -38,9 +38,9 @@ class PuppetManager
     void push(const core::PlayerTransform& transform, double now);
     // Turns the puppet towards target (a register or a car being fuelled) instead of the player's own yaw.
     void face(core::PlayerId id, std::optional<core::Vec3> target);
-    // Sits the puppet where seat_mesh (a vehicle's own driver mesh) is while the player drives it; null stands
-    // it up again where the player's transform says.
-    void seat(core::PlayerId id, RC::Unreal::UObject* seat_mesh);
+    // While the player drives vehicle, hides the puppet in its seat and shows the vehicle's own driver; null
+    // stands it up again where the player's transform says.
+    void seat(core::PlayerId id, RC::Unreal::UObject* vehicle);
 
     // Spawns missing puppets, then moves each one to its interpolated pose. local_pawn is only used
     // to put the puppet's feet where the remote player's capsule stands.
