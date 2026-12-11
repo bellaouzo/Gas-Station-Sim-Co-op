@@ -25,6 +25,9 @@ bool check_layout();
 // The register whose minigame runs on this machine, with every product on its counter.
 std::optional<core::RegisterReading> read_register(const EntityRegistry& entities);
 
+// Where the station's own worker stands (its EmployeeeWayPoint arrow), if it has one.
+std::optional<core::Vec3> worker_spot(RC::Unreal::UObject* station);
+
 // The local player's fuel minigame at a registered pump.
 class FillReader
 {

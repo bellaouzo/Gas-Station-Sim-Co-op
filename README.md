@@ -134,7 +134,7 @@ Current as of protocol 37. Each row can be switched off in the `[Sharing]` part 
 | Money | One wallet for the session, owned by the host. Sales and purchases on any machine show for everyone, and the "+$" popup for each customer's payment shows on every screen. | `ShareMoney`, `ShareCustomers` for the popup |
 | Station stats | The host's register, fuel and garage earnings, fuel spent, money earned and spent, and throw record are copied to everyone. What a client's own game adds is sent to the host and counted once, and a client's stat counters (register, lockpicking, painting, decorations) also count in the host's challenges. | `ShareStats` |
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
-| Watching checkouts and fill-ups | The player at a register or pump streams its belt products and counts (or litres) through the host. Everyone else sees look-only copies of the products on their own counter, the counts under the player's name tag, and the player facing the station. | `ShowOtherPlayers` |
+| Watching checkouts and fill-ups | The player at a register or pump streams its belt products and counts (or litres) through the host. Everyone else sees look-only copies of the products on their own counter, the counts under the player's name tag, and the player facing the station. A player at a register stands behind it where a cashier would, and its belt runs, with its sound, while they hold Shift. | `ShowOtherPlayers` |
 | Trunk loot | Clients see the same loot, money and lock in the trunks of the host's cars, and can pick and loot them. Each trunk is looted once, by whoever gets there first; its money goes into the shared wallet once. | `ShareCustomers` |
 | Random events | The host's sandstorm reaches clients, with its sand ruins in the same places, and a ruin dug away on the host goes for everyone. Tourist buses come as the host's customers. Clients never roll their own events. | `ShareCustomers` |
 
@@ -180,7 +180,6 @@ Current as of protocol 37. Each row can be switched off in the `[Sharing]` part 
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **The PC's daily economy charts**, and stats credited back to the player who served a customer.
 - **Tip stats from a client's pump fills.** If the game counts a pump tip natively, a client's tips may be missing from the host's tip count.
-- **A register in use, as others see it.** The belt doesn't move on the other machines while a player holds Shift, and the player stands where they clicked from instead of behind the register.
 - **The car wash pistol and spray in another player's hands.** Only the dirt they clean shows, not the pistol or the water.
 - **The garage repair timer and the lift's screens on clients.** The repaired parts, who is repairing which part and what their minigame shows, the lift's movement and the start countdown are shared.
 - **Rudy's wheels and engine effects on other machines.** Rudy moves, turns and works its bucket, but its wheels don't spin and its exhaust, boost and overheat glow show only for the driver. Refuelling Rudy with a can isn't shared, and Towy (DLC) has only the seat lock and the pose, untested.

@@ -167,6 +167,33 @@ TEST(checkout_view_follows_the_stream)
     CHECK(view.activity(2).empty());
 }
 
+TEST(checkout_belt_running_reaches_the_watcher)
+{
+    CheckoutFeed feed;
+    CheckoutView view;
+    feed.read(reading({item(1, k_chips, 0.f)}), 0.0);
+    apply(view, 2, feed.take_events(), 0.0);
+    CHECK(view.belt(2) && !view.belt(2)->counters.belt);
+
+    feed.read(reading({item(1, k_chips, 0.f)}, {3, 0, 0, true}), 0.1);
+    auto events = feed.take_events();
+    CHECK(steps(events) == std::vector<CheckoutStep>{CheckoutStep::Counters});
+    apply(view, 2, events, 0.1);
+    CHECK(view.belt(2)->counters.belt);
+    CHECK_EQ(view.activity(2), std::string("Checkout: 0 of 3 scanned")); // the tag doesn't change
+
+    feed.read(reading({item(1, k_chips, 0.f)}), 0.2);
+    apply(view, 2, feed.take_events(), 0.2);
+    CHECK(!view.belt(2)->counters.belt);
+
+    // ending with Shift held: the belt goes with the checkout
+    feed.read(reading({item(1, k_chips, 0.f)}, {3, 0, 0, true}), 0.3);
+    apply(view, 2, feed.take_events(), 0.3);
+    feed.read(std::nullopt, 0.4);
+    apply(view, 2, feed.take_events(), 0.4);
+    CHECK(view.belt(2) == nullptr);
+}
+
 TEST(checkout_view_joiner_starts_from_the_next_item)
 {
     CheckoutView view;

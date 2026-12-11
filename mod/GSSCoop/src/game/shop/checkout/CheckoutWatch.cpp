@@ -22,6 +22,7 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "watch";
 constexpr auto k_cat = core::LogCat::Checkout;
 constexpr auto k_fuel_cat = core::LogCat::Fuel;
+constexpr float k_worker_spot_max_cm = 400.f; // farther than this from its register, a spot isn't believed
 
 // The host shows the stream itself and passes it on to everyone but the player it came from.
 template <class M> void relay(SyncContext& ctx, core::PlayerId from, M msg, core::Channel channel)
@@ -67,11 +68,18 @@ void CheckoutWatch::start(SyncContext& ctx)
 void CheckoutWatch::stop()
 {
     m_copies.clear();
+    if (m_entities)
+    {
+        m_motion.stop_all(*m_entities);
+    }
     for (const core::PlayerId id : m_facing)
     {
         m_puppets.face(id, std::nullopt);
+        m_puppets.stand_at(id, std::nullopt);
     }
     m_facing.clear();
+    m_standing.clear();
+    m_no_spot.clear();
     m_view.clear();
     m_feed.clear();
     m_fuel_feed.clear();
@@ -107,6 +115,7 @@ void CheckoutWatch::update(UWorld* world, UObject* pawn, double now)
         }
     }
     apply(m_view.expire(now));
+    run_belts(now);
     m_copies.update(world, now);
     face_stations();
 }
@@ -297,7 +306,9 @@ void CheckoutWatch::on_left(SyncContext&, core::PlayerId id)
     if (m_facing.erase(id) > 0)
     {
         m_puppets.face(id, std::nullopt);
+        m_puppets.stand_at(id, std::nullopt);
     }
+    m_standing.erase(id);
 }
 
 void CheckoutWatch::apply(const std::vector<core::BeltChange>& changes)
@@ -316,6 +327,7 @@ void CheckoutWatch::face_stations()
         if (UObject* station = m_entities->actor(belt.station))
         {
             m_puppets.face(id, actor_location(station));
+            stand_behind(id, station, belt.station);
             facing.insert(id);
         }
     }
@@ -329,6 +341,7 @@ void CheckoutWatch::face_stations()
         // While fuelling, the nozzle is in the car's fuel cap, which is what the player looks at.
         UObject* nozzle = field_object(field_object(pump, STR("Pistolet")), STR("ChildActor"));
         m_puppets.face(id, actor_location(live_actor(nozzle) ? nozzle : pump));
+        m_puppets.stand_at(id, std::nullopt); // the player is at the pump already
         facing.insert(id);
     }
     for (const core::PlayerId id : m_facing)
@@ -336,18 +349,64 @@ void CheckoutWatch::face_stations()
         if (!facing.contains(id))
         {
             m_puppets.face(id, std::nullopt);
+            m_puppets.stand_at(id, std::nullopt);
+            if (m_standing.erase(id) > 0)
+            {
+                log_verbose(k_system, std::format("player {} back where they stand", id));
+            }
         }
     }
     m_facing = std::move(facing);
 }
 
+void CheckoutWatch::stand_behind(core::PlayerId id, UObject* station, core::NetId station_id)
+{
+    // The register minigame leaves the player's body where they clicked from; the cashier's spot reads better.
+    auto spot = watch::worker_spot(station);
+    if (spot)
+    {
+        const core::Vec3 at = actor_location(station);
+        const float dx = spot->x - at.x, dy = spot->y - at.y;
+        if (dx * dx + dy * dy > k_worker_spot_max_cm * k_worker_spot_max_cm)
+        {
+            spot.reset();
+        }
+    }
+    m_puppets.stand_at(id, spot);
+    if (spot && m_standing.insert(id).second)
+    {
+        log_info(k_system, std::format("player {} stands behind {}", id, station_name(station_id)));
+    }
+    else if (!spot && m_no_spot.insert(station_id).second)
+    {
+        log_info(k_system, std::format("{} has no worker spot near it; player {} stays where they are",
+                                       station_name(station_id), id));
+    }
+}
+
+void CheckoutWatch::run_belts(double now)
+{
+    std::set<core::NetId> wanted;
+    if (!m_feed.active()) // the scroll is one value for every register; this player's own belt wins
+    {
+        for (const auto& [id, belt] : m_view.belts())
+        {
+            if (belt.counters.belt)
+            {
+                wanted.insert(belt.station);
+            }
+        }
+    }
+    m_motion.sync(wanted, *m_entities, now);
+}
+
 void CheckoutWatch::dump_state(std::vector<std::string>& out, double) const
 {
     out.push_back(std::format("watch: sending checkout {} ({}), fill-up {}; watching {} checkouts and {} fill-ups, "
-                              "{} products shown",
+                              "{} products shown, {} belts running here",
                               m_feed.active() ? station_name(m_feed.station()) : std::string{"none"},
                               core::checkout_text(m_feed.counters()), m_fuel_feed.active() ? "on" : "off",
-                              m_view.belts().size(), m_view.fills().size(), m_copies.size()));
+                              m_view.belts().size(), m_view.fills().size(), m_copies.size(), m_motion.running()));
     for (const auto& [id, belt] : m_view.belts())
     {
         out.push_back(std::format("watch: player {} at {}: {}, {} products on the counter", id,

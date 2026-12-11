@@ -129,6 +129,23 @@ void PuppetManager::face(core::PlayerId id, std::optional<core::Vec3> target)
     }
 }
 
+void PuppetManager::stand_at(core::PlayerId id, std::optional<core::Vec3> spot)
+{
+    auto it = m_puppets.find(id);
+    if (it == m_puppets.end())
+    {
+        return;
+    }
+    auto& stand = it->second.stand;
+    const bool same = stand.has_value() == spot.has_value() &&
+                      (!spot || (stand->x == spot->x && stand->y == spot->y && stand->z == spot->z));
+    if (!same)
+    {
+        stand = spot;
+        it->second.last_time = -1.0; // the jump isn't a walk
+    }
+}
+
 void PuppetManager::seat(core::PlayerId id, UObject* vehicle)
 {
     if (auto it = m_puppets.find(id); it != m_puppets.end())
@@ -319,6 +336,11 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
         }
         pose->rot.pitch = 0.f; // the pawn turns with yaw only; pitch is the camera
         pose->rot.roll = 0.f;
+        if (p.stand)
+        {
+            pose->pos.x = p.stand->x;
+            pose->pos.y = p.stand->y;
+        }
         if (p.face)
         {
             const float dx = p.face->x - pose->pos.x, dy = p.face->y - pose->pos.y;

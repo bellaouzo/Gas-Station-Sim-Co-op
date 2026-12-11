@@ -26,6 +26,17 @@ using namespace RC::Unreal;
 const ArrayLayout k_items_to_scan{L"ItemsToScan", sizeof(void*)};
 const ArrayLayout k_bag{L"ProductsInBag", sizeof(void*)};
 const Prop<UObject*> k_item_held{L"ItemBeingHeld"};
+// CashShop_BP_C's belt scroll speed, set through OnCashSpeedChanged whenever the belt starts or stops.
+const Prop<float> k_belt_speed{L"SpeedMaterial", Miss::Quiet};
+
+// FWayPoint on AInteractableActor: the worker it's for and the arrow they walk to.
+struct RawWayPoint
+{
+    UObject* character;
+    UObject* arrow;
+};
+static_assert(sizeof(RawWayPoint) == 0x10);
+const Prop<RawWayPoint> k_worker_point{L"EmployeeeWayPoint", Miss::Quiet};
 
 // FuelMiniGame_C
 const Prop<float> k_fill_litres{L"CurrentFuel"};
@@ -80,6 +91,7 @@ core::RegisterReading read_one(core::NetId id, UObject* station)
     reading.station = id;
     reading.counters = {count_of(station, cash::k_minigame_products), count_of(station, cash::k_minigame_scanned),
                         count_of(station, cash::k_minigame_failed)};
+    reading.counters.belt = k_belt_speed.get(station).value_or(0.f) > 0.f;
     std::vector<UObject*> bagged;
     add_actors(station, k_bag, bagged);
     std::vector<UObject*> actors = bagged;
@@ -111,6 +123,18 @@ core::RegisterReading read_one(core::NetId id, UObject* station)
 }
 
 } // namespace
+
+std::optional<core::Vec3> worker_spot(UObject* station)
+{
+    const auto point = k_worker_point.get(station);
+    UObject* arrow = point ? point->arrow : nullptr;
+    if (!arrow || arrow->IsUnreachable() || !is_a(arrow, L"SceneComponent"))
+    {
+        return std::nullopt;
+    }
+    FunctionCall call(arrow, STR("K2_GetComponentLocation"));
+    return call.invoke() ? call.get<core::Vec3>("ReturnValue") : std::nullopt;
+}
 
 bool check_layout()
 {

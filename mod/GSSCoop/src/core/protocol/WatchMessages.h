@@ -36,9 +36,10 @@ struct CheckoutCounters
     std::uint16_t products{};
     std::uint16_t scanned{};
     std::uint16_t failed{};
+    bool belt{}; // the conveyor belt runs (Shift held)
 
-    static constexpr auto k_fields =
-        std::tuple{&CheckoutCounters::products, &CheckoutCounters::scanned, &CheckoutCounters::failed};
+    static constexpr auto k_fields = std::tuple{&CheckoutCounters::products, &CheckoutCounters::scanned,
+                                                &CheckoutCounters::failed, &CheckoutCounters::belt};
     bool valid() const
     {
         return products <= k_max_checkout_count && scanned <= k_max_checkout_count && failed <= k_max_checkout_count;

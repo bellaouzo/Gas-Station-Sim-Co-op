@@ -258,6 +258,7 @@ add_library(${TARGET} SHARED
     src/game/shop/WarehouseShare.cpp
 
     src/game/shop/checkout/BeltCopies.cpp
+    src/game/shop/checkout/BeltMotion.cpp
     src/game/shop/checkout/CashRegister.cpp
     src/game/shop/checkout/CashTotals.cpp
     src/game/shop/checkout/CheckoutLayout.cpp
@@ -325,6 +326,8 @@ add_library(${TARGET} SHARED
 # without optimization, which takes about half as long; releases are always GSSCoop.
 get_target_property(_coop_sources ${TARGET} SOURCES)
 add_library(${TARGET}Fast SHARED EXCLUDE_FROM_ALL ${_coop_sources})
+# Unoptimized, the Message variant's code needs more sections than an object file holds by default.
+target_compile_options(${TARGET}Fast PRIVATE /bigobj)
 
 foreach(_coop_target ${TARGET} ${TARGET}Fast)
     target_include_directories(${_coop_target} PRIVATE

@@ -5,6 +5,7 @@
 // name tag, and turns the player's puppet to face the station. Nothing here pays, counts stock or
 // touches a real checkout. Game thread only.
 #include "BeltCopies.h"
+#include "BeltMotion.h"
 #include "core/Every.h"
 #include "core/protocol/WatchMessages.h"
 #include "core/sync/CheckoutFeed.h"
@@ -54,6 +55,8 @@ class CheckoutWatch final : public SyncSystem
     void read_mine(RC::Unreal::UObject* pawn, double now);
     void log_sent(const std::vector<core::CheckoutEventMsg>& events);
     void face_stations();
+    void run_belts(double now);
+    void stand_behind(core::PlayerId id, RC::Unreal::UObject* station, core::NetId station_id);
     std::string station_name(core::NetId id) const;
 
     PuppetManager& m_puppets;
@@ -72,7 +75,10 @@ class CheckoutWatch final : public SyncSystem
 
     core::CheckoutView m_view;
     BeltCopies m_copies;
+    BeltMotion m_motion;
     std::set<core::PlayerId> m_facing;
+    std::set<core::PlayerId> m_standing;
+    std::set<core::NetId> m_no_spot; // logged once each
 };
 
 } // namespace gsscoop::game

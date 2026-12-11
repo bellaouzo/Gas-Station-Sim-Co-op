@@ -38,6 +38,9 @@ class PuppetManager
     void push(const core::PlayerTransform& transform, double now);
     // Turns the puppet towards target (a register or a car being fuelled) instead of the player's own yaw.
     void face(core::PlayerId id, std::optional<core::Vec3> target);
+    // Stands the puppet at spot (x and y; height stays the player's) instead of where the player is, as at a
+    // register, whose minigame leaves the player's body where they clicked from. nullopt lets it go back.
+    void stand_at(core::PlayerId id, std::optional<core::Vec3> spot);
     // While the player drives vehicle, hides the puppet in its seat and shows the vehicle's own driver; null
     // stands it up again where the player's transform says.
     void seat(core::PlayerId id, RC::Unreal::UObject* vehicle);
@@ -84,6 +87,7 @@ class PuppetManager
         bool running{};
         float walk_rate{-1.f}; // last one set, -1 for none yet
         std::optional<core::Vec3> face;
+        std::optional<core::Vec3> stand;
         AnimStateWriter anim;
         RC::Unreal::FWeakObjectPtr seat_wanted;
         RC::Unreal::FWeakObjectPtr seat_failed; // not tried again until the seat changes
