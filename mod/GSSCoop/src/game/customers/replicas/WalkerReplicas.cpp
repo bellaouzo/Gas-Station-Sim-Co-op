@@ -1,6 +1,7 @@
 #include "WalkerReplicas.h"
 
 #include "CustomerAnimState.h"
+#include "game/engine/AssetLoads.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 
@@ -139,7 +140,7 @@ void WalkerReplicas::update(UWorld* world, double now, const CarReplicas& cars, 
         UObject* actor = w.actor.Get();
         if (!actor)
         {
-            if (now < w.next_spawn || spawn_budget <= 0)
+            if (now < w.next_spawn || spawn_budget <= 0 || !class_ready(world, w.character_class, now))
             {
                 continue;
             }

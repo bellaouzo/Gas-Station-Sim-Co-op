@@ -189,6 +189,7 @@ add_library(${TARGET} SHARED
     src/game/economy/Wallet.cpp
 
     src/game/engine/ActorRead.cpp
+    src/game/engine/AssetLoads.cpp
     src/game/engine/CachedObject.cpp
     src/game/engine/EntityRegistry.cpp
     src/game/engine/FunctionCall.cpp

@@ -1,6 +1,7 @@
 #include "CarReplicas.h"
 
 #include "CarPaint.h"
+#include "game/engine/AssetLoads.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 
@@ -105,7 +106,7 @@ void CarReplicas::update(UWorld* world, double now, int& spawn_budget)
         UObject* actor = car.actor.Get();
         if (!actor)
         {
-            if (now < car.next_spawn || spawn_budget <= 0)
+            if (now < car.next_spawn || spawn_budget <= 0 || !class_ready(world, car.vehicle_class, now))
             {
                 continue;
             }

@@ -1,7 +1,9 @@
 #include "ReplicaSpawn.h"
 
+#include "AssetLoads.h"
 #include "FunctionCall.h"
 #include "Log.h"
+#include "ObjectLookup.h"
 #include "RawTypes.h"
 
 #include <cmath>
@@ -27,7 +29,7 @@ constexpr std::uint8_t k_always_spawn = 1; // ESpawnActorCollisionHandlingMethod
 constexpr std::uint8_t k_no_auto_ai = 0;   // EAutoPossessAI::Disabled
 constexpr double k_place_refresh = 0.5;    // seconds
 
-// Loading is blocking, on the game thread, so a class that failed once isn't tried again.
+// A class that failed to load is logged once.
 std::set<std::string> g_failed;
 
 // FTransform in UE 4.27: FQuat, then FVector translation and scale, each padded to 16 bytes.
@@ -43,26 +45,18 @@ static_assert(sizeof(RawTransform) == 48);
 
 UObject* gameplay_statics()
 {
-    return UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
+    return find_object_as<UObject>(STR("/Script/Engine.Default__GameplayStatics"));
 }
 
 } // namespace
 
 UObject* find_or_load_object(const std::string& path)
 {
-    const std::wstring wide = widen(path);
-    if (auto* obj = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, wide.c_str()))
+    if (UObject* obj = find_object(path))
     {
         return obj;
     }
-    UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                                 STR("/Script/Engine.Default__KismetSystemLibrary"));
-    FunctionCall load(kismet, STR("LoadAsset_Blocking"));
-    if (load.set<RawSoftPtr>("Asset", soft_ptr(wide)) && load.invoke())
-    {
-        return load.get<UObject*>("ReturnValue").value_or(nullptr);
-    }
-    return nullptr;
+    return load_blocking(path, false);
 }
 
 UObject* field_object(UObject* obj, const wchar_t* name)
@@ -152,18 +146,11 @@ UClass* ReplicaSpawner::load_class(const std::string& path)
     {
         return nullptr;
     }
-    const std::wstring wide = widen(path);
-    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, wide.c_str());
+    auto* cls = find_object_as<UClass>(widen(path));
     if (!cls)
     {
         // Not loaded on this machine yet (the host's AI loaded it asynchronously).
-        UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(
-            nullptr, nullptr, STR("/Script/Engine.Default__KismetSystemLibrary"));
-        FunctionCall load(kismet, STR("LoadClassAsset_Blocking"));
-        if (load.set<RawSoftPtr>("AssetClass", soft_ptr(wide)) && load.invoke())
-        {
-            cls = static_cast<UClass*>(load.get<UObject*>("ReturnValue").value_or(nullptr));
-        }
+        cls = static_cast<UClass*>(load_blocking(path, true));
     }
     if (!cls)
     {
@@ -178,6 +165,7 @@ UClass* ReplicaSpawner::load_class(const std::string& path)
 void ReplicaSpawner::clear_failed()
 {
     g_failed.clear();
+    clear_asset_loads();
 }
 
 UObject* ReplicaSpawner::spawn(UWorld* world, const std::string& class_path, const core::Pose& pose,

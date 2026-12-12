@@ -14,8 +14,9 @@ namespace
 constexpr double k_fast_sweep = 1.0;
 constexpr double k_slow_sweep = 10.0;
 constexpr double k_fast_sweep_time = 10.0; // after the replicas start
-// Spawning loads classes and runs BeginPlay; on join every customer would spawn in one frame.
-constexpr int k_spawns_per_frame = 4;
+// Spawning runs the actor's construction and BeginPlay, tens of milliseconds for a car or a customer,
+// so a new customer's car and body come in on separate frames, and so does everyone on join.
+constexpr int k_spawns_per_frame = 1;
 
 } // namespace
 
