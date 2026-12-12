@@ -285,4 +285,37 @@ bool open_trunk(UObject* trunk)
     return open.set<bool>("Opened", true) && open.invoke();
 }
 
+std::vector<core::TrunkItem> take_cards(UObject* trunk)
+{
+    UObject* cards = field_object(trunk, STR("CollectiblesItemsInventory"));
+    std::vector<core::TrunkItem> out = read_cards(cards);
+    clear_cards(cards);
+    return out;
+}
+
+std::size_t give_cards(UObject* collection, const std::vector<core::TrunkItem>& cards, ReplicaSpawner& classes)
+{
+    std::size_t given = 0;
+    for (const auto& card : cards)
+    {
+        if (collection && add_card(collection, card, classes))
+        {
+            ++given;
+        }
+        else
+        {
+            log_once(std::format("could not give card {} to this player", card.item_class));
+        }
+    }
+    return given;
+}
+
+void close_loot_panel(UObject* trunk)
+{
+    if (UObject* panel = field_object(trunk, STR("LootPanel")))
+    {
+        FunctionCall(panel, STR("RemoveFromParent")).invoke();
+    }
+}
+
 } // namespace gsscoop::game

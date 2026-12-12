@@ -61,6 +61,7 @@ add_library(${TARGET} SHARED
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
     src/core/sync/ItemTable.cpp
+    src/core/sync/KeyPickupSync.cpp
     src/core/sync/LitterSync.cpp
     src/core/sync/LoanSync.cpp
     src/core/sync/LockTable.cpp
@@ -93,6 +94,7 @@ add_library(${TARGET} SHARED
     src/core/sync/TrunkSync.cpp
     src/core/sync/UnlockSync.cpp
     src/core/sync/VehicleCall.cpp
+    src/core/sync/VehicleFuelSync.cpp
     src/core/sync/VehicleStates.cpp
     src/core/sync/WallPaintSync.cpp
     src/core/sync/WallSwapSync.cpp
@@ -163,6 +165,7 @@ add_library(${TARGET} SHARED
     src/game/customers/CustomerMoods.cpp
     src/game/customers/CustomerShare.cpp
     src/game/customers/CustomerTaskRead.cpp
+    src/game/customers/LevelTrunks.cpp
     src/game/customers/QueueNotifications.cpp
     src/game/customers/TrunkContents.cpp
     src/game/customers/TrunkShare.cpp
@@ -258,6 +261,7 @@ add_library(${TARGET} SHARED
 
     src/game/quests/ChallengeShare.cpp
     src/game/quests/Challenges.cpp
+    src/game/quests/KeyPickupShare.cpp
     src/game/quests/Mail.cpp
     src/game/quests/MailShare.cpp
     src/game/quests/QuestShare.cpp
@@ -359,6 +363,7 @@ add_library(${TARGET} SHARED
 
     src/game/vehicles/DuneShare.cpp
     src/game/vehicles/PlayerVehicles.cpp
+    src/game/vehicles/VehicleFuelShare.cpp
     src/game/vehicles/VehicleShare.cpp
 )
 

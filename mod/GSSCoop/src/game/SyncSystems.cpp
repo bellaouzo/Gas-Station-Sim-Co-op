@@ -65,6 +65,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_nozzles, [](const Config& c) { return c.sync_players; }, false},
         {&m_vehicles, [](const Config& c) { return c.share_vehicles; }, false},
         {&m_dunes, [](const Config& c) { return c.share_vehicles; }, false},
+        {&m_vehicle_fuel, [](const Config& c) { return c.share_vehicles; }, false},
         {&m_watch, [](const Config& c) { return c.sync_players; }, false},
         {&m_items, [](const Config& c) { return c.share_items; }, false},
         {&m_tools, [](const Config& c) { return c.share_items; }, false},
@@ -125,6 +126,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_challenges, [](const Config&) { return true; }, false},
         // Features, tools and PC tabs the host unlocked; quests and the Host tools set them.
         {&m_unlocks, [](const Config&) { return true; }, false},
+        // The tutorial's jerry can, lockpick and warehouse key: one for every player.
+        {&m_key_pickups, [](const Config&) { return true; }, false},
         {&m_mail, [](const Config& c) { return c.mirror_host_values; }, false},
         // Clients skip their own event rolls with shared customers.
         {&m_events, [](const Config& c) { return c.share_customers; }, false},

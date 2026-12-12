@@ -44,6 +44,7 @@
 #include "game/Notices.h"
 #include "game/players/PuppetManager.h"
 #include "game/quests/ChallengeShare.h"
+#include "game/quests/KeyPickupShare.h"
 #include "game/quests/MailShare.h"
 #include "game/quests/QuestShare.h"
 #include "game/quests/UnlockShare.h"
@@ -65,6 +66,7 @@
 #include "game/shop/WarehouseShare.h"
 #include "game/story/StoryShare.h"
 #include "game/vehicles/DuneShare.h"
+#include "game/vehicles/VehicleFuelShare.h"
 #include "game/vehicles/VehicleShare.h"
 #include "platform/Config.h"
 #include "PlayerActions.h"
@@ -162,6 +164,7 @@ class SyncSystems
     NozzleShare m_nozzles{m_locks};
     VehicleShare m_vehicles{m_locks, m_puppets};
     DuneShare m_dunes;
+    VehicleFuelShare m_vehicle_fuel;
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
@@ -202,6 +205,7 @@ class SyncSystems
     StoryShare m_story{m_customers};
     ChallengeShare m_challenges;
     UnlockShare m_unlocks;
+    KeyPickupShare m_key_pickups{m_notices};
     MailShare m_mail;
     EventShare m_events;
     DennisShare m_dennis{m_actions, m_customers};

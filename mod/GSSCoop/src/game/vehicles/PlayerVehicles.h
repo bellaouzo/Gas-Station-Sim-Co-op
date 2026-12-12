@@ -39,8 +39,22 @@ struct VehicleRead
 };
 
 VehicleRead read_vehicle(RC::Unreal::UObject* vehicle);
-// The arm, the input axes the anim Blueprint reads, fuel, overheat and the sand in the bucket. Not the pose.
+// The arm, the input axes the anim Blueprint reads, overheat and the sand in the bucket. Not the pose, and not
+// the fuel, which VehicleFuelShare keeps.
 void write_vehicle(RC::Unreal::UObject* vehicle, const core::VehiclePoseMsg& msg);
+
+struct VehicleFuel
+{
+    float level{};
+    float capacity{};
+};
+
+// The vehicle's ItemInventory: CurrentFuelCapacity and MaxFuelCapacity.
+std::optional<VehicleFuel> read_fuel(RC::Unreal::UObject* vehicle);
+// InventoryComponent:AddFuel on the vehicle's ItemInventory, the call driving and a jerry can make. It keeps
+// the level within the tank.
+bool add_fuel(RC::Unreal::UObject* vehicle, float litres);
+bool set_fuel_capacity(RC::Unreal::UObject* vehicle, float capacity);
 
 // Physics and the vehicle movement off, so the vehicle only goes where it is put, or back on.
 void hold_still(RC::Unreal::UObject* vehicle);
