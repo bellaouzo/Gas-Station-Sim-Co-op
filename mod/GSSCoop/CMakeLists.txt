@@ -81,6 +81,7 @@ add_library(${TARGET} SHARED
     src/core/sync/StatsSync.cpp
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
+    src/core/sync/StorySync.cpp
     src/core/sync/TankerHoseSync.cpp
     src/core/sync/ToggleSync.cpp
     src/core/sync/LotterySync.cpp
@@ -303,6 +304,11 @@ add_library(${TARGET} SHARED
     src/game/shop/delivery/OrderProbe.cpp
     src/game/shop/delivery/PalletCarry.cpp
     src/game/shop/delivery/TruckParts.cpp
+
+    src/game/story/PhoneCalls.cpp
+    src/game/story/PrologueScene.cpp
+    src/game/story/StoryShare.cpp
+    src/game/story/VipMarker.cpp
 
     src/game/tools/BuildingTools.cpp
     src/game/tools/CarWashTools.cpp

@@ -120,6 +120,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_walls, [](const Config& c) { return c.share_building; }, false},
         {&m_wall_parts, [](const Config& c) { return c.share_building; }, false},
         {&m_quests, [](const Config&) { return true; }, false},
+        {&m_story, [](const Config&) { return true; }, false},
         {&m_challenges, [](const Config&) { return true; }, false},
         // Features, tools and PC tabs the host unlocked; quests and the Host tools set them.
         {&m_unlocks, [](const Config&) { return true; }, false},

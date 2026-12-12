@@ -68,6 +68,7 @@ add_executable(GSSCoopTests
     test_lottery.cpp
     test_popularity.cpp
     test_quest.cpp
+    test_story.cpp
     test_challenge_sync.cpp
     test_bins.cpp
     test_register_totals.cpp
@@ -178,6 +179,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/StatsSync.cpp"
     "${COOP_SRC}/core/sync/StockReplica.cpp"
     "${COOP_SRC}/core/sync/StockSync.cpp"
+    "${COOP_SRC}/core/sync/StorySync.cpp"
     "${COOP_SRC}/core/sync/TankerHoseSync.cpp"
     "${COOP_SRC}/core/sync/ToggleSync.cpp"
     "${COOP_SRC}/core/sync/LotterySync.cpp"
