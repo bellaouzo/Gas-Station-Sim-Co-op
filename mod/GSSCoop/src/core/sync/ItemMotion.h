@@ -46,4 +46,21 @@ class PoseGate
     Rot3 m_rot;
 };
 
+// The poses for an item another player moves. An owner sends at least once a second (PoseGate), so a
+// long silence means its item went without a word and the copy here should stop waiting in mid-air.
+class StreamWatch
+{
+  public:
+    static constexpr double k_silence = 5.0;
+
+    void heard(double now);
+    // True once per silence, k_silence after the last pose.
+    bool went_quiet(double now);
+    bool quiet() const { return m_quiet; }
+
+  private:
+    double m_heard{};
+    bool m_quiet{};
+};
+
 } // namespace gsscoop::core

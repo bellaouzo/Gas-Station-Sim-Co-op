@@ -80,6 +80,9 @@ class LitterSync
     // Each comes back once; forget_stranger lets a handle come back again.
     std::vector<LitterSeen> due(const std::vector<LitterSeen>& strangers, double now, double grace);
     void forget_stranger(EntityHandle handle);
+    // Strangers lying within cm of where the previous call saw them. A piece still falling or being carried
+    // is named once it lies still, not where it was in the air.
+    std::vector<LitterSeen> settled(const std::vector<LitterSeen>& strangers, float cm);
 
     // Client: tokens for the strangers it announces. The player id in the top byte keeps them unique.
     std::uint32_t next_token(PlayerId local);
@@ -97,6 +100,7 @@ class LitterSync
     std::unordered_map<EntityHandle, NetId> m_by_handle;
     std::unordered_map<EntityHandle, double> m_first_seen;
     std::unordered_set<EntityHandle> m_returned;
+    std::unordered_map<EntityHandle, Vec3> m_last_pos;
     std::map<std::uint32_t, EntityHandle> m_tokens;
     std::uint32_t m_next_token{};
 };

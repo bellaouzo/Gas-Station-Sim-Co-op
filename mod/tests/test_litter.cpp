@@ -131,6 +131,18 @@ TEST(litter_strangers_wait_for_the_grace_and_come_back_once)
     CHECK_EQ(s.due(strangers, 17.0, 2.0).size(), std::size_t{1});
 }
 
+TEST(litter_a_stranger_settles_once_it_stays_put_for_a_scan)
+{
+    LitterSync s;
+    CHECK(s.settled({seen(30, k_cup, 0.f)}, 5.f).empty());  // first sight, still falling for all we know
+    CHECK(s.settled({seen(30, k_cup, 40.f)}, 5.f).empty()); // moved
+    CHECK_EQ(s.settled({seen(30, k_cup, 42.f)}, 5.f).size(), std::size_t{1});
+    // Missing from one scan: it has to be seen still again.
+    CHECK(s.settled({}, 5.f).empty());
+    CHECK(s.settled({seen(30, k_cup, 42.f)}, 5.f).empty());
+    CHECK_EQ(s.settled({seen(30, k_cup, 42.f), seen(31, k_cup, 0.f)}, 5.f).size(), std::size_t{1});
+}
+
 TEST(litter_a_named_stranger_is_forgotten)
 {
     LitterSync s;

@@ -72,4 +72,20 @@ void PoseGate::mark_sent(double now, const Vec3& pos, const Rot3& rot)
     m_rot = rot;
 }
 
+void StreamWatch::heard(double now)
+{
+    m_heard = now;
+    m_quiet = false;
+}
+
+bool StreamWatch::went_quiet(double now)
+{
+    if (m_quiet || now - m_heard < k_silence)
+    {
+        return false;
+    }
+    m_quiet = true;
+    return true;
+}
+
 } // namespace gsscoop::core

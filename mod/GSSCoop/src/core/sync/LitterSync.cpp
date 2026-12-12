@@ -94,6 +94,7 @@ void LitterSync::clear()
     m_by_handle.clear();
     m_first_seen.clear();
     m_returned.clear();
+    m_last_pos.clear();
     m_tokens.clear();
     m_next_token = 0;
 }
@@ -238,6 +239,23 @@ void LitterSync::forget_stranger(EntityHandle handle)
 {
     m_first_seen.erase(handle);
     m_returned.erase(handle);
+}
+
+std::vector<LitterSeen> LitterSync::settled(const std::vector<LitterSeen>& strangers, float cm)
+{
+    std::unordered_map<EntityHandle, Vec3> seen;
+    std::vector<LitterSeen> out;
+    for (const auto& s : strangers)
+    {
+        seen.emplace(s.handle, s.record.pos);
+        const auto it = m_last_pos.find(s.handle);
+        if (it != m_last_pos.end() && distance(it->second, s.record.pos) <= cm)
+        {
+            out.push_back(s);
+        }
+    }
+    m_last_pos = std::move(seen);
+    return out;
 }
 
 std::uint32_t LitterSync::next_token(PlayerId local)

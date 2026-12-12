@@ -42,6 +42,8 @@ class ItemShare final : public SyncSystem
     std::string unsaved() const override;
     // A shared item: the item sync keeps an actor for it on every machine.
     bool shared(RC::Unreal::UObject* item) const { return m_replicas.bound(item); }
+    // In a hand or in the air: this machine moves it, or its copy follows another player's.
+    bool moving(RC::Unreal::UObject* item) const { return m_held.moves(item) || m_replicas.following(item); }
 
   private:
     void on_announce(SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& msg); // host

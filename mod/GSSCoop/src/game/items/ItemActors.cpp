@@ -150,11 +150,9 @@ void set_remote_controlled(UObject* item, bool remote)
         detach(item);
     }
     set_physics(item, false);
-    if (remote)
-    {
-        // SetItemPhysic(false) makes the mesh Static, and a Static root ignores every move.
-        make_movable(item);
-    }
+    // SetItemPhysic(false) makes the mesh Static, and a Static root ignores every move, including the one
+    // that puts a copy where its owner's came to rest.
+    make_movable(item);
     static_cast<AActor*>(item)->SetActorEnableCollision(!remote);
 }
 

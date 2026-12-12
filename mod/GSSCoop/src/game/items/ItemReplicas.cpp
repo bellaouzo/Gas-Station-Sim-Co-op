@@ -155,35 +155,66 @@ void ItemReplicas::show(core::NetId id, const core::ItemRecord& record)
     }
     if (!e.set_up || e.follows != record.owner)
     {
-        // A new owner has its own clock and sequence numbers.
-        e.motion = core::Interpolator{};
-        set_remote_controlled(obj, true);
-        place_actor(obj, pose);
         e.follows = record.owner;
         e.set_up = true;
+        set_up_follow(e, obj, pose);
     }
+}
+
+void ItemReplicas::set_up_follow(Entry& e, UObject* obj, const core::Pose& pose)
+{
+    // A new owner has its own clock and sequence numbers.
+    e.motion = core::Interpolator{};
+    set_remote_controlled(obj, true);
+    place_actor(obj, pose);
+    e.poses.heard(m_now);
+}
+
+bool ItemReplicas::following(UObject* actor) const
+{
+    const core::NetId id = id_of(actor);
+    const auto it = id == core::k_no_entity ? m_items.end() : m_items.find(id);
+    return it != m_items.end() && it->second.follows != core::k_no_player;
 }
 
 void ItemReplicas::push(core::NetId id, const core::ItemPose& pose, std::uint32_t seq, double time, double now)
 {
     auto it = m_items.find(id);
-    if (it != m_items.end() && it->second.follows != core::k_no_player)
+    if (it == m_items.end() || it->second.follows == core::k_no_player)
     {
-        it->second.motion.push(core::PlayerTransform{0, seq, time, core::Pose{pose.pos, pose.rot, {}}}, now);
+        return;
     }
+    Entry& e = it->second;
+    const core::Pose at{pose.pos, pose.rot, {}};
+    if (UObject* obj = e.poses.quiet() ? actor(id) : nullptr)
+    {
+        log_info("items", std::format("player {} sends item {} again; it follows them", e.follows, id));
+        set_up_follow(e, obj, at);
+    }
+    e.poses.heard(now);
+    e.motion.push(core::PlayerTransform{0, seq, time, at}, now);
 }
 
 void ItemReplicas::update(double now)
 {
+    m_now = now;
     for (auto& [id, e] : m_items)
     {
-        if (e.follows == core::k_no_player)
+        UObject* obj = e.follows == core::k_no_player ? nullptr : actor(id);
+        if (!obj || e.poses.quiet())
         {
             continue;
         }
-        UObject* obj = actor(id);
-        const auto pose = obj ? e.motion.sample(now) : std::nullopt;
-        if (pose)
+        if (e.poses.went_quiet(now))
+        {
+            // The owner's game ended it without a word (a bin, a cleanup), or its packets stopped. A copy
+            // left hanging where the last pose put it looks broken, so it drops to the ground instead.
+            let_fall(obj);
+            log_info("items", std::format("item {} has had no pose from player {} for {:.0f} s; it falls here", id,
+                                          e.follows, core::StreamWatch::k_silence));
+            continue;
+        }
+        if (const auto pose = e.motion.sample(now))
         {
             place_actor(obj, *pose);
         }

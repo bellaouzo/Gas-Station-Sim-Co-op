@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
+#include "game/items/ItemShare.h"
 #include "game/PlayerActions.h"
 #include "Graffiti.h"
 
@@ -93,7 +94,12 @@ void LitterShare::tick(SyncContext& ctx)
         return;
     }
     m_scan.wait(ctx.now);
-    const auto seen = m_actors.scan([this](core::EntityHandle h) { return m_table.id_of(h) != core::k_no_entity; });
+    auto seen = m_actors.scan([this](core::EntityHandle h) { return m_table.id_of(h) != core::k_no_entity; });
+    // A piece in a hand or in the air belongs to item sync. Named now, its copies elsewhere would be made
+    // where it is at this moment and hang there, since a litter copy has no physics.
+    std::erase_if(seen, [this](const core::LitterSeen& s) {
+        return m_table.id_of(s.handle) == core::k_no_entity && m_items.moving(m_actors.actor(s.handle));
+    });
     if (host())
     {
         host_scan(ctx, seen);
@@ -114,7 +120,7 @@ void LitterShare::host_scan(SyncContext& ctx, const std::vector<core::LitterSeen
         m_table.remove(id);
         ctx.out.broadcast(core::LitterGoneMsg{id});
     }
-    const auto strangers = m_table.strangers(seen);
+    const auto strangers = m_table.settled(m_table.strangers(seen), k_settled_cm);
     for (const auto& s : strangers)
     {
         const core::NetId id = ctx.entities.allocate_id();
@@ -238,7 +244,7 @@ void LitterShare::client_strangers(SyncContext& ctx, const std::vector<core::Lit
             loose.push_back(s);
         }
     }
-    for (const auto& s : m_table.due(loose, ctx.now, k_stranger_grace))
+    for (const auto& s : m_table.due(m_table.settled(loose, k_settled_cm), ctx.now, k_stranger_grace))
     {
         const std::uint32_t token = m_table.next_token(m_local);
         m_table.expect(token, s.handle);

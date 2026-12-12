@@ -186,7 +186,7 @@ class SyncSystems
     DeliveryShare m_delivery{m_actions, m_customers, m_warehouse, m_notices};
     TankerHose m_tanker_hose{m_customers};
     PalletCarry m_pallets{m_puppets};
-    LitterShare m_litter{m_actions};
+    LitterShare m_litter{m_actions, m_items};
     BinShare m_bins{m_actions, m_notices};
     GarbageOrders m_garbage_orders{m_actions, m_notices};
     RegisterWearShare m_register_wear;

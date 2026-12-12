@@ -219,6 +219,21 @@ TEST(items_pose_gate_mark_sent_restarts_the_keepalive)
     CHECK(g.due(1.9, 0.0, {200.f, 0.f, 0.f}, k_level));
 }
 
+TEST(items_stream_watch_goes_quiet_once_per_silence)
+{
+    StreamWatch w;
+    w.heard(10.0);
+    CHECK(!w.went_quiet(10.0 + StreamWatch::k_silence - 0.1));
+    CHECK(w.went_quiet(10.0 + StreamWatch::k_silence));
+    CHECK(w.quiet());
+    CHECK(!w.went_quiet(30.0));
+    // Poses again: it waits a full silence before going quiet a second time.
+    w.heard(31.0);
+    CHECK(!w.quiet());
+    CHECK(!w.went_quiet(32.0));
+    CHECK(w.went_quiet(31.0 + StreamWatch::k_silence));
+}
+
 TEST(items_pose_moved_wraps_angles)
 {
     CHECK(!pose_moved(k_here, {0.f, 179.5f, 0.f}, k_here, {0.f, -179.9f, 0.f}, 1.f, 1.f));

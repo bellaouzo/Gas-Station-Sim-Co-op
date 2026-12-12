@@ -17,12 +17,13 @@
 namespace gsscoop::game
 {
 
+class ItemShare;
 class PlayerActions;
 
 class LitterShare final : public SyncSystem
 {
   public:
-    explicit LitterShare(PlayerActions& actions) : m_actions(actions) {}
+    LitterShare(PlayerActions& actions, const ItemShare& items) : m_actions(actions), m_items(items) {}
 
     void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
@@ -41,6 +42,8 @@ class LitterShare final : public SyncSystem
     static constexpr double k_scan_interval = 1.0;
     // A client's own new piece waits this long for the host's name before it is announced.
     static constexpr double k_stranger_grace = 2.0;
+    // A new piece is named once it has moved less than this between two scans.
+    static constexpr float k_settled_cm = 5.f;
 
     bool host() const { return m_role == core::Role::Host; }
     void host_scan(SyncContext& ctx, const std::vector<core::LitterSeen>& seen);
@@ -58,6 +61,7 @@ class LitterShare final : public SyncSystem
     void on_synced(const core::LitterSyncedMsg& msg);                                            // client
 
     PlayerActions& m_actions;
+    const ItemShare& m_items;
     core::LitterSync m_table;
     LitterActors m_actors;
     RC::Unreal::FWeakObjectPtr m_world;

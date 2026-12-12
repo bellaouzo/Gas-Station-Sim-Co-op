@@ -348,12 +348,20 @@ void ItemShare::check_copies(SyncContext& ctx)
         {
             continue;
         }
-        if (host() && r->owner == core::k_no_player)
+        // Nothing here reports an item this machine owns once its hand entry is gone, so it is reported here.
+        if (host() && (r->owner == core::k_no_player || r->owner == m_local))
         {
             log_info(k_system, std::format("item {} ({}) was destroyed in the host's game; removing it for everyone",
                                            id, short_class_name(r->item_class)));
             m_table.remove(id);
             ctx.out.broadcast(core::ItemGoneMsg{id});
+        }
+        else if (!host() && r->owner == m_local)
+        {
+            log_info(k_system, std::format("item {} ({}) was destroyed in this game; telling the host", id,
+                                           short_class_name(r->item_class)));
+            m_table.remove(id);
+            ctx.out.to_host(core::ItemGoneMsg{id});
         }
         else if (m_respawned.insert(id).second)
         {
