@@ -43,6 +43,13 @@ float px(float v, float ui)
     return std::round(v * ui);
 }
 
+// Text sizes snap to whole screen pixels. Each new size makes the engine rasterize the font's glyphs
+// again, and name tags scale with distance, so unsnapped they asked for a new size nearly every frame.
+float snap_text(float size, float ui)
+{
+    return std::max(1.f, px(size, ui)) / ui;
+}
+
 } // namespace
 
 void TextMetrics::begin_frame(float ui)
@@ -78,6 +85,7 @@ float HudCanvas::em()
 
 TextSize HudCanvas::measure(std::string_view text, float size)
 {
+    size = snap_text(size, m_ui);
     const auto key = std::make_pair(std::string(text), size);
     if (const auto it = m_metrics.m_sizes.find(key); it != m_metrics.m_sizes.end())
     {
@@ -97,6 +105,7 @@ void HudCanvas::text(std::string_view text, float x, float y, Color color, float
     {
         return;
     }
+    size = snap_text(size, m_ui);
     track(m_text.set_string("Text", platform::utf8_to_wide(text)) &&
           m_text.set<LinearColor>("TextColor", canvas_color(color)) && m_text.set<float>("ScreenX", px(x, m_ui)) &&
           m_text.set<float>("ScreenY", px(y, m_ui)) && m_text.set<UObject*>("Font", m_font) &&

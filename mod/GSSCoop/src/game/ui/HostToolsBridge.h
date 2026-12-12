@@ -4,6 +4,8 @@
 #include "core/tools/ToolLog.h"
 #include "core/tools/ToolRows.h"
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -55,11 +57,16 @@ class HostToolsBridge
         m_view = std::move(shared);
     }
 
+    // The tab reads this only while it is drawn.
     std::shared_ptr<const HostToolsView> view() const
     {
+        m_read_at.store(clock_ms(), std::memory_order_relaxed);
         std::lock_guard lock(m_mutex);
         return m_view;
     }
+
+    // The tab was drawn in the last few seconds, so a new view is worth building.
+    bool watched() const { return clock_ms() - m_read_at.load(std::memory_order_relaxed) < k_watched_ms; }
 
     void push(HostToolsCommand command)
     {
@@ -74,6 +81,15 @@ class HostToolsBridge
     }
 
   private:
+    static constexpr std::int64_t k_watched_ms = 3000;
+
+    static std::int64_t clock_ms()
+    {
+        using namespace std::chrono;
+        return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    }
+
+    mutable std::atomic<std::int64_t> m_read_at{-k_watched_ms};
     mutable std::mutex m_mutex;
     std::shared_ptr<const HostToolsView> m_view{std::make_shared<const HostToolsView>()};
     std::vector<HostToolsCommand> m_commands;

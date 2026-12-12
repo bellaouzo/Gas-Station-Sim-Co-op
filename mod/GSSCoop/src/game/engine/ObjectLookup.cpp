@@ -22,7 +22,8 @@ namespace
 
 using namespace RC::Unreal;
 
-// A class found by name is kept this long; one that wasn't found is looked for again sooner.
+// A class found by name is kept this long, in case another class of the same name loads; one that wasn't
+// found is looked for again sooner.
 constexpr double k_keep_found = 5.0;
 constexpr double k_keep_missing = 1.0;
 
@@ -64,16 +65,30 @@ template <class Fn> void for_each_of_class(UClass* cls, Fn&& fn)
     }
 }
 
-// Classes with this short name, minus any that another one already covers as its parent.
+// Classes with this short name, minus any that another one already covers as its parent. The name hash
+// holds only the objects with this name's hash, so this doesn't walk every class.
 std::vector<FWeakObjectPtr> root_classes(const FName& name)
 {
+    std::vector<FUObjectItem*> items;
+    {
+        const auto& tables = FUObjectHashTables::Get();
+        FUObjectHashTables::FScopedLock lock(tables);
+        tables.ForEachObjectWithNameHash(GetObjectHash(name), [&](UObjectBase* obj) {
+            if (obj)
+            {
+                items.push_back(static_cast<UObject*>(obj)->GetObjectItem());
+            }
+        });
+    }
     std::vector<UClass*> matches;
-    for_each_of_class(UClass::StaticClass(), [&](UObject* obj) {
-        if (obj->GetNamePrivate().Equals(name))
+    for (FUObjectItem* item : items)
+    {
+        UObject* obj = item ? item->GetUObject() : nullptr;
+        if (obj && !item->IsUnreachable() && obj->GetNamePrivate().Equals(name) && obj->IsA(UClass::StaticClass()))
         {
             matches.push_back(static_cast<UClass*>(obj));
         }
-    });
+    }
     std::vector<FWeakObjectPtr> roots;
     for (UClass* candidate : matches)
     {

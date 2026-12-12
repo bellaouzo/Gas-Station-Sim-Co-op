@@ -77,14 +77,18 @@ GitHub Actions runs the unit tests on every push and pull request (`.github/work
 
 The mod runs on the game thread, so anything slow it does is a dropped frame. The log's `[perf]` lines show where the time goes:
 
-- `N frame(s) spent 4 ms or more in the mod; the worst X ms, Y of it in Part`: the mod's own tick (every sync system's update and tick, messages received, sending, and the hook callbacks of that frame). At most once per 30 s, and only when a frame was slow.
-- `game: F fps average, the longest frame X ms, N of 50 ms or more; hook callbacks H ms a frame (the most in one frame M ms), C game calls checked a frame; most in <system> <Class:Function> ...`: every 30 s during a session. The fps is the whole game's, measured between the mod's ticks. Hook callbacks are the time spent in the mod's callbacks while the game runs its own code; the calls checked are the Blueprint functions and ProcessEvent calls the hooks looked at, hooked or not.
+- `N frame(s) spent 4 ms or more in the mod; the worst X ms, Y of it in Part`: the mod's own tick (every sync system's update and tick, messages received, sending, and the hook callbacks of that frame). At most once per 30 s, and only when a frame was slow. When the part is `hook callbacks`, the hook that took the most of it follows, as `(Z ms in <system> <Class:Function>)`.
+- `game: F fps average, the longest frame X ms, N of 50 ms or more; hook callbacks H ms a frame (the most in one frame M ms, Z of it in <system> <Class:Function>), C game calls checked a frame; most in <system> <Class:Function> ...`: every 30 s during a session. The fps is the whole game's, measured between the mod's ticks. Hook callbacks are the time spent in the mod's callbacks while the game runs its own code; the calls checked are the Blueprint functions and ProcessEvent calls the hooks looked at, hooked or not.
 - `loading <path> held the game for N ms`: a blocking asset load on the game thread.
+- `loaded <path> in the background in N ms`: a replica class or tool mesh that loaded without holding the game; N is how long the replica waited for it. `<path> still loading after 5 s; finishing it on the game thread` means the background load was too slow and a blocking one finished it.
 
 Rules that keep it fast:
 
 - **Look objects up through `game/engine/ObjectLookup.h`**, never `UObjectGlobals::StaticFindObject`, `FindAllOf` or `FindFirstOf` (`check-repo.ps1` fails on those). UE4SS's `StaticFindObject` walks every object in the game when the object isn't there, several milliseconds in a loaded map, and the hook registry used to retry every missing Blueprint hook that way every 2 s. `find_object` and `find_all_of` go through the engine's hash tables, so a miss costs a few lookups.
-- **Don't load on the game thread in a loop.** `load_blocking` (`AssetLoads.h`) remembers a path that failed, and `class_ready` loads a class in the background first. Replicas spawn one a frame.
+- **Don't load on the game thread.** `asset_ready` (`AssetLoads.h`) starts a background load through the engine's async Blueprint nodes (`KismetSystemLibrary:LoadAsset` and `LoadAssetClass`) and is true once the asset is in; spawn after that. `load_blocking` is the fallback and remembers a path that failed. Replicas spawn one a frame, and tool copies are kept hidden for the next time (`ToolPartPool`).
+- **Don't walk every class or object.** `find_all_of` finds the class through the engine's name hash, not by walking every `UClass`.
+- **Text on the HUD canvas snaps to whole pixel sizes.** Each new font size makes the engine rasterize the glyphs again.
+- **The Host tools tab is only refreshed while it is drawn.** Its rows read every piece of litter, every shelf and the item table.
 - **Keep hook callbacks short**: they run inside the game's own calls, some of them many times a frame.
 
 ## Checks
