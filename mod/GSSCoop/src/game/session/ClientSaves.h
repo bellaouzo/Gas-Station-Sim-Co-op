@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace gsscoop::game
@@ -28,8 +29,8 @@ class ClientSaves
     // A backup of this player's own saves still waits to be put back.
     bool guarding() const { return m_guard && m_guard->armed(); }
     // Backs up the saves (even with ProtectMySaves=off, as they are about to be overwritten), then writes
-    // the host's save over them for Continue to load.
-    bool write_host_world(std::span<const std::uint8_t> data, std::string_view host_file);
+    // the host's save as a slot of its own and over the saves for the same level. Returns that slot.
+    std::optional<std::string> write_host_world(std::span<const std::uint8_t> data, std::string_view host_file);
     // The host's world was written but won't be loaded after all.
     void cancel_host_world();
 

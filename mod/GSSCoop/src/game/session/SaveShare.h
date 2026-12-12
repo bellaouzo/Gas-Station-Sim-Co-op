@@ -34,11 +34,15 @@ class SaveShare
     void on_load_map();
     // the slot the game last started loading
     const std::string& loaded_slot() const { return m_loaded_slot; }
+    // The slot the world in memory was loaded from; empty for a new game.
+    const std::string& world_slot() const { return m_world_slot; }
+    // Only ever a save of the world in memory: written since it loaded, or the slot it loaded from.
     std::optional<Save> load(std::string& error) const;
 
     // Saves the world the way F5 does, so a joiner gets it as it is now rather than as of the last
-    // autosave. context is the player or the world. False if the save could not be started.
-    bool save_now(RC::Unreal::UObject* context, double now);
+    // autosave. context is the player or the world. False if the save could not be started. force is the
+    // call's ForceSave, for a second try.
+    bool save_now(RC::Unreal::UObject* context, double now, bool force = false);
     // The save from save_now is not on disk yet and the wait has not run out.
     bool saving(double now);
 
@@ -49,9 +53,11 @@ class SaveShare
 
   private:
     bool fresh_save_on_disk() const;
-    bool autosave(RC::Unreal::UObject* context);
+    bool autosave(RC::Unreal::UObject* context, bool force = false);
 
     std::string m_loaded_slot;
+    std::string m_world_slot;
+    bool m_slot_pending{}; // InitLoadGame ran since the last map load
     std::filesystem::file_time_type m_loaded_at{};
     std::filesystem::file_time_type m_save_started{};
     std::optional<double> m_save_deadline;

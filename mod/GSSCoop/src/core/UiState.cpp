@@ -46,6 +46,12 @@ std::string menu_join_text(const UiState::Status& s)
     }
     case Stage::Loading:
         return "Loading the host's world...";
+    case Stage::HostIntro:
+        return s.wait_seconds > 0
+                   ? std::format("The host is watching the intro. Their world follows in about {} s...", s.wait_seconds)
+                   : std::string("The host is watching the intro. Their world follows when it ends...");
+    case Stage::OwnIntro:
+        return "Starting a new game: you watch the intro too, then load the host's world...";
     }
     return "Joining...";
 }
@@ -91,6 +97,10 @@ std::string UiState::status_line() const
             return line + std::format(", downloading the host's world {}%", percent(s.progress.value_or(0.f)));
         case JoinStage::Loading:
             return line + ", loading the host's world";
+        case JoinStage::HostIntro:
+            return line + ", the host is watching the intro";
+        case JoinStage::OwnIntro:
+            return line + " after your intro";
         }
         return line;
     }
@@ -139,6 +149,12 @@ UiState::StatusView UiState::status_view() const
         case JoinStage::Loading:
             v.tertiary = "Loading world";
             break;
+        case JoinStage::HostIntro:
+            v.tertiary = "Host is watching the intro";
+            break;
+        case JoinStage::OwnIntro:
+            v.tertiary = "After your intro";
+            break;
         }
         v.busy = !v.progress;
         break;
@@ -154,7 +170,8 @@ UiState::MenuLine UiState::menu_line(double now) const
 {
     if (m_status.mode == Mode::Joining)
     {
-        const bool fetching = m_status.stage != JoinStage::FindingRoom && m_status.stage != JoinStage::Loading;
+        const bool fetching = m_status.stage != JoinStage::FindingRoom && m_status.stage != JoinStage::Loading &&
+                              m_status.stage != JoinStage::OwnIntro;
         return MenuLine{menu_join_text(m_status), ToastKind::Info, true, fetching};
     }
     if (m_status.mode == Mode::Ended && !m_status.reason.empty())

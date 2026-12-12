@@ -1,6 +1,6 @@
 #pragma once
 // Adds "Host co-op" and "Join co-op" to the game's main menu. Each opens a choice in the same list:
-// Steam invite or room code to host, Steam friend or room code to join, and a text box for the code.
+// Steam invite, room code or a new game to host, Steam friend or room code to join, and a text box for the code.
 // Below them a status line shows a join in progress or the last problem, since the HUD isn't drawn here.
 // They are rebuilt every time the menu is, since they die with the menu map. Game thread only.
 #include "core/UiState.h"
@@ -9,7 +9,9 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <Unreal/FWeakObjectPtr.hpp>
+#include <utility>
 
 namespace RC::Unreal
 {
@@ -29,6 +31,7 @@ class MainMenuButtons
         None,
         HostInvite,
         HostCode,
+        HostNewGame,
         JoinFriend,
         JoinCode,
         Cancel, // stop the join that is running
@@ -49,6 +52,13 @@ class MainMenuButtons
     // Runs the menu's own Continue, which loads the latest save with its loading screen and DLC check.
     // False until the menu has a save to continue; callers try again on a later tick.
     bool continue_latest_save();
+    // Runs the menu's own New Game button: its confirm dialog when there are saves, then the map choice.
+    bool open_new_game();
+    // Starts a new game on map right away, as picking it in the map choice does. map is a short name
+    // ("DemoMapka") or a package path.
+    bool start_new_game(std::string_view map);
+    // The player picked a map for a new game since the last call (not through start_new_game).
+    bool take_map_picked() { return std::exchange(m_map_picked, false); }
 
   private:
     enum class Page
@@ -66,6 +76,7 @@ class MainMenuButtons
         JoinMenu,
         HostInvite,
         HostCode,
+        HostNewGame,
         JoinFriend,
         JoinCode,
         CodeOk,
@@ -98,6 +109,8 @@ class MainMenuButtons
     bool m_failed{};
     int m_attempts{};
     bool m_continue_missing_logged{};
+    bool m_map_picked{};
+    bool m_starting_new_game{}; // start_new_game is calling OnMapSelected
     double m_next_search{};
 };
 

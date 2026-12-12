@@ -82,23 +82,24 @@ bool ClientSaves::has_save_to_join() const
     return dir.empty() || platform::has_loadable_save(dir);
 }
 
-bool ClientSaves::write_host_world(std::span<const std::uint8_t> data, std::string_view host_file)
+std::optional<std::string> ClientSaves::write_host_world(std::span<const std::uint8_t> data, std::string_view host_file)
 {
     if (!arm(true))
     {
-        return false;
+        return std::nullopt;
     }
-    const auto written = platform::write_over_world_saves(platform::default_save_dir(), data, host_file);
+    const auto written = platform::write_host_save(platform::default_save_dir(), data, host_file);
     if (!written.error.empty())
     {
         log_error("saves", "could not write the host's save: " + written.error);
         restore("after the failed write");
-        return false;
+        return std::nullopt;
     }
-    log_info("saves", std::format("wrote the host's save ({} bytes) over {} of your save files, which are backed up",
-                                  data.size(), written.files));
+    log_info("saves", std::format("wrote the host's save ({} bytes) as slot {} and over {} other save files; "
+                                  "all backed up",
+                                  data.size(), written.slot, written.files - 1));
     m_skip_next_restore = true;
-    return true;
+    return written.slot;
 }
 
 void ClientSaves::cancel_host_world()

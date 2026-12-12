@@ -20,6 +20,7 @@ add_library(${TARGET} SHARED
     src/core/protocol/SessionCodec.cpp
 
     src/core/session/Actions.cpp
+    src/core/session/IntroState.cpp
     src/core/session/NetStats.cpp
     src/core/session/Outbox.cpp
     src/core/session/RejoinRetry.cpp
@@ -125,6 +126,7 @@ add_library(${TARGET} SHARED
     src/game/CoopDebug.cpp
     src/game/CoopJoin.cpp
     src/game/CoopRejoin.cpp
+    src/game/CoopServe.cpp
     src/game/CoopTools.cpp
     src/game/PlayerActions.cpp
     src/game/SyncSystems.cpp
@@ -257,10 +259,13 @@ add_library(${TARGET} SHARED
 
     src/game/session/ClientSaves.cpp
     src/game/session/DesyncCheck.cpp
+    src/game/session/IntroWatch.cpp
     src/game/session/NetStack.cpp
     src/game/session/SaveShare.cpp
+    src/game/session/SaveLoad.cpp
     src/game/session/SaveSlotList.cpp
     src/game/session/WorldJoin.cpp
+    src/game/session/WorldJoinLoad.cpp
 
     src/game/shop/FuelOrderForward.cpp
     src/game/shop/FuelPriceShare.cpp

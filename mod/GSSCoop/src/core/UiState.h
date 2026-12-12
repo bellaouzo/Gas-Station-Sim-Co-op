@@ -55,6 +55,8 @@ class UiState
         AskingWorld,
         Downloading,
         Loading,
+        HostIntro, // the host is still in its new-game intro; its world follows
+        OwnIntro,  // this player's own intro plays first
     };
 
     struct Status
@@ -66,6 +68,7 @@ class UiState
         JoinStage stage{JoinStage::Connecting};
         std::optional<float> progress;     // downloading, 0 to 1
         std::uint32_t received{}, total{}; // downloading, in bytes
+        int wait_seconds{};                // HostIntro: about how long, 0 if unknown
         std::string reason;                // ended
         std::string room_code;             // hosting with a code
     };

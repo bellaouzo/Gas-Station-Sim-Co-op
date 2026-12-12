@@ -167,6 +167,28 @@ TEST(uistate_menu_line_follows_the_join)
     CHECK(line.busy && !line.can_cancel);
 }
 
+TEST(uistate_join_shows_the_intros)
+{
+    UiState ui;
+    Status wait = joining("Sam", Stage::HostIntro);
+    wait.wait_seconds = 40;
+    ui.set_status(wait);
+    auto line = ui.menu_line(0.0);
+    CHECK_EQ(line.text, std::string("The host is watching the intro. Their world follows in about 40 s..."));
+    CHECK(line.busy && line.can_cancel);
+    CHECK_EQ(ui.status_line(), std::string("Co-op: joining Sam, the host is watching the intro"));
+    CHECK_EQ(ui.status_view().tertiary, std::string("Host is watching the intro"));
+    wait.wait_seconds = 0;
+    ui.set_status(wait);
+    CHECK_EQ(ui.menu_line(0.0).text,
+             std::string("The host is watching the intro. Their world follows when it ends..."));
+
+    ui.set_status(joining("Sam", Stage::OwnIntro));
+    line = ui.menu_line(0.0);
+    CHECK(line.busy && !line.can_cancel);
+    CHECK_EQ(ui.status_line(), std::string("Co-op: joining Sam after your intro"));
+}
+
 TEST(uistate_menu_line_keeps_problems_longer_than_the_toast)
 {
     UiState ui;

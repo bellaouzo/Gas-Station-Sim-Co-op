@@ -49,6 +49,17 @@ void Session::refuse_world(PeerId peer, std::string message)
     }
 }
 
+void Session::hold_world(PeerId peer, WorldWaitReason reason, std::uint16_t seconds)
+{
+    Remote* client = find_by_peer(peer);
+    if (m_config.role != Role::Host || !client || !client->fetching || client->sender)
+    {
+        return;
+    }
+    transmit(peer, encode(WorldWaitMsg{reason, seconds, m_map}), Channel::Reliable);
+    client->waiting_since.reset(); // the stall clock starts again at the next tick
+}
+
 void Session::host_world_ack(Remote& client, const WorldAckMsg& ack)
 {
     if (!client.sender)
@@ -63,6 +74,14 @@ void Session::host_world_ack(Remote& client, const WorldAckMsg& ack)
 
 bool Session::client_world(const Message& msg)
 {
+    if (const auto* wait = std::get_if<WorldWaitMsg>(&msg))
+    {
+        if (!m_world.started())
+        {
+            m_events.emplace_back(ev::WorldWait{wait->reason, wait->seconds, wait->map});
+        }
+        return true;
+    }
     if (const auto* begin = std::get_if<WorldBeginMsg>(&msg))
     {
         if (!m_world.started())
