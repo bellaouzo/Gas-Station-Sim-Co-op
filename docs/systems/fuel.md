@@ -324,7 +324,7 @@ Join-in-progress needs the airport `TankLevel` once that tank is mapped (the gas
 ### Deferred
 
 - `UEconomyTracker:FuelSold` inside `AddMoney`: economy stats, host-only either way.
-- Jerry-can fills (`PutJerryCan`, `JerryCan:SetFuel`): not on the roadmap yet. The fuel employee trace lives in `workers.md`.
+- Jerry-can fills (`PutJerryCan`, `JerryCan:SetFuel`): per player, nothing shared. The pump's Blueprint only waits 3 s and calls `JerryCan:SetFuel(MaxFuel)`; if a native part draws from the station tank, a client's draw reaches the host once as a `TankDelta`. Pouring a can into Rudy is shared (`vehicles.md`, "Implemented: Rudy's fuel"). The fuel employee trace lives in `workers.md`.
 - Minigame records (`FuelStrike`, `NumberOfFuelRecords`): station stats on the game state; the host's values are what the save keeps.
 
 ## Sources

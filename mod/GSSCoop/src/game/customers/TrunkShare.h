@@ -1,13 +1,14 @@
 #pragma once
-// Trunk loot of the host's customer cars (docs/systems/customers.md, "Implemented: trunk loot"). The host
-// sends each car's trunk and decides who loots it; a client writes it onto its replica car and asks the host
-// before its player takes the loot. Game thread only.
+// Trunk loot of the host's customer cars and of trunks placed in the level (docs/systems/customers.md,
+// "Implemented: trunk loot"). The host sends each trunk and decides who loots it; a client writes it onto its
+// copy and asks the host before its player takes the loot. Game thread only.
 #include "core/Every.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/TrunkSync.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/SyncSystem.h"
+#include "LevelTrunks.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +22,7 @@ namespace gsscoop::game
 {
 
 class CustomerShare;
+class EntityRegistry;
 class HookCall;
 class Notices;
 class PlayerActions;
@@ -49,13 +51,15 @@ class TrunkShare final : public SyncSystem
     void poll_host(SyncContext& ctx);
     void write_replicas(SyncContext& ctx);
     void ask(SyncContext& ctx, core::NetId vehicle);
-    void on_answer(core::NetId vehicle, core::ActionStatus status); // client
+    void on_answer(core::NetId vehicle, const core::ActionOutcome& outcome);  // client
+    void level_answer(core::NetId trunk, const core::ActionOutcome& outcome); // client
     RC::Unreal::UObject* host_trunk(core::NetId vehicle) const;
     RC::Unreal::UObject* replica_trunk(core::NetId vehicle) const;
     core::NetId host_vehicle_of(RC::Unreal::UObject* trunk) const;
     core::NetId replica_vehicle_of(RC::Unreal::UObject* trunk) const;
 
-    core::ActionReply on_loot(core::PlayerId from, core::NetId vehicle); // host
+    core::ActionReply on_loot(core::PlayerId from, core::NetId vehicle);     // host
+    core::ActionReply on_level_loot(core::PlayerId from, core::NetId trunk); // host
     core::ActionReply on_lock(core::PlayerId from, core::NetId vehicle,
                               std::span<const std::uint8_t> args); // host
 
@@ -64,6 +68,9 @@ class TrunkShare final : public SyncSystem
     Notices& m_notices;
     core::TrunkHost m_host;
     core::TrunkClient m_client;
+    LevelTrunks m_levels;
+    EntityRegistry* m_entities{};
+    double m_now{};
     ReplicaSpawner m_classes;                                    // client: card classes
     std::map<core::NetId, RC::Unreal::FWeakObjectPtr> m_written; // client: the trunk each state went into
     std::vector<core::NetId> m_to_ask;                           // client: opens skipped since the last tick

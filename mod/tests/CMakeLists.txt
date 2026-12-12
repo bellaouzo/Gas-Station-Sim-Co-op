@@ -104,6 +104,8 @@ add_executable(GSSCoopTests
     test_lossy_session.cpp
     test_lossy_transport.cpp
     test_garage.cpp
+    test_vehicle_fuel.cpp
+    test_key_pickup.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
@@ -154,6 +156,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/Interpolator.cpp"
     "${COOP_SRC}/core/sync/ItemMotion.cpp"
     "${COOP_SRC}/core/sync/ItemTable.cpp"
+    "${COOP_SRC}/core/sync/KeyPickupSync.cpp"
     "${COOP_SRC}/core/sync/LitterSync.cpp"
     "${COOP_SRC}/core/sync/LockTable.cpp"
     "${COOP_SRC}/core/sync/MailListSync.cpp"
@@ -185,6 +188,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/TrunkSync.cpp"
     "${COOP_SRC}/core/sync/UnlockSync.cpp"
     "${COOP_SRC}/core/sync/VehicleCall.cpp"
+    "${COOP_SRC}/core/sync/VehicleFuelSync.cpp"
     "${COOP_SRC}/core/sync/VehicleStates.cpp"
     "${COOP_SRC}/core/sync/WallPaintSync.cpp"
     "${COOP_SRC}/core/sync/WallSwapSync.cpp"

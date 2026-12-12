@@ -3,6 +3,7 @@
 #include "core/Bytes.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace gsscoop::core
 {
@@ -55,6 +56,78 @@ TrunkLootMsg emptied(TrunkLootMsg trunk)
     return trunk;
 }
 
+namespace
+{
+
+void write_entries(ByteWriter& w, const std::vector<TrunkItem>& entries)
+{
+    const std::size_t n = std::min(entries.size(), k_max_level_loot);
+    w.u8(static_cast<std::uint8_t>(n));
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        w.str(entries[i].item_class);
+        w.u32(static_cast<std::uint32_t>(entries[i].amount));
+    }
+}
+
+bool read_entries(ByteReader& r, std::vector<TrunkItem>& out)
+{
+    const std::uint8_t n = r.u8();
+    if (!r.ok() || n > k_max_level_loot)
+    {
+        return false;
+    }
+    for (std::uint8_t i = 0; i < n; ++i)
+    {
+        TrunkItem item;
+        item.item_class = r.str();
+        item.amount = static_cast<std::int32_t>(r.u32());
+        if (!r.ok() || !item.valid() || item.amount > k_max_lock_value)
+        {
+            return false;
+        }
+        out.push_back(std::move(item));
+    }
+    return true;
+}
+
+} // namespace
+
+Bytes encode_level_loot(const LevelLoot& loot)
+{
+    ByteWriter w;
+    write_entries(w, loot.items);
+    write_entries(w, loot.cards);
+    return w.take();
+}
+
+std::optional<LevelLoot> decode_level_loot(std::span<const std::uint8_t> data)
+{
+    ByteReader r(data);
+    LevelLoot loot;
+    if (!read_entries(r, loot.items) || !read_entries(r, loot.cards) || !r.at_end())
+    {
+        return std::nullopt;
+    }
+    return loot;
+}
+
+std::vector<TrunkItem> items_gained(const std::map<std::string, std::int32_t>& before,
+                                    const std::map<std::string, std::int32_t>& after)
+{
+    std::vector<TrunkItem> out;
+    for (const auto& [item, amount] : after)
+    {
+        const auto it = before.find(item);
+        const std::int32_t had = it == before.end() ? 0 : it->second;
+        if (amount > had && !item.empty())
+        {
+            out.push_back(TrunkItem{item, amount - had});
+        }
+    }
+    return out;
+}
+
 TrunkLock merge_lock(const TrunkLock& host, const TrunkLock& reported)
 {
     return TrunkLock{std::min(host.picks, reported.picks), host.locked && reported.locked};
@@ -96,6 +169,16 @@ bool TrunkHost::grant(const TrunkLootMsg& current)
         return false;
     }
     m_looted.insert(current.vehicle);
+    return true;
+}
+
+bool TrunkHost::grant_open(NetId trunk)
+{
+    if (trunk == k_no_entity || looted(trunk))
+    {
+        return false;
+    }
+    m_looted.insert(trunk);
     return true;
 }
 

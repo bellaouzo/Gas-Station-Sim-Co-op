@@ -141,6 +141,14 @@ const char* known_name(MsgType type)
         return "VehiclePose";
     case MsgType::DuneStage:
         return "DuneStage";
+    case MsgType::VehicleFuel:
+        return "VehicleFuel";
+    case MsgType::VehicleFuelDelta:
+        return "VehicleFuelDelta";
+    case MsgType::KeyPickupTaken:
+        return "KeyPickupTaken";
+    case MsgType::KeyPickups:
+        return "KeyPickups";
     case MsgType::WorldToggles:
         return "WorldToggles";
     case MsgType::LitterSpawn:
