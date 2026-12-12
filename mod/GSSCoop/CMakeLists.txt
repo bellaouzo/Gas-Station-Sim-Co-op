@@ -230,6 +230,7 @@ add_library(${TARGET} SHARED
     src/game/items/ToolCarry.cpp
     src/game/items/ToolHand.cpp
     src/game/items/ToolMeshes.cpp
+    src/game/items/ToolPartPool.cpp
 
     src/game/maintenance/BinReceive.cpp
     src/game/maintenance/BinShare.cpp

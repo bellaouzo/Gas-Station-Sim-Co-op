@@ -44,6 +44,11 @@ struct Background
     bool started{};
 };
 
+void log_background(const std::string& path, double took)
+{
+    log_info("perf", std::format("loaded {} in the background in {:.0f} ms", path, took * 1000.0));
+}
+
 std::set<std::string> g_failed;
 std::map<std::string, Background> g_background;
 std::int32_t g_next_uuid = k_first_uuid;
@@ -68,21 +73,22 @@ bool done_loading(UObject* obj)
     return true;
 }
 
-// LoadClassAsset is a latent Blueprint node. The world holds the action, and the action holds the
-// load's handle until the class is in.
-bool start_background(UWorld* world, const std::string& path)
+// LoadAsset and LoadAssetClass are the latent Blueprint nodes "Async Load Asset" and "Async Load Class
+// Asset". The world holds the action, and the action holds the load's handle until the asset is in.
+bool start_background(UWorld* world, const std::string& path, bool as_class)
 {
-    FunctionCall load(kismet(), STR("LoadClassAsset"));
+    FunctionCall load(kismet(), as_class ? STR("LoadAssetClass") : STR("LoadAsset"));
     RawLatentInfo latent;
     latent.uuid = g_next_uuid++;
     latent.target = world;
     const bool ok = world && load.set<UObject*>("WorldContextObject", world) &&
-                    load.set<RawSoftPtr>("AssetClass", soft_ptr(widen(path))) &&
+                    load.set<RawSoftPtr>(as_class ? "AssetClass" : "Asset", soft_ptr(widen(path))) &&
                     load.set<RawLatentInfo>("LatentInfo", latent) && load.invoke();
     if (!ok && !std::exchange(g_background_logged, true))
     {
-        log_warn("perf", "can't load classes in the background (KismetSystemLibrary:LoadClassAsset); replicas "
-                         "load theirs on the game thread");
+        log_warn("perf", std::format("can't load assets in the background (KismetSystemLibrary:{}); they load on "
+                                     "the game thread",
+                                     as_class ? "LoadAssetClass" : "LoadAsset"));
     }
     return ok;
 }
@@ -113,12 +119,19 @@ UObject* load_blocking(const std::string& path, bool as_class)
     return obj;
 }
 
-bool class_ready(UWorld* world, const std::string& path, double now)
+bool asset_ready(UWorld* world, const std::string& path, double now, bool as_class)
 {
-    UObject* cls = find_object(path);
-    if (cls && done_loading(cls))
+    UObject* obj = find_object(path);
+    if (obj && done_loading(obj))
     {
-        g_background.erase(path);
+        if (const auto it = g_background.find(path); it != g_background.end())
+        {
+            if (it->second.started)
+            {
+                log_background(path, now - it->second.since);
+            }
+            g_background.erase(it);
+        }
         return true;
     }
     if (g_failed.contains(path))
@@ -128,9 +141,16 @@ bool class_ready(UWorld* world, const std::string& path, double now)
     auto [it, added] = g_background.try_emplace(path, Background{now, false});
     if (added)
     {
-        it->second.started = start_background(world, path);
+        it->second.started = start_background(world, path, as_class);
     }
-    return !it->second.started || now - it->second.since >= k_wait_limit;
+    if (it->second.started && now - it->second.since >= k_wait_limit)
+    {
+        log_warn("perf",
+                 std::format("{} still loading after {:.0f} s; finishing it on the game thread", path, k_wait_limit));
+        g_background.erase(it);
+        return true;
+    }
+    return !it->second.started;
 }
 
 void clear_asset_loads()
