@@ -2,6 +2,7 @@
 
 #include "common/Platform.h"
 #include "core/DumpText.h"
+#include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 
 #include <exception>
@@ -147,6 +148,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
     m_part_puppets = m_profile.add_part("PuppetManager");
     m_part_entities = m_profile.add_part("EntityRegistry");
     m_part_sending = m_profile.add_part("sending");
+    m_part_hooks = m_profile.add_part("hook callbacks");
     for (Entry& e : m_list)
     {
         e.system->routes(m_router);
@@ -170,6 +172,7 @@ std::vector<NameTag> SyncSystems::name_tags() const
 
 void SyncSystems::install(HookRegistry& hooks, bool suppress_client_logic)
 {
+    m_hooks = &hooks;
     if (suppress_client_logic)
     {
         m_authority.install(hooks);
@@ -201,6 +204,13 @@ void SyncSystems::start(core::Session& session, bool suppressed, double now)
 {
     m_out.clear();
     m_profile.reset();
+    m_window.reset();
+    m_last_tick = 0.0;
+    if (m_hooks)
+    {
+        m_hooks->take_frame();
+        m_hooks->take_window();
+    }
     m_suppressed = suppressed;
     SyncContext ctx = context(session, now);
     m_entities.start(ctx.role);
@@ -263,6 +273,7 @@ std::string SyncSystems::unsaved() const
 
 void SyncSystems::update(RC::Unreal::UWorld* world, RC::Unreal::UObject* local_pawn, double now)
 {
+    const HookRegistry::OwnWork own;
     Lap lap;
     m_puppets.update(world, local_pawn, now);
     m_profile.add(m_part_puppets, lap.take());
@@ -276,6 +287,7 @@ void SyncSystems::update(RC::Unreal::UWorld* world, RC::Unreal::UObject* local_p
 void SyncSystems::tick(core::Session& session, double now)
 {
     SyncContext ctx = context(session, now);
+    const HookRegistry::OwnWork own;
     Lap lap;
     m_entities.tick(now);
     for (const auto& msg : m_entities.take_outgoing())
@@ -290,15 +302,33 @@ void SyncSystems::tick(core::Session& session, double now)
     }
     m_out.flush(session);
     m_profile.add(m_part_sending, lap.take());
+    end_frame(now);
+}
+
+// The hooks' time is the game's calls since the last frame, so it is taken here rather than lapped.
+void SyncSystems::end_frame(double now)
+{
+    const HookRegistry::FrameTime hooks = m_hooks ? m_hooks->take_frame() : HookRegistry::FrameTime{};
+    m_profile.add(m_part_hooks, hooks.seconds);
     if (const auto slow = m_profile.end_frame(now))
     {
         log_info("perf", *slow);
+    }
+    if (m_last_tick > 0.0)
+    {
+        m_window.frame(now, now - m_last_tick, hooks.seconds, hooks.checked);
+    }
+    m_last_tick = now;
+    if (m_window.due(now))
+    {
+        log_info("perf", m_window.report(now, m_hooks ? m_hooks->take_window() : std::vector<core::HookTime>{}));
     }
 }
 
 bool SyncSystems::apply(core::Session& session, const core::SessionEvent& event, double now)
 {
     SyncContext ctx = context(session, now);
+    const HookRegistry::OwnWork own;
     Lap lap;
     bool taken = true;
     if (const auto* r = std::get_if<core::ev::Received>(&event))

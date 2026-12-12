@@ -1,6 +1,7 @@
 #pragma once
 // Every synced game system: hooks installed once, started and stopped with each session, ticked
 // and fed the session's events. Game thread only.
+#include "core/PerfWindow.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/SessionMessages.h"
 #include "core/session/Session.h"
@@ -135,6 +136,7 @@ class SyncSystems
     };
 
     SyncContext context(const core::Session& session, double now);
+    void end_frame(double now);
     void joined(SyncContext& ctx, const core::PlayerInfo& player);
     void left(SyncContext& ctx, const core::ev::RemoteLeft& e);
     // host: sends one player these digest parts again, like joined() does without adding a puppet
@@ -209,6 +211,10 @@ class SyncSystems
     core::TickProfile::Part m_part_entities{};
     core::TickProfile::Part m_part_received{};
     core::TickProfile::Part m_part_sending{};
+    core::TickProfile::Part m_part_hooks{};
+    core::PerfWindow m_window;
+    HookRegistry* m_hooks{};
+    double m_last_tick{};
     bool m_suppressed{};
 };
 

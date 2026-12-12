@@ -1,6 +1,7 @@
 #pragma once
 // Game thread only: declaring, tick() and every callback.
 #include "core/HookTable.h"
+#include "core/PerfWindow.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -108,6 +109,8 @@ struct HookEntry
     std::pair<int, int> native_ids{};
     std::map<std::string, ParamSlot, std::less<>> params;
     bool threw_logged{};
+    std::uint64_t calls{}; // since the last take_window()
+    double seconds{};
 };
 
 class HookRegistry
@@ -137,6 +140,25 @@ class HookRegistry
     void detach_blueprint();
 
     std::size_t active_count() const { return m_table.count(core::HookState::Active); }
+
+    // Callbacks that run while one of these is alive are the mod's own work, already timed by its
+    // caller, so they are left out of the frame's hook time.
+    struct OwnWork
+    {
+        OwnWork();
+        ~OwnWork();
+        OwnWork(const OwnWork&) = delete;
+        OwnWork& operator=(const OwnWork&) = delete;
+    };
+    struct FrameTime
+    {
+        double seconds{};
+        std::uint64_t checked{}; // game calls the hooks looked at
+    };
+    // Since the last call.
+    FrameTime take_frame();
+    // What each hook that ran took since the last call.
+    std::vector<core::HookTime> take_window();
     const core::HookTable& table() const { return m_table; }
 
     bool script_pre(RC::Unreal::UObject* self, RC::Unreal::FFrame& stack);

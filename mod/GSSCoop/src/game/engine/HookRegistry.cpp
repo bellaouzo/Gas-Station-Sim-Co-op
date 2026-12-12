@@ -1,8 +1,10 @@
 #include "HookRegistry.h"
 
 #include "Log.h"
+#include "ObjectLookup.h"
 
 #include <algorithm>
+#include <chrono>
 #include <exception>
 #include <format>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
@@ -27,6 +29,41 @@ const Hook::FCallbackOptions k_options{false, false, STR("GSSCoop"), STR("HookRe
 
 // The script callbacks are captureless, so they reach the registry through this.
 HookRegistry* g_registry = nullptr;
+
+int g_own_work = 0;
+int g_timed_depth = 0; // a callback can call a hooked function itself; only the outer one adds to the frame
+double g_frame_seconds = 0.0;
+std::uint64_t g_checked = 0;
+
+// Times one callback into its hook's totals and, outside the mod's own work, into the frame's.
+class Timed
+{
+  public:
+    explicit Timed(HookEntry& entry) : m_entry(entry), m_start(std::chrono::steady_clock::now()) { ++g_timed_depth; }
+    ~Timed()
+    {
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_start).count();
+        --g_timed_depth;
+        ++m_entry.calls;
+        m_entry.seconds += seconds;
+        if (g_timed_depth == 0 && g_own_work == 0)
+        {
+            g_frame_seconds += seconds;
+        }
+    }
+    Timed(const Timed&) = delete;
+    Timed& operator=(const Timed&) = delete;
+
+  private:
+    HookEntry& m_entry;
+    std::chrono::steady_clock::time_point m_start;
+};
+
+std::string hook_name(const HookEntry& entry)
+{
+    const auto dot = entry.path.rfind('.');
+    return entry.system + " " + (dot == std::string::npos ? entry.path : entry.path.substr(dot + 1));
+}
 
 void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post,
                   void* result = nullptr, FFrame* frame = nullptr);
@@ -84,6 +121,7 @@ void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_
     {
         return;
     }
+    Timed timed(entry);
     try
     {
         HookCall call(entry, self, locals, post, result, frame);
@@ -111,6 +149,7 @@ bool run_block(HookEntry& entry, UObject* self, std::uint8_t* locals)
     {
         return false;
     }
+    Timed timed(entry);
     try
     {
         HookCall call(entry, self, locals, false);
@@ -168,6 +207,39 @@ void native_post(UnrealScriptFunctionCallableContext& ctx, void* data)
 }
 
 } // namespace
+
+HookRegistry::OwnWork::OwnWork()
+{
+    ++g_own_work;
+}
+
+HookRegistry::OwnWork::~OwnWork()
+{
+    --g_own_work;
+}
+
+HookRegistry::FrameTime HookRegistry::take_frame()
+{
+    const FrameTime out{g_frame_seconds, g_checked};
+    g_frame_seconds = 0.0;
+    g_checked = 0;
+    return out;
+}
+
+std::vector<core::HookTime> HookRegistry::take_window()
+{
+    std::vector<core::HookTime> out;
+    for (auto& entry : m_entries)
+    {
+        if (entry->calls > 0)
+        {
+            out.push_back(core::HookTime{hook_name(*entry), entry->calls, entry->seconds});
+        }
+        entry->calls = 0;
+        entry->seconds = 0.0;
+    }
+    return out;
+}
 
 HookRegistry::HookRegistry()
 {
@@ -243,7 +315,7 @@ void HookRegistry::tick(double now)
 void HookRegistry::resolve(core::HookId id, double now)
 {
     HookEntry& entry = *m_entries[id];
-    auto* fn = UObjectGlobals::StaticFindObject<UFunction*>(nullptr, nullptr, widen(entry.path));
+    auto* fn = find_object_as<UFunction>(widen(entry.path));
     if (!fn)
     {
         if (m_table.missing(id, now))
@@ -437,6 +509,7 @@ void HookRegistry::ensure_event_callbacks()
 
 bool HookRegistry::script_pre(UObject* self, FFrame& stack)
 {
+    ++g_checked;
     if (m_script.empty())
     {
         return false;
@@ -484,6 +557,7 @@ void HookRegistry::script_post(UObject* self, FFrame& stack, bool skipped, void*
 
 bool HookRegistry::event_pre(UObject* self, UFunction* function, void* parms)
 {
+    ++g_checked;
     if (m_event.empty())
     {
         return false;

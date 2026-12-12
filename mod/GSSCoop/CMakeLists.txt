@@ -9,6 +9,7 @@ add_library(${TARGET} SHARED
     src/core/DumpText.cpp
     src/core/HookTable.cpp
     src/core/TickProfile.cpp
+    src/core/PerfWindow.cpp
     src/core/Layout.cpp
     src/core/LogCategories.cpp
     src/core/LossModel.cpp
