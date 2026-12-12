@@ -33,6 +33,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Thrown items land where the thrower's did:** a copy of another player's dropped or thrown item now settles on their rest pose instead of the last streamed one, and one whose owner has sent no pose for 5 s falls to the ground.
 - **Dennis kept coming back on clients:** after he left, the host's game still listed him until it cleaned up, so clients got a new Dennis every second, each with a laugh. Each Dennis now has one id for his life, and a client hears his laugh and lines once, when the host's Dennis makes them.
 - **Heavy stutters in co-op:** looking up a game object that isn't loaded no longer scans every object in the game, which hooks still waiting for their Blueprint did every 2 s. The host's customers and cars now load their classes in the background and appear one per frame, instead of stalling a client for up to 200 ms each. Every 30 s the log reports the frame rate, the time spent in the mod's hooks and any slow asset load.
+- **More stutters fixed:** the host's customers and cars now really load in the background (the first try called a function that doesn't exist), other players' held tools load in the background and are reused, and class lookups, name tag text sizes and a closed Host tools tab no longer cause periodic hitches. The perf log names the hook behind a slow frame.
 - **A host in a new game could send an old, unrelated save** when its world hadn't saved yet.
 
 ## [0.4.0-alpha] - 2026-12-11
