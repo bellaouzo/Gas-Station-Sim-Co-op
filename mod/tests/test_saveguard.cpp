@@ -1,9 +1,11 @@
 #include "Check.h"
 #include "platform/SaveGuard.h"
+#include "platform/WorldSave.h"
 
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -128,6 +130,35 @@ TEST(saveguard_session_saves_are_set_aside_and_originals_put_back)
     CHECK(!fs::exists(d.saves / "AutoSave7_DM.sav"));
     CHECK_EQ(read(d.saves / "GSS_Stats_0.sav"), std::string("stats+1"));
     CHECK_EQ(count_files(guard.set_aside_root()), std::size_t{3});
+}
+
+TEST(saveguard_covers_the_slot_a_joiner_loads_the_host_world_from)
+{
+    const std::string host = "host world";
+    const auto data = std::span(reinterpret_cast<const std::uint8_t*>(host.data()), host.size());
+    for (const bool own_saves : {true, false})
+    {
+        Dirs d(own_saves ? "join-slot" : "join-slot-none");
+        if (own_saves)
+        {
+            write(d.saves / "AutoSave2_DM.sav", "mine");
+            write(d.saves / "SaveSlots.sav", "slots");
+        }
+        SaveGuard guard(d.saves, d.backup);
+        CHECK(guard.arm().ok);
+        const auto written = gsscoop::platform::write_host_save(d.saves, data, "AutoSave9_DM.sav");
+        CHECK(written.error.empty() && is_world_save(written.slot + ".sav"));
+
+        const auto r = guard.restore();
+        CHECK(r.ok);
+        CHECK(!fs::exists(d.saves / "AutoSave9_DM.sav"));
+        CHECK_EQ(r.set_aside, own_saves ? 2 : 1);
+        if (own_saves)
+        {
+            CHECK_EQ(read(d.saves / "AutoSave2_DM.sav"), std::string("mine"));
+            CHECK_EQ(read(d.saves / "SaveSlots.sav"), std::string("slots"));
+        }
+    }
 }
 
 TEST(saveguard_rearming_keeps_the_first_backup)

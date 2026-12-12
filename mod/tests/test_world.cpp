@@ -309,15 +309,29 @@ TEST(world_pick_host_save)
     // nothing written since the load: the slot that was loaded, however the game named it
     CHECK(platform::pick_host_save(d.dir, loaded_at, "GameSave_5_DM")->filename() == "GameSave_5_DM.sav");
     CHECK(platform::pick_host_save(d.dir, loaded_at, "C:\\x\\gamesave_5_dm.sav")->filename() == "GameSave_5_DM.sav");
-    CHECK(platform::pick_host_save(d.dir, loaded_at, "")->filename() == "AutoSave3_DM.sav");
+    // a new game that hasn't saved: an older file is another world, so nothing
+    CHECK(!platform::pick_host_save(d.dir, loaded_at, "").has_value());
+    CHECK(!platform::pick_host_save(d.dir, loaded_at, "GameSave_9_DM").has_value());
 
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
     d.write("AutoSave4_DM.sav", "autosave of this world");
     CHECK(platform::pick_host_save(d.dir, loaded_at, "GameSave_5_DM")->filename() == "AutoSave4_DM.sav");
+    CHECK(platform::pick_host_save(d.dir, loaded_at, "")->filename() == "AutoSave4_DM.sav");
     CHECK(!platform::pick_host_save(d.dir / "missing", loaded_at, "").has_value());
 }
 
-TEST(world_write_over_saves_of_the_same_level)
+TEST(world_join_slot_is_the_hosts_file_when_it_is_a_world_save)
+{
+    CHECK_EQ(platform::join_slot_name("AutoSave12_DM.sav"), std::string("AutoSave12_DM"));
+    CHECK_EQ(platform::join_slot_name("GameSave_5_DM.sav"), std::string("GameSave_5_DM"));
+    CHECK_EQ(platform::join_slot_name("Odd_PI.sav"), std::string("AutoSave1_PI"));
+    CHECK_EQ(platform::join_slot_name("SaveSlots.sav"), std::string("AutoSave1_DM"));
+    CHECK_EQ(platform::join_slot_name("..\\AutoSave1_DM.sav"), std::string("AutoSave1_DM"));
+    CHECK_EQ(platform::join_slot_name("AutoSave..1_DM.sav"), std::string("AutoSave1_DM"));
+    CHECK_EQ(platform::join_slot_name(""), std::string("AutoSave1_DM"));
+}
+
+TEST(world_write_host_save_as_its_slot_and_over_the_same_level)
 {
     SaveDir d("write");
     d.write("SaveSlots.sav", "slots");
@@ -327,15 +341,74 @@ TEST(world_write_over_saves_of_the_same_level)
     const std::string host = "host world";
     const auto data = std::span(reinterpret_cast<const std::uint8_t*>(host.data()), host.size());
 
-    const auto written = platform::write_over_world_saves(d.dir, data, "AutoSave12_DM.sav");
+    const auto written = platform::write_host_save(d.dir, data, "AutoSave12_DM.sav");
     CHECK(written.error.empty());
-    CHECK_EQ(written.files, 2);
+    CHECK_EQ(written.slot, std::string("AutoSave12_DM"));
+    CHECK_EQ(written.files, 3);
+    CHECK_EQ(d.read("AutoSave12_DM.sav"), host);
     CHECK_EQ(d.read("AutoSave1_DM.sav"), host);
     CHECK_EQ(d.read("GameSave_2_DM.sav"), host);
     CHECK_EQ(d.read("AutoSave1_PI.sav"), std::string("island"));
     CHECK_EQ(d.read("SaveSlots.sav"), std::string("slots"));
 
-    CHECK(!platform::write_over_world_saves(d.dir, data, "AutoSave1_XX.sav").error.empty());
+    // the slot already there is written once
+    CHECK_EQ(platform::write_host_save(d.dir, data, "AutoSave1_DM.sav").files, 3);
     CHECK_EQ(platform::read_save(d.dir / "AutoSave1_DM.sav", 1000).size(), host.size());
     CHECK(platform::read_save(d.dir / "AutoSave1_DM.sav", 3).empty());
+}
+
+TEST(world_write_host_save_without_saves_of_your_own)
+{
+    SaveDir d("fresh");
+    fs::remove_all(d.dir); // a player who never saved may not even have the folder
+    const std::string host = "host world";
+    const auto data = std::span(reinterpret_cast<const std::uint8_t*>(host.data()), host.size());
+    const auto written = platform::write_host_save(d.dir, data, "AutoSave3_DM.sav");
+    CHECK(written.error.empty());
+    CHECK_EQ(written.files, 1);
+    CHECK_EQ(d.read("AutoSave3_DM.sav"), host);
+    CHECK(!platform::has_loadable_save(d.dir)); // no slot list, so the menu's Continue is no fallback
+}
+
+TEST(world_hold_keeps_the_fetch_and_tells_the_client_why)
+{
+    Fetch f;
+    const auto requests = take_of<ev::WorldRequested>(f.host);
+    const PeerId peer = requests.at(0).peer;
+    f.host.session.hold_world(peer, WorldWaitReason::Intro, 40);
+    f.pump();
+    const auto waits = events_of<ev::WorldWait>(f.client_events);
+    CHECK_EQ(waits.size(), std::size_t{1});
+    if (!waits.empty())
+    {
+        CHECK(waits[0].reason == WorldWaitReason::Intro);
+        CHECK_EQ(waits[0].seconds, static_cast<std::uint16_t>(40));
+        CHECK_EQ(waits[0].map, std::string("DemoMapka"));
+    }
+    // held past the stall timeout, with a notice every 5 s, the fetch stays
+    for (double t = 10.0; t < 10.0 + 3 * k_world_stall_timeout; t += 5.0)
+    {
+        f.host.session.tick(t);
+        f.host.session.hold_world(peer, WorldWaitReason::Intro, 10);
+    }
+    CHECK(f.host.transport.disconnects.empty());
+    f.client_events.clear();
+    f.host.session.serve_world(peer, std::make_shared<const Bytes>(pattern(5000)), "AutoSave1_DM.sav");
+    f.pump();
+    CHECK_EQ(events_of<ev::WorldReceived>(f.client_events).size(), std::size_t{1});
+    // once the transfer runs, a late notice is not sent
+    const auto sent = f.host.transport.sent.size();
+    f.host.session.hold_world(peer, WorldWaitReason::Intro, 10);
+    CHECK_EQ(f.host.transport.sent.size(), sent);
+}
+
+TEST(world_hold_is_only_for_fetchers)
+{
+    Node host(Role::Host, "Host", "DemoMapka");
+    const auto answer = say_hello(host, k_first_peer, false);
+    CHECK_EQ(events_of<ev::Welcomed>(answer).size(), std::size_t{1});
+    host.transport.sent.clear();
+    host.session.hold_world(k_first_peer, WorldWaitReason::Intro, 10);
+    host.session.hold_world(k_first_peer + 7, WorldWaitReason::Intro, 10);
+    CHECK(host.transport.sent.empty());
 }

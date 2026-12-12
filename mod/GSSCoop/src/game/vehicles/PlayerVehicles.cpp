@@ -103,7 +103,6 @@ void write_vehicle(UObject* vehicle, const core::VehiclePoseMsg& msg)
     write_float(vehicle, STR("TargetHoldDistance"), msg.target_hold);
     write_float(vehicle, STR("ForwardAxisValue"), msg.forward);
     write_float(vehicle, STR("InputAxisMoveRight"), msg.right);
-    write_float(inventory(vehicle), STR("CurrentFuelCapacity"), msg.fuel);
     if (read_float(vehicle, STR("CurrentOverheat")) != msg.overheat)
     {
         FunctionCall heat(vehicle, STR("SetCurrentOverheat"));
@@ -118,6 +117,35 @@ void write_vehicle(UObject* vehicle, const core::VehiclePoseMsg& msg)
         call_bool(vehicle, STR("SetIsFull"), "bNewValue", full);
         call_bool(vehicle, STR("ShowSand"), "bShowSand", full);
     }
+}
+
+std::optional<VehicleFuel> read_fuel(UObject* vehicle)
+{
+    UObject* inv = inventory(vehicle);
+    const float* level = float_field(inv, STR("CurrentFuelCapacity"));
+    const float* capacity = float_field(inv, STR("MaxFuelCapacity"));
+    if (!level || !capacity)
+    {
+        return std::nullopt;
+    }
+    return VehicleFuel{*level, *capacity};
+}
+
+bool add_fuel(UObject* vehicle, float litres)
+{
+    FunctionCall call(inventory(vehicle), STR("AddFuel"));
+    return call.set<float>("Amount", litres) && call.invoke();
+}
+
+bool set_fuel_capacity(UObject* vehicle, float capacity)
+{
+    float* field = float_field(inventory(vehicle), STR("MaxFuelCapacity"));
+    if (!field)
+    {
+        return false;
+    }
+    *field = capacity;
+    return true;
 }
 
 void hold_still(UObject* vehicle)

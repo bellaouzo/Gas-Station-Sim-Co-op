@@ -32,6 +32,9 @@ class ShelfShare final : public SyncSystem
     void stop() override;
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+    // A catch-up refilling shelves (Q29) is the host's to share; those changes aren't sent.
+    void before_replay(SyncContext& ctx) override;
+    void after_replay(SyncContext& ctx) override;
     std::string dump() const override;
     void dump_state(std::vector<std::string>& out, double now) const override;
 
@@ -55,6 +58,7 @@ class ShelfShare final : public SyncSystem
     RC::Unreal::UClass* item_class(const std::string& path);
     void correct(SyncContext& ctx, core::PlayerId to, core::NetId id, RC::Unreal::UObject* shelf,
                  const std::string& item);
+    void poll_shelves(SyncContext& ctx, const std::set<core::NetId>& skip);
     // returns the shelves it read, so the poll in the same tick can skip them
     std::set<core::NetId> apply_pending(SyncContext& ctx, EntityRegistry& entities, bool all);
 

@@ -66,7 +66,7 @@ std::string hook_name(const HookEntry& entry)
 }
 
 void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post,
-                  void* result = nullptr, FFrame* frame = nullptr);
+                  void* result = nullptr, FFrame* frame = nullptr, UFunction* caller = nullptr);
 
 } // namespace
 
@@ -115,7 +115,7 @@ namespace
 {
 
 void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post, void* result,
-                  FFrame* frame)
+                  FFrame* frame, UFunction* caller)
 {
     if (!fn)
     {
@@ -124,7 +124,7 @@ void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_
     Timed timed(entry);
     try
     {
-        HookCall call(entry, self, locals, post, result, frame);
+        HookCall call(entry, self, locals, post, result, frame, caller);
         fn(call);
     }
     catch (const std::exception& e)
@@ -194,16 +194,25 @@ bool any_blocks(const std::vector<HookEntry*>& entries, UFunction* fn, UObject* 
     return false;
 }
 
+// From bytecode a native gets its caller's frame; through ProcessEvent, a frame of its own.
+UFunction* bytecode_caller(HookEntry& entry, FFrame& stack)
+{
+    UFunction* node = stack.Node();
+    return node == entry.function ? nullptr : node;
+}
+
 void native_pre(UnrealScriptFunctionCallableContext& ctx, void* data)
 {
     auto& entry = *static_cast<HookEntry*>(data);
-    run_callback(entry, entry.pre, ctx.Context, ctx.TheStack.Locals(), false);
+    run_callback(entry, entry.pre, ctx.Context, ctx.TheStack.Locals(), false, nullptr, nullptr,
+                 bytecode_caller(entry, ctx.TheStack));
 }
 
 void native_post(UnrealScriptFunctionCallableContext& ctx, void* data)
 {
     auto& entry = *static_cast<HookEntry*>(data);
-    run_callback(entry, entry.post, ctx.Context, ctx.TheStack.Locals(), true, ctx.RESULT_DECL);
+    run_callback(entry, entry.post, ctx.Context, ctx.TheStack.Locals(), true, ctx.RESULT_DECL, nullptr,
+                 bytecode_caller(entry, ctx.TheStack));
 }
 
 } // namespace
@@ -261,6 +270,7 @@ HookRegistry::~HookRegistry()
     }
     m_script.clear();
     m_event.clear();
+    m_overrides.clear();
     g_registry = nullptr;
 }
 
@@ -274,8 +284,13 @@ std::optional<core::HookId> HookRegistry::block(std::string_view path, std::stri
     return add(path, system, {}, {}, std::move(fn));
 }
 
+std::optional<core::HookId> HookRegistry::block_overrides(std::string_view path, std::string_view system, BlockFn fn)
+{
+    return add(path, system, {}, {}, std::move(fn), true);
+}
+
 std::optional<core::HookId> HookRegistry::add(std::string_view path, std::string_view system, HookFn pre, HookFn post,
-                                              BlockFn block)
+                                              BlockFn block, bool overrides)
 {
     if (!core::parse_hook_path(path))
     {
@@ -290,6 +305,7 @@ std::optional<core::HookId> HookRegistry::add(std::string_view path, std::string
     entry->pre = std::move(pre);
     entry->post = std::move(post);
     entry->block = std::move(block);
+    entry->overrides = overrides;
     m_entries.push_back(std::move(entry));
     return id;
 }
@@ -345,13 +361,18 @@ void HookRegistry::resolve(core::HookId id, double now)
         {
             attach_event(entry);
         }
+        if (ok && entry.block && entry.overrides && !attach_overrides(entry))
+        {
+            entry.overrides = false;
+        }
     }
     if (ok)
     {
         m_table.resolved(id);
-        const char* kind = !entry.native ? "Blueprint"
-                           : entry.block ? "native, blockable only through ProcessEvent"
-                                         : "native";
+        const char* kind = !entry.native     ? "Blueprint"
+                           : entry.overrides ? "native, blockable through ProcessEvent and in Blueprint overrides"
+                           : entry.block     ? "native, blockable only through ProcessEvent"
+                                             : "native";
         log_info("hooks", std::format("{}: hooked '{}' ({})", entry.system, entry.path, kind));
     }
     else
@@ -404,6 +425,52 @@ void HookRegistry::attach_event(HookEntry& entry)
     m_event[entry.function].push_back(&entry);
 }
 
+bool HookRegistry::attach_overrides(HookEntry& entry)
+{
+    if (!UObject::ProcessLocalScriptFunctionInternal.is_ready())
+    {
+        log_error("hooks", std::format("{}: can't block Blueprint overrides of '{}': ProcessLocalScriptFunction "
+                                       "was not found by UE4SS",
+                                       entry.system, entry.path));
+        return false;
+    }
+    ensure_script_callbacks();
+    m_overrides[entry.function].push_back(&entry);
+    m_override_of.clear();
+    return true;
+}
+
+// A Blueprint override's SuperStruct is the function it overrides. The name and class check covers an
+// override whose chain doesn't lead there.
+UFunction* HookRegistry::overridden_native(UFunction* fn)
+{
+    if (const auto it = m_override_of.find(fn); it != m_override_of.end())
+    {
+        return it->second;
+    }
+    UFunction* found = nullptr;
+    int depth = 0;
+    for (UStruct* s = fn->GetSuperStruct(); s && !found && depth < 16; s = s->GetSuperStruct(), ++depth)
+    {
+        if (m_overrides.contains(static_cast<UFunction*>(s)))
+        {
+            found = static_cast<UFunction*>(s);
+        }
+    }
+    auto* owner = static_cast<UStruct*>(fn->GetOuterPrivate());
+    for (auto it = m_overrides.begin(); !found && owner && it != m_overrides.end(); ++it)
+    {
+        auto* native_owner = static_cast<UStruct*>(it->first->GetOuterPrivate());
+        if (it->first != fn && native_owner && fn->GetFName().Equals(it->first->GetFName()) &&
+            owner->IsChildOf(native_owner))
+        {
+            found = it->first;
+        }
+    }
+    m_override_of.emplace(fn, found);
+    return found;
+}
+
 void HookRegistry::detach(HookEntry& entry)
 {
     auto& map = entry.native ? m_event : m_script;
@@ -414,6 +481,15 @@ void HookRegistry::detach(HookEntry& entry)
         {
             map.erase(it);
         }
+    }
+    if (auto it = m_overrides.find(entry.function); it != m_overrides.end())
+    {
+        std::erase(it->second, &entry);
+        if (it->second.empty())
+        {
+            m_overrides.erase(it);
+        }
+        m_override_of.clear();
     }
     // UE4SS stores native hooks on the UFunction itself, so a dead native has nothing left to unregister.
     entry.function = nullptr;
@@ -445,6 +521,7 @@ void HookRegistry::detach_blueprint()
 
 void HookRegistry::detach_blueprint_now()
 {
+    m_override_of.clear();
     std::size_t count = 0;
     for (auto& entry : m_entries)
     {
@@ -510,11 +587,22 @@ void HookRegistry::ensure_event_callbacks()
 bool HookRegistry::script_pre(UObject* self, FFrame& stack)
 {
     ++g_checked;
+    UFunction* fn = stack.Node();
+    if (!m_overrides.empty())
+    {
+        if (UFunction* native = overridden_native(fn))
+        {
+            Dispatch dispatch(m_dispatching);
+            if (any_blocks(m_overrides[native], native, self, stack.Locals()))
+            {
+                return true;
+            }
+        }
+    }
     if (m_script.empty())
     {
         return false;
     }
-    UFunction* fn = stack.Node();
     auto it = m_script.find(fn);
     if (it == m_script.end())
     {

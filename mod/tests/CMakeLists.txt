@@ -41,6 +41,7 @@ add_executable(GSSCoopTests
     test_steam_lobby.cpp
     test_multitransport.cpp
     test_world.cpp
+    test_intro.cpp
     test_config.cpp
     test_mirror.cpp
     test_logfiles.cpp
@@ -68,6 +69,7 @@ add_executable(GSSCoopTests
     test_lottery.cpp
     test_popularity.cpp
     test_quest.cpp
+    test_story.cpp
     test_challenge_sync.cpp
     test_bins.cpp
     test_register_totals.cpp
@@ -80,6 +82,7 @@ add_executable(GSSCoopTests
     test_perf_window.cpp
     test_dennis.cpp
     test_map_purchase.cpp
+    test_garbage_order.cpp
     test_purchase_refusal.cpp
     test_placing.cpp
     test_trunk.cpp
@@ -105,6 +108,9 @@ add_executable(GSSCoopTests
     test_lossy_session.cpp
     test_lossy_transport.cpp
     test_garage.cpp
+    test_loan.cpp
+    test_vehicle_fuel.cpp
+    test_key_pickup.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
@@ -119,6 +125,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/protocol/Protocol.cpp"
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"
     "${COOP_SRC}/core/session/Actions.cpp"
+    "${COOP_SRC}/core/session/IntroState.cpp"
     "${COOP_SRC}/core/session/NetStats.cpp"
     "${COOP_SRC}/core/session/Outbox.cpp"
     "${COOP_SRC}/core/session/RejoinRetry.cpp"
@@ -153,10 +160,13 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/FuelOrderSync.cpp"
     "${COOP_SRC}/core/sync/FuelTankSync.cpp"
     "${COOP_SRC}/core/sync/GarageSync.cpp"
+    "${COOP_SRC}/core/sync/GarbageOrder.cpp"
     "${COOP_SRC}/core/sync/Interpolator.cpp"
     "${COOP_SRC}/core/sync/ItemMotion.cpp"
     "${COOP_SRC}/core/sync/ItemTable.cpp"
+    "${COOP_SRC}/core/sync/KeyPickupSync.cpp"
     "${COOP_SRC}/core/sync/LitterSync.cpp"
+    "${COOP_SRC}/core/sync/LoanSync.cpp"
     "${COOP_SRC}/core/sync/LockTable.cpp"
     "${COOP_SRC}/core/sync/MailListSync.cpp"
     "${COOP_SRC}/core/sync/MailSync.cpp"
@@ -178,6 +188,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/StatsSync.cpp"
     "${COOP_SRC}/core/sync/StockReplica.cpp"
     "${COOP_SRC}/core/sync/StockSync.cpp"
+    "${COOP_SRC}/core/sync/StorySync.cpp"
     "${COOP_SRC}/core/sync/TankerHoseSync.cpp"
     "${COOP_SRC}/core/sync/ToggleSync.cpp"
     "${COOP_SRC}/core/sync/LotterySync.cpp"
@@ -187,6 +198,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/TrunkSync.cpp"
     "${COOP_SRC}/core/sync/UnlockSync.cpp"
     "${COOP_SRC}/core/sync/VehicleCall.cpp"
+    "${COOP_SRC}/core/sync/VehicleFuelSync.cpp"
     "${COOP_SRC}/core/sync/VehicleStates.cpp"
     "${COOP_SRC}/core/sync/WallPaintSync.cpp"
     "${COOP_SRC}/core/sync/WallSwapSync.cpp"

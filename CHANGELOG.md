@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 39.
+
+### Added
+- **Host: new game:** the Host co-op list starts a new game and hosts it from the intro. Friends who join while the host's intro plays start a new game themselves and watch the same intro, then load the host's world. Protocol 39 (`WorldWait`).
+- **Station power:** the generator is the host's. A client's click is made by the host, and every machine powers on through the game's own power event (toggle row 8).
+- **Garbage truck orders:** a client's order on the PC is made by the host, which queues its truck and tells its quests (action 190).
+- **Prologue loan:** the host's credits and loan deadline show for everyone, and a client paying the loan on the PC is paid by the host once. Only the host can take a new loan (`LoanState`, action 180).
+- **Story moments:** phone calls play for every player, the booth rings for everyone, the quest 32 biker scene plays for every player, and the VIP's quest marker shows on clients (`StoryCue`, `StoryState`).
+- **Key items for everyone:** when one player picks up the tutorial's jerry can, lockpick or warehouse key, every player gets one and the pickup disappears everywhere (`KeyPickupTaken`, `KeyPickups`).
+- **Rudy's fuel is shared:** the host owns it, a client's driving and pours count on the host, and everyone sees the same level (`VehicleFuel`, `VehicleFuelDelta`).
+- **The tutorial trunk (quest 24):** a client can open it; the host opens its copy so the quest counts, and the loot goes to the client.
+- **Story events on clients:** the station power event, the loan deadline and the first employee offers that quests start now exist on clients too.
+
+### Changed
+- **Joining no longer needs a save of your own:** the host's save is loaded directly, like F9; the menu's Continue is the fallback.
+- **Purchases made for a client count for quests:** sectors and outdoor decorations a client buys now fire the host's quest and challenge events, and the decorations-bought stat goes to the buyer.
+
+### Fixed
+- **Clients ran ahead in the tutorial:** many tutorial steps finish from their own Blueprint code, which got past the client's block, so a client finished steps alone and the host stalled. Every such finish is now blocked or reported to the host.
+- **Paid twice when a client caught up:** quest steps that pay or refill shelves in their own code (quests 29 and 32) no longer send that money or stock to the host again.
+- **Counted twice:** emptying bins, sweeping footprints, Dennis, setting up shelves and collecting the loan are counted by the host only.
+- **Quest cutscenes cut short on clients:** the generator and open-sign sequences now play to the end before a client catches up.
+- **Duplicate graffiti in the Dennis quest:** a client no longer sprays its own set next to the host's.
+- **Pouring a jerry can into Rudy didn't fuel it:** the other player's game wrote its own empty tank back with Rudy's pose, so a pour was lost on both machines. Vehicle poses no longer carry fuel that is applied.
+- **A host in a new game could send an old, unrelated save** when its world hadn't saved yet.
+
 ## [0.4.0-alpha] - 2026-12-11
 
 Walls, windows, doors and pillars swapped with the hammer and Dennis the graffiti artist are now shared, graffiti shows at the host's size, and syncing is smoother: steadier movement, polls spread over frames and better LAN connections. Protocol 38, so every player needs 0.4.0-alpha.

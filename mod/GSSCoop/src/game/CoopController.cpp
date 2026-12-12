@@ -53,6 +53,7 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
     m_ui.install(m_hooks, m_config.show_overlay, m_config.name_tags, m_config.path.parent_path().parent_path() / "ui");
     m_menu.install(m_hooks);
     m_save_share.install(m_hooks);
+    m_intro.install(m_hooks);
     m_hooks.block(k_quick_load, "save", [this](HookCall&) {
         const bool client = m_session && m_session->role() == core::Role::Client;
         if (client)
@@ -89,6 +90,7 @@ void CoopController::tick()
     const double now = platform::now_seconds();
     m_hooks.tick(now);
     m_net.tick(now);
+    tick_intro(now);
     handle_requests(now);
     handle_commands(now);
     handle_lobby(now);
@@ -249,6 +251,7 @@ void CoopController::stop(std::string_view reason, core::LeaveReason why, bool k
     m_session_map.clear();
     m_host_code.clear();
     m_world_waits.clear();
+    m_save_after_intro = m_save_retried = false;
     log_info("session", std::format("session ended ({})", reason));
     if (was_client)
     {
@@ -292,6 +295,8 @@ void CoopController::on_load_map(std::wstring_view map)
     m_hooks.detach_blueprint();
     m_menu.forget();
     m_save_share.on_load_map();
+    m_intro.on_load_map();
+    m_host_new_game = false;
     m_sync.on_load_map();
     if (m_tools)
     {
@@ -415,37 +420,6 @@ void CoopController::return_to_menu(bool joined, double now)
     m_ui.toast("Return to the main menu: this world is the host's and won't be saved", now, core::ToastKind::Error);
 }
 
-void CoopController::serve_world(core::PeerId peer, const std::string& name, double now)
-{
-    log_info("session", std::format("{} is loading your world before joining; saving it first", name));
-    m_ui.toast(name + " is loading your world...", now);
-    m_world_waits.emplace_back(peer, name);
-    RC::Unreal::UObject* context = m_local.pawn(now);
-    m_save_share.save_now(context ? context : m_local.world(now), now);
-    serve_waiting_worlds(now);
-}
-
-void CoopController::serve_waiting_worlds(double now)
-{
-    if (m_world_waits.empty() || m_save_share.saving(now))
-    {
-        return;
-    }
-    std::string error;
-    const auto save = m_save_share.load(error);
-    for (const auto& [peer, name] : std::exchange(m_world_waits, {}))
-    {
-        if (save)
-        {
-            m_session->serve_world(peer, save->data, save->file);
-            continue;
-        }
-        log_error("session",
-                  std::format("can't send {} your save ({}); save the game once and try again", name, error));
-        m_session->refuse_world(peer, "the host has no save to send (" + error + "); the host should save once");
-    }
-}
-
 void CoopController::handle_commands(double now)
 {
     const auto save = [&](const wchar_t* section, const wchar_t* key, const std::string& value) {
@@ -548,12 +522,13 @@ void CoopController::update_ui(double now)
     }
     if (m_world_join.busy())
     {
-        const auto progress = m_world_join.progress();
+        const auto progress = m_world_join.progress(now);
         status.mode = Mode::Joining;
         status.stage = progress.stage;
         status.progress = progress.fraction;
         status.received = progress.received;
         status.total = progress.total;
+        status.wait_seconds = progress.wait_seconds;
     }
     else if (m_lobby_wait && !m_session)
     {

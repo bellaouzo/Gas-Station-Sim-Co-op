@@ -9,12 +9,14 @@
 #include <optional>
 #include <set>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace gsscoop::core
 {
 
-// A client opened a replica's trunk; the entity is the car's id. Accepted once per trunk.
+// A client opened a replica's trunk; the entity is the car's id, or a level trunk's entity id. Accepted once
+// per trunk. For a level trunk the reply carries encode_level_loot.
 inline constexpr ActionId k_action_trunk_loot = 80;
 // A client's lockpicking changed a replica's lock; the entity is the car's id, args from encode_trunk_lock.
 inline constexpr ActionId k_action_trunk_lock = 81;
@@ -37,6 +39,24 @@ TrunkLootMsg emptied(TrunkLootMsg trunk);
 // A client's lockpicking can use up picks and open the lock, never give picks back or lock it again.
 TrunkLock merge_lock(const TrunkLock& host, const TrunkLock& reported);
 
+inline constexpr std::size_t k_max_level_loot = 64;
+
+// A level trunk the host opened for a client: the items the game's open gave the host's player, and the
+// trunk's cards. Both go to the client's player; the money stays in the shared wallet.
+struct LevelLoot
+{
+    std::vector<TrunkItem> items;
+    std::vector<TrunkItem> cards;
+
+    bool operator==(const LevelLoot&) const = default;
+};
+
+Bytes encode_level_loot(const LevelLoot& loot);
+std::optional<LevelLoot> decode_level_loot(std::span<const std::uint8_t> data);
+// What an inventory gained between two readings.
+std::vector<TrunkItem> items_gained(const std::map<std::string, std::int32_t>& before,
+                                    const std::map<std::string, std::int32_t>& after);
+
 class TrunkHost
 {
   public:
@@ -49,6 +69,8 @@ class TrunkHost
 
     // First one wins: false if the trunk was looted already or holds nothing.
     bool grant(const TrunkLootMsg& current);
+    // A level trunk: its open gives loot of its own (the tutorial trunk adds a painting), so only once.
+    bool grant_open(NetId trunk);
     // The host's own player opened it.
     void mark_looted(NetId vehicle) { m_looted.insert(vehicle); }
     bool looted(NetId vehicle) const { return m_looted.contains(vehicle); }

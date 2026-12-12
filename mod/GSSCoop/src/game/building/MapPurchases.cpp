@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstring>
 #include <Unreal/Engine/UDataTable.hpp>
+#include <Unreal/FText.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -28,11 +29,14 @@ using namespace RC::Unreal;
 
 // FUnblockMapStruct (GSS2.hpp), the DT_Cameras row.
 constexpr std::size_t k_row_size = 0x70;
+constexpr std::size_t k_row_sector = 0x08; // FText
 constexpr std::size_t k_row_price = 0x50;
 constexpr std::size_t k_row_tag = 0x54;
 constexpr std::size_t k_row_min_level = 0x5C;
 constexpr std::size_t k_row_dlc = 0x60;
+constexpr std::size_t k_row_camera_type = 0x61; // ECameraType
 constexpr std::size_t k_row_blueprints = 0x64;
+constexpr std::size_t k_row_interactable = 0x68;
 // UCampersDataAsset.Campers is TArray<FCamperStruct>.
 constexpr std::size_t k_camper_map = 0x28;
 constexpr std::size_t k_camper_level = 0x30;
@@ -83,30 +87,45 @@ UObject* player_state()
 
 } // namespace
 
-bool MapPurchases::read_row(core::MapOffer& offer, double now)
+const std::uint8_t* MapPurchases::find_row(const std::string& map, double now)
 {
     UObject* settings = m_buildings.singleton(L"GSSWorldSettings", now);
     UObject* table = k_cameras_table.object(settings);
     if (!table || !is_a(table, L"DataTable"))
     {
-        return false;
+        return nullptr;
     }
     auto* data = static_cast<UDataTable*>(table);
     UScriptStruct* row_struct = data->GetRowStruct();
     if (!row_struct || static_cast<std::size_t>(row_struct->GetPropertiesSize()) < k_row_size)
     {
-        return false;
+        return nullptr;
     }
-    const FName key = to_name(offer.map);
-    const std::uint8_t* row = nullptr;
+    const FName key = to_name(map);
     for (const auto& pair : data->GetRowMap())
     {
         if (pair.Key == key)
         {
-            row = pair.Value;
-            break;
+            return pair.Value;
         }
     }
+    return nullptr;
+}
+
+std::optional<MapRowKind> MapPurchases::row_kind(const std::string& map, double now)
+{
+    const std::uint8_t* row = find_row(map, now);
+    if (!row)
+    {
+        return std::nullopt;
+    }
+    return MapRowKind{narrow(reinterpret_cast<const FText*>(row + k_row_sector)->ToString()), row[k_row_camera_type],
+                      row[k_row_interactable] != 0};
+}
+
+bool MapPurchases::read_row(core::MapOffer& offer, double now)
+{
+    const std::uint8_t* row = find_row(offer.map, now);
     if (!row)
     {
         return false;

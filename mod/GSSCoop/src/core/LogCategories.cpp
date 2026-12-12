@@ -32,6 +32,7 @@ constexpr SubsystemCat k_subsystems[] = {
     {"register", LogCat::Maintenance}, {"mail", LogCat::Quests},
     {"workers", LogCat::Customers},    {"carwash", LogCat::Maintenance},
     {"unlocks", LogCat::Quests},       {"vehicles", LogCat::Customers},
+    {"loan", LogCat::Money},
 };
 
 bool same_text(std::string_view a, std::string_view b)

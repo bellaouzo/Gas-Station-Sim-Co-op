@@ -5,7 +5,9 @@
 #include "core/sync/TrunkSync.h"
 
 #include <limits>
+#include <map>
 #include <set>
+#include <string>
 #include <variant>
 
 using namespace gsscoop::core;
@@ -199,4 +201,51 @@ TEST(trunk_client_asks_once_and_opens_once)
     client.clear();
     CHECK(!client.take_open(2));
     CHECK(client.begin_ask(1));
+}
+
+TEST(level_trunk_opens_once_even_when_empty)
+{
+    TrunkHost host;
+    CHECK(host.grant_open(70));
+    CHECK(!host.grant_open(70));
+    CHECK(host.looted(70));
+    CHECK(!host.grant_open(k_no_entity));
+    host.mark_looted(71); // the host's own player opened it
+    CHECK(!host.grant_open(71));
+}
+
+TEST(level_loot_round_trips)
+{
+    const std::string painting =
+        "/Game/Blueprints/Buildings/A_Decoration/InDoorElements/Decorations_Wall/Decoration_DustBowlPainting."
+        "Decoration_DustBowlPainting_C";
+    const LevelLoot loot{{TrunkItem{painting, 1}, TrunkItem{k_chips, 3}}, {TrunkItem{k_card, 1}}};
+    const auto back = decode_level_loot(encode_level_loot(loot));
+    CHECK(back.has_value() && *back == loot);
+    const auto empty = decode_level_loot(encode_level_loot(LevelLoot{}));
+    CHECK(empty.has_value() && empty->items.empty() && empty->cards.empty());
+}
+
+TEST(level_loot_rejects_bad_bytes)
+{
+    Bytes bytes = encode_level_loot(LevelLoot{{TrunkItem{k_chips, 2}}, {}});
+    Bytes padded = bytes;
+    padded.push_back(0);
+    CHECK(!decode_level_loot(padded).has_value());
+    bytes.pop_back();
+    CHECK(!decode_level_loot(bytes).has_value());
+    CHECK(!decode_level_loot(encode_level_loot(LevelLoot{{TrunkItem{k_chips, 0}}, {}})).has_value());
+    CHECK(!decode_level_loot(encode_level_loot(LevelLoot{{TrunkItem{"", 1}}, {}})).has_value());
+    CHECK(!decode_level_loot(Bytes{}).has_value());
+}
+
+TEST(level_loot_takes_what_the_inventory_gained)
+{
+    const std::map<std::string, std::int32_t> before{{k_chips, 3}, {k_card, 1}};
+    const std::map<std::string, std::int32_t> after{{k_chips, 5}, {k_card, 1}, {"/Game/P.P_C", 1}};
+    const auto got = items_gained(before, after);
+    CHECK(got.size() == 2);
+    CHECK(got[0] == (TrunkItem{k_chips, 2}));
+    CHECK(got[1] == (TrunkItem{"/Game/P.P_C", 1}));
+    CHECK(items_gained(after, before).empty());
 }

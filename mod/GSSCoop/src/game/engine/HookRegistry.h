@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <map>
 #include <memory>
@@ -32,8 +33,9 @@ class HookCall
 {
   public:
     HookCall(HookEntry& entry, RC::Unreal::UObject* self, std::uint8_t* locals, bool post, void* result = nullptr,
-             RC::Unreal::FFrame* frame = nullptr)
-        : m_entry(entry), m_self(self), m_locals(locals), m_post(post), m_result(result), m_frame(frame)
+             RC::Unreal::FFrame* frame = nullptr, RC::Unreal::UFunction* caller = nullptr)
+        : m_entry(entry), m_self(self), m_locals(locals), m_post(post), m_result(result), m_frame(frame),
+          m_caller(caller)
     {
     }
 
@@ -45,6 +47,21 @@ class HookCall
     // frame, where by-ref arguments live (FindOutParamValueAddress); natives give none.
     std::uint8_t* locals() const { return m_locals; }
     RC::Unreal::FFrame* frame() const { return m_frame; }
+    // Native hooks only: the Blueprint function whose bytecode called the native, or null when the call
+    // came through ProcessEvent. A bytecode call's parameters are not in locals().
+    RC::Unreal::UFunction* caller() const { return m_caller; }
+
+    // Post hooks only: what the function returned.
+    template <class T> std::optional<T> result() const
+    {
+        if (!m_result || !m_post)
+        {
+            return std::nullopt;
+        }
+        T value;
+        std::memcpy(&value, m_result, sizeof(T));
+        return value;
+    }
 
     // Points into the engine's parameter block, so it is only valid during the callback.
     template <class T> T* param(std::string_view name) const { return static_cast<T*>(param_ptr(name, sizeof(T))); }
@@ -82,6 +99,7 @@ class HookCall
     bool m_post;
     void* m_result;
     RC::Unreal::FFrame* m_frame;
+    RC::Unreal::UFunction* m_caller;
 };
 
 using HookFn = std::function<void(HookCall&)>;
@@ -106,6 +124,7 @@ struct HookEntry
     RC::Unreal::UFunction* function{};
     RC::Unreal::FWeakObjectPtr weak;
     bool native{};
+    bool overrides{}; // the block also covers the native's Blueprint overrides
     std::pair<int, int> native_ids{};
     std::map<std::string, ParamSlot, std::less<>> params;
     bool threw_logged{};
@@ -133,6 +152,10 @@ class HookRegistry
     // Natives can only be blocked when they are called through ProcessEvent (C++, timers, delegates).
     // A native called straight from Blueprint bytecode can't be skipped: block its Blueprint caller.
     std::optional<core::HookId> block(std::string_view path, std::string_view system, BlockFn fn);
+    // block() on a native, with the same check for every Blueprint override of it. The engine runs the
+    // override instead of the native, through ProcessEvent or straight from bytecode, so these always
+    // block. An override's parameters are read with the native's layout.
+    std::optional<core::HookId> block_overrides(std::string_view path, std::string_view system, BlockFn fn);
 
     void tick(double now);
     // Drops every Blueprint hook, so each is looked up again on the next tick. Call before a map load:
@@ -167,11 +190,13 @@ class HookRegistry
 
   private:
     std::optional<core::HookId> add(std::string_view path, std::string_view system, HookFn pre, HookFn post,
-                                    BlockFn block);
+                                    BlockFn block, bool overrides = false);
     void resolve(core::HookId id, double now);
     bool attach_native(HookEntry& entry);
     bool attach_script(HookEntry& entry);
     void attach_event(HookEntry& entry);
+    bool attach_overrides(HookEntry& entry);
+    RC::Unreal::UFunction* overridden_native(RC::Unreal::UFunction* fn);
     void detach(HookEntry& entry);
     void validate(double now);
     void detach_blueprint_now();
@@ -184,6 +209,9 @@ class HookRegistry
     std::vector<std::unique_ptr<HookEntry>> m_entries; // UE4SS keeps raw HookEntry pointers
     FunctionMap m_script;
     FunctionMap m_event;
+    FunctionMap m_overrides; // keyed by the native
+    // Blueprint function to the hooked native it overrides, or null; cleared with the Blueprint hooks
+    std::unordered_map<RC::Unreal::UFunction*, RC::Unreal::UFunction*> m_override_of;
     std::vector<std::uint64_t> m_global_callback_ids;
     bool m_script_callbacks{};
     bool m_event_callbacks{};

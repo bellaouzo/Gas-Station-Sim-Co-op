@@ -52,6 +52,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
 {
     m_list = {
         {&m_money, [](const Config& c) { return c.share_money; }, false},
+        {&m_loan, [](const Config& c) { return c.share_money; }, false},
         {&m_stats, [](const Config& c) { return c.share_stats; }, false},
         {&m_clock, [](const Config& c) { return c.sync_time; }, false},
         {&m_shelves, [](const Config& c) { return c.share_shelves; }, false},
@@ -65,6 +66,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_nozzles, [](const Config& c) { return c.sync_players; }, false},
         {&m_vehicles, [](const Config& c) { return c.share_vehicles; }, false},
         {&m_dunes, [](const Config& c) { return c.share_vehicles; }, false},
+        {&m_vehicle_fuel, [](const Config& c) { return c.share_vehicles; }, false},
         {&m_watch, [](const Config& c) { return c.sync_players; }, false},
         {&m_items, [](const Config& c) { return c.share_items; }, false},
         {&m_tools, [](const Config& c) { return c.share_items; }, false},
@@ -97,6 +99,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_litter, [](const Config& c) { return c.share_customers; }, false},
         // Bins fill from the same trash, so they follow the same switch.
         {&m_bins, [](const Config& c) { return c.share_customers; }, false},
+        {&m_garbage_orders, [](const Config& c) { return c.share_customers; }, false},
         // A client wears the register serving the host's customers.
         {&m_register_wear, [](const Config& c) { return c.share_customers; }, false},
         // And counts its checkouts in that register's totals.
@@ -120,9 +123,12 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_walls, [](const Config& c) { return c.share_building; }, false},
         {&m_wall_parts, [](const Config& c) { return c.share_building; }, false},
         {&m_quests, [](const Config&) { return true; }, false},
+        {&m_story, [](const Config&) { return true; }, false},
         {&m_challenges, [](const Config&) { return true; }, false},
         // Features, tools and PC tabs the host unlocked; quests and the Host tools set them.
         {&m_unlocks, [](const Config&) { return true; }, false},
+        // The tutorial's jerry can, lockpick and warehouse key: one for every player.
+        {&m_key_pickups, [](const Config&) { return true; }, false},
         {&m_mail, [](const Config& c) { return c.mirror_host_values; }, false},
         // Clients skip their own event rolls with shared customers.
         {&m_events, [](const Config& c) { return c.share_customers; }, false},

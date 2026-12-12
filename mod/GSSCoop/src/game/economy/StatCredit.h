@@ -29,6 +29,8 @@ class StatCreditScope
     StatCreditScope(const StatCreditScope&) = delete;
     StatCreditScope& operator=(const StatCreditScope&) = delete;
 
+    bool open() const { return m_sink != nullptr; }
+
   private:
     StatCreditSink* m_sink{};
 };

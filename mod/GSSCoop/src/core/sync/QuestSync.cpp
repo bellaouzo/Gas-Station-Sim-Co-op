@@ -108,4 +108,14 @@ void QuestProgressWatch::reset()
     m_awaiting.clear();
 }
 
+bool SequenceHold::hold(const std::string& objective, const State& state, double now)
+{
+    const double waited = now - m_since.try_emplace(objective, now).first->second;
+    if (state.playing)
+    {
+        return waited < (state.length > 0 ? state.length : k_unknown_length) + k_margin;
+    }
+    return !state.has_player && waited < k_start_grace;
+}
+
 } // namespace gsscoop::core

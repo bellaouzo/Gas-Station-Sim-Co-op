@@ -4,10 +4,13 @@
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
+#include "platform/SaveGuard.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <system_error>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -54,6 +57,23 @@ std::string row_name(const std::uint8_t* row)
     return narrow(std::wstring_view(text.data, static_cast<std::size_t>(text.num - 1)));
 }
 
+// Drops the rows of the game's copy. Their strings leak, since nothing here can destroy them.
+bool empty_slot_list(UObject* list)
+{
+    bool emptied = false;
+    for (const auto* name : {STR("SavedSlotStruct"), STR("IDSlots")})
+    {
+        FProperty* prop = list ? list->GetPropertyByNameInChain(name) : nullptr;
+        auto* rows = prop && prop->IsA<FArrayProperty>() ? prop->ContainerPtrToValuePtr<RawArray>(list) : nullptr;
+        if (rows)
+        {
+            rows->num = 0;
+            emptied = true;
+        }
+    }
+    return emptied;
+}
+
 } // namespace
 
 bool reload_slot_list()
@@ -64,6 +84,14 @@ bool reload_slot_list()
     if (!slots || !statics)
     {
         return false;
+    }
+    // A player who never saved has no slot list on disk, but the game's copy may still list the co-op saves
+    // that were just set aside, which Continue would then try to load.
+    std::error_code ec;
+    const auto dir = platform::default_save_dir();
+    if (!dir.empty() && !std::filesystem::exists(dir / "SaveSlots.sav", ec) && !ec)
+    {
+        return empty_slot_list(*slots);
     }
     // The generic PC save system ignores the user index.
     FunctionCall load(statics, STR("LoadGameFromSlot"));

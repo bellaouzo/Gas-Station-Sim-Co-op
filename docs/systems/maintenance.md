@@ -95,7 +95,7 @@ No generic "broken object" system exists in `GSS2.hpp`. Repairs in this game mea
 - **Hands, throws, bins, bag:** `interaction.md` flows A to H. `TrashBin_Base_BP_C`'s ubergraph reads `TrashBin.SingleTrashMax` and calls `K2_DestroyActor` (hypothesis: small items are destroyed on entry).
 - **Broom:** tool wheel `PlayerCharacter_BP_C:SpawnTool(BROOM)`, then `GSSPlayerCharacter:SpawnPlayerItem`, like the bag. The sweep is not visible in bytecode. It ends in the decal's destruction (`00_DirtyActor_C:ReceiveDestroyed`) and `EGSS_Stat::DECAL_CLEANED_BROOM` (hypothesis).
 - **Employee:** `Employee_Cleaning_C` asks `GSSFunctionLibrary:GetItemToClean`, claims the target with `InteractableDecal:SetBeingCleaned` / `TrashItemBase:SetBeingCleaned`, plays a montage, then calls `K2_DestroyActor` or `TrashBin:EmptyTrash` and `StatKeeper:AddValue`.
-- **Garbage truck:** `PC_GarbageDeliveryTab:TryOrderGarbageCollector` (paid order, `orders.md` pattern), then the truck NPC runs `GoToGarbage_C`, which calls `TrashBin:EmptyTrash` on the container.
+- **Garbage truck:** `PC_GarbageDeliveryTab:TryOrderGarbageCollector` (no payment; see the garbage truck order below), then the truck NPC runs `GoToGarbage_C`, which calls `TrashBin:EmptyTrash` on the container.
 
 ### Register wear and sponge (traced)
 
@@ -161,7 +161,7 @@ In `garage.md`.
 | `CarWash:SpawnTrash` | block (client) | **Used** as a `ClientAuthority` rule; only fires if the game calls it through `ProcessEvent` (hypothesis), so a client's `PressureSinceLastSpawn` is also kept at 0 |
 | `CarWash:SetWaterPressure`, `CarWash:CarWashUsageNotification` | call | **Used:** the client applies the host's pressure with `SetWaterPressure`; the host runs a client's washing through `CarWashUsageNotification(seconds)` |
 | `CarWashStation:FinishCarWashGame` | block | **Used:** host counts each car once and skips a second finish; client always skips it and asks the host (action 101). Fires only if the game reaches it through a delegate (hypothesis) |
-| `PC_GarbageDeliveryTab:TryOrderGarbageCollector` | pre | **Client:** send a request; host pays and spawns the truck (`orders.md`) |
+| `PC_GarbageDeliveryTab:TryOrderGarbageCollector` | block, post | **Used.** Client: the PC button's call is skipped and sent as action 190; the gamepad's call (from Blueprint) runs and is sent too |
 
 ## Authority plan
 
@@ -173,7 +173,7 @@ In `garage.md`.
 | Customer reaction to dirt (anger, leaving) | host | Suppressed with the customer AI (`customers.md`) |
 | Sweeping a decal, picking or bagging trash | the cleaning player's machine claims, host confirms | Send `CleanRequest`; hide the decal locally at once; host replies with `DirtRemoved` or rejects |
 | Employee cleaning | host (employees are host AI) | Show replicas only |
-| Bin capacity, emptying, garbage truck | host | **Done:** `BinState`, `BinFill`, action 100; the truck order is still per machine |
+| Bin capacity, emptying, garbage truck | host | **Done:** `BinState`, `BinFill`, action 100, action 190 (truck order) |
 | Register durability | host; the player using the register wears or cleans it in its own game | **Done:** `RegisterWorn` deltas to the host, `RegisterWear` to everyone |
 | Graffiti (Dennis event, wall, material) | host | **Done:** the event is blocked on clients (`events.md`); the decal comes as `LitterSpawn` with its look and wall |
 | Wall paint wear and repaint | host | **Done:** `WallPaint`; a client's repaint runs locally and is reported (`WallPainted`) |
@@ -243,6 +243,24 @@ Hypotheses for the first two-player test:
 - A copy coming to rest inside a bin would otherwise be counted on that machine (not seen in a trace; the load-time recount of bags in the container at 6.814 in `continue-from-menu.log` shows that overlaps outside a throw do count).
 - Running `TrashBinSmall_BP_C:SimpleInteraction` a round trip after the press still works: the player holds the bag tool until it is put away (H.3, 0.7 s later).
 - `UpdateTrashBinCapacity` with `IgnoreLimit=True` and `EmptyTrash` redraw a small bin and the container the same way a throw does.
+
+### Implemented: the garbage truck order (`game/maintenance/GarbageOrders`, `core/sync/GarbageOrder`)
+
+Tutorial quest 20 waits for `GlobalEventSubsystem.OnTrashTruckOrdered`. Before this, a client's order queued a truck only in its own game, where no special vehicle spawns, and the host's quest never heard of it.
+
+What the game's order does (disassembly of the natives, `PC_GarbageDelivery_WBP_C` bytecode): `TryOrderGarbageCollector` looks up the widget's `VehicleRowName` (`Garbage`) in the vehicles table, loads the row's truck class (`TrashTruck_BP_C`) and calls `OrderGarbageCollector`. That refuses with "Ordering is impossible - Delivery on the way" when a manager's check says so, grants the `GSS_ACH_17_ORDER_TRASH_COLLECTION` achievement, appends the class to `AIManager.ComingVehicles`, broadcasts `OnTrashTruckOrdered` and updates the PC widget. Nothing is paid.
+
+Action 190 (`k_action_order_garbage`, no args), under `[Sharing] ShareCustomers`:
+- **Client:** the PC button calls the native through ProcessEvent, so a block hook skips it and asks the host. One request is out at a time (15 s). The gamepad path (`OnKeyDown` in the widget's Blueprint) can't be blocked: a post hook asks the host as well and, for 30 s, takes this game's own `TrashTruck_BP_C` back out of its `ComingVehicles`. An accepted order shows "The garbage truck is on its way"; a refusal shows "The garbage truck is already on its way" or "The host couldn't order the garbage truck".
+- **Host:** refuses when a `TrashTruck_BP_C` already waits in `ComingVehicles` or one is out on the map (Denied, one byte: the reason). Otherwise it appends the truck class to its `ComingVehicles` and fires `OnTrashTruckOrdered` to every bound listener, the same order the game uses. Its spawn tick sends the truck, whose driver empties the container; the bins and the bags reach clients through bin and litter sync. The host's own orders just run.
+- **Not done:** the achievement for the client, and the manager's own refusal check, which is approximated by the two checks above.
+
+Hypotheses:
+- The PC button is bound natively in `NativeConstruct` and reaches `TryOrderGarbageCollector` through ProcessEvent. If not, the click runs on the client too and is handled like the gamepad path.
+- The host's truck shows on clients as one of the host's vehicles, like the products truck.
+- The quest's objective listens to `OnTrashTruckOrdered` through a dynamic binding, which `Broadcast` calls.
+
+Trace: client orders the truck in quest 20. Client log `[garbage] asked the host to order the garbage truck`, then `the host ordered the garbage truck`; host log `player 2 ordered the garbage truck: queued here (ComingVehicles: TrashTruck_BP_C); OnTrashTruckOrdered told N listener(s)` with N at least 1 while the quest is active. The truck drives in on both screens and quest 20 completes on the host.
 
 ### Implemented: graffiti look (`game/maintenance/Graffiti`)
 

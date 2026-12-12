@@ -157,6 +157,28 @@ bool finish_event(UObject* event)
     return call.invoke();
 }
 
+std::optional<core::EventClock> event_clock(UObject* event)
+{
+    FunctionCall call(event, STR("GetCurrenTime"));
+    if (!call.valid() || !call.invoke())
+    {
+        return std::nullopt;
+    }
+    const auto t = call.get<RawTime>("ReturnValue");
+    return t ? std::optional<core::EventClock>(clock_of(*t)) : std::nullopt;
+}
+
+bool set_event_clock(UObject* event, const core::EventClock& clock)
+{
+    return call_with_clock(event, STR("SetCurrenTime"), "CurrentTime", clock);
+}
+
+bool call_with_clock(UObject* obj, const wchar_t* function, std::string_view param, const core::EventClock& clock)
+{
+    FunctionCall call(obj, function);
+    return call.set<RawTime>(param, raw_of(clock)) && call.invoke();
+}
+
 std::set<std::string> events_showing()
 {
     std::set<std::string> out;

@@ -1,5 +1,7 @@
 #include "MapPurchase.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace gsscoop::core
@@ -76,6 +78,42 @@ bool PendingBuys::contains(const std::string& map, double now) const
 {
     const auto it = m_asked.find(map);
     return it != m_asked.end() && now < it->second;
+}
+
+namespace
+{
+
+bool same_text(std::string_view a, std::string_view b)
+{
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+               return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
+           });
+}
+
+} // namespace
+
+std::optional<std::uint8_t> sector_building(std::string_view sector)
+{
+    struct Sector
+    {
+        std::string_view text;
+        std::uint8_t building;
+    };
+    // EBuildingType: PARKING 6, TOILET 17, EMPLOYEE_CARAVAN 18, BUS_STOP 19
+    constexpr Sector k_sectors[] = {{"Bus Stop", 19}, {"Trailers", 18}, {"Toilet", 17}, {"Parking", 6}};
+    for (const Sector& s : k_sectors)
+    {
+        if (same_text(sector, s.text))
+        {
+            return s.building;
+        }
+    }
+    return std::nullopt;
+}
+
+bool announces_decoration(std::uint8_t camera_type, bool interactable)
+{
+    return camera_type == 1 && !interactable;
 }
 
 } // namespace gsscoop::core

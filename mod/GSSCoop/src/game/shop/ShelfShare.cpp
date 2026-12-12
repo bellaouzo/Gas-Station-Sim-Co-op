@@ -241,10 +241,15 @@ void ShelfShare::tick(SyncContext& ctx)
     {
         return;
     }
-    for (const auto& [id, shelf] : shelves(entities))
+    poll_shelves(ctx, applied);
+}
+
+void ShelfShare::poll_shelves(SyncContext& ctx, const std::set<core::NetId>& skip)
+{
+    for (const auto& [id, shelf] : shelves(ctx.entities))
     {
         // apply() has just read it and reported what changed
-        if (applied.contains(id))
+        if (skip.contains(id))
         {
             continue;
         }
@@ -274,6 +279,35 @@ void ShelfShare::tick(SyncContext& ctx)
                 ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
             }
         }
+    }
+}
+
+void ShelfShare::before_replay(SyncContext& ctx)
+{
+    if (m_running && m_role == core::Role::Client)
+    {
+        poll_shelves(ctx, {});
+    }
+}
+
+void ShelfShare::after_replay(SyncContext& ctx)
+{
+    if (!m_running || m_role != core::Role::Client)
+    {
+        return;
+    }
+    int changed = 0;
+    for (const auto& [id, shelf] : shelves(ctx.entities))
+    {
+        if (m_stock.has_baseline(id))
+        {
+            changed += static_cast<int>(m_stock.observe(id, read(id, shelf)).size());
+        }
+    }
+    if (changed > 0)
+    {
+        log_info(k_system,
+                 std::format("kept {} shelf changes a quest catch-up made here; the host refills its own", changed));
     }
 }
 

@@ -4,6 +4,9 @@
 #include "core/protocol/TrunkMessages.h"
 #include "core/sync/TrunkSync.h"
 
+#include <cstddef>
+#include <vector>
+
 namespace RC::Unreal
 {
 class UObject;
@@ -28,5 +31,13 @@ bool write_trunk(RC::Unreal::UObject* trunk, const core::TrunkLootMsg& state, Re
 void empty_trunk(RC::Unreal::UObject* trunk);
 // The game's own opening after a successful lockpick, which gives the loot to the local player.
 bool open_trunk(RC::Unreal::UObject* trunk);
+
+// The trunk's cards, taken out so its open gives none.
+std::vector<core::TrunkItem> take_cards(RC::Unreal::UObject* trunk);
+// Into a player's CollectiblesItemsInventory; returns how many card classes went in.
+std::size_t give_cards(RC::Unreal::UObject* collection, const std::vector<core::TrunkItem>& cards,
+                       ReplicaSpawner& classes);
+// The loot panel the trunk's open put on this screen.
+void close_loot_panel(RC::Unreal::UObject* trunk);
 
 } // namespace gsscoop::game

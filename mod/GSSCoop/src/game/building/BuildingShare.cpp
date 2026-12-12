@@ -8,6 +8,7 @@
 #include "game/engine/RawTypes.h"
 #include "game/mirror/MirrorTargets.h"
 #include "game/PlayerActions.h"
+#include "PurchaseEvents.h"
 
 #include <algorithm>
 #include <format>
@@ -376,6 +377,9 @@ core::ActionReply BuildingShare::on_map_bought(core::PlayerId from, std::span<co
     log_info(k_system,
              std::format("player {} bought map {} in its own game; bought here too ({})", from, *map,
                          MapUnlocks::camera_for(*map) ? "loaded by its decoration camera" : "sublevel shown"));
+    // Its own screen counted the stat, which reached this game as StatAdded.
+    const auto kind = m_purchases.row_kind(*map, m_now);
+    announce_map_bought(*map, kind ? &*kind : nullptr);
     return {core::ActionStatus::Accepted, {}, core::encode_name_arg(*map)};
 }
 

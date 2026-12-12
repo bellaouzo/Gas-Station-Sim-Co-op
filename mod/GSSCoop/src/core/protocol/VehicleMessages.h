@@ -56,6 +56,37 @@ struct VehiclePoseMsg
     }
 };
 
+// The host's fuel in a player vehicle's tank (its ItemInventory). Sent when it changes and to joiners.
+struct VehicleFuelMsg
+{
+    static constexpr MsgType k_type = MsgType::VehicleFuel;
+    static constexpr Direction k_dir = Direction::ToClient;
+    NetId vehicle{k_no_entity};
+    float level{};
+    float capacity{};
+
+    static constexpr auto k_fields =
+        std::tuple{&VehicleFuelMsg::vehicle, &VehicleFuelMsg::level, &VehicleFuelMsg::capacity};
+    bool valid() const { return vehicle != k_no_entity && plausible_litres(level) && plausible_litres(capacity); }
+};
+
+// Fuel a client's own game added to or took from a player vehicle since its last report: driving, a jerry
+// can poured in.
+struct VehicleFuelDeltaMsg
+{
+    static constexpr MsgType k_type = MsgType::VehicleFuelDelta;
+    static constexpr Direction k_dir = Direction::ToHost;
+    NetId vehicle{k_no_entity};
+    float delta{};
+
+    static constexpr auto k_fields = std::tuple{&VehicleFuelDeltaMsg::vehicle, &VehicleFuelDeltaMsg::delta};
+    bool valid() const
+    {
+        return vehicle != k_no_entity && std::isfinite(delta) && std::fabs(delta) >= 0.001f &&
+               std::fabs(delta) <= k_max_litres;
+    }
+};
+
 inline constexpr std::int32_t k_max_dune_stage = 1000;
 
 // A sand dune's stage after digging. A client sends its own dig to the host; the host applies it and sends

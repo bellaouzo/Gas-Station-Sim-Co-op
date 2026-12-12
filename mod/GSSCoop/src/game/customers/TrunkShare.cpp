@@ -3,6 +3,7 @@
 #include "core/protocol/CustomerMessages.h"
 #include "core/protocol/TrunkMessages.h"
 #include "CustomerShare.h"
+#include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/Notices.h"
@@ -62,6 +63,8 @@ void TrunkShare::start(SyncContext& ctx)
     stop();
     m_role = ctx.role;
     m_show = ctx.role == core::Role::Client && ctx.suppressed;
+    m_entities = &ctx.entities;
+    m_now = ctx.now;
     m_running = true;
 }
 
@@ -71,6 +74,8 @@ void TrunkShare::stop()
     m_show = false;
     m_host.clear();
     m_client.clear();
+    m_levels.clear();
+    m_entities = nullptr;
     m_written.clear();
     m_to_ask.clear();
     m_poll.reset();
@@ -83,6 +88,8 @@ void TrunkShare::tick(SyncContext& ctx)
     {
         return;
     }
+    m_entities = &ctx.entities;
+    m_now = ctx.now;
     for (const core::NetId vehicle : std::exchange(m_to_ask, {}))
     {
         ask(ctx, vehicle);
@@ -136,7 +143,7 @@ bool TrunkShare::on_open(HookCall& call)
         if (const core::NetId vehicle = host_vehicle_of(trunk); vehicle != core::k_no_entity)
         {
             m_host.mark_looted(vehicle);
-            log_info(k_system, std::format("the trunk of car {} was looted here", vehicle));
+            log_info(k_system, std::format("trunk {} was looted here", vehicle));
         }
         return false;
     }
@@ -155,19 +162,31 @@ bool TrunkShare::on_open(HookCall& call)
 
 void TrunkShare::poll_host(SyncContext& ctx)
 {
+    const auto send = [&](UObject* trunk, core::NetId id) {
+        if (const auto msg = m_host.observe(read_trunk(trunk, id)))
+        {
+            ctx.out.broadcast(*msg);
+            log_verbose(k_system, std::format("trunk {}: {}", id, describe(*msg)));
+        }
+    };
     std::set<core::NetId> live;
+    std::set<UObject*> car_trunks;
     for (const auto& [vehicle, car] : m_customers.host_cars())
     {
         live.insert(vehicle);
-        UObject* trunk = trunk_of(car);
-        if (!trunk)
+        if (UObject* trunk = trunk_of(car))
         {
-            continue;
+            car_trunks.insert(trunk);
+            send(trunk, vehicle);
         }
-        if (const auto msg = m_host.observe(read_trunk(trunk, vehicle)))
+    }
+    m_levels.scan(ctx.entities, car_trunks, ctx.now);
+    for (const core::NetId id : m_levels.ids())
+    {
+        live.insert(id);
+        if (UObject* trunk = LevelTrunks::trunk(ctx.entities, id))
         {
-            ctx.out.broadcast(*msg);
-            log_verbose(k_system, std::format("trunk of car {}: {}", vehicle, describe(*msg)));
+            send(trunk, id);
         }
     }
     m_host.keep_only(live);
@@ -210,16 +229,17 @@ void TrunkShare::write_replicas(SyncContext& ctx)
 void TrunkShare::ask(SyncContext& ctx, core::NetId vehicle)
 {
     m_actions.request(ctx, core::k_action_trunk_loot, vehicle, {},
-                      [this, vehicle](const core::ActionOutcome& outcome) { on_answer(vehicle, outcome.status); });
+                      [this, vehicle](const core::ActionOutcome& outcome) { on_answer(vehicle, outcome); });
 }
 
-void TrunkShare::on_answer(core::NetId vehicle, core::ActionStatus status)
+void TrunkShare::on_answer(core::NetId vehicle, const core::ActionOutcome& outcome)
 {
     m_client.end_ask(vehicle);
     if (!m_running)
     {
         return;
     }
+    const core::ActionStatus status = outcome.status;
     if (status != core::ActionStatus::Accepted)
     {
         log_info(k_system, std::format("the host kept the loot of car {}'s trunk (status {})", vehicle,
@@ -227,6 +247,11 @@ void TrunkShare::on_answer(core::NetId vehicle, core::ActionStatus status)
         m_notices.add(status == core::ActionStatus::TimedOut ? "The host did not answer; the trunk stays shut"
                                                              : "Someone already looted this trunk",
                       core::ToastKind::Warning);
+        return;
+    }
+    if (!m_customers.replica_vehicle(vehicle) && m_entities && LevelTrunks::trunk(*m_entities, vehicle))
+    {
+        level_answer(vehicle, outcome);
         return;
     }
     UObject* trunk = replica_trunk(vehicle);
@@ -243,8 +268,50 @@ void TrunkShare::on_answer(core::NetId vehicle, core::ActionStatus status)
     log_info(k_system, std::format("looted the trunk of car {} with the host's leave", vehicle));
 }
 
+// The host ran the game's open on its own copy; the items and cards it took out come in the reply.
+void TrunkShare::level_answer(core::NetId trunk, const core::ActionOutcome& outcome)
+{
+    const auto loot = core::decode_level_loot(outcome.data);
+    if (!loot)
+    {
+        log_warn(k_system,
+                 std::format("the host opened level trunk {} for this player, but its loot can't be read", trunk));
+        return;
+    }
+    m_levels.receive(*loot, m_classes, m_now);
+    if (const core::TrunkLootMsg* state = m_client.find(trunk))
+    {
+        m_client.on_state(core::emptied(*state)); // shut here before the host's next poll says so
+    }
+    ++m_loots;
+    m_notices.add("Trunk opened. Its loot is yours");
+}
+
+core::ActionReply TrunkShare::on_level_loot(core::PlayerId from, core::NetId id)
+{
+    UObject* trunk = m_entities ? LevelTrunks::trunk(*m_entities, id) : nullptr;
+    if (!trunk || !m_host.grant_open(id))
+    {
+        log_info(k_system, std::format("player {} picked level trunk {}; {}", from, id,
+                                       trunk ? "it was opened already" : "it isn't here"));
+        return core::ActionReply{core::ActionStatus::Denied, {}, {}};
+    }
+    const auto loot = m_levels.open_for_other(trunk, m_now);
+    if (!loot)
+    {
+        return core::ActionReply{core::ActionStatus::Denied, {}, {}};
+    }
+    ++m_loots;
+    log_info(k_system, std::format("player {} picked level trunk {}; opened it here for them", from, id));
+    return core::ActionReply{core::ActionStatus::Accepted, core::encode_level_loot(*loot), {}};
+}
+
 core::ActionReply TrunkShare::on_loot(core::PlayerId from, core::NetId vehicle)
 {
+    if (m_running && m_role == core::Role::Host && m_levels.contains(vehicle))
+    {
+        return on_level_loot(from, vehicle);
+    }
     UObject* trunk = m_running && m_role == core::Role::Host ? host_trunk(vehicle) : nullptr;
     if (!trunk)
     {
@@ -287,13 +354,16 @@ UObject* TrunkShare::host_trunk(core::NetId vehicle) const
             return trunk_of(car);
         }
     }
-    return nullptr;
+    return m_levels.contains(vehicle) && m_entities ? LevelTrunks::trunk(*m_entities, vehicle) : nullptr;
 }
 
 UObject* TrunkShare::replica_trunk(core::NetId vehicle) const
 {
-    UObject* car = m_customers.replica_vehicle(vehicle);
-    return car ? trunk_of(car) : nullptr;
+    if (UObject* car = m_customers.replica_vehicle(vehicle))
+    {
+        return trunk_of(car);
+    }
+    return m_entities ? LevelTrunks::trunk(*m_entities, vehicle) : nullptr;
 }
 
 core::NetId TrunkShare::host_vehicle_of(UObject* trunk) const
@@ -305,7 +375,8 @@ core::NetId TrunkShare::host_vehicle_of(UObject* trunk) const
             return id;
         }
     }
-    return core::k_no_entity;
+    const core::NetId level = m_entities ? m_entities->id_of(trunk) : core::k_no_entity;
+    return m_levels.contains(level) ? level : core::k_no_entity;
 }
 
 core::NetId TrunkShare::replica_vehicle_of(UObject* trunk) const

@@ -10,6 +10,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/players/LocalPlayer.h"
 #include "game/session/ClientSaves.h"
+#include "game/session/IntroWatch.h"
 #include "game/session/NetStack.h"
 #include "game/session/SaveShare.h"
 #include "game/session/WorldJoin.h"
@@ -78,7 +79,8 @@ class CoopController
     // the rest of start_client, once the host is known
     void start_join(const WorldJoin::Host& target, double now);
     void join_host(const WorldJoin::Host& host, double now);
-    // warns when there is none: Continue, which loads the host's world, needs a save
+    // Without LoadHostStation a join from the menu loads the player's own latest save first, so it needs
+    // one. Warns when there is none.
     bool has_save_to_join(double now);
     void tick_world_join(double now);
     void handle_join_click(double now);
@@ -118,9 +120,12 @@ class CoopController
     std::string shown_name() const;
     void pump_network(double now);
     void apply(const core::SessionEvent& event, double now);
-    // Host: saves first, then sends the save to everyone waiting once it is on disk
+    // CoopServe.cpp. Host: saves first, then sends the save to everyone waiting once it is on disk. While
+    // its own new-game intro runs, the requests wait and the clients are told why.
     void serve_world(core::PeerId peer, const std::string& name, double now);
     void serve_waiting_worlds(double now);
+    void hold_waiting_worlds(double now);
+    void tick_intro(double now);
     void send_local_pose(double now);
     // CoopTools.cpp: the Host tools and their test save restore
     void tick_host_tools(double now);
@@ -146,6 +151,7 @@ class CoopController
     SessionUi m_ui; // for the overlay's draw hook
     MainMenuButtons m_menu;
     SaveShare m_save_share; // host
+    IntroWatch m_intro;
     HookRegistry m_hooks;
     NetStack m_net; // before m_session, which holds a reference to its transport
     core::Transport* m_transport{};
@@ -163,11 +169,15 @@ class CoopController
     };
     std::optional<LobbyWait> m_lobby_wait;                           // a Steam code search or lobby join is running
     std::vector<std::pair<core::PeerId, std::string>> m_world_waits; // host: joiners waiting for the save
-    WorldJoin m_world_join{m_net, m_client_saves, m_menu, m_ui};
-    bool m_pending_host{};      // Host co-op pressed in the menu; hosts once the save is loaded
-    bool m_pending_host_code{}; // ... with a room code
-    std::string m_host_code;    // the room code this host was found by, while hosting by code
-    bool m_pending_join{};      // Join co-op pressed in the menu without an invite (ENet)
+    WorldJoin m_world_join{m_net, m_client_saves, m_menu, m_ui, m_intro};
+    double m_next_hold_notice{}; // host: when the waiting clients are next told the intro still runs
+    bool m_save_after_intro{};   // host: requests were held for the intro, so save once it ends
+    bool m_save_retried{};       // host: the save for the waiting clients was tried a second time
+    bool m_pending_host{};       // Host co-op pressed in the menu; hosts once the save is loaded
+    bool m_pending_host_code{};  // ... with a room code
+    bool m_host_new_game{};      // Host: new game pressed; hosts if a map is picked before the next map load
+    std::string m_host_code;     // the room code this host was found by, while hosting by code
+    bool m_pending_join{};       // Join co-op pressed in the menu without an invite (ENet)
     bool m_invite_when_hosting{};
     enum class AutoStart
     {

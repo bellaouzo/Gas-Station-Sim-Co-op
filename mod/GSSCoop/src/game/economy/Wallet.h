@@ -20,10 +20,10 @@ class Wallet
     // Through AddMoney / SubtractMoney so the HUD updates, with economy tracking off so the PC charts
     // don't count money that was already counted on another machine.
     bool add(float delta, double now);
-
-  private:
+    // The local controller's GSSPlayerState, which also holds the credits; null while there is none.
     RC::Unreal::UObject* player_state(double now);
 
+  private:
     RC::Unreal::FWeakObjectPtr m_state;
     SingletonCache m_economy;
     double m_next_search{};

@@ -28,6 +28,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Vehicles | `vehicles.md` | mapped | Vehicles, Deliveries & Orders |
 | Workers | `workers.md` | mapped (static, plus the load and midnight traces; wages, shift hours and the client's copies of host workers still to trace) | Customers & AI |
 | Quests, events and the tutorial | `quests.md` | mapped (static; quest lines syncing, events and challenges not yet) | Quests, Progression & Achievements |
+| Key item pickups: the tutorial's jerry can, lockpick and warehouse key | `key_pickup.md` | syncing | Quests, Progression & Achievements |
 | Random world events: sandstorm, graffiti, tourist bus | `events.md` | syncing (static: dumps and bytecode; not traced) | Quests, Progression & Achievements |
 | Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` | syncing (trash and dirt in the world and in hands, bins, graffiti, wall paint; sponge and car wash mapped) | Shop, Stock & Checkout / Station Building & Upgrades |
 | Garage: repairs and tires | `garage.md` | syncing, tested (broken parts, fixes, lift button, movement and countdown, one player per part) | Fuel, Pumps & Car Services |

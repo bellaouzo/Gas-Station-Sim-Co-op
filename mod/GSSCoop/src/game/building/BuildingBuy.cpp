@@ -4,6 +4,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/PlayerActions.h"
+#include "PurchaseEvents.h"
 
 #include <algorithm>
 #include <format>
@@ -207,6 +208,12 @@ core::ActionReply BuildingShare::on_buy(core::PlayerId from, std::span<const std
     }
     log_info(k_system,
              std::format("player {} bought {} {} through the host for {:.0f}", from, kind(camper), *map, offer.price));
+    if (!camper)
+    {
+        credit_decoration_bought(from);
+        const auto row = m_purchases.row_kind(*map, m_now);
+        announce_map_bought(*map, row ? &*row : nullptr);
+    }
     return {core::ActionStatus::Accepted, {}, core::encode_name_arg(*map)};
 }
 

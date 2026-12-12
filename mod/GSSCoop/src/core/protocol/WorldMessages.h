@@ -48,4 +48,23 @@ struct WorldAckMsg
     bool valid() const { return received <= k_max_world_size; }
 };
 
+enum class WorldWaitReason : std::uint8_t
+{
+    Intro = 1,   // the host is still in the new-game intro; its save follows once it ends
+    NewGame = 2, // the host's world is a new game whose intro just ended; its save follows now
+};
+
+// Host to a client fetching the world, before or instead of WorldBegin. Repeated while the host holds the
+// request, so the client knows it is still wanted.
+struct WorldWaitMsg
+{
+    static constexpr MsgType k_type = MsgType::WorldWait;
+    WorldWaitReason reason{WorldWaitReason::Intro};
+    std::uint16_t seconds{}; // about how long until the save is sent; 0 = unknown
+    std::string map;         // the host's level, for the client's own new game
+
+    static constexpr auto k_fields = std::tuple{&WorldWaitMsg::reason, &WorldWaitMsg::seconds, &WorldWaitMsg::map};
+    bool valid() const { return reason == WorldWaitReason::Intro || reason == WorldWaitReason::NewGame; }
+};
+
 } // namespace gsscoop::core

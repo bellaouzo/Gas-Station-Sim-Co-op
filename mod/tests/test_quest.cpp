@@ -132,6 +132,34 @@ TEST(quest_progress_watch_reports_rises_once)
     CHECK(!w.observe("Trash_C", 9).has_value());
 }
 
+TEST(quest_sequence_hold_waits_for_the_local_sequence)
+{
+    SequenceHold h;
+    const SequenceHold::State playing{true, true, 10.1};
+    CHECK(h.hold("Watch_C", playing, 100.0));
+    CHECK(h.hold("Watch_C", playing, 110.0));
+    CHECK(!h.hold("Watch_C", playing, 100.0 + 10.1 + SequenceHold::k_margin + 0.01));
+    const SequenceHold::State over{true, false, 10.1};
+    CHECK(!h.hold("Other_C", over, 5.0));
+    const SequenceHold::State unknown{true, true, 0.0};
+    CHECK(h.hold("Long_C", unknown, 0.0));
+    CHECK(h.hold("Long_C", unknown, SequenceHold::k_unknown_length));
+    CHECK(!h.hold("Long_C", unknown, SequenceHold::k_unknown_length + SequenceHold::k_margin));
+}
+
+TEST(quest_sequence_hold_gives_a_missing_player_a_moment)
+{
+    SequenceHold h;
+    const SequenceHold::State none{false, false, 0.0};
+    CHECK(h.hold("Watch_C", none, 1.0));
+    CHECK(h.hold("Watch_C", none, 1.0 + SequenceHold::k_start_grace - 0.1));
+    CHECK(!h.hold("Watch_C", none, 1.0 + SequenceHold::k_start_grace));
+    // The wait is timed from the first ask, whatever the sequence does later.
+    CHECK(!h.hold("Watch_C", SequenceHold::State{true, true, 1.0}, 1.0 + 1.0 + SequenceHold::k_margin));
+    h.reset();
+    CHECK(h.hold("Watch_C", none, 50.0));
+}
+
 TEST(quest_messages_reject_bad_values)
 {
     CHECK(!report_ok("", 1, false));

@@ -23,6 +23,7 @@
 #include "game/customers/WorkerShare.h"
 #include "game/customers/WorkerStats.h"
 #include "game/economy/ClockShare.h"
+#include "game/economy/LoanShare.h"
 #include "game/economy/MoneyPopups.h"
 #include "game/economy/MoneyShare.h"
 #include "game/economy/PopularityShare.h"
@@ -35,6 +36,7 @@
 #include "game/maintenance/BinShare.h"
 #include "game/maintenance/CarWashShare.h"
 #include "game/maintenance/GarageShare.h"
+#include "game/maintenance/GarbageOrders.h"
 #include "game/maintenance/LitterShare.h"
 #include "game/maintenance/RegisterWearShare.h"
 #include "game/maintenance/RepairWatch.h"
@@ -43,6 +45,7 @@
 #include "game/Notices.h"
 #include "game/players/PuppetManager.h"
 #include "game/quests/ChallengeShare.h"
+#include "game/quests/KeyPickupShare.h"
 #include "game/quests/MailShare.h"
 #include "game/quests/QuestShare.h"
 #include "game/quests/UnlockShare.h"
@@ -62,7 +65,9 @@
 #include "game/shop/StationLocks.h"
 #include "game/shop/TankerHose.h"
 #include "game/shop/WarehouseShare.h"
+#include "game/story/StoryShare.h"
 #include "game/vehicles/DuneShare.h"
+#include "game/vehicles/VehicleFuelShare.h"
 #include "game/vehicles/VehicleShare.h"
 #include "platform/Config.h"
 #include "PlayerActions.h"
@@ -149,6 +154,7 @@ class SyncSystems
     PuppetManager m_puppets;
     PlayerActions m_actions;
     MoneyShare m_money;
+    LoanShare m_loan{m_actions, m_notices};
     StatsShare m_stats;
     ClockShare m_clock;
     ShelfShare m_shelves;
@@ -160,6 +166,7 @@ class SyncSystems
     NozzleShare m_nozzles{m_locks};
     VehicleShare m_vehicles{m_locks, m_puppets};
     DuneShare m_dunes;
+    VehicleFuelShare m_vehicle_fuel;
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
@@ -181,6 +188,7 @@ class SyncSystems
     PalletCarry m_pallets{m_puppets};
     LitterShare m_litter{m_actions};
     BinShare m_bins{m_actions, m_notices};
+    GarbageOrders m_garbage_orders{m_actions, m_notices};
     RegisterWearShare m_register_wear;
     RegisterTotalsShare m_register_totals;
     CarWashShare m_car_wash{m_actions, m_customers};
@@ -195,9 +203,11 @@ class SyncSystems
     ToggleShare m_toggles{m_actions};
     WallPaintShare m_walls;
     WallSwapShare m_wall_parts{m_actions};
-    QuestShare m_quests;
+    QuestShare m_quests{{&m_money, &m_shelves}};
+    StoryShare m_story{m_customers};
     ChallengeShare m_challenges;
     UnlockShare m_unlocks;
+    KeyPickupShare m_key_pickups{m_notices};
     MailShare m_mail;
     EventShare m_events;
     DennisShare m_dennis{m_actions, m_customers};

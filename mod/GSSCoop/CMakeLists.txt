@@ -21,6 +21,7 @@ add_library(${TARGET} SHARED
     src/core/protocol/SessionCodec.cpp
 
     src/core/session/Actions.cpp
+    src/core/session/IntroState.cpp
     src/core/session/NetStats.cpp
     src/core/session/Outbox.cpp
     src/core/session/RejoinRetry.cpp
@@ -57,10 +58,13 @@ add_library(${TARGET} SHARED
     src/core/sync/FuelOrderSync.cpp
     src/core/sync/FuelTankSync.cpp
     src/core/sync/GarageSync.cpp
+    src/core/sync/GarbageOrder.cpp
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
     src/core/sync/ItemTable.cpp
+    src/core/sync/KeyPickupSync.cpp
     src/core/sync/LitterSync.cpp
+    src/core/sync/LoanSync.cpp
     src/core/sync/LockTable.cpp
     src/core/sync/MailListSync.cpp
     src/core/sync/MailSync.cpp
@@ -81,6 +85,7 @@ add_library(${TARGET} SHARED
     src/core/sync/StatsSync.cpp
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
+    src/core/sync/StorySync.cpp
     src/core/sync/TankerHoseSync.cpp
     src/core/sync/ToggleSync.cpp
     src/core/sync/LotterySync.cpp
@@ -90,6 +95,7 @@ add_library(${TARGET} SHARED
     src/core/sync/TrunkSync.cpp
     src/core/sync/UnlockSync.cpp
     src/core/sync/VehicleCall.cpp
+    src/core/sync/VehicleFuelSync.cpp
     src/core/sync/VehicleStates.cpp
     src/core/sync/WallPaintSync.cpp
     src/core/sync/WallSwapSync.cpp
@@ -126,6 +132,7 @@ add_library(${TARGET} SHARED
     src/game/CoopDebug.cpp
     src/game/CoopJoin.cpp
     src/game/CoopRejoin.cpp
+    src/game/CoopServe.cpp
     src/game/CoopTools.cpp
     src/game/PlayerActions.cpp
     src/game/SyncSystems.cpp
@@ -142,6 +149,8 @@ add_library(${TARGET} SHARED
     src/game/building/PlacementReceive.cpp
     src/game/building/Placements.cpp
     src/game/building/PlacementShare.cpp
+    src/game/building/PurchaseEvents.cpp
+    src/game/building/StationPower.cpp
     src/game/building/ToggleShare.cpp
     src/game/building/ToggleTable.cpp
     src/game/building/WallPaintReceive.cpp
@@ -157,6 +166,7 @@ add_library(${TARGET} SHARED
     src/game/customers/CustomerMoods.cpp
     src/game/customers/CustomerShare.cpp
     src/game/customers/CustomerTaskRead.cpp
+    src/game/customers/LevelTrunks.cpp
     src/game/customers/QueueNotifications.cpp
     src/game/customers/TrunkContents.cpp
     src/game/customers/TrunkShare.cpp
@@ -179,6 +189,7 @@ add_library(${TARGET} SHARED
 
     src/game/economy/ClockShare.cpp
     src/game/economy/LevelUpCutscene.cpp
+    src/game/economy/LoanShare.cpp
     src/game/economy/MoneyPopups.cpp
     src/game/economy/MoneyShare.cpp
     src/game/economy/PlayerStats.cpp
@@ -190,6 +201,7 @@ add_library(${TARGET} SHARED
 
     src/game/engine/ActorRead.cpp
     src/game/engine/AssetLoads.cpp
+    src/game/engine/Broadcast.cpp
     src/game/engine/CachedObject.cpp
     src/game/engine/EntityRegistry.cpp
     src/game/engine/FunctionCall.cpp
@@ -229,6 +241,7 @@ add_library(${TARGET} SHARED
     src/game/maintenance/CashWear.cpp
     src/game/maintenance/GarageParts.cpp
     src/game/maintenance/GarageShare.cpp
+    src/game/maintenance/GarbageOrders.cpp
     src/game/maintenance/Graffiti.cpp
     src/game/maintenance/LitterActors.cpp
     src/game/maintenance/LitterReceive.cpp
@@ -251,19 +264,24 @@ add_library(${TARGET} SHARED
 
     src/game/quests/ChallengeShare.cpp
     src/game/quests/Challenges.cpp
+    src/game/quests/KeyPickupShare.cpp
     src/game/quests/Mail.cpp
     src/game/quests/MailShare.cpp
     src/game/quests/QuestShare.cpp
     src/game/quests/Quests.cpp
+    src/game/quests/TutorialObjectives.cpp
     src/game/quests/UnlockShare.cpp
     src/game/quests/UnlockTags.cpp
 
     src/game/session/ClientSaves.cpp
     src/game/session/DesyncCheck.cpp
+    src/game/session/IntroWatch.cpp
     src/game/session/NetStack.cpp
     src/game/session/SaveShare.cpp
+    src/game/session/SaveLoad.cpp
     src/game/session/SaveSlotList.cpp
     src/game/session/WorldJoin.cpp
+    src/game/session/WorldJoinLoad.cpp
 
     src/game/shop/FuelOrderForward.cpp
     src/game/shop/FuelPriceShare.cpp
@@ -305,6 +323,11 @@ add_library(${TARGET} SHARED
     src/game/shop/delivery/PalletCarry.cpp
     src/game/shop/delivery/TruckParts.cpp
 
+    src/game/story/PhoneCalls.cpp
+    src/game/story/PrologueScene.cpp
+    src/game/story/StoryShare.cpp
+    src/game/story/VipMarker.cpp
+
     src/game/tools/BuildingTools.cpp
     src/game/tools/CarWashTools.cpp
     src/game/tools/ChallengeTools.cpp
@@ -343,6 +366,7 @@ add_library(${TARGET} SHARED
 
     src/game/vehicles/DuneShare.cpp
     src/game/vehicles/PlayerVehicles.cpp
+    src/game/vehicles/VehicleFuelShare.cpp
     src/game/vehicles/VehicleShare.cpp
 )
 

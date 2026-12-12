@@ -95,7 +95,7 @@ void CoopController::start_join(const WorldJoin::Host& target, double now)
         join_host(target, now);
         return;
     }
-    if (m_world_join.busy() || !has_save_to_join(now))
+    if (m_world_join.busy())
     {
         return;
     }
@@ -130,13 +130,13 @@ void CoopController::join_host(const WorldJoin::Host& host, double now)
 
 bool CoopController::has_save_to_join(double now)
 {
-    if (m_client_saves.has_save_to_join())
+    if (m_config.load_host_world || m_client_saves.has_save_to_join())
     {
         return true;
     }
-    log_warn("session", "you have no save yet. Joining loads the host's world through a save of your own, so "
-                        "start a new game, let it save once (or save from the pause menu), then join.");
-    m_ui.toast("You need a save to join. Start a new game, save once, then join", now, core::ToastKind::Warning);
+    log_warn("session", "LoadHostStation is off, so you join from a world of your own, and you have no save to "
+                        "load one from. Start a new game, then join from it.");
+    m_ui.toast("LoadHostStation is off: start a game of your own, then join from it", now, core::ToastKind::Warning);
     return false;
 }
 
@@ -358,6 +358,7 @@ void CoopController::handle_menu(double now)
         return;
     }
     const auto choice = m_menu.tick(now);
+    const bool map_picked = m_menu.take_map_picked();
     if (choice.click == MainMenuButtons::Click::Cancel)
     {
         m_world_join.cancel("cancelled from the menu");
@@ -373,6 +374,12 @@ void CoopController::handle_menu(double now)
     {
         handle_auto_start(now);
         return;
+    }
+    if (map_picked && std::exchange(m_host_new_game, false))
+    {
+        log_info("session", "a new game is starting; hosting it as soon as the world is up, intro and all");
+        m_pending_host = true;
+        m_pending_host_code = false;
     }
     // Without LoadHostStation an invite accepted here loads the latest save, then handle_lobby joins.
     // If the save never starts loading (still on the menu), Continue runs again after a while.
@@ -398,6 +405,13 @@ void CoopController::handle_menu(double now)
     case MainMenuButtons::Click::HostCode:
         m_pending_host = m_menu.continue_latest_save();
         m_pending_host_code = m_pending_host && choice.click == MainMenuButtons::Click::HostCode;
+        break;
+    case MainMenuButtons::Click::HostNewGame:
+        m_host_new_game = m_menu.open_new_game();
+        if (m_host_new_game)
+        {
+            log_info("session", "hosting a new game: hosting starts once a map is picked and loaded");
+        }
         break;
     case MainMenuButtons::Click::JoinFriend:
         handle_join_click(now);
