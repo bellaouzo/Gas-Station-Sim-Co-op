@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <cmath>
@@ -108,8 +109,8 @@ bool ItemActors::is_shared(UObject* obj)
     if (!m_looked_up)
     {
         m_looked_up = true;
-        m_product = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.GasStationProduct"));
-        m_trash = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.TrashItemBase"));
+        m_product = find_object_as<UClass>(STR("/Script/GSS2.GasStationProduct"));
+        m_trash = find_object_as<UClass>(STR("/Script/GSS2.TrashItemBase"));
         if (!m_product)
         {
             log_error("items", "can't find /Script/GSS2.GasStationProduct; products in hand won't sync");
@@ -177,7 +178,7 @@ UObject* find_loose(const std::string& item_class, const core::Vec3& origin, flo
                     const std::function<bool(UObject*)>& skip)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(widen(short_class_name(item_class)), found);
+    find_all_of(widen(short_class_name(item_class)), found);
     UObject* best = nullptr;
     float best_distance = tolerance;
     for (UObject* obj : found)

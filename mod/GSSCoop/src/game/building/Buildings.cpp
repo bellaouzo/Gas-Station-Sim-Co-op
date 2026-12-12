@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 
 #include <cstring>
@@ -95,7 +96,7 @@ std::optional<std::int32_t> Buildings::level(UObject* building)
 UObject* Buildings::open_pc_screen(UObject** hud_out)
 {
     std::vector<UObject*> huds;
-    UObjectGlobals::FindAllOf(STR("GSS_NewHud"), huds);
+    find_all_of(STR("GSS_NewHud"), huds);
     for (UObject* hud : huds)
     {
         const auto* open =
@@ -154,7 +155,7 @@ UObject* Buildings::building_of(UObject* technology, double now)
         return nullptr;
     }
     const std::wstring path = soft_target_path(*soft);
-    if (UObject* found = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, path); live_actor(found))
+    if (UObject* found = find_object_as<UObject>(path); live_actor(found))
     {
         return found;
     }

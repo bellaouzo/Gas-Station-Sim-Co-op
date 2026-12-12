@@ -2,6 +2,7 @@
 
 #include "CashRegister.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -71,7 +72,7 @@ UObject* running_fill(UObject* pump)
         return nullptr;
     }
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("FuelMiniGame_C"), found);
+    find_all_of(STR("FuelMiniGame_C"), found);
     for (UObject* fill : found)
     {
         if (field_object(fill, STR("FuelStation")) == pump && !k_fill_finished.get(fill).value_or(false) &&

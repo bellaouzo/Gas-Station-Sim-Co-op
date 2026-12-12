@@ -2,6 +2,7 @@
 
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
@@ -69,7 +70,7 @@ bool lists(UObject* wall, UObject* decal)
 std::vector<UObject*> walls()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("CustomizationHousePart"), found);
+    find_all_of(STR("CustomizationHousePart"), found);
     std::erase_if(found, [](UObject* w) { return !live_actor(w); });
     return found;
 }

@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <iterator>
@@ -149,7 +150,7 @@ core::CustomerMontageMsg describe_montage(core::NetId id, UObject* mesh, UObject
 bool play_montage(UObject* pawn, const core::CustomerMontageMsg& msg)
 {
     const std::wstring mesh_name = widen(msg.mesh);
-    UObject* mesh = UObjectGlobals::StaticFindObject<UObject*>(nullptr, pawn, mesh_name.c_str());
+    UObject* mesh = find_child(pawn, mesh_name);
     UObject* instance = anim_instance(mesh);
     UObject* montage = instance ? find_or_load_object(msg.montage) : nullptr;
     if (!montage)

@@ -5,6 +5,7 @@
 #include "game/engine/CachedObject.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/maintenance/CarWashParts.h"
@@ -62,7 +63,7 @@ std::vector<UObject*> QueueNotifications::Holders::live(double now)
     if (search.due(now))
     {
         std::vector<UObject*> all;
-        UObjectGlobals::FindAllOf(class_name, all);
+        find_all_of(class_name, all);
         found.clear();
         for (UObject* obj : all)
         {

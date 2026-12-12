@@ -2,6 +2,7 @@
 
 #include "ActorRead.h"
 #include "Log.h"
+#include "ObjectLookup.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -41,7 +42,7 @@ std::wstring short_class_name(std::string_view path)
 // FindAllOf for several class names at once. Through the engine's hash tables each FindAllOf is cheap,
 // far cheaper than one walk over every object, so those stay. Without the tables every FindAllOf walks
 // all objects; then the names share one walk that matches the way FindAllOf does.
-std::vector<std::vector<UObject*>> find_all_of(const std::vector<std::wstring>& names)
+std::vector<std::vector<UObject*>> find_all_of_each(const std::vector<std::wstring>& names)
 {
     std::vector<std::vector<UObject*>> found(names.size());
     if (names.empty())
@@ -52,7 +53,7 @@ std::vector<std::vector<UObject*>> find_all_of(const std::vector<std::wstring>& 
     {
         for (std::size_t i = 0; i < names.size(); ++i)
         {
-            UObjectGlobals::FindAllOf(names[i], found[i]);
+            find_all_of(names[i], found[i]);
         }
         return found;
     }
@@ -165,7 +166,7 @@ void EntityRegistry::set_pos(core::NetId id, const core::Vec3& pos)
 std::size_t EntityRegistry::add_all_of(std::wstring_view class_name)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(std::wstring(class_name), found);
+    find_all_of(std::wstring(class_name), found);
     return add_each(found);
 }
 
@@ -193,7 +194,7 @@ void EntityRegistry::rescan()
 {
     const std::size_t first = m_outgoing.size();
     std::size_t added = 0;
-    for (const auto& found : find_all_of(m_tracked))
+    for (const auto& found : find_all_of_each(m_tracked))
     {
         added += add_each(found);
     }
@@ -367,7 +368,7 @@ bool EntityRegistry::resolve(core::NetId id)
     {
         return false;
     }
-    UObject* obj = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, widen(d->key));
+    UObject* obj = find_object_as<UObject>(widen(d->key));
     if (!usable(obj))
     {
         return false;
@@ -396,7 +397,7 @@ void EntityRegistry::resolve_unbound()
     {
         names.push_back(short_class_name(key));
     }
-    const auto found = find_all_of(names);
+    const auto found = find_all_of_each(names);
     std::size_t i = 0;
     for (const auto& [key, ids] : placed)
     {

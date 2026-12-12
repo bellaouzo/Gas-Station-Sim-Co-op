@@ -3,6 +3,7 @@
 #include "ComingVehicles.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 
 #include <format>
 #include <Unreal/UClass.hpp>
@@ -19,7 +20,7 @@ using namespace RC::Unreal;
 bool any_live(const std::wstring& name)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(name.c_str(), found);
+    find_all_of(name.c_str(), found);
     for (UObject* obj : found)
     {
         if (live_actor(obj))

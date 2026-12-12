@@ -4,6 +4,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
@@ -101,7 +102,7 @@ std::vector<std::pair<core::NetId, UObject*>> ShelfShare::shelves(EntityRegistry
 {
     if (!m_shelf_class)
     {
-        m_shelf_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.Shelf"));
+        m_shelf_class = find_object_as<UClass>(STR("/Script/GSS2.Shelf"));
     }
     std::vector<std::pair<core::NetId, UObject*>> out;
     for (const core::NetId id : entities.ids())
@@ -123,7 +124,7 @@ UClass* ShelfShare::item_class(const std::string& path)
             return static_cast<UClass*>(cached);
         }
     }
-    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, widen(path));
+    auto* cls = find_object_as<UClass>(widen(path));
     if (cls)
     {
         m_classes[path] = FWeakObjectPtr(cls);

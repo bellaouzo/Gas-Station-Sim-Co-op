@@ -6,6 +6,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/PlayerActions.h"
 #include "game/players/LocalPlayer.h"
@@ -36,7 +37,7 @@ float distance_squared(const core::Vec3& a, const core::Vec3& b)
 UObject* nearest_wheel(const core::Vec3& pos)
 {
     std::vector<UObject*> wheels;
-    UObjectGlobals::FindAllOf(STR("FuelWheel_C"), wheels);
+    find_all_of(STR("FuelWheel_C"), wheels);
     UObject* best = nullptr;
     float best_d = k_max_distance * k_max_distance;
     for (UObject* wheel : wheels)

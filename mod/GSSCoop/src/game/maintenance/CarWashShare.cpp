@@ -8,6 +8,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/PlayerActions.h"
 
 #include <algorithm>
@@ -207,7 +208,7 @@ std::vector<UObject*> CarWashShare::stations(double now)
     if (m_station_search.due(now))
     {
         std::vector<UObject*> found;
-        UObjectGlobals::FindAllOf(STR("CarWashStation"), found);
+        find_all_of(STR("CarWashStation"), found);
         m_stations.clear();
         for (UObject* obj : found)
         {

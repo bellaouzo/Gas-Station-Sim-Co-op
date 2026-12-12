@@ -3,6 +3,7 @@
 #include "Buildings.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "MapPurchases.h"
 
 #include <Unreal/NameTypes.hpp>
@@ -60,7 +61,7 @@ bool Decorations::show(UObject* camera, const std::string& map)
 void Decorations::refresh_screens()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("DecorationManagementContainer_WBP_C"), found);
+    find_all_of(STR("DecorationManagementContainer_WBP_C"), found);
     for (UObject* widget : found)
     {
         if (live_widget(widget))

@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/players/LocalPlayer.h"
 
 #include <format>
@@ -24,8 +25,7 @@ constexpr const char* k_construct = "/Game/UI/NPC_MONEY_WIDGET.NPC_MONEY_WIDGET_
 
 UObject* create_widget(UClass* cls, UObject* controller)
 {
-    auto* library = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                               STR("/Script/UMG.Default__WidgetBlueprintLibrary"));
+    auto* library = find_object_as<UObject>(STR("/Script/UMG.Default__WidgetBlueprintLibrary"));
     FunctionCall create(library, STR("Create"));
     if (!create.set<UObject*>("WorldContextObject", controller) || !create.set<UObject*>("WidgetType", cls) ||
         !create.set<UObject*>("OwningPlayer", controller) || !create.invoke())

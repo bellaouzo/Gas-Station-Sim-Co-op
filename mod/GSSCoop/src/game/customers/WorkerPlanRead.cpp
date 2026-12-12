@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "WorkerRead.h"
 
@@ -74,7 +75,7 @@ void write_job(std::uint8_t* entry, const core::WorkerJob& job)
 
 UObject* manager()
 {
-    return UObjectGlobals::FindFirstOf(STR("ShiftsManager"));
+    return find_first_of(STR("ShiftsManager"));
 }
 
 } // namespace
@@ -203,7 +204,7 @@ void drop_from_roster(UObject* pawn)
 std::vector<std::string> read_offers()
 {
     std::vector<std::string> out;
-    UObject* event = UObjectGlobals::FindFirstOf(STR("Event_NewEmployee_C"));
+    UObject* event = find_first_of(STR("Event_NewEmployee_C"));
     const RawArray* offers = k_offers.array(event);
     for (std::int32_t i = 0; offers && offers->data && i < offers->num && i < 64; ++i)
     {

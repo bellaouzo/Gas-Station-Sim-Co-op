@@ -3,6 +3,7 @@
 #include "core/protocol/GarageMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 
 #include <cstdint>
@@ -95,7 +96,7 @@ bool set_part_state(UObject* part, std::uint8_t state)
 std::vector<UObject*> parts_in_minigames()
 {
     std::vector<UObject*> cameras;
-    UObjectGlobals::FindAllOf(STR("MinigameBaseCamera"), cameras);
+    find_all_of(STR("MinigameBaseCamera"), cameras);
     std::vector<UObject*> out;
     for (UObject* camera : cameras)
     {
@@ -143,7 +144,7 @@ void set_part_clickable(UObject* part, bool clickable)
 std::vector<UObject*> car_lifts()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("CarLift"), found);
+    find_all_of(STR("CarLift"), found);
     std::erase_if(found, [](UObject* o) { return !live_actor(o); });
     return found;
 }
@@ -221,7 +222,7 @@ bool move_lift(UObject* lift, bool up)
 bool play_countdown(UObject* lift, UObject* pawn)
 {
     std::vector<UObject*> garages;
-    UObjectGlobals::FindAllOf(STR("Garage"), garages);
+    find_all_of(STR("Garage"), garages);
     UObject* widget = nullptr;
     for (UObject* garage : garages)
     {

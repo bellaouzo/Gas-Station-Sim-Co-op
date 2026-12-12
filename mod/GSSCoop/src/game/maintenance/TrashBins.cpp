@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 
 #include <algorithm>
 #include <format>
@@ -30,7 +31,7 @@ bool is_bin(UObject* actor)
 std::size_t count_bins()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("TrashBin"), found);
+    find_all_of(STR("TrashBin"), found);
     return static_cast<std::size_t>(
         std::count_if(found.begin(), found.end(), [](UObject* b) { return live_actor(b); }));
 }

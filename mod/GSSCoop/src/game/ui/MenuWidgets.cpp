@@ -1,6 +1,7 @@
 #include "MenuWidgets.h"
 
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <algorithm>
@@ -107,8 +108,7 @@ std::vector<UObject*> children_after(UObject* box, UObject* anchor)
 
 UObject* text_library()
 {
-    return UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                      STR("/Script/Engine.Default__KismetTextLibrary"));
+    return find_object_as<UObject>(STR("/Script/Engine.Default__KismetTextLibrary"));
 }
 
 std::optional<RawText> make_text(const wchar_t* text)

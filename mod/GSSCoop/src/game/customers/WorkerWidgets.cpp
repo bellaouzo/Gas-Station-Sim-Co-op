@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "WorkerRead.h"
 
@@ -54,7 +55,7 @@ constexpr const wchar_t* k_pay_row[] = {
 std::vector<UObject*> live_widgets(const wchar_t* class_name)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(class_name, found);
+    find_all_of(class_name, found);
     std::erase_if(found, [](UObject* w) { return !w || w->IsUnreachable() || w->HasAnyFlags(RF_ClassDefaultObject); });
     return found;
 }

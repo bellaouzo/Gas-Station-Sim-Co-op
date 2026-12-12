@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <algorithm>
@@ -70,7 +71,7 @@ std::uint8_t DecalSlots::slot(UObject* scratch)
 std::vector<core::RepairDecal> read_scratches(const core::Pose& car, DecalSlots& slots, std::size_t& skipped)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("ScratchActor"), found);
+    find_all_of(STR("ScratchActor"), found);
     std::vector<core::RepairDecal> out;
     for (UObject* scratch : found)
     {
@@ -105,7 +106,7 @@ std::vector<core::RepairDecal> read_scratches(const core::Pose& car, DecalSlots&
 
 UObject* spawn_scratch(UWorld* world, const core::RepairDecal& decal)
 {
-    static UClass* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/Engine.DecalActor"));
+    static UClass* cls = find_object_as<UClass>(STR("/Script/Engine.DecalActor"));
     UObject* material = find_or_load_object(decal.material);
     if (!world || !cls || !material)
     {

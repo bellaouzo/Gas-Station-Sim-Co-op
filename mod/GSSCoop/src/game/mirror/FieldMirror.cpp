@@ -2,6 +2,7 @@
 
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/PropertyText.h"
 #include "MirrorTables.h"
 
@@ -299,7 +300,7 @@ void FieldMirror::after_apply(std::uint16_t index, UObject* obj, double now)
     {
         return;
     }
-    auto* fn = UObjectGlobals::StaticFindObject<UFunction*>(nullptr, nullptr, path);
+    auto* fn = find_object_as<UFunction>(path);
     if (!fn)
     {
         problem(index, NoAfterApply, std::format("no function '{}' here", narrow(path)));

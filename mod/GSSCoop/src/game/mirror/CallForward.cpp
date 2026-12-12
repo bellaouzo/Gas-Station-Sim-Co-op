@@ -4,6 +4,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/PropertyText.h"
 #include "MirrorTables.h"
 
@@ -206,7 +207,7 @@ void CallForward::on_call(EntityRegistry& entities, const core::ForwardedCallMsg
     {
         return;
     }
-    auto* fn = UObjectGlobals::StaticFindObject<UFunction*>(nullptr, nullptr, widen(entry.path));
+    auto* fn = find_object_as<UFunction>(widen(entry.path));
     if (!fn)
     {
         problem(msg.entry, NoFunction, "the function isn't loaded here; dropped");

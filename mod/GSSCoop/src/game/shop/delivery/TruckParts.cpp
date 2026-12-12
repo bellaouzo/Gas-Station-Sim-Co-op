@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/shop/WarehouseShare.h"
@@ -154,7 +155,7 @@ bool set_counts(UObject* inventory, const core::StockCounts& counts)
 UObject* find_warehouse()
 {
     std::vector<UObject*> racks;
-    UObjectGlobals::FindAllOf(STR("MagazineShelf_C"), racks);
+    find_all_of(STR("MagazineShelf_C"), racks);
     for (UObject* rack : racks)
     {
         if (rack && !rack->HasAnyFlags(RF_ClassDefaultObject))

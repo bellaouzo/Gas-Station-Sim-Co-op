@@ -5,6 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/PlayerActions.h"
 
 #include <format>
@@ -86,8 +87,7 @@ bool CustomerHits::on_damage(HookCall& call)
 core::ActionReply CustomerHits::on_remote(core::PlayerId from, core::NetId customer, float damage)
 {
     UObject* pawn = m_customers.host_customer(customer);
-    auto* statics =
-        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
+    auto* statics = find_object_as<UObject>(STR("/Script/Engine.Default__GameplayStatics"));
     FunctionCall apply(statics, STR("ApplyDamage"));
     if (!pawn || !apply.set<UObject*>("DamagedActor", pawn) || !apply.set<float>("BaseDamage", damage) ||
         !apply.invoke())

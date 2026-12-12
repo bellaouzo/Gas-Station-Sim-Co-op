@@ -2,6 +2,7 @@
 
 #include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/maintenance/CarWashParts.h"
 
@@ -39,7 +40,7 @@ constexpr PumpRow k_pump_rows[] = {
 std::vector<UObject*> live_of(const wchar_t* class_name)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(class_name, found);
+    find_all_of(class_name, found);
     std::erase_if(found, [](UObject* o) { return !live_actor(o); });
     return found;
 }

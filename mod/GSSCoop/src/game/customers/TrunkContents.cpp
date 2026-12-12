@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/shop/WarehouseShare.h"
@@ -153,7 +154,7 @@ bool add_card(UObject* cards, const core::TrunkItem& card, ReplicaSpawner& class
         return false;
     }
     const std::string cdo_path = card.item_class.substr(0, dot + 1) + "Default__" + card.item_class.substr(dot + 1);
-    UObject* cdo = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, widen(cdo_path).c_str());
+    UObject* cdo = find_object_as<UObject>(widen(cdo_path).c_str());
     const auto* source = cdo ? cdo->GetValuePtrByPropertyNameInChain<RawCard>(STR("CollectibleCardStruct")) : nullptr;
     if (!source)
     {

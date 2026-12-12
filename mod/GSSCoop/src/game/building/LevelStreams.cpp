@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 
 #include <algorithm>
 #include <cctype>
@@ -58,7 +59,7 @@ void LevelStreams::rescan(double now)
 {
     m_scan.wait(now);
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("LevelStreamingDynamic"), found);
+    find_all_of(STR("LevelStreamingDynamic"), found);
     if (found.size() == m_last_found)
     {
         return; // the same sublevels as last time; a name still missing isn't a streaming level

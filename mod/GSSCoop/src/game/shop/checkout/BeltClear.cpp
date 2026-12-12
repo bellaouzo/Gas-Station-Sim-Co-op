@@ -6,6 +6,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/items/ItemShare.h"
 
@@ -40,7 +41,7 @@ std::uint8_t k_interactable = 6;
 
 UObject* find(const wchar_t* path)
 {
-    return UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, path);
+    return find_object_as<UObject>(path);
 }
 
 std::vector<UObject*> actors_in(const RawArray* a)

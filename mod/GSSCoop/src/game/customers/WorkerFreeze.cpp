@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <algorithm>
@@ -134,7 +135,7 @@ void WorkerFreeze::stop_ai()
 {
     std::erase_if(m_stopped, [](const FWeakObjectPtr& weak) { return weak.Get() == nullptr; });
     std::vector<UObject*> pawns;
-    UObjectGlobals::FindAllOf(STR("Employee_Base_C"), pawns);
+    find_all_of(STR("Employee_Base_C"), pawns);
     int stopped = 0;
     for (UObject* pawn : pawns)
     {

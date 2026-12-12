@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "platform/SaveGuard.h"
 #include "platform/WorldSave.h"
 
@@ -109,8 +110,7 @@ bool SaveShare::save_now(RC::Unreal::UObject* context, double now)
 // F5 calls this with the player and no quest; the save is written before it returns.
 bool SaveShare::autosave(RC::Unreal::UObject* context)
 {
-    auto* library = RC::Unreal::UObjectGlobals::StaticFindObject<RC::Unreal::UObject*>(
-        nullptr, nullptr, STR("/Script/GSS2.Default__GameManagerLibrary"));
+    auto* library = find_object_as<RC::Unreal::UObject>(STR("/Script/GSS2.Default__GameManagerLibrary"));
     if (!library || !context)
     {
         log_warn("saves", "GameManagerLibrary or the player not found; can't save");

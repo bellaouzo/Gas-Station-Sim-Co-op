@@ -3,6 +3,7 @@
 #include "core/protocol/CustomerMessages.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/AActor.hpp>
@@ -54,7 +55,7 @@ UObject* customer_of(UObject* controller)
 int remove_local_customers()
 {
     std::vector<UObject*> controllers;
-    UObjectGlobals::FindAllOf(STR("AI_Human_C"), controllers);
+    find_all_of(STR("AI_Human_C"), controllers);
     int removed = 0;
     for (UObject* controller : controllers)
     {

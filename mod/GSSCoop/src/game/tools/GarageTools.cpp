@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/maintenance/GarageParts.h"
 #include "ProductTools.h"
@@ -32,7 +33,7 @@ const ArrayLayout k_products{L"Products", 0x10, {{L"ItemClass", 0x0, 8}}};
 std::vector<UObject*> live_of(const wchar_t* class_name)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(class_name, found);
+    find_all_of(class_name, found);
     std::erase_if(found, [](UObject* o) { return !live_actor(o); });
     return found;
 }

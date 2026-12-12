@@ -5,6 +5,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <cmath>
@@ -32,7 +33,7 @@ bool rv_dennis(UObject* pawn)
 std::vector<UObject*> dennis_pawns()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("Customer_Denis_C"), found);
+    find_all_of(STR("Customer_Denis_C"), found);
     std::vector<UObject*> out;
     for (UObject* pawn : found)
     {

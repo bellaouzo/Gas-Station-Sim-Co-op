@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/mirror/MirrorTargets.h"
 #include "game/PlayerActions.h"
@@ -42,11 +43,10 @@ UObject* technology_at(const std::string& path)
         return nullptr;
     }
     const std::wstring wide = widen(path);
-    UObject* obj = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, wide);
+    UObject* obj = find_object_as<UObject>(wide);
     if (!obj)
     {
-        UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(
-            nullptr, nullptr, STR("/Script/Engine.Default__KismetSystemLibrary"));
+        UObject* kismet = find_object_as<UObject>(STR("/Script/Engine.Default__KismetSystemLibrary"));
         FunctionCall load(kismet, STR("LoadAsset_Blocking"));
         if (load.set<RawSoftPtr>("Asset", soft_ptr(wide)) && load.invoke())
         {

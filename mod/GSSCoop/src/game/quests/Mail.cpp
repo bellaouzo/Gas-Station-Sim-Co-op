@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
@@ -137,7 +138,7 @@ bool listed(const std::vector<std::string>& mails, const std::string& path)
 void refresh_mail_widgets(const std::vector<std::string>& mails)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("PC_Mail_Position"), found);
+    find_all_of(STR("PC_Mail_Position"), found);
     for (UObject* widget : found)
     {
         RawQuestHistory* entry = k_mail_entry.ptr(widget);

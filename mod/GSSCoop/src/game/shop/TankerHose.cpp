@@ -6,6 +6,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/ui/hud/SideNotifications.h"
 
@@ -63,7 +64,7 @@ float distance_squared(const core::Vec3& a, const core::Vec3& b)
 UObject* find_target(const core::HoseState& want)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(widen(short_class_name(want.target)), found);
+    find_all_of(widen(short_class_name(want.target)), found);
     UObject* best = nullptr;
     float best_d = k_max_distance * k_max_distance;
     for (UObject* actor : found)

@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/vehicles/PlayerVehicles.h"
 
 #include <Unreal/AActor.hpp>
@@ -36,7 +37,7 @@ bool is_local_controller(UObject* pc)
 UObject* find_local_controller()
 {
     std::vector<UObject*> found;
-    RC::Unreal::UObjectGlobals::FindAllOf(STR("PlayerController"), found);
+    find_all_of(STR("PlayerController"), found);
     for (UObject* pc : found)
     {
         if (is_local_controller(pc))

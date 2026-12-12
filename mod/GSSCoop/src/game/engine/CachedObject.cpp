@@ -1,5 +1,7 @@
 #include "CachedObject.h"
 
+#include "ObjectLookup.h"
+
 #include <string>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -19,7 +21,7 @@ bool live_instance(UObject* obj)
 UObject* first_live_of(std::wstring_view class_name)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(std::wstring(class_name), found);
+    find_all_of(std::wstring(class_name), found);
     for (UObject* obj : found)
     {
         if (live_instance(obj))

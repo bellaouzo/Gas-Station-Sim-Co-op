@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
@@ -217,7 +218,7 @@ bool loads_as(const std::string& path, const wchar_t* class_name)
 UObject* wall_in(const std::string& slot)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("CustomizationHousePart"), found);
+    find_all_of(STR("CustomizationHousePart"), found);
     for (UObject* wall : found)
     {
         if (alive(wall) && read_string(k_original_path.ptr(wall)) == slot)
@@ -291,7 +292,7 @@ const WallParts::Cached& WallParts::describe(UObject* wall)
 std::vector<core::WallSeen> WallParts::scan(UObject* pawn)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("CustomizationHousePart"), found);
+    find_all_of(STR("CustomizationHousePart"), found);
     UObject* hammer = hammer_of(pawn);
     UObject* preview = hammer ? k_preview_wall.object(hammer) : nullptr;
     m_actors.clear();
@@ -357,8 +358,7 @@ core::WallLook WallParts::look_with_paint(UObject* wall)
 bool WallParts::replace(UObject* wall, const std::string& slot, const core::WallLook& look, std::string& why)
 {
     UObject* cls = find_or_load_object(look.part_class);
-    auto* base =
-        UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.CustomizationHousePart"));
+    auto* base = find_object_as<UClass>(STR("/Script/GSS2.CustomizationHousePart"));
     if (!cls || !base || !cls->IsA<UClass>() || !static_cast<UClass*>(cls)->IsChildOf(base))
     {
         why = "its class can't be loaded here";
@@ -381,7 +381,7 @@ bool WallParts::replace(UObject* wall, const std::string& slot, const core::Wall
             material->clear();
         }
     }
-    UObject* instance = UObjectGlobals::FindFirstOf(STR("GSSGameInstance"));
+    UObject* instance = find_first_of(STR("GSSGameInstance"));
     FunctionCall get(wall, STR("GetTransform"));
     const auto transform = get.invoke() ? get.get<RawTransform>("ReturnValue") : std::nullopt;
     const RawArray* tags = k_tags.ptr(wall);

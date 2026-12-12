@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "Graffiti.h"
 
 #include <format>
@@ -80,7 +81,7 @@ std::vector<core::LitterSeen> LitterActors::scan(const Named& named)
     for (const wchar_t* name : k_classes)
     {
         std::vector<UObject*> found;
-        UObjectGlobals::FindAllOf(name, found);
+        find_all_of(name, found);
         for (UObject* obj : found)
         {
             const core::EntityHandle h = handle_of(obj);

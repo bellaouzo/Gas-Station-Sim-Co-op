@@ -6,6 +6,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/PlayerActions.h"
@@ -43,7 +44,7 @@ const Prop<float> k_sign_price{L"FuelSellPrice"};
 std::vector<UObject*> live_boards()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("FuelPriceBoard"), found);
+    find_all_of(STR("FuelPriceBoard"), found);
     std::erase_if(found, [](UObject* obj) { return !live_actor(obj); });
     return found;
 }

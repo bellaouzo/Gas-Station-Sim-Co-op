@@ -5,6 +5,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -78,7 +79,7 @@ bool delivery_car(UObject* car)
 std::vector<UObject*> customers()
 {
     std::vector<UObject*> controllers;
-    UObjectGlobals::FindAllOf(STR("AI_Human_C"), controllers);
+    find_all_of(STR("AI_Human_C"), controllers);
     std::vector<UObject*> out;
     for (UObject* controller : controllers)
     {
@@ -187,7 +188,7 @@ ToolResult CustomerTools::walk_in(const ToolContext& ctx, core::GiveAmount amoun
 {
     UObject* ai = field_object(ctx.game_state, L"AIManager");
     std::vector<UObject*> points;
-    UObjectGlobals::FindAllOf(STR("NoCarAISpawnPoint"), points);
+    find_all_of(STR("NoCarAISpawnPoint"), points);
     std::erase_if(points, [](UObject* p) { return !live_actor(p); });
     if (!ai || points.empty())
     {

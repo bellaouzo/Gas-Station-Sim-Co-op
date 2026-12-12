@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/events/GameEvents.h"
 #include "game/maintenance/CashWear.h"
@@ -52,7 +53,7 @@ constexpr DirtRow k_dirt_rows[] = {
 std::vector<UObject*> live_of(const wchar_t* class_name)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(class_name, found);
+    find_all_of(class_name, found);
     std::erase_if(found, [](UObject* o) { return !live_actor(o); });
     return found;
 }

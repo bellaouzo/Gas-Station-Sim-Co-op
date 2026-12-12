@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/PlayerActions.h"
 #include "game/players/LocalPlayer.h"
@@ -178,7 +179,7 @@ void ToggleShare::rescan(double now)
     for (std::size_t i = 0; i < entries.size(); ++i)
     {
         std::vector<UObject*> found;
-        UObjectGlobals::FindAllOf(entries[i].class_name, found);
+        find_all_of(entries[i].class_name, found);
         for (UObject* obj : found)
         {
             if (live_actor(obj) && !obj->HasAnyFlags(RF_ArchetypeObject) && is_a(obj, entries[i].class_name))

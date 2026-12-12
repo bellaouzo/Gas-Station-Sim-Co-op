@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 
 #include <format>
 #include <system_error>
@@ -44,8 +45,7 @@ void HudIcons::load(UObject* world_context)
     {
         return;
     }
-    UObject* library = RC::Unreal::UObjectGlobals::StaticFindObject<UObject*>(
-        nullptr, nullptr, STR("/Script/Engine.Default__KismetRenderingLibrary"));
+    UObject* library = find_object_as<UObject>(STR("/Script/Engine.Default__KismetRenderingLibrary"));
     int loaded = 0;
     const auto load_one = [&](RC::Unreal::FWeakObjectPtr& slot, const char* name) {
         if (UObject* texture = library ? import_texture(library, world_context, m_dir / name) : nullptr)

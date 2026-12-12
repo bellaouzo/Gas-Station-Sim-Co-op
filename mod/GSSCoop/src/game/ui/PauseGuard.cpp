@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 
 #include <cmath>
 #include <Unreal/UObject.hpp>
@@ -17,7 +18,7 @@ using namespace RC::Unreal;
 
 UObject* gameplay_statics()
 {
-    return UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
+    return find_object_as<UObject>(STR("/Script/Engine.Default__GameplayStatics"));
 }
 
 bool pause_menu_open(UObject* pawn)

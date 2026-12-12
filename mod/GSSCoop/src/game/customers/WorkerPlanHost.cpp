@@ -4,6 +4,7 @@
 #include "core/protocol/WorkerMessages.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/PropertyText.h"
 #include "WorkerPlanRead.h"
 #include "WorkerPlans.h"
@@ -41,7 +42,7 @@ core::ActionReply refuse(const std::string& what)
 
 UObject* manager()
 {
-    return UObjectGlobals::FindFirstOf(STR("ShiftsManager"));
+    return find_first_of(STR("ShiftsManager"));
 }
 
 // A ShiftsManager call with its parameters built the engine's way, so out parameters such as an FText are valid.

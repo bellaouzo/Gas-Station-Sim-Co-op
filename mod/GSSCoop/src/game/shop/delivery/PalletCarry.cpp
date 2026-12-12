@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/players/PuppetManager.h"
@@ -38,12 +39,11 @@ UObject* pallet_mesh(UObject* pallet)
 UObject* load_mesh(const std::string& path)
 {
     const std::wstring wide = widen(path);
-    if (auto* mesh = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, wide.c_str()))
+    if (auto* mesh = find_object_as<UObject>(wide.c_str()))
     {
         return mesh;
     }
-    UObject* kismet = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                                 STR("/Script/Engine.Default__KismetSystemLibrary"));
+    UObject* kismet = find_object_as<UObject>(STR("/Script/Engine.Default__KismetSystemLibrary"));
     FunctionCall load(kismet, STR("LoadAsset_Blocking"));
     if (load.set<RawSoftPtr>("Asset", soft_ptr(wide)) && load.invoke())
     {
@@ -67,7 +67,7 @@ bool near_enough(const core::Vec3& v)
 // No collision and no game logic: it only has to look like the pallet.
 UObject* spawn_copy(UWorld* world, const std::string& mesh_path)
 {
-    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/Engine.StaticMeshActor"));
+    auto* cls = find_object_as<UClass>(STR("/Script/Engine.StaticMeshActor"));
     UObject* mesh = mesh_path.empty() ? nullptr : load_mesh(mesh_path);
     if (!world || !cls || !mesh)
     {

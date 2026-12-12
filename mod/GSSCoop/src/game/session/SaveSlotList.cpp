@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 
 #include <cstddef>
@@ -39,7 +40,7 @@ struct RawRow
 
 UObject* game_instance()
 {
-    return UObjectGlobals::FindFirstOf(STR("GSSGameInstance"));
+    return find_first_of(STR("GSSGameInstance"));
 }
 
 std::string row_name(const std::uint8_t* row)
@@ -58,8 +59,7 @@ std::string row_name(const std::uint8_t* row)
 bool reload_slot_list()
 {
     auto* instance = game_instance();
-    auto* statics =
-        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
+    auto* statics = find_object_as<UObject>(STR("/Script/Engine.Default__GameplayStatics"));
     auto** slots = instance ? instance->GetValuePtrByPropertyNameInChain<UObject*>(STR("SaveSlots")) : nullptr;
     if (!slots || !statics)
     {

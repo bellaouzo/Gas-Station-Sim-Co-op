@@ -5,6 +5,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/players/LocalPlayer.h"
@@ -137,8 +138,7 @@ bool gameplay_unlocked(UObject* action_manager, UObject* game_state, const std::
     }
     if (dlc != 0)
     {
-        UObject* library = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                                      STR("/Script/GSS2.Default__GSSFunctionLibrary"));
+        UObject* library = find_object_as<UObject>(STR("/Script/GSS2.Default__GSSFunctionLibrary"));
         FunctionCall call(library, STR("IsDLCEnabled"));
         if (!call.set<UObject*>("WorldContextObject", game_state) || !call.set<std::uint8_t>("DLCName", dlc) ||
             !call.invoke() || !call.get<bool>("ReturnValue").value_or(false))
@@ -240,7 +240,7 @@ std::string MapPurchases::screen_camper(UObject* widget)
 void MapPurchases::refresh_screens()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("PC_DecorationBase_WBP_C"), found);
+    find_all_of(STR("PC_DecorationBase_WBP_C"), found);
     for (UObject* widget : found)
     {
         if (!live_widget(widget))
@@ -256,7 +256,7 @@ void MapPurchases::refresh_screens()
         }
     }
     found.clear();
-    UObjectGlobals::FindAllOf(STR("WBP_CampersStatus_C"), found);
+    find_all_of(STR("WBP_CampersStatus_C"), found);
     for (UObject* widget : found)
     {
         if (live_widget(widget))

@@ -2,6 +2,7 @@
 
 #include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 
 #include <cmath>
 #include <format>
@@ -127,7 +128,7 @@ std::vector<core::PieceSeen> Placements::scan(UWorld* world, UObject* pawn)
     for (const wchar_t* name : k_classes)
     {
         std::vector<UObject*> found;
-        UObjectGlobals::FindAllOf(name, found);
+        find_all_of(name, found);
         for (UObject* obj : found)
         {
             const core::EntityHandle h = handle_of(obj);

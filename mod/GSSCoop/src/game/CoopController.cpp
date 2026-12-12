@@ -8,6 +8,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookProbe.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <format>
@@ -286,6 +287,7 @@ void CoopController::on_game_quit()
 void CoopController::on_load_map(std::wstring_view map)
 {
     FunctionCall::clear_cache();
+    clear_lookup_cache();
     ReplicaSpawner::clear_failed();
     m_hooks.detach_blueprint();
     m_menu.forget();

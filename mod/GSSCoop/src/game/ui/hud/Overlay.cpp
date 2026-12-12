@@ -3,6 +3,7 @@
 #include "common/Platform.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "NameTags.h"
 #include "StatusBar.h"
 
@@ -101,7 +102,7 @@ UObject* Overlay::font()
     }
     if (!std::exchange(m_font_searched, true))
     {
-        UObject* font = RC::Unreal::UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, k_font_path);
+        UObject* font = find_object_as<UObject>(k_font_path);
         if (font)
         {
             m_font = RC::Unreal::FWeakObjectPtr(font);

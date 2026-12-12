@@ -6,6 +6,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 
 #include <algorithm>
 #include <cmath>
@@ -235,7 +236,7 @@ void PuppetManager::sweep_leftovers(double now)
     {
         const auto wide = widen(name);
         std::vector<UObject*> found;
-        RC::Unreal::UObjectGlobals::FindAllOf(wide, found);
+        find_all_of(wide, found);
         for (UObject* obj : found)
         {
             // FindAllOf also returns subclasses, and every NBM customer derives from the bare NBM bodies.
@@ -423,8 +424,8 @@ float PuppetManager::player_walk_speed()
 {
     if (m_walk_speed < 0.f)
     {
-        UObject* cdo = RC::Unreal::UObjectGlobals::StaticFindObject<UObject*>(
-            nullptr, nullptr, STR("/Game/Blueprints/PlayerCharacter_BP.Default__PlayerCharacter_BP_C"));
+        UObject* cdo =
+            find_object_as<UObject>(STR("/Game/Blueprints/PlayerCharacter_BP.Default__PlayerCharacter_BP_C"));
         m_walk_speed = float_field(field_object(cdo, STR("CharacterMovement")), STR("MaxWalkSpeed"));
         if (m_walk_speed <= 0.f)
         {
@@ -486,11 +487,10 @@ UObject* PuppetManager::spawn_cube(RC::Unreal::UWorld* world, const core::Pose& 
     if (!m_cube_resolved)
     {
         m_cube_resolved = true;
-        m_cube_class = RC::Unreal::UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr,
-                                                                             STR("/Script/Engine.StaticMeshActor"));
+        m_cube_class = find_object_as<UClass>(STR("/Script/Engine.StaticMeshActor"));
         for (const auto* path : k_cube_meshes)
         {
-            m_cube_mesh = RC::Unreal::UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, path);
+            m_cube_mesh = find_object_as<UObject>(path);
             if (m_cube_mesh)
             {
                 break;

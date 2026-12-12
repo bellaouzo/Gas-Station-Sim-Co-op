@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
@@ -233,7 +234,7 @@ bool paint_wall(UObject* wall, std::uint8_t side, const core::WallPaint& paint)
 std::vector<UObject*> walls_being_painted()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("CameraSnapPoint_C"), found);
+    find_all_of(STR("CameraSnapPoint_C"), found);
     std::vector<UObject*> out;
     for (UObject* snap : found)
     {

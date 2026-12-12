@@ -3,6 +3,7 @@
 #include "common/Platform.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/PropertyText.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "hud/HudStyle.h"
@@ -90,7 +91,7 @@ constexpr std::uint8_t k_v_align_center = 2;                         // EVertica
 
 UObject* make_widget(UObject* tree, const wchar_t* class_path)
 {
-    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, class_path);
+    auto* cls = find_object_as<UClass>(class_path);
     return tree && cls ? UObjectGlobals::NewObject<UObject>(tree, cls) : nullptr;
 }
 

@@ -11,6 +11,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 
 #include <cstdint>
 #include <format>
@@ -478,7 +479,7 @@ void CustomerShare::add_late_cars(SyncContext& ctx)
 void CustomerShare::scan_existing()
 {
     std::vector<UObject*> controllers;
-    UObjectGlobals::FindAllOf(STR("AI_Human_C"), controllers);
+    find_all_of(STR("AI_Human_C"), controllers);
     for (UObject* controller : controllers)
     {
         if (controller && !controller->HasAnyFlags(RF_ClassDefaultObject))

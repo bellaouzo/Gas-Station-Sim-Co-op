@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
@@ -199,8 +200,7 @@ std::size_t replay_strokes(UObject* car, UObject* pistol, float strength, const 
         return 0;
     }
     UObject* params = k_params.object(pistol);
-    static UObject* library = UObjectGlobals::StaticFindObject<UObject*>(
-        nullptr, nullptr, STR("/Script/Engine.Default__KismetMaterialLibrary"));
+    static UObject* library = find_object_as<UObject>(STR("/Script/Engine.Default__KismetMaterialLibrary"));
     const FName name(STR("WahingStrenght"), FNAME_Add); // the game's spelling
     std::optional<float> before;
     if (params && library)

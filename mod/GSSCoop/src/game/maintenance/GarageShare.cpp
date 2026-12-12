@@ -8,6 +8,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/PlayerActions.h"
 #include "GarageParts.h"
 
@@ -174,7 +175,7 @@ void GarageShare::update(RC::Unreal::UWorld*, UObject* pawn, double now)
     if (!m_garage_bp.Get() && m_find_garage.due(now))
     {
         std::vector<UObject*> found;
-        UObjectGlobals::FindAllOf(STR("Garage_BP_C"), found);
+        find_all_of(STR("Garage_BP_C"), found);
         auto it = std::find_if(found.begin(), found.end(), [](UObject* g) { return live_actor(g); });
         m_garage_bp = FWeakObjectPtr(it != found.end() ? *it : nullptr);
     }

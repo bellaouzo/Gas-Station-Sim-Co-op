@@ -9,6 +9,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "StationQueue.h"
 #include "StationUse.h"
@@ -63,7 +64,7 @@ std::string child_actors(UObject* car)
     static UClass* cls = nullptr;
     if (!cls)
     {
-        cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/Engine.ChildActorComponent"));
+        cls = find_object_as<UClass>(STR("/Script/Engine.ChildActorComponent"));
     }
     FunctionCall get(car, STR("K2_GetComponentsByClass"));
     if (!cls || !get.set<UObject*>("ComponentClass", cls) || !get.invoke())
@@ -86,7 +87,7 @@ std::string child_actors(UObject* car)
 float spent_fuel(UObject* customer)
 {
     std::vector<UObject*> widgets;
-    UObjectGlobals::FindAllOf(STR("FuelMiniGame_C"), widgets);
+    find_all_of(STR("FuelMiniGame_C"), widgets);
     for (UObject* widget : widgets)
     {
         const auto* spent = k_minigame_fuel.ptr(widget);

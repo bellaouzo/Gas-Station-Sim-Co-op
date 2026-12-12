@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -29,7 +30,7 @@ constexpr std::uint8_t k_movable = 2;    // EComponentMobility::Movable
 
 UClass* find_class(const wchar_t* path)
 {
-    return UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, path);
+    return find_object_as<UClass>(path);
 }
 
 UClass* skinned_class()

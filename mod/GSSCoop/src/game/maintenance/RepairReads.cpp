@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/items/ToolMeshes.h"
@@ -24,8 +25,7 @@ const ArrayLayout k_parts_to_hide{L"PartsToHide", sizeof(void*)};
 
 UClass* mesh_class()
 {
-    static UClass* cls =
-        UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/Engine.MeshComponent"));
+    static UClass* cls = find_object_as<UClass>(STR("/Script/Engine.MeshComponent"));
     return cls;
 }
 
@@ -82,7 +82,7 @@ UObject* minigame_of(UObject* part)
         return nullptr;
     }
     std::vector<UObject*> cameras;
-    UObjectGlobals::FindAllOf(STR("MinigameBaseCamera"), cameras);
+    find_all_of(STR("MinigameBaseCamera"), cameras);
     for (UObject* camera : cameras)
     {
         if (live_actor(camera) && actor_field(camera, L"PartToFix") == part)

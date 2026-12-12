@@ -5,6 +5,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -29,7 +30,7 @@ std::vector<std::pair<core::NetId, UObject*>> stations_of(const EntityRegistry& 
     UClass*& cls = classes[native_class];
     if (!cls)
     {
-        cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, native_class);
+        cls = find_object_as<UClass>(native_class);
     }
     std::vector<std::pair<core::NetId, UObject*>> out;
     for (const core::NetId id : entities.ids())
@@ -46,8 +47,7 @@ std::vector<std::pair<core::NetId, UObject*>> stations_of(const EntityRegistry& 
 bool give_station_task(ReplicaSpawner& classes, const char* task_class, UObject* replica, UObject* station)
 {
     UClass* cls = classes.load_class(task_class);
-    UObject* statics =
-        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
+    UObject* statics = find_object_as<UObject>(STR("/Script/Engine.Default__GameplayStatics"));
     FunctionCall spawn(statics, STR("SpawnObject"));
     UObject* task =
         cls && spawn.set<UObject*>("ObjectClass", cls) && spawn.set<UObject*>("Outer", replica) && spawn.invoke()

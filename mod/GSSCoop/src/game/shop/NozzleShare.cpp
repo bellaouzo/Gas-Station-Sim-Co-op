@@ -5,6 +5,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "StationLocks.h"
 
@@ -130,7 +131,7 @@ void NozzleShare::find_pumps(double now)
     if (!m_looked_up)
     {
         m_looked_up = true;
-        m_pump_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.FuelStation"));
+        m_pump_class = find_object_as<UClass>(STR("/Script/GSS2.FuelStation"));
         if (!m_pump_class)
         {
             log_error(k_system, "can't find /Script/GSS2.FuelStation; nozzles in other players' hands won't show");

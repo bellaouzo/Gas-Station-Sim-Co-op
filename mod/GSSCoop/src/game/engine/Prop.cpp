@@ -1,6 +1,7 @@
 #include "Prop.h"
 
 #include "Log.h"
+#include "ObjectLookup.h"
 
 #include <format>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
@@ -236,7 +237,7 @@ bool check_layout(std::string_view system, const LayoutTable& table)
     core::LayoutReport report(table.feature);
     for (const LayoutTable::Group& group : table.groups)
     {
-        auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, group.class_path);
+        auto* cls = find_object_as<UClass>(group.class_path);
         if (!cls)
         {
             if (std::wstring_view(group.class_path).starts_with(L"/Script/"))

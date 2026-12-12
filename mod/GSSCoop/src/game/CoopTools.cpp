@@ -3,6 +3,7 @@
 #include "core/protocol/SessionMessages.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/session/SaveSlotList.h"
 #include "platform/SaveBackups.h"
 #include "platform/SaveGuard.h"
@@ -25,8 +26,7 @@ constexpr double k_quit_delay = 4.0; // long enough to read the toast
 
 bool quit_game(RC::Unreal::UObject* context)
 {
-    auto* kismet = RC::Unreal::UObjectGlobals::StaticFindObject<RC::Unreal::UObject*>(
-        nullptr, nullptr, STR("/Script/Engine.Default__KismetSystemLibrary"));
+    auto* kismet = find_object_as<RC::Unreal::UObject>(STR("/Script/Engine.Default__KismetSystemLibrary"));
     if (!kismet || !context)
     {
         return false;

@@ -1,6 +1,7 @@
 #include "WorkerRead.h"
 
 #include "game/engine/ActorRead.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
 
 #include <cstring>
@@ -33,7 +34,7 @@ bool g_layout_ok = false;
 std::vector<UObject*> worker_pawns()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("Employee_Base_C"), found);
+    find_all_of(STR("Employee_Base_C"), found);
     std::vector<UObject*> out;
     for (UObject* pawn : found)
     {
@@ -56,7 +57,7 @@ namespace
 
 RawArray* owned_array()
 {
-    UObject* manager = g_layout_ok ? UObjectGlobals::FindFirstOf(STR("ShiftsManager")) : nullptr;
+    UObject* manager = g_layout_ok ? find_first_of(STR("ShiftsManager")) : nullptr;
     RawArray* owned = manager ? k_owned.array(manager) : nullptr;
     return owned && owned->data && owned->num > 0 && owned->num <= k_max_roster ? owned : nullptr;
 }
@@ -114,7 +115,7 @@ bool erase_owned(UObject* shift)
 
 std::uint8_t roster_index(UObject* pawn)
 {
-    UObject* manager = g_layout_ok && pawn ? UObjectGlobals::FindFirstOf(STR("ShiftsManager")) : nullptr;
+    UObject* manager = g_layout_ok && pawn ? find_first_of(STR("ShiftsManager")) : nullptr;
     const RawArray* owned = manager ? k_owned.array(manager) : nullptr;
     if (!owned || !owned->data || owned->num <= 0 || owned->num > k_max_roster)
     {

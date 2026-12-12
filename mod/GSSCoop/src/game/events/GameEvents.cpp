@@ -2,6 +2,7 @@
 
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -67,7 +68,7 @@ RawEventTime* event_time(UObject* event)
 std::vector<UObject*> live_actors_of(const wchar_t* class_name)
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(class_name, found);
+    find_all_of(class_name, found);
     std::erase_if(found, [](UObject* a) { return !live_actor(a); });
     return found;
 }
@@ -123,8 +124,7 @@ std::optional<core::RunningEvent> read_event(UObject* event)
 bool spawn_event(ReplicaSpawner& classes, UObject* controller, const core::RunningEvent& event)
 {
     UClass* cls = classes.load_class(event.event_class);
-    UObject* library =
-        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/GSS2.Default__GSSFunctionLibrary"));
+    UObject* library = find_object_as<UObject>(STR("/Script/GSS2.Default__GSSFunctionLibrary"));
     if (!cls || !library || !controller)
     {
         return false;

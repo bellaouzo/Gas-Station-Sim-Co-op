@@ -4,6 +4,7 @@
 #include "core/protocol/SessionMessages.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/ui/MainMenuButtons.h"
 #include "game/ui/SessionUi.h"
 #include "NetStack.h"
@@ -39,8 +40,7 @@ bool is_menu(std::string_view map)
 
 bool open_main_menu(UObject* context)
 {
-    auto* statics =
-        UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr, STR("/Script/Engine.Default__GameplayStatics"));
+    auto* statics = find_object_as<UObject>(STR("/Script/Engine.Default__GameplayStatics"));
     if (!statics || !context)
     {
         return false;

@@ -3,6 +3,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "MenuStyle.h"
 #include "MenuWidgets.h"
@@ -54,7 +55,7 @@ static_assert(std::size(k_labels) == 9, "one label per MainMenuButtons::Item");
 UObject* find_overview()
 {
     std::vector<UObject*> found;
-    UObjectGlobals::FindAllOf(STR("MainMenuOverviewWidgetBP_C"), found);
+    find_all_of(STR("MainMenuOverviewWidgetBP_C"), found);
     for (UObject* obj : found)
     {
         if (obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) &&
@@ -331,8 +332,7 @@ UObject* MainMenuButtons::add_button(UObject* overview, const wchar_t* label)
 {
     UObject* templ = field_object(overview, STR("LoadGameButton"));
     UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
-    auto* wbl = UObjectGlobals::StaticFindObject<UObject*>(nullptr, nullptr,
-                                                           STR("/Script/UMG.Default__WidgetBlueprintLibrary"));
+    auto* wbl = find_object_as<UObject>(STR("/Script/UMG.Default__WidgetBlueprintLibrary"));
     if (!templ || !box || !wbl)
     {
         log_warn("menu", "main menu has no LoadGameButton or button box yet");
@@ -365,7 +365,7 @@ UObject* MainMenuButtons::add_code_box(UObject* overview)
 {
     UObject* tree = field_object(overview, STR("WidgetTree"));
     UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
-    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/UMG.EditableTextBox"));
+    auto* cls = find_object_as<UClass>(STR("/Script/UMG.EditableTextBox"));
     if (!tree || !box || !cls)
     {
         return nullptr;

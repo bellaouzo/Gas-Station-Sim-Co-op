@@ -5,6 +5,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/maintenance/CarWashParts.h"
 #include "game/shop/checkout/StationUse.h"
 #include "game/vehicles/PlayerVehicles.h"
@@ -92,11 +93,10 @@ StationLocks::Kind StationLocks::kind_of(UObject* obj)
 {
     if (!m_register_class)
     {
-        m_register_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.CashShop"));
-        m_pump_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.FuelStation"));
-        m_wash_class = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.CarWashStation"));
-        m_vehicle_class =
-            UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.PlayerVehicle"));
+        m_register_class = find_object_as<UClass>(STR("/Script/GSS2.CashShop"));
+        m_pump_class = find_object_as<UClass>(STR("/Script/GSS2.FuelStation"));
+        m_wash_class = find_object_as<UClass>(STR("/Script/GSS2.CarWashStation"));
+        m_vehicle_class = find_object_as<UClass>(STR("/Script/GSS2.PlayerVehicle"));
     }
     if (m_register_class && obj->IsA(m_register_class))
     {
