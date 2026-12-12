@@ -3,8 +3,10 @@
 #include "game/customers/replicas/CarReplicas.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
+#include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
@@ -12,7 +14,11 @@ namespace gsscoop::game
 namespace
 {
 
+using RC::Unreal::FName;
 using RC::Unreal::UObject;
+
+constexpr const wchar_t* k_pour_montage =
+    STR("/Game/Assets/Characters/Props/Digger_SK/animation/Digger_pourout_anim_Montage.Digger_pourout_anim_Montage");
 
 float* float_field(UObject* obj, const wchar_t* name)
 {
@@ -54,6 +60,16 @@ UObject* inventory(UObject* vehicle)
     return field_object(vehicle, STR("ItemInventory"));
 }
 
+UObject* anim_instance(UObject* vehicle)
+{
+    FunctionCall get(field_object(vehicle, STR("Mesh")), STR("GetAnimInstance"));
+    if (!get.valid() || !get.invoke())
+    {
+        return nullptr;
+    }
+    return get.get<UObject*>("ReturnValue").value_or(nullptr);
+}
+
 } // namespace
 
 bool is_player_vehicle(UObject* obj)
@@ -93,14 +109,50 @@ VehicleRead read_vehicle(UObject* vehicle)
     r.fuel = read_float(inventory(vehicle), STR("CurrentFuelCapacity"));
     r.overheat = read_float(vehicle, STR("CurrentOverheat"));
     r.full = bucket_full(vehicle).value_or(false);
+    const bool* pouring =
+        vehicle ? vehicle->GetValuePtrByPropertyNameInChain<bool>(STR("bPlayingEmptyingMontage")) : nullptr;
+    r.pouring = pouring && *pouring;
     return r;
+}
+
+void write_arm(UObject* vehicle, float hold, float target_hold)
+{
+    // The digger's anim Blueprint reads these every frame for the arm.
+    write_float(vehicle, STR("CurrentHoldDistance"), hold);
+    write_float(vehicle, STR("TargetHoldDistance"), target_hold);
+}
+
+bool play_pour(UObject* vehicle)
+{
+    UObject* anim = anim_instance(vehicle);
+    UObject* montage = find_object(std::wstring_view(k_pour_montage));
+    if (!anim || !montage)
+    {
+        return false;
+    }
+    FunctionCall play(anim, STR("Montage_Play"));
+    return play.set<UObject*>("MontageToPlay", montage) && play.set<float>("InPlayRate", 1.f) &&
+           play.set<bool>("bStopAllMontages", true) && play.invoke();
+}
+
+void follow_pour_sand(UObject* vehicle)
+{
+    FunctionCall curve(anim_instance(vehicle), STR("GetCurveValue"));
+    if (!curve.set<FName>("CurveName", FName(STR("SandSize"), RC::Unreal::FNAME_Add)) || !curve.invoke())
+    {
+        return;
+    }
+    const float size = curve.get<float>("ReturnValue").value_or(1.f);
+    FunctionCall scale(field_object(vehicle, STR("SM_Digger_Sand")), STR("SetRelativeScale3D"));
+    if (scale.set<core::Vec3>("NewScale3D", core::Vec3{size, 1.f, size}))
+    {
+        scale.invoke();
+    }
 }
 
 void write_vehicle(UObject* vehicle, const core::VehiclePoseMsg& msg)
 {
-    // The digger's anim Blueprint reads these every frame for the arm and the cab.
-    write_float(vehicle, STR("CurrentHoldDistance"), msg.hold);
-    write_float(vehicle, STR("TargetHoldDistance"), msg.target_hold);
+    // The digger's anim Blueprint reads these every frame for the cab.
     write_float(vehicle, STR("ForwardAxisValue"), msg.forward);
     write_float(vehicle, STR("InputAxisMoveRight"), msg.right);
     if (read_float(vehicle, STR("CurrentOverheat")) != msg.overheat)

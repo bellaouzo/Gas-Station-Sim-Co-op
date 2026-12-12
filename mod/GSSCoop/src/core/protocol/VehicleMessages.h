@@ -12,9 +12,11 @@
 namespace gsscoop::core
 {
 
-inline constexpr std::uint8_t k_drive_moving = 1; // driven, or still rolling after; the last pose has it clear
-inline constexpr std::uint8_t k_drive_full = 2;   // the digger's bucket holds sand
-inline constexpr std::uint8_t k_drive_flags = k_drive_moving | k_drive_full;
+inline constexpr std::uint8_t k_drive_moving = 1;  // driven, or still rolling after; the last pose has it clear
+inline constexpr std::uint8_t k_drive_full = 2;    // the digger's bucket holds sand
+inline constexpr std::uint8_t k_drive_seated = 4;  // the sender sits in it; cleared on the pose sent as they get out
+inline constexpr std::uint8_t k_drive_pouring = 8; // the digger plays its pour-out montage (bPlayingEmptyingMontage)
+inline constexpr std::uint8_t k_drive_flags = k_drive_moving | k_drive_full | k_drive_seated | k_drive_pouring;
 inline constexpr float k_max_vehicle_value = 1'000'000.f;
 
 inline bool plausible_vehicle_value(float v)

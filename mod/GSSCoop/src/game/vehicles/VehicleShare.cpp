@@ -37,6 +37,11 @@ core::Pose pose_of(const core::VehiclePoseMsg& msg)
     return core::Pose{msg.pos, msg.rot, {}};
 }
 
+core::Pose arm_of(const core::VehiclePoseMsg& msg)
+{
+    return core::Pose{core::Vec3{msg.hold, msg.target_hold, 0.f}, {}, {}};
+}
+
 } // namespace
 
 void VehicleShare::install(HookRegistry& hooks)
@@ -85,6 +90,7 @@ void VehicleShare::stop()
     m_outgoing.clear();
     m_reset_pending = false;
     m_drivers.clear();
+    m_seats.clear();
     m_shown.clear();
     m_held.clear();
     m_scan.reset();
@@ -147,17 +153,12 @@ void VehicleShare::update(RC::Unreal::UWorld*, UObject*, double now)
     seat_drivers();
 }
 
-// The seat lock names the driver on every machine; without locks, the player whose pose moves the vehicle.
 void VehicleShare::seat_drivers()
 {
     std::set<core::PlayerId> seated;
     for (const core::NetId id : m_vehicles)
     {
-        core::PlayerId driver = m_locks ? m_locks->holder(id) : core::k_no_player;
-        if (const auto it = m_shown.find(id); driver == core::k_no_player && it != m_shown.end())
-        {
-            driver = it->second.driver;
-        }
+        const core::PlayerId driver = m_seats.driver(id, m_locks ? m_locks->holder(id) : core::k_no_player);
         UObject* vehicle = m_entities->actor(id);
         if (driver == core::k_no_player || driver == m_local || !live_actor(vehicle) || !driver_seat(vehicle) ||
             seated.contains(driver))
@@ -199,8 +200,9 @@ void VehicleShare::read_mine(double now)
             owner.cancel();
         }
         const VehicleRead r = read_vehicle(vehicle);
-        const std::uint8_t full = r.full ? core::k_drive_full : 0;
-        const core::DriveSample sample{r.pos, r.rot, r.hold, full};
+        const std::uint8_t state = (r.full ? core::k_drive_full : 0) | (driving ? core::k_drive_seated : 0) |
+                                   (r.pouring ? core::k_drive_pouring : 0);
+        const core::DriveSample sample{r.pos, r.rot, r.hold, r.target_hold, state};
         if (m_reset_pending && !driving)
         {
             owner.moved(now, sample);
@@ -212,13 +214,17 @@ void VehicleShare::read_mine(double now)
             continue;
         }
         const bool last = send == core::DriveSend::Last;
-        const std::uint8_t flags = full | (last ? 0 : core::k_drive_moving);
+        const std::uint8_t flags = state | (last ? 0 : core::k_drive_moving);
         m_outgoing.emplace_back(core::VehiclePoseMsg{core::k_no_player, id, ++m_seq, now, flags, r.pos, r.rot, r.hold,
                                                      r.target_hold, r.forward, r.right, r.fuel, r.overheat},
-                                last);
+                                send != core::DriveSend::Stream);
         if (last)
         {
             log_info(k_system, std::format("{} stopped; sent where it stands", name_of(vehicle)));
+        }
+        else if (send == core::DriveSend::Seat && !driving)
+        {
+            log_info(k_system, std::format("got out of {}; told the other players", name_of(vehicle)));
         }
     }
     m_reset_pending = false;
@@ -257,12 +263,23 @@ void VehicleShare::on_pose(SyncContext& ctx, core::PlayerId from, const core::Ve
     }
     const bool moving = (msg.flags & core::k_drive_moving) != 0;
     // A late pose from a player who lost the seat to someone else.
-    const core::PlayerId seated = m_locks ? m_locks->holder(msg.vehicle) : core::k_no_player;
-    if (moving && seated != core::k_no_player && seated != from)
+    const core::PlayerId holder = m_locks ? m_locks->holder(msg.vehicle) : core::k_no_player;
+    if (moving && holder != core::k_no_player && holder != from)
     {
         return;
     }
-    switch (m_drivers.receive(msg.vehicle, from, msg.seq, moving, ctx.now))
+    const core::NozzleVerdict verdict = m_drivers.receive(msg.vehicle, from, msg.seq, moving, ctx.now);
+    if (verdict == core::NozzleVerdict::Ignored)
+    {
+        return;
+    }
+    const bool seated = (msg.flags & core::k_drive_seated) != 0;
+    const bool seat_changed = m_seats.heard(msg.vehicle, from, seated);
+    if (seat_changed && !seated)
+    {
+        log_info(k_system, std::format("player {} got out of vehicle {}", from, msg.vehicle));
+    }
+    switch (verdict)
     {
     case core::NozzleVerdict::Ignored:
         return;
@@ -277,7 +294,8 @@ void VehicleShare::on_pose(SyncContext& ctx, core::PlayerId from, const core::Ve
     {
         core::VehiclePoseMsg relay = msg;
         relay.sender = from;
-        ctx.out.broadcast_except(from, relay, moving ? core::Channel::Unreliable : core::Channel::Reliable);
+        const bool reliable = !moving || seat_changed;
+        ctx.out.broadcast_except(from, relay, reliable ? core::Channel::Reliable : core::Channel::Unreliable);
     }
 }
 
@@ -295,14 +313,23 @@ void VehicleShare::show(core::NetId id, core::PlayerId from, const core::Vehicle
         // A new driver has its own clock and sequence numbers.
         shown.driver = from;
         shown.motion = core::Interpolator{};
+        shown.arm = core::Interpolator{};
+        shown.last = core::VehiclePoseMsg{};
         log_info(k_system, std::format("player {} is driving {}", from, name_of(vehicle)));
     }
     shown.motion.push(core::PlayerTransform{from, msg.seq, msg.time, pose_of(msg)}, now);
+    shown.arm.push(core::PlayerTransform{from, msg.seq, msg.time, arm_of(msg)}, now);
+    const bool pour = (msg.flags & core::k_drive_pouring) != 0 && (shown.last.flags & core::k_drive_pouring) == 0;
     shown.last = msg;
     if (live_actor(vehicle))
     {
         hold(vehicle, id);
         write_vehicle(vehicle, msg);
+        if (pour)
+        {
+            log_info(k_system, std::format("player {} empties the bucket of {}{}", from, name_of(vehicle),
+                                           play_pour(vehicle) ? "" : "; could not play the pour here"));
+        }
     }
 }
 
@@ -315,6 +342,7 @@ void VehicleShare::stop_showing(core::NetId id, const core::VehiclePoseMsg* last
     {
         hold(vehicle, id);
         place_actor(vehicle, pose_of(*final_pose));
+        write_arm(vehicle, final_pose->hold, final_pose->target_hold);
         write_vehicle(vehicle, *final_pose);
         log_info(k_system, std::format("{} stopped at the other player's spot", name_of(vehicle)));
     }
@@ -343,6 +371,14 @@ void VehicleShare::place_shown(double now)
         if (const auto pose = it->second.motion.sample(now))
         {
             place_actor(vehicle, *pose);
+        }
+        if (const auto arm = it->second.arm.sample(now))
+        {
+            write_arm(vehicle, arm->pos.x, arm->pos.y);
+        }
+        if ((it->second.last.flags & core::k_drive_pouring) != 0)
+        {
+            follow_pour_sand(vehicle);
         }
         ++it;
     }
@@ -377,6 +413,7 @@ void VehicleShare::release(core::NetId id)
 
 void VehicleShare::on_left(SyncContext&, core::PlayerId id)
 {
+    m_seats.drop_player(id);
     for (const core::NetId vehicle : m_drivers.drop_player(id))
     {
         stop_showing(vehicle, nullptr);

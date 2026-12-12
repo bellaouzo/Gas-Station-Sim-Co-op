@@ -12,9 +12,9 @@ namespace
 
 constexpr double k_step = 0.05;
 
-DriveSample at(float x, float hold = 0.f, std::uint8_t flags = 0)
+DriveSample at(float x, float hold = 0.f, std::uint8_t flags = 0, float target = 0.f)
 {
-    return DriveSample{Vec3{x, 0.f, 0.f}, Rot3{}, hold, flags};
+    return DriveSample{Vec3{x, 0.f, 0.f}, Rot3{}, hold, target, flags};
 }
 
 VehiclePoseMsg pose()
@@ -36,33 +36,72 @@ TEST(drive_streams_while_driving_then_sends_the_last_pose_at_rest)
 {
     DriveOwner o;
     CHECK(o.sample(0.0, k_step, false, at(0)) == DriveSend::None); // nobody drove it
-    CHECK(o.sample(0.1, k_step, true, at(0)) == DriveSend::Stream);
+    CHECK(o.sample(0.1, k_step, true, at(0)) == DriveSend::Seat);
     CHECK(o.sample(0.12, k_step, true, at(50)) == DriveSend::None); // within the interval
     CHECK(o.sample(0.2, k_step, true, at(100)) == DriveSend::Stream);
-    // Got out while still rolling: keeps streaming until it has stood still.
-    CHECK(o.sample(0.3, k_step, false, at(150)) == DriveSend::Stream);
+    // Got out while still rolling: says so at once, then streams until it has stood still.
+    CHECK(o.sample(0.21, k_step, false, at(150)) == DriveSend::Seat);
     CHECK(o.active());
+    CHECK(o.sample(0.23, k_step, false, at(160)) == DriveSend::None);
+    CHECK(o.sample(0.3, k_step, false, at(170)) == DriveSend::Stream);
     double t = 0.35;
     DriveSend last = DriveSend::None;
     for (; t < 2.0 && last != DriveSend::Last; t += k_step)
     {
-        last = o.sample(t, k_step, false, at(150));
+        last = o.sample(t, k_step, false, at(170));
     }
     CHECK(last == DriveSend::Last);
     CHECK(t > 0.3 + RestDetector::k_still_for);
     CHECK(!o.active());
-    CHECK(o.sample(t + 1.0, k_step, false, at(150)) == DriveSend::None);
+    CHECK(o.sample(t + 1.0, k_step, false, at(170)) == DriveSend::None);
 }
 
 TEST(drive_sends_arm_and_flag_changes_without_moving)
 {
     DriveOwner o;
-    CHECK(o.sample(0.0, k_step, true, at(0)) == DriveSend::Stream);
-    CHECK(o.sample(0.1, k_step, true, at(0, 0.5f)) == DriveSend::None); // under a centimetre
-    CHECK(o.sample(0.2, k_step, true, at(0, 5.f)) == DriveSend::Stream);
-    CHECK(o.sample(0.3, k_step, true, at(0, 5.f, k_drive_full)) == DriveSend::Stream);
-    CHECK(o.sample(0.4, k_step, true, at(0, 5.f, k_drive_full)) == DriveSend::None);
-    CHECK(o.sample(1.5, k_step, true, at(0, 5.f, k_drive_full)) == DriveSend::Stream); // keepalive
+    CHECK(o.sample(0.0, k_step, true, at(0)) == DriveSend::Seat);
+    CHECK(o.sample(0.1, k_step, true, at(0, 0.005f)) == DriveSend::None); // too small to show
+    CHECK(o.sample(0.2, k_step, true, at(0, 0.05f)) == DriveSend::Stream);
+    CHECK(o.sample(0.3, k_step, true, at(0, 0.05f, k_drive_full)) == DriveSend::Stream);
+    CHECK(o.sample(0.4, k_step, true, at(0, 0.05f, k_drive_full)) == DriveSend::None);
+    CHECK(o.sample(0.5, k_step, true, at(0, 0.05f, k_drive_full, 2.5f)) == DriveSend::Stream);
+    CHECK(o.sample(1.6, k_step, true, at(0, 0.05f, k_drive_full, 2.5f)) == DriveSend::Stream); // keepalive
+}
+
+TEST(drive_streams_a_filling_bucket_at_the_send_rate)
+{
+    // Filling runs CurrentHoldDistance from 0 to 2.5 in a couple of seconds while the digger stands still.
+    DriveOwner o;
+    CHECK(o.sample(0.0, k_step, true, at(0, 0.f, 0, 2.5f)) == DriveSend::Seat);
+    int sent = 0;
+    for (int i = 1; i <= 40; ++i)
+    {
+        const double t = i * (k_step + 0.001);
+        sent += o.sample(t, k_step, true, at(0, static_cast<float>(t) * 1.25f, 0, 2.5f)) == DriveSend::Stream;
+    }
+    CHECK(sent == 40);
+}
+
+TEST(driver_seats_follow_the_lock_and_the_drivers_poses)
+{
+    DriverSeats seats;
+    constexpr NetId rudy = 7;
+    CHECK(seats.driver(rudy, k_no_player) == k_no_player);
+    CHECK(seats.driver(rudy, 2) == 2); // the lock alone, before any pose
+    CHECK(seats.heard(rudy, 2, true));
+    CHECK(!seats.heard(rudy, 2, true));
+    CHECK(seats.driver(rudy, 2) == 2);
+    CHECK(seats.driver(rudy, k_no_player) == 2); // without locks
+    // Got out: the pose says so before the lock release arrives.
+    CHECK(seats.heard(rudy, 2, false));
+    CHECK(seats.driver(rudy, 2) == k_no_player);
+    CHECK(seats.driver(rudy, k_no_player) == k_no_player);
+    // Someone else holds the seat now.
+    CHECK(seats.driver(rudy, 3) == 3);
+    CHECK(seats.heard(rudy, 3, true));
+    CHECK(seats.driver(rudy, 3) == 3);
+    seats.drop_player(3);
+    CHECK(seats.driver(rudy, k_no_player) == k_no_player);
 }
 
 TEST(drive_reset_streams_until_rest_and_cancel_stops_quietly)
@@ -89,7 +128,9 @@ TEST(vehicle_messages_reject_bad_values)
     m.seq = 0;
     CHECK(!m.valid());
     m = pose();
-    m.flags = 4;
+    m.flags = k_drive_seated | k_drive_pouring;
+    CHECK(m.valid());
+    m.flags = 16;
     CHECK(!m.valid());
     m = pose();
     m.hold = std::numeric_limits<float>::quiet_NaN();

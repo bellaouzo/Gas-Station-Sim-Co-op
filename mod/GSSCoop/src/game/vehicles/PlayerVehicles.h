@@ -36,12 +36,19 @@ struct VehicleRead
     float fuel{};
     float overheat{};
     bool full{};
+    bool pouring{};
 };
 
 VehicleRead read_vehicle(RC::Unreal::UObject* vehicle);
-// The arm, the input axes the anim Blueprint reads, overheat and the sand in the bucket. Not the pose, and not
+// The input axes the anim Blueprint reads, overheat and the sand in the bucket. Not the pose, the arm, or
 // the fuel, which VehicleFuelShare keeps.
 void write_vehicle(RC::Unreal::UObject* vehicle, const core::VehiclePoseMsg& msg);
+// CurrentHoldDistance and TargetHoldDistance, which pose the bucket arm.
+void write_arm(RC::Unreal::UObject* vehicle, float hold, float target_hold);
+// The digger's pour-out montage, which only the driver's game plays (from its input).
+bool play_pour(RC::Unreal::UObject* vehicle);
+// Shrinks the sand in the bucket along the montage's SandSize curve, as ScaleSandWhileEmptying does.
+void follow_pour_sand(RC::Unreal::UObject* vehicle);
 
 struct VehicleFuel
 {

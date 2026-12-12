@@ -1,10 +1,11 @@
 #pragma once
 // When this machine sends the pose of a vehicle it drives (docs/systems/vehicles.md): a stream while it is
-// driven and while it still rolls after, then one last pose.
+// driven and while it still rolls after, then one last pose. And who the other machines show in the seat.
 #include "core/Types.h"
 #include "ItemMotion.h"
 
 #include <cstdint>
+#include <map>
 
 namespace gsscoop::core
 {
@@ -13,16 +14,17 @@ struct DriveSample
 {
     Vec3 pos;
     Rot3 rot;
-    float hold{}; // the bucket arm, cm
+    float hold{}; // the bucket arm, 0 to TargetHoldDistance (2.5 while it fills)
+    float target_hold{};
     std::uint8_t flags{};
 };
 
-// Sends at most every interval, when the pose moved, the arm moved 1 cm or the flags changed, and again
-// after PoseGate::k_keepalive.
+// Sends at most every interval, when the pose moved, the arm moved or the flags changed, and again after
+// PoseGate::k_keepalive.
 class DriveGate
 {
   public:
-    static constexpr float k_hold_cm = 1.f;
+    static constexpr float k_hold_step = 0.01f;
 
     bool due(double now, double interval, const DriveSample& s);
     void reset() { *this = DriveGate{}; }
@@ -31,6 +33,7 @@ class DriveGate
     PoseGate m_pose;
     double m_last{};
     float m_hold{};
+    float m_target_hold{};
     std::uint8_t m_flags{};
     bool m_sent{};
 };
@@ -39,6 +42,7 @@ enum class DriveSend
 {
     None,
     Stream, // unreliable, the vehicle is moving
+    Seat,   // reliable, the driver just got in or out
     Last,   // reliable, it has stopped
 };
 
@@ -63,6 +67,28 @@ class DriveOwner
     Phase m_phase{Phase::Idle};
     DriveGate m_gate;
     RestDetector m_rest;
+};
+
+// Who sits in a player vehicle on the machines that don't drive it: the seat lock's holder, unless that
+// player's own poses already say they got out (the lock release comes later); without a holder, the player
+// whose poses say they sit in it.
+class DriverSeats
+{
+  public:
+    // A pose from a player. True when it gets in or out, or another player's poses take over.
+    bool heard(NetId vehicle, PlayerId from, bool seated);
+    PlayerId driver(NetId vehicle, PlayerId lock_holder) const;
+    void drop_player(PlayerId id);
+    void clear() { m_streams.clear(); }
+
+  private:
+    struct Stream
+    {
+        PlayerId player{k_no_player};
+        bool seated{};
+    };
+
+    std::map<NetId, Stream> m_streams;
 };
 
 } // namespace gsscoop::core

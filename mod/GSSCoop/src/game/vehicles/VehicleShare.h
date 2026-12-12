@@ -50,6 +50,7 @@ class VehicleShare final : public SyncSystem
     struct Shown
     {
         core::Interpolator motion;
+        core::Interpolator arm; // pos.x is the hold, pos.y the target hold
         core::PlayerId driver{core::k_no_player};
         core::VehiclePoseMsg last;
     };
@@ -79,6 +80,7 @@ class VehicleShare final : public SyncSystem
     std::uint32_t m_seq{};
     bool m_reset_pending{};
     core::NozzleTable m_drivers;
+    core::DriverSeats m_seats;
     std::map<core::NetId, Shown> m_shown;
     std::map<core::NetId, RC::Unreal::FWeakObjectPtr> m_held; // physics off here for another player's pose
 };
