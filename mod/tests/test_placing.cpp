@@ -94,6 +94,69 @@ TEST(placing_same_pose_allows_noise_and_wraps_yaw)
     CHECK(same_pose(at(k_shelf, 0.f, 180.f), at(k_shelf, 0.f, -180.f)));
 }
 
+TEST(placing_same_pose_sees_pitch_and_roll)
+{
+    PieceRecord flat = at(k_clock, 0.f, -90.f);
+    PieceRecord tilted = flat;
+    tilted.rot.roll = 90.f;
+    CHECK(!same_pose(flat, tilted));
+    tilted.rot = Rot3{0.f, -90.f, 0.3f};
+    CHECK(same_pose(flat, tilted));
+    // The same turn written another way, as the engine may read it back.
+    PieceRecord a = at(k_clock, 0.f);
+    a.rot = Rot3{20.f, 30.f, 0.f};
+    PieceRecord b = at(k_clock, 0.f);
+    b.rot = Rot3{160.f, 210.f, 180.f};
+    CHECK(same_pose(a, b));
+}
+
+TEST(placing_a_pose_applied_from_the_host_is_not_a_move_here)
+{
+    // The host says yaw -90 and the game here keeps the piece at yaw 0.
+    PlacementSync t;
+    t.put(1, at(k_clock, 0.f, -90.f));
+    t.bind(1, 10, true);
+    t.applied(1, Vec3{}, Rot3{0.f, 0.f, 0.f});
+    const std::vector<PieceSeen> stuck{seen(10, k_clock, 0.f, 0.f)};
+    CHECK(t.moved(stuck).empty());
+    CHECK(t.moved(stuck).empty());
+    // A player then really moves it.
+    const std::vector<PieceSeen> moved{seen(10, k_clock, 300.f, 45.f)};
+    const auto m = t.moved(moved);
+    CHECK_EQ(m.size(), std::size_t{1});
+    CHECK_EQ(m.front().second.record.rot.yaw, 45.f);
+}
+
+TEST(placing_applied_pose_is_forgotten_on_a_new_pose)
+{
+    PlacementSync t;
+    t.put(1, at(k_shelf, 0.f, -2.f));
+    t.bind(1, 10, true);
+    t.applied(1, Vec3{}, Rot3{});
+    const std::vector<PieceSeen> scan{seen(10, k_shelf, 0.f, 0.f)};
+    CHECK(t.moved(scan).empty());
+    t.set_pose(1, Vec3{}, Rot3{0.f, 30.f, 0.f});
+    CHECK_EQ(t.moved(scan).size(), std::size_t{1});
+    t.applied(1, Vec3{}, Rot3{});
+    t.put(1, at(k_shelf, 0.f, 30.f));
+    CHECK_EQ(t.moved(scan).size(), std::size_t{1});
+    t.applied(1, Vec3{}, Rot3{});
+    t.bind(1, 11, true);
+    CHECK_EQ(t.moved({seen(11, k_shelf, 0.f, 0.f)}).size(), std::size_t{1});
+    t.applied(7, Vec3{}, Rot3{}); // no such piece
+    CHECK(t.find(7) == nullptr);
+}
+
+TEST(placing_applied_pose_that_stuck_needs_nothing)
+{
+    PlacementSync t;
+    t.put(1, at(k_shelf, 0.f, 90.f));
+    t.bind(1, 10, true);
+    t.applied(1, Vec3{}, Rot3{0.f, 90.f, 0.f});
+    CHECK(t.moved({seen(10, k_shelf, 0.f, 90.f)}).empty());
+    CHECK_EQ(t.moved({seen(10, k_shelf, 0.f, -90.f)}).size(), std::size_t{1});
+}
+
 TEST(placing_messages_check_their_fields)
 {
     const float nan = std::numeric_limits<float>::quiet_NaN();

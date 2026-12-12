@@ -1,6 +1,7 @@
 // The part of PlacementShare that handles messages and actions from other players.
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/PlacementMessages.h"
+#include "core/Rotation.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -100,11 +101,12 @@ core::ActionReply PlacementShare::on_place(core::PlayerId from, std::span<const 
     }
     m_table.put(id, record);
     m_table.bind(id, handle_of(actor), true);
+    apply_pose(id, handle_of(actor), record.pos, record.rot);
     traffic(actor, true);
     m_outgoing.push(core::piece_spawn_msg(id, record, args->token));
     ++m_placed;
-    log_info(k_system, std::format("player {} placed {} {} at {} (yaw {:.0f}); placed here too", from, name, id,
-                                   where(record.pos), record.rot.yaw));
+    log_info(k_system, std::format("player {} placed {} {} at {} ({}); placed here too", from, name, id,
+                                   where(record.pos), core::turn_text(record.rot)));
     return core::ActionReply{};
 }
 
@@ -123,16 +125,16 @@ core::ActionReply PlacementShare::on_move(core::PlayerId from, core::NetId id, s
         return denied();
     }
     const std::string name = short_class_name(r->piece_class);
-    m_actors.place(*handle, args->pos, args->rot);
     m_table.set_pose(id, args->pos, args->rot);
+    apply_pose(id, *handle, args->pos, args->rot);
     if (m_entities)
     {
         m_entities->set_pos(id, args->pos);
     }
     m_outgoing.push(core::PieceMoveMsg{id, args->pos, args->rot});
     ++m_moved;
-    log_info(k_system, std::format("player {} moved {} {} to {} (yaw {:.0f}); moved here too", from, name, id,
-                                   where(args->pos), args->rot.yaw));
+    log_info(k_system, std::format("player {} moved {} {} to {} ({}); moved here too", from, name, id, where(args->pos),
+                                   core::turn_text(args->rot)));
     return core::ActionReply{};
 }
 
@@ -181,7 +183,7 @@ void PlacementShare::on_spawn(const core::PieceSpawnMsg& msg)
     }
     if (bound && m_actors.actor(*bound))
     {
-        m_actors.place(*bound, record.pos, record.rot);
+        apply_pose(msg.id, *bound, record.pos, record.rot);
         return;
     }
     m_scan.reset(); // paired or spawned on the next scan
@@ -212,9 +214,10 @@ void PlacementShare::on_moved(const core::PieceMoveMsg& msg)
     // One this player is holding stays in hand; where it is put down goes to the host.
     if (actor && m_actors.describe(actor, world(), m_pawn.Get()).settled)
     {
-        m_actors.place(*handle, msg.pos, msg.rot);
-        log_info(k_system, std::format("{} {} moved to {} like the host's",
-                                       short_class_name(m_table.find(msg.id)->piece_class), msg.id, where(msg.pos)));
+        apply_pose(msg.id, *handle, msg.pos, msg.rot);
+        log_info(k_system, std::format("{} {} moved to {} ({}) like the host's",
+                                       short_class_name(m_table.find(msg.id)->piece_class), msg.id, where(msg.pos),
+                                       core::turn_text(msg.rot)));
     }
 }
 
@@ -244,6 +247,22 @@ void PlacementShare::on_synced(const core::PiecesSyncedMsg& msg)
     m_scan.reset();
     log_info(k_system,
              std::format("the host has {} shelves and decorations; pairing them on the next scan", msg.count));
+}
+
+void PlacementShare::apply_pose(core::NetId id, core::EntityHandle handle, const core::Vec3& pos, const core::Rot3& rot)
+{
+    const auto after = m_actors.place(handle, pos, rot);
+    if (!after)
+    {
+        return;
+    }
+    m_table.applied(id, after->pos, after->rot);
+    if (!core::same_pose(core::PieceRecord{after->piece_class, pos, rot, false}, *after))
+    {
+        log_warn(k_system, std::format("{} {} stays at {} ({}) instead of {} ({}); it won't be sent back",
+                                       short_class_name(after->piece_class), id, where(after->pos),
+                                       core::turn_text(after->rot), where(pos), core::turn_text(rot)));
+    }
 }
 
 void PlacementShare::traffic(UObject* piece, bool placed)

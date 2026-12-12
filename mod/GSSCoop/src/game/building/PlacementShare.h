@@ -63,6 +63,8 @@ class PlacementShare final : public SyncSystem
     void report_move(SyncContext& ctx, core::NetId id, const core::PieceSeen& s);
     void report_remove(SyncContext& ctx, core::NetId id);
     void bind_piece(core::NetId id, core::EntityHandle handle, bool removable);
+    // Puts a named piece where another machine says it stands and remembers where it really ended up.
+    void apply_pose(core::NetId id, core::EntityHandle handle, const core::Vec3& pos, const core::Rot3& rot);
     void traffic(RC::Unreal::UObject* piece, bool placed); // host
 
     core::ActionReply on_place(core::PlayerId from, std::span<const std::uint8_t> args);                // host

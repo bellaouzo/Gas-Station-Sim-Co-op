@@ -1,5 +1,6 @@
 #include "Placements.h"
 
+#include "core/Rotation.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
@@ -166,11 +167,11 @@ std::vector<std::string> Placements::report(const std::vector<core::PieceSeen>& 
     {
         const auto& s = seen[i];
         UObject* obj = actor(s.handle);
-        lines.push_back(std::format("  {} at ({:.0f}, {:.0f}, {:.0f}) yaw {:.0f}: {}, {}, {}, {}",
-                                    short_class_name(s.record.piece_class), s.record.pos.x, s.record.pos.y,
-                                    s.record.pos.z, s.record.rot.yaw, s.record.from_level ? "from a level" : "spawned",
-                                    s.persistent ? "persistent level" : "sublevel", s.settled ? "settled" : "busy",
-                                    obj ? flags_of(obj) : std::string("gone")));
+        lines.push_back(std::format(
+            "  {} at ({:.0f}, {:.0f}, {:.0f}) {}: {}, {}, {}, {}", short_class_name(s.record.piece_class),
+            s.record.pos.x, s.record.pos.y, s.record.pos.z, core::turn_text(s.record.rot),
+            s.record.from_level ? "from a level" : "spawned", s.persistent ? "persistent level" : "sublevel",
+            s.settled ? "settled" : "busy", obj ? flags_of(obj) : std::string("gone")));
     }
     return lines;
 }
@@ -219,12 +220,18 @@ UObject* Placements::spawn(UWorld* world, const core::PieceRecord& record)
     return obj;
 }
 
-void Placements::place(core::EntityHandle handle, const core::Vec3& pos, const core::Rot3& rot)
+std::optional<core::PieceRecord> Placements::place(core::EntityHandle handle, const core::Vec3& pos,
+                                                   const core::Rot3& rot)
 {
-    if (UObject* obj = actor(handle))
+    UObject* obj = actor(handle);
+    if (!obj)
     {
-        place_actor(obj, core::Pose{pos, rot, {}});
+        return std::nullopt;
     }
+    place_fixed_actor(obj, core::Pose{pos, rot, {}});
+    core::PieceRecord after{class_path(obj), {}, {}, obj->HasAnyFlags(RF_WasLoaded)};
+    read_pose(obj, after.pos, after.rot);
+    return after;
 }
 
 void Placements::destroy(core::EntityHandle handle)

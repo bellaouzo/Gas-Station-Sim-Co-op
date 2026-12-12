@@ -66,7 +66,7 @@ struct PieceRecord
     bool from_level{}; // the actor came with a level, not spawned at run time
 };
 
-// Within 2 cm and half a degree on each axis, yaw wrapped.
+// Within 2 cm and half a degree, comparing orientations rather than rotator fields.
 bool same_pose(const PieceRecord& a, const PieceRecord& b);
 
 PieceSpawnMsg piece_spawn_msg(NetId id, const PieceRecord& record, std::uint32_t token);
@@ -102,6 +102,10 @@ class PlacementSync
     // Both sides. put keeps a binding the id already has.
     void put(NetId id, PieceRecord record);
     void set_pose(NetId id, const Vec3& pos, const Rot3& rot);
+    // Where the actor stood right after this machine put it where another machine said. While a scan
+    // still finds it there it hasn't been moved by a player here, even if the game kept it elsewhere.
+    // put, set_pose and bind forget it.
+    void applied(NetId id, const Vec3& pos, const Rot3& rot);
     void bind(NetId id, EntityHandle handle, bool removable);
     void remove(NetId id);
     const PieceRecord* find(NetId id) const;
@@ -137,6 +141,7 @@ class PlacementSync
     {
         PieceRecord record;
         std::optional<EntityHandle> handle;
+        std::optional<PieceRecord> applied;
         bool removable{true};
     };
 

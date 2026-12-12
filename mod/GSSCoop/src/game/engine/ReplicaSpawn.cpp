@@ -1,6 +1,7 @@
 #include "ReplicaSpawn.h"
 
 #include "AssetLoads.h"
+#include "core/Rotation.h"
 #include "FunctionCall.h"
 #include "Log.h"
 #include "ObjectLookup.h"
@@ -28,6 +29,7 @@ constexpr const char* k_system = "customers";
 constexpr std::uint8_t k_always_spawn = 1; // ESpawnActorCollisionHandlingMethod::AlwaysSpawn
 constexpr std::uint8_t k_no_auto_ai = 0;   // EAutoPossessAI::Disabled
 constexpr double k_place_refresh = 0.5;    // seconds
+constexpr std::uint8_t k_movable = 2;      // EComponentMobility::Movable
 
 // A class that failed to load is logged once.
 std::set<std::string> g_failed;
@@ -80,6 +82,24 @@ void place_actor(UObject* actor, const core::Pose& pose)
     static_cast<AActor*>(actor)->K2_SetActorLocationAndRotation(FVector(pose.pos.x, pose.pos.y, pose.pos.z),
                                                                 FRotator(pose.rot.pitch, pose.rot.yaw, pose.rot.roll),
                                                                 false, hit, true);
+}
+
+void place_fixed_actor(UObject* actor, const core::Pose& pose)
+{
+    // The engine ignores moves of a Static root once the actor has begun play. The field is written instead of
+    // calling SetMobility, which would leave every child Movable.
+    UObject* root = field_object(actor, STR("RootComponent"));
+    auto* mobility = root ? root->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("Mobility")) : nullptr;
+    const std::uint8_t was = mobility ? *mobility : k_movable;
+    if (mobility)
+    {
+        *mobility = k_movable;
+    }
+    place_actor(actor, pose);
+    if (mobility)
+    {
+        *mobility = was;
+    }
 }
 
 bool ActorPlacement::place(UObject* actor, const core::Pose& pose, double now)
@@ -177,6 +197,11 @@ UObject* ReplicaSpawner::spawn(UWorld* world, const std::string& class_path, con
         return nullptr;
     }
     RawTransform xf;
+    const core::Quat q = core::quat_of(pose.rot);
+    xf.rotation[0] = q.x;
+    xf.rotation[1] = q.y;
+    xf.rotation[2] = q.z;
+    xf.rotation[3] = q.w;
     xf.translation[0] = pose.pos.x;
     xf.translation[1] = pose.pos.y;
     xf.translation[2] = pose.pos.z;
