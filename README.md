@@ -114,7 +114,7 @@ Your own saves are safe as a client. Joining backs up your saves before the host
 
 ## What syncs
 
-Current as of protocol 39. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
+Current as of protocol 40. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
 
 ### Players and the session
 
@@ -143,6 +143,7 @@ Current as of protocol 39. Each row can be switched off in the `[Sharing]` part 
 | Registers and pumps | One player at a time per register and per pump. | `OnePlayerPerStation` |
 | Watching checkouts and fill-ups | The player at a register or pump streams its belt products and counts (or litres) through the host. Everyone else sees look-only copies of the products on their own counter, the counts under the player's name tag, and the player facing the station. A player at a register stands behind it where a cashier would, and its belt runs, with its sound, while they hold Shift. | `ShowOtherPlayers` |
 | Trunk loot | Clients see the same loot, money and lock in the trunks of the host's cars, and can pick and loot them. Each trunk is looted once, by whoever gets there first; its money goes into the shared wallet once. This includes the trunk placed in the level for the tutorial (quest 24): the host opens it, and the player who picked it gets the loot. | `ShareCustomers` |
+| Tools bought on the PC | When one player buys a tool in the PC Tools tab (the tutorial's trash bag and paint roller, the broom, hammer, airbrush or vacuum), every player gets it with the game's new item popup, players who join later too. Only the buyer pays. | always |
 | Key items in the level | When one player picks up the tutorial's jerry can, lockpick or warehouse key, every player gets one and the pickup is gone everywhere, for players who join later too. Each jerry can keeps its own fuel. | always |
 | Random events | The host's sandstorm reaches clients, with its sand ruins in the same places, and a ruin dug away on the host goes for everyone. Tourist buses come as the host's customers. Dennis, the graffiti artist, shows on clients walking to the same walls and spraying, and a client can hit him. Clients never roll their own events. | `ShareCustomers` |
 
@@ -202,7 +203,7 @@ Current as of protocol 39. Each row can be switched off in the `[Sharing]` part 
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 39 |
+| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 40 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |

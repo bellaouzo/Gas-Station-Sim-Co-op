@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 39.
+The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 40.
 
 ### Added
 - **Host: new game:** the Host co-op list starts a new game and hosts it from the intro. Friends who join while the host's intro plays start a new game themselves and watch the same intro, then load the host's world. Protocol 39 (`WorldWait`).
@@ -12,6 +12,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Garbage truck orders:** a client's order on the PC is made by the host, which queues its truck and tells its quests (action 190).
 - **Prologue loan:** the host's credits and loan deadline show for everyone, and a client paying the loan on the PC is paid by the host once. Only the host can take a new loan (`LoanState`, action 180).
 - **Story moments:** phone calls play for every player, the booth rings for everyone, the quest 32 biker scene plays for every player, and the VIP's quest marker shows on clients (`StoryCue`, `StoryState`).
+- **Tools bought for everyone:** a tool bought in the PC Tools tab, like the tutorial's trash bag or paint roller, now goes to every player with the game's new item popup; only the buyer pays, and late joiners get it too (`KeyItemBought`, `KeyItemsBought`).
 - **Key items for everyone:** when one player picks up the tutorial's jerry can, lockpick or warehouse key, every player gets one and the pickup disappears everywhere (`KeyPickupTaken`, `KeyPickups`).
 - **Rudy's fuel is shared:** the host owns it, a client's driving and pours count on the host, and everyone sees the same level (`VehicleFuel`, `VehicleFuelDelta`).
 - **The tutorial trunk (quest 24):** a client can open it; the host opens its copy so the quest counts, and the loot goes to the client.
@@ -28,6 +29,9 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Quest cutscenes cut short on clients:** the generator and open-sign sequences now play to the end before a client catches up.
 - **Duplicate graffiti in the Dennis quest:** a client no longer sprays its own set next to the host's.
 - **Pouring a jerry can into Rudy didn't fuel it:** the other player's game wrote its own empty tank back with Rudy's pose, so a pour was lost on both machines. Vehicle poses no longer carry fuel that is applied.
+- **Trash bags hanging in mid-air:** items in someone's hands or in flight were named as new litter where they were at that moment, and the other machine made a copy there with no physics. Item sync now owns those until they lie still, and new litter is named only once it has stopped moving.
+- **Thrown items land where the thrower's did:** a copy of another player's dropped or thrown item now settles on their rest pose instead of the last streamed one, and one whose owner has sent no pose for 5 s falls to the ground.
+- **Dennis kept coming back on clients:** after he left, the host's game still listed him until it cleaned up, so clients got a new Dennis every second, each with a laugh. Each Dennis now has one id for his life, and a client hears his laugh and lines once, when the host's Dennis makes them.
 - **Heavy stutters in co-op:** looking up a game object that isn't loaded no longer scans every object in the game, which hooks still waiting for their Blueprint did every 2 s. The host's customers and cars now load their classes in the background and appear one per frame, instead of stalling a client for up to 200 ms each. Every 30 s the log reports the frame rate, the time spent in the mod's hooks and any slow asset load.
 - **A host in a new game could send an old, unrelated save** when its world hadn't saved yet.
 
