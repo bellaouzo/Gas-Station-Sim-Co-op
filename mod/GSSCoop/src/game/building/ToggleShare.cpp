@@ -338,7 +338,7 @@ void ToggleShare::follow_one(const core::ToggleState& target, double now)
         return;
     }
     const core::ToggleKey key = core::toggle_key(target.row, target.pos);
-    switch (m_targets.step(key, *local, entry->write_fallback, now, !entry->lock_parts.empty()))
+    switch (m_targets.step(key, *local, entry->write_fallback, now, !entry->lock_parts.empty() || entry->latched))
     {
     case core::ToggleStep::Done:
     case core::ToggleStep::Wait:
@@ -347,7 +347,7 @@ void ToggleShare::follow_one(const core::ToggleState& target, double now)
         ReplayScope replay;
         m_applying = true;
         m_mute = m_mute_customers && !entry->mute_while_applying.empty();
-        const bool called = apply_toggle(*entry, actor, local_pawn(), target.state);
+        const bool called = apply_toggle(*entry, actor, gs, local_pawn(), target.state);
         m_mute = false;
         m_applying = false;
         if (called)
@@ -356,7 +356,7 @@ void ToggleShare::follow_one(const core::ToggleState& target, double now)
         }
         else if (first_problem(target.row, ApplyFailed))
         {
-            log_warn(k_system, std::format("could not call {} on the {}", narrow(entry->apply), entry->name));
+            log_warn(k_system, std::format("could not apply the host's state to the {}", entry->name));
         }
         return;
     }
@@ -391,7 +391,7 @@ core::ActionReply ToggleShare::on_request(core::PlayerId from, std::span<const s
     if (args->unlock && unlock_for(from, *entry, actor) && !try_unlock(*entry, actor))
     {
         // The click would check the host's own player for the key.
-        done = apply_toggle(*entry, actor, local_pawn(), 1);
+        done = apply_toggle(*entry, actor, gs, local_pawn(), 1);
     }
     else
     {

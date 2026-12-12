@@ -4,7 +4,9 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
+#include <string_view>
 
 namespace gsscoop::core
 {
@@ -41,6 +43,13 @@ enum class BuyCheck
 
 BuyCheck check_buy(const MapOffer& offer, std::int32_t shop_level, float money);
 const char* buy_check_text(BuyCheck check);
+
+// What the decoration screen announces after its own buy, worked out from the map's DT_Cameras row.
+// EBuildingType for the row's Sector text ("Parking" is PARKING): OnBuildingUpgraded(type, 1, false).
+std::optional<std::uint8_t> sector_building(std::string_view sector);
+// ECameraType DECORATION (1) and not interactive is the screen's NORMAL_DECORATION, the only kind it
+// fires OnDecoractionCameraBought for.
+bool announces_decoration(std::uint8_t camera_type, bool interactable);
 
 // Client: maps asked for and not answered yet, so a second click doesn't buy the same thing again.
 class PendingBuys

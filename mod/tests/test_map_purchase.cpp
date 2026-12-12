@@ -87,3 +87,17 @@ TEST(map_purchase_ids_are_distinct)
     CHECK(k_action_buy_decoration != k_action_map_bought);
     CHECK_EQ(decode_name_arg(encode_name_arg("Camper_02")).value_or(""), std::string("Camper_02"));
 }
+
+TEST(map_purchase_sector_events)
+{
+    CHECK(sector_building("Parking").value_or(0) == 6);
+    CHECK(sector_building("parking").value_or(0) == 6);
+    CHECK(sector_building("Bus Stop").value_or(0) == 19);
+    CHECK(sector_building("Trailers").value_or(0) == 18);
+    CHECK(sector_building("Toilet").value_or(0) == 17);
+    CHECK(!sector_building("Picnic"));
+    CHECK(!sector_building(""));
+    CHECK(announces_decoration(1, false));
+    CHECK(!announces_decoration(1, true));
+    CHECK(!announces_decoration(0, false));
+}

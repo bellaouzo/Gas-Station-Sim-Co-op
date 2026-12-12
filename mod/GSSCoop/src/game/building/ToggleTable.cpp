@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "StationPower.h"
 
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UObject.hpp>
@@ -28,6 +29,8 @@ constexpr std::string_view k_door_clicks[] = {
     "/Game/Blueprints/Interactables/SewerDoor_02_BP.SewerDoor_02_BP_C:SimpleInteraction",
     "/Game/Blueprints/Interactables/Sewer_LockedDoor_BP.Sewer_LockedDoor_BP_C:SimpleInteraction",
     "/Game/Blueprints/Interactables/SewerManhole_01_BP.SewerManhole_01_BP_C:SimpleInteraction"};
+constexpr std::string_view k_generator_clicks[] = {
+    "/Game/DesertGasStation/BP/Generator_BP.Generator_BP_C:SimpleInteraction"};
 constexpr std::string_view k_switch_clicks[] = {
     "/Game/Blueprints/Interactables/Sewer_SwitchElectro_BP.Sewer_SwitchElectro_BP_C:SimpleInteraction",
     "/Game/Blueprints/Interactables/SewerValve_01_BP.SewerValve_01_BP_C:SimpleInteraction"};
@@ -119,6 +122,22 @@ constexpr ToggleEntry k_entries[] = {
      nullptr,
      -1,
      k_side_door_lock_parts},
+    // Power only ever comes on: ElectrocityEvent_C turns it on and nothing turns it off.
+    {"station generator",
+     L"Generator_BP_C",
+     k_generator_clicks,
+     L"HasElectrocity",
+     false,
+     nullptr,
+     ApplyArg::None,
+     false,
+     nullptr,
+     {},
+     nullptr,
+     -1,
+     {},
+     true,
+     apply_station_power},
 };
 
 UObject* state_owner(const ToggleEntry& entry, UObject* actor, UObject* game_state)
@@ -173,11 +192,15 @@ bool write_toggle(const ToggleEntry& entry, UObject* actor, UObject* game_state,
     return true;
 }
 
-bool apply_toggle(const ToggleEntry& entry, UObject* actor, UObject* pawn, std::uint8_t state)
+bool apply_toggle(const ToggleEntry& entry, UObject* actor, UObject* game_state, UObject* pawn, std::uint8_t state)
 {
     if (!entry.lock_parts.empty())
     {
         return state != 0 && unlock_toggle(entry, actor);
+    }
+    if (entry.apply_fn)
+    {
+        return entry.apply_fn(actor, game_state, state);
     }
     FunctionCall call(actor, entry.apply);
     switch (entry.arg)

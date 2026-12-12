@@ -34,6 +34,7 @@
 #include "game/maintenance/BinShare.h"
 #include "game/maintenance/CarWashShare.h"
 #include "game/maintenance/GarageShare.h"
+#include "game/maintenance/GarbageOrders.h"
 #include "game/maintenance/LitterShare.h"
 #include "game/maintenance/RegisterWearShare.h"
 #include "game/maintenance/RepairWatch.h"
@@ -179,6 +180,7 @@ class SyncSystems
     PalletCarry m_pallets{m_puppets};
     LitterShare m_litter{m_actions};
     BinShare m_bins{m_actions, m_notices};
+    GarbageOrders m_garbage_orders{m_actions, m_notices};
     RegisterWearShare m_register_wear;
     RegisterTotalsShare m_register_totals;
     CarWashShare m_car_wash{m_actions, m_customers};

@@ -85,6 +85,7 @@ No `EconomyTrackingSubsystem` or `EconomyTracker` function shows up in any trace
 | `GSSPlayerState:AddMoney` / `SubtractMoney` from `Wallet::add` | around the call | **Shipped:** the economy totals are put back if the call moved them, since that money was counted where it was made |
 | `/Script/GSS2.StatKeeper:AddValue` (N) | pre (host) | **Shipped:** while the host applies a client's serve, the count is lowered by the amount first so the add leaves it where it was, and the add is credited to the client |
 | `CheckoutHost::on_result` (`OnFinishedTask`, `FinishBeginTask`) and `CarWashShare::on_done` (`FinishCarWashGame`) | around the call (host) | **Shipped:** a `StatCreditScope` for the serving player. The host's `Stats` are read before and after, so native adds (`CARS_WASHED`) are caught too |
+| `BuildingShare::on_buy` (decoration, action 70) | around the call (host) | **Shipped:** the decoration screen's `StatKeeper:AddValue(EXTERIOR_DECORATIONS_BOUGHT, 1)` is made on the host's character inside a `StatCreditScope` for the buyer, since the client's screen never ran (`building.md`, purchase events) |
 | `UEconomyTrackingSubsystem:AddNewDailyEconomyInfo*` (N) | none | Called from C++ only; a hook would not fire |
 
 ## Authority plan
