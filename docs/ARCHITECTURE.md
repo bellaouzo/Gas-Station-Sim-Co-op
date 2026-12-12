@@ -41,6 +41,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`DumpText`:** the text lines of the state dump for hooks, entities, stock and actions.
 - **`UiState`:** the status (as one line for the panel, and in pieces for the overlay's status bar), the toast queue with a kind and lifetime per toast, and the player rows.
 - **`TickProfile`:** how long each sync system takes per frame: the totals for the state dump, and a log line when frames spend 4 ms or more in the mod (at most one per 30 s).
+- **`Rotation`:** rotators as quaternions (`quat_of`, `turn_between`) for spawning turned actors and comparing orientations, and `turn_text` for log lines.
 - **`PerfWindow`:** the game's frame rate, longest frame, frames of 50 ms or more and the time spent in hook callbacks, logged every 30 s with the three costliest hooks.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 
