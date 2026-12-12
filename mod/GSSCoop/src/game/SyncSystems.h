@@ -45,6 +45,7 @@
 #include "game/Notices.h"
 #include "game/players/PuppetManager.h"
 #include "game/quests/ChallengeShare.h"
+#include "game/quests/KeyBuyShare.h"
 #include "game/quests/KeyPickupShare.h"
 #include "game/quests/MailShare.h"
 #include "game/quests/QuestShare.h"
@@ -208,6 +209,7 @@ class SyncSystems
     ChallengeShare m_challenges;
     UnlockShare m_unlocks;
     KeyPickupShare m_key_pickups{m_notices};
+    KeyBuyShare m_key_buys{m_notices};
     MailShare m_mail;
     EventShare m_events;
     DennisShare m_dennis{m_actions, m_customers};

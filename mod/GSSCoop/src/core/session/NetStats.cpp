@@ -149,6 +149,10 @@ const char* known_name(MsgType type)
         return "KeyPickupTaken";
     case MsgType::KeyPickups:
         return "KeyPickups";
+    case MsgType::KeyItemBought:
+        return "KeyItemBought";
+    case MsgType::KeyItemsBought:
+        return "KeyItemsBought";
     case MsgType::WorldToggles:
         return "WorldToggles";
     case MsgType::LitterSpawn:

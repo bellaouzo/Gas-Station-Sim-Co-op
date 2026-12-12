@@ -5,8 +5,8 @@
 #include "core/Every.h"
 #include "core/sync/KeyPickupSync.h"
 #include "game/engine/CachedObject.h"
-#include "game/players/LocalPlayer.h"
 #include "game/SyncSystem.h"
+#include "KeyItemGrant.h"
 
 #include <map>
 #include <optional>
@@ -46,13 +46,12 @@ class KeyPickupShare final : public SyncSystem
     // false while there is no player or the save is still loading; try again later
     bool grant(const core::KeyPickup& pickup, double now);
     void remove_pickup(const std::string& path);
-    std::optional<bool> has_item(const std::string& item, double now);
 
     Notices& m_notices;
     core::KeyPickupSync m_sync;
     std::map<std::string, Watched> m_pickups; // by path, while they lie here
     std::vector<core::KeyPickup> m_pending;   // taken elsewhere, not granted here yet
-    LocalPlayer m_local;
+    KeyItemGrant m_grants;
     SingletonCache m_singletons;
     core::Every m_scan{5.0};
     core::Every m_poll{0.5};

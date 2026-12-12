@@ -129,6 +129,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_unlocks, [](const Config&) { return true; }, false},
         // The tutorial's jerry can, lockpick and warehouse key: one for every player.
         {&m_key_pickups, [](const Config&) { return true; }, false},
+        // Tools bought in PC Tools, like the trash bag: one for every player too.
+        {&m_key_buys, [](const Config&) { return true; }, false},
         {&m_mail, [](const Config& c) { return c.mirror_host_values; }, false},
         // Clients skip their own event rolls with shared customers.
         {&m_events, [](const Config& c) { return c.share_customers; }, false},

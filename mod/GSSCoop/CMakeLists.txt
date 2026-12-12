@@ -62,6 +62,7 @@ add_library(${TARGET} SHARED
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
     src/core/sync/ItemTable.cpp
+    src/core/sync/KeyBuySync.cpp
     src/core/sync/KeyPickupSync.cpp
     src/core/sync/LitterSync.cpp
     src/core/sync/LoanSync.cpp
@@ -264,9 +265,12 @@ add_library(${TARGET} SHARED
 
     src/game/quests/ChallengeShare.cpp
     src/game/quests/Challenges.cpp
+    src/game/quests/KeyBuyShare.cpp
+    src/game/quests/KeyItemGrant.cpp
     src/game/quests/KeyPickupShare.cpp
     src/game/quests/Mail.cpp
     src/game/quests/MailShare.cpp
+    src/game/quests/NewItemPopup.cpp
     src/game/quests/QuestShare.cpp
     src/game/quests/Quests.cpp
     src/game/quests/TutorialObjectives.cpp
