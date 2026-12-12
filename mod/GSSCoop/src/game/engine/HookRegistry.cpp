@@ -34,6 +34,9 @@ int g_own_work = 0;
 int g_timed_depth = 0; // a callback can call a hooked function itself; only the outer one adds to the frame
 double g_frame_seconds = 0.0;
 std::uint64_t g_checked = 0;
+std::vector<HookEntry*> g_frame_entries; // the entries with frame_seconds this frame
+// Below this a frame's hooks aren't worth naming.
+constexpr double k_name_top = 0.001;
 
 // Times one callback into its hook's totals and, outside the mod's own work, into the frame's.
 class Timed
@@ -49,6 +52,11 @@ class Timed
         if (g_timed_depth == 0 && g_own_work == 0)
         {
             g_frame_seconds += seconds;
+            if (m_entry.frame_seconds == 0.0)
+            {
+                g_frame_entries.push_back(&m_entry);
+            }
+            m_entry.frame_seconds += std::max(seconds, 1e-9); // nonzero, so it is listed once
         }
     }
     Timed(const Timed&) = delete;
@@ -229,7 +237,25 @@ HookRegistry::OwnWork::~OwnWork()
 
 HookRegistry::FrameTime HookRegistry::take_frame()
 {
-    const FrameTime out{g_frame_seconds, g_checked};
+    FrameTime out{g_frame_seconds, g_checked};
+    const HookEntry* top = nullptr;
+    for (HookEntry* entry : g_frame_entries)
+    {
+        if (!top || entry->frame_seconds > top->frame_seconds)
+        {
+            top = entry;
+        }
+    }
+    if (top && out.seconds >= k_name_top)
+    {
+        out.top = hook_name(*top);
+        out.top_seconds = top->frame_seconds;
+    }
+    for (HookEntry* entry : g_frame_entries)
+    {
+        entry->frame_seconds = 0.0;
+    }
+    g_frame_entries.clear();
     g_frame_seconds = 0.0;
     g_checked = 0;
     return out;
@@ -257,6 +283,7 @@ HookRegistry::HookRegistry()
 
 HookRegistry::~HookRegistry()
 {
+    g_frame_entries.clear();
     for (auto& entry : m_entries)
     {
         if (entry->native && entry->weak.Get())

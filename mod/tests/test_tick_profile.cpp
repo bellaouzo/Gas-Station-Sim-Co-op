@@ -54,3 +54,22 @@ TEST(tick_profile_lines_list_parts_by_time_and_skip_idle_ones)
     p.reset();
     CHECK(p.lines().empty());
 }
+
+TEST(tick_profile_slow_line_shows_the_worst_part_note)
+{
+    TickProfile p;
+    const auto hooks = p.add_part("hook callbacks");
+    const auto other = p.add_part("other");
+    p.add(hooks, 0.03);
+    p.note(hooks, "29.0 ms in ui Hud:Draw");
+    p.note(other, "unused");
+    const auto line = p.end_frame(0.0);
+    CHECK(line.has_value());
+    CHECK(line->find("in hook callbacks (29.0 ms in ui Hud:Draw)") != std::string::npos);
+    p.add(hooks, 0.05);
+    p.end_frame(1.0);
+    const auto later = p.end_frame(TickProfile::k_report_interval + 1.0);
+    CHECK(later.has_value());
+    CHECK(later->find("in hook callbacks") != std::string::npos);
+    CHECK(later->find("Hud:Draw") == std::string::npos);
+}

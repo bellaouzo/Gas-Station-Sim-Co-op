@@ -1,6 +1,7 @@
 #include "ToolCarry.h"
 
 #include "game/engine/ActorRead.h"
+#include "game/engine/AssetLoads.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/players/PuppetManager.h"
@@ -56,6 +57,18 @@ core::Box add_box(const core::Box& a, const core::Box& b)
             {std::max(a.max.x, b.max.x), std::max(a.max.y, b.max.y), std::max(a.max.z, b.max.z)}};
 }
 
+// Asking starts every load at once; the copy spawns when they are all in.
+bool assets_ready(UWorld* world, const core::ToolCarryMsg& state, double now)
+{
+    bool ready = asset_ready(world, state.tool_class, now, false);
+    for (const auto& part : state.parts)
+    {
+        ready = asset_ready(world, part.mesh, now, false) && ready;
+        ready = (part.anim.empty() || asset_ready(world, part.anim, now, false)) && ready;
+    }
+    return ready;
+}
+
 } // namespace
 
 void ToolCarry::routes(SyncRouter& router)
@@ -77,6 +90,7 @@ void ToolCarry::stop()
         clear_parts(copy);
     }
     m_copies.clear();
+    m_pool.clear();
     m_board.clear();
     m_reporter.reset();
     m_local = {};
@@ -245,7 +259,7 @@ void ToolCarry::show(UWorld* world, core::PlayerId id, Copy& copy, double now)
         m_body.stop(id);
         return;
     }
-    if (!copy.spawned && !copy.failed)
+    if (!copy.spawned && !copy.failed && assets_ready(world, copy.state, now))
     {
         spawn_copy(world, id, copy);
     }
@@ -276,7 +290,8 @@ void ToolCarry::spawn_copy(UWorld* world, core::PlayerId id, Copy& copy)
     copy.bounds = {};
     for (const auto& part : copy.state.parts)
     {
-        UObject* actor = spawn_part(world, part);
+        bool fresh = true;
+        UObject* actor = m_pool.take(world, part, fresh);
         if (!actor)
         {
             copy.failed = true;
@@ -285,15 +300,16 @@ void ToolCarry::spawn_copy(UWorld* world, core::PlayerId id, Copy& copy)
         else
         {
             copy.bounds = add_box(copy.bounds, part_bounds(actor, part));
-            if (!animate_part(actor, part))
-            {
-                log_warn(k_system, std::format("player {}'s {} can't play '{}'; it shows unanimated", id, tool,
-                                               short_class_name(part.anim)));
-            }
-            else if (!part.anim.empty())
-            {
-                log_info(k_system, std::format("player {}'s {} plays '{}'", id, tool, short_class_name(part.anim)));
-            }
+        }
+        // A kept copy still plays the animation it was given.
+        if (actor && fresh && !animate_part(actor, part))
+        {
+            log_warn(k_system, std::format("player {}'s {} can't play '{}'; it shows unanimated", id, tool,
+                                           short_class_name(part.anim)));
+        }
+        else if (actor && fresh && !part.anim.empty())
+        {
+            log_info(k_system, std::format("player {}'s {} plays '{}'", id, tool, short_class_name(part.anim)));
         }
         copy.parts.emplace_back(actor);
     }
@@ -362,9 +378,16 @@ void ToolCarry::on_left(SyncContext&, core::PlayerId id)
 
 void ToolCarry::clear_parts(Copy& copy)
 {
-    for (auto& part : copy.parts)
+    for (std::size_t i = 0; i < copy.parts.size(); ++i)
     {
-        destroy_actor(part);
+        if (i < copy.state.parts.size())
+        {
+            m_pool.give_back(copy.parts[i], copy.state.parts[i]);
+        }
+        else
+        {
+            destroy_actor(copy.parts[i]);
+        }
     }
     copy.parts.clear();
     copy.spawned = false;

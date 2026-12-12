@@ -29,6 +29,14 @@ void TickProfile::add(Part part, double seconds)
     }
 }
 
+void TickProfile::note(Part part, std::string detail)
+{
+    if (part < m_rows.size())
+    {
+        m_rows[part].detail = std::move(detail);
+    }
+}
+
 std::optional<std::string> TickProfile::end_frame(double now)
 {
     double frame = 0.0;
@@ -54,12 +62,17 @@ std::optional<std::string> TickProfile::end_frame(double now)
         {
             m_worst_unreported = frame;
             m_worst_part = top ? top->name : std::string{};
+            if (top && !top->detail.empty())
+            {
+                m_worst_part += " (" + top->detail + ")";
+            }
             m_worst_part_time = top ? top->frame : 0.0;
         }
     }
     for (Row& row : m_rows)
     {
         row.frame = 0.0;
+        row.detail.clear();
     }
     if (m_slow_unreported == 0 || now < m_next_report)
     {
@@ -108,6 +121,7 @@ void TickProfile::reset()
     for (Row& row : m_rows)
     {
         row.total = row.worst = row.frame = 0.0;
+        row.detail.clear();
     }
     m_frames = m_slow = m_slow_unreported = 0;
     m_total = m_worst = m_worst_unreported = m_worst_part_time = m_next_report = 0.0;

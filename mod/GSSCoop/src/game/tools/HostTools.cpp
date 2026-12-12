@@ -104,7 +104,8 @@ void HostTools::tick(const Frame& frame)
             command);
         m_next_publish = 0;
     }
-    if (frame.now >= m_next_publish)
+    // Building the rows reads a lot of the world (every piece of litter, every shelf), so only for the tab.
+    if (frame.now >= m_next_publish && m_bridge.watched())
     {
         m_next_publish = frame.now + k_publish_interval;
         publish(ctx, frame);

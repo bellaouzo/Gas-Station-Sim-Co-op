@@ -130,6 +130,7 @@ struct HookEntry
     bool threw_logged{};
     std::uint64_t calls{}; // since the last take_window()
     double seconds{};
+    double frame_seconds{}; // outer calls outside the mod's own work, since the last take_frame()
 };
 
 class HookRegistry
@@ -177,6 +178,8 @@ class HookRegistry
     {
         double seconds{};
         std::uint64_t checked{}; // game calls the hooks looked at
+        std::string top;         // the hook that took the most, named only when the frame's hooks were slow
+        double top_seconds{};
     };
     // Since the last call.
     FrameTime take_frame();

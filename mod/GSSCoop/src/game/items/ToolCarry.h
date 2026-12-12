@@ -9,6 +9,7 @@
 #include "game/SyncSystem.h"
 #include "ToolBodyAnim.h"
 #include "ToolHand.h"
+#include "ToolPartPool.h"
 
 #include <cstdint>
 #include <map>
@@ -81,6 +82,7 @@ class ToolCarry final : public SyncSystem
     std::uint8_t m_uses{};
     RC::Unreal::FWeakObjectPtr m_use_logged; // the last tool whose first use was logged
     std::map<core::PlayerId, Copy> m_copies;
+    ToolPartPool m_pool;
     PuppetHands m_hands;
     ToolBodyAnim m_body;
 };

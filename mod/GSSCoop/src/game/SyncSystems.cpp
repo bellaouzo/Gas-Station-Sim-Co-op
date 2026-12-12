@@ -318,13 +318,17 @@ void SyncSystems::end_frame(double now)
 {
     const HookRegistry::FrameTime hooks = m_hooks ? m_hooks->take_frame() : HookRegistry::FrameTime{};
     m_profile.add(m_part_hooks, hooks.seconds);
+    if (!hooks.top.empty())
+    {
+        m_profile.note(m_part_hooks, std::format("{:.1f} ms in {}", hooks.top_seconds * 1000.0, hooks.top));
+    }
     if (const auto slow = m_profile.end_frame(now))
     {
         log_info("perf", *slow);
     }
     if (m_last_tick > 0.0)
     {
-        m_window.frame(now, now - m_last_tick, hooks.seconds, hooks.checked);
+        m_window.frame(now, now - m_last_tick, hooks.seconds, hooks.checked, hooks.top, hooks.top_seconds);
     }
     m_last_tick = now;
     if (m_window.due(now))
