@@ -12,6 +12,9 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Garbage truck orders:** a client's order on the PC is made by the host, which queues its truck and tells its quests (action 190).
 - **Prologue loan:** the host's credits and loan deadline show for everyone, and a client paying the loan on the PC is paid by the host once. Only the host can take a new loan (`LoanState`, action 180).
 - **Story moments:** phone calls play for every player, the booth rings for everyone, the quest 32 biker scene plays for every player, and the VIP's quest marker shows on clients (`StoryCue`, `StoryState`).
+- **Key items for everyone:** when one player picks up the tutorial's jerry can, lockpick or warehouse key, every player gets one and the pickup disappears everywhere (`KeyPickupTaken`, `KeyPickups`).
+- **Rudy's fuel is shared:** the host owns it, a client's driving and pours count on the host, and everyone sees the same level (`VehicleFuel`, `VehicleFuelDelta`).
+- **The tutorial trunk (quest 24):** a client can open it; the host opens its copy so the quest counts, and the loot goes to the client.
 - **Story events on clients:** the station power event, the loan deadline and the first employee offers that quests start now exist on clients too.
 
 ### Changed
@@ -24,6 +27,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Counted twice:** emptying bins, sweeping footprints, Dennis, setting up shelves and collecting the loan are counted by the host only.
 - **Quest cutscenes cut short on clients:** the generator and open-sign sequences now play to the end before a client catches up.
 - **Duplicate graffiti in the Dennis quest:** a client no longer sprays its own set next to the host's.
+- **Pouring a jerry can into Rudy didn't fuel it:** the other player's game wrote its own empty tank back with Rudy's pose, so a pour was lost on both machines. Vehicle poses no longer carry fuel that is applied.
 - **A host in a new game could send an old, unrelated save** when its world hadn't saved yet.
 
 ## [0.4.0-alpha] - 2026-12-11
