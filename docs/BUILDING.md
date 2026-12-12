@@ -73,6 +73,20 @@ GitHub Actions runs the unit tests on every push and pull request (`.github/work
 
 `deploy.ps1 -Mod GSSCoop` does the README's install steps for GSSCoop (the files and the `mods.txt` line) for you. It expects the game in `D:\SteamLibrary\steamapps\common\Gas Station Simulator`; pass `-GameDir` if yours is elsewhere. `launch-two.ps1` needs Steam running.
 
+### Performance in game
+
+The mod runs on the game thread, so anything slow it does is a dropped frame. The log's `[perf]` lines show where the time goes:
+
+- `N frame(s) spent 4 ms or more in the mod; the worst X ms, Y of it in Part`: the mod's own tick (every sync system's update and tick, messages received, sending, and the hook callbacks of that frame). At most once per 30 s, and only when a frame was slow.
+- `game: F fps average, the longest frame X ms, N of 50 ms or more; hook callbacks H ms a frame (the most in one frame M ms), C game calls checked a frame; most in <system> <Class:Function> ...`: every 30 s during a session. The fps is the whole game's, measured between the mod's ticks. Hook callbacks are the time spent in the mod's callbacks while the game runs its own code; the calls checked are the Blueprint functions and ProcessEvent calls the hooks looked at, hooked or not.
+- `loading <path> held the game for N ms`: a blocking asset load on the game thread.
+
+Rules that keep it fast:
+
+- **Look objects up through `game/engine/ObjectLookup.h`**, never `UObjectGlobals::StaticFindObject`, `FindAllOf` or `FindFirstOf` (`check-repo.ps1` fails on those). UE4SS's `StaticFindObject` walks every object in the game when the object isn't there, several milliseconds in a loaded map, and the hook registry used to retry every missing Blueprint hook that way every 2 s. `find_object` and `find_all_of` go through the engine's hash tables, so a miss costs a few lookups.
+- **Don't load on the game thread in a loop.** `load_blocking` (`AssetLoads.h`) remembers a path that failed, and `class_ready` loads a class in the background first. Replicas spawn one a frame.
+- **Keep hook callbacks short**: they run inside the game's own calls, some of them many times a frame.
+
 ## Checks
 
 ```powershell

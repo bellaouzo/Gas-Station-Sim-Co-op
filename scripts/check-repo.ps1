@@ -139,6 +139,12 @@ $twins = @(Get-ChildItem (Join-Path $Root 'mod/GSSCoop/src') -Recurse -Filter '*
 foreach ($t in $twins) { Write-Fail "two files named $($t.Name): $(($t.Group | ForEach-Object { Get-Rel $_.FullName }) -join ', ')" }
 if (-not $twins.Count) { Write-Ok "no two .cpp files in GSSCoop share a name" }
 
+# A StaticFindObject miss walks every object in the game, so game code looks objects up through ObjectLookup.h.
+$slow = @(Get-ChildItem (Join-Path $Root 'mod/GSSCoop/src/game') -Recurse -Include '*.cpp', '*.h' | Where-Object Name -notlike 'ObjectLookup.*' |
+    Select-String -Pattern 'UObjectGlobals::(StaticFindObject|FindAllOf|FindFirstOf)\b')
+foreach ($m in $slow) { Write-Fail "$(Get-Rel $m.Path):$($m.LineNumber) calls UObjectGlobals::$($m.Matches[0].Groups[1].Value); use ObjectLookup.h" }
+if (-not $slow.Count) { Write-Ok 'game code looks objects up through ObjectLookup.h' }
+
 # Arrows, em dashes, box drawing and emoji. Docs are exempt (CONVENTIONS section 3).
 $ranges = @(0x2190, 0x21FF), @(0x27F0, 0x27FF), @(0x2900, 0x297F), @(0x2B00, 0x2BFF), @(0x2014, 0x2015), @(0x2500, 0x259F), @(0x2600, 0x27BF), @(0xFE0F, 0xFE0F)
 $banned = '[' + (($ranges | ForEach-Object { '{0}-{1}' -f [char]$_[0], [char]$_[1] }) -join '') + ']|[' + [char]0xD83C + '-' + [char]0xD83E + ']'
