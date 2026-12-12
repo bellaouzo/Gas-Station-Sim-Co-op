@@ -61,6 +61,7 @@
 #include "game/shop/StationLocks.h"
 #include "game/shop/TankerHose.h"
 #include "game/shop/WarehouseShare.h"
+#include "game/story/StoryShare.h"
 #include "game/vehicles/DuneShare.h"
 #include "game/vehicles/VehicleShare.h"
 #include "platform/Config.h"
@@ -194,6 +195,7 @@ class SyncSystems
     WallPaintShare m_walls;
     WallSwapShare m_wall_parts{m_actions};
     QuestShare m_quests;
+    StoryShare m_story{m_customers};
     ChallengeShare m_challenges;
     UnlockShare m_unlocks;
     MailShare m_mail;

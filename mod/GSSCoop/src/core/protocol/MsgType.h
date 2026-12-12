@@ -87,6 +87,8 @@ enum class MsgType : std::uint8_t
     MailRead = 180,
     MailOpened = 181,
     MailList = 182,
+    StoryCue = 183,
+    StoryState = 184,
     TrunkLoot = 190,
     ToolCarry = 200,
     BinState = 210,
