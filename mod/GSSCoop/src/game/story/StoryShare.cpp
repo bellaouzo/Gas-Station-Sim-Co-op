@@ -13,7 +13,8 @@ namespace
 constexpr const char* k_system = "quests";
 constexpr std::size_t k_max_queued = 8;
 
-constexpr const char* k_call_construct = "/Game/UI/OneTimeWidget/WBP_PhoneNotification.WBP_PhoneNotification_C:Construct";
+constexpr const char* k_call_construct =
+    "/Game/UI/OneTimeWidget/WBP_PhoneNotification.WBP_PhoneNotification_C:Construct";
 constexpr const char* k_prologue_end =
     "/Game/Assets/Characters/Animations/Logic/Player_AnimationManager.Player_AnimationManager_C:PrologueEnd";
 constexpr const char* k_prologue_finished =

@@ -26,8 +26,8 @@ constexpr const char* k_q32_objective =
     "/Game/Quests/MainQuestLine/Quest_32_PhoneCall3/MainGame_Q_32_O_01_PhoneCall3.MainGame_Q_32_O_01_PhoneCall3_C";
 constexpr const char* k_fade_mix = "/Game/Audio/EffectsAndSubmixes/FadeSoundtrack.FadeSoundtrack";
 
-constexpr std::uint8_t k_walking = 0;   // EPlayerState::Walk
-constexpr std::uint8_t k_normal = 0;    // ECharacterState::NORMAL
+constexpr std::uint8_t k_walking = 0;    // EPlayerState::Walk
+constexpr std::uint8_t k_normal = 0;     // ECharacterState::NORMAL
 constexpr std::uint8_t k_cinematic = 22; // ECharacterState::CINEMATIC
 
 // AGSSPlayerCharacter
@@ -46,13 +46,14 @@ bool sound_mix(const wchar_t* function, UObject* context)
 {
     UObject* mix = find_or_load_object(k_fade_mix);
     FunctionCall call(gameplay_statics(), function);
-    return mix && call.set<UObject*>("WorldContextObject", context) &&
-           call.set<UObject*>("InSoundMixModifier", mix) && call.invoke();
+    return mix && call.set<UObject*>("WorldContextObject", context) && call.set<UObject*>("InSoundMixModifier", mix) &&
+           call.invoke();
 }
 
 UObject* animation_manager(UObject* pawn)
 {
-    auto* cls = UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.PlayerAnimationManagerBase"));
+    auto* cls =
+        UObjectGlobals::StaticFindObject<UClass*>(nullptr, nullptr, STR("/Script/GSS2.PlayerAnimationManagerBase"));
     FunctionCall get(pawn, STR("GetComponentByClass"));
     if (!cls || !get.set<UObject*>("ComponentClass", cls) || !get.invoke())
     {

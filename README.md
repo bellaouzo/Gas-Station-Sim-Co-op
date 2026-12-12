@@ -20,7 +20,6 @@ Play **Gas Station Simulator** together: one station, one wallet, the same custo
 - Gas Station Simulator on Steam, on the game build in the [Compatibility](#compatibility) table.
 - [UE4SS v4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases).
 - Every player needs the **same GSSCoop version and game build**.
-- To join, a save of your own on the same map. A new game that has saved once is enough.
 
 ## Install
 
@@ -57,17 +56,23 @@ Both menu buttons are in the game's main menu. The **Co-op** tab of the UE4SS wi
 
 | | Host | Join |
 |---|---|---|
-| **Steam friends** | **Host co-op**, then **Host: invite Steam friends**. Steam's invite dialog opens. In game, **F6** does the same. | **Join co-op**, then **Join a Steam friend**. Accepting a Steam invite, or **Join game** in the Steam friends list, works too. |
+| **Steam friends** | **Host co-op**, then **Host: invite Steam friends**. Steam's invite dialog opens. In game, **F6** does the same. Or **Host: new game** to start a new game and host it from the start (pick the map; hosting starts during the intro). | **Join co-op**, then **Join a Steam friend**. Accepting a Steam invite, or **Join game** in the Steam friends list, works too. |
 | **Room code** | **Host co-op**, then **Host: room code**. A 6-character code shows at the top of the screen and is copied to the clipboard. | **Join co-op**, then **Join with a room code**. Type the host's code and press **Join**. |
 | **Direct address** | Host either way. With `Method=Auto` or `Direct`, the host also takes direct connections on UDP 7777. | Set `HostAddress` and press **F8** in game. See [Playing without Steam](#playing-without-steam). |
 
-- Hosting loads your latest save and starts hosting.
+- Hosting loads your latest save and starts hosting. **Host: new game** starts a new game instead and hosts it from its intro. F6 works during the intro too.
 - A room code lets anyone with the code join over Steam, friend or not.
 - Steam connects you through Valve's relay, so nobody needs to open ports.
 
 ### What happens when you join
 
-Joining downloads the host's save, puts it in place of yours, goes to the main menu if you're in game, and loads it with Continue, so you see the host's station. Without a save of your own you get a message saying so. Your own saves are put back when you leave (see [Your saves](#your-saves)).
+Joining downloads the host's save and loads it straight away, from the main menu or in game, so you see the host's station. You don't need a save of your own. If the host is still watching the new-game intro, the status says so. If you joined from the main menu, your game starts a new game too, so you watch the same intro, and the host's world loads once it's over. If your own intro is playing when you join, the join waits for it to end. If the direct load fails and you have a save of your own, the mod loads it through the menu's Continue instead. Your own saves are put back when you leave (see [Your saves](#your-saves)).
+
+### Starting a new game together
+
+1. The host picks **Host co-op**, then **Host: new game**, and the base map. The intro plays and the invite dialog opens.
+2. The friend joins from the main menu as usual. Their game starts a new game too, so both watch the intro.
+3. When both intros are over, the friend loads the host's world and you play the tutorial together. Either player can do each tutorial step.
 
 ### Leaving
 
@@ -99,7 +104,7 @@ For LAN play, or two copies of the game on one PC:
 
 ## Your saves
 
-Your own saves are safe as a client. Joining backs up your saves before the host's save is written over them. They are put back when you leave, and again before the next map loads.
+Your own saves are safe as a client. Joining backs up your saves before the host's save is written beside them and over your saves for the same map. They are put back when you leave, and again before the next map loads.
 
 - Anything the game saves while you're joined, or after you leave but before you return to the menu or load a save, is moved to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` rather than deleted.
 - If the game closes mid-session, the backup is put back the next time you start it with GSSCoop installed.
@@ -109,17 +114,19 @@ Your own saves are safe as a client. Joining backs up your saves before the host
 
 ## What syncs
 
-Current as of protocol 38. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
+Current as of protocol 39. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
 
 ### Players and the session
 
 | What | How it works | Setting |
 |---|---|---|
-| The station itself | Joining loads the host's save first, so the building, repairs, upgrades, decorations, trash, stock and quest or tutorial progress start out as the host's. Your own saves are backed up and put back when you leave. Changes made after that aren't synced yet (see [Not synced yet](#not-synced-yet)). | `LoadHostStation` |
+| The station itself | Joining loads the host's save first, so the building, repairs, upgrades, decorations, trash, stock and quest or tutorial progress start out as the host's. Your own saves are backed up and put back when you leave. Changes made after that sync as the rows below describe. | `LoadHostStation` |
 | Player positions | Remote players show up as characters that walk where they walk, in a look no customer uses. Each player gets a fixed look by player id. A pump nozzle another player holds moves with them, sits in the car while they fuel and goes back to the pump when they put it down. | `ShowOtherPlayers` |
 | Time of day | The host's clock, day and sun. Clients snap to it when 2 or more game minutes off. | `ShareTime` |
 | Pausing | The pause menu (ESC) no longer stops the shared world while you're in a session. | `KeepPlayingWhenPaused` |
-| Quests | The host's quest lines, objectives and counts show for everyone. A client's own progress on a player objective (buying, clearing trash, reading a mail) is made in the host's game, and rewards are paid once, by the host. Customers served by a client count once, through the host's game. | none (always on) |
+| Quests | The host's quest lines, objectives and counts show for everyone. A client's own progress on a player objective (buying, clearing trash, reading a mail, ordering fuel, hanging the painting) is made in the host's game, and rewards are paid once, by the host. A client's game never finishes a quest step on its own, so it can't run ahead of the host. Customers served by a client count once, through the host's game. Story events that quests start (station power, the prologue loan deadline, the first employee offers) exist for everyone. Quest cutscenes play to the end on every screen. | none (always on) |
+| Story moments | Phone calls play for every player, widget and voice, and the phone booth rings for everyone. The quest 32 biker scene plays for every player once they're free (skipped after 2 minutes), and the VIP's quest marker shows for everyone. A client's call or scene goes through the host. | none (always on) |
+| Prologue loan | The host's credits and loan deadline show for every player (quests 29 to 32). A client paying the loan on the PC is paid by the host, once. Only the host can take a new loan. | `ShareMoney` |
 | Timed challenges | The host's game picks each timed challenge and its timer; the same challenge, count and time left show on every screen, and it ends for everyone when the host's does. Clients never start their own. Quest challenges count the host's amounts. | none (always on) |
 | Mail | Mail the host has is added for a client that lacks it, and mail read on the PC by any player is read for everyone, and the new mail notification goes away once nothing is unread. A player who joins later gets the read mail. | `CopyHostValues` |
 | Popularity | The host's popularity level and progress, copied every second; a change the client's own game makes is put back. A client's own littering or hurting a customer costs popularity in the host's game instead, so it counts for everyone. The number by the cash on a client's HUD follows it with the right up or down animation, level-up rewards are paid once, by the host, and clients see the host's level-up cutscene. | `CopyHostValues` |
@@ -158,11 +165,13 @@ Current as of protocol 38. Each row can be switched off in the `[Sharing]` part 
 
 | What | How it works | Setting |
 |---|---|---|
-| Upgrades and bought areas | Building upgrades from the PC tech tree happen in the host's game, paid once from the shared wallet, and everyone sees the new level, its rooms and its cutscene. Sectors, decorations and campers bought on the PC show for everyone with their sublevels. Owned decorations hidden or shown again in the PC's decoration list are hidden or shown for everyone, and extra features (the automatic valve) are copied from the host. A player who joins later gets the host's current levels and areas, even ones bought since the host's last save. A client's decoration and camper purchases are paid by the host, once, even if two players buy at the same moment; purchases the host can't check (workshops, warehouses, decorations needing blueprint items) still run in the client's game and are copied to the host. | `ShareBuilding` |
+| Upgrades and bought areas | Building upgrades from the PC tech tree happen in the host's game, paid once from the shared wallet, and everyone sees the new level, its rooms and its cutscene. Sectors, decorations and campers bought on the PC show for everyone with their sublevels. Owned decorations hidden or shown again in the PC's decoration list are hidden or shown for everyone, and extra features (the automatic valve) are copied from the host. A player who joins later gets the host's current levels and areas, even ones bought since the host's last save. A client's decoration and camper purchases are paid by the host, once, even if two players buy at the same moment; purchases the host can't check (workshops, warehouses, decorations needing blueprint items) still run in the client's game and are copied to the host. Sectors and outdoor decorations a client buys count for quests and challenges, and the decorations-bought stat goes to the buyer. | `ShareBuilding` |
 | Placing shelves and decorations | Shelves and decorations placed, moved or stored with the hammer show for everyone at the same spot, whoever did it; a client's placing is done by the host. Only the final spot syncs, not the preview while you aim. A moved shelf keeps its stock. A player who joins later gets the current layout. Walls, windows, doors and pillars swapped with the hammer change for everyone, a client's swap included, and a joiner gets them too. | `ShareBuilding` |
 | Wall paint | Painting a wall with the roller, plain, metallic or wallpaper, shows on every machine, whoever paints it. The host keeps each wall side's colour and paint wear, and a player who joins later gets the current colours. | `ShareBuilding` |
+| Station power | The generator is the host's. A client's click is made by the host, and every machine powers on through the game's own power event, so lights, the PC and the arcade work for everyone. | `ShareDoors` |
 | Doors and switches | The warehouse door lever, the warehouse side door, the station's open sign, the car wash levers and the sewer doors and switches follow the host's game. A client's click is made by the host's own door or lever, so a delivery truck drives in whoever opens the warehouse. A locked side door is unlocked for everyone by whichever player has the key. | `ShareDoors` |
 | Tools in hand | The tool another player holds (trash bag, broom, jerry can, hammer and the rest) shows in their character's right hand, and moves when they use it (sweeping, painting, hammering). Only its look is shared. | `ShareItems` |
+| Garbage truck | A client's garbage truck order on the PC is made by the host, which queues its truck and tells its quests. A second order while one is coming is refused with a message. | `ShareCustomers` |
 | Trash and dirt | Litter, footprints and other dirt, and full trash bags, are the host's: everyone sees the same pieces and the same dirt meters, and cleaning one up removes it for everyone. Trash and bags in hand show for everyone like products. Trash bins show the same fill for everyone and can only be emptied once. Graffiti looks the same everywhere, and painting over it removes it for everyone. | `ShareCustomers` |
 | Car wash | The pump's water pressure, the car in each wash bay and its wash progress are the host's. Pump trash appears once, from the host. A client can wash a host customer's car with the pistol, and the host pays once and the customer leaves for everyone. Only one player can hold the car wash pistol at a time. Each player's spray cleans the same patches of dirt on every machine, the car keeps the host's colour, and holding shift with the pistol shows the dirt on clients too. | `ShareCustomers`, `OnePlayerPerStation` |
 | Lottery machine | The host's machine runs the only lottery round. Any player can use its screen: a client's button presses are made on the host's screen, so the stake is paid once and the payout happens once, and every player sees the same page, preset, timer, earnings, winner and lights. Tickets are sold by the host's customers. | `ShareCustomers` |
@@ -184,13 +193,15 @@ Current as of protocol 38. Each row can be switched off in the `[Sharing]` part 
 - **The garage repair timer and the lift's screens on clients.** The repaired parts, who is repairing which part and what their minigame shows, the lift's movement and the start countdown are shared.
 - **Rudy's wheels and engine effects on other machines.** Rudy moves, turns and works its bucket, but its wheels don't spin and its exhaust, boost and overheat glow show only for the driver. Refuelling Rudy with a can isn't shared, and Towy (DLC) has only the seat lock and the pose, untested.
 - **Roofs, floors and register queue points changed with the hammer.** Wall swaps are shared, but these reach another player only through the host's next save, so a joiner misses changes made since then. Dennis's stink bomb only hits the host's player.
+- **Loans taken from the bank tab after the prologue.** Only the host can take one, and their deadline event isn't shared.
+- **Where the quest 32 scene plays.** It plays where each player stands, not at the trigger. Another player's call widget closes only on their own screen.
 - **Saves.** Only the host's world is saved. What clients change goes into it, and things still in a client's hands are saved once they're put down. A client's own position, tools, trunk cards, stats and achievements aren't kept (a client that drops and rejoins within 5 minutes gets its place back, but what it held went back to the host), and a save made right before the host quits misses whatever a client is still holding. Clients' own saves are protected (see [Your saves](#your-saves)), and quick load (F9) is off for them while joined.
 
 ## Compatibility
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 38 |
+| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 39 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
@@ -223,9 +234,9 @@ Set `GuiConsoleVisible = 0` in `ue4ss\UE4SS-settings.ini` ([Install](#install) s
 </details>
 
 <details>
-<summary><b>Joining says I need a save</b></summary>
+<summary><b>Joining waits for the intro</b></summary>
 
-Joining puts the host's save in place of one of yours, so you need a save of your own on the same map. Start a new game and let it save once.
+When the host has just started a new game, its world is sent once its intro ends (about a minute). From the main menu you watch the intro too; the host's world loads right after.
 
 </details>
 

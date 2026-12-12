@@ -112,8 +112,7 @@ bool ScenePlan::unlock_due(double now)
     {
         return false;
     }
-    const bool due = m_ended_at ? now - *m_ended_at >= k_scene_unlock_after
-                                : now - *m_started_at >= k_scene_max_length;
+    const bool due = m_ended_at ? now - *m_ended_at >= k_scene_unlock_after : now - *m_started_at >= k_scene_max_length;
     m_unlock_checked = due;
     return due;
 }
