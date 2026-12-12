@@ -12,10 +12,13 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/ReplicaSpawn.h"
 #include "game/PlayerActions.h"
 
 #include <format>
 #include <span>
+#include <string_view>
+#include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
@@ -35,6 +38,14 @@ constexpr const char* k_spawn_paths[] = {
 constexpr const char* k_pawn_sound =
     "/Game/Blueprints/AICharacters/CrazyChilds/Customer_Denis.Customer_Denis_C:DenisSounds";
 constexpr const char* k_anim_sound = "/Game/Assets/Characters/Teenager/Dennis_Animbp.Dennis_Animbp_C:PlaySound";
+// Customer_Denis_C's BeginPlay laughs through this, straight from bytecode, so it can't be blocked.
+constexpr const char* k_sound_2d = "/Script/Engine.GameplayStatics:SpawnSound2D";
+
+bool called_by_dennis(UFunction* caller)
+{
+    UObject* owner = caller ? caller->GetOuterPrivate() : nullptr;
+    return owner && owner->GetName() == std::wstring_view(STR("Customer_Denis_C"));
+}
 
 } // namespace
 
@@ -52,6 +63,9 @@ void DennisShare::install(HookRegistry& hooks)
     }
     hooks.post(k_pawn_sound, k_system, [this](HookCall& call) { on_sound_played(call, true); });
     hooks.post(k_anim_sound, k_system, [this](HookCall& call) { on_sound_played(call, false); });
+    hooks.block(k_pawn_sound, k_system, [this](HookCall& call) { return own_sound(call, true); });
+    hooks.block(k_anim_sound, k_system, [this](HookCall& call) { return own_sound(call, false); });
+    hooks.post(k_sound_2d, k_system, [this](HookCall& call) { on_sound_2d(call); });
     install_client_hooks(hooks);
     m_actions.handle(core::k_action_hit_dennis, [this](core::PlayerId from, core::NetId id,
                                                        std::span<const std::uint8_t> args) {
@@ -101,6 +115,8 @@ void DennisShare::stop()
     m_gaits.clear();
     m_hits.clear();
     m_last_hit.clear();
+    m_arrival = {};
+    m_lines.clear();
     m_removed_own = 0;
 }
 
@@ -155,7 +171,15 @@ void DennisShare::tick(SyncContext& ctx)
 
 void DennisShare::scan(SyncContext& ctx)
 {
-    for (UObject* pawn : dennis_pawns())
+    const std::vector<UObject*> pawns = dennis_pawns();
+    std::vector<core::EntityHandle> found;
+    found.reserve(pawns.size());
+    for (UObject* pawn : pawns)
+    {
+        found.push_back(handle_of(pawn));
+    }
+    m_roster.seen(found);
+    for (UObject* pawn : pawns)
     {
         if (m_customers.customer_id(pawn) != core::k_no_entity)
         {
@@ -173,6 +197,10 @@ void DennisShare::scan(SyncContext& ctx)
         ctx.out.broadcast(*spawn);
         log_info(k_system,
                  std::format("Dennis {} came ({}), shown on clients", spawn->id, core::short_path(spawn->pawn_class)));
+        if (auto laugh = m_arrival.take(ctx.now))
+        {
+            m_sounds.push_back({spawn->id, std::move(*laugh), true, true});
+        }
     }
 }
 
@@ -260,10 +288,8 @@ void DennisShare::on_sound_played(HookCall& call, bool on_pawn)
     {
         return;
     }
-    // The animation Blueprint's outer is the mesh, whose outer is the pawn.
-    UObject* self = call.self();
-    UObject* pawn = on_pawn || !self || !self->GetOuterPrivate() ? self : self->GetOuterPrivate()->GetOuterPrivate();
-    const core::NetId id = pawn ? m_roster.id_of(handle_of(pawn)) : core::k_no_entity;
+    UObject* pawn = sound_pawn(call.self(), on_pawn);
+    const core::NetId id = pawn && !pending_kill(pawn) ? m_roster.id_of(handle_of(pawn)) : core::k_no_entity;
     UObject* sound = call.get<UObject*>("NewSound").value_or(nullptr);
     if (id == core::k_no_entity || !sound)
     {
@@ -274,6 +300,30 @@ void DennisShare::on_sound_played(HookCall& call, bool on_pawn)
     if (msg.valid())
     {
         m_sounds.push_back(std::move(msg));
+    }
+}
+
+void DennisShare::on_sound_2d(HookCall& call)
+{
+    if (!m_running || !called_by_dennis(call.caller()))
+    {
+        return;
+    }
+    UObject* component = call.result<UObject*>().value_or(nullptr);
+    if (m_role == core::Role::Host)
+    {
+        UObject* sound = field_object(component, STR("Sound"));
+        if (sound)
+        {
+            m_arrival.laughed(narrow(sound->GetPathName()), m_now);
+        }
+        return;
+    }
+    // A replica's BeginPlay laughs as the host's Dennis did when he came, which would replay it for a
+    // replica made late. The host sends his arrival laugh as a line instead.
+    if (m_spawning && component)
+    {
+        FunctionCall(component, STR("Stop")).invoke();
     }
 }
 

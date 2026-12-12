@@ -21,6 +21,7 @@
 
 namespace RC::Unreal
 {
+class UFunction;
 class UObject;
 class UWorld;
 } // namespace RC::Unreal
@@ -67,12 +68,16 @@ class DennisShare final : public SyncSystem
     void drop_dead(SyncContext& ctx);
     void send_poses(SyncContext& ctx, double now);
     void on_sound_played(HookCall& call, bool on_pawn);
+    void on_sound_2d(HookCall& call);
     core::ActionReply on_hit(core::PlayerId from, core::NetId id, float damage);
     RC::Unreal::UObject* host_pawn(core::NetId id) const;
 
     void on_spawn(const core::DennisSpawnMsg& spawn);
     void on_gone(core::NetId id);
     void on_sound(const core::DennisSoundMsg& msg);
+    void play(RC::Unreal::UObject* actor, const core::DennisSoundMsg& msg);
+    void play_held(double now);
+    bool own_sound(HookCall& call, bool on_pawn) const;
     bool on_damage(HookCall& call);
     bool replica(RC::Unreal::UObject* actor) const;
     void animate(double now);
@@ -85,11 +90,13 @@ class DennisShare final : public SyncSystem
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_pawns; // host
     std::map<core::NetId, SentPose> m_sent;                                     // host
     std::vector<core::DennisSoundMsg> m_sounds;                                 // host, to send
+    core::DennisArrival m_arrival;                                              // host
     WalkerReplicas m_replicas;                                                  // client
     CarReplicas m_no_cars;
     std::map<core::NetId, core::DennisGait> m_gaits; // client
     std::vector<Hit> m_hits;                         // client, to send
     std::map<core::NetId, double> m_last_hit;        // client
+    core::DennisLines m_lines;                       // client
     core::Every m_scan{1.0};
     core::Every m_send{core::k_send_interval};
     core::Every m_sweep{5.0};
@@ -98,6 +105,8 @@ class DennisShare final : public SyncSystem
     int m_removed_own{};
     bool m_show{};
     bool m_anim_warned{};
+    bool m_spawning{}; // client, while replicas spawn
+    bool m_voicing{};  // client, while a host line plays on a replica
 };
 
 } // namespace gsscoop::game

@@ -37,12 +37,19 @@ std::vector<UObject*> dennis_pawns()
     std::vector<UObject*> out;
     for (UObject* pawn : found)
     {
-        if (live_actor(pawn) && !rv_dennis(pawn))
+        if (live_actor(pawn) && !pending_kill(pawn) && !rv_dennis(pawn))
         {
             out.push_back(pawn);
         }
     }
     return out;
+}
+
+UObject* sound_pawn(UObject* self, bool on_pawn)
+{
+    // The animation Blueprint's outer is the mesh, whose outer is the pawn.
+    UObject* mesh = on_pawn || !self ? nullptr : self->GetOuterPrivate();
+    return on_pawn ? self : mesh ? mesh->GetOuterPrivate() : nullptr;
 }
 
 bool has_controller(UObject* pawn)

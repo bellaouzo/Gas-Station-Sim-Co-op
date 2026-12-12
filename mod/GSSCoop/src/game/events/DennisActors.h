@@ -13,8 +13,11 @@ class UObject;
 namespace gsscoop::game
 {
 
-// Every live Customer_Denis_C, replicas included, except one tagged RV (SetupForRV).
+// Every live Customer_Denis_C, replicas included, except one tagged RV (SetupForRV) and one being destroyed.
 std::vector<RC::Unreal::UObject*> dennis_pawns();
+
+// The pawn behind a DenisSounds call (self) or a Dennis_Animbp_C:PlaySound call (the anim instance).
+RC::Unreal::UObject* sound_pawn(RC::Unreal::UObject* self, bool on_pawn);
 
 bool has_controller(RC::Unreal::UObject* pawn);
 

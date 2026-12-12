@@ -44,6 +44,12 @@ bool DennisShare::replica(UObject* actor) const
     return m_running && m_show && actor && m_replicas.id_of(actor) != core::k_no_entity;
 }
 
+// A replica's montages run its own sound notifies too, and the host already sends those lines.
+bool DennisShare::own_sound(HookCall& call, bool on_pawn) const
+{
+    return !m_voicing && replica(sound_pawn(call.self(), on_pawn));
+}
+
 void DennisShare::on_spawn(const core::DennisSpawnMsg& spawn)
 {
     if (!m_running || !m_roster.on_spawn(spawn))
@@ -67,15 +73,52 @@ void DennisShare::on_gone(core::NetId id)
     m_replicas.remove(id);
     m_gaits.erase(id);
     m_last_hit.erase(id);
+    m_lines.drop(id);
     log_info(k_system, std::format("host's Dennis {} left; replica removed", id));
 }
 
 void DennisShare::on_sound(const core::DennisSoundMsg& msg)
 {
-    UObject* actor = m_running && m_show ? m_replicas.actor(msg.id) : nullptr;
-    if (actor && !play_dennis_sound(actor, msg.sound, msg.interrupt, msg.on_pawn))
+    if (!m_running || !m_show || !m_roster.find(msg.id))
+    {
+        return;
+    }
+    if (UObject* actor = m_replicas.actor(msg.id))
+    {
+        play(actor, msg);
+    }
+    else
+    {
+        m_lines.hold(msg, m_now);
+    }
+}
+
+void DennisShare::play(UObject* actor, const core::DennisSoundMsg& msg)
+{
+    m_voicing = true;
+    const bool played = play_dennis_sound(actor, msg.sound, msg.interrupt, msg.on_pawn);
+    m_voicing = false;
+    if (!played)
     {
         log_verbose(k_system, std::format("can't play Dennis's sound {}", msg.sound));
+    }
+}
+
+void DennisShare::play_held(double now)
+{
+    if (m_lines.size() == 0)
+    {
+        return;
+    }
+    for (const auto& [id, spawn] : m_roster.all())
+    {
+        if (UObject* actor = m_replicas.actor(id))
+        {
+            for (const core::DennisSoundMsg& msg : m_lines.take(id, now))
+            {
+                play(actor, msg);
+            }
+        }
     }
 }
 
@@ -122,7 +165,10 @@ void DennisShare::update(UWorld* world, UObject*, double now)
         return;
     }
     int spawn_budget = 1;
+    m_spawning = true;
     m_replicas.update(world, now, m_no_cars, spawn_budget);
+    m_spawning = false;
+    play_held(now);
     animate(now);
     if (!m_sweep.waiting(now))
     {
