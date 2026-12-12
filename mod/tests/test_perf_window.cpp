@@ -46,3 +46,14 @@ TEST(perf_window_lists_the_hooks_that_took_most)
     CHECK(line.find(", d") == std::string::npos);
     CHECK(line.find("idle") == std::string::npos);
 }
+
+TEST(perf_window_names_the_hook_of_the_worst_frame)
+{
+    PerfWindow w;
+    w.frame(0.0, 0.016, 0.002, 0, "ui Hud:Draw", 0.0015);
+    w.frame(0.0, 0.050, 0.040, 0, "items Tool:Use", 0.039);
+    w.frame(0.0, 0.016, 0.001, 0);
+    const std::string line = w.report(30.0, {});
+    CHECK(line.find("one frame 40.0 ms, 39.0 of it in items Tool:Use)") != std::string::npos);
+    CHECK(line.find("ui Hud:Draw") == std::string::npos);
+}

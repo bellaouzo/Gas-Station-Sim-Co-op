@@ -19,6 +19,8 @@ class TickProfile
 
     Part add_part(std::string name);
     void add(Part part, double seconds);
+    // What inside the part took the time this frame, shown when the part is the slow frame's worst.
+    void note(Part part, std::string detail);
     // Ends the frame. When frames were slow, a line about them, at most once per k_report_interval.
     std::optional<std::string> end_frame(double now);
     // The totals, then the parts that took the most time.
@@ -32,6 +34,7 @@ class TickProfile
         double total{};
         double worst{};
         double frame{};
+        std::string detail;
     };
 
     std::vector<Row> m_rows;
