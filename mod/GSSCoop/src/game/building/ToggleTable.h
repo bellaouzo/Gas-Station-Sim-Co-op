@@ -42,6 +42,9 @@ struct ToggleEntry
     // Set on a lock row: the components its unlock removes. Locks only open; apply sets the field and
     // removes them.
     std::span<const wchar_t* const> lock_parts{};
+    bool latched{}; // the game only ever sets it; a client never undoes it
+    // Called instead of apply when set.
+    bool (*apply_fn)(RC::Unreal::UObject* actor, RC::Unreal::UObject* game_state, std::uint8_t state){};
 };
 
 std::span<const ToggleEntry> toggle_entries();
@@ -51,7 +54,8 @@ std::optional<std::uint8_t> read_toggle(const ToggleEntry& entry, RC::Unreal::UO
                                         RC::Unreal::UObject* game_state);
 bool write_toggle(const ToggleEntry& entry, RC::Unreal::UObject* actor, RC::Unreal::UObject* game_state,
                   std::uint8_t state);
-bool apply_toggle(const ToggleEntry& entry, RC::Unreal::UObject* actor, RC::Unreal::UObject* pawn, std::uint8_t state);
+bool apply_toggle(const ToggleEntry& entry, RC::Unreal::UObject* actor, RC::Unreal::UObject* game_state,
+                  RC::Unreal::UObject* pawn, std::uint8_t state);
 // As if the player had clicked it.
 bool click_toggle(RC::Unreal::UObject* actor, RC::Unreal::UObject* pawn);
 bool forwards_click(const ToggleEntry& entry, RC::Unreal::UObject* actor);

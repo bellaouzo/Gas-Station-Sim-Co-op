@@ -22,6 +22,14 @@ class Buildings;
 bool gameplay_unlocked(RC::Unreal::UObject* action_manager, RC::Unreal::UObject* game_state, const std::string& tag,
                        std::uint8_t dlc);
 
+// A DT_Cameras row's kind, which decides what the decoration screen announces when it is bought.
+struct MapRowKind
+{
+    std::string sector; // the Sector text as this game shows it
+    std::uint8_t camera_type{};
+    bool interactable{};
+};
+
 class MapPurchases
 {
   public:
@@ -34,6 +42,8 @@ class MapPurchases
     core::MapOffer decoration(RC::Unreal::UObject* camera, double now);
     // A camper map; next is false if GSSWorldSettings.CampersData doesn't list it.
     core::MapOffer camper(const std::string& map, double now);
+
+    std::optional<MapRowKind> row_kind(const std::string& map, double now);
 
     std::int32_t shop_level(double now);
     std::optional<float> money();
@@ -48,6 +58,7 @@ class MapPurchases
     static void refresh_screens();
 
   private:
+    const std::uint8_t* find_row(const std::string& map, double now);
     bool read_row(core::MapOffer& offer, double now);
     bool unlocked(const std::string& tag, std::uint8_t dlc, double now);
 

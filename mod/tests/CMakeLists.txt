@@ -81,6 +81,7 @@ add_executable(GSSCoopTests
     test_tick_profile.cpp
     test_dennis.cpp
     test_map_purchase.cpp
+    test_garbage_order.cpp
     test_purchase_refusal.cpp
     test_placing.cpp
     test_trunk.cpp
@@ -155,6 +156,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/FuelOrderSync.cpp"
     "${COOP_SRC}/core/sync/FuelTankSync.cpp"
     "${COOP_SRC}/core/sync/GarageSync.cpp"
+    "${COOP_SRC}/core/sync/GarbageOrder.cpp"
     "${COOP_SRC}/core/sync/Interpolator.cpp"
     "${COOP_SRC}/core/sync/ItemMotion.cpp"
     "${COOP_SRC}/core/sync/ItemTable.cpp"

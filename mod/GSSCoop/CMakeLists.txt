@@ -57,6 +57,7 @@ add_library(${TARGET} SHARED
     src/core/sync/FuelOrderSync.cpp
     src/core/sync/FuelTankSync.cpp
     src/core/sync/GarageSync.cpp
+    src/core/sync/GarbageOrder.cpp
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
     src/core/sync/ItemTable.cpp
@@ -145,6 +146,8 @@ add_library(${TARGET} SHARED
     src/game/building/PlacementReceive.cpp
     src/game/building/Placements.cpp
     src/game/building/PlacementShare.cpp
+    src/game/building/PurchaseEvents.cpp
+    src/game/building/StationPower.cpp
     src/game/building/ToggleShare.cpp
     src/game/building/ToggleTable.cpp
     src/game/building/WallPaintReceive.cpp
@@ -193,6 +196,7 @@ add_library(${TARGET} SHARED
     src/game/economy/Wallet.cpp
 
     src/game/engine/ActorRead.cpp
+    src/game/engine/Broadcast.cpp
     src/game/engine/CachedObject.cpp
     src/game/engine/EntityRegistry.cpp
     src/game/engine/FunctionCall.cpp
@@ -231,6 +235,7 @@ add_library(${TARGET} SHARED
     src/game/maintenance/CashWear.cpp
     src/game/maintenance/GarageParts.cpp
     src/game/maintenance/GarageShare.cpp
+    src/game/maintenance/GarbageOrders.cpp
     src/game/maintenance/Graffiti.cpp
     src/game/maintenance/LitterActors.cpp
     src/game/maintenance/LitterReceive.cpp
