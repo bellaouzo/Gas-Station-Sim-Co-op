@@ -56,6 +56,11 @@ bool live_actor(UObject* obj)
     return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) && obj->IsA<AActor>();
 }
 
+bool pending_kill(UObject* obj)
+{
+    return obj && obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill);
+}
+
 bool is_a(UObject* obj, std::wstring_view class_name)
 {
     UClass* cls = obj ? obj->GetClassPrivate() : nullptr;

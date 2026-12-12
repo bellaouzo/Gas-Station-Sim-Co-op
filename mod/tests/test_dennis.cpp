@@ -54,8 +54,45 @@ TEST(dennis_host_gives_a_new_pawn_at_the_same_address_a_new_id)
     Ids ids{&next};
     roster.add(0x2000, dennis(), ids);
     roster.remove(0x2000);
+    roster.seen({});
     const auto again = roster.add(0x2000, dennis(), ids);
     CHECK(again && again->id == 91);
+}
+
+// A destroyed actor stays in the object array until garbage collection, so the scan can still find it.
+TEST(dennis_host_keeps_a_gone_pawn_gone_while_the_scan_still_finds_it)
+{
+    DennisRoster roster;
+    NetId next = 90;
+    Ids ids{&next};
+    const auto first = roster.add(0x3000, dennis(), ids);
+    CHECK(first && first->id == 90);
+    CHECK(roster.remove(0x3000) == 90);
+    for (int scan = 0; scan < 50; ++scan)
+    {
+        roster.seen({0x3000});
+        CHECK(!roster.add(0x3000, dennis(), ids));
+    }
+    CHECK(next == 91 && roster.size() == 0);
+    CHECK(roster.remove(0x3000) == k_no_entity);
+
+    roster.seen({0x4000});
+    const auto other = roster.add(0x4000, dennis(), ids);
+    CHECK(other && other->id == 91);
+    roster.seen({0x4000});
+    const auto reused = roster.add(0x3000, dennis(), ids);
+    CHECK(reused && reused->id == 92);
+}
+
+TEST(dennis_host_forgets_gone_pawns_when_cleared)
+{
+    DennisRoster roster;
+    NetId next = 1;
+    Ids ids{&next};
+    roster.add(0x5000, dennis(), ids);
+    roster.remove(0x5000);
+    roster.clear();
+    CHECK(roster.add(0x5000, dennis(), ids));
 }
 
 TEST(dennis_client_mirrors_spawn_and_gone)
@@ -70,6 +107,81 @@ TEST(dennis_client_mirrors_spawn_and_gone)
     CHECK(roster.on_gone(12));
     CHECK(!roster.find(12));
     CHECK(!roster.on_spawn(DennisSpawnMsg{}));
+}
+
+TEST(dennis_client_never_brings_back_one_that_left)
+{
+    DennisRoster roster;
+    DennisSpawnMsg s = dennis();
+    s.id = 746;
+    CHECK(roster.on_spawn(s));
+    CHECK(roster.on_gone(746));
+    CHECK(!roster.on_spawn(s));
+    CHECK(!roster.find(746) && roster.size() == 0);
+    CHECK(!roster.on_gone(746));
+
+    s.id = 747;
+    CHECK(roster.on_spawn(s));
+    roster.clear();
+    s.id = 746;
+    CHECK(roster.on_spawn(s));
+}
+
+TEST(dennis_client_keeps_the_latest_gone_ids)
+{
+    DennisRoster roster;
+    DennisSpawnMsg s = dennis();
+    for (NetId id = 1; id <= k_dennis_gone_kept + 10; ++id)
+    {
+        s.id = id;
+        CHECK(roster.on_spawn(s));
+        CHECK(roster.on_gone(id));
+    }
+    s.id = k_dennis_gone_kept + 10;
+    CHECK(!roster.on_spawn(s));
+    s.id = 11;
+    CHECK(!roster.on_spawn(s));
+}
+
+TEST(dennis_arrival_laugh_goes_to_the_next_dennis_once)
+{
+    const std::string laugh = "/Game/Audio/VoiceOver/Dennis/Laughter/DennisLaughter_Cue.DennisLaughter_Cue";
+    DennisArrival arrival;
+    CHECK(!arrival.take(5.0));
+    arrival.laughed(laugh, 10.0);
+    const auto first = arrival.take(10.9);
+    CHECK(first && *first == laugh);
+    CHECK(!arrival.take(11.0));
+
+    arrival.laughed(laugh, 20.0);
+    CHECK(!arrival.take(20.0 + k_dennis_laugh_wait + 0.1));
+    CHECK(!arrival.take(20.0 + k_dennis_laugh_wait + 0.2));
+}
+
+TEST(dennis_lines_wait_for_the_replica)
+{
+    DennisLines lines;
+    const DennisSoundMsg laugh{5, "/Game/A.A", true, true};
+    const DennisSoundMsg other{6, "/Game/B.B", false, false};
+    lines.hold(laugh, 1.0);
+    lines.hold(other, 1.0);
+    CHECK(lines.take(7, 1.5).empty() && lines.size() == 2);
+    const auto played = lines.take(5, 1.5);
+    CHECK(played.size() == 1 && played[0].sound == "/Game/A.A" && played[0].on_pawn);
+    CHECK(lines.take(5, 1.6).empty());
+    CHECK(lines.take(6, 1.0 + k_dennis_sound_hold + 0.1).empty() && lines.size() == 0);
+
+    lines.hold(laugh, 2.0);
+    lines.drop(5);
+    CHECK(lines.size() == 0);
+
+    for (int i = 0; i < 10; ++i)
+    {
+        lines.hold(laugh, 3.0);
+    }
+    CHECK(lines.size() == k_dennis_sounds_held);
+    lines.clear();
+    CHECK(lines.size() == 0);
 }
 
 TEST(dennis_gait_walks_and_holds_through_a_short_dip)
