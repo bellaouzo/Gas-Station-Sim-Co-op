@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
@@ -19,18 +20,34 @@ using namespace RC::Unreal;
 
 // docs/systems/quests.md: these listen to customer, rating, time, dialogue and tank events, which the
 // host's game sees for every player. The trash ones count the trash actors' OnDestroyed, and the host
-// destroys its copy of every piece anyone cleans.
+// destroys its copy of every piece anyone cleans; it empties its own bin for a client's too. The tutorial
+// Blueprints count decals destroyed, shelves placed, Dennis's tasks and the host's credits, all of which
+// happen in the host's game as well.
 constexpr const wchar_t* k_host_objectives[] = {
-    L"FuelCarsObjective",        L"CharacterTasksFinishedObjective",
-    L"GainRatingObjective",      L"WaitObjective",
-    L"ChallengeObjective",       L"ReachFuelCapacityObjective",
-    L"WatchSequanceObjective",   L"WaitForDialogToFinishObjective",
-    L"ClearSmallTrashObjective", L"ThrowBigTrashObjective",
+    L"FuelCarsObjective",
+    L"CharacterTasksFinishedObjective",
+    L"GainRatingObjective",
+    L"WaitObjective",
+    L"ChallengeObjective",
+    L"ReachFuelCapacityObjective",
+    L"WatchSequanceObjective",
+    L"WaitForDialogToFinishObjective",
+    L"ClearSmallTrashObjective",
+    L"ThrowBigTrashObjective",
+    L"EmptyTrashContainerObjective",
+    L"MainGame_Q_19_O_03_ClearFootPrints_C",
+    L"MainGame_Q_21_O_01_GetRidOfDenis_C",
+    L"MainGame_Q_27_O_01_SetupShelfs_C",
+    L"MainGame_Q_31_O_01_CollectMoney_C",
 };
 
 // Money, fuel in the shared tank and station events come from the host.
 constexpr const wchar_t* k_reward_actions[] = {L"AddMoneyGameAction", L"AddGasStationFuelGameAction",
                                                L"SpawnEventGameAction"};
+
+// Story events a quest starts that hold no dice of their own (Event_NewEmployee's rolls are blocked on
+// clients) and that the client's own quest Blueprints look for: the power, the loan timer, the offers.
+constexpr const wchar_t* k_story_events[] = {L"ElectrocityEvent_C", L"Event_LoanPrologueEnd_C", L"Event_NewEmployee_C"};
 
 using ObjectProp = Prop<UObject*>;
 // UQuestSubsystem
@@ -47,6 +64,19 @@ const ArrayLayout k_start_actions{L"StartActions", sizeof(UObject*)};       // U
 const ArrayLayout k_finish_actions{L"FinishActions", sizeof(UObject*)};
 const Prop<std::int32_t> k_progress{L"CurrentProgress"};
 const Prop<std::int32_t> k_max_progress{L"MaxProgress"};
+const Prop<RawSoftPtr> k_event_class{L"Event"};        // USpawnEventGameAction
+const ObjectProp k_sequence_player{L"SequencePlayer"}; // UWatchSequanceObjective
+const Prop<RawArray> k_active_events{L"ActiveEvents"}; // AGSSGameState
+
+// FQualifiedFrameTime
+struct RawFrameTime
+{
+    std::int32_t frame;
+    float sub_frame;
+    std::int32_t rate_num;
+    std::int32_t rate_den;
+};
+static_assert(sizeof(RawFrameTime) == 16);
 
 std::string path_of(UObject* obj)
 {
@@ -90,13 +120,42 @@ std::int32_t index_of_objective(UObject* quest, const std::string& objective_cla
     return -1;
 }
 
-bool is_reward(UObject* action)
+std::wstring event_name(UObject* action)
 {
+    const auto soft = k_event_class.get(action);
+    const std::wstring path = soft ? soft_ptr_path(*soft) : std::wstring{};
+    const auto dot = path.rfind(L'.');
+    return dot == std::wstring::npos ? path : path.substr(dot + 1);
+}
+
+bool event_running(UObject* game_state, const std::wstring& name)
+{
+    const RawArray* events = k_active_events.ptr(game_state);
+    if (!events || !events->data || events->num <= 0 || events->num > 1000)
+    {
+        return false;
+    }
+    auto* const* items = reinterpret_cast<UObject* const*>(events->data);
+    return std::any_of(items, items + events->num, [&](UObject* e) {
+        return e && !e->IsUnreachable() && e->GetClassPrivate() && e->GetClassPrivate()->GetName() == name;
+    });
+}
+
+// A story event spawns here unless this game already runs one.
+bool is_reward(UObject* action, UObject* game_state)
+{
+    if (is_a(action, L"SpawnEventGameAction"))
+    {
+        const std::wstring name = event_name(action);
+        const bool story = std::any_of(std::begin(k_story_events), std::end(k_story_events),
+                                       [&](const wchar_t* s) { return name == s; });
+        return !story || event_running(game_state, name);
+    }
     return std::any_of(std::begin(k_reward_actions), std::end(k_reward_actions),
                        [&](const wchar_t* name) { return is_a(action, name); });
 }
 
-int drop_from(UObject* objective, const ArrayLayout& list)
+int drop_from(UObject* objective, const ArrayLayout& list, UObject* game_state)
 {
     RawArray* arr = list.array(objective);
     if (!arr || arr->num <= 0)
@@ -104,7 +163,8 @@ int drop_from(UObject* objective, const ArrayLayout& list)
         return 0;
     }
     auto** items = reinterpret_cast<UObject**>(arr->data);
-    UObject** kept_end = std::stable_partition(items, items + arr->num, [](UObject* a) { return !is_reward(a); });
+    UObject** kept_end =
+        std::stable_partition(items, items + arr->num, [&](UObject* a) { return !is_reward(a, game_state); });
     const int dropped = static_cast<int>(items + arr->num - kept_end);
     // The capacity stays, so the engine still frees the same block.
     arr->num -= dropped;
@@ -207,9 +267,36 @@ bool Quests::finish(UObject* objective)
     return call.invoke();
 }
 
-int Quests::drop_rewards(UObject* objective)
+int Quests::drop_rewards(UObject* objective, double now)
 {
-    return drop_from(objective, k_start_actions) + drop_from(objective, k_finish_actions);
+    UObject* game_state = m_cache.find(L"GSSGameState", now);
+    return drop_from(objective, k_start_actions, game_state) + drop_from(objective, k_finish_actions, game_state);
+}
+
+std::optional<core::SequenceHold::State> Quests::sequence(UObject* objective)
+{
+    if (!is_a(objective, L"WatchSequanceObjective"))
+    {
+        return std::nullopt;
+    }
+    core::SequenceHold::State state;
+    UObject* player = k_sequence_player.object(objective);
+    state.has_player = player != nullptr;
+    if (!player)
+    {
+        return state;
+    }
+    FunctionCall playing(player, STR("IsPlaying"));
+    state.playing = playing.invoke() && playing.get<bool>("ReturnValue").value_or(false);
+    FunctionCall duration(player, STR("GetDuration"));
+    if (duration.invoke())
+    {
+        if (const auto t = duration.get<RawFrameTime>("ReturnValue"); t && t->rate_num > 0 && t->rate_den > 0)
+        {
+            state.length = (t->frame + static_cast<double>(t->sub_frame)) * t->rate_den / t->rate_num;
+        }
+    }
+    return state;
 }
 
 } // namespace gsscoop::game

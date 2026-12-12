@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <format>
+#include <Unreal/UFunction.hpp>
 #include <utility>
 
 namespace gsscoop::game
@@ -13,6 +14,7 @@ namespace gsscoop::game
 namespace
 {
 
+using RC::Unreal::UFunction;
 using RC::Unreal::UObject;
 
 constexpr const char* k_system = "quests";
@@ -53,10 +55,11 @@ std::string describe(const core::QuestLine& l)
 void QuestShare::install(HookRegistry& hooks)
 {
     constexpr const char* k_finish = "/Script/GSS2.ObjectiveBase:FinishObjective";
-    hooks.block(k_finish, k_system, [this](HookCall& call) { return blocks_finish(call.self()); });
-    hooks.pre(k_finish, k_system, [this](HookCall& call) { drop_rewards(call.self()); });
+    hooks.block_overrides(k_finish, k_system, [this](HookCall& call) { return blocks_finish(call.self()); });
+    hooks.pre(k_finish, k_system, [this](HookCall& call) { on_finish(call.self(), call.caller()); });
     hooks.pre("/Script/GSS2.ObjectiveBase:StartObjective", k_system,
               [this](HookCall& call) { drop_rewards(call.self()); });
+    m_tutorial.install(hooks, [this] { return client_session(); });
 }
 
 void QuestShare::routes(SyncRouter& router)
@@ -84,7 +87,10 @@ void QuestShare::stop()
     m_reports.clear();
     m_noted.clear();
     m_catch_up.reset();
-    m_applying = false;
+    m_sequence.reset();
+    m_applying = nullptr;
+    m_caught_up.clear();
+    m_tutorial.reset();
 }
 
 bool QuestShare::blocks_finish(UObject* objective)
@@ -93,7 +99,7 @@ bool QuestShare::blocks_finish(UObject* objective)
     {
         return false;
     }
-    if (m_applying)
+    if (objective == m_applying)
     {
         return false;
     }
@@ -103,13 +109,43 @@ bool QuestShare::blocks_finish(UObject* objective)
         note_once("skip " + path, std::format("{} would finish here; the host's game decides it", short_name(path)));
         return true;
     }
+    report_done(path);
+    return true;
+}
+
+// The native itself runs: a catch-up, the end of an override a catch-up let through, or a Blueprint
+// calling it straight from bytecode, which can't be blocked.
+void QuestShare::on_finish(UObject* objective, UFunction* caller)
+{
+    if (!client_session() || !objective)
+    {
+        return;
+    }
+    drop_rewards(objective);
+    const std::string path = class_path(objective);
+    if (objective == m_applying || m_caught_up.contains(path))
+    {
+        return;
+    }
+    const std::string by = caller ? narrow(caller->GetName()) : std::string("the game");
+    if (Quests::host_decides(objective) || Quests::counts(objective))
+    {
+        note_once("early " + path, std::format("{} finished here ahead of the host ({}); the host's game decides it",
+                                               short_name(path), by));
+        return;
+    }
+    log_info(k_system, std::format("{} finished {} here and it can't be stopped", by, short_name(path)));
+    report_done(path);
+}
+
+void QuestShare::report_done(const std::string& path)
+{
     if (m_noted.insert("done " + path).second)
     {
         m_reports.push_back(core::QuestReportMsg{path, 0, true});
         log_info(k_system, std::format("this player finished {}; sent to the host, which finishes and pays it",
                                        short_name(path)));
     }
-    return true;
 }
 
 void QuestShare::drop_rewards(UObject* objective)
@@ -118,7 +154,7 @@ void QuestShare::drop_rewards(UObject* objective)
     {
         return;
     }
-    if (const int dropped = Quests::drop_rewards(objective); dropped > 0)
+    if (const int dropped = m_quests.drop_rewards(objective, m_now); dropped > 0)
     {
         log_info(k_system, std::format("took {} paying actions out of {} here; the host pays them", dropped,
                                        short_name(class_path(objective))));
@@ -130,6 +166,11 @@ void QuestShare::tick(SyncContext& ctx)
     if (!m_running)
     {
         return;
+    }
+    m_now = ctx.now;
+    if (m_role == core::Role::Client)
+    {
+        m_tutorial.tick();
     }
     for (auto& report : std::exchange(m_reports, {}))
     {
@@ -238,7 +279,7 @@ void QuestShare::client_poll(SyncContext& ctx)
     }
     for (const auto& host : m_host_lines)
     {
-        follow(host, live_line(local, host.line), ctx.now);
+        follow(ctx, host, live_line(local, host.line));
     }
 }
 
@@ -259,9 +300,9 @@ void QuestShare::report_progress(SyncContext& ctx, const std::vector<Quests::Liv
     }
 }
 
-void QuestShare::follow(const core::QuestLine& host, const Quests::Live* local, double now)
+void QuestShare::follow(SyncContext& ctx, const core::QuestLine& host, const Quests::Live* local)
 {
-    const bool host_done_here = local && m_quests.finished(host.objective, now);
+    const bool host_done_here = local && m_quests.finished(host.objective, ctx.now);
     const core::QuestStep step = core::plan_line(host, local ? &local->line : nullptr, host_done_here);
     switch (step)
     {
@@ -276,23 +317,9 @@ void QuestShare::follow(const core::QuestLine& host, const Quests::Live* local, 
         log_verbose(k_system, std::format("took the host's count, {}", describe(host)));
         return;
     }
-    case core::QuestStep::FinishLocal: {
-        const std::string name = short_name(local->line.objective);
-        if (!m_catch_up.allow(host.line, host.objective, local->line.objective))
-        {
-            note_once("stuck " + local->line.objective + " " + host.objective,
-                      std::format("finishing objectives here hasn't reached the host's {}; left on {}", describe(host),
-                                  name));
-            return;
-        }
-        drop_rewards(local->objective);
-        m_applying = true;
-        const bool ok = Quests::finish(local->objective);
-        m_applying = false;
-        log_info(k_system, std::format("finished {} to catch up with the host's {}{}", name, describe(host),
-                                       ok ? "" : " (failed)"));
+    case core::QuestStep::FinishLocal:
+        catch_up(ctx, host, *local);
         return;
-    }
     case core::QuestStep::Ahead:
         note_once("ahead " + local->line.objective,
                   std::format("this game is past the host's {} on {}; waiting for the host", describe(host),
@@ -305,6 +332,39 @@ void QuestShare::follow(const core::QuestLine& host, const Quests::Live* local, 
     case core::QuestStep::None:
         return;
     }
+}
+
+void QuestShare::catch_up(SyncContext& ctx, const core::QuestLine& host, const Quests::Live& local)
+{
+    const std::string& objective = local.line.objective;
+    const std::string name = short_name(objective);
+    if (const auto seq = Quests::sequence(local.objective); seq && m_sequence.hold(objective, *seq, ctx.now))
+    {
+        note_once("sequence " + objective, std::format("{} still plays its sequence here; finishing it after", name));
+        return;
+    }
+    if (!m_catch_up.allow(host.line, host.objective, objective))
+    {
+        note_once(
+            "stuck " + objective + " " + host.objective,
+            std::format("finishing objectives here hasn't reached the host's {}; left on {}", describe(host), name));
+        return;
+    }
+    for (SyncSystem* system : m_replay)
+    {
+        system->before_replay(ctx);
+    }
+    drop_rewards(local.objective);
+    m_applying = local.objective;
+    const bool ok = Quests::finish(local.objective);
+    m_applying = nullptr;
+    m_caught_up.insert(objective);
+    for (SyncSystem* system : m_replay)
+    {
+        system->after_replay(ctx);
+    }
+    log_info(k_system,
+             std::format("finished {} to catch up with the host's {}{}", name, describe(host), ok ? "" : " (failed)"));
 }
 
 void QuestShare::note_once(const std::string& key, const std::string& message)

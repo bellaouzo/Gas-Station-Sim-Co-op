@@ -5,6 +5,7 @@
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <Unreal/UObject.hpp>
@@ -170,6 +171,27 @@ bool add_to_wall(UObject* actor, const core::LitterDecal& decal)
     }
     FunctionCall add(best, STR("AddDecal"));
     return add.set<UObject*>("DennisDecal", actor) && add.invoke();
+}
+
+int remove_from_walls(const std::vector<UObject*>& decals)
+{
+    int removed = 0;
+    for (UObject* wall : walls())
+    {
+        RawArray* list = k_wall_decals.ptr(wall);
+        if (!list || !list->data || list->num <= 0 || list->num > 10000)
+        {
+            continue;
+        }
+        auto** entries = reinterpret_cast<UObject**>(list->data);
+        UObject** kept_end = std::remove_if(entries, entries + list->num, [&](UObject* e) {
+            return !e || std::find(decals.begin(), decals.end(), e) != decals.end();
+        });
+        const auto dropped = static_cast<std::int32_t>(entries + list->num - kept_end);
+        list->num -= dropped;
+        removed += dropped;
+    }
+    return removed;
 }
 
 } // namespace gsscoop::game

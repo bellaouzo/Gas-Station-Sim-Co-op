@@ -193,7 +193,7 @@ class SyncSystems
     ToggleShare m_toggles{m_actions};
     WallPaintShare m_walls;
     WallSwapShare m_wall_parts{m_actions};
-    QuestShare m_quests;
+    QuestShare m_quests{{&m_money, &m_shelves}};
     ChallengeShare m_challenges;
     UnlockShare m_unlocks;
     MailShare m_mail;
