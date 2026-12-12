@@ -114,7 +114,7 @@ Your own saves are safe as a client. Joining backs up your saves before the host
 
 ## What syncs
 
-Current as of protocol 40. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
+Current as of protocol 41. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
 
 ### Players and the session
 
@@ -183,7 +183,7 @@ Current as of protocol 40. Each row can be switched off in the `[Sharing]` part 
 | Register totals | The "Products Scanned" count and average scan time in the register minigame count every player's checkouts at that register and read the same for everyone. The host keeps them. | `ShareCustomers` |
 | Garage repairs | A repair customer's broken parts are the host's, so every player sees the same parts to fix. Any player can raise the lift and fix a part with the right replacement, and a part someone is repairing can't be clicked by anyone else; a client's fix is made in the host's game, which pays once when the job is done, and everyone's lift moves with the host's and shows the job's countdown. | `ShareCustomers` |
 | Watching garage repairs | While a player is in a repair minigame, everyone else sees its pieces (the new wheel and its screws, the mirror, the bottle, the battery...) move at the car, the car's own piece hidden while it is off, "Repairing ..." under the player's name tag, and the player facing the part. Look only. | `ShareCustomers` and `ShowOtherPlayers` |
-| Rudy the digger | One player drives Rudy at a time; anyone else pressing F on it while it's taken gets nothing. Everyone sees it drive, raise and lower its bucket, fill and empty it, and roll to a stop where the driver left it, with the driver's overheat. Rudy's fuel is the host's: driving and jerry can pours by any player count once on the host, so the fuel quests finish for everyone, and every player sees the same level, also while Rudy is parked. The dunes it digs shrink for everyone, and a player who joins later gets each dune as dug. The reset button works only while nobody is driving. While you drive, the others see Rudy's own driver at the controls instead of your character standing where you got in. | `ShareVehicles` |
+| Rudy the digger | One player drives Rudy at a time; anyone else pressing F on it while it's taken gets nothing. Everyone sees it drive, raise and lower its bucket, fill and empty it with the pour-out animation, and roll to a stop where the driver left it, with the driver's overheat. Rudy's fuel is the host's: driving and jerry can pours by any player count once on the host, so the fuel quests finish for everyone, and every player sees the same level, also while Rudy is parked. The dunes it digs shrink for everyone, and a player who joins later gets each dune as dug. The reset button works only while nobody is driving. While you drive, the others see Rudy's own driver at the controls instead of your character standing where you got in. | `ShareVehicles` |
 
 ### Not synced yet
 
@@ -203,7 +203,7 @@ Current as of protocol 40. Each row can be switched off in the `[Sharing]` part 
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 40 |
+| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 41 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
