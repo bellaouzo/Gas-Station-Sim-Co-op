@@ -101,6 +101,8 @@ inline std::vector<core::Message> every_message()
         WorldBeginMsg{1300000, 0xCAFEF00Du, "AutoSave12_DM.sav", "DemoMapka"},
         WorldChunkMsg{60000, Bytes{1, 2, 3}},
         WorldAckMsg{120000},
+        WorldWaitMsg{WorldWaitReason::Intro, 42, "DemoMapka"},
+        WorldWaitMsg{WorldWaitReason::NewGame, 0, ""},
         FieldValuesMsg{3, 55, {TextValue{0, Bytes{'1', '2'}}, TextValue{4, Bytes{'T', 'r', 'u', 'e'}}}},
         FieldValuesMsg{1, k_no_entity, {}},
         ForwardedCallMsg{2, 56, {TextValue{1, Bytes{'(', 'X', '=', '1', ')'}}}},

@@ -212,6 +212,12 @@ Game instance side (`/Script/GSS2.GSSGameInstance`, all native):
 **The latest save:** `GetLastSaveGame` is the obvious source and is probably what `UpdateContinueButton` uses. Its return value owns strings, so calling it from `FunctionCall` would leak them. It's simpler to read `GSSGameInstance.SaveSlots.SavedSlotStruct` in place and take the highest `RealTime` (int64 ticks at 0x40), or read `NewVar_0` after `UpdateContinueButton`.
 **The easiest way to load it from our button** is to run the Continue handler itself: ProcessEvent on the overview's `BndEvt__ContinueButton_..._1` (no parameters). That does exactly what Continue does, including the DLC check and the loading screen.
 
+### New game (bytecode)
+
+- **New Game button:** `BndEvt__NewGameButton_K2Node_ComponentBoundEvent_2_OnClicked__DelegateSignature` (ubergraph 2837). If `GetLastSaveGame().GameMapName` is not empty it shows `DecisionDialogWidget_NewGame`, whose accept runs the map choice; with no save it goes to the map choice (`WBP_MapSelection`) and `StartNewGame` directly. `StartNewGame` binds `OnMapSelected` to every map button.
+- **`OnMapSelected(MapToOpen)`** (FName; the base game's button passes `/Game/DriveableCar_basic/Maps/DemoMapka`): sets `Level Name`, adds `LoadingScreenWidgetBP_C`, waits 1 s, removes the map choice, calls `NewGameTransition` on the menu cameras, then `OpenLevel(Level Name, false, "")`, game-only input and no cursor.
+- **Shipped:** the Host list has **Host: new game**, which runs the New Game handler (so the game's confirm dialog and map choice show as usual). A pre hook on `OnMapSelected` tells `MainMenuButtons` a map was picked, and `CoopController` then hosts once the new world is up, during its intro. A joiner that must watch the intro calls `OnMapSelected` itself with the host's level (`MainMenuButtons::start_new_game`); that skips the dialog and the map choice, and the hook ignores that call. *(Unverified in game: `OnMapSelected` without the map choice open; it removes the `MapSelectionWIdget` it never made, which should only log "Accessed None".)*
+
 ### Recipe: two extra buttons
 
 1. **Find the overview:** take `MainMenuOverviewWidgetBP_C` after its `Construct` (post observer) and rebuild the buttons each time, because they die with the menu map.
@@ -225,7 +231,9 @@ Game instance side (`/Script/GSS2.GSSGameInstance`, all native):
 5. **Navigation:** mouse clicks work without it. For keyboard and gamepad, call `RebuildNavigation(true)` on the overview, which rebuilds `InteractableUserWidgets` (checked: the arrow keys reach the new buttons).
 6. **Clicks:** add a post observer on `MainButton_C:BndEvt__Button_0_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature` and on `OnPressedSelect`, and compare `self` with our two widgets. Both are needed (see the runtime checks). Polling `IsPressed` on `button.MainButton` only sees the mouse.
 
-Shipped in `game/ui/MainMenuButtons` (buttons, placement, clicks, Continue) and `game/ui/MenuWidgets` (widget creation and labels).
+Shipped in `game/ui/MainMenuButtons` (buttons, placement, clicks, Continue, New Game) and `game/ui/MenuWidgets` (widget creation and labels). The Host list is **Host: invite Steam friends**, **Host: room code** and **Host: new game**.
+
+The status line under the buttons follows a join (`core::UiState::menu_line`): looking for the game, connecting, waiting for the world, downloading with a percentage, loading, "The host is watching the intro. Their world follows in about N s..." while the host holds the request for its intro, and "Starting a new game: you watch the intro too, then load the host's world..." when the joiner starts its own. In game the status bar shows "Host is watching the intro" or "After your intro" as the join's step.
 
 ### Runtime checks
 

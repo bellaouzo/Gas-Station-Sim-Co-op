@@ -41,6 +41,7 @@ add_executable(GSSCoopTests
     test_steam_lobby.cpp
     test_multitransport.cpp
     test_world.cpp
+    test_intro.cpp
     test_config.cpp
     test_mirror.cpp
     test_logfiles.cpp
@@ -119,6 +120,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/protocol/Protocol.cpp"
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"
     "${COOP_SRC}/core/session/Actions.cpp"
+    "${COOP_SRC}/core/session/IntroState.cpp"
     "${COOP_SRC}/core/session/NetStats.cpp"
     "${COOP_SRC}/core/session/Outbox.cpp"
     "${COOP_SRC}/core/session/RejoinRetry.cpp"

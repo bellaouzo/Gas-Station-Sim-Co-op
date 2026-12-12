@@ -52,6 +52,7 @@ enum class MsgType : std::uint8_t
     WorldBegin = 90,
     WorldChunk = 91,
     WorldAck = 92,
+    WorldWait = 93,
     FieldValues = 100,
     ForwardedCall = 101,
     ItemSpawn = 110,

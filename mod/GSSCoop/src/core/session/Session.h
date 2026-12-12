@@ -103,6 +103,13 @@ struct WorldReceived
     std::string file;
     std::string map;
 }; // client with fetch_world
+// Client with fetch_world: the host holds the request (WorldWaitMsg), so the save comes later.
+struct WorldWait
+{
+    WorldWaitReason reason{WorldWaitReason::Intro};
+    std::uint16_t seconds{};
+    std::string map;
+};
 // A message of this type was sent with a string or list cut short. Raised once per type and session.
 struct Truncated
 {
@@ -112,7 +119,7 @@ struct Truncated
 
 using SessionEvent =
     std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform, ev::Ended,
-                 ev::DlcMismatch, ev::WorldRequested, ev::WorldReceived, ev::Truncated, ev::Received>;
+                 ev::DlcMismatch, ev::WorldRequested, ev::WorldReceived, ev::WorldWait, ev::Truncated, ev::Received>;
 
 class Session
 {
@@ -151,6 +158,8 @@ class Session
     // host: answer a WorldRequested with the save, or refuse it
     void serve_world(PeerId peer, std::shared_ptr<const Bytes> data, std::string file);
     void refuse_world(PeerId peer, std::string message);
+    // host: tells a client waiting for the save why it comes later, and keeps its fetch from timing out
+    void hold_world(PeerId peer, WorldWaitReason reason, std::uint16_t seconds);
     // client with fetch_world: bytes received so far, and the total (0 until the host starts)
     std::uint32_t world_received() const { return m_world.received(); }
     std::uint32_t world_size() const { return m_world.started() ? m_world.size() : 0; }

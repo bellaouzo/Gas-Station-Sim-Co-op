@@ -103,7 +103,7 @@ std::optional<fs::path> pick_host_save(const fs::path& dir, fs::file_time_type l
             return f.path;
         }
     }
-    return files.front().path;
+    return std::nullopt;
 }
 
 std::vector<std::uint8_t> read_save(const fs::path& path, std::uintmax_t max_size)
@@ -123,29 +123,47 @@ std::vector<std::uint8_t> read_save(const fs::path& path, std::uintmax_t max_siz
     return data;
 }
 
-WorldWrite write_over_world_saves(const fs::path& dir, std::span<const std::uint8_t> data, std::string_view host_file)
+std::string join_slot_name(std::string_view host_file)
 {
-    const std::string suffix = lower(level_suffix(host_file));
+    const bool plain =
+        !host_file.empty() && host_file.size() <= 64 && std::all_of(host_file.begin(), host_file.end(), [](char c) {
+            return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '.';
+        });
+    if (plain && is_world_file(host_file) && host_file.find("..") == std::string_view::npos)
+    {
+        return std::string(host_file.substr(0, host_file.size() - 4));
+    }
+    std::string suffix = plain ? level_suffix(host_file) : std::string();
+    return "AutoSave1_" + (suffix.empty() ? std::string("DM") : suffix);
+}
+
+WorldWrite write_host_save(const fs::path& dir, std::span<const std::uint8_t> data, std::string_view host_file)
+{
     WorldWrite result;
+    result.slot = join_slot_name(host_file);
+    const std::string suffix = lower(level_suffix(result.slot));
+    const fs::path own = dir / (result.slot + ".sav");
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    std::vector<fs::path> targets{own};
     for (const auto& f : world_files(dir))
     {
-        if (lower(level_suffix(f.path.filename().string())) != suffix)
+        if (lower(level_suffix(f.path.filename().string())) == suffix && !fs::equivalent(f.path, own, ec))
         {
-            continue;
+            targets.push_back(f.path);
         }
-        std::ofstream out(f.path, std::ios::binary | std::ios::trunc);
+    }
+    for (const auto& path : targets)
+    {
+        std::ofstream out(path, std::ios::binary | std::ios::trunc);
         out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
         out.close();
         if (!out)
         {
-            result.error = std::format("could not write {}", f.path.string());
+            result.error = std::format("could not write {}", path.string());
             return result;
         }
         ++result.files;
-    }
-    if (result.files == 0)
-    {
-        result.error = std::format("you have no save for this level (*_{}.sav)", level_suffix(host_file));
     }
     return result;
 }

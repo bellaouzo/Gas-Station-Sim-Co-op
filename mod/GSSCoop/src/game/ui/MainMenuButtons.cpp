@@ -10,7 +10,9 @@
 #include <array>
 #include <cstdint>
 #include <iterator>
+#include <string>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
+#include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <utility>
@@ -34,12 +36,20 @@ constexpr const char* k_click_hooks[] = {
 };
 constexpr const wchar_t* k_continue_handler =
     STR("BndEvt__ContinueButton_K2Node_ComponentBoundEvent_1_OnClicked__DelegateSignature");
+constexpr const wchar_t* k_new_game_handler =
+    STR("BndEvt__NewGameButton_K2Node_ComponentBoundEvent_2_OnClicked__DelegateSignature");
+// Bound to every map button of the new-game map choice; loads the map after a 1 s loading screen.
+constexpr const char* k_map_selected =
+    "/MenuSystemPro/Blueprints/UI/Menus/Main/MainMenuOverviewWidgetBP.MainMenuOverviewWidgetBP_C:OnMapSelected";
+// What the base game's map button passes.
+constexpr const wchar_t* k_base_map_path = STR("/Game/DriveableCar_basic/Maps/DemoMapka");
 
 constexpr const wchar_t* k_labels[] = {
     STR("Host co-op"),
     STR("Join co-op"),
     STR("Host: invite Steam friends"),
     STR("Host: room code"),
+    STR("Host: new game"),
     STR("Join a Steam friend"),
     STR("Join with a room code"),
     STR("Join"),
@@ -47,7 +57,7 @@ constexpr const wchar_t* k_labels[] = {
     STR("Cancel"),
 };
 
-static_assert(std::size(k_labels) == 9, "one label per MainMenuButtons::Item");
+static_assert(std::size(k_labels) == 10, "one label per MainMenuButtons::Item");
 
 // The menu blueprint's own WidgetTree also holds a MainMenuOverviewWidgetBP, a template with no buttons.
 // Only the live menu has its button fields filled in.
@@ -94,6 +104,12 @@ void MainMenuButtons::install(HookRegistry& hooks)
     {
         hooks.post(path, "menu", [this](HookCall& call) { on_button_event(call.self()); });
     }
+    hooks.pre(k_map_selected, "menu", [this](HookCall&) {
+        if (!m_starting_new_game)
+        {
+            m_map_picked = true;
+        }
+    });
 }
 
 void MainMenuButtons::on_button_event(UObject* button)
@@ -152,10 +168,12 @@ void MainMenuButtons::press(Item item)
         break;
     case HostInvite:
     case HostCode:
+    case HostNewGame:
     case JoinFriend:
-        m_choice.click = item == HostInvite ? Click::HostInvite
-                         : item == HostCode ? Click::HostCode
-                                            : Click::JoinFriend;
+        m_choice.click = item == HostInvite    ? Click::HostInvite
+                         : item == HostCode    ? Click::HostCode
+                         : item == HostNewGame ? Click::HostNewGame
+                                               : Click::JoinFriend;
         show(Page::Main);
         break;
     case JoinCode:
@@ -195,6 +213,7 @@ void MainMenuButtons::show(Page page)
     on(JoinMenu, page == Page::Main);
     on(HostInvite, page == Page::Host);
     on(HostCode, page == Page::Host);
+    on(HostNewGame, page == Page::Host);
     on(JoinFriend, page == Page::Join);
     on(JoinCode, page == Page::Join);
     on(CodeOk, page == Page::Code);
@@ -266,6 +285,7 @@ void MainMenuButtons::forget()
     m_pressed.reset();
     m_focus_pending = false;
     m_choice = Choice{};
+    m_map_picked = false;
     m_failed = false;
     m_attempts = 0;
 }
@@ -430,6 +450,42 @@ bool MainMenuButtons::continue_latest_save()
         return false;
     }
     return run.invoke();
+}
+
+bool MainMenuButtons::open_new_game()
+{
+    UObject* overview = m_overview.Get();
+    if (!overview || overview->IsUnreachable())
+    {
+        return false;
+    }
+    FunctionCall run(overview, k_new_game_handler);
+    if (!run.valid() || !run.invoke())
+    {
+        log_warn("menu", "the menu's New Game handler was not found; use the game's New Game button");
+        return false;
+    }
+    return true;
+}
+
+bool MainMenuButtons::start_new_game(std::string_view map)
+{
+    UObject* overview = m_overview.Get();
+    if (!overview || overview->IsUnreachable() || map.empty())
+    {
+        return false;
+    }
+    const std::wstring path = map == "DemoMapka" ? std::wstring(k_base_map_path) : widen(map);
+    FunctionCall run(overview, STR("OnMapSelected"));
+    if (!run.set("MapToOpen", FName(path.c_str(), FNAME_Add)))
+    {
+        log_warn("menu", "the menu's OnMapSelected was not found; can't start a new game");
+        return false;
+    }
+    m_starting_new_game = true;
+    const bool ok = run.invoke();
+    m_starting_new_game = false;
+    return ok;
 }
 
 } // namespace gsscoop::game
