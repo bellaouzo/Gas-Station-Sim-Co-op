@@ -60,6 +60,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ItemMotion.cpp
     src/core/sync/ItemTable.cpp
     src/core/sync/LitterSync.cpp
+    src/core/sync/LoanSync.cpp
     src/core/sync/LockTable.cpp
     src/core/sync/MailListSync.cpp
     src/core/sync/MailSync.cpp
@@ -178,6 +179,7 @@ add_library(${TARGET} SHARED
 
     src/game/economy/ClockShare.cpp
     src/game/economy/LevelUpCutscene.cpp
+    src/game/economy/LoanShare.cpp
     src/game/economy/MoneyPopups.cpp
     src/game/economy/MoneyShare.cpp
     src/game/economy/PlayerStats.cpp

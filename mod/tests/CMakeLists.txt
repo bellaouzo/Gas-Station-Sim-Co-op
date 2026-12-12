@@ -104,6 +104,7 @@ add_executable(GSSCoopTests
     test_lossy_session.cpp
     test_lossy_transport.cpp
     test_garage.cpp
+    test_loan.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
@@ -155,6 +156,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ItemMotion.cpp"
     "${COOP_SRC}/core/sync/ItemTable.cpp"
     "${COOP_SRC}/core/sync/LitterSync.cpp"
+    "${COOP_SRC}/core/sync/LoanSync.cpp"
     "${COOP_SRC}/core/sync/LockTable.cpp"
     "${COOP_SRC}/core/sync/MailListSync.cpp"
     "${COOP_SRC}/core/sync/MailSync.cpp"

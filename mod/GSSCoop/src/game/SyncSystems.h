@@ -22,6 +22,7 @@
 #include "game/customers/WorkerShare.h"
 #include "game/customers/WorkerStats.h"
 #include "game/economy/ClockShare.h"
+#include "game/economy/LoanShare.h"
 #include "game/economy/MoneyPopups.h"
 #include "game/economy/MoneyShare.h"
 #include "game/economy/PopularityShare.h"
@@ -147,6 +148,7 @@ class SyncSystems
     PuppetManager m_puppets;
     PlayerActions m_actions;
     MoneyShare m_money;
+    LoanShare m_loan{m_actions, m_notices};
     StatsShare m_stats;
     ClockShare m_clock;
     ShelfShare m_shelves;

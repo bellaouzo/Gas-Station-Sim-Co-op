@@ -51,6 +51,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
 {
     m_list = {
         {&m_money, [](const Config& c) { return c.share_money; }, false},
+        {&m_loan, [](const Config& c) { return c.share_money; }, false},
         {&m_stats, [](const Config& c) { return c.share_stats; }, false},
         {&m_clock, [](const Config& c) { return c.sync_time; }, false},
         {&m_shelves, [](const Config& c) { return c.share_shelves; }, false},

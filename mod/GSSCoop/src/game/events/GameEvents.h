@@ -31,6 +31,13 @@ bool spawn_event(ReplicaSpawner& classes, RC::Unreal::UObject* controller, const
 bool end_event(RC::Unreal::UObject* event);
 // GSSEvent:FinishEvent at once, skipping the event's own ending.
 bool finish_event(RC::Unreal::UObject* event);
+// GSSEvent:GetCurrenTime, the clock the event counts with (a loan event counts down the time left).
+std::optional<core::EventClock> event_clock(RC::Unreal::UObject* event);
+// GSSEvent:SetCurrenTime.
+bool set_event_clock(RC::Unreal::UObject* event, const core::EventClock& clock);
+// Calls a function whose one input is an FTimeStruct, such as a timer widget's UpdateTimeProgress.
+bool call_with_clock(RC::Unreal::UObject* obj, const wchar_t* function, std::string_view param,
+                     const core::EventClock& clock);
 // Mirrored event classes whose visuals show here (a sandstorm's storm actor), with or without the event.
 std::set<std::string> events_showing();
 // Takes down what an event of this class shows: EnableSandstorm(false), then destroys the storm actors.
