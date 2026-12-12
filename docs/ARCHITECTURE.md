@@ -40,7 +40,8 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`LossModel`:** a seeded bad connection: lag on both channels, and drops, duplicates and jitter on the unreliable one. Used by `LossyTransport` and the lossy session tests.
 - **`DumpText`:** the text lines of the state dump for hooks, entities, stock and actions.
 - **`UiState`:** the status (as one line for the panel, and in pieces for the overlay's status bar), the toast queue with a kind and lifetime per toast, and the player rows.
-- **`TickProfile`:** how long each sync system takes per frame: the totals for the state dump, and a log line when frames spend 4 ms or more in the mod (at most one per 30 s).
+- **`TickProfile`:** how long each sync system takes per frame: the totals for the state dump, and a log line when frames spend 4 ms or more in the mod (at most one per 30 s).
+- **`PerfWindow`:** the game's frame rate, longest frame, frames of 50 ms or more and the time spent in hook callbacks, logged every 30 s with the three costliest hooks.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
 
 #### `core/protocol/`
@@ -135,6 +136,8 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - `block_overrides()` also skips Blueprint overrides of a native event (a subclass's own `FinishObjective`), which run as script and never reach `ProcessEvent`. `HookCall::caller()` and `result<T>()` give a hook the calling object and the return value.
 - **Native detours:** where the game calls a function straight from C++ so no UFunction hook sees it, a system can detour the code itself with PolyHook (`game/maintenance/BrushWashHook` on `ApplyBrushWashes`). The detour checks the function's first bytes against the shipping exe before hooking, so another game build only loses that one feature.
 - **`Broadcast`:** fires a dynamic multicast delegate the way the engine does, calling every bound function through `ProcessEvent` with one parameter block (plain-data parameters only).
+- **`ObjectLookup`:** finds objects by path or by outer and name through the engine's hash tables only, so a miss costs a few lookups instead of a walk over every object, and caches classes found by name for `find_all_of`. Game code uses it instead of `UObjectGlobals` lookups (`check-repo.ps1` enforces this).
+- **`AssetLoads`:** `class_ready` starts a background load of a class the first time it is needed and answers once it is loaded; after 5 s it falls back to a blocking load. Blocking loads remember failures until the next map and log any that hold the game over 10 ms.
 - **`HookProbe`:** with `[Debug] LogMoney=on`, logs every wallet change and customer payout with its values.
 - **`Log`:** the `[GSSCoop/<subsystem>]` logging prefix. `trace(part, ...)` only formats when that extra-logging part is on, and `log_on(part)` guards costly arguments. Every line also goes to this instance's own file, `Mods/GSSCoop/logs/gsscoop-<GSSCOOP_ROLE or pid>-<start time>.log`, since two instances share `UE4SS.log` and it starts over on every launch.
 - **`EntityRegistry`:** maps host net ids to local actors (`docs/protocol.md`, "Entities").

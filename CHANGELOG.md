@@ -28,6 +28,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Quest cutscenes cut short on clients:** the generator and open-sign sequences now play to the end before a client catches up.
 - **Duplicate graffiti in the Dennis quest:** a client no longer sprays its own set next to the host's.
 - **Pouring a jerry can into Rudy didn't fuel it:** the other player's game wrote its own empty tank back with Rudy's pose, so a pour was lost on both machines. Vehicle poses no longer carry fuel that is applied.
+- **Heavy stutters in co-op:** looking up a game object that isn't loaded no longer scans every object in the game, which hooks still waiting for their Blueprint did every 2 s. The host's customers and cars now load their classes in the background and appear one per frame, instead of stalling a client for up to 200 ms each. Every 30 s the log reports the frame rate, the time spent in the mod's hooks and any slow asset load.
 - **A host in a new game could send an old, unrelated save** when its world hadn't saved yet.
 
 ## [0.4.0-alpha] - 2026-12-11
