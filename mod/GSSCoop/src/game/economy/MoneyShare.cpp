@@ -83,6 +83,42 @@ void MoneyShare::on_join(SyncContext& ctx, core::PlayerId id)
     }
 }
 
+void MoneyShare::before_replay(SyncContext& ctx)
+{
+    m_replay_base.reset();
+    if (!m_running || m_role != core::Role::Client || !core::watch_wallet(false, ctx.session.active()))
+    {
+        return;
+    }
+    const auto local = m_wallet.read(ctx.now);
+    if (!local)
+    {
+        return;
+    }
+    if (const auto pending = m_sync.observe(*local))
+    {
+        ctx.out.to_host(core::MoneyDeltaMsg{*pending});
+    }
+    m_replay_base = *local;
+}
+
+void MoneyShare::after_replay(SyncContext& ctx)
+{
+    const auto base = std::exchange(m_replay_base, std::nullopt);
+    const auto local = base ? m_wallet.read(ctx.now) : std::nullopt;
+    if (!local)
+    {
+        return;
+    }
+    if (std::fabs(*local - *base) >= core::MoneySync::k_epsilon)
+    {
+        m_wallet.add(*base - *local, ctx.now);
+        log_info("money", std::format("took back {:+.2f} a quest catch-up changed here; the host's wallet has it",
+                                      *local - *base));
+    }
+    m_sync.set_known(m_wallet.read(ctx.now).value_or(*base));
+}
+
 void MoneyShare::on_delta(SyncContext& ctx, core::PlayerId from, float delta)
 {
     const double now = ctx.now;

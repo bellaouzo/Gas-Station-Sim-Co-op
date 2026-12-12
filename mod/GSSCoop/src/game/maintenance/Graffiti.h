@@ -4,6 +4,7 @@
 #include "core/protocol/LitterMessages.h"
 
 #include <optional>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -21,5 +22,8 @@ void find_wall(RC::Unreal::UObject* actor, core::LitterDecal& decal);
 void set_graffiti(RC::Unreal::UObject* actor, const core::LitterDecal& decal);
 // Lists the copy on the wall at decal.wall_pos, so painting that wall removes it. False if no wall is there.
 bool add_to_wall(RC::Unreal::UObject* actor, const core::LitterDecal& decal);
+// Takes these decals (compared by address only, so they may be gone) and empty entries out of every
+// wall's InteractableDecals. Returns how many entries it took out.
+int remove_from_walls(const std::vector<RC::Unreal::UObject*>& decals);
 
 } // namespace gsscoop::game

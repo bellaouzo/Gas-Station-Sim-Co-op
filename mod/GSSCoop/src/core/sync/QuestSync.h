@@ -97,4 +97,28 @@ class QuestProgressWatch
     std::set<std::string> m_awaiting;
 };
 
+// Client: a watch-sequence objective the host has finished is finished here only once this game's own
+// sequence is over, since cutting it may leave input or the HUD off. Waits count from the first ask.
+class SequenceHold
+{
+  public:
+    static constexpr double k_start_grace = 3.0; // no player yet: it may be waiting for the player
+    static constexpr double k_margin = 3.0;
+    static constexpr double k_unknown_length = 15.0;
+
+    struct State
+    {
+        bool has_player{};
+        bool playing{};
+        double length{}; // seconds, 0 when unknown
+    };
+
+    // true: don't finish it yet
+    bool hold(const std::string& objective, const State& state, double now);
+    void reset() { m_since.clear(); }
+
+  private:
+    std::map<std::string, double> m_since;
+};
+
 } // namespace gsscoop::core

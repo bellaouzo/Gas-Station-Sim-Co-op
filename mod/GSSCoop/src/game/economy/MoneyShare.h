@@ -18,6 +18,9 @@ class MoneyShare final : public SyncSystem
     void stop() override;
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override;
+    // A catch-up's money (a quest paying or taking credits) is the host's to change; it is taken back here.
+    void before_replay(SyncContext& ctx) override;
+    void after_replay(SyncContext& ctx) override;
 
     std::optional<float> known_balance() const { return m_sync.known(); }
     bool holding() const { return m_sync.held().has_value(); }
@@ -32,6 +35,7 @@ class MoneyShare final : public SyncSystem
     bool m_first_state{true};
     bool m_watching{};
     bool m_mismatch_warned{};
+    std::optional<float> m_replay_base;
 };
 
 } // namespace gsscoop::game

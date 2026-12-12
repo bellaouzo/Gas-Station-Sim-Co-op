@@ -61,6 +61,11 @@ class SyncSystem
     // on both sides
     virtual void on_left(SyncContext&, core::PlayerId) {}
 
+    // Client: around game code run here only to catch up with the host (a quest objective's finish). What
+    // it changes is the host's to send, so the system sends what came before and keeps the rest to itself.
+    virtual void before_replay(SyncContext&) {}
+    virtual void after_replay(SyncContext&) {}
+
     // Host: what clients have in their hands that this world gets only once they put it down, so a save
     // now would miss it ("1 pallet"); empty for nothing.
     virtual std::string unsaved() const { return {}; }

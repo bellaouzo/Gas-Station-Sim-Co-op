@@ -257,6 +257,7 @@ add_library(${TARGET} SHARED
     src/game/quests/MailShare.cpp
     src/game/quests/QuestShare.cpp
     src/game/quests/Quests.cpp
+    src/game/quests/TutorialObjectives.cpp
     src/game/quests/UnlockShare.cpp
     src/game/quests/UnlockTags.cpp
 

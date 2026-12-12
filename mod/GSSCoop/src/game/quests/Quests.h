@@ -2,9 +2,11 @@
 // Reads and drives the game's UQuestSubsystem (docs/systems/quests.md). Game thread only; the objects
 // returned are only good until the next frame.
 #include "core/protocol/QuestMessages.h"
+#include "core/sync/QuestSync.h"
 #include "game/mirror/MirrorTargets.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -33,8 +35,9 @@ class Quests
 
     // a UCountableObjectiveBase
     static bool counts(RC::Unreal::UObject* objective);
-    // Objectives whose events only happen on the host (customers, time, the shared tank). Anything else
-    // is a player's action, which may happen on a client's machine.
+    // Objectives whose events the host's game sees for every player (customers, time, the shared tank,
+    // what the host destroys or spawns for a client). Anything else is a player's action, which may happen
+    // on a client's machine.
     static bool host_decides(RC::Unreal::UObject* objective);
 
     static bool set_progress(RC::Unreal::UObject* objective, std::int32_t progress, std::int32_t max, bool anim);
@@ -42,8 +45,11 @@ class Quests
     // Through ProcessEvent, so the mod's own FinishObjective hooks see it.
     static bool finish(RC::Unreal::UObject* objective);
     // Takes the actions that pay, fill the shared tank or start station events out of the objective's start
-    // and finish lists for good, so a client running them doesn't pay twice. Returns how many it took.
-    static int drop_rewards(RC::Unreal::UObject* objective);
+    // and finish lists for good, so a client running them doesn't pay twice. A story event this game
+    // doesn't run yet stays. Returns how many it took.
+    int drop_rewards(RC::Unreal::UObject* objective, double now);
+    // A watch-sequence objective's own sequence; nullopt for any other objective.
+    static std::optional<core::SequenceHold::State> sequence(RC::Unreal::UObject* objective);
 
   private:
     SingletonCache m_cache;
