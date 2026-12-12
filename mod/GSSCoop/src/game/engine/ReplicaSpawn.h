@@ -61,6 +61,8 @@ RC::Unreal::UObject* find_or_load_object(const std::string& path);
 RC::Unreal::UObject* field_object(RC::Unreal::UObject* obj, const wchar_t* name);
 void set_component_tick(RC::Unreal::UObject* component, bool enabled);
 void place_actor(RC::Unreal::UObject* actor, const core::Pose& pose);
+// place_actor for an actor whose root may be Static, as every placed shelf and decoration is.
+void place_fixed_actor(RC::Unreal::UObject* actor, const core::Pose& pose);
 void destroy_actor(RC::Unreal::FWeakObjectPtr& actor);
 std::string short_class_name(const std::string& path);
 

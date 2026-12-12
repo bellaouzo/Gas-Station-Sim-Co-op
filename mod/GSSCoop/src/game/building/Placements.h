@@ -36,7 +36,8 @@ class Placements
     core::PieceSeen describe(RC::Unreal::UObject* actor, RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn) const;
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, const core::PieceRecord& record);
-    void place(core::EntityHandle handle, const core::Vec3& pos, const core::Rot3& rot);
+    // Teleports the piece and reads back where it stands; none if the actor is gone.
+    std::optional<core::PieceRecord> place(core::EntityHandle handle, const core::Vec3& pos, const core::Rot3& rot);
     void destroy(core::EntityHandle handle);
 
     // For the log: counts by class, and the flags of the first few pieces.

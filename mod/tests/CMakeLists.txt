@@ -85,6 +85,7 @@ add_executable(GSSCoopTests
     test_garbage_order.cpp
     test_purchase_refusal.cpp
     test_placing.cpp
+    test_rotation.cpp
     test_trunk.cpp
     test_tool_rows.cpp
     test_tool_log.cpp
@@ -120,6 +121,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/Layout.cpp"
     "${COOP_SRC}/core/LogCategories.cpp"
     "${COOP_SRC}/core/LossModel.cpp"
+    "${COOP_SRC}/core/Rotation.cpp"
     "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/protocol/Decode.cpp"
     "${COOP_SRC}/core/protocol/Message.cpp"

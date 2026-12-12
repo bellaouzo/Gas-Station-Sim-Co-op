@@ -2,6 +2,7 @@
 
 #include "core/Bytes.h"
 #include "core/protocol/Fields.h"
+#include "core/Rotation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,12 +23,6 @@ float distance(const Vec3& a, const Vec3& b)
     const float dy = a.y - b.y;
     const float dz = a.z - b.z;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
-}
-
-float angle_gap(float a, float b)
-{
-    const float d = std::fmod(std::abs(a - b), 360.f);
-    return d > 180.f ? 360.f - d : d;
 }
 
 template <class T> Bytes encode_args(const T& args)
@@ -80,8 +75,7 @@ bool plausible_piece_class(const std::string& path)
 
 bool same_pose(const PieceRecord& a, const PieceRecord& b)
 {
-    return distance(a.pos, b.pos) <= k_pose_cm && angle_gap(a.rot.pitch, b.rot.pitch) <= k_pose_deg &&
-           angle_gap(a.rot.yaw, b.rot.yaw) <= k_pose_deg && angle_gap(a.rot.roll, b.rot.roll) <= k_pose_deg;
+    return distance(a.pos, b.pos) <= k_pose_cm && turn_between(a.rot, b.rot) <= k_pose_deg;
 }
 
 PieceSpawnMsg piece_spawn_msg(NetId id, const PieceRecord& record, std::uint32_t token)
@@ -155,7 +149,9 @@ void PlacementSync::clear()
 
 void PlacementSync::put(NetId id, PieceRecord record)
 {
-    m_records[id].record = std::move(record);
+    Entry& e = m_records[id];
+    e.record = std::move(record);
+    e.applied.reset();
 }
 
 void PlacementSync::set_pose(NetId id, const Vec3& pos, const Rot3& rot)
@@ -164,6 +160,15 @@ void PlacementSync::set_pose(NetId id, const Vec3& pos, const Rot3& rot)
     {
         it->second.record.pos = pos;
         it->second.record.rot = rot;
+        it->second.applied.reset();
+    }
+}
+
+void PlacementSync::applied(NetId id, const Vec3& pos, const Rot3& rot)
+{
+    if (auto it = m_records.find(id); it != m_records.end())
+    {
+        it->second.applied = PieceRecord{it->second.record.piece_class, pos, rot, it->second.record.from_level};
     }
 }
 
@@ -183,6 +188,7 @@ void PlacementSync::bind(NetId id, EntityHandle handle, bool removable)
         m_by_handle.erase(*it->second.handle);
     }
     it->second.handle = handle;
+    it->second.applied.reset();
     it->second.removable = removable;
     m_by_handle[handle] = id;
     forget_stranger(handle);
@@ -280,11 +286,16 @@ std::vector<std::pair<NetId, PieceSeen>> PlacementSync::moved(const std::vector<
     std::vector<std::pair<NetId, PieceSeen>> out;
     for (const auto& s : scan)
     {
-        const NetId id = id_of(s.handle);
-        const PieceRecord* r = id == k_no_entity ? nullptr : find(id);
-        if (s.settled && r && r->piece_class == s.record.piece_class && !same_pose(*r, s.record))
+        const auto bound = m_by_handle.find(s.handle);
+        const auto it = bound == m_by_handle.end() ? m_records.end() : m_records.find(bound->second);
+        if (!s.settled || it == m_records.end() || it->second.record.piece_class != s.record.piece_class)
         {
-            out.emplace_back(id, s);
+            continue;
+        }
+        const Entry& e = it->second;
+        if (!same_pose(e.record, s.record) && !(e.applied && same_pose(*e.applied, s.record)))
+        {
+            out.emplace_back(it->first, s);
         }
     }
     return out;
