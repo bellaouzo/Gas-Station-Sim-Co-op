@@ -134,7 +134,7 @@ void KeyPickupShare::poll(SyncContext& ctx)
             continue;
         }
         const core::KeyPickup pickup{it->first, it->second.item};
-        const auto has = has_item(pickup.item, ctx.now);
+        const auto has = m_grants.has(pickup.item, ctx.now);
         if (!has)
         {
             ++it; // no player right now; look again
@@ -212,54 +212,30 @@ void KeyPickupShare::on_list(SyncContext& ctx, const core::KeyPickupsMsg& msg)
     std::erase_if(m_pending, [&](const core::KeyPickup& p) { return grant(p, ctx.now); });
 }
 
-std::optional<bool> KeyPickupShare::has_item(const std::string& item, double now)
-{
-    UObject* character = m_local.character(now);
-    UObject* items = character ? field_object(character, STR("ItemInventory")) : nullptr;
-    if (!items)
-    {
-        return std::nullopt;
-    }
-    // The check the pickup itself makes when a save loads.
-    FunctionCall call(items, STR("FindSoftItem"));
-    if (!call.set<RawSoftPtr>("ItemClass", soft_ptr(widen(item))) || !call.invoke())
-    {
-        return std::nullopt;
-    }
-    return call.get<bool>("ReturnValue");
-}
-
 // What the pickup's SimpleInteraction does for its own player, minus OnPlayerInteraction: the quest that
 // waits for it finishes through the quest sync instead.
 bool KeyPickupShare::grant(const core::KeyPickup& pickup, double now)
 {
-    if (m_local.game_loading(now) == true)
-    {
-        return false; // the save's inventory would replace it
-    }
-    const auto has = has_item(pickup.item, now);
-    if (!has)
+    const KeyGrant result = m_grants.give(pickup.item, now);
+    if (result == KeyGrant::Wait)
     {
         return false;
     }
     remove_pickup(pickup.pickup);
     const std::string name = item_name(pickup.item);
-    if (*has)
+    if (result == KeyGrant::Had)
     {
         log_info(k_system, std::format("another player picked up the {}; this player has one already", name));
         return true;
     }
-    UObject* character = m_local.character(now);
-    FunctionCall add(field_object(character, STR("ItemInventory")), STR("AddSoftItem"));
-    if (!(add.set<RawSoftPtr>("ItemSoftClass", soft_ptr(widen(pickup.item))) && add.set<std::int32_t>("Quantity", 1) &&
-          add.set<bool>("IgnoreLimit", true) && add.invoke()) ||
-        has_item(pickup.item, now) != true)
+    if (result == KeyGrant::Failed)
     {
         log_warn(k_system, std::format("could not give this player the {}", name));
         return true;
     }
     if (widen(pickup.item) == k_jerry_can)
     {
+        UObject* character = m_grants.local().character(now);
         const bool unlocked =
             UnlockTags::set_ui(m_singletons.find(L"ActionManagerSubsystem", now), k_tab_holder, core::k_ui_unlocked);
         FunctionCall overlay(character, STR("GetPlayerOverlay"));
