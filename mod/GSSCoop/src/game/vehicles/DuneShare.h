@@ -8,6 +8,7 @@
 
 #include <map>
 #include <set>
+#include <string>
 #include <vector>
 
 namespace RC::Unreal
@@ -31,6 +32,14 @@ class DuneShare final : public SyncSystem
     void on_join(SyncContext& ctx, core::PlayerId id) override;
 
   private:
+    struct Digging
+    {
+        RC::Unreal::UObject* dune{};
+        core::NetId id{core::k_no_entity};
+        std::string name;
+    };
+
+    void digging(RC::Unreal::UObject* dune);
     void dug(RC::Unreal::UObject* dune, int stage);
     void on_stage(SyncContext& ctx, core::PlayerId from, const core::DuneStageMsg& msg);
     bool apply(core::NetId id, int stage);
@@ -42,6 +51,7 @@ class DuneShare final : public SyncSystem
     std::map<core::NetId, int> m_pending;
     core::Every m_retry{2.0};
     bool m_applying{};
+    Digging m_digging; // read before SetStageLevel runs
 };
 
 } // namespace gsscoop::game

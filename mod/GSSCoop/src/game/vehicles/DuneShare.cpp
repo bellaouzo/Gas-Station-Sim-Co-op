@@ -31,12 +31,15 @@ std::optional<int> stage_of(UObject* dune)
 void DuneShare::install(HookRegistry& hooks)
 {
     // Digger_BP_C calls it from its bytecode when the bucket fills; nothing else changes a dune's stage.
-    hooks.post("/Script/GSS2.Ruins:SetStageLevel", k_system, [this](HookCall& call) {
-        if (const auto stage = call.get<std::int32_t>("NewStage"))
-        {
-            dug(call.self(), *stage);
-        }
-    });
+    // Stage 0 destroys the dune inside the call, so its id is read before.
+    hooks.on(
+        "/Script/GSS2.Ruins:SetStageLevel", k_system, [this](HookCall& call) { digging(call.self()); },
+        [this](HookCall& call) {
+            if (const auto stage = call.get<std::int32_t>("NewStage"))
+            {
+                dug(call.self(), *stage);
+            }
+        });
 }
 
 void DuneShare::routes(SyncRouter& router)
@@ -67,19 +70,32 @@ void DuneShare::stop()
     m_pending.clear();
     m_retry.reset();
     m_applying = false;
+    m_digging = Digging{};
+}
+
+void DuneShare::digging(UObject* dune)
+{
+    m_digging = Digging{};
+    if (!m_running || m_applying || !m_entities || !dune)
+    {
+        return;
+    }
+    m_digging = Digging{dune, m_entities->id_of(dune), narrow(dune->GetName())};
 }
 
 void DuneShare::dug(UObject* dune, int stage)
 {
-    if (!m_running || m_applying || !m_entities || stage < 0 || stage > core::k_max_dune_stage)
+    const Digging before = std::exchange(m_digging, Digging{});
+    if (!m_running || m_applying || !m_entities || !dune || stage < 0 || stage > core::k_max_dune_stage)
     {
         return;
     }
-    const core::NetId id = m_entities->id_of(dune);
+    const bool seen = before.dune == dune;
+    const core::NetId id = seen ? before.id : m_entities->id_of(dune);
     if (id == core::k_no_entity)
     {
         log_info(k_system, std::format("{} was dug to stage {}, but the other players don't know this dune",
-                                       narrow(dune->GetName()), stage));
+                                       seen ? before.name : narrow(dune->GetName()), stage));
         return;
     }
     log_info(k_system, std::format("dune {} dug to stage {} here", id, stage));
@@ -103,10 +119,13 @@ void DuneShare::tick(SyncContext& ctx)
     m_outgoing.clear();
     if (!m_pending.empty() && m_retry.due(ctx.now))
     {
-        // apply() puts a still missing dune back in the list.
+        // apply() puts a still missing dune back in the list; one the host no longer has is dropped.
         for (const auto& [id, stage] : std::exchange(m_pending, {}))
         {
-            apply(id, stage);
+            if (ctx.entities.table().desc(id))
+            {
+                apply(id, stage);
+            }
         }
     }
 }
