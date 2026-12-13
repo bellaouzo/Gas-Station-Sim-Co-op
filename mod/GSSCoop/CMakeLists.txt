@@ -38,6 +38,7 @@ add_library(${TARGET} SHARED
     src/core/session/WorldTransfer.cpp
 
     src/core/sync/Authority.cpp
+    src/core/sync/BankLoanSync.cpp
     src/core/sync/BeltStall.cpp
     src/core/sync/BinSync.cpp
     src/core/sync/BuildingSync.cpp
@@ -196,6 +197,7 @@ add_library(${TARGET} SHARED
     src/game/customers/replicas/CustomerReplicas.cpp
     src/game/customers/replicas/WalkerReplicas.cpp
 
+    src/game/economy/BankLoanShare.cpp
     src/game/economy/ChartShare.cpp
     src/game/economy/ClockShare.cpp
     src/game/economy/EconomyChart.cpp

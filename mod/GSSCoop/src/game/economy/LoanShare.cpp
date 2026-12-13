@@ -26,8 +26,6 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "loan";
 constexpr const char* k_pay_path = "/Game/NewUI/PC/PcInnerTabs/Services/PC_Bank_WBP.PC_Bank_WBP_C:OnPayLoan_Event";
-// Pay_Off_Request_Loan_WBP's OnLoanRequested, which calls PC_BankTab:RequestLoan
-constexpr const char* k_request_path = "/Game/NewUI/PC/PcInnerTabs/Services/PC_Bank_WBP.PC_Bank_WBP_C:CustomEvent_0";
 // The event's GSSGameState.OnGameTimeUpdated handler: counts a minute down and finishes the event when
 // the time is up or the credits are paid.
 constexpr const char* k_minute_path =
@@ -36,6 +34,9 @@ constexpr const char* k_minute_path =
 constexpr const char* k_q32_finish_path =
     "/Game/Quests/MainQuestLine/Quest_32_PhoneCall3/"
     "MainGame_Q_32_O_01_PhoneCall3.MainGame_Q_32_O_01_PhoneCall3_C:FinishObjective";
+// The loan biker's whole graph, latent parts included: it pays the debt from the wallet with PayLoan.
+constexpr const char* k_biker_path =
+    "/Game/Blueprints/Events/EventsDisplay/DE_LoanBiker.DE_LoanBiker_C:ExecuteUbergraph_DE_LoanBiker";
 constexpr const wchar_t* k_event_class = STR("Event_LoanPrologueEnd_C");
 constexpr const wchar_t* k_bank_class = STR("PC_Bank_WBP_C");
 // EEconomyDetailedYieldType::LOAN, EMoneyType::Normal (GSS2_enums.hpp)
@@ -92,30 +93,18 @@ void refresh_bank_tabs()
     }
 }
 
-core::EventClock not_negative(core::EventClock c)
-{
-    c.days = std::max(c.days, 0);
-    c.hours = std::max(c.hours, 0);
-    c.minutes = std::max(c.minutes, 0);
-    c.time_of_day = std::isfinite(c.time_of_day) ? c.time_of_day : 0.f;
-    return c;
-}
-
-std::string clock_text(const core::EventClock& c)
-{
-    return std::format("{}h {:02}m", c.days * 24 + c.hours, c.minutes);
-}
-
 } // namespace
 
 void LoanShare::install(HookRegistry& hooks)
 {
     hooks.block(k_pay_path, k_system, [this](HookCall& call) { return block_pay(call); });
-    hooks.block(k_request_path, k_system, [this](HookCall&) { return block_request(); });
     hooks.block(k_minute_path, k_system, [this](HookCall&) { return client(); });
     hooks.on(
-        k_q32_finish_path, k_system, [this](HookCall&) { guard_money(false); },
-        [this](HookCall&) { guard_money(true); });
+        k_q32_finish_path, k_system, [this](HookCall&) { guard_money(false, "quest 32"); },
+        [this](HookCall&) { guard_money(true, "quest 32"); });
+    hooks.on(
+        k_biker_path, k_system, [this](HookCall&) { guard_money(false, "the loan biker"); },
+        [this](HookCall&) { guard_money(true, "the loan biker"); });
     m_actions.handle(core::k_action_pay_loan,
                      [this](core::PlayerId from, core::NetId, auto args) { return on_pay(from, args); });
 }
@@ -174,7 +163,7 @@ void LoanShare::tick(SyncContext& ctx)
         if (changed->timer != had_timer)
         {
             log_info(k_system, changed->timer ? std::format("the loan timer runs: {} left, credits {:.2f}",
-                                                            clock_text(changed->left), changed->credits)
+                                                            core::loan_clock_text(changed->left), changed->credits)
                                               : std::format("the loan timer ended, credits {:.2f}", changed->credits));
         }
         log_verbose(k_system, std::format("sent credits {:.2f}", changed->credits));
@@ -197,7 +186,7 @@ std::string LoanShare::dump() const
         return {};
     }
     return std::format("loan: credits {:.2f}, timer {}", shown->credits,
-                       shown->timer ? clock_text(shown->left) + " left" : std::string("off"));
+                       shown->timer ? core::loan_clock_text(shown->left) + " left" : std::string("off"));
 }
 
 UObject* LoanShare::loan_event()
@@ -234,7 +223,7 @@ std::optional<core::LoanStateMsg> LoanShare::read_state()
     if (const auto left = event_clock(loan_event()))
     {
         state.timer = true;
-        state.left = not_negative(*left);
+        state.left = core::loan_time_left(*left);
     }
     return state;
 }
@@ -288,7 +277,7 @@ void LoanShare::on_state(const core::LoanStateMsg& state, double now)
     if (!m_client.host())
     {
         log_info(k_system, std::format("sharing the host's loan: credits {:.2f}, timer {}", state.credits,
-                                       state.timer ? clock_text(state.left) + " left" : std::string("off")));
+                                       state.timer ? core::loan_clock_text(state.left) + " left" : std::string("off")));
     }
     m_client.on_state(state, now);
     m_now = now;
@@ -332,7 +321,8 @@ void LoanShare::follow_timer()
         redraw(event);
         if (!std::exchange(m_following, true))
         {
-            log_info(k_system, std::format("following the host's loan timer: {} left", clock_text(host->left)));
+            log_info(k_system,
+                     std::format("following the host's loan timer: {} left", core::loan_clock_text(host->left)));
         }
         m_missing_logged = false;
         break;
@@ -345,7 +335,7 @@ void LoanShare::follow_timer()
         if (!std::exchange(m_missing_logged, true))
         {
             log_warn(k_system, std::format("the host's loan timer runs ({} left), but this game has no loan event",
-                                           clock_text(host->left)));
+                                           core::loan_clock_text(host->left)));
         }
         break;
     case core::LoanClient::TimerStep::None:
@@ -371,23 +361,10 @@ bool LoanShare::block_pay(HookCall& call)
     return true;
 }
 
-// A new loan would put money in this game's wallet, which the wallet sync would add to the host's,
-// while the debt stayed here.
-bool LoanShare::block_request()
-{
-    if (!client())
-    {
-        return false;
-    }
-    log_info(k_system, "a loan request was skipped; only the host can take a loan");
-    m_notices.add("Only the host can take a loan in co-op.", core::ToastKind::Warning);
-    return true;
-}
-
-// Quest 32's finish pays the loan refund into the wallet. The host's own finish pays it into the shared
-// wallet, so a client's payment would be counted twice through the wallet sync: it is taken back here
-// before the wallet sync can see it.
-void LoanShare::guard_money(bool after)
+// Quest 32's finish pays the loan refund into the wallet, and the loan biker takes the debt out of it. The
+// host's own copies change the shared wallet, so a client's change would be counted twice through the
+// wallet sync: it is undone here before the wallet sync can see it.
+void LoanShare::guard_money(bool after, const char* what)
 {
     if (!client())
     {
@@ -405,8 +382,9 @@ void LoanShare::guard_money(bool after)
         return;
     }
     m_wallet.add(*before - *now, m_now);
-    log_info(k_system, std::format("quest 32 paid {:+.2f} here; taken back, the host's quest pays the shared wallet",
-                                   *now - *before));
+    log_info(k_system, std::format("{} changed the wallet by {:+.2f} here; undone, the host's copy changes the shared "
+                                   "wallet",
+                                   what, *now - *before));
 }
 
 void LoanShare::send_requests(SyncContext& ctx)

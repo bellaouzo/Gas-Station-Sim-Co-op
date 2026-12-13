@@ -97,6 +97,7 @@ enum class MsgType : std::uint8_t
     StoryState = 184,
     KeyItemBought = 185,
     KeyItemsBought = 186,
+    BankLoanState = 187,
     TrunkLoot = 190,
     ToolCarry = 200,
     BinState = 210,

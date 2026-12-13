@@ -1,6 +1,6 @@
 #pragma once
-// The prologue loan: the host's credits and its loan timer (docs/systems/money.md, "Credits and the
-// prologue loan"); part of the Message variant.
+// Loans: the host's credits and its loan timers (docs/systems/money.md, "Credits and the prologue loan"
+// and "Bank loans"); part of the Message variant.
 #include "EventMessages.h"
 #include "MsgType.h"
 
@@ -25,6 +25,20 @@ struct LoanStateMsg
     static constexpr auto k_fields = std::tuple{&LoanStateMsg::credits, &LoanStateMsg::timer, &LoanStateMsg::left};
     bool valid() const { return std::isfinite(credits) && std::fabs(credits) <= k_max_credits && left.valid(); }
     bool operator==(const LoanStateMsg&) const = default;
+};
+
+// The time left on the host's Event_LoanEnd_C, the deadline of a loan taken from the PC's bank tab. Sent
+// when it starts, stops or a minute passes, and to joiners. The debt itself is in LoanState.
+struct BankLoanStateMsg
+{
+    static constexpr MsgType k_type = MsgType::BankLoanState;
+    static constexpr Direction k_dir = Direction::ToClient;
+    bool timer{}; // the host's bank loan event is running
+    EventClock left;
+
+    static constexpr auto k_fields = std::tuple{&BankLoanStateMsg::timer, &BankLoanStateMsg::left};
+    bool valid() const { return left.valid(); }
+    bool operator==(const BankLoanStateMsg&) const = default;
 };
 
 } // namespace gsscoop::core

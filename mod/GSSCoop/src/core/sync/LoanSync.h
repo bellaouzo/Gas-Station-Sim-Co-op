@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <span>
+#include <string>
 
 namespace gsscoop::core
 {
@@ -34,6 +35,11 @@ struct LoanPayFix
 };
 LoanPayFix loan_pay_fix(float paid, float money_before, float money_after, float credits_before, float credits_after);
 
+// A loan event's time left as sent: no negative parts, a finite time of day.
+EventClock loan_time_left(EventClock left);
+// "30h 05m", as the loan timer widget counts.
+std::string loan_clock_text(const EventClock& left);
+
 // Host: says when clients need a new LoanState.
 class LoanHost
 {
@@ -47,21 +53,40 @@ class LoanHost
     std::optional<LoanStateMsg> m_sent;
 };
 
-// Client: the host's latest state, and what the local game must do to match it.
-class LoanClient
+// Client: what a local loan event must do to match the host's.
+class LoanTimer
 {
   public:
     // A local loan event left running this long after the host's ended (or while the host has none) is
     // finished here, so a copy spawned a moment before the host's isn't cut short.
     static constexpr double k_finish_grace = 3.0;
 
-    enum class TimerStep
+    enum class Step
     {
         None,
-        Follow,  // set the local event's time to host().left
+        Follow,  // set the local event's time to the host's
         Finish,  // finish the local event
         Missing, // the host's timer runs, but this game has no loan event
     };
+
+    void on_state(bool timer, const EventClock& left, double now);
+    // local_left: the local loan event's time, nullopt when there is none.
+    Step step(const std::optional<EventClock>& local_left, double now) const;
+    void reset() { *this = {}; }
+
+  private:
+    bool m_known{};
+    bool m_timer{};
+    EventClock m_left;
+    double m_no_timer_since{};
+};
+
+// Client: the host's latest state, and what the local game must do to match it.
+class LoanClient
+{
+  public:
+    using TimerStep = LoanTimer::Step;
+    static constexpr double k_finish_grace = LoanTimer::k_finish_grace;
 
     void on_state(const LoanStateMsg& state, double now);
     const std::optional<LoanStateMsg>& host() const { return m_host; }
@@ -69,18 +94,20 @@ class LoanClient
     // How much to add to the local credits to match the host's; nullopt when they match or the host's
     // value isn't known yet.
     std::optional<float> credit_fix(float local) const;
-    // local_left: the local loan event's time, nullopt when there is none.
-    TimerStep timer(const std::optional<EventClock>& local_left, double now) const;
+    TimerStep timer(const std::optional<EventClock>& local_left, double now) const
+    {
+        return m_timer.step(local_left, now);
+    }
 
     void reset()
     {
         m_host.reset();
-        m_no_timer_since = 0.0;
+        m_timer.reset();
     }
 
   private:
     std::optional<LoanStateMsg> m_host;
-    double m_no_timer_since{};
+    LoanTimer m_timer;
 };
 
 } // namespace gsscoop::core
