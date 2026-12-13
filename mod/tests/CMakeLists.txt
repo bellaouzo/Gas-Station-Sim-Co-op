@@ -59,6 +59,7 @@ add_executable(GSSCoopTests
     test_fuel_tank.cpp
     test_fuel_order.cpp
     test_puppet_looks.cpp
+    test_capsule_overlap.cpp
     test_router.cpp
     test_stock_replica.cpp
     test_echo_guard.cpp
@@ -156,6 +157,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/BankLoanSync.cpp"
     "${COOP_SRC}/core/sync/BeltStall.cpp"
     "${COOP_SRC}/core/sync/BuildingSync.cpp"
+    "${COOP_SRC}/core/sync/CapsuleOverlap.cpp"
     "${COOP_SRC}/core/sync/CarWashSync.cpp"
     "${COOP_SRC}/core/sync/ChartSync.cpp"
     "${COOP_SRC}/core/sync/CheckoutFeed.cpp"
