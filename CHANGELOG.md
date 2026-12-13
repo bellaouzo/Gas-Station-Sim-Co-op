@@ -35,6 +35,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Purchases made for a client count for quests:** sectors and outdoor decorations a client buys now fire the host's quest and challenge events, and the decorations-bought stat goes to the buyer.
 
 ### Fixed
+- **A repaired car stuck on a raised lift after loading:** a lift that was up when the game was saved now ends its job on the last fix after a load or rejoin, instead of waiting for a button press.
 - **The loan biker charged a client's wallet:** a client's own copy of the loan biker no longer takes money from the shared wallet.
 - **Car lift screens on clients:** they now drop with each fix, and the garage HUD's repair counter closes when the host's job ends.
 - **The quest 32 biker scene played wherever each player stood:** it now plays for every player next to where it started, and closing a phone call closes it on every screen. Protocol 43 (`StoryCue`).
