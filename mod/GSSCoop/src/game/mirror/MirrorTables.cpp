@@ -31,6 +31,9 @@ constexpr FieldEntry k_fields[] = {
     // ask CheckIfFeatureOwned when they run, so nothing needs a redraw.
     {"unlocked features", Target::Singleton, L"GSSGameState", "UnlockedFeatures", 2.0, nullptr,
      &platform::Config::share_building},
+    // docs/systems/unlocks.md: tools the quests have opened for sale (UnblockItem). PC_Tool:CheckIsItemUnlocked
+    // shows a card locked while its entry here is false, and reads it each time the Tools tab is built.
+    {"tool unlocks", Target::Singleton, L"GSSGameState", "KeyItems", 2.0, nullptr, nullptr},
 };
 
 // docs/systems/fuel.md: clients apply the host's price by calling SetFuelSellPrice themselves. The
