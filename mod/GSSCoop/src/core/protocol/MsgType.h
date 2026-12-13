@@ -122,6 +122,8 @@ enum class MsgType : std::uint8_t
     WallPaint = 230,
     WallPainted = 231,
     WallSwap = 232,
+    EconomyDay = 233,
+    EconomyDayKeys = 234,
     PieceSpawn = 240,
     PieceMove = 241,
     PieceGone = 242,

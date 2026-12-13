@@ -1,9 +1,14 @@
 #pragma once
 // Station stats (docs/systems/stats.md); part of the Message variant.
+#include "core/Types.h"
 #include "MsgType.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -93,6 +98,58 @@ struct StatCreditMsg
 
     static constexpr auto k_fields = std::tuple{&StatCreditMsg::stat, &StatCreditMsg::amount};
     bool valid() const { return valid_stat_add(stat, amount); }
+};
+
+// The PC economy charts: one entry per day and yield type, keyed "<day>_<yield>" by the game.
+inline constexpr std::size_t k_max_chart_key = 32;
+inline constexpr std::size_t k_chart_part_size = 16384;
+inline constexpr std::uint8_t k_max_chart_parts = 64;
+inline constexpr std::size_t k_max_chart_days = 4096;
+
+// The key goes into map export text in quotes, so nothing that would need escaping there.
+inline bool valid_chart_key(std::string_view key)
+{
+    if (key.empty() || key.size() > k_max_chart_key)
+    {
+        return false;
+    }
+    return std::ranges::all_of(
+        key, [](char c) { return c > ' ' && c < 0x7F && c != '"' && c != '\\' && c != '(' && c != ')' && c != ','; });
+}
+
+// Host: one chart entry as Unreal export text, in parts of at most k_chart_part_size bytes sent in order.
+struct EconomyDayMsg
+{
+    static constexpr MsgType k_type = MsgType::EconomyDay;
+    static constexpr Direction k_dir = Direction::ToClient;
+    std::string key;
+    std::uint8_t part{};
+    bool last{};
+    Bytes text;
+
+    static constexpr auto k_fields =
+        std::tuple{&EconomyDayMsg::key, &EconomyDayMsg::part, &EconomyDayMsg::last, &EconomyDayMsg::text};
+    bool valid() const { return valid_chart_key(key) && part < k_max_chart_parts && text.size() <= k_chart_part_size; }
+};
+
+// Host: every key of its chart in its own order; to joiners and when a key comes or goes.
+struct EconomyDayKeysMsg
+{
+    static constexpr MsgType k_type = MsgType::EconomyDayKeys;
+    static constexpr Direction k_dir = Direction::ToClient;
+    LongList<std::string> keys;
+
+    static constexpr auto k_fields = std::tuple{&EconomyDayKeysMsg::keys};
+    bool valid() const
+    {
+        if (keys.size() > k_max_chart_days || !std::ranges::all_of(keys, valid_chart_key))
+        {
+            return false;
+        }
+        std::vector<std::string_view> sorted(keys.begin(), keys.end());
+        std::ranges::sort(sorted);
+        return std::ranges::adjacent_find(sorted) == sorted.end();
+    }
 };
 
 } // namespace gsscoop::core
