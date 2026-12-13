@@ -37,6 +37,29 @@ std::optional<TrunkLock> decode_trunk_lock(std::span<const std::uint8_t> data)
     return lock;
 }
 
+Bytes encode_trunk_fail(const TrunkFail& fail)
+{
+    ByteWriter w;
+    w.u8(fail.items_cleared ? 1 : 0);
+    return w.take();
+}
+
+std::optional<TrunkFail> decode_trunk_fail(std::span<const std::uint8_t> data)
+{
+    ByteReader r(data);
+    const std::uint8_t flags = r.u8();
+    if (!r.ok() || !r.at_end() || flags > 1)
+    {
+        return std::nullopt;
+    }
+    return TrunkFail{flags == 1};
+}
+
+TrunkFail fail_of(const TrunkLootMsg& host, const TrunkLootMsg& replica)
+{
+    return TrunkFail{!host.items.empty() && replica.items.empty()};
+}
+
 TrunkLock lock_of(const TrunkLootMsg& trunk)
 {
     return TrunkLock{trunk.lock_picks, trunk.locked};

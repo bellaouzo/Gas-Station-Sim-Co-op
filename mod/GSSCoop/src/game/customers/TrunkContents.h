@@ -40,4 +40,17 @@ std::size_t give_cards(RC::Unreal::UObject* collection, const std::vector<core::
 // The loot panel the trunk's open put on this screen.
 void close_loot_panel(RC::Unreal::UObject* trunk);
 
+struct FailedPick
+{
+    bool alarm{};     // the car's alarm went on
+    bool sent_home{}; // its customer was sent home for stealing
+};
+
+// What the game's OpenMask(false) does to the world, without its failure panel: the trunk's money goes,
+// the car's alarm sounds, the car's customer leaves and the lock is zeroed. clear_items first empties the
+// items, as the lockpick minigame does before it fails.
+FailedPick fail_pick(RC::Unreal::UObject* trunk, bool clear_items);
+// The failure panel OpenMask(false) shows (WBP_LootingFailed), on this screen only.
+bool show_failed_panel(ReplicaSpawner& classes);
+
 } // namespace gsscoop::game

@@ -83,6 +83,27 @@ TEST(trunk_lock_args_round_trip)
     CHECK(!decode_trunk_lock(bad_flag).has_value());
 }
 
+TEST(trunk_fail_args_round_trip)
+{
+    CHECK(decode_trunk_fail(encode_trunk_fail(TrunkFail{true})) == TrunkFail{true});
+    CHECK(decode_trunk_fail(encode_trunk_fail(TrunkFail{false})) == TrunkFail{false});
+    CHECK(!decode_trunk_fail(Bytes{}).has_value());
+    CHECK(!decode_trunk_fail(Bytes{2}).has_value());
+    CHECK(!decode_trunk_fail(Bytes{1, 0}).has_value());
+}
+
+TEST(trunk_fail_sees_items_the_minigame_cleared)
+{
+    TrunkLootMsg host = trunk(1);
+    host.items = {TrunkItem{k_chips, 2}};
+    TrunkLootMsg replica = host;
+    CHECK(!fail_of(host, replica).items_cleared); // the pick tool leaves the items
+    replica.items.clear();
+    CHECK(fail_of(host, replica).items_cleared);
+    host.items.clear();
+    CHECK(!fail_of(host, replica).items_cleared); // nothing was there to clear
+}
+
 TEST(trunk_lock_merge_only_uses_up)
 {
     CHECK(merge_lock(TrunkLock{3, true}, TrunkLock{1, true}) == (TrunkLock{1, true}));

@@ -41,6 +41,9 @@ void TrunkShare::install(HookRegistry& hooks)
     m_actions.handle(core::k_action_trunk_lock, [this](core::PlayerId from, core::NetId vehicle, auto args) {
         return on_lock(from, vehicle, args);
     });
+    m_actions.handle(core::k_action_trunk_fail, [this](core::PlayerId from, core::NetId vehicle, auto args) {
+        return on_fail(from, vehicle, args);
+    });
     hooks.block(k_open_mask, k_system, [this](HookCall& call) { return on_open(call); });
 }
 
@@ -78,6 +81,7 @@ void TrunkShare::stop()
     m_entities = nullptr;
     m_written.clear();
     m_to_ask.clear();
+    m_fails.clear();
     m_poll.reset();
     m_loots = 0;
 }
@@ -93,6 +97,22 @@ void TrunkShare::tick(SyncContext& ctx)
     for (const core::NetId vehicle : std::exchange(m_to_ask, {}))
     {
         ask(ctx, vehicle);
+    }
+    for (const auto& [vehicle, fail] : std::exchange(m_fails, {}))
+    {
+        if (!show_failed_panel(m_classes))
+        {
+            log_warn(k_system, "could not show the failed lockpick panel here");
+        }
+        m_actions.request(ctx, core::k_action_trunk_fail, vehicle, core::encode_trunk_fail(fail),
+                          [vehicle](const core::ActionOutcome& outcome) {
+                              if (outcome.status != core::ActionStatus::Accepted)
+                              {
+                                  log_warn(k_system, std::format("the host did not carry out the failed pick on "
+                                                                 "car {}'s trunk (status {})",
+                                                                 vehicle, static_cast<int>(outcome.status)));
+                              }
+                          });
     }
     if (m_poll.waiting(ctx.now))
     {
@@ -134,9 +154,13 @@ std::string TrunkShare::dump() const
 bool TrunkShare::on_open(HookCall& call)
 {
     UObject* trunk = call.self();
-    if (!m_running || !trunk || !call.get<bool>("Opened").value_or(false))
+    if (!m_running || !trunk)
     {
-        return false; // a failed pick runs as before
+        return false;
+    }
+    if (!call.get<bool>("Opened").value_or(false))
+    {
+        return on_failed_pick(trunk);
     }
     if (m_role == core::Role::Host)
     {
@@ -157,6 +181,24 @@ bool TrunkShare::on_open(HookCall& call)
         m_to_ask.push_back(vehicle);
         log_info(k_system, std::format("trunk of car {} opened here; asking the host for its loot", vehicle));
     }
+    return true;
+}
+
+// The alarm, the customer leaving and the trunk's money are the host's; only the failure panel shows here, on
+// the next tick.
+bool TrunkShare::on_failed_pick(UObject* trunk)
+{
+    const core::NetId vehicle = m_role == core::Role::Client && m_show ? replica_vehicle_of(trunk) : core::k_no_entity;
+    if (vehicle == core::k_no_entity)
+    {
+        return false;
+    }
+    const core::TrunkLootMsg* host = m_client.find(vehicle);
+    const core::TrunkFail fail =
+        host && !m_client.dirty(vehicle) ? core::fail_of(*host, read_trunk(trunk, vehicle)) : core::TrunkFail{};
+    m_fails.emplace_back(vehicle, fail);
+    log_info(k_system, std::format("lockpick failed on car {}'s trunk here; the host sets off the alarm{}", vehicle,
+                                   fail.items_cleared ? " and empties it" : ""));
     return true;
 }
 
@@ -342,6 +384,25 @@ core::ActionReply TrunkShare::on_lock(core::PlayerId from, core::NetId vehicle, 
     write_lock(trunk, merged);
     log_info(k_system, std::format("player {} picked at car {}'s trunk: {} picks left, {}", from, vehicle, merged.picks,
                                    merged.locked ? "locked" : "open"));
+    return core::ActionReply{};
+}
+
+core::ActionReply TrunkShare::on_fail(core::PlayerId from, core::NetId vehicle, std::span<const std::uint8_t> args)
+{
+    UObject* trunk = m_running && m_role == core::Role::Host ? host_trunk(vehicle) : nullptr;
+    const auto fail = core::decode_trunk_fail(args);
+    if (!fail)
+    {
+        return core::ActionReply{core::ActionStatus::BadArgs, {}, {}};
+    }
+    if (!trunk)
+    {
+        return core::ActionReply{core::ActionStatus::Denied, {}, {}};
+    }
+    const FailedPick done = fail_pick(trunk, fail->items_cleared);
+    log_info(k_system, std::format("player {} failed to pick car {}'s trunk; alarm {}, customer {}{}", from, vehicle,
+                                   done.alarm ? "on" : "not set", done.sent_home ? "sent home" : "not sent home",
+                                   fail->items_cleared ? ", items cleared" : ""));
     return core::ActionReply{};
 }
 
