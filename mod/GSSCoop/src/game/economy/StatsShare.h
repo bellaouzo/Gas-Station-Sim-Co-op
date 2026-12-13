@@ -34,8 +34,8 @@ class StatsShare final : public SyncSystem, public StatCreditSink
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     std::string dump() const override;
 
-    bool open_credit(core::PlayerId player) override; // host
-    void close_credit() override;                     // host
+    bool open_credit(std::vector<core::PlayerId> players, bool host_keeps) override; // host
+    void close_credit() override;                                                    // host
 
   private:
     void on_totals(SyncContext& ctx, const core::StationTotalsMsg& m);                        // client

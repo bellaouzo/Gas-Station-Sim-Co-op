@@ -1,6 +1,7 @@
 #include "StatCreditBook.h"
 
 #include <cmath>
+#include <utility>
 
 namespace gsscoop::core
 {
@@ -65,14 +66,16 @@ float held_value(std::uint8_t stat, float amount, float current)
     return current - amount;
 }
 
-bool StatCreditBook::open(PlayerId player, const StatValues& before)
+bool StatCreditBook::open(std::vector<PlayerId> players, bool host_keeps, const StatValues& before)
 {
-    if (m_open)
+    std::erase(players, k_no_player);
+    if (m_open || players.empty())
     {
         return false;
     }
     m_open = true;
-    m_player = player;
+    m_host_keeps = host_keeps;
+    m_players = std::move(players);
     m_before = before;
     m_hooked = {};
     return true;
@@ -85,7 +88,7 @@ bool StatCreditBook::on_add(std::uint8_t stat, float amount)
         return false;
     }
     m_hooked[stat] += amount;
-    return true;
+    return !m_host_keeps;
 }
 
 StatCreditBook::Closed StatCreditBook::close(const StatValues& after)
@@ -96,7 +99,8 @@ StatCreditBook::Closed StatCreditBook::close(const StatValues& after)
         return out;
     }
     m_open = false;
-    out.player = m_player;
+    out.players = std::exchange(m_players, {});
+    out.host_keeps = m_host_keeps;
     for (std::uint8_t stat = 0; stat < k_stat_count; ++stat)
     {
         if (station_stat(stat))
@@ -106,7 +110,16 @@ StatCreditBook::Closed StatCreditBook::close(const StatValues& after)
         float amount = m_hooked[stat];
         const auto& before = m_before[stat];
         const auto& now = after[stat];
-        if (before && now && std::isfinite(*now) && *now != *before)
+        const bool read = before && now && std::isfinite(*now);
+        if (m_host_keeps)
+        {
+            // Nothing was held, so the hooked adds are part of the rise.
+            if (read)
+            {
+                amount = *now > *before ? *now - *before : 0.f;
+            }
+        }
+        else if (read && *now != *before)
         {
             // A drop is a held add the game didn't make; only a rise is something to credit.
             if (*now > *before)

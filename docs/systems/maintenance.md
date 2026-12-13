@@ -153,7 +153,7 @@ What this settles for the mod:
 
 ### Garage repair
 
-In `garage.md`.
+In `garage.md`, including the lift's screens and the HUD (there is no repair timer in this build; the HUD's timer overlay is collapsed and never written) and, since 2026-12-12, the screens and the end of a job on clients (`LiftScreens`). The stats of a finished job go to the players who fixed its parts (`stats.md`, "Implemented: garage jobs").
 
 ## Hook points
 
