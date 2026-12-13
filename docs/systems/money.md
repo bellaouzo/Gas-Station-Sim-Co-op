@@ -1,6 +1,6 @@
 # Money & economy
 
-> **Status:** syncing (the shared wallet ships: protocol 3, `game/economy/MoneyShare`). Station stats sync through `StatsShare` (`stats.md`); the prologue loan's credits and timer follow the host (`game/economy/LoanShare`, "Credits and the prologue loan"); contract points don't sync yet; popularity follows the host through the field mirror. The doubled wallet on join is found and fixed (the session started before the save finished loading). Trace-pending: wages, loans taken from the bank tab, trunk loot on replica cars, two players spending at once, quest side effects of the mod's own `AddMoney`.
+> **Status:** syncing (the shared wallet ships: protocol 3, `game/economy/MoneyShare`). Station stats sync through `StatsShare` (`stats.md`); the prologue loan's credits and timer follow the host (`game/economy/LoanShare`, "Credits and the prologue loan"); loans from the PC's bank tab are taken by the host for any player and their deadline follows the host (`game/economy/BankLoanShare`, "Bank loans"); contract points don't sync yet; popularity follows the host through the field mirror. The doubled wallet on join is found and fixed (the session started before the save finished loading). Trace-pending: wages, trunk loot on replica cars, two players spending at once, quest side effects of the mod's own `AddMoney`.
 > **Sources:** `research/traces/2026-12-01_fuel-up-with-payment.log`, `2026-12-01_register-checkout.log`, `2026-12-01_register-checkout-params.log`, `2026-12-01_customer-visit-angry.log`, `2026-12-01_pc-order-and-delivery.log`, `research/probe/2026-12-01_reads_probe-*.log`, dump build `research/dumps/build-22000268-full` (headers and Blueprint bytecode). Builds on the money findings in `fuel.md`, `shop.md`, `orders.md`, `customers.md`, `workers.md`, `building.md` and `quests.md`.
 > **Needed by:** "Client wallet showed double the host's after joining", the popularity and station stats cards, wages (`workers.md`), loans.
 
@@ -30,8 +30,9 @@ Key findings:
 | `ABackMask`, `00_MaskBack_C` | native, BP | Car trunk. `AwardMoney(ChanceToGet, MinMoney, MaxMoney, out Money)` rolls loot money when a car spawns (RNG; `customers.md`); looting pays it into the wallet (Flow) |
 | `UTrafficManagerSubsystem` | native | Fuel sell price (`SetFuelSellPrice`; `fuel.md`) |
 | `UPC_OrderList` | native widget | `TryOrderProducts`: the money check and payment for orders, all native (`orders.md`) |
-| `UPC_BankTab`, `PC_Bank_WBP_C`, `ULoansDataAsset`, `FLoan{LoanAmount, PayOffAmount, TimeToPayBack, VolcanoAngerIncrease}` | native, BP | Loans: `RequestLoan`, `PickLoan`, `PayLoan`, called only from the bank tab Blueprint `PC_Bank_WBP_C` (read from the pak, see "Credits and the prologue loan"). Deadline is an `FTimeStruct` (`time.md`) |
+| `UPC_BankTab`, `PC_Bank_WBP_C`, `ULoansDataAsset` (`/Game/Economy/Loans_DA`), `FLoan{LoanAmount, PayOffAmount, TimeToPayBack, VolcanoAngerIncrease}` | native, BP | Loans: `RequestLoan`, `PickLoan`, `PayLoan`, called only from the bank tab Blueprint `PC_Bank_WBP_C`. What the natives do is read from the game's exe ("Bank loans") |
 | `Event_LoanPrologueEnd_C`, `WBP_LoanEvent_C` | BP | The uncle's loan deadline after quest 29 and its HUD timer ("Credits and the prologue loan") |
+| `Event_LoanEnd_C`, `DE_LoanBiker_C` | BP | The deadline of a bank loan (`PC_BankTab.EventClass`) and what happens when it runs out ("Bank loans") |
 | `UEmployeeShift` (`bAutopay`, `TryToPaySalary`), `UGSSFunctionLibrary:GetWorkCostPerHourClass` | native | Employee wages (`SALARIES` yield type). Native with no Blueprint caller (`workers.md`) |
 | `UAddMoneyGameAction` (`MoneyToAdd`) via `UActionManagerSubsystem:HandleAction(GameAction, Instigator)` | native | Money from game actions in data: objective `StartActions` / `FinishActions` (`quests.md`) and upgrade actions (`building.md`). No Blueprint calls `HandleAction` |
 | `UMoneyTransferEvent`, `Event_MoneyTransfer_C` (`Amount`, `FromLevelName`, `TargetLevelName`) | native, BP | Money moved between maps (DLC maps); pays with `AddMoney`, ticks on game minutes. Out of scope for now |
@@ -45,8 +46,8 @@ Key findings:
 |---|---|---|---|
 | `AGSSPlayerState.ItemInventory` (0x320) `.money` (0x134) | float | **The wallet.** One per player state, so each machine has its own. The same component also holds the warehouse stock (`shop.md`) | `AddMoney`, `SubtractMoney`, native purchases (`TryOrderProducts`), save load |
 | `AGSSPlayerState.ContractPoints` (0x32C) | float | Secondary currency (DLC features *(hypothesis)*) | `AddContractPoints` (tech tree `PayCost`) |
-| `AGSSPlayerState` credits (not reflected; probably the float at 0x360, *hypothesis*) | float | **Loan balance**, negative while owed. Only `GetCredits` / `AddCredits` reach it | `AddCredits` (quests 29 and 32), `PayLoan`, save load |
-| `AGSSPlayerState.LastLoanVolcanoAngerIncrease` | int32 | Loan side effect (DLC) | loans |
+| `AGSSPlayerState` credits (not reflected; the float at 0x360, read from the exe's `GetCredits`) | float | **Loan balance**, negative while owed. Only `GetCredits` / `AddCredits` / `PayLoan` reach it | `AddCredits` (quests 29 and 32, `RequestLoan`, the loan biker), `PayLoan`, save load |
+| `AGSSPlayerState.LastLoanVolcanoAngerIncrease` (0x328) | int32 | The taken loan's `VolcanoAngerIncrease`; only the loan biker's DLC 7 widget reads it | `RequestLoan` |
 | save `FPlayerSave.TotalMoney` (+0x18), `SavedInventory.money` (+0x28 +0x20), `Credits`, `ContractPoints` | float | **Saved wallet**, one player per save (`save.md`) | game save |
 | `AGSSGameState.CashMoney` (0xA44), `FuelEarnedMoney` (0xA48), `FuelSpendMoney` (0xA4C), `GarageMoney` (0xA50) | float | Station totals per income kind (also in `FGameStateSave`) | `AddCashMoney`, `AddFuelMoney`, `AddGarageMoney` |
 | `URenownPopularity.RenownProgress` (0x60), `RenownLevel` (0x78) | int32 | Popularity, on `URenownSubsystem.RenownPopularity`. `AGSSGameState.HappyAmount` / `PopularityLevel` stay 0 and 1 at runtime (legacy) | `UpdateHappyAngry`, then `OnHappyAngryUpdated`, `OnHappyAngryPopularityLevelUp` |
@@ -125,7 +126,9 @@ Native only (no Blueprint caller): `TryOrderProducts`, `UPC_FuelOrder:TryOrderFu
 | `PC_OrderList:TryOrderProducts`, `UPC_FuelOrder:TryOrderFuel`, building purchases | pre | **Client (later):** block and send the owning system's request (`orders.md`, `fuel.md`, `building.md`). Native calls from widget C++ can't be blocked; block the Blueprint button handler instead (ADR 0002) |
 | `UActionManagerSubsystem:HandleAction` (N) | pre | **Client:** block game actions that change shared state (including `UAddMoneyGameAction`). Called from C++ only, so the hook may never fire; the objective or upgrade that triggers it must be host-only instead (`quests.md`) |
 | `UEmployeeShift:TryToPaySalary`, `RecievePassiveIncome` | pre | **Client:** block (host-only economy). All native, so the hooks may not fire; the host's wallet watcher still catches the money |
-| `PC_Bank_WBP_C:OnPayLoan_Event`, `PC_Bank_WBP_C:CustomEvent_0` | block (client) | **Used** (`LoanShare`): the Blueprint callers of the native `PC_BankTab:PayLoan` / `RequestLoan`. Paying goes to the host (action 180); a new loan is refused |
+| `PC_Bank_WBP_C:OnPayLoan_Event`, `PC_Bank_WBP_C:CustomEvent_0` | block (client) | **Used** (`LoanShare`, `BankLoanShare`): the Blueprint callers of the native `PC_BankTab:PayLoan` / `RequestLoan`. Paying goes to the host (action 180), and so does a new loan (action 181) |
+| `Event_LoanEnd_C:CustomEvent_0` | block (client) | **Used** (`BankLoanShare`): the bank loan's minute tick, so a client's copy never counts down or sends the biker |
+| `DE_LoanBiker_C:ExecuteUbergraph_DE_LoanBiker` | pre and post (client) | **Used** (`LoanShare`): any wallet change the biker makes on a client is undone |
 
 ## Authority plan
 
@@ -141,6 +144,7 @@ Native only (no Blueprint caller): `TryOrderProducts`, `UPC_FuelOrder:TryOrderFu
 | Wages, loans, passive income, `UAddMoneyGameAction` | **host** | Blocked locally; the money arrives as `MoneyState` |
 | Credits (prologue loan) | **host** (`LoanShare`) | Copy `LoanState`; undo their own changes; pay through the host (action 180) |
 | Loan deadline (`Event_LoanPrologueEnd_C`) and its outcome | **host** | Minute tick blocked; time copied from `LoanState`; finished when the host's ends |
+| Bank loans: taking one, its deadline (`Event_LoanEnd_C`) and the biker | **host** (`BankLoanShare`) | Ask the host (action 181); copy `BankLoanState`, spawning the event if missing; minute tick blocked; finished when the host's ends; no biker |
 | Contract points | **host** (same model as money) | Field mirror of `AGSSPlayerState.ContractPoints` (low priority, DLC) |
 | Saving the wallet | **host save only** (`FPlayerSave` of the host) | The client's own saves are set aside on join (`game/session/ClientSaves`) |
 
@@ -179,7 +183,7 @@ In the prologue the uncle lends the station 5000 as **credits**, a second balanc
 
 Sources: the objective and event bytecode in `research/extracted/Game/` (`Quests/MainQuestLine/Quest_29_PhoneCall2` to `Quest_32_PhoneCall3`, `Blueprints/Events/Events/Event_LoanPrologueEnd`); three widgets the dump never loaded, read from the pak with `kdis.py`: `PC_Bank_WBP` (`/Game/NewUI/PC/PcInnerTabs/Services/`), `Pay_Off_Request_Loan_WBP` (`/Game/NewUI/PC/PcInnerTabs/Bank/`) and `WBP_LoanEvent` (`/Game/Blueprints/Events/`); headers `GSS2.hpp` and `UHTHeaderDump/GSS2/Public/GSSPlayerState.h`, `PC_BankTab.h`, `Loan.h`. No trace has a loan yet.
 
-**Credits.** `GetCredits()` and `AddCredits(Credits)` are the only way in: the field isn't reflected. `AGSSPlayerState` is 0x368 bytes and its reflected fields end at 0x360, so it is probably the float at 0x360 *(hypothesis)*. The save keeps it as `FPlayerSave.Credits` (+0x1C). It is negative while the loan is owed. `OnCharacterCreditsDelegate(CharacterCredits)` (0x340) carries the new value; `AddCredits` presumably broadcasts it *(hypothesis; quest 31 counts through it)*.
+**Credits.** `GetCredits()` and `AddCredits(Credits)` are the only way in: the field isn't reflected. It is the float at 0x360 (the exe's `GetCredits` returns it, see "Bank loans" for how the natives were read). The save keeps it as `FPlayerSave.Credits` (+0x1C). It is negative while the loan is owed. `AddCredits` adds to it and broadcasts `OnCharacterCreditsDelegate(CharacterCredits)` (0x340) with the new value.
 
 | Who | What it does with the credits |
 |---|---|
@@ -189,7 +193,7 @@ Sources: the objective and event bytecode in `research/extracted/Game/` (`Quests
 | Q32 `MainGame_Q_32_O_01_PhoneCall3_C:FinishObjective` (override) | `AddMoney(PRODUCTS, 0, GetCredits() + 5000, false, Normal, NOT_RELEVANT)`, then `AddCredits(-GetCredits())`. Paid in full the wallet gets 5000 back, unpaid it gets nothing: the uncle returns what was paid |
 | `PC_Bank_WBP_C` (child of `UPC_BankTab`) | `Refresh` shows Pay while the credits aren't 0 and Request when they are. `OnPayLoan_Event(Value)` calls the native `PC_BankTab:PayLoan(Value)`, then `Refresh`. `CustomEvent_0(LoanAmount)` (its `OnLoanRequested`) calls `PC_BankTab:RequestLoan`. Pay is offered only when the wallet holds more than 0 |
 | `Pay_Off_Request_Loan_WBP_C` | The pay dialog: slider up to `min(GetMoney(), abs(GetCredits()))`; Pay all sends `abs(GetCredits())`. Both go out through its `OnPayLoan` delegate to `OnPayLoan_Event` |
-| `GSSPlayerState:PayLoan(HowMuchDoYouWantToPay, out HowMuchYouPaid)` | Native. Most likely what `PC_BankTab:PayLoan` calls: takes the money and adds it to the credits *(hypothesis; the native bodies are unread)* |
+| `GSSPlayerState:PayLoan(HowMuchDoYouWantToPay, out HowMuchYouPaid)` | Native (read from the exe). Pays `min(money, asked)`: `AddMoney` with the negative amount, the credits rise by it and `OnCharacterCreditsDelegate` fires; a payment of the whole debt sets them to exactly 0. `PC_BankTab:PayLoan` calls it, then finishes the running `EventClass` event (the bank loan's) when the credits are 0 and writes the debt into `DebtAmmount` |
 | `WBP_LoanEvent_C:UpdateTimeProgress(TimeStruct)` | The HUD timer: `$ -credits` and the time left as hours (`Days * 24 + Hours`) and minutes. Redrawn only by the event's minute tick |
 
 **The deadline, `Event_LoanPrologueEnd_C`** (child of `Event_BP_C`, a `UGSSEvent`):
@@ -206,17 +210,64 @@ Runs with `[Sharing] ShareMoney`. Pure logic in `core/sync/LoanSync` (`LoanHost`
 - **Host:** four times a second it reads `GetCredits` on the local controller's player state and `GetCurrenTime` of the `Event_LoanPrologueEnd_C` in `ActiveEvents`, and broadcasts `LoanState` (type 33: f32 credits, bool timer, `EventClock` left) when the credits move by 0.01 or more, the timer starts or stops, or a minute passes. Joiners get one too.
 - **Client credits:** after each `LoanState`, and four times a second, it compares its `GetCredits` with the host's and calls `AddCredits` with the difference, so `OnCharacterCreditsDelegate` listeners (quest 31, the HUD timer) see the host's value. A change its own game made (quest 29 or 32 finishing here) is undone the same way and logged; nothing is ever reported to the host. The bank tab (`PC_Bank_WBP_C:Refresh`) and the timer widget are redrawn after each change.
 - **Paying:** a client's `PC_Bank_WBP_C:OnPayLoan_Event` is blocked and its `Value` sent as action 180 (f32 amount). The host caps it at the debt and its wallet (`loan_payment`), calls its own `GSSPlayerState:PayLoan`, and then does by hand whatever that left undone of "money out, credits in" (`loan_pay_fix`: `SubtractMoney(LOAN, ..., bTrackEconomy true)` and/or `AddCredits`), so the payment lands once whatever the native function covers. The money reaches clients as `MoneyState`, the credits as `LoanState`. The reply carries the amount the credits rose by.
-- **New loans:** a client's `PC_Bank_WBP_C:CustomEvent_0` (`RequestLoan`) is blocked with the toast "Only the host can take a loan in co-op.": the loan's money would reach the shared wallet through `MoneyDelta` while the debt stayed on the client.
+- **New loans:** taken by the host for the client ("Bank loans").
+- **The loan biker:** a client's `DE_LoanBiker_C` (the prologue event's `FinishEvent` can show it here) would pay the debt out of its own wallet with `PayLoan`, which `MoneyShare` would forward on top of the host's biker. A pre and post hook on its ubergraph, latent parts included, undoes any wallet change it makes, like quest 32's.
 - **Deadline:** a client's `Event_LoanPrologueEnd_C:CustomEvent` (the minute tick) is blocked, so its copy never counts down or ends by itself. While the host's timer runs, the client sets its copy's time with `SetCurrenTime` whenever days, hours or minutes differ, and redraws the widget. When the host's timer has been off for 3 s (`LoanClient::k_finish_grace`) and a copy still runs here, it calls the copy's `FinishEvent`, which removes the widget, broadcasts `OnLoanEventTimeRunsOut` locally and shows the loan biker under the same conditions as on the host (the credits already match).
 - **Quest 32's money:** a client running `MainGame_Q_32_O_01_PhoneCall3_C:FinishObjective` would pay `credits + 5000` into its own wallet, which `MoneyShare` would forward as a `MoneyDelta` on top of the host's own payment. A pre and post hook on that function reads the wallet around it and takes any change back before the wallet sync sees it.
 - **What it assumes of the quest sync:** the loan event is spawned on each client by the quest sync (quest 29's `SpawnEventGameAction`, or `EventShare`'s `SpawnEvent`); `LoanShare` never spawns it and only logs `the host's loan timer runs (...), but this game has no loan event` when it is missing. The host runs quest 29's and 32's finish overrides once for the station, whoever triggered them. A client's own run of those overrides is harmless (credits undone, quest 32's money taken back).
-- Log lines (subsystem `loan`, category money): host `the loan timer runs: 6h 00m left, credits -5000.00`, `player N paid X of the loan (PayLoan said P; by hand: money M, credits C); credits Y`, `the loan timer ended, credits Y`; client `sharing the host's loan: credits X, timer ...`, `following the host's loan timer: Hh MMm left`, `asked the host to pay X of the loan`, `the host took X of the loan`, `this game changed the credits to X; set back to the host's Y`, `quest 32 paid +X here; taken back, the host's quest pays the shared wallet`, `the host's loan timer ended; ending this game's`, `a loan request was skipped; only the host can take a loan`.
+- Log lines (subsystem `loan`, category money): host `the loan timer runs: 6h 00m left, credits -5000.00`, `player N paid X of the loan (PayLoan said P; by hand: money M, credits C); credits Y`, `the loan timer ended, credits Y`; client `sharing the host's loan: credits X, timer ...`, `following the host's loan timer: Hh MMm left`, `asked the host to pay X of the loan`, `the host took X of the loan`, `this game changed the credits to X; set back to the host's Y`, `quest 32 changed the wallet by +X here; undone, the host's copy changes the shared wallet` (or `the loan biker changed ...`), `the host's loan timer ended; ending this game's`.
 
 Open:
-- [ ] `GSSPlayerState:PayLoan` does both halves? The host log's `by hand: money 0.00, credits 0.00` says yes; anything else names the half it missed.
-- [ ] `AddCredits` broadcasts `OnCharacterCreditsDelegate`? If the client's quest 31 progress stays at 0 while the credits copy, it doesn't, and the client needs a call to the delegate's listeners.
+- [x] `GSSPlayerState:PayLoan` does both halves? Yes, read from the exe. The host log should say `by hand: money 0.00, credits 0.00`.
+- [x] `AddCredits` broadcasts `OnCharacterCreditsDelegate`? Yes, read from the exe.
 - [ ] Is the host's finished loan event gone from `ActiveEvents` at once? If not, the host keeps sending the timer and clients keep theirs.
-- [ ] Loans taken from the bank tab after the prologue (`RequestLoan`, `EventClass`, `LastLoanVolcanoAngerIncrease`): only the host can take one; their own deadline event isn't mapped.
+- [x] Loans taken from the bank tab after the prologue: mapped and shared, "Bank loans".
+
+### Bank loans
+
+After the prologue the PC's bank tab lends money on its own terms. Sources: `Event_LoanEnd`, `Loans_DA`, `DE_LoanBiker`, `PC_Bank_WBP` and `Pay_Off_Request_Loan_WBP` exported from the pak with `tools/AssetExport` (`research/extracted/Game/`), and the native functions read from the game's exe (`GSS2-Win64-Shipping.exe`, Steam build 22000268): each class's name table pairs a function name with its exec thunk (`execRequestLoan` is at the address the object dump lists for `PC_BankTab:RequestLoan`), and the bodies were disassembled with capstone. No trace has a bank loan yet.
+
+**The loans** (`/Game/Economy/Loans_DA`, `PC_BankTab.Loans`):
+
+| `LoanAmount` | `PayOffAmount` | `TimeToPayBack` | `VolcanoAngerIncrease` |
+|---|---|---|---|
+| 100 | 200 | 8 h | 10 |
+| 250 | 450 | 12 h | 15 |
+| 500 | 800 | 16 h | 25 |
+| 1000 | 1400 | 24 h | 40 |
+| 2000 | 2500 | 36 h | 60 |
+
+**Taking one.** The Request button shows only while the credits are 0 (`PC_Bank_WBP_C:Refresh`). It opens `Pay_Off_Request_Loan_WBP_C:SetupRequestingLoan(Loans.Loans)`, one button per loan labelled `Conv_FloatToString(LoanAmount)`. Pressing one broadcasts `OnLoanSelected(text)`, which calls the native `PC_BankTab:PickLoan(text)`: `Loans:GetLoan` into `SelectedLoan`, then `ShowValueToReturn` writes the pay-off into the dialog. Accept (while nothing is owed) broadcasts `OnLoanRequested("")` to `PC_Bank_WBP_C:CustomEvent_0`, which calls `PC_BankTab:RequestLoan("")` and `Refresh`. The string is never used; the loan is `SelectedLoan`.
+
+`PC_BankTab:RequestLoan` (native, from the exe), in order:
+1. Returns at once unless `SelectedLoan.LoanAmount > 0`. It does not check the credits.
+2. An analytics event (`money_loaned`, `amount`).
+3. The owning player's `PlayerState`, cast to `AGSSPlayerState`; without one it skips to step 8.
+4. `AddMoney(LOAN, Quantity, LoanAmount, bTrackEconomy true, Normal, NOT_RELEVANT)`.
+5. `AddCredits(-PayOffAmount)`.
+6. `LastLoanVolcanoAngerIncrease = VolcanoAngerIncrease`.
+7. `GSSFunctionLibrary::SpawnEvent(owner, {EventClass, bIsEventEnabled false, CurrentTime = TimeToPayBack, MaxTime 0})`. `EventClass` is `Event_LoanEnd_C`.
+8. `DebtAmmount:SetText(abs(GetCredits()))`, with no null check, then plays `PC_Bank_Cue` and clears `SelectedLoan`.
+
+**The deadline, `Event_LoanEnd_C`** (child of `Event_BP_C`): `InitializeEventWorld` sets its time to 1 day and continues as `InitializeEvent`, which binds `GSSGameState.OnGameTimeUpdated` to `CustomEvent_0` and shows `WBP_LoanEvent_C` (kept in `NewVar_0`, the same widget as the prologue's: `$ -credits` and the time left). Whether `SpawnEvent` runs `InitializeEventWorld` after setting `TimeToPayBack`, so every bank loan gets 24 h, is open *(hypothesis: it keeps `TimeToPayBack`; the trace below settles it)*. Each game minute `CustomEvent_0` counts down by one minute and redraws; when days, hours and minutes are all <= 0 it calls `GSSGameState:AddEventDisplay(DE_LoanBiker_C)` and `FinishEvent`, otherwise it finishes once `GetCredits() >= 0`. `FinishEvent` removes the widget and unbinds; unlike the prologue's it broadcasts nothing. Paying the whole debt through the bank tab finishes the event at once (`PC_BankTab:PayLoan`).
+
+**The biker, `DE_LoanBiker_C`** (`InitializeEventDisplay`): if the credits are negative it streams in `Biker_Sequencer` and `BikerDecals`, plays the biker sequence with the player's input off, `PayLoan(-credits)` (takes what the wallet holds), `UpdateHappyAngry(-100)`, then `AddCredits(-credits)` (the rest of the debt is forgiven) and shows `WBP_MagazineThief_C` with the amount taken. On the DLC 7 island it also plays the angry volcano and shows `LastLoanVolcanoAngerIncrease`.
+
+#### Implemented: bank loans (`game/economy/BankLoanShare`)
+
+Runs with `[Sharing] ShareMoney`, next to `LoanShare`, which still carries the credits (`LoanState`) and every payment (action 180: the payment is credit based, so bank loans need nothing new). Pure logic in `core/sync/BankLoanSync` (`find_loan`, `loan_refusal`, `BankLoanHost`, `BankLoanClient`) and the shared `LoanTimer` in `core/sync/LoanSync`, tests in `mod/tests/test_bank_loan.cpp`.
+- **A client takes a loan:** its `PC_Bank_WBP_C:CustomEvent_0` is blocked, so its `RequestLoan` never runs and nothing reaches its wallet. The tab's `SelectedLoan.LoanAmount` (set by its own `PickLoan`) goes to the host as action 181 (f32 amount). The host refuses when its credits aren't 0, a bank loan event already runs, or the amount isn't in its `Loans_DA`. Otherwise it makes a `PC_Bank_WBP_C` that is never shown (`WidgetBlueprintLibrary:Create` with its own controller as owner, which binds `DebtAmmount`), sets its `SelectedLoan` to the host's own list entry and calls its `RequestLoan("")`. The game then pays the loan into the host's wallet, books the debt and spawns the deadline as if the host had taken it, and `MoneyState`, `LoanState` and `BankLoanState` take it to everyone. The reply carries what the wallet got; a refusal shows the client "The host could not take the loan."
+- **Host timer:** four times a second it reads `GetCurrenTime` of the `Event_LoanEnd_C` in `ActiveEvents` and broadcasts `BankLoanState` (type 187: bool timer, `EventClock` left) when it starts, stops or a minute passes. Joiners get one too.
+- **Client timer:** `Event_LoanEnd_C:CustomEvent_0` is blocked, so its copy never counts down, never sends the biker and never ends by itself. When the host's timer runs and there is no copy here, it spawns one with `GSSFunctionLibrary:SpawnEvent` (again at most every 5 s if that fails), then sets its time with `SetCurrenTime` whenever days, hours or minutes differ and redraws the widget. The widget is also redrawn when the credits change, so a payment shows before the next minute. When the host's timer has been off for 3 s, the copy's `FinishEvent` runs. A copy from the client's own save is ended the same way.
+- **Deadline outcome:** the biker runs on the host only. Its payment and forgiven debt reach clients as `MoneyState` and `LoanState`, its popularity loss through the field mirror. Clients don't see the cutscene.
+- Log lines (subsystem `loan`): host `the bank loan timer runs: 8h 00m left`, `player N took the bank loan of 100.00 (pay back 200.00 in 8h 00m): money +100.00, credits -200.00, deadline event running`, `player N asked for a bank loan of X; not taken: a loan is still owed`, `the bank loan timer ended`; client `asked the host for the bank loan of 100.00`, `the host took the bank loan; the wallet got 100.00`, `the host's bank loan timer runs: 8h 00m left`, `started the host's bank loan timer here: 8h 00m left`, `following the host's bank loan timer: 7h 59m left`, `the host has no bank loan timer`, `the host's bank loan timer ended; ending this game's`.
+
+Open:
+- [ ] `RequestLoan` on a tab that is never shown works like on the PC's own tab (owning player, `DebtAmmount` bound by `Create`)? The host log's `money +100.00, credits -200.00, deadline event running` says yes.
+- [ ] The host's deadline is `TimeToPayBack` or 1 day (`SpawnEvent` and `InitializeEventWorld`)? The client copies whichever it is.
+- [ ] `SpawnEvent` on a client shows the widget and keeps the copy in `ActiveEvents`, as `EventShare`'s sandstorm does.
+- [ ] The host hears `PC_Bank_Cue` when a client's loan is taken.
+- [ ] **Trace: a bank loan on the host** (`research/traces/2026-12-12_bank-loan.log`). Single player or host, after the prologue, credits 0. GSSTracer `[Params] Functions`: `:RequestLoan;:PickLoan;:PayLoan;:AddMoney;:AddCredits;:SpawnEvent;:InitializeEvent;:InitializeEventWorld;:SetCurrenTime;:AddEventDisplay;:FinishEvent`. F3 baseline at the PC, then F2: open the bank tab, take the 100 loan, close the PC, F2. Read the timer on the HUD. Second recording: pay 50 back on the bank tab. Third: wait until the timer runs out (sleep if needed) and record the biker. Answers the deadline (the `SetCurrenTime` after `SpawnEvent`), the 8 h vs 24 h question and what the biker takes.
 
 ### Remaining state
 
@@ -245,7 +296,7 @@ Join-in-progress needs `MoneyState` (shipped) and the field mirror snapshot.
 - [x] Client's own saved money: kept untouched. `game/session/ClientSaves` backs up the client's world saves on join and puts them back on leave and before the next map loads.
 - [x] **Trace: doubled wallet on join.** Candidate 2: the session started before the save finished loading (see above). Check after the fix: no `AddMoney` on the host right after `player N joined`.
 - [ ] **Trace: wages** (blocks the wages card). See `workers.md` "Trace: wages": watch `UEmployeeTask:WorkTime`, `EmployeeShift:TryToPaySalary`, `GSSPlayerState:SubtractMoney`, `GSSPlayerState:AddMoney`, and read the wallet before and after each game hour.
-- [ ] **Trace: a loan from the bank tab** (the prologue loan is mapped below). PC, bank tab: take the smallest loan, pay part back, then let the deadline pass. Watch `PC_BankTab:RequestLoan`, `PickLoan`, `PayLoan`, `GSSPlayerState:PayLoan`, `AddMoney`, `SubtractMoney` and `GlobalEventSubsystem` loan delegates; read `LastLoanVolcanoAngerIncrease`. Answers where the loan state lives, so it can be mirrored.
+- [x] **Where does a bank loan live?** The credits, `LastLoanVolcanoAngerIncrease` and an `Event_LoanEnd_C`, read from the exe and the pak ("Bank loans"). The remaining trace is listed there.
 - [ ] **Trace: two players spending at once** (blocks the order request sync, `orders.md`). Shared wallet just above one order's price. Both players place that order on their own PC in the same second. Watch `PC_OrderList:TryOrderProducts` on both and the `MoneyDelta` / `MoneyState` lines. Answers whether the wallet goes negative or one order is refused while its goods still arrive.
 - [ ] **Trace: trunk loot on a replica car** (blocks trunk loot sync, `customers.md`). Client, `ShareCustomers` on: lockpick a host customer's trunk. Watch `BackMask:AwardMoney`, `InventoryComponent:AddMoneyInventory`, `GSSPlayerState:AddMoney` (amount) on the client, and the host's `MoneyDelta` line. Answers whether the client pays its own roll.
 - [ ] **Trace: quest side effects of the mod's `AddMoney`.** Client with an active "earn money" objective; have the host sell once. Watch `QuestChallengeManager:StatUpdated` and `StatKeeper:AddValue` on the client. Answers whether applying `MoneyState` advances client quests.
@@ -271,5 +322,7 @@ Join-in-progress needs `MoneyState` (shipped) and the field mirror snapshot.
 - Headers (`research/dumps/build-22000268-full/CXXHeaderDump/`):
   - `GSS2.hpp`: `AGSSPlayerState`, `AGSSGameState`, `UGSSFunctionLibrary`, `UInventoryComponent`, `UEconomyTracker`, `UEconomyTrackingSubsystem`, `UStatKeeper`, `UAddMoneyGameAction`, `UActionManagerSubsystem`, `UMoneyTransferEvent`, `UPC_BankTab`, `ULoansDataAsset`, `UEmployeeShift`, `UGlobalEventSubsystem`, structs `FPlayerSave`, `FGameStateSave`, `FSavedInventory`, `FLoan`, `FGSSStatHolder`
   - `GSS2_enums.hpp`: `EEconomyDetailedYieldType`, `EEconomyGeneralYieldType`, `EMoneyType`, `EEconomyType`, `ERenown_Reasons`
-- Code: `mod/GSSCoop/src/game/economy/MoneyShare.cpp`, `LoanShare.cpp`, `core/sync/LoanSync.cpp`, `Wallet.cpp`, `core/sync/MoneySync.cpp`, `game/CoopJoin.cpp` (`in_game_world`), `game/shop/checkout/RemoteCheckout.cpp`
+- Pak exports (`research/extracted/Game/`, `tools/AssetExport`): `Blueprints/Events/Events/Event_LoanEnd`, `Economy/Loans_DA`, `Blueprints/Events/EventsDisplay/DE_LoanBiker`, `NewUI/PC/PcInnerTabs/Services/PC_Bank_WBP`, `NewUI/PC/PcInnerTabs/Bank/Pay_Off_Request_Loan_WBP`, `Blueprints/Events/WBP_LoanEvent`
+- Exe (`GSS2-Win64-Shipping.exe`, build 22000268, capstone): `PC_BankTab::RequestLoan`, `PC_BankTab::PayLoan`, `AGSSPlayerState::PayLoan`, `AddCredits`, `GetCredits`, `GSSFunctionLibrary::SpawnEvent` (found through the exec thunks in the native name tables)
+- Code: `mod/GSSCoop/src/game/economy/MoneyShare.cpp`, `LoanShare.cpp`, `BankLoanShare.cpp`, `core/sync/LoanSync.cpp`, `core/sync/BankLoanSync.cpp`, `Wallet.cpp`, `core/sync/MoneySync.cpp`, `game/CoopJoin.cpp` (`in_game_world`), `game/shop/checkout/RemoteCheckout.cpp`
 - Related docs: `fuel.md`, `shop.md`, `orders.md`, `customers.md`, `workers.md`, `building.md`, `quests.md`, `save.md`, `time.md`

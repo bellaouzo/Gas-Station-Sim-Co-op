@@ -23,6 +23,7 @@
 #include "game/customers/WorkerPlans.h"
 #include "game/customers/WorkerShare.h"
 #include "game/customers/WorkerStats.h"
+#include "game/economy/BankLoanShare.h"
 #include "game/economy/ChartShare.h"
 #include "game/economy/ClockShare.h"
 #include "game/economy/LoanShare.h"
@@ -171,6 +172,7 @@ class SyncSystems
     PlayerActions m_actions;
     MoneyShare m_money;
     LoanShare m_loan{m_actions, m_notices};
+    BankLoanShare m_bank_loan{m_actions, m_notices};
     StatsShare m_stats;
     ChartShare m_charts;
     ClockShare m_clock;

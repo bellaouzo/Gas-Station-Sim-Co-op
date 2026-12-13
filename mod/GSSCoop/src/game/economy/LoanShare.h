@@ -49,8 +49,7 @@ class LoanShare final : public SyncSystem
     void follow_credits();
     void follow_timer();
     bool block_pay(HookCall& call);
-    bool block_request();
-    void guard_money(bool after);
+    void guard_money(bool after, const char* what);
     void send_requests(SyncContext& ctx);
 
     bool client() const { return m_running && m_role == core::Role::Client; }

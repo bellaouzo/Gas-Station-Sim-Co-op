@@ -117,6 +117,7 @@ add_executable(GSSCoopTests
     test_lossy_transport.cpp
     test_garage.cpp
     test_loan.cpp
+    test_bank_loan.cpp
     test_vehicle_fuel.cpp
     test_key_buy.cpp
     test_key_pickup.cpp
@@ -150,6 +151,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/SessionWorld.cpp"
     "${COOP_SRC}/core/session/WorldTransfer.cpp"
     "${COOP_SRC}/core/sync/Authority.cpp"
+    "${COOP_SRC}/core/sync/BankLoanSync.cpp"
     "${COOP_SRC}/core/sync/BeltStall.cpp"
     "${COOP_SRC}/core/sync/BuildingSync.cpp"
     "${COOP_SRC}/core/sync/CarWashSync.cpp"

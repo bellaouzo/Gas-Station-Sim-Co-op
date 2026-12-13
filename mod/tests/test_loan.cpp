@@ -137,3 +137,11 @@ TEST(loan_state_message_round_trip)
     CHECK(!state(k_max_credits * 2.f, false).valid());
     CHECK(!state(0.f, true, -1).valid());
 }
+
+TEST(loan_time_left_is_never_negative)
+{
+    const EventClock left = loan_time_left(EventClock{-1, 5, -3, std::numeric_limits<float>::quiet_NaN()});
+    CHECK(left == (EventClock{0, 5, 0, 0.f}));
+    CHECK(loan_clock_text(EventClock{1, 6, 5, 0.f}) == "30h 05m");
+    CHECK(loan_clock_text(EventClock{}) == "0h 00m");
+}

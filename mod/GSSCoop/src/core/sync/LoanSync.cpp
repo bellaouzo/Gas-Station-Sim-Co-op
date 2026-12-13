@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 
 namespace gsscoop::core
 {
@@ -72,6 +73,20 @@ LoanPayFix loan_pay_fix(float paid, float money_before, float money_after, float
     return {paid, paid};
 }
 
+EventClock loan_time_left(EventClock left)
+{
+    left.days = std::max(left.days, 0);
+    left.hours = std::max(left.hours, 0);
+    left.minutes = std::max(left.minutes, 0);
+    left.time_of_day = std::isfinite(left.time_of_day) ? left.time_of_day : 0.f;
+    return left;
+}
+
+std::string loan_clock_text(const EventClock& left)
+{
+    return std::format("{}h {:02}m", left.days * 24 + left.hours, left.minutes);
+}
+
 std::optional<LoanStateMsg> LoanHost::observe(const LoanStateMsg& now)
 {
     if (m_sent && same_credits(m_sent->credits, now.credits) && m_sent->timer == now.timer &&
@@ -83,12 +98,41 @@ std::optional<LoanStateMsg> LoanHost::observe(const LoanStateMsg& now)
     return now;
 }
 
-void LoanClient::on_state(const LoanStateMsg& state, double now)
+void LoanTimer::on_state(bool timer, const EventClock& left, double now)
 {
-    if (!state.timer && (!m_host || m_host->timer))
+    if (!timer && (!m_known || m_timer))
     {
         m_no_timer_since = now;
     }
+    m_known = true;
+    m_timer = timer;
+    m_left = left;
+}
+
+LoanTimer::Step LoanTimer::step(const std::optional<EventClock>& local_left, double now) const
+{
+    if (!m_known)
+    {
+        return Step::None;
+    }
+    if (m_timer)
+    {
+        if (!local_left)
+        {
+            return Step::Missing;
+        }
+        return same_time(*local_left, m_left) ? Step::None : Step::Follow;
+    }
+    if (local_left && now - m_no_timer_since >= k_finish_grace)
+    {
+        return Step::Finish;
+    }
+    return Step::None;
+}
+
+void LoanClient::on_state(const LoanStateMsg& state, double now)
+{
+    m_timer.on_state(state.timer, state.left, now);
     m_host = state;
 }
 
@@ -99,27 +143,6 @@ std::optional<float> LoanClient::credit_fix(float local) const
         return std::nullopt;
     }
     return m_host->credits - local;
-}
-
-LoanClient::TimerStep LoanClient::timer(const std::optional<EventClock>& local_left, double now) const
-{
-    if (!m_host)
-    {
-        return TimerStep::None;
-    }
-    if (m_host->timer)
-    {
-        if (!local_left)
-        {
-            return TimerStep::Missing;
-        }
-        return same_time(*local_left, m_host->left) ? TimerStep::None : TimerStep::Follow;
-    }
-    if (local_left && now - m_no_timer_since >= k_finish_grace)
-    {
-        return TimerStep::Finish;
-    }
-    return TimerStep::None;
 }
 
 } // namespace gsscoop::core
