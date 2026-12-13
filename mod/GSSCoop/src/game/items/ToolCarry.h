@@ -61,6 +61,7 @@ class ToolCarry final : public SyncSystem
     static constexpr double k_rescan_interval = 1.0;
 
     void on_carry(SyncContext& ctx, core::PlayerId from, const core::ToolCarryMsg& msg);
+    void send_local(SyncContext& ctx);
     void read_local(RC::Unreal::UObject* pawn, double now);
     void read_use(RC::Unreal::UObject* pawn, RC::Unreal::UObject* tool);
     void show(RC::Unreal::UWorld* world, core::PlayerId id, Copy& copy, double now);
@@ -71,7 +72,9 @@ class ToolCarry final : public SyncSystem
 
     const PuppetManager& m_puppets;
     core::ToolReporter m_reporter;
-    core::ToolBoard m_board; // host
+    core::ToolBoard m_board;                 // host
+    core::StreamSet<core::PlayerId> m_relay; // host: what it passed on for each player
+    core::SeqGate<core::PlayerId> m_newest;
     core::ToolCarryMsg m_local;
     RC::Unreal::FWeakObjectPtr m_local_tool;
     std::vector<RC::Unreal::FWeakObjectPtr> m_local_meshes;

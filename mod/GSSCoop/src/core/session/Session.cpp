@@ -265,6 +265,13 @@ void Session::client_receive(Message& msg)
     }
 }
 
+bool Session::has_player(PlayerId id) const
+{
+    return active() && id != k_no_player &&
+           (id == m_local_id ||
+            std::any_of(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; }));
+}
+
 std::vector<PlayerView> Session::players() const
 {
     std::vector<PlayerView> out;

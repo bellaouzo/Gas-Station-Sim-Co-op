@@ -28,7 +28,8 @@ struct RegisterLook
 };
 
 // Host: a register's durability (ACashShop.CurrentDurability, MaxDurability, bDurabilityIsUnderCriticLevel),
-// on change and to joiners.
+// on change and to joiners. Unreliable while it keeps changing (the sponge), and the last value once more
+// reliable (core/sync/StreamSettle.h).
 struct RegisterWearMsg
 {
     static constexpr MsgType k_type = MsgType::RegisterWear;
@@ -38,10 +39,11 @@ struct RegisterWearMsg
     float max{};
     bool critical{};
     RegisterLook look;
+    std::uint32_t seq{}; // the host's count of these; an older one than the last seen for the station is dropped
 
     static constexpr auto k_fields =
-        std::tuple{&RegisterWearMsg::station, &RegisterWearMsg::current, &RegisterWearMsg::max,
-                   &RegisterWearMsg::critical, &RegisterWearMsg::look};
+        std::tuple{&RegisterWearMsg::station,  &RegisterWearMsg::current, &RegisterWearMsg::max,
+                   &RegisterWearMsg::critical, &RegisterWearMsg::look,    &RegisterWearMsg::seq};
     bool valid() const
     {
         return station != k_no_entity && std::isfinite(current) && std::isfinite(max) && current >= 0.f &&

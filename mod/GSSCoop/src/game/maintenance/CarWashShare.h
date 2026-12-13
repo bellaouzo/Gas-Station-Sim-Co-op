@@ -7,6 +7,8 @@
 #include "core/protocol/CarWashMessages.h"
 #include "core/session/Actions.h"
 #include "core/sync/CarWashSync.h"
+#include "core/sync/StreamSettle.h"
+#include "core/sync/WashMeasure.h"
 #include "game/engine/CachedObject.h"
 #include "game/SyncSystem.h"
 
@@ -40,7 +42,8 @@ class CarWashShare final : public SyncSystem
     std::string dump() const override;
 
   private:
-    // Also the rate limit for both messages.
+    // Also the rate limit for both messages. The pressure goes out unreliable while it keeps changing and
+    // once more when it stops.
     static constexpr double k_poll_interval = 0.2;
     // A client keeps its own gauge this long after its washing last used the pump.
     static constexpr double k_hold = 1.0;
@@ -66,6 +69,7 @@ class CarWashShare final : public SyncSystem
                            const std::vector<std::pair<core::NetId, RC::Unreal::UObject*>>& cars);
     // host
     void host_tick(SyncContext& ctx);
+    void host_pressure(SyncContext& ctx, RC::Unreal::UObject* wash);
     void on_used(core::PlayerId from, const core::CarWashUsedMsg& msg);
     void on_progress(core::PlayerId from, const core::CarWashProgressMsg& msg);
     RC::Unreal::UObject* hand_wash_station(RC::Unreal::UObject* car);
@@ -81,6 +85,7 @@ class CarWashShare final : public SyncSystem
     void on_brush(RC::Unreal::UObject* mesh, const std::vector<core::WashPoint>& points);
     void on_strokes(SyncContext& ctx, core::PlayerId from, const core::CarWashStrokesMsg& msg);
     void stroke_tick(SyncContext& ctx);
+    void measure_tick(double now);
     core::NetId vehicle_of_mesh(RC::Unreal::UObject* mesh, RC::Unreal::UObject*& station);
     void on_car(const core::CarWashCarMsg& msg);
     void ask_done(SyncContext& ctx, core::NetId vehicle, const char* how);
@@ -94,12 +99,14 @@ class CarWashShare final : public SyncSystem
     core::Every m_station_search{k_object_search_interval};
     core::Every m_poll{k_poll_interval};
     core::Every m_pressure_resend{5.0};
-    core::Every m_measure{1.0};
+    core::StreamSettle m_pressure_stream; // host
+    std::uint32_t m_pressure_seq{};       // host; never reset, the clients keep the last number they saw
+    std::uint32_t m_pressure_seen{};      // client: the newest CarWashState applied
+    core::WashMeasure m_measure;
+    core::Every m_measure_poll{0.25};
     core::StrokeBatch m_stroke_batch;
     std::vector<core::CarWashStrokesMsg> m_stroke_out; // closed batches, sent on the next tick
     std::set<core::NetId> m_stroked;                   // cars another player's real strokes arrived for
-    std::set<core::NetId> m_to_measure;                // cars strokes were drawn on since the last measure
-    core::Every m_stroke_measure{1.0};
     double m_now{};
     std::size_t m_strokes_sent{};
     std::size_t m_strokes_drawn{};

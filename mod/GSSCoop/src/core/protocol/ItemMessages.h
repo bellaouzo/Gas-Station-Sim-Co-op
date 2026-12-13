@@ -185,7 +185,8 @@ struct ToolPart
 inline constexpr std::size_t k_max_tool_parts = 4;
 
 // The tool in a player's hands, shown as plain meshes in its puppet's hand. No tool: tool_class empty, no parts.
-// Any player to the host, which relays it with sender set.
+// Any player to the host, which relays it with sender set. Unreliable while only the pose changes, and the
+// last pose once more reliable (core/sync/StreamSettle.h).
 struct ToolCarryMsg
 {
     static constexpr MsgType k_type = MsgType::ToolCarry;
@@ -196,9 +197,11 @@ struct ToolCarryMsg
     std::vector<ToolPart> parts;
     bool in_use{};       // the holder holds the use button
     std::uint8_t uses{}; // counts presses, so a click too short to be sent as in_use still shows
+    std::uint32_t seq{}; // the holder's count of its messages; an older one than the last seen is dropped
 
-    static constexpr auto k_fields = std::tuple{&ToolCarryMsg::sender, &ToolCarryMsg::tool_class, &ToolCarryMsg::grip,
-                                                &ToolCarryMsg::parts,  &ToolCarryMsg::in_use,     &ToolCarryMsg::uses};
+    static constexpr auto k_fields =
+        std::tuple{&ToolCarryMsg::sender, &ToolCarryMsg::tool_class, &ToolCarryMsg::grip, &ToolCarryMsg::parts,
+                   &ToolCarryMsg::in_use, &ToolCarryMsg::uses,       &ToolCarryMsg::seq};
     bool holding() const { return !tool_class.empty(); }
     bool valid() const
     {

@@ -282,6 +282,47 @@ TEST(delivery_carry_reporter_sends_changes_only)
     CHECK(!r.next(PalletCarryMsg{}, 5.0).has_value());
 }
 
+TEST(delivery_carry_reporter_sends_moves_unreliable_and_the_last_one_again)
+{
+    CarryReporter r;
+    PalletCarryMsg carry{9, true, "/Game/Pallet.Pallet", {100.f, 0.f, -20.f}, 0.f};
+    const auto first = r.next(carry, 1.0);
+    CHECK(first.has_value());
+    CHECK(r.channel() == Channel::Reliable); // picking it up has to arrive
+    CHECK_EQ(first->seq, std::uint32_t{1});
+    CHECK(!r.next(carry, 3.0).has_value());
+    carry.yaw = 15.f;
+    CHECK(r.next(carry, 4.0).has_value());
+    CHECK(r.channel() == Channel::Unreliable);
+    carry.yaw = 18.f; // under the threshold, but it is where the pallet rests
+    CHECK(!r.next(carry, 4.25).has_value());
+    const auto rest = r.next(carry, 4.5);
+    CHECK(rest.has_value());
+    CHECK(r.channel() == Channel::Reliable);
+    CHECK_EQ(rest->yaw, 18.f);
+    CHECK_EQ(rest->seq, std::uint32_t{3});
+    CHECK(!r.next(carry, 9.0).has_value()); // once
+    carry.yaw = 40.f;
+    CHECK(r.next(carry, 10.0).has_value());
+    const auto down = r.next(PalletCarryMsg{}, 10.1);
+    CHECK(down.has_value());
+    CHECK(r.channel() == Channel::Reliable);
+    CHECK(!r.next(PalletCarryMsg{}, 12.0).has_value()); // putting it down was the last word
+}
+
+TEST(delivery_carry_event_tells_a_move_from_a_change)
+{
+    const PalletCarryMsg a{2, true, "/Game/Pallet.Pallet", {100.f, 0.f, -20.f}, 0.f};
+    PalletCarryMsg b = a;
+    b.offset.x = 50.f;
+    b.yaw = 30.f;
+    b.seq = 4;
+    CHECK(!carry_event(a, b));
+    b.mesh = "/Game/Other.Other";
+    CHECK(carry_event(a, b));
+    CHECK(carry_event(a, PalletCarryMsg{}));
+}
+
 TEST(delivery_carry_board_keeps_current_carriers)
 {
     CarryBoard b;
@@ -289,6 +330,8 @@ TEST(delivery_carry_board_keeps_current_carriers)
     b.set(3, PalletCarryMsg{0, true, "/Game/Pallet.Pallet", {}, 0.f});
     b.set(k_no_player, PalletCarryMsg{0, true, "", {}, 0.f});
     b.set(3, PalletCarryMsg{});
+    CHECK(b.find(2) != nullptr);
+    CHECK(b.find(3) == nullptr);
     const auto now = b.snapshot();
     CHECK_EQ(now.size(), std::size_t{1});
     CHECK_EQ(now[0].sender, PlayerId{2});

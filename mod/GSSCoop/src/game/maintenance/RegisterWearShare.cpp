@@ -24,9 +24,9 @@ constexpr const char* k_system = "register";
 constexpr auto k_cat = core::LogCat::Maintenance;
 constexpr const char* k_durability_update = "/Game/Blueprints/Buildings/CashShop_BP.CashShop_BP_C:DurabilityUpdate";
 
-core::RegisterWearMsg to_msg(core::NetId id, const core::RegisterWear& w, core::RegisterLook look)
+core::RegisterWearMsg to_msg(core::NetId id, const core::RegisterWear& w, core::RegisterLook look, std::uint32_t seq)
 {
-    return core::RegisterWearMsg{id, std::max(w.current, 0.f), std::max(w.max, 0.f), w.critical, std::move(look)};
+    return core::RegisterWearMsg{id, std::max(w.current, 0.f), std::max(w.max, 0.f), w.critical, std::move(look), seq};
 }
 
 std::string describe(const core::MaterialLook& look)
@@ -88,6 +88,8 @@ void RegisterWearShare::stop()
 {
     m_running = false;
     m_sync.clear();
+    m_streams.clear();
+    m_newest.clear();
     m_poll.reset();
     m_applying = false;
     m_seen_effect.clear();
@@ -136,7 +138,7 @@ void RegisterWearShare::host_tick(SyncContext& ctx)
     }
     for (const auto& [id, wear] : m_sync.changed(now))
     {
-        ctx.out.broadcast(to_msg(id, wear, look_of(stations[id], id)));
+        ctx.out.broadcast(to_msg(id, wear, look_of(stations[id], id), ++m_seq), m_streams.changed(id, ctx.now));
         ++m_sent;
         if (m_announced.insert(id).second)
         {
@@ -148,6 +150,15 @@ void RegisterWearShare::host_tick(SyncContext& ctx)
         {
             trace(k_cat, k_system, "sent register {} at {:.2f} of {:.2f}{}", id, wear.current, wear.max,
                   wear.critical ? " (critical)" : "");
+        }
+    }
+    for (const core::NetId id : m_streams.settled(ctx.now))
+    {
+        if (const auto it = now.find(id); it != now.end())
+        {
+            ctx.out.broadcast(to_msg(id, it->second, look_of(stations[id], id), ++m_seq));
+            ++m_sent;
+            trace(k_cat, k_system, "register {} rests at {:.2f}; sent once more", id, it->second.current);
         }
     }
 }
@@ -264,7 +275,7 @@ void RegisterWearShare::on_worn(SyncContext& ctx, core::PlayerId from, const cor
 
 void RegisterWearShare::on_wear(const core::RegisterWearMsg& msg)
 {
-    if (m_running)
+    if (m_running && m_newest.newer(msg.station, msg.seq))
     {
         m_sync.on_host(msg.station, core::RegisterWear{msg.current, msg.max, msg.critical});
         if (!msg.look.empty())
@@ -285,7 +296,7 @@ void RegisterWearShare::on_join(SyncContext& ctx, core::PlayerId id)
     {
         if (const auto wear = read_wear(station))
         {
-            ctx.out.to_player(id, to_msg(station_id, *wear, look_of(station, station_id)));
+            ctx.out.to_player(id, to_msg(station_id, *wear, look_of(station, station_id), ++m_seq));
             ++count;
         }
     }

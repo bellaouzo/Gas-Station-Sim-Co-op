@@ -23,15 +23,18 @@ inline bool plausible_pressure(float v)
 }
 
 // Host: the pump's water pressure (ACarWash.CurrentWaterPressure, CurrentMaximumWaterPressure), on change
-// and to joiners.
+// and to joiners. Unreliable while it keeps changing, and the last value once more reliable
+// (core/sync/StreamSettle.h).
 struct CarWashStateMsg
 {
     static constexpr MsgType k_type = MsgType::CarWashState;
     static constexpr Direction k_dir = Direction::ToClient;
     float pressure{};
     float max_pressure{};
+    std::uint32_t seq{}; // the host's count of these; an older one than the last seen is dropped
 
-    static constexpr auto k_fields = std::tuple{&CarWashStateMsg::pressure, &CarWashStateMsg::max_pressure};
+    static constexpr auto k_fields =
+        std::tuple{&CarWashStateMsg::pressure, &CarWashStateMsg::max_pressure, &CarWashStateMsg::seq};
     bool valid() const { return plausible_pressure(pressure) && plausible_pressure(max_pressure); }
 };
 

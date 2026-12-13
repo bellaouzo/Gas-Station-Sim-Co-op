@@ -153,11 +153,11 @@ void CarWashShare::client_bay(SyncContext& ctx, Bay& bay, const std::vector<UObj
     {
         return;
     }
-    // The game here measures every 3 s at best while this player holds the pistol; once a second keeps the
-    // host closer behind.
-    if (washing_here && m_measure.due(ctx.now))
+    // The game here measures every 3 s at best while this player holds the pistol; measure_tick measures
+    // sooner where the spray landed. Without the brush hook the spray isn't seen, so holding the pistol counts.
+    if (washing_here && !m_brush_hooked)
     {
-        measure_wash(car);
+        m_measure.stroked(host.vehicle, ctx.now);
     }
     const auto p = wash_progress(car);
     if (!p)

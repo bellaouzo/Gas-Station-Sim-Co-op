@@ -147,6 +147,8 @@ class Session
 
     // sorted by id, ourselves included; empty on a client before Welcome
     std::vector<PlayerView> players() const;
+    // True for this player and for every other one in the session now.
+    bool has_player(PlayerId id) const;
     // host only: Reject{Kicked}, drop the peer and tell everyone it left. Also clears a held slot.
     bool kick(PlayerId id);
     // host: ids held for clients that lost their connection

@@ -103,11 +103,15 @@ void WorkerStats::send_changes(SyncContext& ctx)
             log_warn(k_system, "worker energy: GetEnergy can't be called on a worker here; energy is not shared");
             return;
         }
-        if (const auto msg = m_energy.changed(id, *energy, ctx.now))
+        if (const auto send = m_energy.changed(id, *energy, ctx.now))
         {
-            ctx.out.broadcast(*msg);
-            log_verbose(k_system, std::format("worker {} energy {}", id, msg->energy));
+            ctx.out.broadcast(send->msg, send->channel);
+            log_verbose(k_system, std::format("worker {} energy {}", id, send->msg.energy));
         }
+    }
+    for (const auto& msg : m_energy.settled(ctx.now))
+    {
+        ctx.out.broadcast(msg);
     }
     for (const auto& known : m_energy.snapshot())
     {

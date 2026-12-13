@@ -5,9 +5,11 @@
 #include "core/Every.h"
 #include "core/protocol/RegisterMessages.h"
 #include "core/sync/RegisterWearSync.h"
+#include "core/sync/StreamSettle.h"
 #include "game/SyncSystem.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <set>
 #include <string>
@@ -28,7 +30,8 @@ class RegisterWearShare final : public SyncSystem
     std::string dump() const override;
 
   private:
-    // Also the rate limit: the sponge changes the durability every frame, sent at most 5 times a second.
+    // Also the rate limit: the sponge changes the durability every frame, sent at most 5 times a second,
+    // unreliable while it goes on and once more when it stops.
     static constexpr double k_poll_interval = 0.2;
     // A client keeps its own value this long after its game last changed it.
     static constexpr double k_hold = 1.0;
@@ -42,6 +45,9 @@ class RegisterWearShare final : public SyncSystem
     void on_wear(const core::RegisterWearMsg& msg);                                        // client
 
     core::RegisterWearSync m_sync;
+    core::StreamSet<core::NetId> m_streams; // host
+    core::SeqGate<core::NetId> m_newest;    // client
+    std::uint32_t m_seq{};                  // host; never reset, the clients keep the last number they saw
     core::Every m_poll{k_poll_interval};
     bool m_applying{};
     std::set<bool> m_seen_effect;        // DirtyEffect values the game's own calls used, logged once each

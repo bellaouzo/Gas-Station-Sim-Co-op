@@ -206,20 +206,47 @@ TEST(worker_plans_diff_names_what_changed)
 TEST(worker_plans_watch_sends_only_changes)
 {
     RosterWatch watch;
-    const auto first = watch.observe({plan(7), plan(8)});
+    const auto first = watch.observe({plan(7), plan(8)}, 0.0);
     CHECK(first.has_value());
     CHECK_EQ(first->workers.size(), std::size_t{2});
-    CHECK(!watch.observe({plan(7), plan(8)}).has_value());
+    CHECK(!watch.observe({plan(7), plan(8)}, 100.0).has_value());
     WorkerPlan drift = plan(8);
     drift.owed = 10.4f; // wages tick up a little at a time
-    CHECK(!watch.observe({plan(7), drift}).has_value());
-    CHECK(watch.observe({plan(7), plan(8, 1)}).has_value());
-    CHECK(!watch.observe({plan(7), plan(8, 1)}).has_value());
-    CHECK(watch.observe({plan(7)}).has_value());          // a worker left
-    CHECK(watch.observe({plan(7), plan(9)}).has_value()); // another came
+    CHECK(!watch.observe({plan(7), drift}, 100.0).has_value());
+    CHECK(watch.observe({plan(7), plan(8, 1)}, 100.0).has_value());
+    CHECK(!watch.observe({plan(7), plan(8, 1)}, 100.0).has_value());
+    CHECK(watch.observe({plan(7)}, 100.0).has_value());          // a worker left
+    CHECK(watch.observe({plan(7), plan(9)}, 100.0).has_value()); // another came
     watch.resend();
-    CHECK(watch.observe({plan(7), plan(9)}).has_value());
-    CHECK(!watch.observe({plan(7), plan(9)}).has_value());
+    CHECK(watch.observe({plan(7), plan(9)}, 100.0).has_value());
+    CHECK(!watch.observe({plan(7), plan(9)}, 100.0).has_value());
+}
+
+TEST(worker_plans_watch_holds_back_what_only_drifts)
+{
+    RosterWatch watch;
+    CHECK(watch.observe({plan(7), plan(8)}, 10.0).has_value());
+    WorkerPlan earning = plan(8);
+    earning.owed += 3.f; // a minute's wage
+    CHECK(!watch.observe({plan(7), earning}, 11.0).has_value());
+    WorkerPlan other_job = plan(7);
+    other_job.priority = 1;
+    CHECK(!watch.observe({other_job, earning}, 10.0 + RosterWatch::k_drift_interval - 0.5).has_value());
+    const auto sent = watch.observe({other_job, earning}, 10.0 + RosterWatch::k_drift_interval);
+    CHECK(sent.has_value());
+    CHECK_EQ(sent->workers[1].owed, earning.owed);
+    CHECK(!watch.observe({other_job, earning}, 100.0).has_value());
+    // What a player did goes at once, drift or not.
+    WorkerPlan paid = earning;
+    paid.owed = 0.f;
+    CHECK(watch.observe({other_job, paid}, 100.5).has_value());
+    WorkerPlan autopay = paid;
+    autopay.autopay = !autopay.autopay;
+    CHECK(watch.observe({other_job, autopay}, 100.6).has_value());
+    WorkerPlan no_jobs = other_job;
+    no_jobs.jobs.clear();
+    CHECK(watch.observe({no_jobs, autopay}, 100.7).has_value());
+    CHECK(watch.observe({no_jobs, autopay, plan(9)}, 100.8).has_value());
 }
 
 TEST(worker_plans_book_keeps_the_latest_roster)

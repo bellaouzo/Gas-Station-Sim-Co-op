@@ -19,9 +19,36 @@ char lower(char c)
     return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
 }
 
-bool same_plan(const WorkerPlan& a, const WorkerPlan& b)
+enum class RosterChange
 {
-    return a.id == b.id && !diff_plan(a, b).any() && a.jobs == b.jobs;
+    None,
+    Drift,
+    Now,
+};
+
+RosterChange plan_change(const WorkerPlan& sent, const WorkerPlan& now)
+{
+    const PlanDiff d = diff_plan(sent, now);
+    if (sent.id != now.id || d.shift || d.autopay || d.jobs || sent.jobs != now.jobs ||
+        (d.owed && now.owed < sent.owed))
+    {
+        return RosterChange::Now;
+    }
+    return d.owed || d.priority ? RosterChange::Drift : RosterChange::None;
+}
+
+RosterChange roster_change(const std::vector<WorkerPlan>& sent, const std::vector<WorkerPlan>& now)
+{
+    if (sent.size() != now.size())
+    {
+        return RosterChange::Now;
+    }
+    RosterChange change = RosterChange::None;
+    for (std::size_t i = 0; i < now.size(); ++i)
+    {
+        change = std::max(change, plan_change(sent[i], now[i]));
+    }
+    return change;
 }
 
 } // namespace
@@ -182,13 +209,18 @@ PlanDiff diff_plan(const WorkerPlan& have, const WorkerPlan& want)
     return d;
 }
 
-std::optional<WorkerRosterMsg> RosterWatch::observe(std::vector<WorkerPlan> plans)
+std::optional<WorkerRosterMsg> RosterWatch::observe(std::vector<WorkerPlan> plans, double now)
 {
-    if (m_sent && m_sent->size() == plans.size() && std::equal(plans.begin(), plans.end(), m_sent->begin(), same_plan))
+    if (m_sent)
     {
-        return std::nullopt;
+        const RosterChange change = roster_change(*m_sent, plans);
+        if (change == RosterChange::None || (change == RosterChange::Drift && now - m_sent_at < k_drift_interval))
+        {
+            return std::nullopt;
+        }
     }
     m_sent = plans;
+    m_sent_at = now;
     return WorkerRosterMsg{std::move(plans)};
 }
 
