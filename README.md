@@ -114,7 +114,7 @@ Your own saves are safe as a client. Joining backs up your saves before the host
 
 ## What syncs
 
-Current as of protocol 41. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
+Current as of protocol 42. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
 
 ### Players and the session
 
@@ -203,7 +203,7 @@ Current as of protocol 41. Each row can be switched off in the `[Sharing]` part 
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 41 |
+| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 42 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |

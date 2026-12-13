@@ -88,9 +88,9 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`CustomerRoster`:** the host's live customers and their cars by net id. The host side dedupes spawns, reuses a car's id for a second passenger and reports gone actors; the client side mirrors `CustomerSpawn` / `CustomerGone`.
 - **`ItemTable`:** every shared item and who owns it. On the host it decides: one holder per item (a moving item can be caught), and only the owner releases, rests, streams or removes it; a leaving player's items go to the host. Clients mirror it.
 - **`ItemMotion`:** `RestDetector` (a released item is at rest once its pose stays put for 0.75 s, or after 20 s) and `PoseGate` (send a pose when it changed, and once a second anyway).
-- **`Interpolator`:** a 100 ms snapshot buffer per remote player.
+- **`Interpolator`:** a snapshot buffer per remote player or replica, played 100 ms behind and up to 100 ms more when snapshots arrive unevenly.
   - Maps the sender's clock onto the local clock with a running minimum offset.
-  - Extrapolates briefly when snapshots stop arriving.
+  - Carries the last step on briefly when snapshots stop arriving, then blends back to the track when the next one lands. A large jump snaps.
 
 ### `net/`: no UE4SS
 - **`SteamTransport`:** implements `core::Transport` over `ISteamNetworkingSockets` (P2P through Valve's relay). Game thread only: `poll()` runs the socket callbacks and reads messages. A client gives up after 15 s, and a connected peer that stops answering is dropped after 10 s (`TimeoutConnected`, set on every socket). A deliberate close flushes, lingers and carries end reason 1001 so the other side can tell it from a drop. Sends are left to Steam's batching and flushed once at the end of each tick (`Transport::flush`). A failed reliable send drops that peer at the next `poll()` with end reason 1002, and every socket gets a 2 MiB send buffer so a join's world transfer has room.
@@ -120,7 +120,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`CoopController`:** owns the hook registry, network stack, session, local player and `SyncSystems`. It's driven by `tick()`: starts and stops sessions, pumps the network, handles the session-level events (welcome, refusal, world requests, the end) and runs the panel's commands, lobby events and the main menu flow. Notices a sync system raises for the player (`game/Notices.h`, taken with `SyncSystems::take_notices`) become toasts.
   - Stopping says goodbye with a reason (stopped, left the world, closing the game). A client whose session the host ended (goodbye, close, timeout, the host leaving the lobby, a refusal) goes through `leave_host`: it leaves the lobby, keeps the reason as the status for 20 s, and opens the main menu, since the world it is in is the host's.
 - **`SyncSystem`:** the base every synced system derives from: `install`, `routes`, `start`, `stop`, `update`, `tick`, `on_join`, `on_left`, `dump`, `dump_state`, all no-ops by default (`dump_state` falls back to `dump`). Each call gets a `SyncContext` (session, entities, role, now, outbox).
-- **`SyncSystems`:** the list of synced systems with the `[Sharing]` setting that switches each one on. Installs their hooks and message routes once, then loops over the list to start, tick, update and stop them (stop in reverse order) and to tell them about joins and leaves. A new system is one class plus one line in the list.
+- **`SyncSystems`:** the list of synced systems with the `[Sharing]` setting that switches each one on. Installs their hooks and message routes once, then loops over the list to start, tick, update and stop them (stop in reverse order) and to tell them about joins and leaves. A new system is one class plus one line in the list. Each system's start, update, tick and message handlers are caught on their own (`core/Faults`); one that fails 300 frames in a row is switched off until the session ends.
 - **`DesyncCheck`:** the desync check. The host sends a `StateDigest` every 10 s; a client compares it with its own and asks for parts that stay different with `ResyncRequest`, which the host answers through `SyncSystems::resync` by running those systems' `on_join` again. Always on (`docs/systems/desync.md`).
   - Adding a system: `docs/systems/ADDING.md`.
 - **`CoopDebug.cpp`:** the part of `CoopController` that writes the state dump (Shift+F6 or the Co-op tab's button): the session and players, `NetStats`, every hook, the entity table and each system's `dump_state`, between `state dump` and `end of state dump` lines.
@@ -267,7 +267,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`DuneShare`:** dune stages. A post hook on `Ruins:SetStageLevel` sends a dig to the host (`DuneStage`), which applies it and sends it on; dunes are tracked as `Ruins` entities.
 
 #### `game/ui/`
-- **`SessionUi`:** turns session events into toasts, and feeds `Overlay` and the ImGui panel (through `UiBridge`) every tick, from `core/UiState`.
+- **`SessionUi`:** turns session events into toasts, and feeds `Overlay` every tick and the ImGui panel (through `UiBridge`) 5 times a second while its tab is drawn, from `core/UiState`.
 
 #### `game/ui/hud/`
 - **`Overlay`:** the co-op HUD on the game's canvas. It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` and hides while F1 or photo mode hides the game's HUD (`GSS_NewHud:ToggleHudWidgets`). Each frame it draws name tags, the status bar, toasts and the player list, in that order; with none of them to show it builds no canvas, so solo play costs next to nothing. Sizes are 1080p pixels scaled by `max(0.75, height / 1080)`.

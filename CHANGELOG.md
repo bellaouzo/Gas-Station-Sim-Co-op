@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 41.
+The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 42.
 
 ### Added
 - **Host: new game:** the Host co-op list starts a new game and hosts it from the intro. Friends who join while the host's intro plays start a new game themselves and watch the same intro, then load the host's world. Protocol 39 (`WorldWait`).
@@ -19,10 +19,17 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Story events on clients:** the station power event, the loan deadline and the first employee offers that quests start now exist on clients too.
 
 ### Changed
+- **Less network traffic:** customer, car and item positions take about half the bytes, and held tools, carried pallets, register dirt, car wash pressure and worker energy no longer wait behind other messages while they change. Both players need the new build. Protocol 42.
+- **Smoother on a bad connection:** customers, cars and other players keep moving through short dropouts and ease back into place instead of freezing and jumping.
+- **Lighter on the frame rate:** the placement, shelf, warehouse and station checks do less work each pass, and the car wash measures dirt only after someone sprayed.
 - **Joining no longer needs a save of your own:** the host's save is loaded directly, like F9; the menu's Continue is the fallback.
 - **Purchases made for a client count for quests:** sectors and outdoor decorations a client buys now fire the host's quest and challenge events, and the decorations-bought stat goes to the buyer.
 
 ### Fixed
+- **Counts jumping back on a client:** taking several products or spending twice in quick succession no longer shows the older shelf, warehouse or money value for a moment.
+- **Out of sync on shelves after a shelf was stored:** a player who joined later could keep reporting a shelf mismatch that resyncs could not fix.
+- **Big warehouses cut short:** a warehouse with more than 255 kinds of item now reaches clients whole.
+- **One failing part no longer takes the rest down:** an error in one synced system or message is logged and contained; a system that keeps failing is switched off for the session with a notice.
 - **Clients ran ahead in the tutorial:** many tutorial steps finish from their own Blueprint code, which got past the client's block, so a client finished steps alone and the host stalled. Every such finish is now blocked or reported to the host.
 - **Paid twice when a client caught up:** quest steps that pay or refill shelves in their own code (quests 29 and 32) no longer send that money or stock to the host again.
 - **Counted twice:** emptying bins, sweeping footprints, Dennis, setting up shelves and collecting the loan are counted by the host only.
