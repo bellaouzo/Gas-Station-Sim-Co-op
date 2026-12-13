@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows [Kee
 The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 42.
 
 ### Added
+- **PC economy charts on clients:** the PC's daily economy app shows the host's numbers on every machine, and players who join later get the full history. Protocol 43 (`EconomyDay`, `EconomyDayKeys`).
+- **Tools for sale follow the host:** tools that a quest opens for sale in the PC Tools tab open for clients too. Protocol 43 (field mirror row 6).
+- **Dennis's stink bomb hits clients:** he throws it at whichever player comes close, not only the host's.
+- **A client's failed lockpick:** the host sets off the car's alarm, empties the trunk and sends the customer home, so everyone sees the same result. Protocol 43 (action 82).
 - **Host: new game:** the Host co-op list starts a new game and hosts it from the intro. Friends who join while the host's intro plays start a new game themselves and watch the same intro, then load the host's world. Protocol 39 (`WorldWait`).
 - **Station power:** the generator is the host's. A client's click is made by the host, and every machine powers on through the game's own power event (toggle row 8).
 - **Garbage truck orders:** a client's order on the PC is made by the host, which queues its truck and tells its quests (action 190).
@@ -21,6 +25,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Story events on clients:** the station power event, the loan deadline and the first employee offers that quests start now exist on clients too.
 
 ### Changed
+- **Other players' tools appear without a hitch:** their held tools reuse hidden copies and load in the background, so taking a tool out no longer stalls the frame.
 - **Less network traffic:** customer, car and item positions take about half the bytes, and held tools, carried pallets, register dirt, car wash pressure and worker energy no longer wait behind other messages while they change. Both players need the new build. Protocol 42.
 - **Smoother on a bad connection:** customers, cars and other players keep moving through short dropouts and ease back into place instead of freezing and jumping.
 - **Lighter on the frame rate:** the placement, shelf, warehouse and station checks do less work each pass, and the car wash measures dirt only after someone sprayed.
@@ -28,6 +33,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Purchases made for a client count for quests:** sectors and outdoor decorations a client buys now fire the host's quest and challenge events, and the decorations-bought stat goes to the buyer.
 
 ### Fixed
+- **A finished car wash car stayed dirty on clients:** when the wash reached its target and the game cleaned the rest, only the host's car came out fully clean.
 - **Counts jumping back on a client:** taking several products or spending twice in quick succession no longer shows the older shelf, warehouse or money value for a moment.
 - **Out of sync on shelves after a shelf was stored:** a player who joined later could keep reporting a shelf mismatch that resyncs could not fix.
 - **Big warehouses cut short:** a warehouse with more than 255 kinds of item now reaches clients whole.
