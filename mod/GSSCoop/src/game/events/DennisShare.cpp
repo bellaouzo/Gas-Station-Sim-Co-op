@@ -162,6 +162,11 @@ void DennisShare::tick(SyncContext& ctx)
         ctx.out.broadcast(sound);
     }
     m_sounds.clear();
+    if (!m_bomb.waiting(ctx.now))
+    {
+        m_bomb.wait(ctx.now);
+        aim_bombs(ctx);
+    }
     if (!m_send.waiting(ctx.now) && ctx.session.has_clients())
     {
         m_send.wait(ctx.now);

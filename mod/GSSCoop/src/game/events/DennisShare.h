@@ -1,7 +1,8 @@
 #pragma once
 // Dennis, the graffiti artist the host's Event_Denis_C sends (docs/systems/events.md). Host: announces his
-// pawn, streams his pose and voice lines (his montages go out through CustomerShare). Client: never spawns
-// its own Dennis, shows a replica with no AI instead, and sends its player's hits on it to the host.
+// pawn, streams his pose and voice lines (his montages go out through CustomerShare) and throws his stink
+// bomb at clients' players too. Client: never spawns its own Dennis, shows a replica with no AI instead,
+// and sends its player's hits on it to the host.
 // Game thread only.
 #include "core/Every.h"
 #include "core/session/Actions.h"
@@ -32,11 +33,15 @@ namespace gsscoop::game
 class CustomerShare;
 class HookCall;
 class PlayerActions;
+class PuppetManager;
 
 class DennisShare final : public SyncSystem
 {
   public:
-    DennisShare(PlayerActions& actions, CustomerShare& customers) : m_actions(actions), m_customers(customers) {}
+    DennisShare(PlayerActions& actions, CustomerShare& customers, const PuppetManager& puppets)
+        : m_actions(actions), m_customers(customers), m_puppets(puppets)
+    {
+    }
 
     void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
@@ -67,6 +72,7 @@ class DennisShare final : public SyncSystem
     void scan(SyncContext& ctx);
     void drop_dead(SyncContext& ctx);
     void send_poses(SyncContext& ctx, double now);
+    void aim_bombs(SyncContext& ctx);
     void on_sound_played(HookCall& call, bool on_pawn);
     void on_sound_2d(HookCall& call);
     core::ActionReply on_hit(core::PlayerId from, core::NetId id, float damage);
@@ -86,6 +92,7 @@ class DennisShare final : public SyncSystem
 
     PlayerActions& m_actions;
     CustomerShare& m_customers;
+    const PuppetManager& m_puppets;
     core::DennisRoster m_roster;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_pawns; // host
     std::map<core::NetId, SentPose> m_sent;                                     // host
@@ -100,6 +107,7 @@ class DennisShare final : public SyncSystem
     core::Every m_scan{1.0};
     core::Every m_send{core::k_send_interval};
     core::Every m_sweep{5.0};
+    core::Every m_bomb{core::k_dennis_bomb_check};
     double m_now{};
     std::uint32_t m_seq{};
     int m_removed_own{};

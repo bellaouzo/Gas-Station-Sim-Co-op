@@ -5,6 +5,7 @@
 
 #include <limits>
 #include <string>
+#include <vector>
 
 using namespace gsscoop::core;
 
@@ -247,4 +248,26 @@ TEST(dennis_hit_uses_its_own_action_with_the_customer_hit_args)
     CHECK(k_action_hit_dennis == 162 && k_action_hit_dennis != k_action_hit_customer);
     const auto damage = decode_hit(encode_hit(25.f));
     CHECK(damage && *damage == 25.f);
+}
+
+TEST(dennis_bomb_aims_at_the_nearest_player_in_range)
+{
+    const DennisBombState still{{0.f, 0.f, 90.f}, 0.f, false, false};
+    const std::vector<DennisBombPlayer> players{
+        {2, {350.f, 0.f, 90.f}}, {3, {0.f, 200.f, 90.f}}, {4, {1000.f, 0.f, 90.f}}};
+    CHECK(dennis_bomb_target(still, players) == PlayerId{3});
+    CHECK(dennis_bomb_target(still, {{2, {k_dennis_bomb_range, 0.f, 90.f}}}) == PlayerId{2});
+    CHECK(!dennis_bomb_target(still, {{2, {k_dennis_bomb_range + 1.f, 0.f, 90.f}}}));
+    CHECK(!dennis_bomb_target(still, {{2, {0.f, 0.f, 90.f + k_dennis_bomb_range + 1.f}}}));
+    CHECK(!dennis_bomb_target(still, {{k_no_player, {10.f, 0.f, 90.f}}}));
+    CHECK(!dennis_bomb_target(still, {}));
+}
+
+TEST(dennis_bomb_keeps_the_games_rules)
+{
+    const std::vector<DennisBombPlayer> near{{2, {100.f, 0.f, 90.f}}};
+    CHECK(!dennis_bomb_target({{0.f, 0.f, 90.f}, 0.f, true, false}, near));
+    CHECK(!dennis_bomb_target({{0.f, 0.f, 90.f}, 0.f, false, true}, near));
+    CHECK(!dennis_bomb_target({{0.f, 0.f, 90.f}, 0.5f, false, false}, near));
+    CHECK(dennis_bomb_target({{0.f, 0.f, 90.f}, 0.f, false, false}, near) == PlayerId{2});
 }

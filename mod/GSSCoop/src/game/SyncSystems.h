@@ -227,7 +227,7 @@ class SyncSystems
     KeyBuyShare m_key_buys{m_notices};
     MailShare m_mail;
     EventShare m_events;
-    DennisShare m_dennis{m_actions, m_customers};
+    DennisShare m_dennis{m_actions, m_customers, m_puppets};
     DesyncCheck m_desync{m_money, m_clock, m_shelves, m_warehouse, m_fuel_tank};
     // In tick order; stopped in reverse.
     std::vector<Entry> m_list;
