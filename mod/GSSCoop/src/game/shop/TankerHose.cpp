@@ -159,6 +159,7 @@ void TankerHose::stop()
             stow(a);
         }
         show_notice(false);
+        m_markers.clear();
     }
     m_running = false;
     m_show = false;
@@ -192,7 +193,11 @@ void TankerHose::tick(SyncContext& ctx)
     }
     else if (m_show && m_customers.showing_replicas())
     {
-        apply();
+        apply(ctx.now);
+    }
+    else
+    {
+        m_markers.clear(); // the host's tankers aren't shown here
     }
 }
 
@@ -264,7 +269,7 @@ core::HoseState TankerHose::read(UObject* tanker, core::NetId id, double now)
     return s;
 }
 
-void TankerHose::apply()
+void TankerHose::apply(double now)
 {
     for (const auto& [id, want] : m_client.tankers())
     {
@@ -281,13 +286,29 @@ void TankerHose::apply()
         apply_one(id, want, a);
     }
     std::erase_if(m_applied, [this](const auto& e) { return !m_client.find(e.first); });
-    // The driver's task shows "Fuel delivery next to [STATION]" while the hose is out, on the host only.
+    // The driver's task shows "Fuel delivery next to [STATION]" and marks the valve wheel while it waits at
+    // the station tank for the valve, on the host only.
     bool out = false;
     for (const auto& [id, want] : m_client.tankers())
     {
         out = out || (want.flags & core::k_hose_out);
     }
-    show_notice(out);
+    const bool automatic = out && m_markers.automatic_valve(now);
+    std::set<core::NetId> waiting;
+    for (const auto& [id, want] : m_client.tankers())
+    {
+        if (!core::waits_for_valve(want, automatic))
+        {
+            continue;
+        }
+        waiting.insert(id);
+        if (!m_markers.shown(id))
+        {
+            m_markers.show(id, find_target(want), now);
+        }
+    }
+    m_markers.keep(waiting);
+    show_notice(!waiting.empty());
 }
 
 void TankerHose::show_notice(bool show)

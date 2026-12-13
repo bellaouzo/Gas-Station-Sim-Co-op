@@ -41,14 +41,6 @@ struct RawSoftPath
 };
 static_assert(sizeof(RawSoftPath) == 0x18);
 
-struct alignas(16) RawTransform
-{
-    float rotation[4];
-    float translation[4];
-    float scale[4];
-};
-static_assert(sizeof(RawTransform) == 0x30);
-
 // FSavedWallMaterialStruct (GSS2.hpp), 0x20.
 struct RawSavedSide
 {

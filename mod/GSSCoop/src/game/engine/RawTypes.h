@@ -15,6 +15,17 @@ struct RawArray
     std::int32_t max;
 };
 
+// FTransform: FQuat, then FVector translation and scale, each padded to 16 bytes. Identity by default.
+struct alignas(16) RawTransform
+{
+    float rotation[4]{0.f, 0.f, 0.f, 1.f};
+    float translation[3]{};
+    float pad0{};
+    float scale[3]{1.f, 1.f, 1.f};
+    float pad1{};
+};
+static_assert(sizeof(RawTransform) == 0x30);
+
 // TSoftClassPtr / TSoftObjectPtr: FWeakObjectPtr, int32 TagAtLastTest, padding, then FSoftObjectPath
 // {FName AssetPathName, FString SubPathString}. A null weak pointer makes the engine resolve by path.
 struct RawSoftPtr

@@ -73,6 +73,20 @@ TEST(pour_watch_follows_the_tanker_fuel)
     CHECK(!w.feed(96.f, 2.0)); // fuel going up is not a pour
 }
 
+TEST(valve_wait_needs_the_hose_in_the_station_tank_and_a_manual_valve)
+{
+    CHECK(waits_for_valve(out(), false));
+    CHECK(waits_for_valve(out(k_hose_pouring), false));
+    CHECK(!waits_for_valve(out(), true));
+    CHECK(!waits_for_valve(HoseState{}, false));
+    CHECK(!waits_for_valve(out(k_hose_gone), false));
+    HoseState other = out();
+    other.target = "/Game/Blueprints/Buildings/FuelStation/TrashMagazine.TrashMagazine_C";
+    CHECK(!waits_for_valve(other, false));
+    other.target = "FuelMagazine_C";
+    CHECK(waits_for_valve(other, false));
+}
+
 TEST(tanker_hose_msg_checks)
 {
     CHECK((TankerHoseMsg{5, k_hose_flags, k_magazine, {}, "/Game/S.S", {}}.valid()));

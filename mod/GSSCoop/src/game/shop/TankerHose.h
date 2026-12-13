@@ -1,10 +1,11 @@
 #pragma once
-// The host's fuel tanker hose for everyone (docs/systems/fuel.md). The hose goes out and back and the pour
-// sound plays from the tanker driver's task, which only the host runs, so clients make the same calls on
-// their replica tanker. Game thread only.
+// The host's fuel tanker hose for everyone (docs/systems/fuel.md). The hose goes out and back, the pour
+// sound plays and the valve is marked from the tanker driver's task, which only the host runs, so clients
+// make the same calls on their replica tanker and station tank. Game thread only.
 #include "core/Every.h"
 #include "core/sync/EntityTable.h"
 #include "core/sync/TankerHoseSync.h"
+#include "game/shop/TankerMarkers.h"
 #include "game/SyncSystem.h"
 
 #include <map>
@@ -61,7 +62,7 @@ class TankerHose final : public SyncSystem
     void poll(SyncContext& ctx);
     core::HoseState read(RC::Unreal::UObject* tanker, core::NetId id, double now);
     // client
-    void apply();
+    void apply(double now);
     void apply_one(core::NetId id, const core::HoseState& want, Applied& a);
     void stow(Applied& a);
     void show_notice(bool show);
@@ -73,6 +74,7 @@ class TankerHose final : public SyncSystem
     core::HoseHost m_host;
     core::HoseClient m_client;
     std::map<core::NetId, Applied> m_applied; // client: what each replica shows
+    TankerMarkers m_markers;                  // client
     bool m_show{};
     bool m_notice{}; // client: the "Fuel delivery" side notification is ours
     core::Every m_poll{0.25};

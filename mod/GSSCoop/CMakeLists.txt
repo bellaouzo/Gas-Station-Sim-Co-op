@@ -304,6 +304,7 @@ add_library(${TARGET} SHARED
     src/game/shop/ShelfShare.cpp
     src/game/shop/StationLocks.cpp
     src/game/shop/TankerHose.cpp
+    src/game/shop/TankerMarkers.cpp
     src/game/shop/WarehouseShare.cpp
 
     src/game/shop/checkout/BeltClear.cpp

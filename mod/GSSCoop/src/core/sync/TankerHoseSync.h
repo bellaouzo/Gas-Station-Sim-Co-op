@@ -28,6 +28,9 @@ struct HoseState
 bool same_hose(const HoseState& a, const HoseState& b);
 TankerHoseMsg hose_msg(NetId tanker, const HoseState& state);
 HoseState hose_state(const TankerHoseMsg& msg);
+// The driver's task shows the "Fuel delivery" notification and the objective marker on the valve wheel
+// only while its nozzle is in the station tank and the valve has to be turned by hand.
+bool waits_for_valve(const HoseState& state, bool automatic_valve);
 
 class HoseHost
 {

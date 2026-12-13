@@ -1,6 +1,7 @@
 #include "TankerHoseSync.h"
 
 #include <iterator>
+#include <string_view>
 
 namespace gsscoop::core
 {
@@ -28,6 +29,13 @@ TankerHoseMsg hose_msg(NetId tanker, const HoseState& state)
 HoseState hose_state(const TankerHoseMsg& msg)
 {
     return HoseState{msg.flags, msg.target, msg.target_pos, msg.sound, msg.sound_pos};
+}
+
+bool waits_for_valve(const HoseState& state, bool automatic_valve)
+{
+    const std::string_view target = state.target;
+    const bool at_magazine = target == "FuelMagazine_C" || target.ends_with(".FuelMagazine_C");
+    return !automatic_valve && (state.flags & k_hose_out) && !(state.flags & k_hose_gone) && at_magazine;
 }
 
 std::optional<TankerHoseMsg> HoseHost::observe(NetId tanker, const HoseState& state)

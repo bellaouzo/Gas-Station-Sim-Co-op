@@ -34,17 +34,6 @@ constexpr std::uint8_t k_movable = 2;      // EComponentMobility::Movable
 // A class that failed to load is logged once.
 std::set<std::string> g_failed;
 
-// FTransform in UE 4.27: FQuat, then FVector translation and scale, each padded to 16 bytes.
-struct alignas(16) RawTransform
-{
-    float rotation[4]{0.f, 0.f, 0.f, 1.f};
-    float translation[3]{};
-    float pad0{};
-    float scale[3]{1.f, 1.f, 1.f};
-    float pad1{};
-};
-static_assert(sizeof(RawTransform) == 48);
-
 UObject* gameplay_statics()
 {
     return find_object_as<UObject>(STR("/Script/Engine.Default__GameplayStatics"));
