@@ -79,19 +79,24 @@ struct PlanDiff
 };
 PlanDiff diff_plan(const WorkerPlan& have, const WorkerPlan& want);
 
-// Host: tells when the roster has to go out again.
+// Host: tells when the roster has to go out again. The list goes out whole, so what only drifts as the
+// workers work (the wage owed growing, which of its jobs a worker is at) waits for k_drift_interval; a
+// schedule change, a worker hired or gone and a wage paid go at once.
 class RosterWatch
 {
   public:
+    static constexpr double k_drift_interval = 5.0;
+
     // The message to send if the roster differs from the one last sent (wage owed within a unit doesn't
     // count), else nullopt.
-    std::optional<WorkerRosterMsg> observe(std::vector<WorkerPlan> plans);
+    std::optional<WorkerRosterMsg> observe(std::vector<WorkerPlan> plans, double now);
     // The next observe() sends even if nothing changed.
     void resend() { m_sent.reset(); }
     void clear() { m_sent.reset(); }
 
   private:
     std::optional<std::vector<WorkerPlan>> m_sent;
+    double m_sent_at{};
 };
 
 // Client: the host's plans by worker id.

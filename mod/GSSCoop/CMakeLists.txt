@@ -88,6 +88,7 @@ add_library(${TARGET} SHARED
     src/core/sync/StockReplica.cpp
     src/core/sync/StockSync.cpp
     src/core/sync/StorySync.cpp
+    src/core/sync/StreamSettle.cpp
     src/core/sync/TankerHoseSync.cpp
     src/core/sync/ToggleSync.cpp
     src/core/sync/LotterySync.cpp
@@ -101,6 +102,7 @@ add_library(${TARGET} SHARED
     src/core/sync/VehicleStates.cpp
     src/core/sync/WallPaintSync.cpp
     src/core/sync/WallSwapSync.cpp
+    src/core/sync/WashMeasure.cpp
     src/core/sync/WorkerEnergy.cpp
     src/core/sync/WorkerPairing.cpp
     src/core/sync/WorkerPlanRules.cpp

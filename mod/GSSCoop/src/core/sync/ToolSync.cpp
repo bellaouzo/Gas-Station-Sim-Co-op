@@ -77,25 +77,39 @@ bool ToolReporter::moved(const ToolCarryMsg& msg) const
     return false;
 }
 
+bool tool_event(const ToolCarryMsg& a, const ToolCarryMsg& b)
+{
+    return !same_meshes(a, b) || a.in_use != b.in_use || a.uses != b.uses;
+}
+
 std::optional<ToolCarryMsg> ToolReporter::next(const ToolCarryMsg& state, double now)
 {
     ToolCarryMsg msg = state;
     msg.sender = k_no_player;
+    msg.seq = 0;
     if (!msg.holding())
     {
         msg = ToolCarryMsg{};
     }
-    bool due = !same_meshes(msg, m_sent) || msg.in_use != m_sent.in_use || msg.uses != m_sent.uses;
-    if (!due && msg.holding() && now >= m_next)
+    if (tool_event(msg, m_sent))
     {
-        due = moved(msg);
+        m_channel = m_stream.event();
     }
-    if (!due)
+    else if (msg.holding() && now >= m_next && moved(msg))
+    {
+        m_channel = m_stream.moving(now);
+    }
+    else if (m_stream.settled(now) && msg.holding())
+    {
+        m_channel = Channel::Reliable;
+    }
+    else
     {
         return std::nullopt;
     }
     m_sent = msg;
     m_next = now + k_interval;
+    msg.seq = ++m_seq;
     return msg;
 }
 
@@ -103,6 +117,8 @@ void ToolReporter::reset()
 {
     m_sent = ToolCarryMsg{};
     m_next = 0.0;
+    m_stream.reset();
+    m_channel = Channel::Reliable;
 }
 
 void ToolUseClock::update(bool in_use, std::uint8_t uses, double now)
@@ -161,6 +177,12 @@ void ToolBoard::set(PlayerId player, const ToolCarryMsg& msg)
     ToolCarryMsg& entry = m_holding[player];
     entry = msg;
     entry.sender = player;
+}
+
+const ToolCarryMsg* ToolBoard::find(PlayerId player) const
+{
+    const auto it = m_holding.find(player);
+    return it == m_holding.end() ? nullptr : &it->second;
 }
 
 std::vector<ToolCarryMsg> ToolBoard::snapshot() const

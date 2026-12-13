@@ -103,7 +103,6 @@ class CarWashSync
     // Host: a bay's state when it changed; progress counts once it moved k_progress_step or reached 100.
     std::optional<WashBay> bay_changed(std::uint64_t station, const WashBay& now);
     void resend();
-    void resend_pressure() { m_sent_pressure.reset(); }
     // Host: true the first time a car is finished; the game's own finish and a client's ask both count.
     bool finish(NetId vehicle);
     bool finished(NetId vehicle) const { return m_finished.contains(vehicle); }

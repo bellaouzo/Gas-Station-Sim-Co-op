@@ -3,6 +3,7 @@
 // each player reports its tool's meshes, and the others show plain copies in its puppet's hand.
 #include "core/protocol/ItemMessages.h"
 #include "core/Types.h"
+#include "StreamSettle.h"
 
 #include <cstdint>
 #include <map>
@@ -19,7 +20,7 @@ bool same_meshes(const ToolCarryMsg& a, const ToolCarryMsg& b);
 
 // The holder's side of ToolCarry: says when the local player's tool changes or its use starts or stops,
 // and sends its parts again once the tool or a part moved enough (an animation, or the tool turning in
-// view), at most every interval.
+// view), at most every interval. The moves go out unreliable; once they stop the tool is sent once more.
 class ToolReporter
 {
   public:
@@ -28,6 +29,8 @@ class ToolReporter
     static constexpr float k_turn_deg = 8.f;
 
     std::optional<ToolCarryMsg> next(const ToolCarryMsg& state, double now);
+    // The channel for the message next() just returned.
+    Channel channel() const { return m_channel; }
     void reset();
 
   private:
@@ -35,7 +38,13 @@ class ToolReporter
 
     ToolCarryMsg m_sent;
     double m_next{};
+    StreamSettle m_stream;
+    Channel m_channel{Channel::Reliable};
+    std::uint32_t m_seq{}; // never reset: the other machines keep the last number they saw
 };
+
+// True when b differs from a in more than where the tool and its parts sit.
+bool tool_event(const ToolCarryMsg& a, const ToolCarryMsg& b);
 
 // The viewer's side of a tool's use: when its copy moves and how strongly, easing in and out. A press
 // shorter than one send still plays a short round.
@@ -74,6 +83,8 @@ class ToolBoard
     // A message with no tool clears the player's entry.
     void set(PlayerId player, const ToolCarryMsg& msg);
     void remove(PlayerId player) { m_holding.erase(player); }
+    // Null when the player holds no tool.
+    const ToolCarryMsg* find(PlayerId player) const;
     // Each with sender set.
     std::vector<ToolCarryMsg> snapshot() const;
     void clear() { m_holding.clear(); }

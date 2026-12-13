@@ -259,7 +259,7 @@ TEST(tools_reporter_sends_changes_only)
     bag.parts[0].rot.pitch = 25.f;
     CHECK(r.next(bag, 4.0).has_value());
     bag.parts[0].rot.roll = 359.f; // the same as -1, under the threshold
-    CHECK(!r.next(bag, 5.0).has_value());
+    CHECK(!r.next(bag, 4.25).has_value());
     bag.grip.pitch = 20.f;
     CHECK(r.next(bag, 6.0).has_value());
 }
@@ -300,6 +300,68 @@ TEST(tools_reporter_sends_use_at_once)
     CHECK(r.next(broom, 1.04).has_value());
 }
 
+TEST(tools_reporter_sends_moves_unreliable_and_the_last_one_again)
+{
+    ToolReporter r;
+    ToolCarryMsg bag = holding(k_bag, {part("/Game/Bag.Bag")});
+    const auto first = r.next(bag, 1.0);
+    CHECK(first.has_value());
+    CHECK(r.channel() == Channel::Reliable); // a new tool has to arrive
+    CHECK_EQ(first->seq, std::uint32_t{1});
+    CHECK(!r.next(bag, 3.0).has_value()); // nothing moved, nothing to send again
+    bag.grip.pitch = 20.f;
+    const auto turn = r.next(bag, 4.0);
+    CHECK(turn.has_value());
+    CHECK(r.channel() == Channel::Unreliable);
+    CHECK_EQ(turn->seq, std::uint32_t{2});
+    bag.grip.pitch = 40.f;
+    CHECK(r.next(bag, 4.25).has_value());
+    CHECK(r.channel() == Channel::Unreliable);
+    bag.grip.pitch = 42.f; // under the threshold, but it is where the tool rests
+    CHECK(!r.next(bag, 4.5).has_value());
+    const auto rest = r.next(bag, 4.75);
+    CHECK(rest.has_value());
+    CHECK(r.channel() == Channel::Reliable);
+    CHECK_EQ(rest->seq, std::uint32_t{4});
+    CHECK_EQ(rest->grip.pitch, 42.f);
+    CHECK(!r.next(bag, 9.0).has_value()); // once
+}
+
+TEST(tools_reporter_needs_no_resend_after_an_event)
+{
+    ToolReporter r;
+    ToolCarryMsg bag = holding(k_bag, {part("/Game/Bag.Bag")});
+    r.next(bag, 1.0);
+    bag.grip.pitch = 20.f;
+    CHECK(r.next(bag, 2.0).has_value());
+    CHECK(r.channel() == Channel::Unreliable);
+    const auto away = r.next(ToolCarryMsg{}, 2.1);
+    CHECK(away.has_value());
+    CHECK(r.channel() == Channel::Reliable);
+    CHECK(!r.next(ToolCarryMsg{}, 5.0).has_value());
+    r.reset();
+    const auto again = r.next(bag, 6.0);
+    CHECK(again.has_value());
+    CHECK(again->seq > away->seq); // the count goes on: the others still hold the old number
+}
+
+TEST(tools_event_tells_a_move_from_a_change)
+{
+    ToolCarryMsg a = holding(k_bag, {part("/Game/Bag.Bag")});
+    ToolCarryMsg b = a;
+    b.grip.yaw = 90.f;
+    b.parts[0].offset.x = 50.f;
+    b.seq = 9;
+    CHECK(!tool_event(a, b));
+    b.in_use = true;
+    CHECK(tool_event(a, b));
+    b = a;
+    b.uses = 1;
+    CHECK(tool_event(a, b));
+    CHECK(tool_event(a, holding(k_broom, {part("/Game/Broom.Broom")})));
+    CHECK(tool_event(a, ToolCarryMsg{}));
+}
+
 TEST(tools_reporter_reset_sends_again)
 {
     ToolReporter r;
@@ -316,6 +378,8 @@ TEST(tools_board_keeps_current_holders)
     b.set(3, holding(k_broom, {part("/Game/Broom.Broom")}));
     b.set(k_no_player, holding(k_broom, {}));
     b.set(3, ToolCarryMsg{});
+    CHECK(b.find(2) != nullptr);
+    CHECK(b.find(3) == nullptr);
     const auto now = b.snapshot();
     CHECK_EQ(now.size(), std::size_t{1});
     CHECK_EQ(now[0].sender, PlayerId{2});

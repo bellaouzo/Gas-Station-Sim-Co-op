@@ -96,8 +96,9 @@ void CarWashShare::detach()
 void CarWashShare::routes(SyncRouter& router)
 {
     router.on<core::CarWashStateMsg>([this](SyncContext&, core::PlayerId, const core::CarWashStateMsg& m) {
-        if (m_running)
+        if (m_running && m.seq > m_pressure_seen)
         {
+            m_pressure_seen = m.seq;
             m_sync.on_host(core::WashPressure{m.pressure, m.max_pressure});
         }
     });
@@ -140,12 +141,13 @@ void CarWashShare::stop()
     m_station_search.reset();
     m_poll.reset();
     m_pressure_resend.reset();
+    m_pressure_stream.reset();
+    m_pressure_seen = 0;
     m_measure.reset();
+    m_measure_poll.reset();
     m_stroke_batch.reset();
     m_stroke_out.clear();
     m_stroked.clear();
-    m_to_measure.clear();
-    m_stroke_measure.reset();
     m_strokes_sent = 0;
     m_strokes_drawn = 0;
     m_bays.clear();
@@ -305,32 +307,47 @@ bool CarWashShare::on_finish(UObject* station)
     return true;
 }
 
-void CarWashShare::host_tick(SyncContext& ctx)
+void CarWashShare::host_pressure(SyncContext& ctx, UObject* wash)
 {
-    UObject* wash = m_wash.get(ctx.now, [] { return first_live_of(L"CarWash"); });
-    if (m_pressure_resend.due(ctx.now))
+    const auto p = wash ? read_pressure(wash) : std::nullopt;
+    if (!p)
     {
-        // A client that started its car wash sync after the join snapshot would otherwise wait for a change.
-        m_sync.resend_pressure();
+        return;
     }
-    if (const auto p = wash ? read_pressure(wash) : std::nullopt)
+    const auto msg = [&] {
+        return core::CarWashStateMsg{std::max(p->pressure, 0.f), std::max(p->max, 0.f), ++m_pressure_seq};
+    };
+    // A client that started its car wash sync after the join snapshot would otherwise wait for a change.
+    const bool refresh = m_pressure_resend.due(ctx.now);
+    if (const auto send = m_sync.pressure_changed(*p))
     {
-        if (const auto send = m_sync.pressure_changed(*p))
+        ctx.out.broadcast(msg(), m_pressure_stream.changed(ctx.now));
+        ++m_sent;
+        if (!m_announced)
         {
-            ctx.out.broadcast(core::CarWashStateMsg{std::max(send->pressure, 0.f), std::max(send->max, 0.f)});
-            ++m_sent;
-            if (!m_announced)
-            {
-                m_announced = true;
-                log_info(k_system, std::format("the pump is at {:.2f} of {:.2f}; the players get this value",
-                                               send->pressure, send->max));
-            }
-            else
-            {
-                trace(k_cat, k_system, "sent pump pressure {:.2f} of {:.2f}", send->pressure, send->max);
-            }
+            m_announced = true;
+            log_info(k_system, std::format("the pump is at {:.2f} of {:.2f}; the players get this value",
+                                           send->pressure, send->max));
+        }
+        else
+        {
+            trace(k_cat, k_system, "sent pump pressure {:.2f} of {:.2f}", send->pressure, send->max);
         }
     }
+    else if (m_pressure_stream.settled(ctx.now))
+    {
+        ctx.out.broadcast(msg());
+        ++m_sent;
+    }
+    else if (refresh)
+    {
+        ctx.out.broadcast(msg(), core::Channel::Unreliable);
+    }
+}
+
+void CarWashShare::host_tick(SyncContext& ctx)
+{
+    host_pressure(ctx, m_wash.get(ctx.now, [] { return first_live_of(L"CarWash"); }));
     const Cars cars = m_customers.host_cars();
     for (UObject* station : stations(ctx.now))
     {
@@ -365,7 +382,8 @@ void CarWashShare::on_join(SyncContext& ctx, core::PlayerId id)
     UObject* wash = m_wash.get(ctx.now, [] { return first_live_of(L"CarWash"); });
     if (const auto p = wash ? read_pressure(wash) : std::nullopt)
     {
-        ctx.out.to_player(id, core::CarWashStateMsg{std::max(p->pressure, 0.f), std::max(p->max, 0.f)});
+        ctx.out.to_player(id,
+                          core::CarWashStateMsg{std::max(p->pressure, 0.f), std::max(p->max, 0.f), ++m_pressure_seq});
     }
     const Cars cars = m_customers.host_cars();
     std::size_t count = 0;

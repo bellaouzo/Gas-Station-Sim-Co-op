@@ -345,6 +345,22 @@ TEST(session_client_drops_transforms_of_players_that_left)
     CHECK_EQ(events_of<ev::RemoteTransform>(lb.client(0).events).size(), std::size_t{1});
 }
 
+TEST(session_has_player_follows_joins_and_leaves)
+{
+    Loopback lb;
+    lb.connect("A");
+    lb.connect("B");
+    CHECK(lb.client(0).session.has_player(k_host_player));
+    CHECK(lb.client(0).session.has_player(2)); // itself
+    CHECK(lb.client(0).session.has_player(3));
+    CHECK(lb.host().session.has_player(3));
+    CHECK(!lb.host().session.has_player(k_no_player));
+    lb.drop(1);
+    CHECK(!lb.client(0).session.has_player(3));
+    CHECK(!lb.host().session.has_player(3));
+    CHECK(lb.host().session.has_player(2));
+}
+
 namespace
 {
 

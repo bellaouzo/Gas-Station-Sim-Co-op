@@ -92,6 +92,8 @@ void ToolCarry::stop()
     m_copies.clear();
     m_pool.clear();
     m_board.clear();
+    m_relay.clear();
+    m_newest.clear();
     m_reporter.reset();
     m_local = {};
     m_local_tool = FWeakObjectPtr();
@@ -185,6 +187,23 @@ void ToolCarry::tick(SyncContext& ctx)
     {
         return;
     }
+    send_local(ctx);
+    if (ctx.role != core::Role::Host)
+    {
+        return;
+    }
+    // A player's last move was passed on unreliable; the others get where it ended once more.
+    for (const core::PlayerId player : m_relay.settled(ctx.now))
+    {
+        if (const core::ToolCarryMsg* last = m_board.find(player))
+        {
+            ctx.out.broadcast_except(player, *last, core::Channel::Reliable);
+        }
+    }
+}
+
+void ToolCarry::send_local(SyncContext& ctx)
+{
     auto msg = m_reporter.next(m_local, ctx.now);
     if (!msg)
     {
@@ -198,12 +217,12 @@ void ToolCarry::tick(SyncContext& ctx)
     }
     if (ctx.role != core::Role::Host)
     {
-        ctx.out.to_host(std::move(*msg));
+        ctx.out.to_host(std::move(*msg), m_reporter.channel());
         return;
     }
     msg->sender = ctx.session.local_id();
     m_board.set(msg->sender, *msg);
-    ctx.out.broadcast(std::move(*msg));
+    ctx.out.broadcast(std::move(*msg), m_reporter.channel());
 }
 
 void ToolCarry::on_carry(SyncContext& ctx, core::PlayerId from, const core::ToolCarryMsg& msg)
@@ -213,7 +232,9 @@ void ToolCarry::on_carry(SyncContext& ctx, core::PlayerId from, const core::Tool
         return;
     }
     const core::PlayerId who = ctx.role == core::Role::Host ? from : msg.sender;
-    if (who == core::k_no_player || who == ctx.session.local_id())
+    // A move sent just before its player left can land after the leave, and must not bring the copy back.
+    if (who == core::k_no_player || who == ctx.session.local_id() || !ctx.session.has_player(who) ||
+        !m_newest.newer(who, msg.seq))
     {
         return;
     }
@@ -221,8 +242,11 @@ void ToolCarry::on_carry(SyncContext& ctx, core::PlayerId from, const core::Tool
     {
         core::ToolCarryMsg relay = msg;
         relay.sender = from;
+        const core::ToolCarryMsg* had = m_board.find(from);
+        const bool event = !msg.holding() || !had || core::tool_event(*had, relay);
+        const core::Channel channel = event ? m_relay.event(from) : m_relay.moving(from, ctx.now);
         m_board.set(from, relay);
-        ctx.out.broadcast_except(from, relay, core::Channel::Reliable);
+        ctx.out.broadcast_except(from, relay, channel);
     }
     if (!msg.holding())
     {
@@ -371,6 +395,8 @@ void ToolCarry::on_join(SyncContext& ctx, core::PlayerId id)
 void ToolCarry::on_left(SyncContext&, core::PlayerId id)
 {
     m_board.remove(id);
+    m_relay.forget(id);
+    m_newest.forget(id);
     remove(id);
     m_hands.forget(id);
     m_body.forget(id);

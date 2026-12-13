@@ -89,19 +89,22 @@ struct DeliveryOrderMsg
 };
 
 // A player carries a delivery pallet, or no longer does. The carrier sends it to the host, which relays it
-// to everyone else with sender set; the others show a copy with that player's puppet.
+// to everyone else with sender set; the others show a copy with that player's puppet. Unreliable while only
+// the offset changes, and the last offset once more reliable (core/sync/StreamSettle.h).
 struct PalletCarryMsg
 {
     static constexpr MsgType k_type = MsgType::PalletCarry;
     static constexpr Direction k_dir = Direction::Both;
     PlayerId sender{k_no_player};
     bool carrying{};
-    std::string mesh; // the pallet's static mesh path; empty when not carrying
-    Vec3 offset;      // from the carrier's pawn in its facing: x forward, y right, z up (cm)
-    float yaw{};      // the pallet's yaw minus the pawn's
+    std::string mesh;    // the pallet's static mesh path; empty when not carrying
+    Vec3 offset;         // from the carrier's pawn in its facing: x forward, y right, z up (cm)
+    float yaw{};         // the pallet's yaw minus the pawn's
+    std::uint32_t seq{}; // the carrier's count of its messages; an older one than the last seen is dropped
 
-    static constexpr auto k_fields = std::tuple{&PalletCarryMsg::sender, &PalletCarryMsg::carrying,
-                                                &PalletCarryMsg::mesh, &PalletCarryMsg::offset, &PalletCarryMsg::yaw};
+    static constexpr auto k_fields =
+        std::tuple{&PalletCarryMsg::sender, &PalletCarryMsg::carrying, &PalletCarryMsg::mesh,
+                   &PalletCarryMsg::offset, &PalletCarryMsg::yaw,      &PalletCarryMsg::seq};
     bool valid() const
     {
         constexpr float k_reach = 1000.f;

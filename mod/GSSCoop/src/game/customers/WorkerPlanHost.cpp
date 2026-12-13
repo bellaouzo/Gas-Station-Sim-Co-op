@@ -250,7 +250,7 @@ void WorkerPlans::send_roster(SyncContext& ctx, bool force)
     {
         m_watch.resend();
     }
-    if (auto msg = m_watch.observe(read_roster()))
+    if (auto msg = m_watch.observe(read_roster(), ctx.now))
     {
         ctx.out.broadcast(*msg);
         log_info(k_system, std::format("roster sent: {} worker(s)", msg->workers.size()));

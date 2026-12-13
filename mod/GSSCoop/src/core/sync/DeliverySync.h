@@ -6,6 +6,7 @@
 #include "core/protocol/StockMessages.h"
 #include "core/Types.h"
 #include "StockSync.h"
+#include "StreamSettle.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -108,6 +109,7 @@ class HeldOrders
 
 // The carrier's side of PalletCarry: says when the local player starts or stops carrying a pallet, and
 // sends the pallet's offset again once it moved enough (it follows the camera), at most every interval.
+// The moves go out unreliable; once they stop the offset is sent once more.
 class CarryReporter
 {
   public:
@@ -116,12 +118,20 @@ class CarryReporter
     static constexpr float k_turn_deg = 10.f;
 
     std::optional<PalletCarryMsg> next(const PalletCarryMsg& state, double now);
+    // The channel for the message next() just returned.
+    Channel channel() const { return m_channel; }
     void reset();
 
   private:
     PalletCarryMsg m_sent;
     double m_next{};
+    StreamSettle m_stream;
+    Channel m_channel{Channel::Reliable};
+    std::uint32_t m_seq{}; // never reset: the other machines keep the last number they saw
 };
+
+// True when b differs from a in more than where the pallet sits.
+bool carry_event(const PalletCarryMsg& a, const PalletCarryMsg& b);
 
 // Host: who carries a pallet now, for joiners.
 class CarryBoard
@@ -130,6 +140,8 @@ class CarryBoard
     // A message saying the player stopped carrying clears its entry.
     void set(PlayerId player, const PalletCarryMsg& msg);
     void remove(PlayerId player) { m_carrying.erase(player); }
+    // Null when the player carries nothing.
+    const PalletCarryMsg* find(PlayerId player) const;
     // Each with sender set.
     std::vector<PalletCarryMsg> snapshot() const;
     void clear() { m_carrying.clear(); }

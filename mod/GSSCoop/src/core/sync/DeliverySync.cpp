@@ -222,28 +222,45 @@ std::vector<HeldOrders::Order> HeldOrders::take_due(double now)
     return due;
 }
 
+bool carry_event(const PalletCarryMsg& a, const PalletCarryMsg& b)
+{
+    return a.carrying != b.carrying || a.mesh != b.mesh;
+}
+
 std::optional<PalletCarryMsg> CarryReporter::next(const PalletCarryMsg& state, double now)
 {
     PalletCarryMsg msg = state;
     msg.sender = k_no_player;
+    msg.seq = 0;
     if (!msg.carrying)
     {
         msg = PalletCarryMsg{};
     }
-    bool due = msg.carrying != m_sent.carrying || msg.mesh != m_sent.mesh;
-    if (!due && msg.carrying && now >= m_next)
-    {
+    const auto moved = [&] {
         const float dx = msg.offset.x - m_sent.offset.x;
         const float dy = msg.offset.y - m_sent.offset.y;
         const float dz = msg.offset.z - m_sent.offset.z;
-        due = dx * dx + dy * dy + dz * dz >= k_move_cm * k_move_cm || std::abs(msg.yaw - m_sent.yaw) >= k_turn_deg;
+        return dx * dx + dy * dy + dz * dz >= k_move_cm * k_move_cm || std::abs(msg.yaw - m_sent.yaw) >= k_turn_deg;
+    };
+    if (carry_event(msg, m_sent))
+    {
+        m_channel = m_stream.event();
     }
-    if (!due)
+    else if (msg.carrying && now >= m_next && moved())
+    {
+        m_channel = m_stream.moving(now);
+    }
+    else if (m_stream.settled(now) && msg.carrying)
+    {
+        m_channel = Channel::Reliable;
+    }
+    else
     {
         return std::nullopt;
     }
     m_sent = msg;
     m_next = now + k_interval;
+    msg.seq = ++m_seq;
     return msg;
 }
 
@@ -251,6 +268,8 @@ void CarryReporter::reset()
 {
     m_sent = PalletCarryMsg{};
     m_next = 0.0;
+    m_stream.reset();
+    m_channel = Channel::Reliable;
 }
 
 void CarryBoard::set(PlayerId player, const PalletCarryMsg& msg)
@@ -267,6 +286,12 @@ void CarryBoard::set(PlayerId player, const PalletCarryMsg& msg)
     PalletCarryMsg& entry = m_carrying[player];
     entry = msg;
     entry.sender = player;
+}
+
+const PalletCarryMsg* CarryBoard::find(PlayerId player) const
+{
+    const auto it = m_carrying.find(player);
+    return it == m_carrying.end() ? nullptr : &it->second;
 }
 
 std::vector<PalletCarryMsg> CarryBoard::snapshot() const

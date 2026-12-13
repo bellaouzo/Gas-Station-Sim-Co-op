@@ -58,8 +58,9 @@ struct WorkerEnergyMsg
     static constexpr Direction k_dir = Direction::ToClient;
     NetId id{k_no_entity};
     std::int32_t energy{};
+    std::uint32_t seq{}; // the host's count of these; an older one than the last seen for the worker is dropped
 
-    static constexpr auto k_fields = std::tuple{&WorkerEnergyMsg::id, &WorkerEnergyMsg::energy};
+    static constexpr auto k_fields = std::tuple{&WorkerEnergyMsg::id, &WorkerEnergyMsg::energy, &WorkerEnergyMsg::seq};
     bool valid() const { return id != k_no_entity && energy >= 0 && energy <= k_max_worker_energy; }
 };
 

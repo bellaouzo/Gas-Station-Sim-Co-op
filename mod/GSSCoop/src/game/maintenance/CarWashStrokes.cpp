@@ -67,6 +67,11 @@ void CarWashShare::on_brush(UObject* mesh, const std::vector<core::WashPoint>& p
     {
         return;
     }
+    if (m_role == core::Role::Client)
+    {
+        // The host's game measures its own player's washing itself.
+        m_measure.stroked(vehicle, m_now);
+    }
     const float strength = nozzle_strength(station_pistol(station)).value_or(1.f);
     if (auto closed = m_stroke_batch.add(vehicle, strength, points, m_now))
     {
@@ -98,28 +103,40 @@ void CarWashShare::stroke_tick(SyncContext& ctx)
             ctx.out.to_host(std::move(msg));
         }
     }
-    if (!m_to_measure.empty() && m_stroke_measure.due(ctx.now))
+    if (m_measure_poll.due(ctx.now))
     {
-        for (const core::NetId id : std::exchange(m_to_measure, {}))
+        measure_tick(ctx.now);
+    }
+}
+
+// The cars strokes were drawn on, each when core::WashMeasure says its time has come.
+void CarWashShare::measure_tick(double now)
+{
+    for (const core::NetId id : m_measure.waiting())
+    {
+        UObject* car = nullptr;
+        if (m_role == core::Role::Host)
         {
-            UObject* car = nullptr;
-            if (m_role == core::Role::Host)
+            for (const auto& [car_id, actor] : m_customers.host_cars())
             {
-                for (const auto& [car_id, actor] : m_customers.host_cars())
-                {
-                    car = car_id == id ? actor : car;
-                }
-            }
-            else
-            {
-                car = m_customers.replica_vehicle(id);
-            }
-            if (car && live_actor(car))
-            {
-                measure_wash(car);
+                car = car_id == id ? actor : car;
             }
         }
-        m_poll.reset();
+        else
+        {
+            car = m_customers.replica_vehicle(id);
+        }
+        if (!car || !live_actor(car))
+        {
+            m_measure.forget(id);
+            continue;
+        }
+        const auto progress = wash_progress(car);
+        if (m_measure.due(id, progress ? progress->percent : std::uint8_t{0}, now))
+        {
+            measure_wash(car);
+            m_poll.reset();
+        }
     }
 }
 
@@ -151,7 +168,7 @@ void CarWashShare::on_strokes(SyncContext& ctx, core::PlayerId from, const core:
     const std::size_t n = replay_strokes(car, station_pistol(here.front()), msg.strength, msg.strokes);
     const bool first = m_stroked.insert(msg.vehicle).second;
     m_strokes_drawn += n;
-    m_to_measure.insert(msg.vehicle);
+    m_measure.stroked(msg.vehicle, ctx.now);
     if (first || n != msg.strokes.size())
     {
         log_info(k_system, std::format("player {}'s spray on car {}: drew {} of {} strokes here (strength {:.2f})",

@@ -45,13 +45,16 @@ class PalletCarry final : public SyncSystem
     };
 
     void on_carry(SyncContext& ctx, core::PlayerId from, const core::PalletCarryMsg& msg);
+    void send_local(SyncContext& ctx);
     void read_local(RC::Unreal::UObject* pawn);
     void show(RC::Unreal::UWorld* world, core::PlayerId id, Copy& copy);
     void remove(core::PlayerId id);
 
     const PuppetManager& m_puppets;
     core::CarryReporter m_reporter;
-    core::CarryBoard m_board; // host
+    core::CarryBoard m_board;                // host
+    core::StreamSet<core::PlayerId> m_relay; // host: what it passed on for each player
+    core::SeqGate<core::PlayerId> m_newest;
     core::PalletCarryMsg m_local;
     RC::Unreal::FWeakObjectPtr m_local_pallet;
     bool m_logged_carrying{};
