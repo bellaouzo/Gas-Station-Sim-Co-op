@@ -1,10 +1,12 @@
 #include "Check.h"
+#include "core/Faults.h"
 #include "core/protocol/MessageList.h"
 #include "core/protocol/Protocol.h"
 #include "core/session/MessageRouter.h"
 #include "core/session/Outbox.h"
 #include "SessionLoopback.h"
 
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -66,6 +68,43 @@ TEST(router_runs_handlers_in_order_first_ahead)
     CHECK(router.route(log, Role::Host, 3, NozzlePoseMsg{}));
     CHECK(router.route(log, Role::Client, k_host_player, NozzlePoseMsg{}));
     CHECK(log.calls == std::vector<std::string>({"c", "a", "b", "pose", "pose"}));
+}
+
+TEST(router_a_throwing_handler_does_not_stop_the_others)
+{
+    MessageRouter<Log> router;
+    std::vector<std::string> faults;
+    router.on_fault([&faults](MsgType type, const std::string& owner) {
+        faults.push_back(owner + ":" + std::to_string(static_cast<int>(type)) + ":" + current_error());
+    });
+    router.owner("first");
+    router.on<CustomerGoneMsg>([](Log& log, PlayerId, const CustomerGoneMsg&) { log.calls.push_back("a"); });
+    router.owner("second");
+    router.on<CustomerGoneMsg>([](Log&, PlayerId, const CustomerGoneMsg&) { throw std::runtime_error("no replica"); });
+    router.owner("third");
+    router.on<CustomerGoneMsg>([](Log& log, PlayerId, const CustomerGoneMsg&) { log.calls.push_back("c"); });
+    Log log;
+    CHECK(router.route(log, Role::Client, k_host_player, CustomerGoneMsg{4}));
+    CHECK(log.calls == std::vector<std::string>({"a", "c"}));
+    const std::string want = "second:" + std::to_string(static_cast<int>(MsgType::CustomerGone)) + ":no replica";
+    CHECK(faults == std::vector<std::string>({want}));
+}
+
+TEST(router_without_a_fault_handler_lets_the_exception_out)
+{
+    MessageRouter<Log> router;
+    router.on<CustomerGoneMsg>([](Log&, PlayerId, const CustomerGoneMsg&) { throw std::runtime_error("no replica"); });
+    Log log;
+    bool thrown = false;
+    try
+    {
+        router.route(log, Role::Client, k_host_player, CustomerGoneMsg{4});
+    }
+    catch (const std::runtime_error&)
+    {
+        thrown = true;
+    }
+    CHECK(thrown);
 }
 
 TEST(outbox_sends_in_order_on_flush)

@@ -1,5 +1,6 @@
 #include "PhoneCalls.h"
 
+#include "core/ScopedSet.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
@@ -127,10 +128,9 @@ UObject* PhoneCalls::show_widget(const Call& call)
     }
     k_shelf_anim.set(widget, call.shelf_anim);
     // Construct fills the text from CallType, as for the game's own call.
-    m_showing = true;
+    core::ScopedSet showing(m_showing, true);
     FunctionCall add(widget, STR("AddToViewport"));
     const bool added = add.set<std::int32_t>("ZOrder", 0) && add.invoke();
-    m_showing = false;
     return added ? widget : nullptr;
 }
 

@@ -1,6 +1,7 @@
 #include "LotteryShare.h"
 
 #include "core/protocol/ActionMessages.h"
+#include "core/ScopedSet.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/PlayerActions.h"
@@ -104,9 +105,9 @@ core::ActionReply LotteryShare::on_remote_press(core::PlayerId from, LotteryButt
         return {core::ActionStatus::Denied, {}, std::nullopt};
     }
     const auto before = read_lottery(found);
-    m_replaying = true;
+    core::ScopedSet replaying(m_replaying, true);
     const bool ran = press_lottery_button(screen, button);
-    m_replaying = false;
+    replaying.restore();
     const auto after = read_lottery(found);
     ++m_replayed;
     log_info(k_system,

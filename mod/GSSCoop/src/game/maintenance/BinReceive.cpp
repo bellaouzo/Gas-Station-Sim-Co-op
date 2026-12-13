@@ -2,6 +2,7 @@
 #include "BinShare.h"
 #include "core/Bytes.h"
 #include "core/protocol/Protocol.h"
+#include "core/ScopedSet.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -155,7 +156,7 @@ void BinShare::apply_level(UObject* bin, core::NetId id, const core::BinLevel& l
 {
     const core::BinLevel before = bin_level(bin);
     const std::string look = bin_look(bin);
-    m_applying = true;
+    core::ScopedSet applying(m_applying, true);
     m_redrawn = false;
     const auto native = set_bin_level(bin, level);
     const float percent = native.value_or(bin_percent(bin, level.capacity));
@@ -165,7 +166,7 @@ void BinShare::apply_level(UObject* bin, core::NetId id, const core::BinLevel& l
         by_mod = redraw_bin(bin, level.capacity, percent);
     }
     const bool game_redrew = m_redrawn && !by_mod;
-    m_applying = false;
+    applying.restore();
     const std::string after = bin_look(bin);
     log_info(k_system, std::format("bin {} {} to the host's {} (was {} here, now {}); percent {:.1f} ({}), redrawn {}, "
                                    "fill mesh {} to {}",
@@ -263,9 +264,9 @@ void BinShare::on_empty_answer(const core::ActionOutcome& outcome)
     {
         write_bin_level(bin, core::BinLevel{was->capacity, was->full});
     }
-    m_passing = true;
+    core::ScopedSet passing(m_passing, true);
     const bool clicked = click_bin(bin, pawn, ask->component.Get());
-    m_passing = false;
+    passing.restore();
     m_sync.reported(ask->bin, m_now);
     ++m_emptied;
     log_info(k_system, std::format("the host emptied bin {} for this player{}", ask->bin,

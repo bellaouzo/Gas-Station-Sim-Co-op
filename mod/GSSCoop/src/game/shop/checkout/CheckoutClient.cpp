@@ -41,10 +41,18 @@ constexpr const char* k_task_reactions[] = {"/Game/Blueprints/AI/Humans/Task/GoT
 void CheckoutClient::install(HookRegistry& hooks)
 {
     hooks.pre(k_register_click, k_system, [this](HookCall& call) { log_register(call.self(), "clicked"); });
-    hooks.pre(k_can_interact, k_system, [this](HookCall& call) { m_allowing = staged_at(call.self()); });
-    hooks.post(k_can_interact, k_system, [this](HookCall&) { m_allowing = core::k_no_entity; });
+    hooks.pre(k_can_interact, k_system, [this](HookCall& call) {
+        m_allowing = staged_at(call.self());
+        m_allow_register = call.self();
+    });
+    hooks.post(k_can_interact, k_system, [this](HookCall&) {
+        m_allowing = core::k_no_entity;
+        m_allow_register = nullptr;
+    });
     hooks.post(k_allow_customer, k_system, [this](HookCall& call) {
-        if (m_allowing != core::k_no_entity && call.set_return(true) && m_allow_logged.insert(m_allowing).second)
+        // The car lift asks the same question; only the register whose own check is running gets the answer.
+        if (m_allowing != core::k_no_entity && m_allow_register && call.caller_self() == m_allow_register &&
+            call.set_return(true) && m_allow_logged.insert(m_allowing).second)
         {
             log_info(k_system, std::format("the register may serve host customer {}", m_allowing));
         }
@@ -83,6 +91,7 @@ void CheckoutClient::detach()
     m_serve.clear();
     m_allow_logged.clear();
     m_allowing = core::k_no_entity;
+    m_allow_register = nullptr;
     m_registers_reset = false;
     m_running = false;
 }

@@ -31,6 +31,7 @@ const Hook::FCallbackOptions k_options{false, false, STR("GSSCoop"), STR("HookRe
 HookRegistry* g_registry = nullptr;
 
 int g_own_work = 0;
+double g_now = 0.0;    // the last tick's, for the callbacks
 int g_timed_depth = 0; // a callback can call a hooked function itself; only the outer one adds to the frame
 double g_frame_seconds = 0.0;
 std::uint64_t g_checked = 0;
@@ -74,7 +75,7 @@ std::string hook_name(const HookEntry& entry)
 }
 
 void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post,
-                  void* result = nullptr, FFrame* frame = nullptr, UFunction* caller = nullptr);
+                  void* result = nullptr, FFrame* frame = nullptr, FFrame* caller_frame = nullptr);
 
 } // namespace
 
@@ -123,7 +124,7 @@ namespace
 {
 
 void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post, void* result,
-                  FFrame* frame, UFunction* caller)
+                  FFrame* frame, FFrame* caller_frame)
 {
     if (!fn)
     {
@@ -132,21 +133,16 @@ void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_
     Timed timed(entry);
     try
     {
-        HookCall call(entry, self, locals, post, result, frame, caller);
+        HookCall call(entry, self, locals, post, result, frame, caller_frame ? caller_frame->Node() : nullptr,
+                      caller_frame ? caller_frame->Object() : nullptr);
         fn(call);
-    }
-    catch (const std::exception& e)
-    {
-        if (!std::exchange(entry.threw_logged, true))
-        {
-            log_error("hooks", std::format("{}: callback for '{}' threw: {}", entry.system, entry.path, e.what()));
-        }
     }
     catch (...)
     {
-        if (!std::exchange(entry.threw_logged, true))
+        if (const auto report = entry.faults.failed(g_now); report.log)
         {
-            log_error("hooks", std::format("{}: callback for '{}' threw", entry.system, entry.path));
+            log_error("hooks", std::format("{}: callback for '{}' threw: {}", entry.system, entry.path,
+                                           core::fault_text(core::current_error(), report)));
         }
     }
 }
@@ -165,10 +161,10 @@ bool run_block(HookEntry& entry, UObject* self, std::uint8_t* locals)
     }
     catch (...)
     {
-        if (!std::exchange(entry.threw_logged, true))
+        if (const auto report = entry.faults.failed(g_now); report.log)
         {
-            log_error("hooks",
-                      std::format("{}: block check for '{}' threw; letting the call run", entry.system, entry.path));
+            log_error("hooks", std::format("{}: block check for '{}' threw, so the call runs: {}", entry.system,
+                                           entry.path, core::fault_text(core::current_error(), report)));
         }
         return false;
     }
@@ -203,10 +199,9 @@ bool any_blocks(const std::vector<HookEntry*>& entries, UFunction* fn, UObject* 
 }
 
 // From bytecode a native gets its caller's frame; through ProcessEvent, a frame of its own.
-UFunction* bytecode_caller(HookEntry& entry, FFrame& stack)
+FFrame* bytecode_caller(HookEntry& entry, FFrame& stack)
 {
-    UFunction* node = stack.Node();
-    return node == entry.function ? nullptr : node;
+    return stack.Node() == entry.function ? nullptr : &stack;
 }
 
 void native_pre(UnrealScriptFunctionCallableContext& ctx, void* data)
@@ -340,6 +335,7 @@ std::optional<core::HookId> HookRegistry::add(std::string_view path, std::string
 void HookRegistry::tick(double now)
 {
     m_now = now;
+    g_now = now;
     if (std::exchange(m_detach_pending, false))
     {
         detach_blueprint_now();

@@ -1,6 +1,7 @@
 #include "ToggleShare.h"
 
 #include "core/protocol/ActionMessages.h"
+#include "core/ScopedSet.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -346,11 +347,11 @@ void ToggleShare::follow_one(const core::ToggleState& target, double now)
         return;
     case core::ToggleStep::Apply: {
         ReplayScope replay;
-        m_applying = true;
-        m_mute = m_mute_customers && !entry->mute_while_applying.empty();
+        core::ScopedSet applying(m_applying, true);
+        core::ScopedSet mute(m_mute, m_mute_customers && !entry->mute_while_applying.empty());
         const bool called = apply_toggle(*entry, actor, gs, local_pawn(), target.state);
-        m_mute = false;
-        m_applying = false;
+        mute.restore();
+        applying.restore();
         if (called)
         {
             log_info(k_system, std::format("set the {} to the host's state {}", entry->name, int{target.state}));

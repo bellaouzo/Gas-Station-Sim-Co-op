@@ -1,5 +1,6 @@
 // UE4SS entry point, the mod itself lives in game/CoopController
 #include "common/Platform.h"
+#include "core/Faults.h"
 #include "core/Version.h"
 #include "game/CoopController.h"
 #include "game/engine/Log.h"
@@ -112,25 +113,26 @@ class GSSCoopMod final : public RC::CppUserModBase
     }
 
   private:
-    // An exception must not unwind into the engine. The game keeps running; the failure is logged once.
-    template <class Fn> static void guarded(const char* what, bool& logged, Fn&& fn) noexcept
+    // An exception must not unwind into the engine. The game keeps running, and a failure that repeats is
+    // logged again every half minute with its count.
+    template <class Fn> static void guarded(const char* what, core::FaultCounter& faults, Fn&& fn) noexcept
     {
         try
         {
             fn();
         }
-        catch (const std::exception& e)
-        {
-            if (!std::exchange(logged, true))
-            {
-                game::log_error("mod", std::string(what) + " failed: " + e.what());
-            }
-        }
         catch (...)
         {
-            if (!std::exchange(logged, true))
+            try
             {
-                game::log_error("mod", std::string(what) + " failed");
+                if (const auto report = faults.failed(platform::now_seconds()); report.log)
+                {
+                    game::log_error("mod",
+                                    std::string(what) + " failed: " + core::fault_text(core::current_error(), report));
+                }
+            }
+            catch (...)
+            {
             }
         }
     }
@@ -180,9 +182,9 @@ class GSSCoopMod final : public RC::CppUserModBase
     std::optional<game::HostToolsPanel> m_tools_panel;
     bool m_panel_threw{};
     bool m_tools_threw{};
-    bool m_tick_threw{};
-    bool m_load_map_threw{};
-    bool m_quit_threw{};
+    core::FaultCounter m_tick_threw;
+    core::FaultCounter m_load_map_threw;
+    core::FaultCounter m_quit_threw;
     std::unique_ptr<game::CoopController> m_controller;
     RC::Unreal::Hook::GlobalCallbackId m_tick_id{RC::Unreal::Hook::ERROR_ID};
     RC::Unreal::Hook::GlobalCallbackId m_load_map_id{RC::Unreal::Hook::ERROR_ID};

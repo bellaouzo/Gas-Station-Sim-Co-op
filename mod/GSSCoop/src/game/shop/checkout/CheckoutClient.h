@@ -64,7 +64,8 @@ class CheckoutClient
     std::set<core::NetId> m_reported; // customers whose result went to the host
     core::ServeTracker m_serve;
     std::set<core::NetId> m_allow_logged;
-    core::NetId m_allowing{core::k_no_entity}; // set while the register's use check runs
+    core::NetId m_allowing{core::k_no_entity};     // set while the register's use check runs
+    const RC::Unreal::UObject* m_allow_register{}; // the register running that check; compared, never read
     core::Every m_watch{0.5};
     bool m_registers_reset{};
     ReplicaSpawner m_classes;

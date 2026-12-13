@@ -1,5 +1,6 @@
 #pragma once
 // Game thread only: declaring, tick() and every callback.
+#include "core/Faults.h"
 #include "core/HookTable.h"
 #include "core/PerfWindow.h"
 
@@ -33,9 +34,10 @@ class HookCall
 {
   public:
     HookCall(HookEntry& entry, RC::Unreal::UObject* self, std::uint8_t* locals, bool post, void* result = nullptr,
-             RC::Unreal::FFrame* frame = nullptr, RC::Unreal::UFunction* caller = nullptr)
+             RC::Unreal::FFrame* frame = nullptr, RC::Unreal::UFunction* caller = nullptr,
+             RC::Unreal::UObject* caller_self = nullptr)
         : m_entry(entry), m_self(self), m_locals(locals), m_post(post), m_result(result), m_frame(frame),
-          m_caller(caller)
+          m_caller(caller), m_caller_self(caller_self)
     {
     }
 
@@ -50,6 +52,8 @@ class HookCall
     // Native hooks only: the Blueprint function whose bytecode called the native, or null when the call
     // came through ProcessEvent. A bytecode call's parameters are not in locals().
     RC::Unreal::UFunction* caller() const { return m_caller; }
+    // The object that function was running on; null with caller().
+    RC::Unreal::UObject* caller_self() const { return m_caller_self; }
 
     // Post hooks only: what the function returned.
     template <class T> std::optional<T> result() const
@@ -100,6 +104,7 @@ class HookCall
     void* m_result;
     RC::Unreal::FFrame* m_frame;
     RC::Unreal::UFunction* m_caller;
+    RC::Unreal::UObject* m_caller_self;
 };
 
 using HookFn = std::function<void(HookCall&)>;
@@ -127,7 +132,7 @@ struct HookEntry
     bool overrides{}; // the block also covers the native's Blueprint overrides
     std::pair<int, int> native_ids{};
     std::map<std::string, ParamSlot, std::less<>> params;
-    bool threw_logged{};
+    core::FaultCounter faults;
     std::uint64_t calls{}; // since the last take_window()
     double seconds{};
     double frame_seconds{}; // outer calls outside the mod's own work, since the last take_frame()

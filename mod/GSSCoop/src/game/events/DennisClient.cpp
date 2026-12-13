@@ -1,4 +1,5 @@
 #include "core/DumpText.h"
+#include "core/ScopedSet.h"
 #include "core/sync/CustomerHit.h"
 #include "DennisActors.h"
 #include "DennisShare.h"
@@ -95,9 +96,9 @@ void DennisShare::on_sound(const core::DennisSoundMsg& msg)
 
 void DennisShare::play(UObject* actor, const core::DennisSoundMsg& msg)
 {
-    m_voicing = true;
+    core::ScopedSet voicing(m_voicing, true);
     const bool played = play_dennis_sound(actor, msg.sound, msg.interrupt, msg.on_pawn);
-    m_voicing = false;
+    voicing.restore();
     if (!played)
     {
         log_verbose(k_system, std::format("can't play Dennis's sound {}", msg.sound));
@@ -165,9 +166,10 @@ void DennisShare::update(UWorld* world, UObject*, double now)
         return;
     }
     int spawn_budget = 1;
-    m_spawning = true;
-    m_replicas.update(world, now, m_no_cars, spawn_budget);
-    m_spawning = false;
+    {
+        core::ScopedSet spawning(m_spawning, true);
+        m_replicas.update(world, now, m_no_cars, spawn_budget);
+    }
     play_held(now);
     animate(now);
     if (!m_sweep.waiting(now))

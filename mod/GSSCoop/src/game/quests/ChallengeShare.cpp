@@ -1,6 +1,7 @@
 #include "ChallengeShare.h"
 
 #include "Challenges.h"
+#include "core/ScopedSet.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 
@@ -156,7 +157,7 @@ void ChallengeShare::client_poll(SyncContext& ctx, UObject* m, UObject* game_sta
 
 void ChallengeShare::apply(const std::vector<core::ChallengeStep>& steps, UObject* m, UObject* game_state)
 {
-    m_applying = true;
+    core::ScopedSet applying(m_applying, true);
     bool started = false;
     for (const auto& step : steps)
     {
@@ -197,7 +198,7 @@ void ChallengeShare::apply(const std::vector<core::ChallengeStep>& steps, UObjec
             break;
         }
     }
-    m_applying = false;
+    applying.restore();
     if (started)
     {
         m_started = m_host->serial;

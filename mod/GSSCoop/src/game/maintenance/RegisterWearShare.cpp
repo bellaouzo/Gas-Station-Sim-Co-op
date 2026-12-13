@@ -1,6 +1,7 @@
 #include "RegisterWearShare.h"
 
 #include "CashWear.h"
+#include "core/ScopedSet.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -191,10 +192,10 @@ void RegisterWearShare::apply(UObject* station, core::NetId id, const core::Regi
                               const core::RegisterLook& look, const std::string& why)
 {
     const auto before = read_wear(station);
-    m_applying = true;
+    core::ScopedSet applying(m_applying, true);
     const WearApplied done = apply_wear(station, wear);
     const LookApplied drawn = look.empty() ? LookApplied{} : apply_look(station, look);
-    m_applying = false;
+    applying.restore();
     if (!look.empty() && m_dirt_logged.insert(id).second)
     {
         log_info(k_system, std::format("register {} ({}) took {} dirt value(s) from {}{}{}", id, name_of(station),
