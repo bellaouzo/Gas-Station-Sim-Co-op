@@ -26,17 +26,26 @@ using namespace cash;
 
 std::vector<std::pair<core::NetId, UObject*>> stations_of(const EntityRegistry& entities, const wchar_t* native_class)
 {
-    static std::map<std::wstring, UClass*> classes; // native classes never unload
-    UClass*& cls = classes[native_class];
-    if (!cls)
+    struct Known
     {
-        cls = find_object_as<UClass>(native_class);
+        UClass* cls{};
+        std::string key;
+    };
+    static std::map<std::wstring, Known> classes; // native classes never unload
+    Known& known = classes[native_class];
+    if (!known.cls)
+    {
+        known.cls = find_object_as<UClass>(native_class);
+        known.key = narrow(native_class);
     }
     std::vector<std::pair<core::NetId, UObject*>> out;
-    for (const core::NetId id : entities.ids())
+    if (!known.cls)
     {
-        UObject* obj = entities.actor(id);
-        if (obj && cls && obj->IsA(cls))
+        return out;
+    }
+    for (const core::NetId id : entities.ids_where(known.key, [&](UObject* obj) { return obj->IsA(known.cls); }))
+    {
+        if (UObject* obj = entities.actor(id))
         {
             out.emplace_back(id, obj);
         }

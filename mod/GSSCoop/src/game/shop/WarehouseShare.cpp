@@ -8,7 +8,9 @@
 #include "game/engine/RawTypes.h"
 
 #include <cstdint>
+#include <cstring>
 #include <format>
+#include <unordered_map>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <utility>
@@ -38,6 +40,51 @@ std::int32_t amount_of(const core::StockCounts& counts, const std::string& item)
 {
     const auto it = counts.find(item);
     return it == counts.end() ? 0 : it->second;
+}
+
+// The item class path of a slot. Names are never freed or renumbered, so the text of each is built once.
+const std::string& slot_path(const RawSoftPtr& soft)
+{
+    static std::unordered_map<std::uint64_t, std::string> paths;
+    std::uint64_t name = 0;
+    std::memcpy(&name, soft.asset_path, sizeof(name));
+    const auto [it, added] = paths.try_emplace(name);
+    if (added)
+    {
+        it->second = narrow(soft_ptr_path(soft));
+    }
+    return it->second;
+}
+
+template <class F> void each_slot(UObject* inv, F&& fn)
+{
+    const RawArray* slots = k_slots.array(inv);
+    if (!slots || !slots->data || slots->num <= 0 || slots->num > 10000)
+    {
+        return;
+    }
+    for (std::int32_t i = 0; i < slots->num; ++i)
+    {
+        const std::uint8_t* slot = k_slots.entry(*slots, i);
+        const auto quantity = *reinterpret_cast<const std::int32_t*>(slot + k_slot_quantity);
+        const std::string& path = slot_path(*reinterpret_cast<const RawSoftPtr*>(slot));
+        if (quantity > 0 && !path.empty() && path != "None")
+        {
+            fn(path, quantity);
+        }
+    }
+}
+
+std::int32_t amount_in(UObject* inv, const std::string& item)
+{
+    std::int32_t total = 0;
+    each_slot(inv, [&](const std::string& path, std::int32_t quantity) {
+        if (path == item)
+        {
+            total += quantity;
+        }
+    });
+    return total;
 }
 
 core::StockCounts to_counts(const std::vector<core::ShelfItem>& items)
@@ -141,28 +188,13 @@ core::StockCounts WarehouseShare::read(UObject* inv)
 core::StockCounts inventory_counts(UObject* inv)
 {
     core::StockCounts counts;
-    const RawArray* slots = k_slots.array(inv);
-    if (!slots || !slots->data || slots->num <= 0 || slots->num > 10000)
-    {
-        return counts;
-    }
-    for (std::int32_t i = 0; i < slots->num; ++i)
-    {
-        const std::uint8_t* slot = k_slots.entry(*slots, i);
-        const auto& soft = *reinterpret_cast<const RawSoftPtr*>(slot);
-        const auto quantity = *reinterpret_cast<const std::int32_t*>(slot + k_slot_quantity);
-        const std::string path = narrow(soft_ptr_path(soft));
-        if (quantity > 0 && !path.empty() && path != "None")
-        {
-            counts[path] += quantity;
-        }
-    }
+    each_slot(inv, [&](const std::string& path, std::int32_t quantity) { counts[path] += quantity; });
     return counts;
 }
 
 std::optional<std::int32_t> WarehouseShare::set_amount(UObject* inv, const std::string& item, std::int32_t target)
 {
-    const std::int32_t have = amount_of(read(inv), item);
+    const std::int32_t have = amount_in(inv, item);
     const std::int32_t diff = target - have;
     if (diff != 0)
     {
@@ -181,7 +213,7 @@ std::optional<std::int32_t> WarehouseShare::set_amount(UObject* inv, const std::
             return std::nullopt;
         }
     }
-    return amount_of(read(inv), item);
+    return amount_in(inv, item);
 }
 
 void WarehouseShare::tick(SyncContext& ctx)
@@ -214,10 +246,15 @@ void WarehouseShare::tick(SyncContext& ctx)
             }
             return actual;
         };
-        auto result = m_stock.apply(k_store, read(inv), set);
+        auto result = m_stock.apply(k_store, read(inv), set, now);
         if (!result.done)
         {
             trace(k_cat, k_system, "some of the host's warehouse counts could not be set; retrying");
+        }
+        if (result.held > 0)
+        {
+            trace(k_cat, k_system, "{} of the host's warehouse counts wait for its answer to a change made here",
+                  result.held);
         }
         send_deltas(ctx, std::move(result.local));
     }
@@ -249,6 +286,7 @@ void WarehouseShare::send_deltas(SyncContext& ctx, std::vector<core::StockChange
         trace(k_cat, k_system, "warehouse {} changed here by {:+} to {}; sent to the host",
               core::short_path(change.item), change.delta, change.amount);
         ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
+        m_stock.sent(k_store, change.item, ctx.now);
     }
 }
 
@@ -287,7 +325,7 @@ void WarehouseShare::on_delta(SyncContext& ctx, core::PlayerId from, const core:
         m_owed.emplace(from, d.item);
         return;
     }
-    const std::int32_t target = core::StockReplica::target(amount_of(read(inv), d.item), d.delta);
+    const std::int32_t target = core::StockReplica::target(amount_in(inv, d.item), d.delta);
     if (const auto actual = set_amount(inv, d.item, target))
     {
         trace(k_cat, k_system, "player {} changed warehouse {} by {:+}; applied, now {}", from,
@@ -299,7 +337,7 @@ void WarehouseShare::on_delta(SyncContext& ctx, core::PlayerId from, const core:
     {
         trace(k_cat, k_system, "player {} changed warehouse {} by {:+}; could not apply it, so it gets the count back",
               from, core::short_path(d.item), d.delta);
-        ctx.out.to_player(from, core::WarehouseStockMsg{d.item, amount_of(read(inv), d.item)});
+        ctx.out.to_player(from, core::WarehouseStockMsg{d.item, amount_in(inv, d.item)});
     }
 }
 

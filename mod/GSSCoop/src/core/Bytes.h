@@ -25,6 +25,8 @@ class ByteWriter
     void rot3(const Rot3& r);
     // writes a u8 list length, capped at 255; returns how many entries to write
     std::uint8_t count8(std::size_t size);
+    // the same with a u16 length, capped at 65535
+    std::uint16_t count16(std::size_t size);
 
     Bytes take() { return std::move(m_buf); }
     // something did not fit and was cut short

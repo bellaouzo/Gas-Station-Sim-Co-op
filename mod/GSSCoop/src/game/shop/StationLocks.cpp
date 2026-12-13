@@ -255,6 +255,16 @@ void StationLocks::release_local(SyncContext& ctx, core::NetId id)
     }
 }
 
+std::vector<core::NetId> StationLocks::stations(EntityRegistry& entities)
+{
+    // Until the classes are found nothing is a station, and that must not be kept as the list.
+    if (!m_register_class)
+    {
+        return entities.ids();
+    }
+    return entities.ids_where("stations", [this](UObject* obj) { return kind_of(obj) != Kind::None; });
+}
+
 void StationLocks::tick(SyncContext& ctx)
 {
     EntityRegistry& entities = ctx.entities;
@@ -266,7 +276,7 @@ void StationLocks::tick(SyncContext& ctx)
         return;
     }
     m_poll.wait(now);
-    for (const core::NetId id : entities.ids())
+    for (const core::NetId id : stations(entities))
     {
         UObject* obj = entities.actor(id);
         const Kind kind = obj ? kind_of(obj) : Kind::None;

@@ -105,9 +105,13 @@ std::vector<std::pair<core::NetId, UObject*>> ShelfShare::shelves(EntityRegistry
         m_shelf_class = find_object_as<UClass>(STR("/Script/GSS2.Shelf"));
     }
     std::vector<std::pair<core::NetId, UObject*>> out;
-    for (const core::NetId id : entities.ids())
+    if (!m_shelf_class)
     {
-        if (UObject* obj = entities.actor(id); obj && m_shelf_class && obj->IsA(m_shelf_class))
+        return out;
+    }
+    for (const core::NetId id : entities.ids_where("shelves", [this](UObject* obj) { return obj->IsA(m_shelf_class); }))
+    {
+        if (UObject* obj = entities.actor(id))
         {
             out.emplace_back(id, obj);
         }
@@ -174,11 +178,14 @@ core::StockCounts ShelfShare::read(core::NetId id, UObject* shelf)
         }
     }
     // Items that just sold out may already be gone from Products; ask for them by name.
-    for (const auto& known : m_stock.known_items(id))
+    if (const core::StockCounts* known = m_stock.known_counts(id))
     {
-        if (UClass* cls = item_class(known); cls && std::find(classes.begin(), classes.end(), cls) == classes.end())
+        for (const auto& [item, amount] : *known)
         {
-            classes.push_back(cls);
+            if (UClass* cls = item_class(item); cls && std::find(classes.begin(), classes.end(), cls) == classes.end())
+            {
+                classes.push_back(cls);
+            }
         }
     }
     for (UClass* cls : classes)
@@ -244,8 +251,20 @@ void ShelfShare::tick(SyncContext& ctx)
     poll_shelves(ctx, applied);
 }
 
+// A shelf that was stored or whose level unloaded leaves the entity table on every machine. Its counts go
+// with it, or the desync check would compare them against machines that never had the shelf.
+void ShelfShare::forget_removed(SyncContext& ctx)
+{
+    const core::EntityTable& table = ctx.entities.table();
+    for (const core::NetId id : m_stock.drop_unlisted([&](core::NetId shelf) { return table.desc(shelf) != nullptr; }))
+    {
+        trace(k_cat, k_system, "shelf {} is gone; forgot its counts", id);
+    }
+}
+
 void ShelfShare::poll_shelves(SyncContext& ctx, const std::set<core::NetId>& skip)
 {
+    forget_removed(ctx);
     for (const auto& [id, shelf] : shelves(ctx.entities))
     {
         // apply() has just read it and reported what changed
@@ -277,6 +296,7 @@ void ShelfShare::poll_shelves(SyncContext& ctx, const std::set<core::NetId>& ski
                 trace(k_cat, k_system, "shelf {} {} changed here by {:+} to {}; sent to the host", id,
                       core::short_path(change.item), change.delta, change.amount);
                 ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
+                m_stock.sent(id, change.item, ctx.now);
             }
         }
     }
@@ -422,12 +442,18 @@ std::set<core::NetId> ShelfShare::apply_pending(SyncContext& ctx, EntityRegistry
             }
             return actual;
         };
-        const auto result = m_stock.apply(id, read(id, shelf), set);
+        const auto result = m_stock.apply(id, read(id, shelf), set, ctx.now);
         for (const auto& change : result.local)
         {
             trace(k_cat, k_system, "shelf {} {} changed here by {:+} before the host's counts; sent to the host", id,
                   core::short_path(change.item), change.delta);
             ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
+            m_stock.sent(id, change.item, ctx.now);
+        }
+        if (result.held > 0)
+        {
+            trace(k_cat, k_system, "shelf {}: {} of the host's counts wait for its answer to a change made here", id,
+                  result.held);
         }
         if (!result.done)
         {

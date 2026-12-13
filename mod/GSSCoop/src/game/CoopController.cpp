@@ -550,7 +550,12 @@ void CoopController::update_ui(double now)
     }
     view.steam_available = m_net.steam_available();
     view.can_invite = m_net.can_invite();
-
+    m_ui.update(view, now);
+    m_menu.set_status(m_ui.menu_line(now));
+    if (!m_ui.panel_due(now))
+    {
+        return;
+    }
     UiSnapshot settings;
     settings.player_name = m_config.player_name;
     settings.join_address = m_config.join_address;
@@ -560,8 +565,7 @@ void CoopController::update_ui(double now)
     settings.versions = std::format("mod {}, protocol {}, game build {}", id.mod_version, core::k_protocol_version,
                                     id.game_build ? std::to_string(id.game_build) : std::string("unknown"));
     fill_net_stats(settings);
-    m_ui.update(view, settings, now);
-    m_menu.set_status(m_ui.menu_line(now));
+    m_ui.publish(view, std::move(settings), now);
 }
 
 void CoopController::send_local_pose(double now)

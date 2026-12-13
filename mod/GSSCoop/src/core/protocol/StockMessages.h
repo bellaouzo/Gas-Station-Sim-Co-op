@@ -66,12 +66,13 @@ struct ShelfDeltaMsg
     bool valid() const { return shelf != k_no_entity && !item.empty() && plausible_delta(delta); }
 };
 
-// The warehouse stock (the store every restock and delivery goes through); same shapes as the shelf messages.
+// The warehouse stock (the store every restock and delivery goes through); same shapes as the shelf messages,
+// but the whole warehouse can hold more than 255 kinds of item.
 struct WarehouseContentsMsg
 {
     static constexpr MsgType k_type = MsgType::WarehouseContents;
     static constexpr Direction k_dir = Direction::ToClient;
-    std::vector<ShelfItem> items;
+    LongList<ShelfItem> items;
 
     static constexpr auto k_fields = std::tuple{&WarehouseContentsMsg::items};
 };

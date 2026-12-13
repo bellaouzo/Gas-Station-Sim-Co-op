@@ -62,6 +62,14 @@ std::uint8_t ByteWriter::count8(std::size_t size)
     return count;
 }
 
+std::uint16_t ByteWriter::count16(std::size_t size)
+{
+    m_truncated |= size > 0xFFFF;
+    const auto count = static_cast<std::uint16_t>(std::min<std::size_t>(size, 0xFFFF));
+    u16(count);
+    return count;
+}
+
 void ByteWriter::vec3(const Vec3& v)
 {
     f32(v.x);

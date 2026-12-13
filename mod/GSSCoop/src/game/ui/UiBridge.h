@@ -5,6 +5,9 @@
 #include "core/Types.h"
 #include "core/UiState.h"
 
+#include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -95,11 +98,16 @@ class UiBridge
         m_snapshot = std::move(snapshot);
     }
 
+    // The tab reads this only while it is drawn.
     UiSnapshot snapshot() const
     {
+        m_read_at.store(clock_ms(), std::memory_order_relaxed);
         std::lock_guard lock(m_mutex);
         return m_snapshot;
     }
+
+    // The tab was drawn in the last few seconds, so a new snapshot is worth building.
+    bool watched() const { return clock_ms() - m_read_at.load(std::memory_order_relaxed) < k_watched_ms; }
 
     void push(UiCommand command)
     {
@@ -114,6 +122,15 @@ class UiBridge
     }
 
   private:
+    static constexpr std::int64_t k_watched_ms = 3000;
+
+    static std::int64_t clock_ms()
+    {
+        using namespace std::chrono;
+        return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    }
+
+    mutable std::atomic<std::int64_t> m_read_at{-k_watched_ms};
     mutable std::mutex m_mutex;
     UiSnapshot m_snapshot;
     std::vector<UiCommand> m_commands;

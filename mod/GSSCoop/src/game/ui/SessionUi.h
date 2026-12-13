@@ -1,6 +1,7 @@
 #pragma once
 // Turns session state and events into what the player sees: the status bar, messages, the player list
 // and name tags in game, and the snapshot the ImGui panel draws. Game thread only.
+#include "core/Every.h"
 #include "core/session/Session.h"
 #include "core/UiState.h"
 #include "game/ui/hud/Overlay.h"
@@ -40,8 +41,12 @@ class SessionUi
     // call before the event is applied, so a leaving player's name is still known
     void on_event(const core::SessionEvent& event, bool is_host, double now);
 
-    // once per tick, with or without a session
-    void update(const SessionView& view, const UiSnapshot& settings, double now);
+    // once per tick, with or without a session: the in-game overlay and the menu line
+    void update(const SessionView& view, double now);
+    // The Co-op tab is being drawn and its snapshot is due: a few times a second, never while the tab is
+    // hidden. Build the settings and call publish only then.
+    bool panel_due(double now);
+    void publish(const SessionView& view, UiSnapshot settings, double now);
 
     // the status line for the main menu, from the last update
     core::UiState::MenuLine menu_line(double now) const { return m_state.menu_line(now); }
@@ -54,6 +59,8 @@ class SessionUi
     UiBridge& m_bridge;
     core::UiState m_state;
     Overlay m_overlay;
+    core::Every m_panel{0.2};
+    bool m_published{};
     std::map<core::PlayerId, std::string> m_names;
 };
 

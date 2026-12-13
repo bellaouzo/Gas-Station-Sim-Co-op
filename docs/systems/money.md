@@ -153,6 +153,7 @@ Customers used to run on every machine, so the first version shares the **wallet
 - **Client:** any change it didn't make itself goes to the host as `MoneyDelta` (type 31, `f32 delta`). It starts watching only after `Welcome`; the host's first `MoneyState` sets its balance anyway.
 - **Host:** adds each delta to its own wallet, then broadcasts the real balance as `MoneyState` (type 30, `f32 balance`). It does the same whenever its own wallet changes, and sends it to each player that joins.
 - **Client:** on `MoneyState`, it first reports any change since the last tick, then moves its wallet to the host balance. If the wallet can't be read yet, it keeps the latest host balance and applies it once it can.
+- **Quick changes on a client:** the host answers every `MoneyDelta` with a `MoneyState`, so after two quick purchases the first answer is older than the client's wallet. The client counts the deltas it sent (`core::EchoGuard`) and keeps a host balance back while answers are still due; the next `MoneyState` replaces it, and it is applied 2 s after the last delta at the latest. The desync check skips money meanwhile.
 - **Applying a balance:** through `AddMoney` / `SubtractMoney` with `bTrackEconomy = false`, `NOT_RELEVANT` yield types and `MoneyType Normal`. The HUD animates as usual, and the PC economy charts don't count it a second time.
 - A failed `SubtractMoney` (not enough money) is answered with the real balance, so a client never stays ahead of the host.
 - `[Sharing] ShareMoney` (default on) turns it off. Both sides must agree.

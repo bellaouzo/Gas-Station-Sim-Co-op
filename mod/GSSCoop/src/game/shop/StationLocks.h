@@ -53,6 +53,7 @@ class StationLocks final : public SyncSystem
     };
 
     Kind kind_of(RC::Unreal::UObject* obj);
+    std::vector<core::NetId> stations(EntityRegistry& entities);
     bool in_use(RC::Unreal::UObject* obj, Kind kind);
     bool blocks(RC::Unreal::UObject* station);
     bool blocks_pistol(RC::Unreal::UObject* pistol);

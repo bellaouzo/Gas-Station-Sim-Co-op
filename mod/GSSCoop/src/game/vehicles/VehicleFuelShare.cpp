@@ -70,7 +70,7 @@ void VehicleFuelShare::tick(SyncContext& ctx)
         return;
     }
     m_poll.wait(ctx.now);
-    for (const core::NetId id : ctx.entities.ids())
+    for (const core::NetId id : ctx.entities.ids_of_class(L"PlayerVehicle"))
     {
         if (UObject* actor = vehicle(ctx, id))
         {

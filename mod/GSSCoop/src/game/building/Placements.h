@@ -25,7 +25,8 @@ class Placements
     void clear()
     {
         m_actors.clear();
-        m_last_pose.clear();
+        m_known.clear();
+        m_prefix.clear();
     }
 
     // Every live piece. Remembers each actor for actor() until the next scan. pawn is the local player:
@@ -51,11 +52,26 @@ class Placements
     void remember(RC::Unreal::UObject* actor);
 
   private:
+    // What a scan keeps about one actor: the parts that never change while it lives, read once, and where
+    // it stood on the last scan.
+    struct Known
+    {
+        RC::Unreal::FWeakObjectPtr actor;
+        std::string piece_class;
+        bool from_level{};
+        bool persistent{};
+        bool posed{};
+        core::Vec3 pos;
+        core::Rot3 rot;
+    };
+
+    static Known read_fixed(RC::Unreal::UObject* actor, const std::string& prefix);
     core::PieceSeen seen_of(RC::Unreal::UObject* actor, RC::Unreal::UObject* held, RC::Unreal::UObject* edited,
-                            const std::string& prefix) const;
+                            const Known& known) const;
 
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;
-    std::unordered_map<core::EntityHandle, core::PieceRecord> m_last_pose;
+    std::unordered_map<core::EntityHandle, Known> m_known;
+    std::string m_prefix; // of the world m_known was read in
     ReplicaSpawner m_spawner;
 };
 

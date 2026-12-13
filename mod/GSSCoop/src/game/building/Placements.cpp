@@ -13,6 +13,7 @@
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <Unreal/World.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -95,18 +96,27 @@ float distance_cm(const core::Vec3& a, const core::Vec3& b)
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-core::PieceSeen Placements::seen_of(UObject* actor, UObject* held, UObject* edited, const std::string& prefix) const
+Placements::Known Placements::read_fixed(UObject* actor, const std::string& prefix)
+{
+    Known k;
+    k.actor = FWeakObjectPtr(actor);
+    k.piece_class = class_path(actor);
+    k.from_level = actor->HasAnyFlags(RF_WasLoaded);
+    k.persistent = !prefix.empty() && narrow(actor->GetPathName()).starts_with(prefix);
+    return k;
+}
+
+core::PieceSeen Placements::seen_of(UObject* actor, UObject* held, UObject* edited, const Known& known) const
 {
     core::PieceSeen s;
     s.handle = handle_of(actor);
-    s.record.piece_class = class_path(actor);
+    s.record.piece_class = known.piece_class;
     read_pose(actor, s.record.pos, s.record.rot);
-    s.record.from_level = actor->HasAnyFlags(RF_WasLoaded);
+    s.record.from_level = known.from_level;
     // In the player's hand or the hammer's, or still moving since the last scan: not put down yet.
-    const auto last = m_last_pose.find(s.handle);
-    const bool steady = last == m_last_pose.end() || core::same_pose(last->second, s.record);
+    const bool steady = !known.posed || core::same_pose(known.pos, known.rot, s.record.pos, s.record.rot);
     s.settled = actor != held && actor != edited && steady;
-    s.persistent = !prefix.empty() && narrow(actor->GetPathName()).starts_with(prefix);
+    s.persistent = known.persistent;
     return s;
 }
 
@@ -115,7 +125,12 @@ core::PieceSeen Placements::describe(UObject* actor, UWorld* world, UObject* paw
     UObject* held = nullptr;
     UObject* edited = nullptr;
     busy_actors(pawn, held, edited);
-    return seen_of(actor, held, edited, world_prefix(world));
+    const auto it = m_known.find(handle_of(actor));
+    if (it != m_known.end() && it->second.actor.Get() == actor)
+    {
+        return seen_of(actor, held, edited, it->second);
+    }
+    return seen_of(actor, held, edited, read_fixed(actor, world_prefix(world)));
 }
 
 std::vector<core::PieceSeen> Placements::scan(UWorld* world, UObject* pawn)
@@ -124,8 +139,13 @@ std::vector<core::PieceSeen> Placements::scan(UWorld* world, UObject* pawn)
     UObject* held = nullptr;
     UObject* edited = nullptr;
     busy_actors(pawn, held, edited);
-    const std::string prefix = world_prefix(world);
+    if (std::string prefix = world_prefix(world); prefix != m_prefix)
+    {
+        m_known.clear();
+        m_prefix = std::move(prefix);
+    }
     std::vector<core::PieceSeen> out;
+    out.reserve(m_known.size());
     for (const wchar_t* name : k_classes)
     {
         std::vector<UObject*> found;
@@ -138,14 +158,21 @@ std::vector<core::PieceSeen> Placements::scan(UWorld* world, UObject* pawn)
                 continue;
             }
             m_actors.emplace(h, FWeakObjectPtr(obj));
-            out.push_back(seen_of(obj, held, edited, prefix));
+            // The class path and the level it belongs to cost a string each to read, and a live actor
+            // never changes them. A new actor at a freed address fails the weak pointer and is read afresh.
+            auto [it, added] = m_known.try_emplace(h);
+            if (added || it->second.actor.Get() != obj)
+            {
+                it->second = read_fixed(obj, m_prefix);
+            }
+            out.push_back(seen_of(obj, held, edited, it->second));
+            it->second.posed = true;
+            it->second.pos = out.back().record.pos;
+            it->second.rot = out.back().record.rot;
         }
     }
-    m_last_pose.clear();
-    for (const auto& s : out)
-    {
-        m_last_pose.emplace(s.handle, s.record);
-    }
+    // Only pieces of this scan have a last pose: one that was gone for a scan starts over.
+    std::erase_if(m_known, [this](const auto& kv) { return !m_actors.contains(kv.first); });
     return out;
 }
 

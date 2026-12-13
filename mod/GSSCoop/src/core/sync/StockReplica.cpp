@@ -15,12 +15,15 @@ void StockReplica::reset()
     m_sync.reset();
     m_pending.clear();
     m_fresh.clear();
+    m_echo.clear();
+    m_listed.clear();
 }
 
 void StockReplica::set_contents(NetId store, StockCounts counts)
 {
     m_pending[store] = Pending{true, std::move(counts)};
     m_fresh.insert(store);
+    forget_echoes(store);
 }
 
 void StockReplica::set_stock(NetId store, const std::string& item, std::int32_t amount)
@@ -28,6 +31,27 @@ void StockReplica::set_stock(NetId store, const std::string& item, std::int32_t 
     // merged into waiting contents if there are some, otherwise it only touches this item
     m_pending[store].counts[item] = amount;
     m_fresh.insert(store);
+    if (const auto it = m_echo.find({store, item}); it != m_echo.end())
+    {
+        it->second.heard();
+    }
+}
+
+void StockReplica::forget_echoes(NetId store)
+{
+    std::erase_if(m_echo, [store](const auto& kv) { return kv.first.first == store; });
+}
+
+bool StockReplica::newer_here(NetId store, const std::string& item, const std::vector<StockChange>& local,
+                              double now) const
+{
+    // A change this very reading found goes to the host right after, so the host's count is older than it.
+    if (std::any_of(local.begin(), local.end(), [&](const StockChange& c) { return c.item == item; }))
+    {
+        return true;
+    }
+    const auto it = m_echo.find({store, item});
+    return it != m_echo.end() && it->second.waiting(now);
 }
 
 std::vector<NetId> StockReplica::take_due(bool all)
@@ -44,7 +68,7 @@ std::vector<NetId> StockReplica::take_due(bool all)
     return due;
 }
 
-StockReplica::Applied StockReplica::apply(NetId store, const StockCounts& current, const SetFn& set)
+StockReplica::Applied StockReplica::apply(NetId store, const StockCounts& current, const SetFn& set, double now)
 {
     Applied out;
     const auto it = m_pending.find(store);
@@ -54,17 +78,23 @@ StockReplica::Applied StockReplica::apply(NetId store, const StockCounts& curren
     }
     // Changes made here since the last poll go to the host before they are overwritten, or they would be lost.
     out.local = m_sync.observe(store, current);
+    const bool full = it->second.full;
     StockCounts wanted = it->second.counts;
-    if (it->second.full)
+    if (full)
     {
         for (const auto& item : m_sync.known_items(store))
         {
             wanted.try_emplace(item, 0);
         }
     }
+    StockCounts held;
     for (const auto& [item, amount] : wanted)
     {
-        if (const auto actual = set(item, amount))
+        if (!full && newer_here(store, item, out.local, now))
+        {
+            held.emplace(item, amount);
+        }
+        else if (const auto actual = set(item, amount))
         {
             m_sync.set_known(store, item, *actual);
         }
@@ -73,11 +103,48 @@ StockReplica::Applied StockReplica::apply(NetId store, const StockCounts& curren
             out.done = false;
         }
     }
-    if (out.done)
+    out.held = held.size();
+    std::erase_if(m_echo, [now](const auto& kv) { return !kv.second.waiting(now); });
+    if (out.done && held.empty())
     {
         m_pending.erase(it);
     }
+    else if (out.done)
+    {
+        it->second.counts = std::move(held);
+    }
     return out;
+}
+
+std::vector<NetId> StockReplica::drop_unlisted(const std::function<bool(NetId)>& listed)
+{
+    std::vector<NetId> gone;
+    const auto check = [&](NetId store) {
+        if (listed(store))
+        {
+            m_listed.insert(store);
+        }
+        else if (m_listed.erase(store) > 0)
+        {
+            gone.push_back(store);
+        }
+    };
+    for (const auto& [store, counts] : m_sync.all())
+    {
+        check(store);
+    }
+    for (const auto& [store, pending] : m_pending)
+    {
+        check(store);
+    }
+    for (const NetId store : gone)
+    {
+        m_sync.forget(store);
+        m_pending.erase(store);
+        m_fresh.erase(store);
+        forget_echoes(store);
+    }
+    return gone;
 }
 
 std::vector<std::string> StockReplica::describe(std::string_view store_name) const

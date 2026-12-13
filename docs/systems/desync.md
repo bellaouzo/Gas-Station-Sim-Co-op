@@ -20,7 +20,9 @@ Every 10 s the host sends a `StateDigest`: a short summary of what it holds. The
 | 16 | warehouse | `StockReplica::known_all()` of the warehouse | hashes differ |
 | 32 | fuel tank | `FuelTankSync::known()` | more than 2 L apart |
 
-A part is only compared when both digests carry it (its system runs and has a reading). The client also skips a part while host updates for it are still waiting to be applied: money held because the wallet couldn't be read, shelf or warehouse counts not yet in the game, or a delivery pallet the warehouse still expects.
+Shelf counts are dropped on both sides when the shelf leaves the entity table (stored, or its level unloaded), so a removed shelf isn't hashed by the players who saw it and missed by one who joined later.
+
+A part is only compared when both digests carry it (its system runs and has a reading). The client also skips a part while host updates for it are still waiting to be applied: money held because the wallet couldn't be read, shelf or warehouse counts not yet in the game (including one kept back while the host still owes an answer to a newer change made here), or a delivery pallet the warehouse still expects.
 
 Hashes are FNV-1a 64 (`core/Hash.h`) folded to 32 bits. They only need to tell two honest copies apart.
 

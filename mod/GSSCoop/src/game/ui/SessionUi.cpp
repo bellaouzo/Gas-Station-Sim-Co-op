@@ -4,6 +4,7 @@
 
 #include <format>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
 namespace gsscoop::game
@@ -108,7 +109,7 @@ void SessionUi::on_event(const core::SessionEvent& event, bool is_host, double n
         event);
 }
 
-void SessionUi::update(const SessionView& view, const UiSnapshot& settings, double now)
+void SessionUi::update(const SessionView& view, double now)
 {
     const bool active = view.status.mode != core::UiState::Mode::Off;
     core::UiState::Status status = view.status;
@@ -129,8 +130,24 @@ void SessionUi::update(const SessionView& view, const UiSnapshot& settings, doub
     frame.players = view.players;
     frame.name_tags = view.name_tags;
     m_overlay.set_frame(std::move(frame));
+}
 
-    UiSnapshot snap = settings;
+bool SessionUi::panel_due(double now)
+{
+    if (!m_bridge.watched())
+    {
+        m_panel.reset(); // the first draw after a while gets a new snapshot on the next tick
+        // one snapshot before the tab is ever opened, so its first frame has the settings
+        return !std::exchange(m_published, true);
+    }
+    m_published = true;
+    return m_panel.due(now);
+}
+
+void SessionUi::publish(const SessionView& view, UiSnapshot settings, double now)
+{
+    const bool active = view.status.mode != core::UiState::Mode::Off;
+    UiSnapshot snap = std::move(settings);
     snap.status_line = m_state.status_line();
     snap.mode = view.status.mode;
     snap.in_session = active && view.status.mode != core::UiState::Mode::Ended;
