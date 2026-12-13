@@ -20,6 +20,9 @@ namespace gsscoop::core
 inline constexpr ActionId k_action_trunk_loot = 80;
 // A client's lockpicking changed a replica's lock; the entity is the car's id, args from encode_trunk_lock.
 inline constexpr ActionId k_action_trunk_lock = 81;
+// A client's pick failed on a replica's trunk (OpenMask with Opened false); the entity is as for
+// k_action_trunk_loot, args from encode_trunk_fail. The host does what the failure does to the world.
+inline constexpr ActionId k_action_trunk_fail = 82;
 
 struct TrunkLock
 {
@@ -31,6 +34,18 @@ struct TrunkLock
 
 Bytes encode_trunk_lock(const TrunkLock& lock);
 std::optional<TrunkLock> decode_trunk_lock(std::span<const std::uint8_t> data);
+
+struct TrunkFail
+{
+    bool items_cleared{}; // the lockpick minigame empties a car trunk's items before a failed open
+
+    bool operator==(const TrunkFail&) const = default;
+};
+
+Bytes encode_trunk_fail(const TrunkFail& fail);
+std::optional<TrunkFail> decode_trunk_fail(std::span<const std::uint8_t> data);
+// From the host's trunk as last written onto the replica and the replica as the failed pick left it.
+TrunkFail fail_of(const TrunkLootMsg& host, const TrunkLootMsg& replica);
 
 TrunkLock lock_of(const TrunkLootMsg& trunk);
 bool has_loot(const TrunkLootMsg& trunk);

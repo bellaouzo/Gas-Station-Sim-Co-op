@@ -1,7 +1,8 @@
 #pragma once
 // Trunk loot of the host's customer cars and of trunks placed in the level (docs/systems/customers.md,
 // "Implemented: trunk loot"). The host sends each trunk and decides who loots it; a client writes it onto its
-// copy and asks the host before its player takes the loot. Game thread only.
+// copy and asks the host before its player takes the loot. A client's failed pick is carried out on the
+// host. Game thread only.
 #include "core/Every.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/session/Actions.h"
@@ -16,6 +17,7 @@
 #include <span>
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
+#include <utility>
 #include <vector>
 
 namespace gsscoop::game
@@ -48,6 +50,7 @@ class TrunkShare final : public SyncSystem
 
     // true skips the game's own open
     bool on_open(HookCall& call);
+    bool on_failed_pick(RC::Unreal::UObject* trunk); // client
     void poll_host(SyncContext& ctx);
     void write_replicas(SyncContext& ctx);
     void ask(SyncContext& ctx, core::NetId vehicle);
@@ -62,6 +65,8 @@ class TrunkShare final : public SyncSystem
     core::ActionReply on_level_loot(core::PlayerId from, core::NetId trunk); // host
     core::ActionReply on_lock(core::PlayerId from, core::NetId vehicle,
                               std::span<const std::uint8_t> args); // host
+    core::ActionReply on_fail(core::PlayerId from, core::NetId vehicle,
+                              std::span<const std::uint8_t> args); // host
 
     PlayerActions& m_actions;
     CustomerShare& m_customers;
@@ -71,10 +76,11 @@ class TrunkShare final : public SyncSystem
     LevelTrunks m_levels;
     EntityRegistry* m_entities{};
     double m_now{};
-    ReplicaSpawner m_classes;                                    // client: card classes
-    std::map<core::NetId, RC::Unreal::FWeakObjectPtr> m_written; // client: the trunk each state went into
-    std::vector<core::NetId> m_to_ask;                           // client: opens skipped since the last tick
-    bool m_show{};                                               // client: shows the host's cars
+    ReplicaSpawner m_classes;                                     // client: card classes
+    std::map<core::NetId, RC::Unreal::FWeakObjectPtr> m_written;  // client: the trunk each state went into
+    std::vector<core::NetId> m_to_ask;                            // client: opens skipped since the last tick
+    std::vector<std::pair<core::NetId, core::TrunkFail>> m_fails; // client: failed picks not sent yet
+    bool m_show{};                                                // client: shows the host's cars
     core::Every m_poll{k_poll_interval};
     std::size_t m_loots{};
 };

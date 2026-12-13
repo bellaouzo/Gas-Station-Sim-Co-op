@@ -1,11 +1,13 @@
 #include "TrunkContents.h"
 
+#include "CarControls.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "game/players/LocalPlayer.h"
 #include "game/shop/WarehouseShare.h"
 
 #include <cstddef>
@@ -15,6 +17,7 @@
 #include <set>
 #include <string>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
+#include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <vector>
@@ -27,6 +30,8 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "trunks";
+constexpr const char* k_failed_panel =
+    "/Game/Blueprints/Vehicles/VehicleParts/BackMask/WBP_LootingFailed.WBP_LootingFailed_C";
 
 // FCollectiblesSlotStruct: FCollectibleCardStruct (0x98 bytes) then QuantityItem. The card's class is the
 // soft pointer FCollectibleStruct.CollectibleCard at 0x60.
@@ -181,6 +186,21 @@ bool clear_items(UObject* inventory)
     return true;
 }
 
+UObject* call_for_actor(UObject* self, const wchar_t* function)
+{
+    FunctionCall call(self, function);
+    return call.invoke() ? call.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+}
+
+void set_mask_int(UObject* trunk, const wchar_t* setter, const char* param, const wchar_t* field)
+{
+    FunctionCall set(trunk, setter);
+    if (!(set.set<std::int32_t>(param, 0) && set.invoke()))
+    {
+        write_int(trunk, field, 0);
+    }
+}
+
 } // namespace
 
 UObject* trunk_of(UObject* car)
@@ -309,6 +329,60 @@ std::size_t give_cards(UObject* collection, const std::vector<core::TrunkItem>& 
         }
     }
     return given;
+}
+
+FailedPick fail_pick(UObject* trunk, bool clear_items)
+{
+    FailedPick out;
+    UObject* inventory = field_object(trunk, STR("ItemInventory"));
+    if (clear_items && inventory)
+    {
+        FunctionCall(inventory, STR("CleanInventory")).invoke();
+    }
+    auto* money = inventory ? inventory->GetValuePtrByPropertyNameInChain<float>(STR("money")) : nullptr;
+    if (money && *money != 0.f && call_for_actor(trunk, STR("GetAttachParentActor")))
+    {
+        FunctionCall take(inventory, STR("AddMoneyInventory"));
+        if (!(take.set<float>("NewMoney", -*money) && take.invoke()))
+        {
+            *money = 0.f;
+        }
+    }
+    // The Blueprint stops here for a trunk that isn't on a car, and before the lock for a car without a
+    // customer.
+    UObject* car = call_for_actor(trunk, STR("GetParentActor"));
+    if (!live_actor(car) || !is_a(car, STR("GSSWheeledVehicle")))
+    {
+        return out;
+    }
+    out.alarm = set_alarm(car, true);
+    UObject* owner = call_for_actor(car, STR("GetOwner"));
+    if (!live_actor(owner) || !is_a(owner, STR("AICharacterBase")))
+    {
+        return out;
+    }
+    FunctionCall home(owner, STR("GoToHome"));
+    out.sent_home = home.set<FName>("Reason", FName(STR("Stealing"), FNAME_Add)) && home.invoke();
+    set_mask_int(trunk, STR("SetAvailableLockPicks"), "InAvailableLockPicks", STR("AvailableLockPicks"));
+    set_mask_int(trunk, STR("SetLockDifficulty"), "InLockDifficulty", STR("LockDifficulty"));
+    return out;
+}
+
+bool show_failed_panel(ReplicaSpawner& classes)
+{
+    UClass* cls = classes.load_class(k_failed_panel);
+    UObject* controller = find_local_controller();
+    auto* library = find_object_as<UObject>(STR("/Script/UMG.Default__WidgetBlueprintLibrary"));
+    FunctionCall create(library, STR("Create"));
+    if (!cls || !controller || !create.set<UObject*>("WorldContextObject", controller) ||
+        !create.set<UObject*>("WidgetType", cls) || !create.set<UObject*>("OwningPlayer", controller) ||
+        !create.invoke())
+    {
+        return false;
+    }
+    UObject* panel = create.get<UObject*>("ReturnValue").value_or(nullptr);
+    FunctionCall add(panel, STR("AddToViewport"));
+    return add.set<std::int32_t>("ZOrder", 0) && add.invoke();
 }
 
 void close_loot_panel(UObject* trunk)
