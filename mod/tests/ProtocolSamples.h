@@ -362,6 +362,8 @@ inline std::vector<core::Message> every_message()
         ResyncRequestMsg{digest_part::k_shelves | digest_part::k_money},
         StoryCueMsg{StoryCueKind::PhoneCall, 2, true, 3},
         StoryCueMsg{StoryCueKind::PrologueEnd, 0, false, 1},
+        StoryCueMsg{StoryCueKind::PrologueEnd, 0, true, 2, {1096.f, 7864.f, -798.f}, 87.2f},
+        StoryCueMsg{StoryCueKind::CallClosed, 4, false, 2},
         StoryStateMsg{true, 77},
         StoryStateMsg{},
     };

@@ -2,7 +2,9 @@
 #include "core/protocol/Protocol.h"
 #include "core/sync/StorySync.h"
 
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <variant>
 
 using namespace gsscoop::core;
@@ -17,9 +19,79 @@ TEST(story_cue_round_trips_and_refuses_bad_values)
 
     CHECK(!decode(encode(StoryCueMsg{StoryCueKind::PhoneCall, k_phone_call_not_set, false, 2})));
     CHECK(!decode(encode(StoryCueMsg{StoryCueKind::PrologueEnd, 1, false, 2})));
-    CHECK(!decode(encode(StoryCueMsg{StoryCueKind::PrologueEnd, 0, true, 2})));
     CHECK(!decode(encode(StoryCueMsg{static_cast<StoryCueKind>(9), 0, false, 2})));
     CHECK(decode(encode(StoryCueMsg{StoryCueKind::PrologueEnd, 0, false, 1})));
+}
+
+TEST(story_cue_carries_the_scene_spot)
+{
+    const StoryCueMsg scene{StoryCueKind::PrologueEnd, 0, true, 2, {1096.f, 7864.f, -798.f}, 87.5f};
+    const auto back = decode(encode(scene));
+    CHECK(back && std::holds_alternative<StoryCueMsg>(*back));
+    const auto& cue = std::get<StoryCueMsg>(*back);
+    CHECK(cue.flag && cue.spot.x == 1096.f && cue.spot.y == 7864.f && cue.spot.z == -798.f && cue.yaw == 87.5f);
+
+    StoryCueMsg bad = scene;
+    bad.spot.x = std::numeric_limits<float>::quiet_NaN();
+    CHECK(!decode(encode(bad)));
+    bad = scene;
+    bad.spot.y = 3'000'000.f;
+    CHECK(!decode(encode(bad)));
+    bad = scene;
+    bad.yaw = std::numeric_limits<float>::infinity();
+    CHECK(!decode(encode(bad)));
+}
+
+TEST(story_cue_closes_a_call)
+{
+    const auto back = decode(encode(StoryCueMsg{StoryCueKind::CallClosed, 4, false, 2}));
+    CHECK(back && std::get<StoryCueMsg>(*back).kind == StoryCueKind::CallClosed &&
+          std::get<StoryCueMsg>(*back).arg == 4);
+    CHECK(!decode(encode(StoryCueMsg{StoryCueKind::CallClosed, k_phone_call_not_set, false, 2})));
+    CHECK(!decode(encode(StoryCueMsg{StoryCueKind::CallClosed, 4, true, 2})));
+}
+
+TEST(cue_log_keeps_a_call_and_its_close_apart)
+{
+    CueLog log;
+    CHECK(log.first(StoryCueKind::PhoneCall, 4, 10.0));
+    CHECK(log.first(StoryCueKind::CallClosed, 4, 12.0));
+    CHECK(!log.first(StoryCueKind::CallClosed, 4, 13.0));
+}
+
+namespace
+{
+
+bool about(float a, float b)
+{
+    return std::abs(a - b) < 0.01f;
+}
+
+} // namespace
+
+TEST(scene_spot_puts_each_player_beside_the_starter)
+{
+    const Vec3 origin{1000.f, 2000.f, -800.f};
+    const Vec3 self = scene_spot(origin, 0.f, 2, 2);
+    CHECK(self.x == origin.x && self.y == origin.y && self.z == origin.z);
+
+    // Facing +X the right is +Y.
+    const Vec3 first = scene_spot(origin, 0.f, 1, 2);
+    CHECK(about(first.x, 1000.f) && about(first.y, 2000.f + k_scene_side_step) && first.z == origin.z);
+    const Vec3 second = scene_spot(origin, 0.f, 1, 3);
+    CHECK(about(second.x, 1000.f) && about(second.y, 2000.f - k_scene_side_step));
+    const Vec3 third = scene_spot(origin, 0.f, 1, 4);
+    CHECK(about(third.y, 2000.f + 2 * k_scene_side_step));
+
+    // A client started it: the host takes the first place, the next client the second.
+    const Vec3 host = scene_spot(origin, 0.f, 2, 1);
+    CHECK(about(host.y, 2000.f + k_scene_side_step));
+    const Vec3 other = scene_spot(origin, 0.f, 2, 3);
+    CHECK(about(other.y, 2000.f - k_scene_side_step));
+
+    // Facing +Y the right is -X.
+    const Vec3 turned = scene_spot(origin, 90.f, 1, 2);
+    CHECK(about(turned.x, 1000.f - k_scene_side_step) && about(turned.y, 2000.f));
 }
 
 TEST(story_state_round_trips)

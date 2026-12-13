@@ -88,6 +88,10 @@ void CoopController::on_welcomed(const core::ev::Welcomed& e, double now)
         {
             log_info("session", "moved back to where the connection dropped");
         }
+        else if (m_rejoin_pose)
+        {
+            log_warn("session", "could not move the player back to where the connection dropped");
+        }
     }
     m_rejoin_pose.reset();
 }

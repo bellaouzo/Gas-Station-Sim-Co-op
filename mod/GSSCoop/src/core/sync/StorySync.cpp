@@ -1,5 +1,8 @@
 #include "StorySync.h"
 
+#include <cmath>
+#include <numbers>
+
 namespace gsscoop::core
 {
 
@@ -124,6 +127,20 @@ void ScenePlan::reset()
     m_ended_at.reset();
     m_given_up = false;
     m_unlock_checked = false;
+}
+
+Vec3 scene_spot(const Vec3& origin, float yaw, PlayerId starter, PlayerId local)
+{
+    if (local == starter || local == k_no_player)
+    {
+        return origin;
+    }
+    const int rank = local < starter ? local : local - 1;
+    const float side = rank % 2 == 1 ? 1.f : -1.f;
+    const float distance = k_scene_side_step * static_cast<float>((rank + 1) / 2) * side;
+    const double rad = static_cast<double>(yaw) * std::numbers::pi / 180.0;
+    return {origin.x - static_cast<float>(std::sin(rad)) * distance,
+            origin.y + static_cast<float>(std::cos(rad)) * distance, origin.z};
 }
 
 bool VipMarkLog::due(std::uint64_t objective, NetId vip) const

@@ -4,6 +4,7 @@
 #include "game/engine/Log.h"
 
 #include <format>
+#include <optional>
 
 namespace gsscoop::game
 {
@@ -15,6 +16,7 @@ constexpr std::size_t k_max_queued = 8;
 
 constexpr const char* k_call_construct =
     "/Game/UI/OneTimeWidget/WBP_PhoneNotification.WBP_PhoneNotification_C:Construct";
+constexpr const char* k_call_close = "/Game/UI/OneTimeWidget/WBP_PhoneNotification.WBP_PhoneNotification_C:AtEscClick";
 constexpr const char* k_prologue_end =
     "/Game/Assets/Characters/Animations/Logic/Player_AnimationManager.Player_AnimationManager_C:PrologueEnd";
 constexpr const char* k_prologue_finished =
@@ -35,11 +37,26 @@ void StoryShare::install(HookRegistry& hooks)
             m_phone.shown(call.self(), m_now);
         }
     });
-    hooks.pre(k_prologue_end, k_system, [this](HookCall&) {
-        if (m_running && m_scene.started(m_now))
+    hooks.pre(k_call_close, k_system, [this](HookCall& call) {
+        const auto type = m_running ? m_phone.closed_by_player(call.self()) : std::nullopt;
+        if (type)
         {
-            send_own(core::StoryCueKind::PrologueEnd, 0, false);
+            send_own({core::StoryCueKind::CallClosed, *type, false, m_local});
         }
+    });
+    hooks.pre(k_prologue_end, k_system, [this](HookCall& call) {
+        if (!m_running || !m_scene.started(m_now))
+        {
+            return;
+        }
+        core::StoryCueMsg cue{core::StoryCueKind::PrologueEnd, 0, false, m_local};
+        if (const auto pose = m_scene.player_pose(call.self()))
+        {
+            cue.flag = true;
+            cue.spot = pose->pos;
+            cue.yaw = pose->rot.yaw;
+        }
+        send_own(cue);
     });
     hooks.post(k_prologue_finished, k_system, [this](HookCall&) {
         if (m_running)
@@ -97,7 +114,7 @@ void StoryShare::update(RC::Unreal::UWorld*, RC::Unreal::UObject* local_pawn, do
     m_now = now;
     for (const PhoneCalls::Call& call : m_phone.take_answered(now))
     {
-        send_own(core::StoryCueKind::PhoneCall, call.type, call.shelf_anim);
+        send_own({core::StoryCueKind::PhoneCall, call.type, call.shelf_anim, m_local});
     }
     for (const core::StoryCueMsg& cue : m_incoming)
     {
@@ -147,11 +164,11 @@ void StoryShare::on_join(SyncContext& ctx, core::PlayerId id)
     }
 }
 
-void StoryShare::send_own(core::StoryCueKind kind, std::uint8_t arg, bool flag)
+void StoryShare::send_own(core::StoryCueMsg cue)
 {
-    if (m_cues.first(kind, arg, m_now) && m_outgoing.size() < k_max_queued)
+    if (m_cues.first(cue.kind, cue.arg, m_now) && m_outgoing.size() < k_max_queued)
     {
-        m_outgoing.push_back(core::StoryCueMsg{kind, arg, flag, m_local});
+        m_outgoing.push_back(cue);
     }
 }
 
@@ -189,8 +206,17 @@ void StoryShare::play(const core::StoryCueMsg& cue, double now)
     case core::StoryCueKind::PhoneCall:
         m_phone.play({cue.arg, cue.flag}, now);
         break;
-    case core::StoryCueKind::PrologueEnd:
-        m_scene.request(now);
+    case core::StoryCueKind::PrologueEnd: {
+        std::optional<core::Pose> spot;
+        if (cue.flag)
+        {
+            spot = core::Pose{core::scene_spot(cue.spot, cue.yaw, cue.player, m_local), {0, cue.yaw, 0}, {}};
+        }
+        m_scene.request(now, spot);
+        break;
+    }
+    case core::StoryCueKind::CallClosed:
+        m_phone.close(cue.arg);
         break;
     }
 }

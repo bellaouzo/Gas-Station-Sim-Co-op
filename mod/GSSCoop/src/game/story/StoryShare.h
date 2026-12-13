@@ -1,7 +1,7 @@
 #pragma once
 // Story moments of the tutorial for every player (docs/systems/quests.md, "Implemented: story moments"):
-// the uncle's phone calls, the prologue's biker scene, the booth's ring and the VIP's marker. Quest progress
-// itself stays with QuestShare. Game thread only.
+// the uncle's phone calls and their closing, the prologue's biker scene, the booth's ring and the VIP's marker. Quest
+// progress itself stays with QuestShare. Game thread only.
 #include "core/Every.h"
 #include "core/protocol/StoryMessages.h"
 #include "core/sync/StorySync.h"
@@ -35,7 +35,7 @@ class StoryShare final : public SyncSystem
   private:
     void on_cue(SyncContext& ctx, core::PlayerId from, core::StoryCueMsg cue);
     void play(const core::StoryCueMsg& cue, double now);
-    void send_own(core::StoryCueKind kind, std::uint8_t arg, bool flag);
+    void send_own(core::StoryCueMsg cue);
     void host_poll(SyncContext& ctx);
     void client_poll(double now);
 

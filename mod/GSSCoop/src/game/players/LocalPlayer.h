@@ -18,6 +18,10 @@ namespace gsscoop::game
 // The PlayerController that owns a Player (ULocalPlayer), or nullptr. Searches every controller.
 RC::Unreal::UObject* find_local_controller();
 
+// Puts the character at pose.pos facing pose.rot's yaw, and turns the controller's camera to pose.rot. False if
+// the character couldn't be moved.
+bool place_character(RC::Unreal::UObject* pawn, RC::Unreal::UObject* controller, const core::Pose& pose);
+
 class LocalPlayer
 {
   public:

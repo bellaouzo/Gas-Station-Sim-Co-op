@@ -1,8 +1,8 @@
 #pragma once
 // The uncle's calls at the phone booth (UPhoneCallObjective). The game shows a call only to the player who
 // answers it: WBP_PhoneNotification_C with the call's text and its CallCue voice. This reads the calls this
-// machine's game showed and shows another player's call the same way, and starts or stops the booth's ring.
-// Game thread only.
+// machine's game showed and shows another player's call the same way, closes a call another player closed,
+// and starts or stops the booth's ring. Game thread only.
 #include "core/protocol/StoryMessages.h"
 #include "game/engine/CachedObject.h"
 #include "game/engine/ReplicaSpawn.h"
@@ -37,6 +37,11 @@ class PhoneCalls
     std::vector<Call> take_answered(double now);
     // Another player's call: the booth stops ringing, the call's widget opens and its voice plays.
     bool play(const Call& call, double now);
+    // The player closed a call widget (WBP_PhoneNotification_C:AtEscClick): its call type. Nothing for the
+    // ones close() closes.
+    std::optional<std::uint8_t> closed_by_player(RC::Unreal::UObject* widget) const;
+    // Another player closed this call: closes this machine's open widgets of it as the game would. How many.
+    std::size_t close(std::uint8_t type);
 
     // Whether the booth's ring sound plays now; nullopt without a booth.
     std::optional<bool> booth_playing(double now);
@@ -62,6 +67,7 @@ class PhoneCalls
     ReplicaSpawner m_classes; // loads the widget class
     SingletonCache m_singletons;
     bool m_showing{};
+    bool m_closing{};
     bool m_logged_widget{};
     bool m_logged_voice{};
     std::size_t m_played{};

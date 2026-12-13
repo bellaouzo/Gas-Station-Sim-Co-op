@@ -144,29 +144,30 @@ std::optional<core::Pose> LocalPlayer::sample(double now)
     return pose;
 }
 
-bool LocalPlayer::teleport(const core::Pose& pose, double now)
+bool place_character(UObject* pawn, UObject* controller, const core::Pose& pose)
 {
-    UObject* pawn = character(now);
-    if (!pawn)
-    {
-        return false;
-    }
     FunctionCall move(pawn, STR("K2_SetActorLocationAndRotation"));
     if (!move.set<core::Vec3>("NewLocation", pose.pos) || !move.set<core::Rot3>("NewRotation", {0, pose.rot.yaw, 0}) ||
         !move.set<bool>("bTeleport", true) || !move.invoke())
     {
-        log_warn("session", "could not move the player back to where the connection dropped");
+        return false;
+    }
+    FunctionCall turn(controller, STR("SetControlRotation"));
+    if (turn.set<core::Rot3>("NewRotation", pose.rot))
+    {
+        turn.invoke();
+    }
+    return true;
+}
+
+bool LocalPlayer::teleport(const core::Pose& pose, double now)
+{
+    UObject* pawn = character(now);
+    if (!pawn || !place_character(pawn, controller(now), pose))
+    {
         return false;
     }
     m_has_prev = false;
-    if (UObject* pc = controller(now))
-    {
-        FunctionCall turn(pc, STR("SetControlRotation"));
-        if (turn.set<core::Rot3>("NewRotation", pose.rot))
-        {
-            turn.invoke();
-        }
-    }
     return true;
 }
 

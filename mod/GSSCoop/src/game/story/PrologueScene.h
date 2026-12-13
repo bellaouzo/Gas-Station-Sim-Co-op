@@ -3,10 +3,12 @@
 // who walks in gets beaten up by a biker and woken by the uncle: Player_AnimationManager_C:PrologueEnd, then
 // the Uncle_Seq level sequence, whose end raises GlobalEventSubsystem.OnPrologEndSequanceFinished and finishes
 // the objective. The game plays it only for that player, so every other player gets it too once they are
-// free, and nobody is left locked if the scene breaks. Game thread only.
+// free, beside where it started, and nobody is left locked if the scene breaks. Game thread only.
 #include "core/sync/StorySync.h"
+#include "core/Types.h"
 #include "game/quests/Quests.h"
 
+#include <optional>
 #include <string>
 
 namespace RC::Unreal
@@ -28,8 +30,10 @@ class PrologueScene
     bool started(double now);
     // The scene's sequence ended here (Player_AnimationManager_C:Finishquest).
     void finished(double now) { m_plan.ended(now); }
-    // Another player's scene.
-    void request(double now);
+    // Where the player whose PlayerAnimationManagerBase this is stands, as the scene starts.
+    std::optional<core::Pose> player_pose(RC::Unreal::UObject* manager) const;
+    // Another player's scene. spot: where this player gets it, or nullopt to play it where they stand.
+    void request(double now, std::optional<core::Pose> spot);
     // A second walk into the trigger once the scene is here.
     bool trigger_blocked() const { return m_plan.played() || m_plan.pending(); }
     // A second call of quest 32's FinishObjective after it finished (a replayed scene's end): skip it, or it
@@ -50,6 +54,7 @@ class PrologueScene
     PhoneCalls& m_phone;
     core::ScenePlan m_plan;
     Quests m_quests;
+    std::optional<core::Pose> m_spot;
     bool m_calling{};
     bool m_logged_busy{};
     bool m_logged_failure{};

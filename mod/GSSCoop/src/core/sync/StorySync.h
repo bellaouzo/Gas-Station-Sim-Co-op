@@ -103,6 +103,13 @@ class ScenePlan
     bool m_unlock_checked{};
 };
 
+inline constexpr float k_scene_side_step = 150.f;
+
+// Where player local gets a scene that player starter started at origin, facing yaw (degrees): beside the
+// starter, to the right or the left and a step farther out for each further player, so nobody stands inside
+// another player's puppet.
+Vec3 scene_spot(const Vec3& origin, float yaw, PlayerId starter, PlayerId local);
+
 // Client: the host's VIP got its objective marker on this objective already.
 class VipMarkLog
 {

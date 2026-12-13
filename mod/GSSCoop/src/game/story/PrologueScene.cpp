@@ -80,6 +80,7 @@ void PrologueScene::reset()
 {
     m_plan.reset();
     m_quests.reset();
+    m_spot.reset();
     m_calling = false;
     m_logged_busy = false;
 }
@@ -95,10 +96,26 @@ bool PrologueScene::started(double now)
     return true;
 }
 
-void PrologueScene::request(double now)
+std::optional<core::Pose> PrologueScene::player_pose(UObject* manager) const
+{
+    FunctionCall owner(manager, STR("GetOwner"));
+    UObject* pawn = owner.invoke() ? owner.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    if (!is_character(pawn))
+    {
+        return std::nullopt;
+    }
+    core::Pose pose;
+    read_pose(pawn, pose.pos, pose.rot);
+    pose.rot.pitch = 0;
+    pose.rot.roll = 0;
+    return pose;
+}
+
+void PrologueScene::request(double now, std::optional<core::Pose> spot)
 {
     if (m_plan.requested(now))
     {
+        m_spot = spot;
         log_info(k_system, "another player started the prologue scene; it plays here once this player is free");
     }
 }
@@ -161,6 +178,17 @@ bool PrologueScene::play(UObject* pawn, double now)
         }
         return false;
     }
+    if (m_spot && place_character(pawn, find_local_controller(), *m_spot))
+    {
+        log_info(k_system,
+                 std::format("moved this player beside where the prologue scene started ({:.0f}, {:.0f}, {:.0f})",
+                             m_spot->pos.x, m_spot->pos.y, m_spot->pos.z));
+    }
+    else if (m_spot)
+    {
+        log_warn(k_system, "could not move this player to where the prologue scene started; it plays here");
+    }
+    m_spot.reset();
     // What BikerTrigger_C does before PrologueEnd: the ring and the soundtrack fade, and the player stops.
     m_phone.stop_ringing(now);
     sound_mix(STR("PushSoundMixModifier"), pawn);

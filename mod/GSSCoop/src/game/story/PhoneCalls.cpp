@@ -112,6 +112,45 @@ bool PhoneCalls::play(const Call& call, double now)
     return shown;
 }
 
+std::optional<std::uint8_t> PhoneCalls::closed_by_player(UObject* widget) const
+{
+    const auto type = m_closing || !widget ? std::nullopt : k_call_type.get(widget);
+    if (!type || !core::valid_phone_call(*type))
+    {
+        return std::nullopt;
+    }
+    return type;
+}
+
+std::size_t PhoneCalls::close(std::uint8_t type)
+{
+    std::vector<UObject*> widgets;
+    find_all_of(L"WBP_PhoneNotification_C", widgets);
+    std::size_t closed = 0;
+    for (UObject* widget : widgets)
+    {
+        if (!live_instance(widget) || k_call_type.get(widget) != type)
+        {
+            continue;
+        }
+        FunctionCall shown(widget, STR("IsInViewport"));
+        if (!shown.invoke() || !shown.get<bool>("ReturnValue").value_or(false))
+        {
+            continue;
+        }
+        // The widget's own close: the uncle's shelf animation if it has one, then RemoveFromParent.
+        core::ScopedSet closing(m_closing, true);
+        FunctionCall esc(widget, STR("AtEscClick"));
+        if (esc.invoke())
+        {
+            ++closed;
+        }
+    }
+    log_info(k_system, closed > 0 ? std::format("another player closed phone call {}; closed it here", type)
+                                  : std::format("another player closed phone call {}; it isn't open here", type));
+    return closed;
+}
+
 UObject* PhoneCalls::show_widget(const Call& call)
 {
     UClass* cls = m_classes.load_class(k_widget_class);
