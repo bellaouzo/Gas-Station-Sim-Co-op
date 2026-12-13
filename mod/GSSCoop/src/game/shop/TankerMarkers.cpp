@@ -42,9 +42,10 @@ UObject* create_marker(UObject* wheel, UObject* cls)
     FunctionCall create(find_object_as<UObject>(STR("/Script/GSS2.Default__GSSFunctionLibrary")),
                         STR("CreateObjectiveMarker"));
     const bool ok = create.set<UObject*>("Instaginator", wheel) && create.set<UObject*>("ObjectiveMarkerClass", cls) &&
-                    create.set<RawTransform>("SpawnTransform", RawTransform{}) && create.set<UObject*>("Actor", wheel) &&
-                    create.set<float>("Outline", k_outline) && create.set<float>("Marker", k_marker) &&
-                    create.set<float>("DelayActivated", k_delay) && create.invoke();
+                    create.set<RawTransform>("SpawnTransform", RawTransform{}) &&
+                    create.set<UObject*>("Actor", wheel) && create.set<float>("Outline", k_outline) &&
+                    create.set<float>("Marker", k_marker) && create.set<float>("DelayActivated", k_delay) &&
+                    create.invoke();
     return ok ? create.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
 }
 

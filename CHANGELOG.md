@@ -15,6 +15,8 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Tools bought for everyone:** a tool bought in the PC Tools tab, like the tutorial's trash bag or paint roller, now goes to every player with the game's new item popup; only the buyer pays, and late joiners get it too (`KeyItemBought`, `KeyItemsBought`).
 - **Key items for everyone:** when one player picks up the tutorial's jerry can, lockpick or warehouse key, every player gets one and the pickup disappears everywhere (`KeyPickupTaken`, `KeyPickups`).
 - **Rudy's fuel is shared:** the host owns it, a client's driving and pours count on the host, and everyone sees the same level (`VehicleFuel`, `VehicleFuelDelta`).
+- **The car wash pistol in other players' hands:** everyone sees the pistol move with the player holding it, its nozzle, and its water spray and sounds while they fire; it goes back to its station when they put it down. Both players need the new build. Protocol 43 (`WashPistol`).
+- **Fuel delivery marker on clients:** while the host's tanker waits at the station tank, clients see the game's marker on the tank's valve too, and it goes away when the pour ends. With the automatic valve owned, clients get neither the marker nor the "Fuel delivery" line, as on the host.
 - **The tutorial trunk (quest 24):** a client can open it; the host opens its copy so the quest counts, and the loot goes to the client.
 - **Story events on clients:** the station power event, the loan deadline and the first employee offers that quests start now exist on clients too.
 

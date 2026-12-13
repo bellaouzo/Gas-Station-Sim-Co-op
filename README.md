@@ -114,7 +114,7 @@ Your own saves are safe as a client. Joining backs up your saves before the host
 
 ## What syncs
 
-Current as of protocol 42. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
+Current as of protocol 43. Each row can be switched off in the `[Sharing]` part of `GSSCoop.ini` with the setting in its last column. Everything is on by default.
 
 ### Players and the session
 
@@ -161,7 +161,7 @@ Current as of protocol 42. Each row can be switched off in the `[Sharing]` part 
 | What | How it works | Setting |
 |---|---|---|
 | Fuel prices | One fuel price for everyone. Any player can change it on a price board: a client's change is made by the host's board, so the pumps close and reopen only in the host's game. Every player's price signs show the price in use, and clients are brought back to the host's prices every second. | `CopyHostValues`, `RepeatHostEvents` |
-| Fuel tank | One station fuel tank for everyone. Fuelling a car drains it on every screen, and a tanker fills it for everyone. A client can open the tank's valve for the host's tanker and sees its hose and pour. A client's own fuel order goes to the host, which sends a tanker for it (straight into the tank if none comes within 90 s). The airport tank isn't shared. | `ShareFuelTank` |
+| Fuel tank | One station fuel tank for everyone. Fuelling a car drains it on every screen, and a tanker fills it for everyone. A client can open the tank's valve for the host's tanker and sees its hose, its marker on the valve and its pour. A client's own fuel order goes to the host, which sends a tanker for it (straight into the tank if none comes within 90 s). The airport tank isn't shared. | `ShareFuelTank` |
 
 ### Building, tools and upkeep
 
@@ -175,7 +175,7 @@ Current as of protocol 42. Each row can be switched off in the `[Sharing]` part 
 | Tools in hand | The tool another player holds (trash bag, broom, jerry can, hammer and the rest) shows in their character's right hand, and moves when they use it (sweeping, painting, hammering). Only its look is shared. | `ShareItems` |
 | Garbage truck | A client's garbage truck order on the PC is made by the host, which queues its truck and tells its quests. A second order while one is coming is refused with a message. | `ShareCustomers` |
 | Trash and dirt | Litter, footprints and other dirt, and full trash bags, are the host's: everyone sees the same pieces and the same dirt meters, and cleaning one up removes it for everyone. Trash and bags in hand show for everyone like products. Trash bins show the same fill for everyone and can only be emptied once. Graffiti looks the same everywhere, and painting over it removes it for everyone. | `ShareCustomers` |
-| Car wash | The pump's water pressure, the car in each wash bay and its wash progress are the host's. Pump trash appears once, from the host. A client can wash a host customer's car with the pistol, and the host pays once and the customer leaves for everyone. Only one player can hold the car wash pistol at a time. Each player's spray cleans the same patches of dirt on every machine, the car keeps the host's colour, and holding shift with the pistol shows the dirt on clients too. | `ShareCustomers`, `OnePlayerPerStation` |
+| Car wash | The pump's water pressure, the car in each wash bay and its wash progress are the host's. Pump trash appears once, from the host. A client can wash a host customer's car with the pistol, and the host pays once and the customer leaves for everyone. Only one player can hold the car wash pistol at a time. Each player's spray cleans the same patches of dirt on every machine, the car keeps the host's colour, and holding shift with the pistol shows the dirt on clients too. Everyone sees the pistol in the hands of the player holding it, its nozzle, and its water spray and sounds while they fire. | `ShareCustomers`, `OnePlayerPerStation` |
 | Lottery machine | The host's machine runs the only lottery round. Any player can use its screen: a client's button presses are made on the host's screen, so the stake is paid once and the payout happens once, and every player sees the same page, preset, timer, earnings, winner and lights. Tickets are sold by the host's customers. | `ShareCustomers` |
 | Workers | The host's workers show on every machine, standing, walking and animating where they do on the host, including ones hired during the session. Their jobs and wages run on the host only. A client can hire, set jobs and shifts, fire and pay from its PC, and the PC tabs list the same workers with the same offers, shift, pay owed, skills and energy. | `ShareCustomers`, `CopyHostValues` |
 | Unlocks | Features, tabs and buildings the host unlocks during a session (from quests or upgrades) unlock for everyone. | always on |
@@ -191,7 +191,6 @@ Current as of protocol 42. Each row can be switched off in the `[Sharing]` part 
 - **Airport fuel tank and airport fuel orders.** Only the gas station tank is shared.
 - **The PC's daily economy charts.** Garage repairs still count only in the host's player stats.
 - **Tip stats from a client's pump fills.** If the game counts a pump tip natively, a client's tips may be missing from the host's tip count.
-- **The car wash pistol and spray in another player's hands.** Only the dirt they clean shows, not the pistol or the water.
 - **The garage repair timer and the lift's screens on clients.** The repaired parts, who is repairing which part and what their minigame shows, the lift's movement and the start countdown are shared.
 - **Rudy's wheels and engine effects on other machines.** Rudy moves, turns and works its bucket, but its wheels don't spin and its exhaust, boost and overheat glow show only for the driver. Towy (DLC) has only the seat lock and the pose, untested.
 - **Roofs, floors and register queue points changed with the hammer.** Wall swaps are shared, but these reach another player only through the host's next save, so a joiner misses changes made since then. Dennis's stink bomb only hits the host's player.
@@ -203,7 +202,7 @@ Current as of protocol 42. Each row can be switched off in the `[Sharing]` part 
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 42 |
+| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 43 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
