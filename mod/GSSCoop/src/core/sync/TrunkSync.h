@@ -10,6 +10,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gsscoop::core
@@ -20,8 +21,9 @@ namespace gsscoop::core
 inline constexpr ActionId k_action_trunk_loot = 80;
 // A client's lockpicking changed a replica's lock; the entity is the car's id, args from encode_trunk_lock.
 inline constexpr ActionId k_action_trunk_lock = 81;
-// A client's pick failed on a replica's trunk (OpenMask with Opened false); the entity is as for
-// k_action_trunk_loot, args from encode_trunk_fail. The host does what the failure does to the world.
+// A client's pick failed on a replica's trunk (OpenMask with Opened false), or it left the lockpick minigame
+// and the minigame emptied the trunk's items; the entity is as for k_action_trunk_loot, args from
+// encode_trunk_fail. The host does the same to its trunk.
 inline constexpr ActionId k_action_trunk_fail = 82;
 
 struct TrunkLock
@@ -37,7 +39,8 @@ std::optional<TrunkLock> decode_trunk_lock(std::span<const std::uint8_t> data);
 
 struct TrunkFail
 {
-    bool items_cleared{}; // the lockpick minigame empties a car trunk's items before a failed open
+    bool items_cleared{}; // the lockpick minigame empties a car trunk's items whenever it is left
+    bool quit{};          // the minigame was left with picks to spare: only the items went
 
     bool operator==(const TrunkFail&) const = default;
 };
@@ -46,6 +49,10 @@ Bytes encode_trunk_fail(const TrunkFail& fail);
 std::optional<TrunkFail> decode_trunk_fail(std::span<const std::uint8_t> data);
 // From the host's trunk as last written onto the replica and the replica as the failed pick left it.
 TrunkFail fail_of(const TrunkLootMsg& host, const TrunkLootMsg& replica);
+
+using TrunkFails = std::vector<std::pair<NetId, TrunkFail>>;
+// The minigame empties the trunk just before its failed open, so a failure takes the place of that quit.
+void queue_fail(TrunkFails& queue, NetId vehicle, const TrunkFail& fail);
 
 TrunkLock lock_of(const TrunkLootMsg& trunk);
 bool has_loot(const TrunkLootMsg& trunk);
@@ -113,6 +120,8 @@ class TrunkClient
     // A lock read off a written replica: the report to send when it differs from the host's lock, once per
     // change.
     std::optional<TrunkLock> lock_report(NetId vehicle, const TrunkLock& seen);
+    // The host's trunk, as it last sent it, has items for the minigame to empty.
+    bool has_items(NetId vehicle) const;
 
     // One loot request per trunk at a time.
     bool begin_ask(NetId vehicle) { return m_asking.insert(vehicle).second; }

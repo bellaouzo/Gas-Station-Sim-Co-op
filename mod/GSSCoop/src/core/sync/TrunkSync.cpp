@@ -40,7 +40,7 @@ std::optional<TrunkLock> decode_trunk_lock(std::span<const std::uint8_t> data)
 Bytes encode_trunk_fail(const TrunkFail& fail)
 {
     ByteWriter w;
-    w.u8(fail.items_cleared ? 1 : 0);
+    w.u8(static_cast<std::uint8_t>((fail.items_cleared ? 1 : 0) | (fail.quit ? 2 : 0)));
     return w.take();
 }
 
@@ -48,16 +48,33 @@ std::optional<TrunkFail> decode_trunk_fail(std::span<const std::uint8_t> data)
 {
     ByteReader r(data);
     const std::uint8_t flags = r.u8();
-    if (!r.ok() || !r.at_end() || flags > 1)
+    const TrunkFail fail{(flags & 1) != 0, (flags & 2) != 0};
+    // A quit that clears nothing changes nothing on the host.
+    if (!r.ok() || !r.at_end() || flags > 3 || (fail.quit && !fail.items_cleared))
     {
         return std::nullopt;
     }
-    return TrunkFail{flags == 1};
+    return fail;
 }
 
 TrunkFail fail_of(const TrunkLootMsg& host, const TrunkLootMsg& replica)
 {
     return TrunkFail{!host.items.empty() && replica.items.empty()};
+}
+
+void queue_fail(TrunkFails& queue, NetId vehicle, const TrunkFail& fail)
+{
+    TrunkFail merged = fail;
+    for (auto it = queue.begin(); it != queue.end(); ++it)
+    {
+        if (it->first == vehicle && it->second.quit && !fail.quit)
+        {
+            merged.items_cleared = merged.items_cleared || it->second.items_cleared;
+            queue.erase(it);
+            break;
+        }
+    }
+    queue.emplace_back(vehicle, merged);
 }
 
 TrunkLock lock_of(const TrunkLootMsg& trunk)
@@ -285,6 +302,12 @@ std::optional<TrunkLock> TrunkClient::lock_report(NetId vehicle, const TrunkLock
     }
     e.reported = seen;
     return seen;
+}
+
+bool TrunkClient::has_items(NetId vehicle) const
+{
+    const auto it = m_trunks.find(vehicle);
+    return it != m_trunks.end() && !it->second.state.items.empty();
 }
 
 void TrunkClient::clear()

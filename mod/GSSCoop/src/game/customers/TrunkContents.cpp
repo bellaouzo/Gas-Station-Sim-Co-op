@@ -368,6 +368,12 @@ FailedPick fail_pick(UObject* trunk, bool clear_items)
     return out;
 }
 
+bool quit_pick(UObject* trunk)
+{
+    UObject* inventory = field_object(trunk, STR("ItemInventory"));
+    return inventory && FunctionCall(inventory, STR("CleanInventory")).invoke();
+}
+
 bool show_failed_panel(ReplicaSpawner& classes)
 {
     UClass* cls = classes.load_class(k_failed_panel);

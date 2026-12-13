@@ -50,6 +50,8 @@ struct FailedPick
 // the car's alarm sounds, the car's customer leaves and the lock is zeroed. clear_items first empties the
 // items, as the lockpick minigame does before it fails.
 FailedPick fail_pick(RC::Unreal::UObject* trunk, bool clear_items);
+// What leaving the lockpick minigame early does: CleanInventory on the trunk's items, nothing else.
+bool quit_pick(RC::Unreal::UObject* trunk);
 // The failure panel OpenMask(false) shows (WBP_LootingFailed), on this screen only.
 bool show_failed_panel(ReplicaSpawner& classes);
 

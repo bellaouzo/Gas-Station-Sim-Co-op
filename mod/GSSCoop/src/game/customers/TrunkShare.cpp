@@ -12,6 +12,9 @@
 
 #include <format>
 #include <set>
+#include <string_view>
+#include <Unreal/UFunction.hpp>
+#include <Unreal/UObject.hpp>
 #include <utility>
 
 namespace gsscoop::game
@@ -25,6 +28,14 @@ constexpr const char* k_system = "trunks";
 // Runs with Opened set after a successful lockpick (BP_Lockpicking_C) or a lucky pick tool (Picklock_C).
 constexpr const char* k_open_mask =
     "/Game/Blueprints/Vehicles/VehicleParts/BackMask/00_MaskBAck.00_MaskBack_C:OpenMask";
+// BP_Lockpicking_C runs it on its trunk's items every time the minigame is left, before a failed open.
+constexpr const char* k_clean_inventory = "/Script/GSS2.InventoryComponent:CleanInventory";
+
+bool called_by_lockpicking(UFunction* caller)
+{
+    UObject* owner = caller ? caller->GetOuterPrivate() : nullptr;
+    return owner && owner->GetName() == std::wstring_view(STR("BP_Lockpicking_C"));
+}
 
 std::string describe(const core::TrunkLootMsg& t)
 {
@@ -45,6 +56,7 @@ void TrunkShare::install(HookRegistry& hooks)
         return on_fail(from, vehicle, args);
     });
     hooks.block(k_open_mask, k_system, [this](HookCall& call) { return on_open(call); });
+    hooks.pre(k_clean_inventory, k_system, [this](HookCall& call) { on_clean(call); });
 }
 
 void TrunkShare::routes(SyncRouter& router)
@@ -98,22 +110,7 @@ void TrunkShare::tick(SyncContext& ctx)
     {
         ask(ctx, vehicle);
     }
-    for (const auto& [vehicle, fail] : std::exchange(m_fails, {}))
-    {
-        if (!show_failed_panel(m_classes))
-        {
-            log_warn(k_system, "could not show the failed lockpick panel here");
-        }
-        m_actions.request(ctx, core::k_action_trunk_fail, vehicle, core::encode_trunk_fail(fail),
-                          [vehicle](const core::ActionOutcome& outcome) {
-                              if (outcome.status != core::ActionStatus::Accepted)
-                              {
-                                  log_warn(k_system, std::format("the host did not carry out the failed pick on "
-                                                                 "car {}'s trunk (status {})",
-                                                                 vehicle, static_cast<int>(outcome.status)));
-                              }
-                          });
-    }
+    send_fails(ctx);
     if (m_poll.waiting(ctx.now))
     {
         return;
@@ -126,6 +123,27 @@ void TrunkShare::tick(SyncContext& ctx)
     else if (m_show)
     {
         write_replicas(ctx);
+    }
+}
+
+void TrunkShare::send_fails(SyncContext& ctx)
+{
+    for (const auto& [vehicle, fail] : std::exchange(m_fails, {}))
+    {
+        if (!fail.quit && !show_failed_panel(m_classes))
+        {
+            log_warn(k_system, "could not show the failed lockpick panel here");
+        }
+        const char* what = fail.quit ? "the lockpick quit" : "the failed pick";
+        m_actions.request(ctx, core::k_action_trunk_fail, vehicle, core::encode_trunk_fail(fail),
+                          [vehicle, what](const core::ActionOutcome& outcome) {
+                              if (outcome.status != core::ActionStatus::Accepted)
+                              {
+                                  log_warn(k_system, std::format("the host did not carry out {} on car {}'s trunk "
+                                                                 "(status {})",
+                                                                 what, vehicle, static_cast<int>(outcome.status)));
+                              }
+                          });
     }
 }
 
@@ -196,10 +214,27 @@ bool TrunkShare::on_failed_pick(UObject* trunk)
     const core::TrunkLootMsg* host = m_client.find(vehicle);
     const core::TrunkFail fail =
         host && !m_client.dirty(vehicle) ? core::fail_of(*host, read_trunk(trunk, vehicle)) : core::TrunkFail{};
-    m_fails.emplace_back(vehicle, fail);
+    core::queue_fail(m_fails, vehicle, fail);
     log_info(k_system, std::format("lockpick failed on car {}'s trunk here; the host sets off the alarm{}", vehicle,
                                    fail.items_cleared ? " and empties it" : ""));
     return true;
+}
+
+// Leaving the minigame empties the replica's items here; the host's trunk has to lose them too. A failed open
+// right after it replaces this report.
+void TrunkShare::on_clean(HookCall& call)
+{
+    if (!m_running || m_role != core::Role::Client || !m_show || !called_by_lockpicking(call.caller()))
+    {
+        return;
+    }
+    const core::NetId vehicle = replica_vehicle_of(field_object(call.caller_self(), STR("FocusedActor")));
+    if (vehicle == core::k_no_entity || !m_client.has_items(vehicle))
+    {
+        return;
+    }
+    core::queue_fail(m_fails, vehicle, core::TrunkFail{true, true});
+    log_info(k_system, std::format("left the lockpick on car {}'s trunk here; the host empties its items", vehicle));
 }
 
 void TrunkShare::poll_host(SyncContext& ctx)
@@ -398,6 +433,14 @@ core::ActionReply TrunkShare::on_fail(core::PlayerId from, core::NetId vehicle, 
     if (!trunk)
     {
         return core::ActionReply{core::ActionStatus::Denied, {}, {}};
+    }
+    if (fail->quit)
+    {
+        const bool cleared = quit_pick(trunk);
+        log_info(k_system, std::format("player {} left the lockpick on car {}'s trunk; items {}", from, vehicle,
+                                       cleared ? "cleared" : "not cleared"));
+        m_poll.reset();
+        return core::ActionReply{};
     }
     const FailedPick done = fail_pick(trunk, fail->items_cleared);
     log_info(k_system, std::format("player {} failed to pick car {}'s trunk; alarm {}, customer {}{}", from, vehicle,

@@ -92,6 +92,47 @@ TEST(trunk_fail_args_round_trip)
     CHECK(!decode_trunk_fail(Bytes{1, 0}).has_value());
 }
 
+TEST(trunk_quit_args_round_trip)
+{
+    const TrunkFail quit{true, true};
+    CHECK(encode_trunk_fail(quit) == Bytes{3});
+    CHECK(encode_trunk_fail(TrunkFail{true}) == Bytes{1}); // a failure keeps its old byte
+    CHECK(decode_trunk_fail(encode_trunk_fail(quit)) == quit);
+    CHECK(!decode_trunk_fail(Bytes{2}).has_value()); // a quit that cleared nothing
+    CHECK(!decode_trunk_fail(Bytes{4}).has_value());
+    CHECK(!decode_trunk_fail(Bytes{3, 0}).has_value());
+}
+
+TEST(trunk_failure_takes_the_place_of_its_quit)
+{
+    TrunkFails queue;
+    queue_fail(queue, 1, TrunkFail{true, true});
+    queue_fail(queue, 2, TrunkFail{true, true});
+    queue_fail(queue, 1, TrunkFail{false});
+    CHECK(queue.size() == 2);
+    CHECK(queue[0].first == 2 && queue[0].second == (TrunkFail{true, true}));
+    CHECK(queue[1].first == 1 && queue[1].second == (TrunkFail{true, false})); // the quit had cleared the items
+    queue_fail(queue, 3, TrunkFail{false});
+    queue_fail(queue, 3, TrunkFail{false});
+    CHECK(queue.size() == 4); // failures are never merged
+}
+
+TEST(trunk_client_knows_when_items_are_there_to_clear)
+{
+    TrunkClient client;
+    CHECK(!client.has_items(1));
+    client.on_state(trunk(1));
+    CHECK(!client.has_items(1));
+    TrunkLootMsg full = trunk(1);
+    full.items = {TrunkItem{k_chips, 2}};
+    client.on_state(full);
+    CHECK(client.has_items(1)); // not written yet: the host still has them
+    client.written(1);
+    CHECK(client.has_items(1));
+    client.on_state(emptied(full));
+    CHECK(!client.has_items(1));
+}
+
 TEST(trunk_fail_sees_items_the_minigame_cleared)
 {
     TrunkLootMsg host = trunk(1);
