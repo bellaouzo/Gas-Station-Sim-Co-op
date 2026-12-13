@@ -60,7 +60,9 @@ UObject* inventory(UObject* vehicle)
     return field_object(vehicle, STR("ItemInventory"));
 }
 
-UObject* anim_instance(UObject* vehicle)
+} // namespace
+
+UObject* vehicle_anim(UObject* vehicle)
 {
     FunctionCall get(field_object(vehicle, STR("Mesh")), STR("GetAnimInstance"));
     if (!get.valid() || !get.invoke())
@@ -69,8 +71,6 @@ UObject* anim_instance(UObject* vehicle)
     }
     return get.get<UObject*>("ReturnValue").value_or(nullptr);
 }
-
-} // namespace
 
 bool is_player_vehicle(UObject* obj)
 {
@@ -109,9 +109,9 @@ VehicleRead read_vehicle(UObject* vehicle)
     r.fuel = read_float(inventory(vehicle), STR("CurrentFuelCapacity"));
     r.overheat = read_float(vehicle, STR("CurrentOverheat"));
     r.full = bucket_full(vehicle).value_or(false);
-    const bool* pouring =
-        vehicle ? vehicle->GetValuePtrByPropertyNameInChain<bool>(STR("bPlayingEmptyingMontage")) : nullptr;
-    r.pouring = pouring && *pouring;
+    r.pouring = read_bool_property(vehicle, STR("bPlayingEmptyingMontage")).value_or(false);
+    r.boost = read_bool_property(vehicle, STR("bIsBoostActive")).value_or(false);
+    r.crashed = read_bool_property(vehicle, STR("bEngineCrashed")).value_or(false);
     return r;
 }
 
@@ -124,7 +124,7 @@ void write_arm(UObject* vehicle, float hold, float target_hold)
 
 bool play_pour(UObject* vehicle)
 {
-    UObject* anim = anim_instance(vehicle);
+    UObject* anim = vehicle_anim(vehicle);
     UObject* montage = find_object(std::wstring_view(k_pour_montage));
     if (!anim || !montage)
     {
@@ -137,7 +137,7 @@ bool play_pour(UObject* vehicle)
 
 void follow_pour_sand(UObject* vehicle)
 {
-    FunctionCall curve(anim_instance(vehicle), STR("GetCurveValue"));
+    FunctionCall curve(vehicle_anim(vehicle), STR("GetCurveValue"));
     if (!curve.set<FName>("CurveName", FName(STR("SandSize"), RC::Unreal::FNAME_Add)) || !curve.invoke())
     {
         return;

@@ -51,6 +51,7 @@ add_executable(GSSCoopTests
     test_tools.cpp
     test_nozzle.cpp
     test_vehicles.cpp
+    test_wheel_spin.cpp
     test_checkout_watch.cpp
     test_belt_stall.cpp
     test_building.cpp
@@ -172,6 +173,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/DeliveryStatus.cpp"
     "${COOP_SRC}/core/sync/DeliverySync.cpp"
     "${COOP_SRC}/core/sync/DriveOwner.cpp"
+    "${COOP_SRC}/core/sync/EngineState.cpp"
     "${COOP_SRC}/core/sync/EntityTable.cpp"
     "${COOP_SRC}/core/sync/EventSync.cpp"
     "${COOP_SRC}/core/sync/FieldSync.cpp"
@@ -227,6 +229,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/WallSwapSync.cpp"
     "${COOP_SRC}/core/sync/WashMeasure.cpp"
     "${COOP_SRC}/core/sync/WashPistolSync.cpp"
+    "${COOP_SRC}/core/sync/WheelSpin.cpp"
     "${COOP_SRC}/core/sync/WorkerEnergy.cpp"
     "${COOP_SRC}/core/sync/WorkerPairing.cpp"
     "${COOP_SRC}/core/sync/WorkerPlanRules.cpp"

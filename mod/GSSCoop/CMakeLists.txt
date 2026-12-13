@@ -56,6 +56,7 @@ add_library(${TARGET} SHARED
     src/core/sync/DennisSync.cpp
     src/core/sync/DeliveryStatus.cpp
     src/core/sync/DriveOwner.cpp
+    src/core/sync/EngineState.cpp
     src/core/sync/DeliverySync.cpp
     src/core/sync/EntityTable.cpp
     src/core/sync/EventSync.cpp
@@ -111,6 +112,7 @@ add_library(${TARGET} SHARED
     src/core/sync/WallSwapSync.cpp
     src/core/sync/WashMeasure.cpp
     src/core/sync/WashPistolSync.cpp
+    src/core/sync/WheelSpin.cpp
     src/core/sync/WorkerEnergy.cpp
     src/core/sync/WorkerPairing.cpp
     src/core/sync/WorkerPlanRules.cpp
@@ -392,9 +394,12 @@ add_library(${TARGET} SHARED
     src/game/ui/hud/ToastStack.cpp
 
     src/game/vehicles/DuneShare.cpp
+    src/game/vehicles/EngineLooks.cpp
     src/game/vehicles/PlayerVehicles.cpp
+    src/game/vehicles/VehicleEffects.cpp
     src/game/vehicles/VehicleFuelShare.cpp
     src/game/vehicles/VehicleShare.cpp
+    src/game/vehicles/WheelAnim.cpp
 )
 
 # The same sources as a second target with its own object files. build.ps1 -Fast compiles it

@@ -1,9 +1,8 @@
 #pragma once
 // Player-driven vehicles (Rudy the digger; docs/systems/vehicles.md). The driver's game simulates the vehicle
-// and streams its pose, arm, sand, fuel and overheat; the host relays it. Everyone else holds the vehicle still
-// and puts it where the stream says, with the driver's character in the seat. One driver at a time comes from
-// the seat lock in StationLocks.
-// Game thread only.
+// and streams its pose, arm, sand, overheat, engine and wheels; the host relays it. Everyone else holds the
+// vehicle still and puts it where the stream says, with the driver's character in the seat. One driver at a time comes
+// from the seat lock in StationLocks. Game thread only.
 #include "core/Every.h"
 #include "core/protocol/VehicleMessages.h"
 #include "core/sync/DriveOwner.h"
@@ -11,6 +10,7 @@
 #include "core/sync/NozzleTable.h"
 #include "core/Version.h"
 #include "game/SyncSystem.h"
+#include "VehicleEffects.h"
 
 #include <cstdint>
 #include <map>
@@ -83,6 +83,7 @@ class VehicleShare final : public SyncSystem
     core::DriverSeats m_seats;
     std::map<core::NetId, Shown> m_shown;
     std::map<core::NetId, RC::Unreal::FWeakObjectPtr> m_held; // physics off here for another player's pose
+    VehicleEffects m_effects;
 };
 
 } // namespace gsscoop::game
