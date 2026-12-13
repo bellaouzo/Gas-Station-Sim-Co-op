@@ -193,6 +193,10 @@ const char* known_name(MsgType type)
         return "StatAdded";
     case MsgType::StatCredit:
         return "StatCredit";
+    case MsgType::EconomyDay:
+        return "EconomyDay";
+    case MsgType::EconomyDayKeys:
+        return "EconomyDayKeys";
     case MsgType::StateDigest:
         return "StateDigest";
     case MsgType::ResyncRequest:

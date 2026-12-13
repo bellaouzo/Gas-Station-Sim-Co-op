@@ -103,6 +103,7 @@ add_executable(GSSCoopTests
     test_logging.cpp
     test_state_digest.cpp
     test_stats.cpp
+    test_chart_sync.cpp
     test_stat_credit.cpp
     test_car_wash.cpp
     test_wash_pistol.cpp
@@ -152,6 +153,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/BeltStall.cpp"
     "${COOP_SRC}/core/sync/BuildingSync.cpp"
     "${COOP_SRC}/core/sync/CarWashSync.cpp"
+    "${COOP_SRC}/core/sync/ChartSync.cpp"
     "${COOP_SRC}/core/sync/CheckoutFeed.cpp"
     "${COOP_SRC}/core/sync/CheckoutView.cpp"
     "${COOP_SRC}/core/sync/ClockSync.cpp"

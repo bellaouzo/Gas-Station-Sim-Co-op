@@ -43,6 +43,7 @@ add_library(${TARGET} SHARED
     src/core/sync/BuildingSync.cpp
     src/core/sync/ChallengeSync.cpp
     src/core/sync/CarWashSync.cpp
+    src/core/sync/ChartSync.cpp
     src/core/sync/CheckoutFeed.cpp
     src/core/sync/CheckoutView.cpp
     src/core/sync/ClockSync.cpp
@@ -194,7 +195,9 @@ add_library(${TARGET} SHARED
     src/game/customers/replicas/CustomerReplicas.cpp
     src/game/customers/replicas/WalkerReplicas.cpp
 
+    src/game/economy/ChartShare.cpp
     src/game/economy/ClockShare.cpp
+    src/game/economy/EconomyChart.cpp
     src/game/economy/LevelUpCutscene.cpp
     src/game/economy/LoanShare.cpp
     src/game/economy/MoneyPopups.cpp
