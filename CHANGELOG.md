@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows [Kee
 The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 42.
 
 ### Added
+- **Bank loans:** a client can take a loan on the PC's bank tab; the host's game takes it, so the money and debt count once, and the loan's deadline shows for everyone, players who join later too. Protocol 43 (`BankLoanState`, action 181).
+- **Garage repairs in everyone's stats:** a repaired car counts in the player stats of every player who fixed one of its parts, the host only if it fixed one too.
 - **PC economy charts on clients:** the PC's daily economy app shows the host's numbers on every machine, and players who join later get the full history. Protocol 43 (`EconomyDay`, `EconomyDayKeys`).
 - **Tools for sale follow the host:** tools that a quest opens for sale in the PC Tools tab open for clients too. Protocol 43 (field mirror row 6).
 - **Dennis's stink bomb hits clients:** he throws it at whichever player comes close, not only the host's.
@@ -33,6 +35,9 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Purchases made for a client count for quests:** sectors and outdoor decorations a client buys now fire the host's quest and challenge events, and the decorations-bought stat goes to the buyer.
 
 ### Fixed
+- **The loan biker charged a client's wallet:** a client's own copy of the loan biker no longer takes money from the shared wallet.
+- **Car lift screens on clients:** they now drop with each fix, and the garage HUD's repair counter closes when the host's job ends.
+- **The quest 32 biker scene played wherever each player stood:** it now plays for every player next to where it started, and closing a phone call closes it on every screen. Protocol 43 (`StoryCue`).
 - **A finished car wash car stayed dirty on clients:** when the wash reached its target and the game cleaned the rest, only the host's car came out fully clean.
 - **Counts jumping back on a client:** taking several products or spending twice in quick succession no longer shows the older shelf, warehouse or money value for a moment.
 - **Out of sync on shelves after a shelf was stored:** a player who joined later could keep reporting a shelf mismatch that resyncs could not fix.
