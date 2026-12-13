@@ -21,13 +21,33 @@ class Interpolator
     std::optional<Pose> sample(double local_time) const;
     std::optional<Pose> newest() const;
 
+    // The delay in use at local_time: the one given, plus up to 0.1 s while packets arrive unevenly.
+    double delay_at(double local_time) const;
+
   private:
+    std::optional<Pose> track(double local_time) const;
+    Pose past_newest(double ahead) const;
+    double extra_delay(double local_time) const;
+    void measure_arrival(double lateness, double local_time);
+    void blend_from(const Pose& shown, const Pose& old_track, double local_time);
+
     double m_delay;
     double m_max_extrapolation;
     double m_offset{}; // local_time - sender_time, tracking the smallest (least-delayed) value
     bool m_has_offset{};
     std::uint32_t m_last_seq{};
     std::deque<PlayerTransform> m_snapshots;
+
+    double m_lateness{}; // smoothed arrival lateness against m_offset
+    double m_extra{};    // delay added at m_extra_time, moving towards m_extra_target
+    double m_extra_target{};
+    double m_extra_time{};
+
+    // What sample() adds to the track, fading out, after a push moved the track under the shown pose.
+    Vec3 m_blend_pos;
+    Rot3 m_blend_rot;
+    double m_blend_start{};
+    bool m_blending{};
 };
 
 // Exposed for tests.
