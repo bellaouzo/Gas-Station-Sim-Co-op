@@ -1,6 +1,7 @@
 #include "MapUnlocks.h"
 
 #include "Buildings.h"
+#include "core/sync/HammerEditSync.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -56,6 +57,13 @@ std::vector<std::string> MapUnlocks::unlocked(UObject* game_state)
     return name_array(game_state, STR("UnlockedMaps"));
 }
 
+std::vector<std::string> MapUnlocks::bought(UObject* game_state)
+{
+    auto maps = unlocked(game_state);
+    std::erase_if(maps, [](const std::string& map) { return core::is_roof_level(map); });
+    return maps;
+}
+
 bool MapUnlocks::add(UObject* game_state, const std::string& map)
 {
     FProperty* prop = game_state ? game_state->GetPropertyByNameInChain(STR("UnlockedMaps")) : nullptr;
@@ -85,6 +93,31 @@ bool MapUnlocks::add(UObject* game_state, const std::string& map)
     }
     const auto now = unlocked(game_state);
     return std::find(now.begin(), now.end(), map) != now.end();
+}
+
+bool MapUnlocks::remove(UObject* game_state, const std::string& map)
+{
+    FProperty* prop = game_state ? game_state->GetPropertyByNameInChain(STR("UnlockedMaps")) : nullptr;
+    void* value = game_state ? game_state->GetValuePtrByPropertyNameInChain<void>(STR("UnlockedMaps")) : nullptr;
+    if (!prop || !value)
+    {
+        return false;
+    }
+    std::string text = "(";
+    for (const auto& name : unlocked(game_state))
+    {
+        if (name != map)
+        {
+            text += (text.size() > 1 ? ",\"" : "\"") + name + "\"";
+        }
+    }
+    text += ")";
+    if (!import_text(prop, value, text, game_state))
+    {
+        return false;
+    }
+    const auto now = unlocked(game_state);
+    return std::find(now.begin(), now.end(), map) == now.end();
 }
 
 UObject* MapUnlocks::camera_for(const std::string& map)

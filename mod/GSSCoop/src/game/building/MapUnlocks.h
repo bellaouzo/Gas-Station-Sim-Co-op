@@ -17,8 +17,12 @@ class MapUnlocks
 {
   public:
     static std::vector<std::string> unlocked(RC::Unreal::UObject* game_state);
+    // unlocked() without the roof sublevel: the hammer swaps it there, and RoofFloorShare follows it.
+    static std::vector<std::string> bought(RC::Unreal::UObject* game_state);
     // Adds the name to UnlockedMaps; false if the property won't take it.
     static bool add(RC::Unreal::UObject* game_state, const std::string& map);
+    // Takes every entry of the name out of UnlockedMaps; false if the property won't take the change.
+    static bool remove(RC::Unreal::UObject* game_state, const std::string& map);
 
     // The decoration camera whose DecorationMaps has this map, or null.
     static RC::Unreal::UObject* camera_for(const std::string& map);

@@ -67,6 +67,10 @@ template <class M> void check_field_message()
     {
         m.vehicle = 2; // a customer is never its own car
     }
+    if constexpr (std::is_same_v<M, FloorMaterialMsg>)
+    {
+        m.material = "/Game/D.D";
+    }
     if constexpr (std::is_same_v<M, WallSwapMsg>)
     {
         m.slot = "/Game/A.A:B";

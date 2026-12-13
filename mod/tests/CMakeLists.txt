@@ -98,6 +98,7 @@ add_executable(GSSCoopTests
     test_save_follow_up.cpp
     test_wall_paint.cpp
     test_wall_swap.cpp
+    test_hammer_edits.cpp
     test_mail.cpp
     test_layout.cpp
     test_logging.cpp
@@ -223,6 +224,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/VehicleStates.cpp"
     "${COOP_SRC}/core/sync/WallPaintSync.cpp"
     "${COOP_SRC}/core/sync/WallSwapSync.cpp"
+    "${COOP_SRC}/core/sync/HammerEditSync.cpp"
     "${COOP_SRC}/core/sync/WashMeasure.cpp"
     "${COOP_SRC}/core/sync/WashPistolSync.cpp"
     "${COOP_SRC}/core/sync/WorkerEnergy.cpp"
