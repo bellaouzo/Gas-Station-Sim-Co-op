@@ -17,14 +17,16 @@ struct DriveSample
     float hold{}; // the bucket arm, 0 to TargetHoldDistance (2.5 while it fills)
     float target_hold{};
     std::uint8_t flags{};
+    float steer{}; // the steering axis, which turns the wheels without moving the vehicle
 };
 
-// Sends at most every interval, when the pose moved, the arm moved or the flags changed, and again after
-// PoseGate::k_keepalive.
+// Sends at most every interval, when the pose moved, the arm or the steering moved or the flags changed, and
+// again after PoseGate::k_keepalive.
 class DriveGate
 {
   public:
     static constexpr float k_hold_step = 0.01f;
+    static constexpr float k_steer_step = 0.05f;
 
     bool due(double now, double interval, const DriveSample& s);
     void reset() { *this = DriveGate{}; }
@@ -34,6 +36,7 @@ class DriveGate
     double m_last{};
     float m_hold{};
     float m_target_hold{};
+    float m_steer{};
     std::uint8_t m_flags{};
     bool m_sent{};
 };

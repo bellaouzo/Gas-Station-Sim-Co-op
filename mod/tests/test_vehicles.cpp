@@ -1,6 +1,7 @@
 #include "Check.h"
 #include "core/protocol/Protocol.h"
 #include "core/sync/DriveOwner.h"
+#include "core/sync/EngineState.h"
 
 #include <cmath>
 #include <limits>
@@ -128,9 +129,18 @@ TEST(vehicle_messages_reject_bad_values)
     m.seq = 0;
     CHECK(!m.valid());
     m = pose();
-    m.flags = k_drive_seated | k_drive_pouring;
+    m.flags = k_drive_seated | k_drive_pouring | k_drive_boost | k_drive_crashed;
     CHECK(m.valid());
-    m.flags = 16;
+    m.flags = 64;
+    CHECK(!m.valid());
+    m = pose();
+    m.wheels.assign(k_max_vehicle_wheels + 1, WheelAngle{});
+    CHECK(!m.valid());
+    m = pose();
+    m.wheels = {WheelAngle{std::numeric_limits<float>::infinity(), 0.f}};
+    CHECK(!decode(encode(m)).has_value());
+    m = pose();
+    m.rpm = std::numeric_limits<float>::quiet_NaN();
     CHECK(!m.valid());
     m = pose();
     m.hold = std::numeric_limits<float>::quiet_NaN();
@@ -144,4 +154,62 @@ TEST(vehicle_messages_reject_bad_values)
     CHECK(!(DuneStageMsg{0, 1}.valid()));
     CHECK(!(DuneStageMsg{5, -1}.valid()));
     CHECK(!(DuneStageMsg{5, k_max_dune_stage + 1}.valid()));
+}
+
+TEST(drive_sends_steering_without_moving)
+{
+    DriveOwner o;
+    DriveSample s = at(0);
+    CHECK(o.sample(0.0, k_step, true, s) == DriveSend::Seat);
+    s.steer = 0.02f;
+    CHECK(o.sample(0.1, k_step, true, s) == DriveSend::None); // too small to show
+    s.steer = -1.f;
+    CHECK(o.sample(0.2, k_step, true, s) == DriveSend::Stream);
+}
+
+TEST(vehicle_pose_carries_engine_and_wheels)
+{
+    VehiclePoseMsg m = pose();
+    m.flags |= k_drive_boost;
+    m.rpm = 2400.f;
+    m.wheels = {WheelAngle{-1795.f, 31.5f}, WheelAngle{12.f, -28.f}, WheelAngle{3.f, 0.f}, WheelAngle{4.f, 0.f}};
+    const auto back = decode(encode(m));
+    CHECK(back.has_value());
+    const auto& got = std::get<VehiclePoseMsg>(*back);
+    CHECK(got.flags == m.flags);
+    CHECK(got.rpm == 2400.f);
+    CHECK(got.wheels.size() == 4);
+    CHECK(got.wheels[0].spin == -1795.f && got.wheels[0].steer == 31.5f);
+    CHECK(got.wheels[1].steer == -28.f);
+}
+
+TEST(engine_state_reports_each_change_once)
+{
+    EngineState e;
+    EngineChange c = e.heard(k_drive_moving); // rolling without a driver: the reset button
+    CHECK(!c.start && e.idle());
+    c = e.heard(k_drive_seated | k_drive_moving);
+    CHECK(c.start && !c.boost);
+    CHECK(!e.heard(k_drive_seated | k_drive_moving).start);
+    c = e.heard(k_drive_seated | k_drive_boost);
+    CHECK(c.boost && !c.start);
+    c = e.heard(k_drive_seated | k_drive_crashed);
+    CHECK(c.unboost && c.crash);
+    CHECK(!e.heard(k_drive_seated | k_drive_crashed).crash);
+    c = e.heard(k_drive_seated);
+    CHECK(c.fix && !c.stop);
+    c = e.heard(k_drive_boost); // got out; a boost without a driver doesn't count
+    CHECK(c.stop && !c.boost);
+    CHECK(e.idle());
+}
+
+TEST(engine_state_end_turns_everything_off)
+{
+    EngineState e;
+    e.heard(k_drive_seated | k_drive_boost | k_drive_crashed);
+    const EngineChange c = e.end();
+    CHECK(c.stop && c.unboost && c.fix);
+    CHECK(e.idle());
+    const EngineChange again = e.end();
+    CHECK(!again.stop && !again.unboost && !again.fix);
 }

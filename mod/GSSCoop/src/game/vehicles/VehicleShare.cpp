@@ -1,6 +1,7 @@
 #include "VehicleShare.h"
 
 #include "core/DumpText.h"
+#include "EngineLooks.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
@@ -9,6 +10,7 @@
 #include "game/players/PuppetManager.h"
 #include "game/shop/StationLocks.h"
 #include "PlayerVehicles.h"
+#include "WheelAnim.h"
 
 #include <format>
 #include <string>
@@ -48,6 +50,7 @@ void VehicleShare::install(HookRegistry& hooks)
 {
     // The button runs the native ResetDigger straight from its bytecode, so the button is what can be skipped.
     hooks.block(k_reset_button, k_system, [this](HookCall&) { return reset_pressed(); });
+    m_effects.install(hooks);
 }
 
 void VehicleShare::routes(SyncRouter& router)
@@ -70,6 +73,7 @@ void VehicleShare::start(SyncContext& ctx)
 
 void VehicleShare::stop()
 {
+    m_effects.clear();
     for (const core::PlayerId player : m_seated)
     {
         m_puppets.seat(player, nullptr);
@@ -150,6 +154,7 @@ void VehicleShare::update(RC::Unreal::UWorld*, UObject*, double now)
         stop_showing(id, nullptr);
     }
     place_shown(now);
+    m_effects.update(now);
     seat_drivers();
 }
 
@@ -194,6 +199,7 @@ void VehicleShare::read_mine(double now)
         {
             release(id);
             m_shown.erase(id);
+            m_effects.taken(id);
         }
         else if (owner.active() && holder != core::k_no_player && holder != m_local)
         {
@@ -201,8 +207,9 @@ void VehicleShare::read_mine(double now)
         }
         const VehicleRead r = read_vehicle(vehicle);
         const std::uint8_t state = (r.full ? core::k_drive_full : 0) | (driving ? core::k_drive_seated : 0) |
-                                   (r.pouring ? core::k_drive_pouring : 0);
-        const core::DriveSample sample{r.pos, r.rot, r.hold, r.target_hold, state};
+                                   (r.pouring ? core::k_drive_pouring : 0) | (r.boost ? core::k_drive_boost : 0) |
+                                   (r.crashed ? core::k_drive_crashed : 0);
+        const core::DriveSample sample{r.pos, r.rot, r.hold, r.target_hold, state, r.right};
         if (m_reset_pending && !driving)
         {
             owner.moved(now, sample);
@@ -216,7 +223,8 @@ void VehicleShare::read_mine(double now)
         const bool last = send == core::DriveSend::Last;
         const std::uint8_t flags = state | (last ? 0 : core::k_drive_moving);
         m_outgoing.emplace_back(core::VehiclePoseMsg{core::k_no_player, id, ++m_seq, now, flags, r.pos, r.rot, r.hold,
-                                                     r.target_hold, r.forward, r.right, r.fuel, r.overheat},
+                                                     r.target_hold, r.forward, r.right, r.fuel, r.overheat,
+                                                     read_engine_rpm(vehicle), read_wheels(vehicle)},
                                 send != core::DriveSend::Stream);
         if (last)
         {
@@ -325,6 +333,7 @@ void VehicleShare::show(core::NetId id, core::PlayerId from, const core::Vehicle
     {
         hold(vehicle, id);
         write_vehicle(vehicle, msg);
+        m_effects.heard(id, vehicle, msg, now);
         if (pour)
         {
             log_info(k_system, std::format("player {} empties the bucket of {}{}", from, name_of(vehicle),
@@ -346,6 +355,7 @@ void VehicleShare::stop_showing(core::NetId id, const core::VehiclePoseMsg* last
         write_vehicle(vehicle, *final_pose);
         log_info(k_system, std::format("{} stopped at the other player's spot", name_of(vehicle)));
     }
+    m_effects.ended(id);
     if (it != m_shown.end())
     {
         m_shown.erase(it);
