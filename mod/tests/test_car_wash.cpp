@@ -33,6 +33,17 @@ TEST(car_wash_host_sends_bays_on_car_flags_and_progress_steps)
     CHECK(s.bay_changed(8, {k_no_entity, 0, 0}).has_value()); // another station
 }
 
+TEST(car_wash_host_sends_a_finish_before_the_empty_bay)
+{
+    // The game takes a finished car out in the same frame, so the finish is sent at once and the next poll
+    // then only has the empty bay to send.
+    CarWashSync s;
+    CHECK(s.bay_changed(7, {12, 0, 60}).has_value());
+    CHECK(s.bay_changed(7, {12, k_wash_done, k_wash_full}).has_value());
+    CHECK(!s.bay_changed(7, {12, k_wash_done, k_wash_full}).has_value());
+    CHECK(s.bay_changed(7, {k_no_entity, 0, 0}).has_value());
+}
+
 TEST(car_wash_host_finishes_a_car_once)
 {
     CarWashSync s;
@@ -201,6 +212,19 @@ TEST(car_wash_hand_wash_starts_once_per_car)
     CHECK(!s.start_hand_wash({14, k_wash_done, 100}));
     s.reset();
     CHECK(s.start_hand_wash({12, 0, 0}));
+}
+
+TEST(car_wash_client_leaves_a_car_washed_once_on_the_hosts_finish)
+{
+    CarWashSync s;
+    CHECK(!s.leave_washed({k_no_entity, k_wash_done, 100}));
+    CHECK(!s.leave_washed({12, 0, 80}));         // still washing
+    CHECK(!s.leave_washed({k_no_entity, 0, 0})); // left without a finish
+    CHECK(s.leave_washed({12, k_wash_done, 100}));
+    CHECK(!s.leave_washed({12, k_wash_done, 100}));
+    CHECK(s.leave_washed({13, k_wash_automatic | k_wash_done, 100}));
+    s.reset();
+    CHECK(s.leave_washed({12, k_wash_done, 100}));
 }
 
 TEST(car_wash_spray_strokes_batch_per_car)

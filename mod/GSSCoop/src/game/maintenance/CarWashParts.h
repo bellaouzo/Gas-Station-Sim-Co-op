@@ -42,6 +42,11 @@ bool start_machine(RC::Unreal::UObject* station);
 
 // The game's own PutInCar for a car that was only linked to the station, which builds its dirt setup.
 bool put_in_car(RC::Unreal::UObject* station, RC::Unreal::UObject* car);
+// What the game does to a car its station finished, after PutOutCar (read from the shipping exe): the wash
+// material's AmountOfDirt goes to 0, the car's own meshes come back with that material on the body, and the
+// wash mesh is hidden. PutOutCar itself only detaches the car, turns its physics on and clears the station;
+// on a replica only the detach is done. One line for the log.
+std::string show_washed_car(RC::Unreal::UObject* car);
 // Sets the station's machine up for a hand wash of its CurrentVehicle (StartNonAutomaticWashing).
 bool start_hand_wash(RC::Unreal::UObject* station);
 // The pistol child actor of a station, and whether a player holds it.

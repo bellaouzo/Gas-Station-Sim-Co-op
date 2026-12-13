@@ -305,6 +305,26 @@ void CarWashShare::on_car(const core::CarWashCarMsg& msg)
     {
         trace(k_cat, k_system, "host wash station: {}", core::wash_bay_text(next));
     }
+    // Right away: the empty bay that follows may arrive before the next poll.
+    if (m_sync.leave_washed(next))
+    {
+        client_done(*it);
+    }
+}
+
+// The host's game hid the car's dirt and swapped its wash mesh back for its own meshes; the replica gets the
+// same, with the whole texture painted clean too.
+void CarWashShare::client_done(Bay& bay)
+{
+    UObject* replica = m_customers.replica_vehicle(bay.host.vehicle);
+    if (!replica || !live_actor(replica))
+    {
+        log_info(k_system, std::format("the host finished car {}, which has no replica here", bay.host.vehicle));
+        return;
+    }
+    client_paint(bay, replica, true);
+    log_info(k_system, std::format("car {} left the wash finished, like the host's: {}", bay.host.vehicle,
+                                   show_washed_car(replica)));
 }
 
 void CarWashShare::ask_done(SyncContext& ctx, core::NetId vehicle, const char* how)
