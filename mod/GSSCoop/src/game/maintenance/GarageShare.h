@@ -9,6 +9,7 @@
 #include "game/SyncSystem.h"
 #include "LiftScreens.h"
 #include "RepairStats.h"
+#include "RestoredLifts.h"
 
 #include <cstddef>
 #include <map>
@@ -90,6 +91,7 @@ class GarageShare final : public SyncSystem
     core::GarageClient m_client;
     core::GarageFixers m_fixers; // host: what each client is repairing
     RepairStats m_stats;         // host: who gets the stats of a finished job
+    RestoredLifts m_restored;    // host
     LiftScreens m_screens;       // client
     std::vector<RC::Unreal::FWeakObjectPtr> m_locked;
     EntityRegistry* m_entities{};

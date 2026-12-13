@@ -64,6 +64,7 @@ add_library(${TARGET} SHARED
     src/core/sync/FuelTankSync.cpp
     src/core/sync/GarageCredits.cpp
     src/core/sync/GarageSync.cpp
+    src/core/sync/LiftRestore.cpp
     src/core/sync/GarbageOrder.cpp
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
@@ -263,6 +264,7 @@ add_library(${TARGET} SHARED
     src/game/maintenance/LitterReceive.cpp
     src/game/maintenance/LitterShare.cpp
     src/game/maintenance/RegisterWearShare.cpp
+    src/game/maintenance/RestoredLifts.cpp
     src/game/maintenance/RepairReads.cpp
     src/game/maintenance/RepairStats.cpp
     src/game/maintenance/RepairWatch.cpp
