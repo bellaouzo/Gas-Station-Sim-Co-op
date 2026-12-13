@@ -105,6 +105,7 @@ add_executable(GSSCoopTests
     test_stats.cpp
     test_stat_credit.cpp
     test_car_wash.cpp
+    test_wash_pistol.cpp
     test_unlocks.cpp
     test_stream_settle.cpp
     test_worker_energy.cpp
@@ -215,6 +216,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/WallPaintSync.cpp"
     "${COOP_SRC}/core/sync/WallSwapSync.cpp"
     "${COOP_SRC}/core/sync/WashMeasure.cpp"
+    "${COOP_SRC}/core/sync/WashPistolSync.cpp"
     "${COOP_SRC}/core/sync/WorkerEnergy.cpp"
     "${COOP_SRC}/core/sync/WorkerPairing.cpp"
     "${COOP_SRC}/core/sync/WorkerPlanRules.cpp"

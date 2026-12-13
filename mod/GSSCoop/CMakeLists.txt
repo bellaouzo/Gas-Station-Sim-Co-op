@@ -105,6 +105,7 @@ add_library(${TARGET} SHARED
     src/core/sync/WallPaintSync.cpp
     src/core/sync/WallSwapSync.cpp
     src/core/sync/WashMeasure.cpp
+    src/core/sync/WashPistolSync.cpp
     src/core/sync/WorkerEnergy.cpp
     src/core/sync/WorkerPairing.cpp
     src/core/sync/WorkerPlanRules.cpp
@@ -258,6 +259,8 @@ add_library(${TARGET} SHARED
     src/game/maintenance/RepairWatch.cpp
     src/game/maintenance/ScratchDecals.cpp
     src/game/maintenance/TrashBins.cpp
+    src/game/maintenance/WashPistolParts.cpp
+    src/game/maintenance/WashPistolShare.cpp
 
     src/game/mirror/CallForward.cpp
     src/game/mirror/FieldMirror.cpp
