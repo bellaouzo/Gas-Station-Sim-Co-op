@@ -19,6 +19,13 @@ namespace gsscoop::core
 template <class T>
 concept HasFields = requires { T::k_fields; };
 
+// A struct that writes its own bytes, for a layout the field list can't describe.
+template <class T>
+concept SelfPacked = requires(const T& c, T& v, ByteWriter& w, ByteReader& r) {
+    c.pack(w);
+    { v.unpack(r) } -> std::convertible_to<bool>;
+};
+
 namespace fields
 {
 
@@ -42,7 +49,11 @@ template <class T> bool is_valid(const T& v)
 
 template <class T> void write_value(ByteWriter& w, const T& v)
 {
-    if constexpr (HasFields<T>)
+    if constexpr (SelfPacked<T>)
+    {
+        v.pack(w);
+    }
+    else if constexpr (HasFields<T>)
     {
         std::apply([&](auto... field) { (write_value(w, v.*field), ...); }, T::k_fields);
     }
@@ -167,7 +178,11 @@ template <class T> void read_plain(ByteReader& r, T& v)
 // clears r.ok(), which decode() checks.
 template <class T> bool read_value(ByteReader& r, T& v)
 {
-    if constexpr (HasFields<T>)
+    if constexpr (SelfPacked<T>)
+    {
+        return v.unpack(r) && is_valid(v);
+    }
+    else if constexpr (HasFields<T>)
     {
         const bool ok = std::apply([&](auto... field) { return (read_value(r, v.*field) && ...); }, T::k_fields);
         return ok && is_valid(v);

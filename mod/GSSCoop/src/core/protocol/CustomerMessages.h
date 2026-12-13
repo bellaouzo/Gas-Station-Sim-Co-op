@@ -1,6 +1,7 @@
 #pragma once
 // Customer messages (docs/protocol.md, "Customers"); part of the Message variant in Protocol.h.
 #include "Checks.h"
+#include "core/Bytes.h"
 #include "core/Types.h"
 #include "MaterialParams.h"
 #include "MsgType.h"
@@ -79,7 +80,10 @@ inline constexpr std::uint8_t k_pose_anim_flags = k_pose_anim_vehicle | k_pose_a
 // animation copies it from the pawn every update, so it decides between standing and sitting.
 inline constexpr std::uint8_t k_pose_movement_shift = 5;
 inline constexpr std::uint8_t k_pose_movement_mask = 0x60;
+inline constexpr std::uint8_t k_pose_flags = 0x7F;
 
+// Packed on the wire (PosePacking.cpp): the position in quarter centimetres, the angles in 65536ths of
+// a turn, pitch and roll only when the actor is tilted.
 struct AiPose
 {
     NetId id{k_no_entity};
@@ -87,8 +91,9 @@ struct AiPose
     Rot3 rot;
     std::uint8_t flags{};
 
-    static constexpr auto k_fields = std::tuple{&AiPose::id, &AiPose::pos, &AiPose::rot, &AiPose::flags};
-    bool valid() const { return id != k_no_entity && plausible_pos(pos) && finite_rot(rot); }
+    void pack(ByteWriter& w) const;
+    bool unpack(ByteReader& r);
+    bool valid() const { return id != k_no_entity && plausible_pos(pos); }
 };
 
 enum class CustomerAnimKind : std::uint8_t

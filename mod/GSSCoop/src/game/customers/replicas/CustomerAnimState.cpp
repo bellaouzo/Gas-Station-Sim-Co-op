@@ -3,6 +3,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <iterator>
@@ -30,6 +31,29 @@ constexpr AnimFlag k_anim_flags[] = {
     {STR("bCarEnterFinished"), core::k_pose_anim_entered},
 };
 
+// The host reads these for every customer on every pose send, so each is found once per class.
+const Prop<std::uint8_t> k_anim_flag_props[] = {
+    Prop<std::uint8_t>{k_anim_flags[0].property, Miss::Quiet},
+    Prop<std::uint8_t>{k_anim_flags[1].property, Miss::Quiet},
+    Prop<std::uint8_t>{k_anim_flags[2].property, Miss::Quiet},
+};
+const Prop<UObject*> k_mesh{STR("Mesh"), Miss::Quiet};
+const Prop<UObject*> k_anim_script_instance{STR("AnimScriptInstance"), Miss::Quiet};
+const Prop<std::uint8_t> k_movement_type{STR("MovementType"), Miss::Quiet};
+const Prop<UObject*> k_root_component{STR("RootComponent"), Miss::Quiet};
+const Prop<UObject*> k_attach_parent{STR("AttachParent"), Miss::Quiet};
+
+// What GetAnimInstance returns, read from the mesh when the property is there.
+UObject* body_anim_instance(UObject* pawn)
+{
+    UObject* mesh = k_mesh.object(pawn);
+    if (!mesh)
+    {
+        return nullptr;
+    }
+    return k_anim_script_instance.ptr(mesh) ? k_anim_script_instance.object(mesh) : anim_instance(mesh);
+}
+
 } // namespace
 
 UObject* anim_instance(UObject* mesh)
@@ -40,20 +64,19 @@ UObject* anim_instance(UObject* mesh)
 
 std::uint8_t read_anim_flags(UObject* pawn)
 {
-    UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
+    UObject* instance = body_anim_instance(pawn);
     std::uint8_t flags = 0;
-    for (const auto& f : k_anim_flags)
+    for (std::size_t i = 0; i < std::size(k_anim_flags); ++i)
     {
-        const auto* value = instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(f.property) : nullptr;
-        flags |= value && *value ? f.bit : 0;
+        const std::uint8_t* value = k_anim_flag_props[i].ptr(instance);
+        flags |= value && *value ? k_anim_flags[i].bit : 0;
     }
     return flags;
 }
 
 std::uint8_t read_movement_type(UObject* pawn)
 {
-    const auto* type = pawn->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("MovementType"));
-    return type ? *type : 0;
+    return k_movement_type.get(pawn).value_or(0);
 }
 
 UObject* AnimStateWriter::current_instance(UObject* pawn)
@@ -107,6 +130,19 @@ void AnimStateWriter::write(UObject* pawn, std::uint8_t flags, std::uint8_t move
 
 bool attached_to_car(UObject* pawn)
 {
+    // GetAttachParentActor is the owner of the root component's attach parent; the two properties say
+    // the same without a call.
+    if (UObject** root = k_root_component.ptr(pawn))
+    {
+        if (!*root)
+        {
+            return false;
+        }
+        if (UObject** parent = k_attach_parent.ptr(*root))
+        {
+            return *parent != nullptr;
+        }
+    }
     FunctionCall get(pawn, STR("GetAttachParentActor"));
     return get.invoke() && get.get<UObject*>("ReturnValue").value_or(nullptr) != nullptr;
 }

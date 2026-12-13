@@ -2,6 +2,7 @@
 // Products in players' hands, dropped and thrown, and the tools they hold (docs/protocol.md, "Items"); part of
 // the Message variant.
 #include "Checks.h"
+#include "core/Bytes.h"
 #include "core/Types.h"
 #include "MsgType.h"
 
@@ -115,14 +116,16 @@ struct ItemStateMsg
     }
 };
 
+// Packed on the wire like AiPose (PosePacking.cpp), always with all three angles.
 struct ItemPose
 {
     NetId id{k_no_entity};
     Vec3 pos;
     Rot3 rot;
 
-    static constexpr auto k_fields = std::tuple{&ItemPose::id, &ItemPose::pos, &ItemPose::rot};
-    bool valid() const { return id != k_no_entity && plausible_pos(pos) && finite_rot(rot); }
+    void pack(ByteWriter& w) const;
+    bool unpack(ByteReader& r);
+    bool valid() const { return id != k_no_entity && plausible_pos(pos); }
 };
 
 // Where the sender's held and moving items are. A client sends it to the host, which relays it with

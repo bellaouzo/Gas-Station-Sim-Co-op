@@ -24,7 +24,15 @@ template <std::size_t I> using MessageAt = std::variant_alternative_t<I, Message
 // A value for every field that passes the usual checks: nonzero ids, non-empty strings, one list entry.
 template <class T> void fill(T& v)
 {
-    if constexpr (HasFields<T>)
+    if constexpr (std::is_same_v<T, AiPose>)
+    {
+        v = {1, {1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}, 1};
+    }
+    else if constexpr (std::is_same_v<T, ItemPose>)
+    {
+        v = {1, {1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}};
+    }
+    else if constexpr (HasFields<T>)
     {
         std::apply([&](auto... field) { (fill(v.*field), ...); }, T::k_fields);
     }
@@ -272,19 +280,24 @@ TEST(fields_match_the_old_customer_layout)
                  w.u8(2);
              }));
     CHECK_EQ(encode(CustomerGoneMsg{4}), golden(MsgType::CustomerGone, [](auto& w) { w.u32(4); }));
-    const AiTransformsMsg ai{42, 2.5, {AiPose{7, {1, 2, 3}, {4, 5, 6}, 3}, AiPose{8, {}, {}, 0}}};
+    // packed: flags (bit 7 tilted), id, quarter centimetres in 24 bits, yaw, then pitch and roll if tilted
+    const AiTransformsMsg ai{42, 2.5, {AiPose{7, {1, 2, -0.25f}, {90, 45, -90}, 3}, AiPose{300, {}, {}, 0}}};
     CHECK_EQ(encode(ai), golden(MsgType::AiTransforms, [](auto& w) {
                  w.u32(42);
                  w.f64(2.5);
                  w.u8(2);
-                 w.u32(7);
-                 w.vec3({1, 2, 3});
-                 w.rot3({4, 5, 6});
-                 w.u8(3);
-                 w.u32(8);
-                 w.vec3({});
-                 w.rot3({});
-                 w.u8(0);
+                 for (const std::uint8_t b : Bytes{0x83, 7, 4, 0, 0, 8, 0, 0, 0xFF, 0xFF, 0xFF})
+                 {
+                     w.u8(b);
+                 }
+                 w.u16(0x2000);
+                 w.u16(0x4000);
+                 w.u16(0xC000);
+                 for (const std::uint8_t b : Bytes{0, 0xAC, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+                 {
+                     w.u8(b);
+                 }
+                 w.u16(0);
              }));
     CHECK_EQ(encode(CustomerAnimMsg{9, CustomerAnimKind::Dialog, -4}), golden(MsgType::CustomerAnim, [](auto& w) {
                  w.u32(9);

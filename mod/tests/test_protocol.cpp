@@ -260,9 +260,9 @@ TEST(protocol_implausible_transforms_rejected)
     CHECK(rejected(t));
     CHECK(!rejected(sample_transform()));
 
-    AiTransformsMsg ai{1, 2.0, {AiPose{5, {nan, 0.f, 0.f}, {}}}};
-    CHECK(!decode(encode(ai)).has_value());
-    ai.poses[0].pos = {};
+    // a packed pose can't hold a bad number, so only the time can be wrong
+    AiTransformsMsg ai{1, 2.0, {AiPose{5, {}, {}}}};
+    CHECK(decode(encode(ai)).has_value());
     ai.time = std::numeric_limits<double>::infinity();
     CHECK(!decode(encode(ai)).has_value());
 
