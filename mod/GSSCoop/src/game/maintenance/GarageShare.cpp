@@ -153,6 +153,7 @@ void GarageShare::stop()
     m_fixers.clear();
     m_stats.stop();
     m_screens.clear();
+    m_restored.clear();
     m_fixing_car = core::k_no_entity;
     m_fixing_part = core::k_no_part;
     m_poll.reset();
@@ -303,6 +304,7 @@ void GarageShare::poll(SyncContext& ctx)
         ctx.out.broadcast(core::GarageCarGoneMsg{gone});
     }
     lock_parts(lock);
+    m_restored.update(ctx.entities, m_pawn.Get(), ctx.now);
 }
 
 core::ActionReply GarageShare::on_busy(core::PlayerId from, core::NetId vehicle, std::uint8_t part)
