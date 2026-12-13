@@ -3,6 +3,7 @@
 // his pawn; a client shows a replica with no AI and sends its player's hits on it to the host.
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/EventMessages.h"
+#include "core/Types.h"
 #include "EntityTable.h"
 
 #include <cstddef>
@@ -107,5 +108,27 @@ class DennisGait
   private:
     double m_last_fast{-1.0};
 };
+
+inline constexpr float k_dennis_bomb_range = 400.f; // cm, as Customer_Denis_C:TryThrowBomb
+inline constexpr double k_dennis_bomb_check = 0.1;  // seconds
+
+// Host: what Customer_Denis_C:TryThrowBomb reads before he throws at player 0.
+struct DennisBombState
+{
+    Vec3 pos;
+    float speed{}; // cm/s
+    bool cooldown{};
+    bool hit_react{};
+};
+
+struct DennisBombPlayer
+{
+    PlayerId id{k_no_player};
+    Vec3 pos;
+};
+
+// The nearest player within range, with TryThrowBomb's rules: he stands still and isn't cooling down or
+// reacting to a hit. nullopt for none.
+std::optional<PlayerId> dennis_bomb_target(const DennisBombState& dennis, const std::vector<DennisBombPlayer>& players);
 
 } // namespace gsscoop::core

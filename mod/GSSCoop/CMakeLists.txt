@@ -223,6 +223,7 @@ add_library(${TARGET} SHARED
     src/game/engine/ScriptDump.cpp
 
     src/game/events/DennisActors.cpp
+    src/game/events/DennisBomb.cpp
     src/game/events/DennisClient.cpp
     src/game/events/DennisShare.cpp
     src/game/events/EventShare.cpp

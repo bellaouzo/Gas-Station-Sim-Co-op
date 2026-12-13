@@ -146,4 +146,27 @@ void DennisLines::drop(NetId id)
     std::erase_if(m_held, [id](const Held& held) { return held.msg.id == id; });
 }
 
+std::optional<PlayerId> dennis_bomb_target(const DennisBombState& dennis, const std::vector<DennisBombPlayer>& players)
+{
+    if (dennis.cooldown || dennis.hit_react || dennis.speed > 0.f)
+    {
+        return std::nullopt;
+    }
+    std::optional<PlayerId> best;
+    float best_sq = k_dennis_bomb_range * k_dennis_bomb_range;
+    for (const DennisBombPlayer& player : players)
+    {
+        const float dx = player.pos.x - dennis.pos.x;
+        const float dy = player.pos.y - dennis.pos.y;
+        const float dz = player.pos.z - dennis.pos.z;
+        const float sq = dx * dx + dy * dy + dz * dz;
+        if (player.id != k_no_player && sq <= best_sq)
+        {
+            best = player.id;
+            best_sq = sq;
+        }
+    }
+    return best;
+}
+
 } // namespace gsscoop::core

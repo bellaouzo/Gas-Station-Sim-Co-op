@@ -88,4 +88,25 @@ bool play_dennis_sound(UObject* pawn, const std::string& sound, bool interrupt, 
            call.invoke();
 }
 
+std::optional<core::DennisBombState> read_bomb_state(UObject* pawn)
+{
+    UObject* movement = field_object(pawn, STR("CharacterMovement"));
+    const auto* v = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
+    const auto cooldown = read_bool_property(pawn, STR("bIsBoombCooldown"));
+    const auto hit_react = read_bool_property(pawn, STR("isHitReact"));
+    if (!v || !cooldown || !hit_react)
+    {
+        return std::nullopt;
+    }
+    return core::DennisBombState{actor_location(pawn), std::sqrt(v->x * v->x + v->y * v->y + v->z * v->z), *cooldown,
+                                 *hit_react};
+}
+
+bool throw_bomb(UObject* pawn)
+{
+    // ThrowBomb sets the cooldown only when the throw montage started.
+    return FunctionCall(pawn, STR("ThrowBomb")).invoke() &&
+           read_bool_property(pawn, STR("bIsBoombCooldown")).value_or(false);
+}
+
 } // namespace gsscoop::game
