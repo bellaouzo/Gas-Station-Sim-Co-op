@@ -53,8 +53,6 @@ inline std::vector<core::Message> every_message()
         MoneyPopupMsg{-3.5f, "", 35},
         LoanStateMsg{-5000.f, true, EventClock{0, 5, 59, 0.f}},
         LoanStateMsg{0.f, false, {}},
-        BankLoanStateMsg{true, EventClock{1, 11, 42, 0.f}},
-        BankLoanStateMsg{false, {}},
         TimeSyncMsg{412, 23, 59, 0.875f, 21.5f, 1300.25f},
         ShelfContentsMsg{17, {ShelfItem{"/Game/Items/Food_1.Food_1_C", 6}, ShelfItem{"/Game/Items/Oil.Oil_C", 0}}},
         ShelfContentsMsg{18, {}},

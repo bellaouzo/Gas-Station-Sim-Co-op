@@ -1,11 +1,13 @@
 #pragma once
-// The prologue loan (docs/systems/money.md, "Credits and the prologue loan"). The host's credits and its
-// Event_LoanPrologueEnd_C timer are the only real ones: clients copy both, undo credit changes their own
-// quests make, and send their loan payments to the host. Game thread only.
+// The prologue loan and bank loans (docs/systems/money.md, "Credits and the prologue loan"). The host's
+// credits and its Event_LoanPrologueEnd_C timer, which the PC's bank tab runs too, are the only real ones:
+// clients copy both, start the event when they have none, undo credit changes their own quests make, and
+// send their loan payments to the host. Game thread only.
 #include "core/Every.h"
 #include "core/session/Actions.h"
 #include "core/sync/LoanSync.h"
 #include "game/engine/CachedObject.h"
+#include "game/engine/ReplicaSpawn.h"
 #include "game/SyncSystem.h"
 #include "Wallet.h"
 
@@ -60,6 +62,7 @@ class LoanShare final : public SyncSystem
     Notices& m_notices;
     Wallet m_wallet;
     SingletonCache m_singletons;
+    ReplicaSpawner m_classes;
     core::LoanHost m_host;
     core::LoanClient m_client;
     core::Every m_poll{0.25};
@@ -68,7 +71,6 @@ class LoanShare final : public SyncSystem
     std::optional<float> m_applied; // the host's credits as last applied here
     double m_now{};
     bool m_following{};
-    bool m_missing_logged{};
 };
 
 } // namespace gsscoop::game

@@ -1,5 +1,7 @@
 #include "BankLoanSync.h"
 
+#include "LoanSync.h"
+
 #include <cmath>
 
 namespace gsscoop::core
@@ -55,49 +57,6 @@ const char* refusal_text(LoanRefusal refusal)
         return "no such loan";
     }
     return "unknown";
-}
-
-std::optional<BankLoanStateMsg> BankLoanHost::observe(const BankLoanStateMsg& now)
-{
-    if (m_sent && m_sent->timer == now.timer &&
-        (!now.timer || (m_sent->left.days == now.left.days && m_sent->left.hours == now.left.hours &&
-                        m_sent->left.minutes == now.left.minutes)))
-    {
-        return std::nullopt;
-    }
-    m_sent = now;
-    return now;
-}
-
-void BankLoanClient::on_state(const BankLoanStateMsg& state, double now)
-{
-    m_timer.on_state(state.timer, state.left, now);
-    if (!state.timer)
-    {
-        m_spawned_at.reset();
-    }
-    m_host = state;
-}
-
-BankLoanClient::Step BankLoanClient::step(const std::optional<EventClock>& local_left, double now)
-{
-    switch (m_timer.step(local_left, now))
-    {
-    case LoanTimer::Step::Missing:
-        if (m_spawned_at && now - *m_spawned_at < k_spawn_retry)
-        {
-            return Step::None;
-        }
-        m_spawned_at = now;
-        return Step::Spawn;
-    case LoanTimer::Step::Follow:
-        return Step::Follow;
-    case LoanTimer::Step::Finish:
-        return Step::Finish;
-    case LoanTimer::Step::None:
-        break;
-    }
-    return Step::None;
 }
 
 } // namespace gsscoop::core

@@ -9,6 +9,7 @@
 #include "game/events/GameEvents.h"
 #include "game/Notices.h"
 #include "game/PlayerActions.h"
+#include "game/players/LocalPlayer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,6 +38,7 @@ constexpr const char* k_q32_finish_path =
 // The loan biker's whole graph, latent parts included: it pays the debt from the wallet with PayLoan.
 constexpr const char* k_biker_path =
     "/Game/Blueprints/Events/EventsDisplay/DE_LoanBiker.DE_LoanBiker_C:ExecuteUbergraph_DE_LoanBiker";
+constexpr const char* k_event_path = "/Game/Blueprints/Events/Events/Event_LoanPrologueEnd.Event_LoanPrologueEnd_C";
 constexpr const wchar_t* k_event_class = STR("Event_LoanPrologueEnd_C");
 constexpr const wchar_t* k_bank_class = STR("PC_Bank_WBP_C");
 // EEconomyDetailedYieldType::LOAN, EMoneyType::Normal (GSS2_enums.hpp)
@@ -134,7 +136,6 @@ void LoanShare::stop()
     m_money_before.reset();
     m_applied.reset();
     m_following = false;
-    m_missing_logged = false;
 }
 
 void LoanShare::tick(SyncContext& ctx)
@@ -324,18 +325,21 @@ void LoanShare::follow_timer()
             log_info(k_system,
                      std::format("following the host's loan timer: {} left", core::loan_clock_text(host->left)));
         }
-        m_missing_logged = false;
         break;
     case core::LoanClient::TimerStep::Finish:
         log_info(k_system, "the host's loan timer ended; ending this game's");
         finish_event(event);
         m_following = false;
         break;
-    case core::LoanClient::TimerStep::Missing:
-        if (!std::exchange(m_missing_logged, true))
+    case core::LoanClient::TimerStep::Spawn:
+        if (spawn_event(m_classes, find_local_controller(), core::RunningEvent{k_event_path, host->left, {}}))
         {
-            log_warn(k_system, std::format("the host's loan timer runs ({} left), but this game has no loan event",
-                                           core::loan_clock_text(host->left)));
+            log_info(k_system,
+                     std::format("started the host's loan timer here: {} left", core::loan_clock_text(host->left)));
+        }
+        else
+        {
+            log_warn(k_system, "could not start the host's loan timer here (SpawnEvent failed); trying again");
         }
         break;
     case core::LoanClient::TimerStep::None:

@@ -100,7 +100,10 @@ TEST(loan_client_follows_the_host_timer)
     const EventClock six{0, 6, 0, 0.f};
     CHECK(c.timer(six, 0.0) == Step::None); // host unknown
     c.on_state(state(-5000.f, true, 5, 30), 1.0);
-    CHECK(c.timer(std::nullopt, 1.0) == Step::Missing);
+    CHECK(c.timer(std::nullopt, 1.0) == Step::None); // the game's own event may still turn up
+    CHECK(c.timer(std::nullopt, 1.0 + LoanClient::k_spawn_wait) == Step::Spawn);
+    CHECK(c.timer(std::nullopt, 7.0) == Step::None); // the spawn failed: not again at once
+    CHECK(c.timer(std::nullopt, 6.0 + LoanClient::k_spawn_wait) == Step::Spawn);
     CHECK(c.timer(six, 1.0) == Step::Follow);
     CHECK(c.timer(EventClock{0, 5, 30, 0.25f}, 1.0) == Step::None);
     // The host's timer ends: the local one is finished after the grace.
@@ -111,6 +114,12 @@ TEST(loan_client_follows_the_host_timer)
     // A later state without a timer doesn't restart the grace.
     c.on_state(state(-1000.f, false), 30.0);
     CHECK(c.timer(six, 30.0) == Step::Finish);
+    // A bank loan taken after the prologue, with no event here: spawned after the wait.
+    c.on_state(state(-200.f, true, 8, 0), 40.0);
+    CHECK(c.timer(std::nullopt, 40.0) == Step::None);
+    CHECK(c.timer(std::nullopt, 40.0 + LoanClient::k_spawn_wait) == Step::Spawn);
+    c.reset();
+    CHECK(c.timer(std::nullopt, 50.0) == Step::None);
 }
 
 TEST(loan_client_grace_starts_with_the_first_state)

@@ -1,6 +1,7 @@
 #include "BankLoanShare.h"
 
 #include "core/protocol/EventMessages.h"
+#include "core/sync/LoanSync.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
@@ -30,12 +31,9 @@ constexpr const char* k_system = "loan";
 // Pay_Off_Request_Loan_WBP's OnLoanRequested, which calls PC_BankTab:RequestLoan with an empty string:
 // the loan is the tab's SelectedLoan, set by PickLoan when a loan button is pressed.
 constexpr const char* k_request_path = "/Game/NewUI/PC/PcInnerTabs/Services/PC_Bank_WBP.PC_Bank_WBP_C:CustomEvent_0";
-// The event's GSSGameState.OnGameTimeUpdated handler: counts a minute down, sends the loan biker when the
-// time is up and finishes the event then or once the credits are paid.
-constexpr const char* k_minute_path = "/Game/Blueprints/Events/Events/Event_LoanEnd.Event_LoanEnd_C:CustomEvent_0";
-constexpr const char* k_event_path = "/Game/Blueprints/Events/Events/Event_LoanEnd.Event_LoanEnd_C";
 constexpr const char* k_bank_path = "/Game/NewUI/PC/PcInnerTabs/Services/PC_Bank_WBP.PC_Bank_WBP_C";
-constexpr const wchar_t* k_event_class = STR("Event_LoanEnd_C");
+// The bank tab's EventClass: a bank loan runs the same deadline event as the prologue loan.
+constexpr const wchar_t* k_event_class = STR("Event_LoanPrologueEnd_C");
 constexpr std::int32_t k_max_loans = 64;
 
 // FLoan in UE 4.27
@@ -115,31 +113,13 @@ core::EventClock time_of(const RawLoan& loan)
     return {loan.days, loan.hours, loan.minutes, loan.time_of_day};
 }
 
-// The widget shows the debt (GetCredits) and the time left, but is only redrawn by the minute tick.
-void redraw(UObject* event)
-{
-    auto** widget = event ? event->GetValuePtrByPropertyNameInChain<UObject*>(STR("NewVar_0")) : nullptr;
-    const auto left = event_clock(event);
-    if (widget && live_instance(*widget) && left)
-    {
-        call_with_clock(*widget, STR("UpdateTimeProgress"), "TimeStruct", *left);
-    }
-}
-
 } // namespace
 
 void BankLoanShare::install(HookRegistry& hooks)
 {
     hooks.block(k_request_path, k_system, [this](HookCall& call) { return block_request(call); });
-    hooks.block(k_minute_path, k_system, [this](HookCall&) { return client(); });
     m_actions.handle(core::k_action_take_loan,
                      [this](core::PlayerId from, core::NetId, auto args) { return on_take(from, args); });
-}
-
-void BankLoanShare::routes(SyncRouter& router)
-{
-    router.on<core::BankLoanStateMsg>(
-        [this](SyncContext& ctx, core::PlayerId, const core::BankLoanStateMsg& m) { on_state(m, ctx.now); });
 }
 
 void BankLoanShare::start(SyncContext& ctx)
@@ -153,61 +133,16 @@ void BankLoanShare::stop()
 {
     SyncSystem::stop();
     m_singletons.clear();
-    m_host.reset();
-    m_client.reset();
-    m_poll.reset();
     m_requests.clear();
-    m_drawn_credits.reset();
-    m_following = false;
 }
 
 void BankLoanShare::tick(SyncContext& ctx)
 {
     m_now = ctx.now;
-    if (!m_running)
-    {
-        return;
-    }
-    send_requests(ctx);
-    if (!m_poll.due(ctx.now))
-    {
-        return;
-    }
-    if (m_role == core::Role::Client)
-    {
-        follow();
-        return;
-    }
-    const bool had_timer = m_host.last() && m_host.last()->timer;
-    if (const auto changed = m_host.observe(read_state()))
-    {
-        ctx.out.broadcast(*changed);
-        if (changed->timer != had_timer)
-        {
-            log_info(k_system, changed->timer ? std::format("the bank loan timer runs: {} left",
-                                                            core::loan_clock_text(changed->left))
-                                              : std::string("the bank loan timer ended"));
-        }
-    }
-}
-
-void BankLoanShare::on_join(SyncContext& ctx, core::PlayerId id)
-{
     if (m_running)
     {
-        ctx.out.to_player(id, read_state());
+        send_requests(ctx);
     }
-}
-
-std::string BankLoanShare::dump() const
-{
-    const auto& shown = m_role == core::Role::Host ? m_host.last() : m_client.host();
-    if (!m_running || !shown)
-    {
-        return {};
-    }
-    return std::format("bank loan: timer {}",
-                       shown->timer ? core::loan_clock_text(shown->left) + " left" : std::string("off"));
 }
 
 UObject* BankLoanShare::loan_event()
@@ -220,17 +155,6 @@ UObject* BankLoanShare::loan_event()
         }
     }
     return nullptr;
-}
-
-core::BankLoanStateMsg BankLoanShare::read_state()
-{
-    core::BankLoanStateMsg state;
-    if (const auto left = event_clock(loan_event()))
-    {
-        state.timer = true;
-        state.left = core::loan_time_left(*left);
-    }
-    return state;
 }
 
 core::ActionReply BankLoanShare::on_take(core::PlayerId from, std::span<const std::uint8_t> args)
@@ -278,77 +202,8 @@ core::ActionReply BankLoanShare::on_take(core::PlayerId from, std::span<const st
         log_warn(k_system, "RequestLoan changed neither the money nor the credits");
         return {core::ActionStatus::Denied, {}, std::nullopt};
     }
-    m_poll.reset();
     return {core::ActionStatus::Accepted, core::encode_loan_amount(got >= core::k_credit_epsilon ? got : loan.amount),
             std::nullopt};
-}
-
-void BankLoanShare::on_state(const core::BankLoanStateMsg& state, double now)
-{
-    if (!m_running)
-    {
-        return;
-    }
-    if (!m_client.host() || m_client.host()->timer != state.timer)
-    {
-        log_info(k_system, state.timer ? std::format("the host's bank loan timer runs: {} left",
-                                                     core::loan_clock_text(state.left))
-                                       : std::string("the host has no bank loan timer"));
-    }
-    m_client.on_state(state, now);
-    m_now = now;
-    follow();
-}
-
-void BankLoanShare::follow()
-{
-    UObject* event = loan_event();
-    const auto local = event_clock(event);
-    switch (m_client.step(local, m_now))
-    {
-    case core::BankLoanClient::Step::Spawn: {
-        const core::EventClock left = m_client.host()->left;
-        const bool ok = spawn_event(m_classes, find_local_controller(), core::RunningEvent{k_event_path, left, {}});
-        if (ok)
-        {
-            log_info(k_system,
-                     std::format("started the host's bank loan timer here: {} left", core::loan_clock_text(left)));
-        }
-        else
-        {
-            log_warn(k_system, "could not start the host's bank loan timer here (SpawnEvent failed)");
-        }
-        return;
-    }
-    case core::BankLoanClient::Step::Follow:
-        set_event_clock(event, m_client.host()->left);
-        redraw(event);
-        if (!std::exchange(m_following, true))
-        {
-            log_info(k_system, std::format("following the host's bank loan timer: {} left",
-                                           core::loan_clock_text(m_client.host()->left)));
-        }
-        break;
-    case core::BankLoanClient::Step::Finish:
-        log_info(k_system, "the host's bank loan timer ended; ending this game's");
-        finish_event(event);
-        m_following = false;
-        m_drawn_credits.reset();
-        return;
-    case core::BankLoanClient::Step::None:
-        break;
-    }
-    redraw_on_payment(event);
-}
-
-void BankLoanShare::redraw_on_payment(UObject* event)
-{
-    const auto credits = event ? read_credits(m_wallet.player_state(m_now)) : std::nullopt;
-    if (credits && (!m_drawn_credits || std::fabs(*credits - *m_drawn_credits) >= core::k_credit_epsilon))
-    {
-        redraw(event);
-        m_drawn_credits = credits;
-    }
 }
 
 bool BankLoanShare::block_request(HookCall& call)

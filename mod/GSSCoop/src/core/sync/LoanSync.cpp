@@ -136,6 +136,37 @@ void LoanClient::on_state(const LoanStateMsg& state, double now)
     m_host = state;
 }
 
+LoanClient::TimerStep LoanClient::timer(const std::optional<EventClock>& local_left, double now)
+{
+    switch (m_timer.step(local_left, now))
+    {
+    case LoanTimer::Step::Missing:
+        if (!m_missing_since)
+        {
+            m_missing_since = now;
+        }
+        if (now - *m_missing_since < k_spawn_wait)
+        {
+            return TimerStep::None;
+        }
+        m_missing_since = now;
+        return TimerStep::Spawn;
+    case LoanTimer::Step::Follow:
+        m_missing_since.reset();
+        return TimerStep::Follow;
+    case LoanTimer::Step::Finish:
+        m_missing_since.reset();
+        return TimerStep::Finish;
+    case LoanTimer::Step::None:
+        break;
+    }
+    if (local_left || !m_host || !m_host->timer)
+    {
+        m_missing_since.reset();
+    }
+    return TimerStep::None;
+}
+
 std::optional<float> LoanClient::credit_fix(float local) const
 {
     if (!m_host || !std::isfinite(local) || same_credits(local, m_host->credits))

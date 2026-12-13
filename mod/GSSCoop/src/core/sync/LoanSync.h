@@ -85,8 +85,18 @@ class LoanTimer
 class LoanClient
 {
   public:
-    using TimerStep = LoanTimer::Step;
     static constexpr double k_finish_grace = LoanTimer::k_finish_grace;
+    // A missing loan event is spawned only after this long, so the game's own one (a quest's, during the
+    // prologue) can turn up first, and a failed spawn is tried again after the same time.
+    static constexpr double k_spawn_wait = 5.0;
+
+    enum class TimerStep
+    {
+        None,
+        Spawn,  // the host's timer runs and this game has no loan event
+        Follow, // set the local event's time to the host's
+        Finish, // finish the local event
+    };
 
     void on_state(const LoanStateMsg& state, double now);
     const std::optional<LoanStateMsg>& host() const { return m_host; }
@@ -94,20 +104,20 @@ class LoanClient
     // How much to add to the local credits to match the host's; nullopt when they match or the host's
     // value isn't known yet.
     std::optional<float> credit_fix(float local) const;
-    TimerStep timer(const std::optional<EventClock>& local_left, double now) const
-    {
-        return m_timer.step(local_left, now);
-    }
+    // local_left: the local loan event's time, nullopt when there is none.
+    TimerStep timer(const std::optional<EventClock>& local_left, double now);
 
     void reset()
     {
         m_host.reset();
         m_timer.reset();
+        m_missing_since.reset();
     }
 
   private:
     std::optional<LoanStateMsg> m_host;
     LoanTimer m_timer;
+    std::optional<double> m_missing_since; // since when, or since the last spawn
 };
 
 } // namespace gsscoop::core

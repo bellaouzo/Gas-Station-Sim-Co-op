@@ -153,8 +153,6 @@ const char* known_name(MsgType type)
         return "KeyItemBought";
     case MsgType::KeyItemsBought:
         return "KeyItemsBought";
-    case MsgType::BankLoanState:
-        return "BankLoanState";
     case MsgType::WorldToggles:
         return "WorldToggles";
     case MsgType::LitterSpawn:
