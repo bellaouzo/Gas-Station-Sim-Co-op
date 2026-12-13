@@ -7,6 +7,7 @@
 #include "core/Types.h"
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "game/players/PuppetCollision.h"
 #include "game/players/PuppetLooks.h"
 #include "game/players/PuppetSeat.h"
 #include "game/ui/hud/HudFrame.h"
@@ -93,6 +94,7 @@ class PuppetManager
         RC::Unreal::FWeakObjectPtr seat_failed; // not tried again until the seat changes
         PuppetSeat seated;
         bool sitting{};
+        PuppetCollision collision;
     };
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose,
@@ -102,6 +104,8 @@ class PuppetManager
     void animate(RC::Unreal::UObject* actor, Puppet& p, const core::Pose& pose, double now);
     // True while the puppet sits in a vehicle, which then carries it.
     bool update_seat(RC::Unreal::UObject* actor, core::PlayerId id, Puppet& p);
+    void update_collision(RC::Unreal::UObject* actor, core::PlayerId id, Puppet& p, const core::Vec3& at,
+                          const std::optional<core::Capsule>& player);
     static void stand(Puppet& p);
     float player_walk_speed();
 

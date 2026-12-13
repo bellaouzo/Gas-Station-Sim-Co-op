@@ -43,6 +43,7 @@ add_library(${TARGET} SHARED
     src/core/sync/BinSync.cpp
     src/core/sync/BuildingSync.cpp
     src/core/sync/ChallengeSync.cpp
+    src/core/sync/CapsuleOverlap.cpp
     src/core/sync/CarWashSync.cpp
     src/core/sync/ChartSync.cpp
     src/core/sync/CheckoutFeed.cpp
@@ -279,6 +280,7 @@ add_library(${TARGET} SHARED
     src/game/mirror/MirrorTargets.cpp
 
     src/game/players/LocalPlayer.cpp
+    src/game/players/PuppetCollision.cpp
     src/game/players/PuppetLooks.cpp
     src/game/players/PuppetManager.cpp
     src/game/players/PuppetSeat.cpp

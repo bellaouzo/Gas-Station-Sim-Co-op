@@ -88,12 +88,6 @@ void set_walk_rate(UObject* actor, float rate)
     }
 }
 
-float capsule_half_height(UObject* actor)
-{
-    FunctionCall get(field_object(actor, STR("CapsuleComponent")), STR("GetScaledCapsuleHalfHeight"));
-    return get.invoke() ? get.get<float>("ReturnValue").value_or(0.f) : 0.f;
-}
-
 } // namespace
 
 void PuppetManager::add(const core::PlayerInfo& player)
@@ -152,6 +146,21 @@ void PuppetManager::seat(core::PlayerId id, UObject* vehicle)
     if (auto it = m_puppets.find(id); it != m_puppets.end())
     {
         it->second.seat_wanted = vehicle ? RC::Unreal::FWeakObjectPtr(vehicle) : RC::Unreal::FWeakObjectPtr();
+    }
+}
+
+void PuppetManager::update_collision(UObject* actor, core::PlayerId id, Puppet& p, const core::Vec3& at,
+                                     const std::optional<core::Capsule>& player)
+{
+    // A driver's puppet that couldn't be seated stands inside the vehicle.
+    if (p.seat_wanted.Get())
+    {
+        p.collision.off(actor);
+    }
+    else if (p.collision.follow(actor, at, p.half_height, player))
+    {
+        log_verbose("game", std::format("player {}'s puppet {}", id,
+                                        p.collision.blocking() ? "blocks you" : "is inside you; you pass until apart"));
     }
 }
 
@@ -309,7 +318,8 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
         return;
     }
     // Every player has the same pawn class, so the local capsule says how high a remote one's centre is.
-    const float player_half = local_pawn ? capsule_half_height(local_pawn) : 0.f;
+    const auto player = pawn_capsule(local_pawn);
+    const float player_half = player ? player->half_height : 0.f;
     for (auto& [id, p] : m_puppets)
     {
         auto pose = p.interp.sample(now);
@@ -333,6 +343,7 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
         }
         if (update_seat(actor, id, p))
         {
+            p.collision.off(actor);
             continue;
         }
         pose->rot.pitch = 0.f; // the pawn turns with yaw only; pitch is the camera
@@ -357,6 +368,7 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
         place_actor(actor, *pose);
         if (p.character)
         {
+            update_collision(actor, id, p, pose->pos, player);
             animate(actor, p, *pose, now);
         }
     }
@@ -373,6 +385,7 @@ UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Pupp
             return nullptr; // the game's AI manager isn't there yet
         }
     }
+    p.collision = PuppetCollision{};
     UObject* actor = spawn_character(world, p, pose);
     if (!actor)
     {
@@ -402,15 +415,18 @@ UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, Puppet& p, co
     {
         return nullptr;
     }
-    // Players walk through it, and nothing in the world (trash, bins, traces) reacts to it.
-    static_cast<AActor*>(actor)->SetActorEnableCollision(false);
+    if (!p.collision.setup(actor))
+    {
+        log_warn("game", std::format("could not set up collision for '{}'; players walk through them", p.name));
+    }
     // Without a controller the movement component would zero the velocity the animation reads.
     if (UObject* movement = field_object(actor, STR("CharacterMovement")))
     {
         set_component_tick(movement, false);
     }
     p.character = true;
-    p.half_height = capsule_half_height(actor);
+    const auto capsule = pawn_capsule(actor);
+    p.half_height = capsule ? capsule->half_height : 0.f;
     p.anim_base_speed = float_field(actor, STR("BaseWalkAnimationMovementSpeed"));
     p.speed = 0.f;
     p.running = false;
