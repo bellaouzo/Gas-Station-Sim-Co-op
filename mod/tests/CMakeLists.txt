@@ -37,6 +37,7 @@ add_executable(GSSCoopTests
     test_saveguard.cpp
     test_actions.cpp
     test_customers.cpp
+    test_pose_packing.cpp
     test_steam_transport.cpp
     test_steam_lobby.cpp
     test_multitransport.cpp
@@ -125,6 +126,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/protocol/Decode.cpp"
     "${COOP_SRC}/core/protocol/Message.cpp"
+    "${COOP_SRC}/core/protocol/PosePacking.cpp"
     "${COOP_SRC}/core/protocol/Protocol.cpp"
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"
     "${COOP_SRC}/core/session/Actions.cpp"

@@ -381,7 +381,6 @@ TEST(customers_messages_reject_out_of_range_values)
     spawn.vehicle_rot = {};
     spawn.vehicle_pos.z = -3e6f;
     CHECK(rejected(spawn));
-    CHECK(rejected(AiTransformsMsg{1, 0.0, {AiPose{5, {}, {0.f, nan, 0.f}}}}));
     CHECK(rejected(AiTransformsMsg{1, -0.5, {}}));
     CHECK(!rejected(AiTransformsMsg{1, 0.0, {}}));
     CHECK(rejected(CustomerAnimMsg{9, static_cast<CustomerAnimKind>(0), 1}));

@@ -18,6 +18,7 @@ add_library(${TARGET} SHARED
 
     src/core/protocol/Decode.cpp
     src/core/protocol/Message.cpp
+    src/core/protocol/PosePacking.cpp
     src/core/protocol/Protocol.cpp
     src/core/protocol/SessionCodec.cpp
 
