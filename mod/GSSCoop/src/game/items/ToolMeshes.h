@@ -34,8 +34,11 @@ std::string describe_tool(RC::Unreal::UObject* tool, const std::vector<RC::Unrea
 // A StaticMeshActor or SkeletalMeshActor showing the part's mesh, without collision. Null if the mesh
 // can't be loaded.
 RC::Unreal::UObject* spawn_part(RC::Unreal::UWorld* world, const core::ToolPart& part);
-// Gives a skeletal copy the part's anim Blueprint or animation. False if there is one and it didn't take.
+// Gives a skeletal copy the part's anim Blueprint or animation, or takes it away when the part has none.
+// False if there is one and it didn't take.
 bool animate_part(RC::Unreal::UObject* actor, const core::ToolPart& part);
+// Shows or hides a copy. A hidden skeletal copy stops ticking, so its animation costs nothing.
+void show_part(RC::Unreal::UObject* actor, bool skeletal, bool shown);
 // The copy's box once placed at its part's offset from a root at the origin.
 core::Box part_bounds(RC::Unreal::UObject* actor, const core::ToolPart& part);
 

@@ -241,11 +241,21 @@ UObject* spawn_part(UWorld* world, const core::ToolPart& part)
 
 bool animate_part(UObject* actor, const core::ToolPart& part)
 {
-    if (!part.skeletal || part.anim.empty())
+    if (!part.skeletal)
     {
         return true;
     }
     UObject* component = actor_mesh(actor, true);
+    if (part.anim.empty())
+    {
+        // A kept copy may still play what it was given before.
+        FunctionCall clear(component, STR("SetAnimClass"));
+        if (component && clear.set<UObject*>("NewClass", nullptr))
+        {
+            clear.invoke();
+        }
+        return true;
+    }
     UObject* anim = find_or_load_object(part.anim);
     if (!component || !anim)
     {
@@ -265,6 +275,23 @@ bool animate_part(UObject* actor, const core::ToolPart& part)
     }
     FunctionCall play(component, STR("PlayAnimation"));
     return play.set<UObject*>("NewAnimToPlay", anim) && play.set<bool>("bLooping", true) && play.invoke();
+}
+
+void show_part(UObject* actor, bool skeletal, bool shown)
+{
+    if (!actor)
+    {
+        return;
+    }
+    FunctionCall hide(actor, STR("SetActorHiddenInGame"));
+    if (hide.set<bool>("bNewHidden", !shown))
+    {
+        hide.invoke();
+    }
+    if (skeletal)
+    {
+        set_component_tick(actor_mesh(actor, true), shown);
+    }
 }
 
 core::Box part_bounds(UObject* actor, const core::ToolPart& part)

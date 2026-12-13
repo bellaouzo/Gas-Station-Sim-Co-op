@@ -397,6 +397,23 @@ TEST(tools_same_meshes_ignores_placement)
     CHECK(!same_meshes(a, holding(k_bag, {})));
 }
 
+TEST(tools_same_parts_ignores_animation)
+{
+    ToolPart idle = part("/Game/Hammer.Hammer");
+    idle.skeletal = true;
+    ToolPart swing = idle;
+    swing.anim = "/Game/HammerAnim.HammerAnim_C";
+    const ToolCarryMsg a = holding(k_bag, {idle});
+    const ToolCarryMsg b = holding(k_bag, {swing});
+    CHECK(!same_meshes(a, b));
+    CHECK(same_parts(a, b));
+    ToolPart rigid = idle;
+    rigid.skeletal = false;
+    CHECK(!same_parts(a, holding(k_bag, {rigid})));
+    CHECK(!same_parts(a, holding(k_broom, {idle})));
+    CHECK(!same_parts(a, holding(k_bag, {idle, idle})));
+}
+
 TEST(tools_carry_rejects_bad_values)
 {
     CHECK(holding(k_bag, {part("/Game/Bag.Bag")}).valid());

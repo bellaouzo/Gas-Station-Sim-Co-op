@@ -1,6 +1,5 @@
 #include "ToolPartPool.h"
 
-#include "game/engine/FunctionCall.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "ToolMeshes.h"
 
@@ -16,60 +15,57 @@ using namespace RC::Unreal;
 
 std::string part_key(const core::ToolPart& part)
 {
-    return (part.skeletal ? "s|" : "m|") + part.mesh + "|" + part.anim;
-}
-
-void set_hidden(UObject* actor, bool hidden)
-{
-    FunctionCall call(actor, STR("SetActorHiddenInGame"));
-    if (call.set<bool>("bNewHidden", hidden))
-    {
-        call.invoke();
-    }
+    return (part.skeletal ? "s|" : "m|") + part.mesh;
 }
 
 } // namespace
 
-UObject* ToolPartPool::take(UWorld* world, const core::ToolPart& part, bool& fresh)
+ToolCopyPart ToolPartPool::take(UWorld* world, const core::ToolPart& part, bool& fresh)
 {
-    std::erase_if(m_kept, [](const Kept& k) { return !k.actor.Get(); });
+    std::erase_if(m_kept, [](const Kept& k) { return !k.copy.actor.Get(); });
     const std::string key = part_key(part);
-    const auto it = std::find_if(m_kept.begin(), m_kept.end(), [&](const Kept& k) { return k.key == key; });
-    if (it != m_kept.end())
+    // The newest first: it was put away last and most likely plays what is wanted.
+    auto it = std::find_if(m_kept.rbegin(), m_kept.rend(),
+                           [&](const Kept& k) { return k.key == key && k.copy.anim == part.anim; });
+    if (it == m_kept.rend())
     {
-        UObject* actor = it->actor.Get();
-        m_kept.erase(it);
-        set_hidden(actor, false);
+        it = std::find_if(m_kept.rbegin(), m_kept.rend(), [&](const Kept& k) { return k.key == key; });
+    }
+    if (it != m_kept.rend())
+    {
+        ToolCopyPart copy = std::move(it->copy);
+        m_kept.erase(std::next(it).base());
+        show_part(copy.actor.Get(), part.skeletal, true);
         fresh = false;
-        return actor;
+        return copy;
     }
     fresh = true;
-    return spawn_part(world, part);
+    return ToolCopyPart{FWeakObjectPtr(spawn_part(world, part)), std::string()};
 }
 
-void ToolPartPool::give_back(FWeakObjectPtr& actor, const core::ToolPart& part)
+void ToolPartPool::give_back(ToolCopyPart& copy, const core::ToolPart& part)
 {
-    UObject* a = actor.Get();
-    if (!a)
+    UObject* actor = copy.actor.Get();
+    if (!actor)
     {
-        actor = FWeakObjectPtr();
+        copy = {};
         return;
     }
     if (m_kept.size() >= k_max_kept)
     {
-        destroy_actor(m_kept.front().actor);
+        destroy_actor(m_kept.front().copy.actor);
         m_kept.erase(m_kept.begin());
     }
-    set_hidden(a, true);
-    m_kept.push_back(Kept{part_key(part), actor});
-    actor = FWeakObjectPtr();
+    show_part(actor, part.skeletal, false);
+    m_kept.push_back(Kept{part_key(part), std::move(copy)});
+    copy = {};
 }
 
 void ToolPartPool::clear()
 {
     for (Kept& k : m_kept)
     {
-        destroy_actor(k.actor);
+        destroy_actor(k.copy.actor);
     }
     m_kept.clear();
 }

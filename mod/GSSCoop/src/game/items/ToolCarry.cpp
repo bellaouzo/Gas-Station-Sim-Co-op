@@ -1,5 +1,6 @@
 #include "ToolCarry.h"
 
+#include "common/Platform.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/AssetLoads.h"
 #include "game/engine/Log.h"
@@ -24,6 +25,9 @@ constexpr const char* k_system = "items";
 
 // Where the hand would be on a puppet without one: by its right hip.
 constexpr core::Vec3 k_side{15.f, 25.f, 0.f};
+
+// Showing a copy that took longer than this is logged.
+constexpr double k_slow_show = 0.005;
 
 std::string tool_text(const core::ToolCarryMsg& msg)
 {
@@ -57,16 +61,26 @@ core::Box add_box(const core::Box& a, const core::Box& b)
             {std::max(a.max.x, b.max.x), std::max(a.max.y, b.max.y), std::max(a.max.z, b.max.z)}};
 }
 
-// Asking starts every load at once; the copy spawns when they are all in.
-bool assets_ready(UWorld* world, const core::ToolCarryMsg& state, double now)
+bool anims_ready(UWorld* world, const core::ToolCarryMsg& state, double now)
 {
-    bool ready = asset_ready(world, state.tool_class, now, false);
+    bool ready = true;
     for (const auto& part : state.parts)
     {
-        ready = asset_ready(world, part.mesh, now, false) && ready;
-        ready = (part.anim.empty() || asset_ready(world, part.anim, now, false)) && ready;
+        ready = (part.anim.empty() || asset_ready_waiting(world, part.anim, now, false)) && ready;
     }
     return ready;
+}
+
+// Asking starts every load at once; the copy spawns when they are all in. None of them is ever finished on
+// the game thread: a copy that shows late is better than a frozen frame.
+bool assets_ready(UWorld* world, const core::ToolCarryMsg& state, double now)
+{
+    bool ready = asset_ready_waiting(world, state.tool_class, now, false);
+    for (const auto& part : state.parts)
+    {
+        ready = asset_ready_waiting(world, part.mesh, now, false) && ready;
+    }
+    return anims_ready(world, state, now) && ready;
 }
 
 } // namespace
@@ -265,10 +279,15 @@ void ToolCarry::on_carry(SyncContext& ctx, core::PlayerId from, const core::Tool
         copy.use_logged = false;
     }
     copy.use.update(msg.in_use, msg.uses, ctx.now);
-    if (!core::same_meshes(copy.state, msg))
+    // A new animation is given to the copy it has; only other meshes need other copies.
+    if (!core::same_parts(copy.state, msg))
     {
         clear_parts(copy);
         copy.failed = false;
+    }
+    if (!core::same_meshes(copy.state, msg))
+    {
+        copy.animated = false;
     }
     copy.state = msg;
     copy.scaled = false;
@@ -287,10 +306,20 @@ void ToolCarry::show(UWorld* world, core::PlayerId id, Copy& copy, double now)
     {
         spawn_copy(world, id, copy);
     }
+    if (copy.spawned && !copy.animated && anims_ready(world, copy.state, now))
+    {
+        const double started = platform::now_seconds();
+        animate(id, copy);
+        if (const double took = platform::now_seconds() - started; took >= k_slow_show)
+        {
+            log_info("perf", std::format("giving player {}'s {} its new animation took {:.0f} ms", id,
+                                         short_class_name(copy.state.tool_class), took * 1000.0));
+        }
+    }
     const bool new_puppet = copy.puppet.Get() != puppet;
     for (std::size_t i = 0; i < copy.parts.size() && i < copy.state.parts.size(); ++i)
     {
-        UObject* actor = copy.parts[i].Get();
+        UObject* actor = copy.parts[i].actor.Get();
         if (actor && new_puppet)
         {
             attach_part(actor, puppet);
@@ -310,12 +339,16 @@ void ToolCarry::show(UWorld* world, core::PlayerId id, Copy& copy, double now)
 
 void ToolCarry::spawn_copy(UWorld* world, core::PlayerId id, Copy& copy)
 {
+    const double started = platform::now_seconds();
     const std::string tool = short_class_name(copy.state.tool_class);
     copy.bounds = {};
+    std::size_t spawned = 0;
+    std::size_t animated = 0;
     for (const auto& part : copy.state.parts)
     {
-        bool fresh = true;
-        UObject* actor = m_pool.take(world, part, fresh);
+        bool fresh = false;
+        ToolCopyPart taken = m_pool.take(world, part, fresh);
+        UObject* actor = taken.actor.Get();
         if (!actor)
         {
             copy.failed = true;
@@ -324,18 +357,10 @@ void ToolCarry::spawn_copy(UWorld* world, core::PlayerId id, Copy& copy)
         else
         {
             copy.bounds = add_box(copy.bounds, part_bounds(actor, part));
+            spawned += fresh ? 1 : 0;
+            animated += taken.anim != part.anim ? 1 : 0;
         }
-        // A kept copy still plays the animation it was given.
-        if (actor && fresh && !animate_part(actor, part))
-        {
-            log_warn(k_system, std::format("player {}'s {} can't play '{}'; it shows unanimated", id, tool,
-                                           short_class_name(part.anim)));
-        }
-        else if (actor && fresh && !part.anim.empty())
-        {
-            log_info(k_system, std::format("player {}'s {} plays '{}'", id, tool, short_class_name(part.anim)));
-        }
-        copy.parts.emplace_back(actor);
+        copy.parts.push_back(std::move(taken));
     }
     copy.hold = core::hold_for(class_names(copy.state.tool_class));
     float lean = 0.f;
@@ -350,8 +375,43 @@ void ToolCarry::spawn_copy(UWorld* world, core::PlayerId id, Copy& copy)
                              lean));
     }
     copy.spawned = true;
+    copy.animated = false;
     copy.scaled = false;
     copy.puppet = FWeakObjectPtr();
+    animate(id, copy);
+    if (const double took = platform::now_seconds() - started; took >= k_slow_show)
+    {
+        log_info("perf", std::format("showing player {}'s {} took {:.0f} ms ({} of {} copies new, {} given an "
+                                     "animation)",
+                                     id, tool, took * 1000.0, spawned, copy.parts.size(), animated));
+    }
+}
+
+// Only the parts whose animation changed are given the new one; a kept copy may already play it.
+void ToolCarry::animate(core::PlayerId id, Copy& copy)
+{
+    const std::string tool = short_class_name(copy.state.tool_class);
+    for (std::size_t i = 0; i < copy.parts.size() && i < copy.state.parts.size(); ++i)
+    {
+        const core::ToolPart& part = copy.state.parts[i];
+        ToolCopyPart& taken = copy.parts[i];
+        UObject* actor = taken.actor.Get();
+        if (!actor || taken.anim == part.anim)
+        {
+            continue;
+        }
+        taken.anim = part.anim;
+        if (!animate_part(actor, part))
+        {
+            log_warn(k_system, std::format("player {}'s {} can't play '{}'; it shows unanimated", id, tool,
+                                           short_class_name(part.anim)));
+        }
+        else if (!part.anim.empty())
+        {
+            log_info(k_system, std::format("player {}'s {} plays '{}'", id, tool, short_class_name(part.anim)));
+        }
+    }
+    copy.animated = true;
 }
 
 // Every frame: the hand moves with the puppet's animation.
@@ -377,7 +437,7 @@ void ToolCarry::place(core::PlayerId id, UObject* puppet, Copy& copy, double now
     m_body.set(id, m_puppets.character(id), copy.hold, phase.has_value(), now);
     for (std::size_t i = 0; i < copy.parts.size() && i < copy.state.parts.size(); ++i)
     {
-        if (UObject* actor = copy.parts[i].Get())
+        if (UObject* actor = copy.parts[i].actor.Get())
         {
             set_world_pose(actor, core::part_pose(root, copy.state.parts[i]));
         }
@@ -412,7 +472,7 @@ void ToolCarry::clear_parts(Copy& copy)
         }
         else
         {
-            destroy_actor(copy.parts[i]);
+            destroy_actor(copy.parts[i].actor);
         }
     }
     copy.parts.clear();

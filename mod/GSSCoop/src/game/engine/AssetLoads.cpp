@@ -40,7 +40,8 @@ static_assert(sizeof(RawLatentInfo) == 24);
 
 struct Background
 {
-    double since{};
+    double first{}; // asked for first
+    double since{}; // this background load started
     bool started{};
 };
 
@@ -93,6 +94,50 @@ bool start_background(UWorld* world, const std::string& path, bool as_class)
     return ok;
 }
 
+bool ready(UWorld* world, const std::string& path, double now, bool as_class, bool may_block)
+{
+    UObject* obj = find_object(path);
+    if (obj && done_loading(obj))
+    {
+        if (const auto it = g_background.find(path); it != g_background.end())
+        {
+            if (it->second.started)
+            {
+                log_background(path, now - it->second.first);
+            }
+            g_background.erase(it);
+        }
+        return true;
+    }
+    if (g_failed.contains(path))
+    {
+        return true;
+    }
+    auto [it, added] = g_background.try_emplace(path, Background{now, now, false});
+    if (added)
+    {
+        it->second.started = start_background(world, path, as_class);
+    }
+    if (it->second.started && now - it->second.since >= k_wait_limit)
+    {
+        if (may_block)
+        {
+            log_warn("perf", std::format("{} still loading after {:.0f} s; finishing it on the game thread", path,
+                                         k_wait_limit));
+            g_background.erase(it);
+            return true;
+        }
+        if (it->second.since == it->second.first)
+        {
+            log_warn("perf",
+                     std::format("{} still loading after {:.0f} s; asking again and waiting", path, k_wait_limit));
+        }
+        it->second.since = now;
+        it->second.started = start_background(world, path, as_class);
+    }
+    return !it->second.started;
+}
+
 } // namespace
 
 UObject* load_blocking(const std::string& path, bool as_class)
@@ -121,36 +166,12 @@ UObject* load_blocking(const std::string& path, bool as_class)
 
 bool asset_ready(UWorld* world, const std::string& path, double now, bool as_class)
 {
-    UObject* obj = find_object(path);
-    if (obj && done_loading(obj))
-    {
-        if (const auto it = g_background.find(path); it != g_background.end())
-        {
-            if (it->second.started)
-            {
-                log_background(path, now - it->second.since);
-            }
-            g_background.erase(it);
-        }
-        return true;
-    }
-    if (g_failed.contains(path))
-    {
-        return true;
-    }
-    auto [it, added] = g_background.try_emplace(path, Background{now, false});
-    if (added)
-    {
-        it->second.started = start_background(world, path, as_class);
-    }
-    if (it->second.started && now - it->second.since >= k_wait_limit)
-    {
-        log_warn("perf",
-                 std::format("{} still loading after {:.0f} s; finishing it on the game thread", path, k_wait_limit));
-        g_background.erase(it);
-        return true;
-    }
-    return !it->second.started;
+    return ready(world, path, now, as_class, true);
+}
+
+bool asset_ready_waiting(UWorld* world, const std::string& path, double now, bool as_class)
+{
+    return ready(world, path, now, as_class, false);
 }
 
 void clear_asset_loads()
