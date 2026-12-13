@@ -453,6 +453,21 @@ Hypotheses for the two-player test:
 - The loop sound is spatial on the pistol, so it is heard from the holder's place.
 - The station's hose ticks on its own (nothing in the station Blueprint turns it off), so the tick switch changes nothing.
 
+### Fixed: a finished car stayed dirty on the client
+
+Two-player test 2026-12-12: a client washed car 167 to its target and the host finished it. The host's car looked fully clean, the client's replica stayed partly dirty. The host never sent the finish: the game puts the car out in the same frame (`FinishCarWashGame`, then through the customer's `OnFinishedTask` `GoToCarWash_C:FinishBeginTask`, then `PutOutCar`, all at 185.020 in the car wash trace), so the next bay poll only saw an empty station and the client never got `CarWashCar` with the done flag.
+
+Read from the shipping exe (build 22000268, offsets from the preferred base 0x140000000):
+- **`PutOutCar`** (0x141335FA0): `Mesh->SetSimulatePhysics(true)`, `DetachFromActor(KeepWorld)`, `CurrentVehicle = null`. Nothing visual.
+- **`PutInCar`** (0x141335F10): `CurrentVehicle = car`, `Mesh->SetSimulatePhysics(false)`, `AttachToComponent(WashedCarPosition, SnapToTarget)`, then a vehicle native (0x14157F890) that shows the `WashableCarMesh` component (`SetHiddenInGame(false)`, `SetVisibility(true)`), runs the wash mesh's `StartWashing` (virtual), sets the body `Mesh` to ignore the Visibility channel and hides it, and hides every `VehiclesParts` entry's `MainMesh` with its collision off. Then `StartAutomaticWashing` or `StartNonAutomaticWashing`.
+- **`FinishCarWashGame`** (0x141322B10): on `TaskSuccess`, after the pay and the task broadcast, sets `AmountOfDirt` to 0 on the wash mesh's `DynamicMaterialForWashing`. On any result it ends with a vehicle native (0x1415802A0) that undoes the swap: body `Mesh` blocks Visibility again and is shown, the parts' `MainMesh` are shown with `QueryAndPhysics` collision, the `WashableCarMesh` component is hidden in game, an unreflected virtual of the wash mesh (0x141580450, the counterpart of `StartWashing`, called with false) hides `CarWashMesh` with no collision and clears its progress timer, the body `Mesh` and `MaskFront`'s `MainMesh` get `DynamicMaterialForWashing` at `MainMaterialIndex`, and the `WashableCarMesh` component is made invisible. So the host's car looks clean because of `AmountOfDirt` 0, not the dirt texture.
+
+The fix (no message change):
+- **Host:** when a car is finished (the host's game finishing it, or a client's action 101), the bay goes out as done at 100 % on the next tick, ahead of the poll that finds the station empty, on the same reliable channel. It counts as the bay last sent, so it is never sent twice.
+- **Client:** a done bay is handled when it arrives, since the empty bay may follow before the next poll. Once per car it paints the replica's whole texture clean (as before) and then does what the host's game did after the finish: `AmountOfDirt` 0, the body and parts shown, the wash mesh hidden, the washing material on the body and `MaskFront`, and the replica detached from the station. Physics stays off and `PutOutCar` is not called on the replica. Not done for a car that leaves without a finish.
+- **Logs:** host `CarWashStation_BP_2: car N, hand wash, 100%, done; sent before the game takes the car out`; client `host wash station: car N, hand wash, 100%, done`, `car N painted from X% to 100% clean like the host's`, `car N left the wash finished, like the host's: dirt hidden yes, car mesh shown yes, K parts shown, wash mesh hidden yes, material set`.
+- **Not seen in game yet (hypotheses):** the replica looks like the host's car once the calls are done; the wash mesh's progress timer (not reachable through reflection) keeps running on the replica, as it did before, and does nothing visible. A car that leaves without a finish (`FinishCarWashGame` with a failure also runs the swap back on the host) keeps the wash mesh on the client; not traced.
+
 ## Randomness
 
 - `AICharacterBase:SpawnTrashByCustomer` (native): drop chance and class (`TrashDropChance`, `GetRandomTrashItemClass`, `GetRandomToiletTrashItemClass`) (hypothesis).

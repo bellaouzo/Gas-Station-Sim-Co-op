@@ -76,6 +76,30 @@ UObject* child_actor(UObject* obj, const wchar_t* component)
     return field_object(field_object(obj, component), STR("ChildActor"));
 }
 
+constexpr std::uint8_t k_visibility_channel = 3; // ECC_Visibility
+constexpr std::uint8_t k_block = 2;              // ECR_Block
+constexpr std::uint8_t k_no_collision = 0;       // ECollisionEnabled::NoCollision
+constexpr std::uint8_t k_query_and_physics = 3;
+constexpr std::uint8_t k_keep_world = 1; // EDetachmentRule::KeepWorld
+
+bool set_visibility(UObject* component, bool visible)
+{
+    FunctionCall call(component, STR("SetVisibility"));
+    return call.set<bool>("bNewVisibility", visible) && call.set<bool>("bPropagateToChildren", true) && call.invoke();
+}
+
+bool set_collision(UObject* component, std::uint8_t type)
+{
+    FunctionCall call(component, STR("SetCollisionEnabled"));
+    return call.set<std::uint8_t>("NewType", type) && call.invoke();
+}
+
+bool set_material(UObject* component, std::int32_t index, UObject* material)
+{
+    FunctionCall call(component, STR("SetMaterial"));
+    return call.set<std::int32_t>("ElementIndex", index) && call.set<UObject*>("Material", material) && call.invoke();
+}
+
 constexpr std::size_t k_batch = 128;
 
 } // namespace
@@ -393,6 +417,65 @@ void prime_wash_mesh(UObject* car)
             FunctionCall(mesh, name).invoke();
         }
     }
+}
+
+std::string show_washed_car(UObject* car)
+{
+    UObject* wash = child_actor(car, STR("WashableCarMesh"));
+    UObject* mid = k_wash_mid.object(wash);
+    bool clean = false;
+    if (mid)
+    {
+        FunctionCall dirt(mid, STR("SetScalarParameterValue"));
+        clean = dirt.set<FName>("ParameterName", FName(STR("AmountOfDirt"), FNAME_Add)) &&
+                dirt.set<float>("Value", 0.f) && dirt.invoke();
+    }
+    // The reverse of what PutInCar did to the car's own meshes.
+    UObject* body = field_object(car, STR("Mesh"));
+    FunctionCall block(body, STR("SetCollisionResponseToChannel"));
+    if (block.set<std::uint8_t>("Channel", k_visibility_channel) && block.set<std::uint8_t>("NewResponse", k_block))
+    {
+        block.invoke();
+    }
+    const bool shown = set_visibility(body, true);
+    int parts = 0;
+    if (const auto* list = car->GetValuePtrByPropertyNameInChain<RawArray>(STR("VehiclesParts")); list && list->data)
+    {
+        for (std::int32_t i = 0; i < list->num; ++i)
+        {
+            UObject* part = reinterpret_cast<UObject* const*>(list->data)[i];
+            UObject* mesh = part && !part->IsUnreachable() ? field_object(part, STR("MainMesh")) : nullptr;
+            if (mesh && set_visibility(mesh, true))
+            {
+                set_collision(mesh, k_query_and_physics);
+                ++parts;
+            }
+        }
+    }
+    UObject* holder = field_object(car, STR("WashableCarMesh"));
+    FunctionCall hide(holder, STR("SetHiddenInGame"));
+    const bool hidden =
+        hide.set<bool>("NewHidden", true) && hide.set<bool>("bPropagateToChildren", true) && hide.invoke();
+    UObject* wash_body = field_object(wash, STR("CarWashMesh"));
+    set_visibility(wash_body, false);
+    set_collision(wash_body, k_no_collision);
+    // The body keeps the washing material, now without dirt, as the host's car does.
+    bool material = false;
+    if (const auto index = k_main_index.get(wash); mid && index)
+    {
+        material = set_material(body, *index, mid);
+        set_material(field_object(child_actor(car, STR("MaskFront")), STR("MainMesh")), *index, mid);
+    }
+    set_visibility(holder, false);
+    FunctionCall detach(car, STR("K2_DetachFromActor"));
+    if (detach.set<std::uint8_t>("LocationRule", k_keep_world) &&
+        detach.set<std::uint8_t>("RotationRule", k_keep_world) && detach.set<std::uint8_t>("ScaleRule", k_keep_world))
+    {
+        detach.invoke();
+    }
+    return std::format("dirt hidden {}, car mesh shown {}, {} parts shown, wash mesh hidden {}, material {}",
+                       clean ? "yes" : "no", shown ? "yes" : "no", parts, hidden ? "yes" : "no",
+                       material ? "set" : "not set");
 }
 
 std::string wash_setup_text(UObject* station, UObject* car)

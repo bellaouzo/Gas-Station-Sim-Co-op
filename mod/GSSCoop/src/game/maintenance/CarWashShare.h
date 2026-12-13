@@ -74,12 +74,14 @@ class CarWashShare final : public SyncSystem
     void on_progress(core::PlayerId from, const core::CarWashProgressMsg& msg);
     RC::Unreal::UObject* hand_wash_station(RC::Unreal::UObject* car);
     core::ActionReply on_done(core::PlayerId from, core::NetId vehicle);
+    void queue_done(RC::Unreal::UObject* station, RC::Unreal::UObject* car, core::NetId vehicle);
     // client
     void client_tick(SyncContext& ctx);
     void client_pressure(SyncContext& ctx, RC::Unreal::UObject* wash);
     void client_bay(SyncContext& ctx, Bay& bay, const std::vector<RC::Unreal::UObject*>& here);
     void client_start(Bay& bay, RC::Unreal::UObject* station, RC::Unreal::UObject* car);
     void client_paint(Bay& bay, RC::Unreal::UObject* replica, bool done);
+    void client_done(Bay& bay);
     void on_shine(RC::Unreal::UObject* pistol, bool pressed);
     // strokes (CarWashStrokes.cpp)
     void on_brush(RC::Unreal::UObject* mesh, const std::vector<core::WashPoint>& points);
@@ -113,6 +115,7 @@ class CarWashShare final : public SyncSystem
     std::vector<Bay> m_bays;
     std::vector<core::NetId> m_asks;                    // client: cars to report, from the finish hook
     std::map<core::NetId, std::uint8_t> m_host_painted; // host: a client's progress painted on each car
+    std::vector<core::CarWashCarMsg> m_done_out;        // host: finished bays, sent before the next poll
     std::optional<float> m_last_gauge;
     bool m_applying{};
     bool m_painting{};

@@ -154,6 +154,7 @@ void CarWashShare::stop()
     m_bays.clear();
     m_asks.clear();
     m_host_painted.clear();
+    m_done_out.clear();
     m_last_gauge.reset();
     m_applying = false;
     m_painting = false;
@@ -190,6 +191,12 @@ void CarWashShare::tick(SyncContext& ctx)
                 }
             }
         }
+    }
+    // Ahead of the poll, which may already find the station empty, on the same reliable channel.
+    for (const core::CarWashCarMsg& msg : std::exchange(m_done_out, {}))
+    {
+        ctx.out.broadcast(msg);
+        ++m_sent;
     }
     stroke_tick(ctx);
     if (!m_poll.due(ctx.now))
@@ -267,7 +274,8 @@ bool CarWashShare::on_finish(UObject* station)
     }
     if (m_role == core::Role::Host)
     {
-        const core::NetId id = id_of(m_customers.host_cars(), station_car(station));
+        UObject* car = station_car(station);
+        const core::NetId id = id_of(m_customers.host_cars(), car);
         if (id == core::k_no_entity)
         {
             return false;
@@ -280,6 +288,7 @@ bool CarWashShare::on_finish(UObject* station)
         ++m_finished;
         m_poll.reset();
         log_info(k_system, std::format("the host's game finished washing car {}", id));
+        queue_done(station, car, id);
         return false;
     }
     if (m_painting)
@@ -547,7 +556,24 @@ core::ActionReply CarWashShare::on_done(core::PlayerId from, core::NetId vehicle
     ++m_finished;
     m_poll.reset();
     log_info(k_system, std::format("player {} washed car {} clean; the host finished it", from, vehicle));
+    queue_done(station, car, vehicle);
     return core::ActionReply{core::ActionStatus::Accepted, {}, {}};
+}
+
+// The game takes a finished car out of the station in the same frame (GoToCarWash's FinishBeginTask calls
+// PutOutCar), so a poll would never see the finish. It goes out on the next tick instead.
+void CarWashShare::queue_done(UObject* station, UObject* car, core::NetId vehicle)
+{
+    const auto flags =
+        static_cast<std::uint8_t>((station_automatic(station) ? core::k_wash_automatic : 0) | core::k_wash_done);
+    const auto bay = m_sync.bay_changed(
+        handle_of(station), core::WashBay{vehicle, flags, core::k_wash_full, car ? wash_look(car) : std::nullopt});
+    if (bay)
+    {
+        m_done_out.push_back(to_msg(station, *bay));
+        log_info(k_system, std::format("{}: {}; sent before the game takes the car out", narrow(station->GetName()),
+                                       core::wash_bay_text(*bay)));
+    }
 }
 
 } // namespace gsscoop::game

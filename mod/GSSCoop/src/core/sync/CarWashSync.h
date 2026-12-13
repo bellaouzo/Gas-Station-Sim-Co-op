@@ -123,6 +123,8 @@ class CarWashSync
     bool start_machine(const WashBay& host);
     // Client: true once per car the host washes by hand, to set its replica up for washing here.
     bool start_hand_wash(const WashBay& host);
+    // Client: true once per car the host finished, to show its replica the way the game leaves a washed car.
+    bool leave_washed(const WashBay& host);
     // Client: the progress to send while its own pistol washes a host car by hand: once it moved
     // k_progress_step past the last one sent (or reached 100) and is ahead of the host's.
     std::optional<std::uint8_t> progress_to_send(const WashBay& host, std::uint8_t local);
@@ -136,6 +138,7 @@ class CarWashSync
     std::set<NetId> m_reported;
     std::set<NetId> m_machines;
     std::set<NetId> m_hands;
+    std::set<NetId> m_left;
     std::map<NetId, std::uint8_t> m_progress_sent;
 };
 

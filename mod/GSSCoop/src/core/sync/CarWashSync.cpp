@@ -146,6 +146,7 @@ void CarWashSync::reset()
     m_reported.clear();
     m_machines.clear();
     m_hands.clear();
+    m_left.clear();
     m_progress_sent.clear();
 }
 
@@ -235,6 +236,15 @@ bool CarWashSync::start_hand_wash(const WashBay& host)
         return false;
     }
     return m_hands.insert(host.vehicle).second;
+}
+
+bool CarWashSync::leave_washed(const WashBay& host)
+{
+    if (host.vehicle == k_no_entity || (host.flags & k_wash_done) == 0)
+    {
+        return false;
+    }
+    return m_left.insert(host.vehicle).second;
 }
 
 } // namespace gsscoop::core
