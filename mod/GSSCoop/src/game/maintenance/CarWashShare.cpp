@@ -3,6 +3,7 @@
 #include "BrushWashHook.h"
 #include "CarWashParts.h"
 #include "core/protocol/ActionMessages.h"
+#include "core/ScopedSet.h"
 #include "game/customers/CustomerShare.h"
 #include "game/economy/StatCredit.h"
 #include "game/engine/ActorRead.h"
@@ -391,9 +392,9 @@ void CarWashShare::on_used(core::PlayerId from, const core::CarWashUsedMsg& msg)
     bool done = false;
     if (const auto seconds = core::wash_seconds(msg.used, loss_per_second(wash).value_or(0.f)))
     {
-        m_applying = true;
+        core::ScopedSet applying(m_applying, true);
         const bool called = use_pump(wash, *seconds);
-        m_applying = false;
+        applying.restore();
         const auto after = read_pressure(wash);
         done = called && ((before && after && !core::same_pressure(*before, *after)) || read_used(wash) != used_before);
     }
@@ -512,14 +513,13 @@ core::ActionReply CarWashShare::on_done(core::PlayerId from, core::NetId vehicle
         const std::uint8_t from_pct = it != m_host_painted.end() ? it->second : 0;
         paint_clean(car, core::wash_strokes(core::texture_percent(from_pct, p->target), core::k_wash_full));
     }
-    m_applying = true;
     bool ok = false;
     {
+        core::ScopedSet applying(m_applying, true);
         // FinishCarWashGame adds CARS_WASHED to the host player's StatKeeper; it belongs to the player who washed.
         StatCreditScope credit(from);
         ok = finish_wash(station);
     }
-    m_applying = false;
     if (!ok)
     {
         log_warn(k_system, std::format("couldn't finish car {} for player {}", vehicle, from));

@@ -1,5 +1,6 @@
 #include "MainMenuButtons.h"
 
+#include "core/ScopedSet.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -482,10 +483,8 @@ bool MainMenuButtons::start_new_game(std::string_view map)
         log_warn("menu", "the menu's OnMapSelected was not found; can't start a new game");
         return false;
     }
-    m_starting_new_game = true;
-    const bool ok = run.invoke();
-    m_starting_new_game = false;
-    return ok;
+    core::ScopedSet starting(m_starting_new_game, true);
+    return run.invoke();
 }
 
 } // namespace gsscoop::game

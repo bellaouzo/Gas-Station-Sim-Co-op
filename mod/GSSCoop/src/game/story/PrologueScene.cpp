@@ -1,5 +1,6 @@
 #include "PrologueScene.h"
 
+#include "core/ScopedSet.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -165,10 +166,10 @@ bool PrologueScene::play(UObject* pawn, double now)
     sound_mix(STR("PushSoundMixModifier"), pawn);
     FunctionCall stop(field_object(pawn, STR("CharacterMovement")), STR("StopMovementImmediately"));
     stop.invoke();
-    m_calling = true;
+    core::ScopedSet calling(m_calling, true);
     FunctionCall prologue(manager, STR("PrologueEnd"));
     const bool played = prologue.invoke();
-    m_calling = false;
+    calling.restore();
     log_info(k_system, played ? "played another player's prologue scene here" : "PrologueEnd could not be called");
     return played;
 }

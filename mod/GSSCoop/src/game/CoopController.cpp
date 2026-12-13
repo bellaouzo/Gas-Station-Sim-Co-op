@@ -315,10 +315,22 @@ void CoopController::on_load_map(std::wstring_view map)
 void CoopController::pump_network(double now)
 {
     core::pump_session(*m_session, m_transport->poll(), [&](const core::SessionEvent& event) {
-        m_ui.on_event(event, m_session->role() == core::Role::Host, now);
-        if (!m_sync.apply(*m_session, event, now))
+        // A throw here would drop every event polled after this one, reliable messages included.
+        try
         {
-            apply(event, now);
+            m_ui.on_event(event, m_session->role() == core::Role::Host, now);
+            if (!m_sync.apply(*m_session, event, now))
+            {
+                apply(event, now);
+            }
+        }
+        catch (...)
+        {
+            if (const auto report = m_event_faults.failed(now); report.log)
+            {
+                log_error("session", std::format("a network event failed and was skipped: {}",
+                                                 core::fault_text(core::current_error(), report)));
+            }
         }
         return m_session != nullptr; // apply() may have ended the session
     });

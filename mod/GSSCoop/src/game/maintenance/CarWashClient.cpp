@@ -4,6 +4,7 @@
 #include "CarWashShare.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/CarWashMessages.h"
+#include "core/ScopedSet.h"
 #include "game/customers/CustomerShare.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
@@ -71,9 +72,9 @@ void CarWashShare::client_pressure(SyncContext& ctx, UObject* wash)
     {
         return;
     }
-    m_applying = true;
+    core::ScopedSet applying(m_applying, true);
     const bool ok = apply_pressure(wash, *host);
-    m_applying = false;
+    applying.restore();
     m_last_gauge = read_pressure(wash).value_or(*host).pressure;
     ++m_applied;
     if (!ok)
@@ -196,13 +197,13 @@ void CarWashShare::client_start(Bay& bay, UObject* station, UObject* car)
     }
     const std::string before = wash_setup_text(station, car);
     const bool relinked = relink_pistol(station);
-    m_painting = true;
+    core::ScopedSet painting(m_painting, true);
     // The washing material is made from the wash mesh look, which the replica rolled itself.
     const bool look = bay.host.look && set_wash_look(car, *bay.host.look);
     const bool put = put_in_car(station, car);
     // PutInCar snaps the car onto the bay's spot, which the host's car may not have reached here yet.
     m_customers.put_back_car(bay.host.vehicle);
-    m_painting = false;
+    painting.restore();
     const bool ok = start_hand_wash(station);
     prime_wash_mesh(car);
     log_info(k_system,
@@ -239,10 +240,10 @@ void CarWashShare::client_paint(Bay& bay, UObject* replica, bool done)
     const float target = local ? local->target : 1.f;
     const auto points = core::wash_strokes(core::texture_percent(bay.painted, target),
                                            done ? core::k_wash_full : core::texture_percent(want, target));
-    m_painting = true;
+    core::ScopedSet painting(m_painting, true);
     const std::size_t n = paint_clean(replica, points);
     measure_wash(replica);
-    m_painting = false;
+    painting.restore();
     if (n == points.size())
     {
         log_info(k_system,

@@ -123,9 +123,8 @@ void FuelClient::install(HookRegistry& hooks)
     hooks.post(k_pump_click, k_fuel, [this](HookCall& call) {
         if (m_running && log_on(core::LogCat::Fuel))
         {
-            log_verbose(k_fuel,
-                        std::format("pump click returned {}, nozzle held by {}",
-                                    call.get<bool>("ReturnValue").value_or(false), name_of(nozzle_user(call.self()))));
+            log_verbose(k_fuel, std::format("pump click returned {}, nozzle held by {}",
+                                            call.result<bool>().value_or(false), name_of(nozzle_user(call.self()))));
         }
     });
     hooks.post(k_ai_state, k_fuel, [this](HookCall& call) {
@@ -160,8 +159,7 @@ void FuelClient::install(HookRegistry& hooks)
     hooks.post(k_cap_click, k_fuel, [this](HookCall& call) {
         if (m_in_session && log_on(core::LogCat::Fuel))
         {
-            log_verbose(k_fuel,
-                        std::format("fuel cap click returned {}", call.get<bool>("ReturnValue").value_or(false)));
+            log_verbose(k_fuel, std::format("fuel cap click returned {}", call.result<bool>().value_or(false)));
         }
     });
 }

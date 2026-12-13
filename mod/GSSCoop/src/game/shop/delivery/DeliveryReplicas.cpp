@@ -1,6 +1,7 @@
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/DeliveryMessages.h"
 #include "core/protocol/Protocol.h"
+#include "core/ScopedSet.h"
 #include "DeliveryShare.h"
 #include "game/customers/CarControls.h"
 #include "game/customers/CustomerShare.h"
@@ -248,9 +249,8 @@ void DeliveryShare::on_answer(const core::ActionOutcome& outcome)
         FunctionCall interact(parts.crate, STR("SimpleInteraction"));
         if (interact.set<UObject*>("Pawn", pawn) && interact.set<UObject*>("UPrimitiveComponent", ask->component.Get()))
         {
-            m_passing = true;
+            core::ScopedSet passing(m_passing, true);
             interact.invoke();
-            m_passing = false;
         }
         pallet = held_actor(pawn);
         if (pallet && is_a(pallet, L"LiftBox_C"))

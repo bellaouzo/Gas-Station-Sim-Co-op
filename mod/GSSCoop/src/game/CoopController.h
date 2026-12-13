@@ -1,5 +1,6 @@
 #pragma once
 // runs one co-op session from the game thread tick
+#include "core/Faults.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/SessionMessages.h"
 #include "core/session/Actions.h"
@@ -198,6 +199,7 @@ class CoopController
     bool m_load_wait_warned{};
     bool m_load_flag_warned{};
     std::unique_ptr<HostTools> m_tools;
+    core::FaultCounter m_event_faults;
     struct Restore
     {
         enum class Stage

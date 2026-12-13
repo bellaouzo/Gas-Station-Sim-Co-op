@@ -1,5 +1,6 @@
 #include "DuneShare.h"
 
+#include "core/ScopedSet.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
@@ -166,9 +167,9 @@ bool DuneShare::apply(core::NetId id, int stage)
         return true;
     }
     FunctionCall set(dune, STR("SetStageLevel"));
-    m_applying = true;
+    core::ScopedSet applying(m_applying, true);
     const bool ok = set.set<std::int32_t>("NewStage", stage) && set.invoke();
-    m_applying = false;
+    applying.restore();
     if (!ok)
     {
         log_warn(k_system, std::format("could not set dune {} to stage {}", id, stage));

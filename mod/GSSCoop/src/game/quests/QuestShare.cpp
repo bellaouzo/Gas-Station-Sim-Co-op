@@ -1,5 +1,6 @@
 #include "QuestShare.h"
 
+#include "core/ScopedSet.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -355,9 +356,9 @@ void QuestShare::catch_up(SyncContext& ctx, const core::QuestLine& host, const Q
         system->before_replay(ctx);
     }
     drop_rewards(local.objective);
-    m_applying = local.objective;
+    core::ScopedSet applying(m_applying, local.objective);
     const bool ok = Quests::finish(local.objective);
-    m_applying = nullptr;
+    applying.restore();
     m_caught_up.insert(objective);
     for (SyncSystem* system : m_replay)
     {

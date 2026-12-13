@@ -1,6 +1,7 @@
 #pragma once
 // Every synced game system: hooks installed once, started and stopped with each session, ticked
 // and fed the session's events. Game thread only.
+#include "core/Faults.h"
 #include "core/PerfWindow.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/SessionMessages.h"
@@ -74,6 +75,9 @@
 #include "PlayerActions.h"
 #include "SyncSystem.h"
 
+#include <cstdint>
+#include <map>
+#include <string>
 #include <vector>
 
 namespace RC::Unreal
@@ -133,15 +137,24 @@ class SyncSystems
   private:
     using Gate = bool (*)(const platform::Config&);
 
+    // A system that throws this many frames in a row is left out for the rest of the session.
+    static constexpr std::uint32_t k_fault_limit = 300;
+
     struct Entry
     {
         SyncSystem* system;
         Gate on;               // started only while this is true
         bool always_installed; // hooks installed even while switched off
         core::TickProfile::Part part{};
+        std::string name;
+        core::FaultCounter update_faults{k_fault_limit};
+        core::FaultCounter tick_faults{k_fault_limit};
+        bool off{}; // no update or tick until the next session; its hooks and messages still run
     };
 
     SyncContext context(const core::Session& session, double now);
+    void switch_off(Entry& e, const std::string& why);
+    void route_fault(core::MsgType type, const std::string& owner);
     void end_frame(double now);
     void joined(SyncContext& ctx, const core::PlayerInfo& player);
     void left(SyncContext& ctx, const core::ev::RemoteLeft& e);
@@ -217,6 +230,10 @@ class SyncSystems
     // In tick order; stopped in reverse.
     std::vector<Entry> m_list;
     SyncRouter m_router;
+    std::map<std::uint8_t, core::FaultCounter> m_route_faults; // by message type
+    core::FaultCounter m_puppet_faults;
+    core::FaultCounter m_entity_faults;
+    double m_now{};
     core::Outbox m_out;
     core::TickProfile m_profile;
     core::TickProfile::Part m_part_puppets{};

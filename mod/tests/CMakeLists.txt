@@ -78,6 +78,7 @@ add_executable(GSSCoopTests
     test_litter.cpp
     test_events.cpp
     test_every.cpp
+    test_faults.cpp
     test_tick_profile.cpp
     test_perf_window.cpp
     test_dennis.cpp
@@ -115,6 +116,7 @@ add_executable(GSSCoopTests
     test_key_pickup.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
+    "${COOP_SRC}/core/Faults.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/TickProfile.cpp"
     "${COOP_SRC}/core/PerfWindow.cpp"

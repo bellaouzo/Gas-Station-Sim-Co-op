@@ -2,6 +2,7 @@
 
 #include "common/Platform.h"
 #include "core/DumpText.h"
+#include "core/session/NetStats.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 
@@ -30,6 +31,42 @@ std::string system_name(const SyncSystem& system)
     const std::string_view name = typeid(system).name();
     const auto colon = name.rfind(':');
     return std::string(colon == std::string_view::npos ? name : name.substr(colon + 1));
+}
+
+// Runs one part so a throw from it ends neither the frame nor the others' turn. False when it has now
+// failed too often in a row to be run again.
+template <class Fn>
+bool contained(core::FaultCounter& faults, std::string_view name, const char* what, double now, Fn&& fn)
+{
+    try
+    {
+        fn();
+        faults.passed();
+        return true;
+    }
+    catch (...)
+    {
+        const auto report = faults.failed(now);
+        if (report.log)
+        {
+            log_error("session",
+                      std::format("{} {} failed: {}", name, what, core::fault_text(core::current_error(), report)));
+        }
+        return !report.gave_up;
+    }
+}
+
+// For the rare calls, where every failure gets its line.
+template <class Fn> void attempt(std::string_view name, const char* what, Fn&& fn)
+{
+    try
+    {
+        fn();
+    }
+    catch (...)
+    {
+        log_error("session", std::format("{} {} failed: {}", name, what, core::current_error()));
+    }
 }
 
 // seconds since the last take()
@@ -146,6 +183,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         const core::NetId worker = m_worker_share.worker_id(pawn);
         return worker != core::k_no_entity ? worker : m_dennis.dennis_id(pawn);
     });
+    m_router.on_fault([this](core::MsgType type, const std::string& owner) { route_fault(type, owner); });
+    m_router.owner("EntityRegistry");
     m_router.on<core::EntityBindMsg>(
         [this](SyncContext&, core::PlayerId, const core::EntityBindMsg& m) { m_entities.on_bind(m); });
     m_router.on<core::EntityGoneMsg>(
@@ -159,8 +198,10 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
     m_part_hooks = m_profile.add_part("hook callbacks");
     for (Entry& e : m_list)
     {
+        e.name = system_name(*e.system);
+        m_router.owner(e.name);
         e.system->routes(m_router);
-        e.part = m_profile.add_part(system_name(*e.system));
+        e.part = m_profile.add_part(e.name);
     }
 }
 
@@ -220,13 +261,28 @@ void SyncSystems::start(core::Session& session, bool suppressed, double now)
         m_hooks->take_window();
     }
     m_suppressed = suppressed;
+    m_now = now;
+    m_route_faults.clear();
+    m_puppet_faults.reset();
+    m_entity_faults.reset();
     SyncContext ctx = context(session, now);
     m_entities.start(ctx.role);
-    for (const Entry& e : m_list)
+    for (Entry& e : m_list)
     {
-        if (e.on(m_config))
+        e.update_faults.reset();
+        e.tick_faults.reset();
+        e.off = false;
+        if (!e.on(m_config))
+        {
+            continue;
+        }
+        try
         {
             e.system->start(ctx);
+        }
+        catch (...)
+        {
+            switch_off(e, "failed to start: " + core::current_error());
         }
     }
     if (ctx.role == core::Role::Host)
@@ -283,12 +339,36 @@ void SyncSystems::update(RC::Unreal::UWorld* world, RC::Unreal::UObject* local_p
 {
     const HookRegistry::OwnWork own;
     Lap lap;
-    m_puppets.update(world, local_pawn, now);
+    contained(m_puppet_faults, "PuppetManager", "update", now, [&] { m_puppets.update(world, local_pawn, now); });
     m_profile.add(m_part_puppets, lap.take());
-    for (const Entry& e : m_list)
+    for (Entry& e : m_list)
     {
-        e.system->update(world, local_pawn, now);
+        if (!e.off &&
+            !contained(e.update_faults, e.name, "update", now, [&] { e.system->update(world, local_pawn, now); }))
+        {
+            switch_off(e, std::format("its update failed {} frames in a row", k_fault_limit));
+        }
         m_profile.add(e.part, lap.take());
+    }
+}
+
+void SyncSystems::switch_off(Entry& e, const std::string& why)
+{
+    e.off = true;
+    log_error("session",
+              std::format("{} is switched off until this session ends ({}); the other systems carry on", e.name, why));
+    m_notices.add(std::format("Part of co-op stopped working ({}). The log has the details", e.name),
+                  core::ToastKind::Error);
+}
+
+void SyncSystems::route_fault(core::MsgType type, const std::string& owner)
+{
+    const auto report = m_route_faults[static_cast<std::uint8_t>(type)].failed(m_now);
+    if (report.log)
+    {
+        log_error("session",
+                  std::format("{} failed to handle {}: {}", owner, core::msg_type_name(static_cast<std::uint8_t>(type)),
+                              core::fault_text(core::current_error(), report)));
     }
 }
 
@@ -297,15 +377,20 @@ void SyncSystems::tick(core::Session& session, double now)
     SyncContext ctx = context(session, now);
     const HookRegistry::OwnWork own;
     Lap lap;
-    m_entities.tick(now);
-    for (const auto& msg : m_entities.take_outgoing())
-    {
-        m_out.broadcast(msg);
-    }
+    contained(m_entity_faults, "EntityRegistry", "tick", now, [&] {
+        m_entities.tick(now);
+        for (const auto& msg : m_entities.take_outgoing())
+        {
+            m_out.broadcast(msg);
+        }
+    });
     m_profile.add(m_part_entities, lap.take());
-    for (const Entry& e : m_list)
+    for (Entry& e : m_list)
     {
-        e.system->tick(ctx);
+        if (!e.off && !contained(e.tick_faults, e.name, "tick", now, [&] { e.system->tick(ctx); }))
+        {
+            switch_off(e, std::format("its tick failed {} frames in a row", k_fault_limit));
+        }
         m_profile.add(e.part, lap.take());
     }
     m_out.flush(session);
@@ -340,6 +425,7 @@ void SyncSystems::end_frame(double now)
 bool SyncSystems::apply(core::Session& session, const core::SessionEvent& event, double now)
 {
     SyncContext ctx = context(session, now);
+    m_now = now;
     const HookRegistry::OwnWork own;
     Lap lap;
     bool taken = true;
@@ -395,7 +481,7 @@ void SyncSystems::joined(SyncContext& ctx, const core::PlayerInfo& player)
     }
     for (const Entry& e : m_list)
     {
-        e.system->on_join(ctx, player.id);
+        attempt(e.name, "on_join", [&] { e.system->on_join(ctx, player.id); });
     }
 }
 
@@ -420,7 +506,7 @@ void SyncSystems::resync(SyncContext& ctx, core::PlayerId player, std::uint8_t p
     {
         if (parts & bit)
         {
-            system->on_join(ctx, player);
+            attempt(system_name(*system), "resync", [&] { system->on_join(ctx, player); });
         }
     }
 }
@@ -438,7 +524,7 @@ void SyncSystems::left(SyncContext& ctx, const core::ev::RemoteLeft& e)
     }
     for (const Entry& entry : m_list)
     {
-        entry.system->on_left(ctx, e.id);
+        attempt(entry.name, "on_left", [&] { entry.system->on_left(ctx, e.id); });
     }
     m_puppets.remove(e.id);
 }
@@ -452,6 +538,11 @@ void SyncSystems::dump_state(const core::Session* session, double now) const
         if (session)
         {
             e.system->dump_state(lines, now);
+        }
+        if (e.off || e.update_faults.total() + e.tick_faults.total() > 0)
+        {
+            lines.push_back(std::format("{}: {} failed update(s), {} failed tick(s){}", e.name, e.update_faults.total(),
+                                        e.tick_faults.total(), e.off ? "; switched off" : ""));
         }
     }
     for (const auto& line : m_profile.lines())

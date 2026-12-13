@@ -7,6 +7,7 @@ add_library(${TARGET} SHARED
 
     src/core/Bytes.cpp
     src/core/DumpText.cpp
+    src/core/Faults.cpp
     src/core/HookTable.cpp
     src/core/TickProfile.cpp
     src/core/PerfWindow.cpp
