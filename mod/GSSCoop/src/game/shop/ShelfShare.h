@@ -59,6 +59,7 @@ class ShelfShare final : public SyncSystem
     void correct(SyncContext& ctx, core::PlayerId to, core::NetId id, RC::Unreal::UObject* shelf,
                  const std::string& item);
     void poll_shelves(SyncContext& ctx, const std::set<core::NetId>& skip);
+    void forget_removed(SyncContext& ctx);
     // returns the shelves it read, so the poll in the same tick can skip them
     std::set<core::NetId> apply_pending(SyncContext& ctx, EntityRegistry& entities, bool all);
 

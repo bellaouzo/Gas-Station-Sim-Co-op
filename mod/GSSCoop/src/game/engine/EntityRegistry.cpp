@@ -116,6 +116,7 @@ void EntityRegistry::stop()
     m_table.clear();
     m_run.clear();
     m_actors.clear();
+    m_index.clear();
     m_outgoing.clear();
     m_tracked.clear();
     m_running = false;
@@ -242,6 +243,7 @@ void EntityRegistry::on_bind(const core::EntityBindMsg& bind)
     }
     m_table.unbind(bind.id);
     m_actors.erase(bind.id);
+    m_index.changed();
     m_table.put(bind.id, core::EntityDesc{bind.kind, bind.key, bind.pos});
     m_next_check = 0.0; // resolve on the next tick, batched with the rest of the snapshot
 }
@@ -250,6 +252,7 @@ void EntityRegistry::on_gone(core::NetId id)
 {
     m_table.remove(id);
     m_actors.erase(id);
+    m_index.changed();
 }
 
 void EntityRegistry::on_synced(std::uint32_t count)
@@ -294,6 +297,27 @@ UObject* EntityRegistry::actor(core::NetId id) const
     return obj && !obj->IsUnreachable() ? obj : nullptr;
 }
 
+std::vector<core::NetId> EntityRegistry::ids_where(std::string_view key,
+                                                   const std::function<bool(UObject*)>& test) const
+{
+    return m_index.get(key, [&] {
+        std::vector<core::NetId> out;
+        for (const core::NetId id : m_table.ids())
+        {
+            if (UObject* obj = actor(id); obj && test(obj))
+            {
+                out.push_back(id);
+            }
+        }
+        return out;
+    });
+}
+
+std::vector<core::NetId> EntityRegistry::ids_of_class(std::wstring_view class_name) const
+{
+    return ids_where("class " + narrow(class_name), [&](UObject* obj) { return is_a(obj, class_name); });
+}
+
 core::NetId EntityRegistry::id_of(UObject* actor) const
 {
     const core::NetId id = m_table.id_of(handle_of(actor));
@@ -309,6 +333,7 @@ void EntityRegistry::attach(core::NetId id, UObject* actor)
     }
     m_table.bind(id, handle_of(actor));
     m_actors[id] = FWeakObjectPtr(actor);
+    m_index.changed();
     log_verbose("entities", std::format("{} = {}", id, narrow(actor->GetName())));
 }
 
@@ -345,6 +370,10 @@ void EntityRegistry::drop_dead()
     if (!dead.empty() && m_role == core::Role::Host)
     {
         log_info("entities", std::format("{} shared actor(s) destroyed or unloaded", dead.size()));
+    }
+    if (!dead.empty())
+    {
+        m_index.changed();
     }
     for (const core::NetId id : dead)
     {

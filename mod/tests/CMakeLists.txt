@@ -60,6 +60,8 @@ add_executable(GSSCoopTests
     test_puppet_looks.cpp
     test_router.cpp
     test_stock_replica.cpp
+    test_echo_guard.cpp
+    test_id_index.cpp
     test_delivery.cpp
     test_delivery_status.cpp
     test_vehicle_call.cpp

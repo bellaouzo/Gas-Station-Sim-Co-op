@@ -1,4 +1,5 @@
 #pragma once
+#include "core/sync/EchoGuard.h"
 #include "core/sync/MoneySync.h"
 #include "game/SyncSystem.h"
 #include "Wallet.h"
@@ -29,9 +30,12 @@ class MoneyShare final : public SyncSystem
     void on_delta(SyncContext& ctx, core::PlayerId from, float delta); // host
     void on_state(SyncContext& ctx, float balance);                    // client
     void apply_state(SyncContext& ctx, float balance, float local, double now);
+    void send_delta(SyncContext& ctx, float delta); // client
 
     Wallet m_wallet;
     core::MoneySync m_sync;
+    core::EchoGuard m_echo;
+    bool m_unreadable{}; // the held balance waits for the wallet, not for an answer
     bool m_first_state{true};
     bool m_watching{};
     bool m_mismatch_warned{};

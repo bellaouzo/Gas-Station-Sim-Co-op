@@ -148,7 +148,7 @@ std::map<core::NetId, core::BinLevel> BinShare::levels() const
     {
         return out;
     }
-    for (const core::NetId id : m_entities->ids())
+    for (const core::NetId id : m_entities->ids_of_class(L"TrashBin"))
     {
         if (UObject* actor = m_entities->actor(id); is_bin(actor))
         {

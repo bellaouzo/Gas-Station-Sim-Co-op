@@ -154,7 +154,7 @@ TEST(fields_match_the_old_byte_layout)
                  w.u32(static_cast<std::uint32_t>(-2));
              }));
     CHECK_EQ(encode(WarehouseContentsMsg{{ShelfItem{"C", 3}}}), golden(MsgType::WarehouseContents, [](auto& w) {
-                 w.u8(1);
+                 w.u16(1);
                  w.str("C");
                  w.u32(3);
              }));

@@ -112,3 +112,43 @@ TEST(stock_messages_roundtrip_and_reject_bad_values)
     CHECK(!decode(encode(ShelfStockMsg{k_no_entity, k_food, 1})).has_value());
     CHECK(!decode(encode(ShelfStockMsg{12, "", 1})).has_value());
 }
+
+TEST(stock_observe_matches_items_in_any_mix_of_old_and_new)
+{
+    StockSync s;
+    s.observe(7, {{"b", 2}, {"d", 4}});
+    const auto changes = s.observe(7, {{"a", 1}, {"b", 2}, {"c", 0}, {"e", 5}});
+    CHECK_EQ(changes.size(), std::size_t{3});
+    CHECK(changes.size() == 3 && changes[0].item == "a" && changes[0].delta == 1 && changes[0].amount == 1);
+    CHECK(changes.size() == 3 && changes[1].item == "d" && changes[1].delta == -4 && changes[1].amount == 0);
+    CHECK(changes.size() == 3 && changes[2].item == "e" && changes[2].delta == 5 && changes[2].amount == 5);
+    CHECK(s.observe(7, {{"a", 1}, {"b", 2}, {"e", 5}}).empty());
+    CHECK_EQ(s.known_items(7).size(), std::size_t{3});
+    CHECK(s.known_counts(7) && s.known_counts(7)->size() == 3);
+    CHECK(s.known_counts(8) == nullptr);
+    s.forget(7);
+    CHECK(!s.has_baseline(7));
+}
+
+TEST(stock_warehouse_contents_carry_more_than_255_items)
+{
+    WarehouseContentsMsg big;
+    for (int i = 0; i < 700; ++i)
+    {
+        big.items.push_back(ShelfItem{"/Game/Items/Item_" + std::to_string(i), i});
+    }
+    bool truncated = true;
+    const Bytes bytes = encode(big, truncated);
+    CHECK(!truncated);
+    CHECK(bytes.size() > 3 && bytes[1] == 0xBC && bytes[2] == 0x02); // u16 count, little-endian 700
+    const auto back = decode(bytes);
+    CHECK(back.has_value());
+    const auto& items = std::get<WarehouseContentsMsg>(*back).items;
+    CHECK_EQ(items.size(), std::size_t{700});
+    CHECK(items.size() == 700 && items[255].amount == 255 && items[256].item == "/Game/Items/Item_256");
+    CHECK(items.size() == 700 && items[699].amount == 699);
+
+    Bytes cut = bytes;
+    cut.resize(cut.size() - 1);
+    CHECK(!decode(cut).has_value());
+}

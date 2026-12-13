@@ -23,6 +23,8 @@ void MoneyShare::start(SyncContext& ctx)
     m_role = ctx.role;
     m_running = true;
     m_sync.reset();
+    m_echo.reset();
+    m_unreadable = false;
     m_first_state = true;
     m_mismatch_warned = false;
     m_watching = false;
@@ -50,10 +52,14 @@ void MoneyShare::tick(SyncContext& ctx)
     {
         log_info("money", std::format("watching the wallet: {:.2f}", *local));
     }
-    if (const auto held = m_sync.take_held())
+    if (m_sync.held() && !m_echo.waiting(now))
     {
-        log_info("money", std::format("wallet readable again, applying the host's {:.2f}", *held));
-        apply_state(ctx, *held, *local, now);
+        const float held = *m_sync.take_held();
+        if (std::exchange(m_unreadable, false))
+        {
+            log_info("money", std::format("wallet readable again, applying the host's {:.2f}", held));
+        }
+        apply_state(ctx, held, *local, now);
         return;
     }
     const auto delta = m_sync.observe(*local);
@@ -67,9 +73,15 @@ void MoneyShare::tick(SyncContext& ctx)
     }
     else
     {
-        ctx.out.to_host(core::MoneyDeltaMsg{*delta});
+        send_delta(ctx, *delta);
         log_verbose("money", std::format("sent local change {:+.2f}", *delta));
     }
+}
+
+void MoneyShare::send_delta(SyncContext& ctx, float delta)
+{
+    ctx.out.to_host(core::MoneyDeltaMsg{delta});
+    m_echo.sent(ctx.now);
 }
 
 void MoneyShare::on_join(SyncContext& ctx, core::PlayerId id)
@@ -97,7 +109,7 @@ void MoneyShare::before_replay(SyncContext& ctx)
     }
     if (const auto pending = m_sync.observe(*local))
     {
-        ctx.out.to_host(core::MoneyDeltaMsg{*pending});
+        send_delta(ctx, *pending);
     }
     m_replay_base = *local;
 }
@@ -144,16 +156,18 @@ void MoneyShare::on_state(SyncContext& ctx, float balance)
     {
         return;
     }
+    m_echo.heard();
     const auto local = m_wallet.read(now);
     if (!local)
     {
-        if (!m_sync.held())
+        if (!std::exchange(m_unreadable, true))
         {
             log_info("money", std::format("can't read the wallet yet, holding the host's {:.2f}", balance));
         }
         m_sync.hold(balance);
         return;
     }
+    m_unreadable = false;
     m_sync.take_held(); // this one is newer
     apply_state(ctx, balance, *local, now);
 }
@@ -163,7 +177,14 @@ void MoneyShare::apply_state(SyncContext& ctx, float balance, float local, doubl
     // Report a change made since the last tick before overwriting it, or it would be lost.
     if (const auto pending = m_sync.observe(local))
     {
-        ctx.out.to_host(core::MoneyDeltaMsg{*pending});
+        send_delta(ctx, *pending);
+    }
+    // The host sent this balance before it answered the newest change made here. Applying it would put the
+    // wallet back for a moment, so it waits for that answer.
+    if (m_echo.waiting(now))
+    {
+        m_sync.hold(balance);
+        return;
     }
     const float adjust = balance - local;
     if (std::fabs(adjust) >= core::MoneySync::k_epsilon)

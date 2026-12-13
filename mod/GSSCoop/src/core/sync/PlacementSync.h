@@ -68,6 +68,7 @@ struct PieceRecord
 
 // Within 2 cm and half a degree, comparing orientations rather than rotator fields.
 bool same_pose(const PieceRecord& a, const PieceRecord& b);
+bool same_pose(const Vec3& a_pos, const Rot3& a_rot, const Vec3& b_pos, const Rot3& b_rot);
 
 PieceSpawnMsg piece_spawn_msg(NetId id, const PieceRecord& record, std::uint32_t token);
 PieceRecord record_of(const PieceSpawnMsg& msg);

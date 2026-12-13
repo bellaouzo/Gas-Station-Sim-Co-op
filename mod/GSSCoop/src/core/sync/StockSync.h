@@ -29,7 +29,10 @@ class StockSync
     bool has_baseline(NetId shelf) const { return m_known.contains(shelf); }
     std::int32_t known(NetId shelf, const std::string& item) const;
     std::vector<std::string> known_items(NetId shelf) const;
+    // The known counts of one shelf, or null before its baseline. Good until the next non-const call.
+    const StockCounts* known_counts(NetId shelf) const;
     const std::map<NetId, StockCounts>& all() const { return m_known; }
+    void forget(NetId shelf) { m_known.erase(shelf); }
     void reset() { m_known.clear(); }
 
   private:

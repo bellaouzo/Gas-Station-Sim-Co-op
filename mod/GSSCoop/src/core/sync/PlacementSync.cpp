@@ -75,7 +75,12 @@ bool plausible_piece_class(const std::string& path)
 
 bool same_pose(const PieceRecord& a, const PieceRecord& b)
 {
-    return distance(a.pos, b.pos) <= k_pose_cm && turn_between(a.rot, b.rot) <= k_pose_deg;
+    return same_pose(a.pos, a.rot, b.pos, b.rot);
+}
+
+bool same_pose(const Vec3& a_pos, const Rot3& a_rot, const Vec3& b_pos, const Rot3& b_rot)
+{
+    return distance(a_pos, b_pos) <= k_pose_cm && turn_between(a_rot, b_rot) <= k_pose_deg;
 }
 
 PieceSpawnMsg piece_spawn_msg(NetId id, const PieceRecord& record, std::uint32_t token)

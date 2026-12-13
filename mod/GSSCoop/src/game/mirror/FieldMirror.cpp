@@ -155,7 +155,7 @@ void FieldMirror::read_entry(SyncContext& ctx, EntityRegistry& entities, std::ui
     }
     else
     {
-        for (const core::NetId id : entities.ids())
+        for (const core::NetId id : entities.ids_of_class(entry.class_name))
         {
             found.emplace_back(id, entities.actor(id));
         }

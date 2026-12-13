@@ -24,6 +24,8 @@ namespace fields
 
 template <class T> inline constexpr bool k_is_vector = false;
 template <class T> inline constexpr bool k_is_vector<std::vector<T>> = true;
+template <class T> inline constexpr bool k_is_long_list = false;
+template <class T> inline constexpr bool k_is_long_list<LongList<T>> = true;
 template <class> inline constexpr bool k_no_encoding = false;
 
 template <class T> bool is_valid(const T& v)
@@ -98,6 +100,14 @@ template <class T> void write_value(ByteWriter& w, const T& v)
     else if constexpr (k_is_vector<T>)
     {
         const auto count = w.count8(v.size());
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            write_value(w, v[i]);
+        }
+    }
+    else if constexpr (k_is_long_list<T>)
+    {
+        const auto count = w.count16(v.size());
         for (std::size_t i = 0; i < count; ++i)
         {
             write_value(w, v[i]);
@@ -178,11 +188,11 @@ template <class T> bool read_value(ByteReader& r, T& v)
         v = raw != 0;
         return raw <= 1;
     }
-    else if constexpr (k_is_vector<T> && !std::is_same_v<T, Bytes>)
+    else if constexpr ((k_is_vector<T> && !std::is_same_v<T, Bytes>) || k_is_long_list<T>)
     {
         v.clear();
-        const std::uint8_t count = r.u8();
-        for (std::uint8_t i = 0; i < count && r.ok(); ++i)
+        const std::uint16_t count = k_is_long_list<T> ? r.u16() : r.u8();
+        for (std::uint16_t i = 0; i < count && r.ok(); ++i)
         {
             typename T::value_type item{};
             if (!read_value(r, item))

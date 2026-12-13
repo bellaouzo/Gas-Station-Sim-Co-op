@@ -1,5 +1,7 @@
 #include "StockSync.h"
 
+#include <iterator>
+
 namespace gsscoop::core
 {
 namespace
@@ -36,18 +38,26 @@ std::vector<StockChange> StockSync::observe(NetId shelf, const StockCounts& coun
     }
     StockCounts& known = it->second;
     std::vector<StockChange> changes;
-    StockCounts all = known;
-    all.insert(counts.begin(), counts.end());
-    for (const auto& [item, unused] : all)
+    // Both are sorted by item, so one pass finds every difference without copying either.
+    auto k = known.begin();
+    auto c = counts.begin();
+    while (k != known.end() || c != counts.end())
     {
-        const std::int32_t now = count_of(counts, item);
-        const std::int32_t before = count_of(known, item);
+        const int order = k == known.end() ? 1 : c == counts.end() ? -1 : k->first.compare(c->first);
+        const std::string& item = order <= 0 ? k->first : c->first;
+        const std::int32_t before = order <= 0 ? k->second : 0;
+        const std::int32_t now = order >= 0 ? c->second : 0;
         if (now != before)
         {
             changes.push_back(StockChange{item, now - before, now});
         }
+        k = order <= 0 ? std::next(k) : k;
+        c = order >= 0 ? std::next(c) : c;
     }
-    known = without_zeros(counts);
+    if (!changes.empty())
+    {
+        known = without_zeros(counts);
+    }
     return changes;
 }
 
@@ -68,6 +78,12 @@ std::int32_t StockSync::known(NetId shelf, const std::string& item) const
 {
     const auto it = m_known.find(shelf);
     return it == m_known.end() ? 0 : count_of(it->second, item);
+}
+
+const StockCounts* StockSync::known_counts(NetId shelf) const
+{
+    const auto it = m_known.find(shelf);
+    return it == m_known.end() ? nullptr : &it->second;
 }
 
 std::vector<std::string> StockSync::known_items(NetId shelf) const

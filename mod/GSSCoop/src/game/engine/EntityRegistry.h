@@ -4,8 +4,10 @@
 #include "core/protocol/MessageList.h"
 #include "core/session/Session.h"
 #include "core/sync/EntityTable.h"
+#include "core/sync/IdIndex.h"
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -47,6 +49,13 @@ class EntityRegistry
     void bind_local(core::NetId id, RC::Unreal::UObject* actor);
 
     std::vector<core::NetId> ids() const { return m_table.ids(); }
+    // The ids whose live actor passes test, ascending. The list is kept under key until an actor is bound
+    // or dropped, so test may only look at what a live actor never changes, such as its class. An actor on
+    // the list can still have died since: check actor(id).
+    std::vector<core::NetId> ids_where(std::string_view key,
+                                       const std::function<bool(RC::Unreal::UObject*)>& test) const;
+    // ids_where for a class by its short name, subclasses included.
+    std::vector<core::NetId> ids_of_class(std::wstring_view class_name) const;
     RC::Unreal::UObject* actor(core::NetId id) const;
     core::NetId id_of(RC::Unreal::UObject* actor) const;
     const core::EntityTable& table() const { return m_table; }
@@ -67,6 +76,7 @@ class EntityRegistry
     core::EntityTable m_table;
     core::BindRun m_run;
     std::unordered_map<core::NetId, RC::Unreal::FWeakObjectPtr> m_actors;
+    mutable core::IdIndex m_index;
     core::MessageList m_outgoing;
     std::vector<std::wstring> m_tracked;
     core::Role m_role{core::Role::Host};

@@ -10,6 +10,13 @@ namespace gsscoop::core
 {
 
 using Bytes = std::vector<std::uint8_t>;
+
+// A list the wire writes with a u16 count, for the few that can pass 255 entries. Other lists get a u8 count.
+template <class T> struct LongList : std::vector<T>
+{
+    using std::vector<T>::vector;
+};
+
 using PlayerId = std::uint8_t; // 1 = host, 2..k_max_players = clients, 0 = none
 using PeerId = std::uint32_t;  // transport-level connection handle
 
