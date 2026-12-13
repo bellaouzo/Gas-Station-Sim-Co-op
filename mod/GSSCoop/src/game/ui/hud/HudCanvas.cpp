@@ -20,6 +20,8 @@ constexpr float k_default_em = 13.33f;
 constexpr float k_line_em = 1.17f; // GetTextSize height of one line, in ems
 constexpr std::size_t k_max_cached = 1024;
 constexpr std::uint8_t k_blend_translucent = 2; // EBlendMode
+constexpr double k_slow_text = 0.005;
+constexpr double k_slow_text_log_interval = 10.0;
 
 struct LinearColor
 {
@@ -91,8 +93,9 @@ TextSize HudCanvas::measure(std::string_view text, float size)
     {
         return it->second;
     }
-    track(m_size.set_string("Text", platform::utf8_to_wide(text)) && m_size.set<UObject*>("Font", m_font) &&
-          m_size.set<float>("Scale", size / em() * m_ui) && m_size.invoke());
+    invoke_text(m_size, "measuring", text, size,
+                m_size.set_string("Text", platform::utf8_to_wide(text)) && m_size.set<UObject*>("Font", m_font) &&
+                    m_size.set<float>("Scale", size / em() * m_ui));
     const TextSize result{m_size.get<float>("OutWidth").value_or(0.f) / m_ui,
                           m_size.get<float>("OutHeight").value_or(0.f) / m_ui};
     m_metrics.m_sizes.emplace(key, result);
@@ -106,11 +109,24 @@ void HudCanvas::text(std::string_view text, float x, float y, Color color, float
         return;
     }
     size = snap_text(size, m_ui);
-    track(m_text.set_string("Text", platform::utf8_to_wide(text)) &&
-          m_text.set<LinearColor>("TextColor", canvas_color(color)) && m_text.set<float>("ScreenX", px(x, m_ui)) &&
-          m_text.set<float>("ScreenY", px(y, m_ui)) && m_text.set<UObject*>("Font", m_font) &&
-          m_text.set<float>("Scale", size / em() * m_ui) && m_text.set<bool>("bScalePosition", false) &&
-          m_text.invoke());
+    invoke_text(m_text, "drawing", text, size,
+                m_text.set_string("Text", platform::utf8_to_wide(text)) &&
+                    m_text.set<LinearColor>("TextColor", canvas_color(color)) &&
+                    m_text.set<float>("ScreenX", px(x, m_ui)) && m_text.set<float>("ScreenY", px(y, m_ui)) &&
+                    m_text.set<UObject*>("Font", m_font) && m_text.set<float>("Scale", size / em() * m_ui) &&
+                    m_text.set<bool>("bScalePosition", false));
+}
+
+void HudCanvas::invoke_text(FunctionCall& call, const char* what, std::string_view text, float size, bool ready)
+{
+    const double start = platform::now_seconds();
+    track(ready && call.invoke());
+    const double took = platform::now_seconds() - start;
+    if (took >= k_slow_text && start >= m_metrics.m_next_slow_log)
+    {
+        m_metrics.m_next_slow_log = start + k_slow_text_log_interval;
+        log_info("perf", std::format("HUD: {} '{}' at {:.0f} px took {:.1f} ms", what, text, size * m_ui, took * 1000));
+    }
 }
 
 void HudCanvas::text_in_row(std::string_view line, float x, float y, float h, Color color, float size)

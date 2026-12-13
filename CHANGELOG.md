@@ -38,6 +38,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Getting out of Rudy showed a second or two late:** the others now see the driver get out as soon as they do (`VehiclePose` seated bit).
 - **Rudy's bucket was choppy for other players:** the arm streams smoothly while it fills, and the others see the pour-out animation and the sand shrink when it empties (`VehiclePose` pouring bit).
 - **More stutters fixed:** the host's customers and cars now really load in the background (the first try called a function that doesn't exist), other players' held tools load in the background and are reused, and class lookups, name tag text sizes and a closed Host tools tab no longer cause periodic hitches. The perf log names the hook behind a slow frame.
+- **Stutter while another player walks towards or away from you:** name tags shrank smoothly with distance, and every new text size made the game draw the font again, stalling a frame for 30 to 40 ms. Tags now have two sizes, full and small past about 20 m. A HUD text call that takes 5 ms or more is logged with its text and size.
 - **A host in a new game could send an old, unrelated save** when its world hadn't saved yet.
 
 ## [0.4.0-alpha] - 2026-12-11

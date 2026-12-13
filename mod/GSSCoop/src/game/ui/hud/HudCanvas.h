@@ -33,6 +33,7 @@ class TextMetrics
 
     float m_ui{};
     float m_em{}; // the font's pixel size at Scale 1, measured on the first draw
+    double m_next_slow_log{};
     std::map<std::pair<std::string, float>, TextSize, std::less<>> m_sizes;
 };
 
@@ -68,6 +69,8 @@ class HudCanvas
   private:
     float em();
     void track(bool ok) { m_failed = m_failed || !ok; }
+    // Runs a text call and logs one that stalls the frame, with the text and size that did it.
+    void invoke_text(FunctionCall& call, const char* what, std::string_view text, float size, bool ready);
 
     FunctionCall m_text;
     FunctionCall m_size;

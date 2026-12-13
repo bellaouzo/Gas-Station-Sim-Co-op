@@ -7,6 +7,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <map>
 #include <string>
 
 namespace gsscoop::game
@@ -65,9 +66,18 @@ std::optional<Camera> camera(HudCanvas& canvas, Point screen)
     return Camera{centre->origin, axis(right->dir), axis(up->dir)};
 }
 
-float tag_scale(float d)
+// Two sizes, not a smooth shrink: the engine draws the glyphs of every new text size again, which
+// stalled a frame for 30 ms or more each time a player walked through one.
+constexpr float k_small_scale = 0.75f;
+constexpr float k_small_beyond = 22.f;
+constexpr float k_full_within = 18.f;
+
+float tag_scale(core::PlayerId id, float d)
 {
-    return d < 5 ? 1.f : d < 35 ? 1.f - 0.25f * (d - 5) / 30 : 0.75f;
+    static std::map<core::PlayerId, bool> small;
+    bool& is_small = small[id];
+    is_small = is_small ? d > k_full_within : d > k_small_beyond;
+    return is_small ? k_small_scale : 1.f;
 }
 
 float tag_alpha(float d)
@@ -95,8 +105,9 @@ struct Tag
     float dist{}; // metres; negative when the camera is unknown
     std::optional<int> ping;
     Rect box;
+    float scale{1.f};
 
-    float s() const { return tag_scale(std::max(dist, 0.f)); }
+    float s() const { return scale; }
     bool host() const { return source->id == core::k_host_player; }
     bool lag() const { return ping && *ping >= 150; }
     bool far() const { return dist > 10; }
@@ -278,7 +289,9 @@ void draw_name_tags(HudCanvas& canvas, const HudIcons& icons, const std::vector<
         const auto p = canvas.project(head);
         if (p && p->x >= safe.x && p->x <= safe.right() && p->y >= safe.y && p->y <= safe.bottom())
         {
-            shown.push_back(Tag{&tag, *p, dist, ping_of(players, tag.id)});
+            Tag shown_tag{&tag, *p, dist, ping_of(players, tag.id)};
+            shown_tag.scale = tag_scale(tag.id, std::max(dist, 0.f));
+            shown.push_back(std::move(shown_tag));
         }
         else if (p)
         {
