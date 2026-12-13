@@ -1,6 +1,7 @@
 #include "ToolBodyAnim.h"
 
 #include "game/customers/replicas/CustomerAnimState.h"
+#include "game/engine/AssetLoads.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
@@ -71,6 +72,14 @@ void ToolBodyAnim::set(core::PlayerId id, UObject* character, const core::ToolHo
     UObject* montage = p.montage.Get();
     if (p.failed || !instance || now < p.next_try ||
         (montage && p.instance.Get() == instance && playing(instance, montage)))
+    {
+        return;
+    }
+    // Both load in the background the first time; the loop starts once they are in.
+    UWorld* world = character->GetWorld();
+    const bool anim_in = asset_ready_waiting(world, p.anim, now, false);
+    if (!anim_in ||
+        !(hold.body_montage.empty() || asset_ready_waiting(world, std::string(hold.body_montage), now, false)))
     {
         return;
     }

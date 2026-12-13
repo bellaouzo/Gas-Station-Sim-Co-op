@@ -45,8 +45,9 @@ class ToolCarry final : public SyncSystem
     struct Copy
     {
         core::ToolCarryMsg state;
-        std::vector<RC::Unreal::FWeakObjectPtr> parts; // one per state part; empty where the mesh won't load
+        std::vector<ToolCopyPart> parts; // one per state part; no actor where the mesh won't load
         bool spawned{};
+        bool animated{};                   // the parts play the state's animations
         RC::Unreal::FWeakObjectPtr puppet; // the one they are attached to
         bool scaled{};                     // the state's scales are applied
         bool failed{};                     // logged once per tool
@@ -66,6 +67,7 @@ class ToolCarry final : public SyncSystem
     void read_use(RC::Unreal::UObject* pawn, RC::Unreal::UObject* tool);
     void show(RC::Unreal::UWorld* world, core::PlayerId id, Copy& copy, double now);
     void spawn_copy(RC::Unreal::UWorld* world, core::PlayerId id, Copy& copy);
+    void animate(core::PlayerId id, Copy& copy);
     void place(core::PlayerId id, RC::Unreal::UObject* puppet, Copy& copy, double now);
     void clear_parts(Copy& copy);
     void remove(core::PlayerId id);

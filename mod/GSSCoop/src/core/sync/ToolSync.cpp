@@ -29,7 +29,7 @@ bool turned(const Rot3& a, const Rot3& b, float deg)
 
 } // namespace
 
-bool same_meshes(const ToolCarryMsg& a, const ToolCarryMsg& b)
+bool same_parts(const ToolCarryMsg& a, const ToolCarryMsg& b)
 {
     if (a.tool_class != b.tool_class || a.parts.size() != b.parts.size())
     {
@@ -37,8 +37,23 @@ bool same_meshes(const ToolCarryMsg& a, const ToolCarryMsg& b)
     }
     for (std::size_t i = 0; i < a.parts.size(); ++i)
     {
-        if (a.parts[i].mesh != b.parts[i].mesh || a.parts[i].skeletal != b.parts[i].skeletal ||
-            a.parts[i].anim != b.parts[i].anim)
+        if (a.parts[i].mesh != b.parts[i].mesh || a.parts[i].skeletal != b.parts[i].skeletal)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool same_meshes(const ToolCarryMsg& a, const ToolCarryMsg& b)
+{
+    if (!same_parts(a, b))
+    {
+        return false;
+    }
+    for (std::size_t i = 0; i < a.parts.size(); ++i)
+    {
+        if (a.parts[i].anim != b.parts[i].anim)
         {
             return false;
         }

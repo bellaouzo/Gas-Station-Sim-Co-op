@@ -23,6 +23,11 @@ RC::Unreal::UObject* load_blocking(const std::string& path, bool as_class);
 // started: the caller then loads it blocking.
 bool asset_ready(RC::Unreal::UWorld* world, const std::string& path, double now, bool as_class);
 
+// The same for things that can wait to show (tool copies): a background load still running after the wait
+// is asked for again instead of finished on the game thread. Only an asset that can't load in the
+// background at all is left to a blocking load.
+bool asset_ready_waiting(RC::Unreal::UWorld* world, const std::string& path, double now, bool as_class);
+
 inline bool class_ready(RC::Unreal::UWorld* world, const std::string& path, double now)
 {
     return asset_ready(world, path, now, true);

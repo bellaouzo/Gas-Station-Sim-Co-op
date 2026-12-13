@@ -17,6 +17,8 @@ namespace gsscoop::core
 ToolPart part_in_tool(const Pose& mesh, const Vec3& scale, const Pose& tool);
 // The same tool showing the same meshes, wherever they sit.
 bool same_meshes(const ToolCarryMsg& a, const ToolCarryMsg& b);
+// The same tool and meshes, whatever they play: a copy can keep its parts and only change animation.
+bool same_parts(const ToolCarryMsg& a, const ToolCarryMsg& b);
 
 // The holder's side of ToolCarry: says when the local player's tool changes or its use starts or stops,
 // and sends its parts again once the tool or a part moved enough (an animation, or the tool turning in
