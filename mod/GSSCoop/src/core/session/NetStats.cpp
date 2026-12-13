@@ -197,6 +197,12 @@ const char* known_name(MsgType type)
         return "EconomyDay";
     case MsgType::EconomyDayKeys:
         return "EconomyDayKeys";
+    case MsgType::RoofLevel:
+        return "RoofLevel";
+    case MsgType::FloorMaterial:
+        return "FloorMaterial";
+    case MsgType::QueuePoints:
+        return "QueuePoints";
     case MsgType::StateDigest:
         return "StateDigest";
     case MsgType::ResyncRequest:

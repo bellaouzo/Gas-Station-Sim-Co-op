@@ -9,6 +9,8 @@
 #include "core/TickProfile.h"
 #include "game/building/BuildingShare.h"
 #include "game/building/PlacementShare.h"
+#include "game/building/QueuePointShare.h"
+#include "game/building/RoofFloorShare.h"
 #include "game/building/ToggleShare.h"
 #include "game/building/WallPaintShare.h"
 #include "game/building/WallSwapShare.h"
@@ -223,6 +225,8 @@ class SyncSystems
     ToggleShare m_toggles{m_actions};
     WallPaintShare m_walls;
     WallSwapShare m_wall_parts{m_actions};
+    RoofFloorShare m_roof_floors{m_actions};
+    QueuePointShare m_queue_points{m_actions};
     QuestShare m_quests{{&m_money, &m_shelves}};
     StoryShare m_story{m_customers};
     ChallengeShare m_challenges;

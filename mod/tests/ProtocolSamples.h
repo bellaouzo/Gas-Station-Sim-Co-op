@@ -335,6 +335,9 @@ inline std::vector<core::Message> every_message()
         CarWashStrokesMsg{12, 1.5f, {WashStroke{{{0.25f, 0.75f}, {0.5f, 0.5f}}}}},
         WashPistolMsg{2, 7, 41, 3.75, k_pistol_held | k_pistol_firing, 3, pos, rot},
         WashPistolMsg{1, 7, 42, 4.0, 0, 0, {}, {}},
+        RoofLevelMsg{"Roof_GableWood_Mat14_Level_3"},
+        FloorMaterialMsg{1, "/DLC001_Customization/Materials/MI_Floor_Tiles_02.MI_Floor_Tiles_02"},
+        QueuePointsMsg{7, {QueuePoint{pos, rot}, QueuePoint{{pos.x + 120.f, pos.y, pos.z}, rot}}},
         UnlockTagsMsg{
             {{"UnlockableGameplayStuff.CarWash", k_stuff_unlocked}},
             {{"UI.UnlockableWidgets.Tabs.Employees", k_ui_unlocked}, {"UI.UnlockableWidgets.Tabs.VIP", k_ui_hidden}}},

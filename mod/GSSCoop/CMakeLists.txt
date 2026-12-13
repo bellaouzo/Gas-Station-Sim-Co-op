@@ -68,6 +68,7 @@ add_library(${TARGET} SHARED
     src/core/sync/GarageSync.cpp
     src/core/sync/LiftRestore.cpp
     src/core/sync/GarbageOrder.cpp
+    src/core/sync/HammerEditSync.cpp
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
     src/core/sync/ItemTable.cpp
@@ -156,6 +157,7 @@ add_library(${TARGET} SHARED
     src/game/building/BuildingFollow.cpp
     src/game/building/Buildings.cpp
     src/game/building/BuildingShare.cpp
+    src/game/building/HammerEdits.cpp
     src/game/building/Decorations.cpp
     src/game/building/LevelStreams.cpp
     src/game/building/MapPurchases.cpp
@@ -164,6 +166,9 @@ add_library(${TARGET} SHARED
     src/game/building/Placements.cpp
     src/game/building/PlacementShare.cpp
     src/game/building/PurchaseEvents.cpp
+    src/game/building/QueueArrows.cpp
+    src/game/building/QueuePointShare.cpp
+    src/game/building/RoofFloorShare.cpp
     src/game/building/StationPower.cpp
     src/game/building/ToggleShare.cpp
     src/game/building/ToggleTable.cpp

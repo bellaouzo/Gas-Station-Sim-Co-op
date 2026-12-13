@@ -13,6 +13,7 @@
 #include "EventMessages.h"
 #include "FuelMessages.h"
 #include "GarageMessages.h"
+#include "HammerMessages.h"
 #include "ItemMessages.h"
 #include "KeyPickupMessages.h"
 #include "LitterMessages.h"
@@ -72,7 +73,7 @@ using MessageVariant = std::variant<
     CarWashStrokesMsg, StateDigestMsg, ResyncRequestMsg, VehicleStateMsg, CustomerMoodMsg, LotteryScreenMsg,
     GarageCarMsg, GarageCarGoneMsg, VehiclePoseMsg, DuneStageMsg, EntitiesSyncedMsg, StoryCueMsg, StoryStateMsg,
     WorldWaitMsg, VehicleFuelMsg, VehicleFuelDeltaMsg, KeyPickupTakenMsg, KeyPickupsMsg, KeyItemBoughtMsg,
-    KeyItemsBoughtMsg, WashPistolMsg>;
+    KeyItemsBoughtMsg, WashPistolMsg, RoofLevelMsg, FloorMaterialMsg, QueuePointsMsg>;
 
 // Copying, moving and destroying a variant this wide is slow to compile, so those are defined once in
 // Message.cpp instead of in every file that holds a Message.

@@ -194,7 +194,7 @@ void BuildingShare::host_maps(SyncContext& ctx, double now)
     {
         return;
     }
-    for (const auto& map : m_unlocked.added(MapUnlocks::unlocked(gs)))
+    for (const auto& map : m_unlocked.added(MapUnlocks::bought(gs)))
     {
         ctx.out.broadcast(core::MapUnlockedMsg{map, true});
         m_tracker.open_window(now);

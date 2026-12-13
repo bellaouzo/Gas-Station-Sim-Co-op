@@ -226,7 +226,7 @@ void BuildingShare::client_maps(double now)
             m_waiting_maps.push_back(std::move(map));
         }
     }
-    for (const auto& map : m_map_follower.local(MapUnlocks::unlocked(gs)))
+    for (const auto& map : m_map_follower.local(MapUnlocks::bought(gs)))
     {
         // An upgrade unlocks the building's addon maps by itself, as the host's own upgrade did.
         if (m_upgraded_at && now - *m_upgraded_at < k_upgrade_maps_window)
