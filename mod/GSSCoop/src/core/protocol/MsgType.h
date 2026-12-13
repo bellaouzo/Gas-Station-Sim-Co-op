@@ -113,6 +113,7 @@ enum class MsgType : std::uint8_t
     LotteryScreen = 226,
     GarageCar = 227,
     GarageCarGone = 228,
+    WashPistol = 229,
     WorkerRoster = 220,
     CarWashProgress = 221,
     CarWashStrokes = 222,

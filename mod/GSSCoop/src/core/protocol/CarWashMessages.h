@@ -152,4 +152,38 @@ struct CarWashProgressMsg
     bool valid() const { return vehicle != k_no_entity && progress > 0 && progress <= k_wash_full; }
 };
 
+inline constexpr std::uint8_t k_pistol_held = 1;
+inline constexpr std::uint8_t k_pistol_firing = 2;
+inline constexpr std::uint8_t k_pistol_flags = k_pistol_held | k_pistol_firing;
+// Far more than a pistol's ValidNozzles; anything past it is garbage.
+inline constexpr std::uint8_t k_max_pistol_nozzles = 16;
+
+// A car wash station's pistol while a player holds it: its world pose, whether it sprays and which nozzle
+// (ACarWashPistol.NozzleIndex). flags 0 once it is back on the station. Like NozzlePose, the holder sends it
+// to the host, which relays it to everyone else with sender set.
+struct WashPistolMsg
+{
+    static constexpr MsgType k_type = MsgType::WashPistol;
+    static constexpr Direction k_dir = Direction::Both;
+    PlayerId sender{k_no_player};
+    NetId station{k_no_entity};
+    std::uint32_t seq{};
+    double time{}; // sender clock, seconds
+    std::uint8_t flags{};
+    std::uint8_t nozzle{};
+    Vec3 pos;
+    Rot3 rot;
+
+    static constexpr auto k_fields =
+        std::tuple{&WashPistolMsg::sender, &WashPistolMsg::station, &WashPistolMsg::seq, &WashPistolMsg::time,
+                   &WashPistolMsg::flags,  &WashPistolMsg::nozzle,  &WashPistolMsg::pos, &WashPistolMsg::rot};
+    bool held() const { return (flags & k_pistol_held) != 0; }
+    bool firing() const { return (flags & k_pistol_firing) != 0; }
+    bool valid() const
+    {
+        return station != k_no_entity && seq != 0 && plausible_time(time) && (flags & ~k_pistol_flags) == 0 &&
+               (held() || !firing()) && nozzle < k_max_pistol_nozzles && plausible_pos(pos) && finite_rot(rot);
+    }
+};
+
 } // namespace gsscoop::core

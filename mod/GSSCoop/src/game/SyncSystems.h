@@ -41,6 +41,7 @@
 #include "game/maintenance/LitterShare.h"
 #include "game/maintenance/RegisterWearShare.h"
 #include "game/maintenance/RepairWatch.h"
+#include "game/maintenance/WashPistolShare.h"
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
 #include "game/Notices.h"
@@ -178,6 +179,7 @@ class SyncSystems
     FuelOrderForward m_fuel_orders;
     StationLocks m_locks;
     NozzleShare m_nozzles{m_locks};
+    WashPistolShare m_wash_pistols{m_locks};
     VehicleShare m_vehicles{m_locks, m_puppets};
     DuneShare m_dunes;
     VehicleFuelShare m_vehicle_fuel;
