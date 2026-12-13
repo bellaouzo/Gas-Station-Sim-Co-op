@@ -7,6 +7,8 @@
 #include "core/session/Actions.h"
 #include "core/sync/GarageSync.h"
 #include "game/SyncSystem.h"
+#include "LiftScreens.h"
+#include "RepairStats.h"
 
 #include <cstddef>
 #include <map>
@@ -31,7 +33,10 @@ class PlayerActions;
 class GarageShare final : public SyncSystem
 {
   public:
-    GarageShare(PlayerActions& actions, CustomerShare& customers) : m_actions(actions), m_customers(customers) {}
+    GarageShare(PlayerActions& actions, CustomerShare& customers)
+        : m_actions(actions), m_customers(customers), m_stats(customers)
+    {
+    }
 
     void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
@@ -84,6 +89,8 @@ class GarageShare final : public SyncSystem
     core::GarageHost m_host;
     core::GarageClient m_client;
     core::GarageFixers m_fixers; // host: what each client is repairing
+    RepairStats m_stats;         // host: who gets the stats of a finished job
+    LiftScreens m_screens;       // client
     std::vector<RC::Unreal::FWeakObjectPtr> m_locked;
     EntityRegistry* m_entities{};
     RC::Unreal::FWeakObjectPtr m_pawn;

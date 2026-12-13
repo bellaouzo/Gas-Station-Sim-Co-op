@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <limits>
+#include <vector>
 
 using namespace gsscoop::core;
 
@@ -13,6 +14,7 @@ namespace
 
 constexpr std::uint8_t k_shop_served = 0;
 constexpr std::uint8_t k_fuel_served = 1;
+constexpr std::uint8_t k_cars_repaired = 8;
 constexpr std::uint8_t k_money_earned = 10;
 constexpr std::uint8_t k_happy_earned = 11;
 constexpr std::uint8_t k_popularity = 12;
@@ -62,7 +64,9 @@ TEST(stat_credit_hooked_adds_are_credited)
     // The hook held the count, so the host's game left it where it was.
     const auto closed = book.close(counts(40.f, 7.f, 512.f, 2.f));
     CHECK(!book.is_open());
-    CHECK_EQ(closed.player, k_client);
+    CHECK_EQ(closed.players.size(), std::size_t{1});
+    CHECK_EQ(closed.players[0], k_client);
+    CHECK(!closed.host_keeps);
     CHECK_EQ(closed.credits.size(), std::size_t{1});
     CHECK_EQ(closed.credits[0].stat, k_shop_served);
     CHECK_EQ(closed.credits[0].amount, 1.f);
@@ -118,6 +122,51 @@ TEST(stat_credit_bad_adds_are_not_credited)
     const auto closed = book.close(counts(1.f, 1.f, 1.f, std::numeric_limits<float>::infinity()));
     CHECK(closed.credits.empty());
     CHECK(closed.restore.empty());
+}
+
+TEST(stat_credit_shared_work_is_credited_to_each_player)
+{
+    StatCreditBook book;
+    CHECK(!book.open(std::vector<PlayerId>{}, false, counts(0.f, 0.f, 0.f, 0.f)));
+    CHECK(!book.open(std::vector<PlayerId>{k_no_player}, false, counts(0.f, 0.f, 0.f, 0.f)));
+    CHECK(book.open(std::vector<PlayerId>{k_client, 3}, false, counts(40.f, 7.f, 500.f, 2.f)));
+    CHECK_EQ(book.player(), k_client);
+    CHECK(book.on_add(k_cars_repaired, 1.f));
+    const auto closed = book.close(counts(40.f, 7.f, 500.f, 2.f));
+    CHECK_EQ(closed.players.size(), std::size_t{2});
+    CHECK_EQ(closed.players[1], PlayerId{3});
+    CHECK_EQ(closed.credits.size(), std::size_t{1});
+    CHECK_EQ(closed.credits[0].stat, k_cars_repaired);
+    CHECK_EQ(closed.credits[0].amount, 1.f);
+    CHECK(closed.restore.empty());
+}
+
+TEST(stat_credit_the_host_keeps_its_count_when_it_shared_the_work)
+{
+    StatCreditBook book;
+    StatValues before = counts(40.f, 7.f, 500.f, 2.f);
+    before[k_cars_repaired] = 9.f;
+    CHECK(book.open(std::vector<PlayerId>{k_client}, true, before));
+    // Not held: the add goes through on the host, so the rise is the credit and nothing is put back.
+    CHECK(!book.on_add(k_cars_repaired, 1.f));
+    StatValues after = before;
+    after[k_cars_repaired] = 10.f;
+    const auto closed = book.close(after);
+    CHECK(closed.host_keeps);
+    CHECK_EQ(closed.credits.size(), std::size_t{1});
+    CHECK_EQ(closed.credits[0].stat, k_cars_repaired);
+    CHECK_EQ(closed.credits[0].amount, 1.f);
+    CHECK(closed.restore.empty());
+}
+
+TEST(stat_credit_a_kept_add_the_game_skipped_is_not_credited)
+{
+    StatCreditBook book;
+    StatValues before = counts(40.f, 7.f, 500.f, 2.f);
+    before[k_cars_repaired] = 9.f;
+    book.open(std::vector<PlayerId>{k_client}, true, before);
+    book.on_add(k_cars_repaired, 1.f);
+    CHECK(book.close(before).credits.empty());
 }
 
 TEST(stat_credit_message)

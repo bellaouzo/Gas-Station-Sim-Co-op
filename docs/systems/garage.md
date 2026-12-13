@@ -1,7 +1,7 @@
 # Garage: repairs and tires
 
-> **Status:** syncing, tested with two players on 2026-12-10 (broken parts, fixes, the lift button, its movement and countdown, one player per part). Another player's minigame is shown (tested 2026-12-10). Mapped from static sources only: no trace covers a repair yet (see the open questions).
-> **Sources:** dumps `research/dumps/build-22000268-full` (headers, UHT specifiers, bytecode), native bodies read from the shipping exe (build 22000268), `research/traces/2026-12-02_workshop-restore-upgrade.log` (a repair customer spawning, 35.4 s).
+> **Status:** syncing, tested with two players on 2026-12-10 (broken parts, fixes, the lift button, its movement and countdown, one player per part). Another player's minigame is shown (tested 2026-12-10). The lift's screens, the end of a job on clients and the repair stats for clients are in (2026-12-12, untested). Mapped from static sources only: no trace covers a repair yet (see the open questions).
+> **Sources:** dumps `research/dumps/build-22000268-full` (headers, UHT specifiers, bytecode), `CarLift_BP`, `Garage_HUD`, `WBP_GenericGarageScore`, `Garage_BP` and `GoToCarRepair` exported with `tools/AssetExport` (full bytecode, widget trees, defaults), native bodies read from the shipping exe (build 22000268), `research/traces/2026-12-02_workshop-restore-upgrade.log` (a repair customer spawning, 35.4 s).
 > **Needed by:** "Garage, repairs and tires".
 
 ## Summary
@@ -12,13 +12,13 @@ A repair customer drives onto a car lift in the workshop. A player raises the li
 
 | Class | Kind | Role |
 |---|---|---|
-| `ACarLift` / `CarLift_BP_C` | native / BP | The lift. `CurrentVehicle` (0x578), `bIsLiftedUp`, `bIsBlockedLiftedDown`, `TimesPerLevel`. `PutInCar` / `PutOutCar` are BlueprintNativeEvent, `StartCarLift`, `Reset`, `PlayerTargets` BlueprintImplementableEvent, `FinishCarLiftGame` a plain native. The BP has the two buttons (`Button`, `Button1`), the `MoveLift` timeline and the screens |
+| `ACarLift` / `CarLift_BP_C` | native / BP | The lift. `CurrentVehicle` (0x578), `bIsLiftedUp`, `bIsBlockedLiftedDown`, `TimesPerLevel`. `PutInCar` / `PutOutCar` are BlueprintNativeEvent, `StartCarLift`, `Reset`, `PlayerTargets` BlueprintImplementableEvent, `FinishCarLiftGame` a plain native. The BP has the two buttons (`Button`, `Button1`), the `MoveLift` timeline and two screens: `Screen1Text1` / `Screen1Text2` are fixed "Parts to Repair" labels, `Screen1Text` / `Screen2Text` the number, written only by `UpdateScreenTexts(BrokenParts)` |
 | `AGarage` / `Garage_BP_C` | native / BP | The workshop building: `CarLiftRefs`, `GameWidgetREF`, `bFirstCustomerServed`, the garage game and minigame events |
 | `AVehiclePart` | native | A part of a car (`AProduct`): `bNeedsFixing` (0x388), `bIsBroken` (0x389), `bReplacementFailed` (0x390), `RequirmentVehiclePartToFix`. `UpdateVehiclePart`, `StartVehicleMinigame`, `InteractMode` are BlueprintNativeEvent; `TryBroke` is a plain native |
 | `AGSSWheeledVehicle` | native | `VehiclesParts` (0x4B0), `bVehicleWasFixed` (0x2E8), `VehicleHoodState` (0x51C), `VehicleInteractMode`, `CheckCarIsFixed`, `GetVehiclePartsStatus`, `OnVehiclePartUpdated` |
 | `GoToCarRepair_C` (`UCustomerRepairCar`) | BP task | The customer's job: drives in, `LoadLift`, `PutInCar`, reads `bVehicleWasFixed` (VIP progress or penalty) |
 | `AMinigameBaseCamera` children | native / BP | One per repair kind (below). Their C++ finish ends every minigame |
-| `Garage_HUD_C`, `Garage_Minigame_C` | widgets | The job timer and the "repaired N of M" counter |
+| `Garage_HUD_C` (`AGarage.GameWidgetREF`) | widget | The garage HUD: the start animation (`StartCountingAnimation`, `Repair_WBP_C`), the hints, and the "repaired N of M" counter (`WBP_GenericGarageScore_C:UpdateValues(fixed, broken)`). It also has a `Timer_Overlay` with `Minut` / `Sec` texts, but that overlay is collapsed in the asset and nothing writes them: **there is no repair timer in this build** ("The lift's screens and the HUD" below). `Garage_Minigame_C` and `Garage_Overlay_C` are older widgets nothing creates |
 
 | Repair (`EGarageMinigame`) | Part in `VehiclesParts` | Minigame actor |
 |---|---|---|
@@ -55,8 +55,17 @@ From bytecode lists and native bodies; the order inside `CarLift_BP_C` is a hypo
 5. The part click (C++ `SimpleInteraction` override, no UFunction): the battery refuses with the hood closed; a held replacement whose class is `RequirmentVehiclePartToFix` is destroyed and `StartVehicleMinigame(Pawn, true, "Success")` runs (ProcessEvent, the part BP spawns the minigame camera); anything else gets `"WrongItem"`.
 6. Minigame end (C++ `AMinigameBaseCamera` finish): spawns its trash (broken wheel, used remover, empty bottle, old battery or plug) whether it succeeded or not, restores the player, calls `PartToFix->UpdateVehiclePart(false, bSuccess)` (ProcessEvent), broadcasts `OnGarageMinigameEnded`, destroys itself.
 7. `UpdateVehiclePart` (native body) sets `bIsBroken` and `bReplacementFailed = !WasFixedSuccessfully` and broadcasts `OnVehiclePartUpdated(this, Broken)`; it pays nothing.
-8. `CarLift:FinishCarLiftGame` (native, from the lift BP; when, is open): customer from the lift's waypoint, closes the hood; with a garage worker assigned it fixes from stock itself, else it needs the local player, sums the parts' prices, and fails the job if a part is still broken or a replacement failed. It broadcasts the customer's `OnCharacterMiniGameFinished` (to `Task Result`: `AddGarageMoney`, `AddMoney`, popularity) and calls the task's `FinishBeginTask`.
+8. `CarLift:FinishCarLiftGame` (native), called only from `CarLift_BP_C`'s ubergraph (bytecode 2962). Two ways reach it, both through `StartCarLift` while the lift is up and not `bIsBlockedLiftedDown`: the lift's `UpdateVehiclePart` (bound to the car's `OnVehiclePartUpdated` by `StartCarLift` and `LoadLift`) finds no broken part left and calls `StartCarLift(Instaginator)` (only if the stored `Instaginator` is a `GSSPlayerCharacter`), or a player presses a lift button while it is up. Just before the call the BP plays the lift sound, broadcasts `Garage.OnGarageGameFinishedEvent(lift, car)`, sets `bIsLiftedUp` false and the car's `bVehicleWasFixed` **true on every finish**; after it, `MoveLift` runs back down. So the last fix finishes the job inside that fix's `UpdateVehiclePart` call, and lowering the lift early ends it as a failure. The native body: customer from the lift's waypoint, closes the hood; with a garage worker assigned it fixes from stock itself, else it needs the local player, sums the parts' prices, and fails the job if a part is still broken or a replacement failed. It broadcasts the customer's `OnCharacterMiniGameFinished` (0x5B8; to `Task Result`: `AddGarageMoney`, `AddMoney`, popularity, `CARS_REPAIRED` +1 on success) and calls the task's `FinishBeginTask`. The worker branch alone also adds `CARS_REPAIRED` +1 natively to the local player's StatKeeper (`stats.md`). Both branches build an event named `car_repaired` with `amount` and `by_employee` *(hypothesis: analytics, not a stat)*.
 9. In game (Host tools "Fix the cars on the lifts", 2026-12-10): calling `UpdateVehiclePart(false, true)` on each broken part of a lifted car on the host finishes the job and the customer pays and leaves.
+
+## The lift's screens and the HUD
+
+From the exported `CarLift_BP`, `Garage_HUD` and `WBP_GenericGarageScore` (bytecode with jumps, widget trees, class defaults) and the exe.
+
+- **Lift screens:** `UpdateScreenTexts(BrokenParts)` writes the count, two digits, to `Screen1Text` and `Screen2Text`. The lift calls it with the car's broken parts when `MoveLift` finishes going up, after every `OnVehiclePartUpdated` of its car while its job runs, and from `LoadLift`; with 0 when `MoveLift` finishes going down. The labels above the number are fixed text.
+- **No repair timer.** `Garage_HUD_C`'s `Minut` and `Sec` ("00") sit in `Timer_Overlay`, which is `Collapsed` in the asset, is not a variable and has no binding; no bytecode writes either text. `ACarLift.TimesPerLevel` (class default 90, 100, 120 s) is read only by `GetMiniGameTimeRemaining` (body 0x1413294a0: `TimesPerLevel[level - 1]`, else 1.0), a constant, not a countdown; its exec thunk is its only caller in the exe and no Blueprint calls it. Nothing finishes a job on time, so a job lasts until the last fix or a lift press.
+- **HUD counter:** `Garage_HUD_C:OnGameStarted(lift, car)` (from the lift's `ShowGarageStartWidget` when `MoveLift` finishes up, or `OnCarLiftVolumeChange` when the player walks to a lift with a car) makes a `WBP_GenericGarageScore_C` and binds `CustomEvent_0` to the car's `OnVehiclePartUpdated`, which calls `UpdateValues(fixed, broken)` from `GetVehiclePartsStatus`. `OnGarageGameFinishs(lift, car)`, bound to `Garage.OnGarageGameFinishedEvent`, unbinds it, clears `GarageGameIsStillOn` and hides the HUD (`Show(false)`).
+- **On a client before this change:** its lift runs `MoveLift` from `GarageShare`, so the screens and the HUD counter were set when the lift finished moving, and the counter follows the replica's parts (each `UpdateVehiclePart` the client makes broadcasts the replica's `OnVehiclePartUpdated`). But the lift's own `UpdateVehiclePart` is never bound there (no `StartCarLift`), so the screens kept the count from when the lift went up, and `OnGarageGameFinishedEvent` is only broadcast on the host, so the HUD counter stayed up after the job.
 
 ## Hook points
 
@@ -66,7 +75,9 @@ From bytecode lists and native bodies; the order inside `CarLift_BP_C` is a hypo
 | `VehiclePart:UpdateVehiclePart` (via the part BPs) | none, polled | Fixes show as `bIsBroken` falling; polled 4 times a second |
 | `00_Vehicle_C:VehicleInteractMode` | post (host) | Already recorded by `VehicleStateShare` as "parked", so replicas get interact mode |
 | `CarLift_BP_C:CanBeInteractable` | post (client) | True for the buttons of a lift holding a host car |
-| `CarLift:FinishCarLiftGame`, `VehiclePart:TryBroke` | none | Natives called from bytecode, can't be blocked (ADR 0002). A client's lift now holds the host's car (`CurrentVehicle` only), but its job is never started there (no `StartCarLift`, no `PutInCar` binding), so it shouldn't reach the first *(hypothesis)*; the host's parts overwrite the second |
+| `CarLift:FinishCarLiftGame` | pre / post (host) | **Used:** `RepairStats` opens a shared `StatCreditScope` for the players who fixed the car's parts. The hook sees bytecode calls (UE4SS swaps the native's `Func`) |
+| `CarLift_BP_C:UpdateScreenTexts`, `Garage_HUD_C:OnGarageGameFinishs` | call (client) | **Used** by `LiftScreens` |
+| `CarLift:FinishCarLiftGame` (block), `VehiclePart:TryBroke` | none | Natives called from bytecode, can't be blocked (ADR 0002). A client's lift now holds the host's car (`CurrentVehicle` only), but its job is never started there (no `StartCarLift`, no `PutInCar` binding), so it shouldn't reach the first *(hypothesis)*; the host's parts overwrite the second |
 
 ## Authority plan
 
@@ -102,11 +113,24 @@ Protocol 37 (`RepairShape`, `RepairPoses`), `ShareCustomers` and `ShowOtherPlaye
 - **Logs** (`[GSSCoop/garage]`): `sharing this repair of a wheel on car N (part I, M meshes, K car meshes hidden) with the other players`, `the repair of part I of car N ended`; watchers `player P is repairing a wheel on car N (...)`, `player P finished repairing part I of car N`.
 - **Not verified:** which meshes each minigame has and whether they sit within 1000 cm of the car (a skipped mesh logs `mesh(es) of this repair are too far from the car`); whether `DecalSize` set before `SetDecalMaterial` takes on a spawned `DecalActor`; the minigame's hands, if it has any, show as meshes too.
 
+### Implemented: the lift's screens and the end of a job on clients (`game/maintenance/LiftScreens`)
+
+No wire change: it reads the `GarageCar` the client already has.
+
+- 4 times a second, for each host lift with a car: while the host's lift is up, the client's lift gets `UpdateScreenTexts` with the number of the host car's broken parts whenever it differs from what it last wrote; when the lift comes down, 0. So each fix shows on the screens, as on the host. A lift nothing was written to is left alone.
+- When a host lift that was up comes down, the host's job is over (both ways to end a job lower the lift). The client calls its garage HUD's `OnGarageGameFinishs(lift, replica)`, as the host's `OnGarageGameFinishedEvent` does there, so the repair counter closes. The HUD is the lift's `GameWidgetREF`, else the garage's.
+- **Logs** (`[GSSCoop/garage]`): `host lift L came down: the job is over, its HUD view closed here` (info), `lift L: its screens show N part(s) to repair` (verbose), `lift L: UpdateScreenTexts failed; its screens stay as they are` (warning, once).
+- **Not verified:** whether the HUD's `Vehicle` is the replica when the job ends (the HUD only acts when it is); whether a client who joins with a lift up sees the counter (only once it walks to the lift).
+
+### Implemented: repair stats for the players who fixed the parts (`game/maintenance/RepairStats`, `core/sync/GarageCredits`)
+
+See `stats.md` ("Implemented: garage jobs"). The host records the client behind each action 102 before making the fix, and opens a shared stat credit around `FinishCarLiftGame`.
+
 ### Fixed here: outlines while holding Shift
 
 `Garage_BP_C` outlines the broken parts while the player holds `Minigame_SpecialAction_01` (Shift): `IsHighlightingVehicleParts_0` and `SetRenderCustomDepth(true)` on each mesh in `LitUpMeshes`, and `RemovePartsOutline` on release. Looking at one of those parts and away turns its custom depth off in the game's own hover code, so it stays dark until Shift is pressed again. Nothing else in the mod touches outlines, so this is the game's own behaviour. `GarageShare::update` puts `bRenderCustomDepth` back on `LitUpMeshes` each frame while the flag is set (`keep_parts_outlined`).
 
-Not synced yet: the job timer and the HUD counters on clients, the replica car's position on a raised lift (it follows the host's car transform, if that is sent while parked), and one player per lift.
+Not synced yet: the replica car's position on a raised lift (it follows the host's car transform, if that is sent while parked), and one player per lift. There is no job timer to sync ("The lift's screens and the HUD").
 
 ## Randomness
 
@@ -114,10 +138,10 @@ Not synced yet: the job timer and the HUD counters on clients, the replica car's
 
 ## Open questions / next traces
 
-- [ ] **Trace a solo repair** (wheel and mirror, one failed on purpose if possible, then one job left to time out). Add to `[Params] Functions`: `:UpdateVehiclePart;:StartVehicleMinigame;:TryBroke;:PutInCar;:PutOutCar;:LoadLift;:StartCarLift;:StartGarageGame;:FinishCarLiftGame;CarLift_BP_C:SimpleInteraction;CarLift_BP_C:Reset;CarLift_BP_C:OnBeginFinishTaskCharacter;:VehicleInteractMode;:OnHoodInteraction;:CheckCarIsFixed;:GetVehiclePartsStatus;:FinishMinigame;:OnGarageGameStarted;:OnGarageGameFinished;:OnGarageMinigameEnd;:OnFinishedTask;:AddGarageMoney;CarDoor_Base_BP_C:SimpleInteraction;:SetHandleActor;:ClearHandleActor`. Settles: what calls `FinishCarLiftGame` (the last fix, lift down or the timer), who sets `bVehicleWasFixed`, how the lift lets the car go (`PutOutCar` is never called), what a failed minigame pays, and the timeout.
+- [ ] **Trace a solo repair** (wheel and mirror, one failed on purpose if possible). Settled statically since ("Flow" 8, "The lift's screens and the HUD"): what calls `FinishCarLiftGame` (the last fix or a press while up), who sets `bVehicleWasFixed` (the lift BP, on every finish) and the timeout (there is none). Still open: what a failed minigame pays and how the car leaves the lift. Add to `[Params] Functions`: `:UpdateVehiclePart;:StartVehicleMinigame;:TryBroke;:PutInCar;:PutOutCar;:LoadLift;:StartCarLift;:StartGarageGame;:FinishCarLiftGame;CarLift_BP_C:SimpleInteraction;CarLift_BP_C:Reset;CarLift_BP_C:OnBeginFinishTaskCharacter;:VehicleInteractMode;:OnHoodInteraction;:CheckCarIsFixed;:GetVehiclePartsStatus;:FinishMinigame;:OnGarageGameStarted;:OnGarageGameFinished;:OnGarageMinigameEnd;:OnFinishedTask;:AddGarageMoney;CarDoor_Base_BP_C:SimpleInteraction;:SetHandleActor;:ClearHandleActor`, plus `:UpdateScreenTexts;StatKeeper:AddValue`. Settles those two (`PutOutCar` is never called) and confirms the stat credit order: `FinishCarLiftGame`, then `Task Result`, then `StatKeeper:AddValue(CARS_REPAIRED)` inside it.
 - [ ] Can parts be fixed with the lift down? (Interact mode may come from parking, not the lift.)
 - [x] Does `MoveLift` alone move a client's lift? Yes (first test, 2026-12-10).
-- [ ] Does the client lift's `MoveLift` finish, now with a car set, start anything (garage HUD, `StartGarageGame`, a job timer) on the client?
+- [x] Does the client lift's `MoveLift` finish, now with a car set, start anything on the client? From the bytecode: going up it calls the HUD's `OnGameStarted` (the counter) and `UpdateScreenTexts`; `VehicleInteractMode(true)` only for a `GSSPlayerCharacter` `Instaginator`, which a client lift never has; no `StartGarageGame`. Going down it calls `VehicleInteractMode(false)` on the replica, `UpdateScreenTexts(0)` and clears `CurrentVehicle` (which `seat_cars` sets again).
 - [ ] First test: the client logged no part changes for a car with 3 broken parts on the host. The once-per-car line above shows whether the replica already matched or never read its parts.
 - [ ] Does the host's car transform reach the replica while it sits raised on the lift?
 - [ ] The customer flag at 0x6A8 that picks the worker or player path in `FinishCarLiftGame`.
@@ -126,4 +150,5 @@ Not synced yet: the job timer and the HUD counters on clients, the replica car's
 
 - Headers: `CXXHeaderDump/GSS2.hpp` (`ACarLift`, `AGarage`, `AVehiclePart`, `AWheel`, `AGSSWheeledVehicle`), `CarLift_BP.hpp`, `UHTHeaderDump/GSS2/Public/*.h` (specifiers), `GSS2_enums.hpp` (`EGarageMinigame`).
 - Bytecode: `CarLift_BP_C`, `GoToCarRepair_C`, `Garage_Minigame_C`, `Wheel_BP_C`, `MirroFix_C`, `00_Mirror_Base_C`, `CarDoor_Base_BP_C`, `Oil_Check_C`, `Coolant_BP_C`, `Acumulator_BP_C`, `00_Vehicle_C`.
-- Exe (build 22000268): `ACarLift::FinishCarLiftGame`, `AVehiclePart::UpdateVehiclePart`, `AVehiclePart::TryBroke`, the part click, `AMinigameBaseCamera` finish, `AGSSWheeledVehicle::VehicleInteractMode`.
+- Exported (`tools/AssetExport`, scratch only): `/Game/Blueprints/Buildings/Toilets/CarLift_BP` (ubergraph offsets above), `/Game/UI/UI_Garage_New/Garage_HUD` (widget tree: `Timer_Overlay` collapsed), `/Game/UI/UI_Garage_New/WBP_GenericGarageScore`, `/Game/Blueprints/Buildings/Houses/Garage_BP`, `/Game/Blueprints/AI/Humans/Task/GoToCarRepair`.
+- Exe (build 22000268): `ACarLift::FinishCarLiftGame` 0x141321ca0 (thunk 0x1415adbd0; the worker branch's `AddValue` at 0x14132226e, the broadcast at 0x141322a02), `ACarLift::GetMiniGameTimeRemaining` 0x1413294a0 (thunk 0x1415add80, its only caller), the local StatKeeper getter 0x1413b1a30, `AVehiclePart::UpdateVehiclePart`, `AVehiclePart::TryBroke`, the part click, `AMinigameBaseCamera` finish, `AGSSWheeledVehicle::VehicleInteractMode`.

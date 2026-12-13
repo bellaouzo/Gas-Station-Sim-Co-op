@@ -65,6 +65,7 @@ void GarageShare::install(HookRegistry& hooks)
             call.set_return(true);
         }
     });
+    m_stats.install(hooks);
     m_actions.handle(core::k_action_garage_fix,
                      [this](core::PlayerId from, core::NetId vehicle, std::span<const std::uint8_t> args) {
                          if (!m_running || m_role != core::Role::Host || args.size() != 2 || args[1] > 1)
@@ -115,6 +116,7 @@ void GarageShare::start(SyncContext& ctx)
     m_role = ctx.role;
     m_entities = &ctx.entities;
     m_running = true;
+    m_stats.start(m_role == core::Role::Host);
 }
 
 void GarageShare::stop()
@@ -149,6 +151,8 @@ void GarageShare::stop()
     m_parts_logged.clear();
     m_lifts_down.clear();
     m_fixers.clear();
+    m_stats.stop();
+    m_screens.clear();
     m_fixing_car = core::k_no_entity;
     m_fixing_part = core::k_no_part;
     m_poll.reset();
@@ -206,6 +210,7 @@ void GarageShare::tick(SyncContext& ctx)
         apply(ctx);
         seat_cars(ctx);
         apply_lifts(ctx);
+        m_screens.update(ctx.entities, m_client, m_customers);
     }
 }
 
@@ -220,6 +225,7 @@ void GarageShare::on_join(SyncContext& ctx, core::PlayerId id)
 void GarageShare::on_left(SyncContext&, core::PlayerId id)
 {
     m_fixers.drop_player(id);
+    m_stats.drop_player(id);
 }
 
 UObject* GarageShare::repair_car(core::NetId vehicle) const
@@ -293,6 +299,7 @@ void GarageShare::poll(SyncContext& ctx)
     for (const core::NetId gone : m_host.keep_only(live))
     {
         m_fixers.drop_vehicle(gone);
+        m_stats.forget(gone);
         ctx.out.broadcast(core::GarageCarGoneMsg{gone});
     }
     lock_parts(lock);
@@ -373,6 +380,8 @@ core::ActionReply GarageShare::on_fix(core::PlayerId from, core::NetId vehicle, 
         log_info(k_system, std::format("player {} fixed part {} of car {}, already fixed here", from, part, vehicle));
         return core::ActionReply{};
     }
+    // The last fix ends the job inside this call, so who made it is known first.
+    m_stats.fixed(vehicle, part, from);
     if (!set_part_broken(parts[part], false, success))
     {
         log_warn(k_system, std::format("player {} fixed part {} ({}) of car {}; UpdateVehiclePart didn't fix it here",

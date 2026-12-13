@@ -3,6 +3,8 @@
 // (docs/systems/stats.md). Game thread only.
 #include "core/Types.h"
 
+#include <vector>
+
 namespace gsscoop::game
 {
 
@@ -10,7 +12,8 @@ namespace gsscoop::game
 class StatCreditSink
 {
   public:
-    virtual bool open_credit(core::PlayerId player) = 0;
+    // Each of `players` gets all of it; with `host_keeps` the host counts it too.
+    virtual bool open_credit(std::vector<core::PlayerId> players, bool host_keeps) = 0;
     virtual void close_credit() = 0;
 
   protected:
@@ -25,6 +28,8 @@ class StatCreditScope
 {
   public:
     explicit StatCreditScope(core::PlayerId player);
+    // Work several players shared, such as a garage job.
+    StatCreditScope(std::vector<core::PlayerId> players, bool host_keeps);
     ~StatCreditScope();
     StatCreditScope(const StatCreditScope&) = delete;
     StatCreditScope& operator=(const StatCreditScope&) = delete;

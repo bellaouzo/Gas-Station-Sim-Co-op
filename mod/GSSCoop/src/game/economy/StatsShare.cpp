@@ -35,6 +35,16 @@ std::string counter_name(std::uint8_t counter)
                                                      : std::format("counter {}", counter);
 }
 
+std::string players_text(const std::vector<core::PlayerId>& players)
+{
+    std::string text = players.size() > 1 ? "players " : "player ";
+    for (std::size_t i = 0; i < players.size(); ++i)
+    {
+        text += std::format("{}{}", i == 0 ? "" : (i + 1 == players.size() ? " and " : ", "), players[i]);
+    }
+    return text;
+}
+
 std::string stat_text(std::uint8_t stat, float amount)
 {
     return std::format("{} {:+.2f}", core::stat_name(stat), amount);
@@ -299,14 +309,14 @@ void StatsShare::warn_no_keeper()
     }
 }
 
-bool StatsShare::open_credit(core::PlayerId player)
+bool StatsShare::open_credit(std::vector<core::PlayerId> players, bool host_keeps)
 {
     if (!m_running || m_role != core::Role::Host || m_book.is_open())
     {
         return false;
     }
     UObject* own = keeper(m_now);
-    if (!own || !m_book.open(player, player_stats::read(own)))
+    if (!own || !m_book.open(std::move(players), host_keeps, player_stats::read(own)))
     {
         return false;
     }
@@ -349,20 +359,25 @@ void StatsShare::close_credit()
             *count = value;
         }
     }
+    const std::string who = players_text(closed.players);
     if (closed.credits.empty())
     {
-        log_verbose(k_system, std::format("player {}'s serve added no personal stats here", closed.player));
+        log_verbose(k_system, std::format("{}'s serve added no personal stats here", who));
         return;
     }
     std::string text;
     for (const auto& credit : closed.credits)
     {
         text += (text.empty() ? "" : ", ") + stat_text(credit.stat, credit.amount);
-        m_credits.emplace_back(closed.player, credit);
-        ++m_credited;
+        for (const core::PlayerId player : closed.players)
+        {
+            m_credits.emplace_back(player, credit);
+            ++m_credited;
+        }
     }
-    log_info(k_system, std::format("player {}'s serve added {} here; credited to them, the host's own count kept",
-                                   closed.player, text));
+    log_info(k_system, std::format("{}'s serve added {} here; credited to {}, {}", who, text,
+                                   closed.players.size() > 1 ? "each of them" : "them",
+                                   closed.host_keeps ? "and counted for the host too" : "the host's own count kept"));
 }
 
 void StatsShare::on_stat_credit(SyncContext& ctx, const core::StatCreditMsg& m)

@@ -105,6 +105,7 @@ add_executable(GSSCoopTests
     test_stats.cpp
     test_chart_sync.cpp
     test_stat_credit.cpp
+    test_garage_credits.cpp
     test_car_wash.cpp
     test_wash_pistol.cpp
     test_unlocks.cpp
@@ -172,6 +173,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/FuelPriceSync.cpp"
     "${COOP_SRC}/core/sync/FuelOrderSync.cpp"
     "${COOP_SRC}/core/sync/FuelTankSync.cpp"
+    "${COOP_SRC}/core/sync/GarageCredits.cpp"
     "${COOP_SRC}/core/sync/GarageSync.cpp"
     "${COOP_SRC}/core/sync/GarbageOrder.cpp"
     "${COOP_SRC}/core/sync/Interpolator.cpp"
