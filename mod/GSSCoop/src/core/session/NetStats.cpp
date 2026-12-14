@@ -193,6 +193,12 @@ const char* known_name(MsgType type)
         return "PlayerMarker";
     case MsgType::MarkerClear:
         return "MarkerClear";
+    case MsgType::ChatSay:
+        return "ChatSay";
+    case MsgType::ChatLine:
+        return "ChatLine";
+    case MsgType::ChatRefused:
+        return "ChatRefused";
     case MsgType::ThiefLoot:
         return "ThiefLoot";
     case MsgType::QuestState:

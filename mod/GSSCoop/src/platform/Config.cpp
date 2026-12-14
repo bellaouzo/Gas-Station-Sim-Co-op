@@ -90,6 +90,8 @@ ProtectMySaves=on
 ShowHud=on
 ; Names above the other players.
 ShowNameTags=on
+; Text chat with the other players (the Chat key, Y by default). With off you neither see nor send lines.
+ShowChat=on
 
 )";
 
@@ -108,6 +110,8 @@ PlayerList=LeftAlt
 WriteState=Shift+F6
 ; Put a marker on what you look at for every player to see. Look at nothing nearby to take it away.
 Mark=MiddleMouse
+; Type to the other players. Enter sends, Esc cancels.
+Chat=Y
 
 )";
 
@@ -320,6 +324,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.protect_client_saves = switch_on(path, L"Game", L"ProtectMySaves", c.protect_client_saves);
     c.show_overlay = switch_on(path, L"Screen", L"ShowHud", c.show_overlay);
     c.name_tags = switch_on(path, L"Screen", L"ShowNameTags", c.name_tags);
+    c.show_chat = switch_on(path, L"Screen", L"ShowChat", c.show_chat);
     read_keys(path, c);
     c.extra_logging = ini_string(path, L"Debug", L"ExtraLogging", c.extra_logging);
     c.hook_probe = switch_on(path, L"Debug", L"LogMoney", c.hook_probe);

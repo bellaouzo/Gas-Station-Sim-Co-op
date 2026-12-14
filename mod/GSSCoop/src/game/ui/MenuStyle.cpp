@@ -91,12 +91,6 @@ constexpr float k_accent_width = 3.f;
 constexpr std::array<float, 4> k_text_padding{13.f, 8.f, 16.f, 8.f}; // FMargin: left, top, right, bottom
 constexpr std::uint8_t k_v_align_center = 2;                         // EVerticalAlignment::VAlign_Center
 
-UObject* make_widget(UObject* tree, const wchar_t* class_path)
-{
-    auto* cls = find_object_as<UClass>(class_path);
-    return tree && cls ? UObjectGlobals::NewObject<UObject>(tree, cls) : nullptr;
-}
-
 template <class T> bool call_with(UObject* obj, const wchar_t* fn, std::string_view param, T value)
 {
     FunctionCall call(obj, fn);
@@ -210,6 +204,12 @@ std::string with_font_size(std::string_view font_text, int size)
     return out.replace(at + 6, end - at - 6, std::to_string(size));
 }
 
+UObject* make_widget(UObject* tree, const wchar_t* class_path)
+{
+    auto* cls = find_object_as<UClass>(class_path);
+    return tree && cls ? UObjectGlobals::NewObject<UObject>(tree, cls) : nullptr;
+}
+
 // Matches the menu's buttons: their font, white text, and the menu's dark fill (MainButtonBgColor is black
 // at 0.15). The focused box takes a hint of the menu's orange highlight.
 void style_code_box(UObject* text_box, UObject* template_button)
@@ -254,6 +254,29 @@ UObject* make_text_box(UObject* tree, UObject* template_button, const wchar_t* h
     set_hint(text_box, hint);
     style_code_box(text_box, template_button);
     return text_box;
+}
+
+void style_hud_text_box(UObject* text_box, int font_size)
+{
+    const auto font = read_text(text_box, "Font");
+    const Linear panel = linear(k_panel);
+    const std::string brush = fill(panel.r, panel.g, panel.b, panel.a);
+    constexpr const char* k_white = "(SpecifiedColor=(R=1.000000,G=1.000000,B=1.000000,A=1.000000),"
+                                    "ColorUseRule=UseColor_Specified)";
+    std::string style = std::format("(BackgroundImageNormal={0},BackgroundImageHovered={0},BackgroundImageFocused={0},"
+                                    "Padding=(Left=12.000000,Top=6.000000,Right=12.000000,Bottom=6.000000),"
+                                    "ForegroundColor={1},BackgroundColor={1}",
+                                    brush, k_white);
+    style += font ? ",Font=" + with_font_size(*font, font_size) + ")" : std::string(")");
+    if (!write_text(text_box, "WidgetStyle", style))
+    {
+        log_warn("chat", "could not restyle the chat box; it keeps the engine's look");
+    }
+    if (font)
+    {
+        write_text(text_box, "Font", with_font_size(*font, font_size));
+    }
+    write_text(text_box, "ForegroundColor", "(R=1.000000,G=1.000000,B=1.000000,A=1.000000)");
 }
 
 UObject* add_menu_text(UObject* tree, UObject* box, UObject* template_button, MenuText kind)

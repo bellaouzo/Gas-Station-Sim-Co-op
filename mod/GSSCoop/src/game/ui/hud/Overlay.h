@@ -1,5 +1,6 @@
 #pragma once
 // The co-op HUD, drawn on the game's HUD canvas. Game thread only.
+#include "ChatPanel.h"
 #include "HudCanvas.h"
 #include "HudFrame.h"
 #include "HudIcons.h"
@@ -55,6 +56,7 @@ class Overlay
     HudIcons m_icons;
     ToastStack m_toasts;
     PlayerList m_list;
+    ChatPanel m_chat;
 };
 
 } // namespace gsscoop::game

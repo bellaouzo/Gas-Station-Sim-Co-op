@@ -199,7 +199,12 @@ void CoopController::request_action(core::ActionId action, core::NetId entity, c
 void CoopController::handle_keys(double now)
 {
     using platform::KeyAction;
-    for (const auto action : m_keys.tick(now))
+    auto actions = m_keys.tick(now);
+    if (m_sync.chat().box_open())
+    {
+        actions.clear(); // the keys are being typed into the chat box
+    }
+    for (const auto action : actions)
     {
         switch (action)
         {
@@ -216,6 +221,9 @@ void CoopController::handle_keys(double now)
             break;
         case KeyAction::Mark:
             m_sync.request_marker();
+            break;
+        case KeyAction::Chat:
+            m_sync.chat().request_open(m_keys.binds()[KeyAction::Chat]);
             break;
         }
     }
@@ -604,6 +612,8 @@ void CoopController::update_ui(double now)
         view.players = m_session->players();
         view.name_tags = m_sync.name_tags();
         view.markers = m_sync.markers(now);
+        view.chat = m_sync.chat().lines(now);
+        view.chat_open = m_sync.chat().box_open();
     }
     else if (now < m_end_notice_until)
     {

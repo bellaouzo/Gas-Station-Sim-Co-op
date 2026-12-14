@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- **Text chat.** Press Y, type a line and press Enter; every player sees it bottom left in your colour, along with who joined and left. Lines fade after a few seconds and come back while you type. The key can be changed on the Co-op keys screen, and `[Screen] ShowChat` turns it off.
 - **The warehouse thief on every screen.** When Dennis robs the host's warehouse, clients get the same note listing what he took, with his laugh, once they are free to read it. Their own game never takes stock a second time. Hosts can send him from Host tools, Customers & events. Protocol 47, so every player needs this build.
 - **Collectible cards.** The five cards hidden around the map are shared: once anyone picks one up it is gone for everyone, in later sessions too, and it goes into the collection of the player who found it. When two players grab the same card, the first one gets it.
 - **Markers.** Press middle mouse to mark what you look at. Every player sees a pin in your colour for 8 seconds, with your name, the distance and what it is: a shelf and its goods, a pump, a car, a customer, trash and more. Off screen it shows at the screen edge. The key can be changed on the Co-op keys screen (`Mark`).

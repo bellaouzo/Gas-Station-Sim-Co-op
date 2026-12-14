@@ -94,7 +94,7 @@ bool Overlay::has_content() const
 {
     const auto& status = m_frame.status;
     return (status.mode != core::UiState::Mode::Off && !status.primary.empty()) || !m_frame.toasts.empty() ||
-           (m_show_tags && !m_frame.name_tags.empty()) || !m_frame.markers.empty() ||
+           (m_show_tags && !m_frame.name_tags.empty()) || !m_frame.markers.empty() || !m_frame.chat.empty() ||
            m_list.rect(m_frame, 0.f).has_value();
 }
 
@@ -166,6 +166,7 @@ void Overlay::draw(HookCall& call)
     }
     const float toasts_top = draw_status_bar(canvas, m_icons, m_frame.status, screen.x, now);
     m_toasts.draw(canvas, m_frame.toasts, toasts_top, screen.x, dt);
+    m_chat.draw(canvas, m_frame, screen.y);
     m_list.draw(canvas, m_icons, m_frame, screen.x);
     if (canvas.failed())
     {

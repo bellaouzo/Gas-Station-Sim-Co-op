@@ -19,9 +19,10 @@ enum class KeyAction
     PlayerList,
     WriteState,
     Mark,
+    Chat,
 };
 
-constexpr std::size_t k_key_action_count = 5;
+constexpr std::size_t k_key_action_count = 6;
 
 struct KeyActionInfo
 {

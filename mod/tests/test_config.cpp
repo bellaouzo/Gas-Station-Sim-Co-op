@@ -54,10 +54,11 @@ TEST(config_reads_readable_switches)
     ini_write(path, L"Sharing", L"ShareMoney", "off");
     ini_write(path, L"Sharing", L"ShareItems", "off");
     ini_write(path, L"Screen", L"ShowNameTags", "no");
+    ini_write(path, L"Screen", L"ShowChat", "off");
     ini_write(path, L"Debug", L"ExtraLogging", "shelves, locks");
     ini_write(path, L"Sharing", L"ShareTime", "nonsense"); // falls back to the default
     const Config c = load_or_create_config(path);
-    CHECK(!c.share_money && !c.share_items && !c.name_tags && c.sync_time);
+    CHECK(!c.share_money && !c.share_items && !c.name_tags && !c.show_chat && c.sync_time);
     CHECK_EQ(c.extra_logging, std::string("shelves, locks"));
 }
 

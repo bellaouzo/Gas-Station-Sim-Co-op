@@ -52,6 +52,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CapsuleOverlap.cpp
     src/core/sync/CarJumps.cpp
     src/core/sync/CarWashSync.cpp
+    src/core/sync/ChatSync.cpp
     src/core/sync/ChartSync.cpp
     src/core/sync/CheckoutFeed.cpp
     src/core/sync/CheckoutView.cpp
@@ -442,6 +443,10 @@ add_library(${TARGET} SHARED
     src/game/ui/SessionUi.cpp
     src/game/ui/WorldsMenu.cpp
 
+    src/game/ui/chat/ChatBox.cpp
+    src/game/ui/chat/ChatShare.cpp
+
+    src/game/ui/hud/ChatPanel.cpp
     src/game/ui/hud/HudCanvas.cpp
     src/game/ui/hud/HudIcons.cpp
     src/game/ui/hud/MarkerTags.cpp
@@ -467,10 +472,10 @@ add_library(${TARGET} SHARED
 # without optimization, which takes about half as long; releases are always GSSCoop.
 get_target_property(_coop_sources ${TARGET} SOURCES)
 add_library(${TARGET}Fast SHARED EXCLUDE_FROM_ALL ${_coop_sources})
-# Unoptimized, the Message variant's code needs more sections than an object file holds by default.
-target_compile_options(${TARGET}Fast PRIVATE /bigobj)
 
 foreach(_coop_target ${TARGET} ${TARGET}Fast)
+    # The Message variant's code needs more sections than an object file holds by default.
+    target_compile_options(${_coop_target} PRIVATE /bigobj)
     target_include_directories(${_coop_target} PRIVATE
         src
         "${PROJECT_SOURCE_DIR}/external/enet/include"
