@@ -15,6 +15,15 @@ struct RawArray
     std::int32_t max;
 };
 
+// FGameplayTagContainer: TArray<FGameplayTag> GameplayTags, then the engine's cached ParentTags. An
+// FGameplayTag is one FName.
+struct RawTagContainer
+{
+    RawArray tags;
+    RawArray parents;
+};
+static_assert(sizeof(RawTagContainer) == 0x20);
+
 // FTransform: FQuat, then FVector translation and scale, each padded to 16 bytes. Identity by default.
 struct alignas(16) RawTransform
 {

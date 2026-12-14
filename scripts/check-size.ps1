@@ -3,9 +3,17 @@
   Check file sizes against docs/CONVENTIONS.md section 2 (non-blank lines).
 .DESCRIPTION
   Exits 1 on any FAIL. Exceptions go in scripts/size-allowlist.txt as "relative/path<TAB>reason".
+  Paths after the options check only those files (relative to the root), as the pre-commit hook does with
+  the staged ones.
 #>
-param([string] $Root = (Join-Path $PSScriptRoot '..'))
+[CmdletBinding(PositionalBinding = $false)]
+param(
+    [string] $Root,
+    [Parameter(ValueFromRemainingArguments = $true)] [string[]] $Paths
+)
 $ErrorActionPreference = 'Stop'
+# An advanced script's parameter defaults can't see $PSScriptRoot in Windows PowerShell 5.1.
+if (-not $Root) { $Root = Join-Path $PSScriptRoot '..' }
 $Root = (Resolve-Path $Root).Path
 
 # @(warn, fail) per extension
@@ -26,7 +34,15 @@ if (Test-Path $allowFile) {
 }
 
 $warn = 0; $fail = 0; $checked = 0
-$files = Get-ChildItem $Root -Recurse -File | Where-Object {
+# The excluded folders are left out before recursing; build/ and external/ hold most of the files.
+$files = if ($PSBoundParameters.ContainsKey('Paths')) {
+    @($Paths | ForEach-Object { Join-Path $Root $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+        ForEach-Object { Get-Item -LiteralPath $_ })
+} else {
+    @(Get-ChildItem $Root -File) + @(Get-ChildItem $Root -Directory | Where-Object { $excludeDirs -notcontains $_.Name } |
+        ForEach-Object { Get-ChildItem $_.FullName -Recurse -File })
+}
+$files = $files | Where-Object {
     $rel = $_.FullName.Substring($Root.Length + 1)
     $top = ($rel -split '[\\/]')[0]
     $limits.ContainsKey($_.Extension.ToLower()) -and ($excludeDirs -notcontains $top)
@@ -34,7 +50,8 @@ $files = Get-ChildItem $Root -Recurse -File | Where-Object {
 foreach ($f in $files) {
     $rel = $f.FullName.Substring($Root.Length + 1).Replace('\', '/')
     $w, $x = $limits[$f.Extension.ToLower()]
-    $n = @(Get-Content $f.FullName | Where-Object { $_.Trim() -ne '' }).Count
+    $n = 0
+    foreach ($line in [IO.File]::ReadAllLines($f.FullName)) { if ($line.Trim() -ne '') { $n++ } }
     $checked++
     if ($allow.ContainsKey($rel)) { continue }
     if ($n -gt $x) { Write-Host ("FAIL  {0,5} > {1,4}  {2}" -f $n, $x, $rel) -ForegroundColor Red; $fail++ }

@@ -30,6 +30,7 @@ constexpr const char* k_system = "mail";
 constexpr std::uint8_t k_show_mail = 14;
 constexpr std::uint8_t k_default_character = 0;
 constexpr std::int32_t k_max_history = 10000;
+constexpr std::int32_t k_max_red_dots = 4096;
 
 // FTimeStruct (GSS2.hpp): Minutes +0, Hours +4, Days +8, TimeOfDay +0xC.
 struct RawTime
@@ -60,8 +61,9 @@ const Prop<RawQuestHistory> k_mail_entry{L"MailStruct", k_history_fields}; // PC
 const Prop<RawArray> k_notifications{L"Notifications"};
 const Prop<std::uint8_t> k_notification_type{L"NotificationType"};
 const Prop<std::uint8_t> k_notification_character{L"SpecialCharacterType"};
-const Prop<RawArray> k_red_dot_tags{L"CurrentRedDotTags"}; // GSS_NewHud
-const Prop<FName> k_red_dot_tag{L"RedDotTag"};             // a mail class's defaults
+// GSS_NewHud
+const Prop<RawTagContainer> k_red_dot_tags{L"CurrentRedDotTags", {{L"GameplayTags", 0x0, sizeof(RawArray)}}};
+const Prop<FName> k_red_dot_tag{L"RedDotTag"}; // a mail class's defaults
 const LayoutTable k_layout{"mail read state", {{L"/Script/GSS2.GSSGameState", {&k_history}}}};
 
 RawArray* history(UObject* game_state)
@@ -311,9 +313,10 @@ bool Mail::clear_notification(double now)
 
 std::string Mail::red_dot_left(const std::vector<std::string>& mails, double now)
 {
-    const RawArray* tags = k_red_dot_tags.ptr(m_cache.find(L"GSS_NewHud", now));
+    const RawTagContainer* container = k_red_dot_tags.ptr(m_cache.find(L"GSS_NewHud", now));
+    const RawArray* tags = container ? &container->tags : nullptr;
     const RawArray* arr = history(m_cache.find(L"GSSGameState", now));
-    if (!tags || !tags->data || !arr)
+    if (!tags || !tags->data || tags->num <= 0 || tags->num > k_max_red_dots || !arr)
     {
         return {};
     }

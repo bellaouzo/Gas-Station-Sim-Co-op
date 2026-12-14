@@ -3,3 +3,4 @@
 *.ini text eol=crlf
 *.dll binary
 *.pdb binary
+scripts/hooks/* text eol=lf

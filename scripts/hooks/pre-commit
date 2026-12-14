@@ -1,0 +1,28 @@
+#!/bin/sh
+# Blocks a commit when a staged file is over its size limit (a check-size.ps1 FAIL); a WARN passes.
+# Turned on by scripts/install-hooks.ps1. git commit --no-verify skips it once.
+# check-size.ps1 reads the working tree copy of each staged file, not the staged blob.
+
+files=$(git -c core.quotepath=off diff --cached --name-only --diff-filter=ACMR | grep -E '\.(cpp|h|hpp|lua|ps1|md)$')
+[ -z "$files" ] && exit 0
+
+if command -v pwsh >/dev/null 2>&1; then
+    ps=pwsh
+elif command -v powershell.exe >/dev/null 2>&1; then
+    ps=powershell.exe
+else
+    echo "pre-commit: no PowerShell found, size check skipped" >&2
+    exit 0
+fi
+
+root=$(git rev-parse --show-toplevel) || exit 1
+set --
+while IFS= read -r f; do
+    set -- "$@" "$f"
+done <<LIST
+$files
+LIST
+
+"$ps" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$root/scripts/check-size.ps1" "$@" && exit 0
+echo "pre-commit: split the file, or allowlist it in scripts/size-allowlist.txt (docs/CONVENTIONS.md section 2)" >&2
+exit 1
