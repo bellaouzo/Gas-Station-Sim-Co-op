@@ -133,6 +133,7 @@ add_executable(GSSCoopTests
     test_layout.cpp
     test_logging.cpp
     test_state_digest.cpp
+    test_level_set.cpp
     test_stats.cpp
     test_chart_sync.cpp
     test_chart_adds.cpp
@@ -277,6 +278,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ServeClaims.cpp"
     "${COOP_SRC}/core/sync/SettleBlend.cpp"
     "${COOP_SRC}/core/sync/StateDigest.cpp"
+    "${COOP_SRC}/core/sync/LevelSet.cpp"
     "${COOP_SRC}/core/sync/NativeStatWatch.cpp"
     "${COOP_SRC}/core/sync/StatCreditBook.cpp"
     "${COOP_SRC}/core/sync/StatsSync.cpp"

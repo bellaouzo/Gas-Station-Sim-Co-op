@@ -1,5 +1,7 @@
 #include "DesyncCheck.h"
 
+#include "core/sync/LevelSet.h"
+#include "game/building/BuildingShare.h"
 #include "game/economy/ClockShare.h"
 #include "game/economy/MoneyShare.h"
 #include "game/engine/EntityRegistry.h"
@@ -49,14 +51,18 @@ std::string details(const core::StateDigest& host, const core::StateDigest& loca
     {
         add(std::format("fuel tank {:.1f} L here, {:.1f} L on the host", local.tank, host.tank));
     }
+    if (parts & part::k_levels)
+    {
+        add(std::format("{} sublevels here, {} on the host", local.levels, host.levels));
+    }
     return out;
 }
 
 } // namespace
 
 DesyncCheck::DesyncCheck(const MoneyShare& money, ClockShare& clock, const ShelfShare& shelves,
-                         const WarehouseShare& warehouse, const FuelTankShare& tank)
-    : m_money(money), m_clock(clock), m_shelves(shelves), m_warehouse(warehouse), m_tank(tank)
+                         const WarehouseShare& warehouse, const FuelTankShare& tank, BuildingShare& building)
+    : m_money(money), m_clock(clock), m_shelves(shelves), m_warehouse(warehouse), m_tank(tank), m_building(building)
 {
 }
 
@@ -67,6 +73,8 @@ void DesyncCheck::routes(SyncRouter& router)
     router.on<core::ResyncRequestMsg>([this](SyncContext& ctx, core::PlayerId from, const core::ResyncRequestMsg& m) {
         on_request(ctx, from, m.parts);
     });
+    router.on<core::LevelSetMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::LevelSetMsg& m) { on_levels(ctx, m); });
 }
 
 void DesyncCheck::start(SyncContext& ctx)
@@ -77,6 +85,7 @@ void DesyncCheck::start(SyncContext& ctx)
     m_every.wait(ctx.now);
     m_checks = 0;
     m_requests = 0;
+    m_levels_logged.clear();
 }
 
 void DesyncCheck::stop()
@@ -131,6 +140,12 @@ core::StateDigest DesyncCheck::gather(SyncContext& ctx)
         d.parts |= part::k_tank;
         d.tank = *level;
     }
+    if (const auto levels = m_building.level_set(ctx.now))
+    {
+        d.parts |= part::k_levels;
+        d.levels = static_cast<std::uint32_t>(levels->size());
+        d.level_hash = core::digest_levels(*levels);
+    }
     return d;
 }
 
@@ -160,8 +175,13 @@ void DesyncCheck::on_digest(SyncContext& ctx, const core::StateDigest& host)
     }
     const core::StateDigest local = gather(ctx);
     const std::uint8_t checked = host.parts & local.parts & ~settling();
-    const auto result = m_tracker.observe(checked, core::compare(host, local) & checked);
+    const std::uint8_t differing = core::compare(host, local) & checked;
+    const auto result = m_tracker.observe(checked, differing);
     ++m_checks;
+    if ((checked & part::k_levels) && !(differing & part::k_levels))
+    {
+        m_levels_logged.clear();
+    }
     if (!result.request)
     {
         return;
@@ -192,10 +212,55 @@ void DesyncCheck::on_request(SyncContext& ctx, core::PlayerId from, std::uint8_t
     log_info(k_system,
              std::format("player {} is out of sync on {}; sending them again", from, core::part_names(parts)));
     ++m_requests;
-    if (m_resync)
+    if (parts & part::k_levels)
     {
-        m_resync(ctx, from, parts);
+        send_levels(ctx, from);
     }
+    if (m_resync && (parts & ~part::k_levels))
+    {
+        m_resync(ctx, from, static_cast<std::uint8_t>(parts & ~part::k_levels));
+    }
+}
+
+void DesyncCheck::send_levels(SyncContext& ctx, core::PlayerId to)
+{
+    auto levels = m_building.level_set(ctx.now);
+    if (!levels || levels->size() > core::k_max_level_set)
+    {
+        log_info(k_system, std::format("can't send player {} the sublevels now ({}); it will ask again", to,
+                                       levels ? "too many" : "the PC screen is open or sublevels aren't shared"));
+        return;
+    }
+    log_info(k_system, std::format("sending player {} the {} sublevels loaded here", to, levels->size()));
+    ctx.out.to_player(to, core::LevelSetMsg{std::move(*levels)});
+}
+
+void DesyncCheck::on_levels(SyncContext& ctx, const core::LevelSetMsg& msg)
+{
+    if (!m_running || m_role != core::Role::Client)
+    {
+        return;
+    }
+    const auto local = m_building.level_set(ctx.now);
+    if (!local)
+    {
+        log_info(k_system, "got the host's sublevels but can't read the ones here now (PC screen open or none "
+                           "found); not comparing them");
+        return;
+    }
+    const core::LevelDiff diff = core::diff_levels(msg.levels, *local);
+    if (diff.empty())
+    {
+        log_info(k_system, std::format("the host's {} sublevels match the ones here now", msg.levels.size()));
+        m_levels_logged.clear();
+        return;
+    }
+    if (std::string text = core::describe(diff); text != m_levels_logged)
+    {
+        log_warn(k_system, std::format("sublevels differ from the host's: {}; changing them to match", text));
+        m_levels_logged = std::move(text);
+    }
+    m_building.follow_levels(core::level_fixes(diff), ctx.now);
 }
 
 void DesyncCheck::dump_state(std::vector<std::string>& out, double) const

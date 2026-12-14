@@ -239,6 +239,8 @@ const char* known_name(MsgType type)
         return "StateDigest";
     case MsgType::ResyncRequest:
         return "ResyncRequest";
+    case MsgType::LevelSet:
+        return "LevelSet";
     case MsgType::TrunkLoot:
         return "TrunkLoot";
     case MsgType::ToolCarry:

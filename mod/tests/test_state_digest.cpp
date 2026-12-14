@@ -22,7 +22,7 @@ namespace
 
 StateDigest full_digest()
 {
-    return StateDigest{part::k_all, 1500.25f, 1440 * 3 + 600, 12, 0x1111, 0x2222, 0x3333, 900.f};
+    return StateDigest{part::k_all, 1500.25f, 1440 * 3 + 600, 12, 0x1111, 0x2222, 0x3333, 900.f, 9, 0x4444};
 }
 
 const std::string k_food = "/Game/Blueprints/Items/Food/Food_1.Food_1_C";
@@ -98,6 +98,12 @@ TEST(compare_finds_each_part)
     d = host;
     d.tank -= 50.f;
     CHECK_EQ(compare(host, d), part::k_tank);
+    d = host;
+    d.level_hash ^= 1;
+    CHECK_EQ(compare(host, d), part::k_levels);
+    d = host;
+    d.levels += 1;
+    CHECK_EQ(compare(host, d), part::k_levels);
 }
 
 TEST(compare_allows_what_updates_in_flight_explain)
@@ -194,6 +200,7 @@ TEST(part_names_lists_the_parts)
     CHECK_EQ(part_names(0), std::string());
     CHECK_EQ(part_names(part::k_money | part::k_shelves), std::string("money, shelves"));
     CHECK_EQ(part_names(part::k_tank), std::string("fuel tank"));
+    CHECK_EQ(part_names(part::k_entities | part::k_levels), std::string("entities, sublevels"));
 }
 
 TEST(digest_messages_round_trip)
@@ -213,6 +220,8 @@ TEST(digest_messages_round_trip)
         CHECK_EQ(m->digest.shelf_hash, d.shelf_hash);
         CHECK_EQ(m->digest.warehouse_hash, d.warehouse_hash);
         CHECK_EQ(m->digest.tank, d.tank);
+        CHECK_EQ(m->digest.levels, d.levels);
+        CHECK_EQ(m->digest.level_hash, d.level_hash);
     }
     const auto req = decode(encode(ResyncRequestMsg{part::k_warehouse}));
     const auto* r = req ? std::get_if<ResyncRequestMsg>(&*req) : nullptr;
@@ -224,12 +233,13 @@ TEST(digest_messages_round_trip)
 TEST(digest_messages_reject_bad_values)
 {
     CHECK(!(ResyncRequestMsg{0}).valid());
-    CHECK(!(ResyncRequestMsg{64}).valid());
+    CHECK((ResyncRequestMsg{part::k_levels}).valid());
+    CHECK(!(ResyncRequestMsg{128}).valid());
     StateDigest d = full_digest();
     d.money = std::numeric_limits<float>::quiet_NaN();
     CHECK(!(StateDigestMsg{d}).valid());
     d = full_digest();
-    d.parts = 64;
+    d.parts = 128;
     CHECK(!(StateDigestMsg{d}).valid());
     CHECK(!decode(encode(ResyncRequestMsg{0})).has_value());
 }
