@@ -60,25 +60,26 @@ struct HoldEntry
     ToolHold hold;
 };
 
-constexpr std::string_view k_broom_loop =
-    "/Game/Assets/Characters/Animations/NPCs/Interactions/Gss_Employee_Broom_Loop_03.Gss_Employee_Broom_Loop_03";
-constexpr std::string_view k_broom_montage =
-    "/Game/Assets/Characters/Animations/NPCs/Interactions/NPC_Employee_Broom_Montage.NPC_Employee_Broom_Montage";
+// How the game's cleaning employees sweep, for each body: the older NPC one, then the newer male and female.
+constexpr BodyAnim k_broom_body[] = {
+    {"/Game/Assets/Characters/Animations/NPCs/Interactions/Gss_Employee_Broom_Loop_03.Gss_Employee_Broom_Loop_03",
+     "/Game/Assets/Characters/Animations/NPCs/Interactions/NPC_Employee_Broom_Montage.NPC_Employee_Broom_Montage"},
+    {"/Game/Assets/Characters/NewBaseMesh/Animations/Employees/Cleaning/"
+     "Ma_EmployeeSwipingFloor_Loop.Ma_EmployeeSwipingFloor_Loop",
+     "/Game/Assets/Characters/NewBaseMesh/Animations/Employees/Cleaning/"
+     "Ma_EmployeeSwippingFloor.Ma_EmployeeSwippingFloor"},
+    {"/Game/Assets/Characters/NewBaseMesh/Female/Animations/Employees/"
+     "Fe_EmployeeSwipingFloor_Loop.Fe_EmployeeSwipingFloor_Loop",
+     "/Game/Assets/Characters/NewBaseMesh/Female/Animations/Employees/"
+     "Fe_EmployeeSwipingFloor_Montage.Fe_EmployeeSwipingFloor_Montage"},
+};
 
 // Guesses from what the tools are, not measured on their meshes. Anything not named here is held as seen.
 const HoldEntry k_holds[] = {
     {"BigTrashBag", {HoldStyle::Upright, {0.f, 0.f, -6.f}, {}, 1.f}},
     {"MoneyBag", {HoldStyle::Upright, {0.f, 0.f, -6.f}, {}, 1.f}},
     {"JerryCan", {HoldStyle::Upright, {0.f, 0.f, -6.f}, {}, 1.f}},
-    {"Broom",
-     {HoldStyle::Upright,
-      {10.f, 0.f, 0.f},
-      {15.f, 0.f, 0.f},
-      0.75f,
-      true,
-      UseMotion::Sweep,
-      k_broom_loop,
-      k_broom_montage}},
+    {"Broom", {HoldStyle::Upright, {10.f, 0.f, 0.f}, {15.f, 0.f, 0.f}, 0.75f, true, UseMotion::Sweep, k_broom_body}},
     {"Shovel", {HoldStyle::Upright, {10.f, 0.f, 0.f}, {15.f, 0.f, 0.f}, 0.75f, true, UseMotion::Dig}},
     {"Plunger", {HoldStyle::Upright, {8.f, 0.f, 0.f}, {10.f, 0.f, 0.f}, 0.8f, true, UseMotion::Pump}},
     {"PaintBrush", {HoldStyle::AsSeen, {}, {}, 1.f, false, UseMotion::Roll}},
