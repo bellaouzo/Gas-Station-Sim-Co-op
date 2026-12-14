@@ -1,5 +1,6 @@
 #pragma once
 // Upgrades rows (building levels) and Unlocks rows (feature tags, decorations, sectors and campers).
+#include "core/Every.h"
 #include "game/building/Buildings.h"
 #include "ToolSet.h"
 
@@ -67,7 +68,7 @@ class BuildingTools final : public ToolSet
     std::vector<Map> m_maps;
     std::vector<Raise> m_raises;
     bool m_maps_loaded{};
-    double m_next_load{};
+    core::Every m_load{5.0};
 };
 
 } // namespace gsscoop::game

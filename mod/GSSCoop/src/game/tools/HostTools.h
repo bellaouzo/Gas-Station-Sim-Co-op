@@ -6,6 +6,7 @@
 #include "CarWashTools.h"
 #include "ChallengeTools.h"
 #include "CheatTools.h"
+#include "core/Every.h"
 #include "core/tools/ToolLog.h"
 #include "CustomerTools.h"
 #include "EconomyTools.h"
@@ -82,7 +83,7 @@ class HostTools
                                     &m_challenges, &m_mail,     &m_cheats,      &m_world,    &m_saves};
     SingletonCache m_singletons;
     core::ToolLog m_log;
-    double m_next_publish{};
+    core::Every m_publish{1.0};
     bool m_was_client{};
 };
 

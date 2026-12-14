@@ -3,6 +3,7 @@
 #include "core/tools/ToolPresets.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <format>
@@ -34,6 +35,8 @@ constexpr TaskKind k_task_kinds[] = {
     {"cheat:bar", "Bar customer", "Needs the bar, maps that have one", 10, "bar customer"},
 };
 
+const Prop<std::int32_t> k_car_limit{L"MaxVehiclesOnMap"}; // UAIManager
+
 UObject* ai_manager(const ToolContext& ctx)
 {
     return field_object(ctx.game_state, L"AIManager");
@@ -41,9 +44,7 @@ UObject* ai_manager(const ToolContext& ctx)
 
 std::optional<int> read_limit(const ToolContext& ctx)
 {
-    const auto* limit = ai_manager(ctx)
-                            ? ai_manager(ctx)->GetValuePtrByPropertyNameInChain<std::int32_t>(STR("MaxVehiclesOnMap"))
-                            : nullptr;
+    const auto limit = k_car_limit.get(ai_manager(ctx));
     return limit ? std::optional<int>(*limit) : std::nullopt;
 }
 

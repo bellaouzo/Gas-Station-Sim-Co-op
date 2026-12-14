@@ -4,7 +4,7 @@
 #include "game/building/MapPurchases.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
-#include "game/engine/RawTypes.h"
+#include "game/engine/Prop.h"
 #include "game/mirror/MirrorTargets.h"
 #include "game/shop/WarehouseShare.h"
 
@@ -38,8 +38,8 @@ constexpr std::uint8_t k_main_car_parts = 3;
 constexpr std::uint8_t k_main_ice_creams = 5;
 
 constexpr std::int32_t k_restock_count = 50;
-constexpr double k_lock_interval = 10.0;
-constexpr double k_load_retry = 5.0;
+
+const Prop<UObject*> k_all_items{L"DTAllItems"}; // AGSSGameState
 
 struct Kind
 {
@@ -103,19 +103,18 @@ void ProductTools::forget()
     m_loaded = false;
     m_inventory.reset();
     m_singletons.clear();
-    m_next_load = 0;
-    m_next_locks = 0;
+    m_load.reset();
+    m_locks.reset();
 }
 
 void ProductTools::load(const ToolContext& ctx)
 {
-    if (m_loaded || ctx.now < m_next_load || !ctx.game_state)
+    if (m_loaded || !ctx.game_state || !m_load.due(ctx.now))
     {
         return;
     }
-    m_next_load = ctx.now + k_load_retry;
-    auto** table = ctx.game_state->GetValuePtrByPropertyNameInChain<UObject*>(STR("DTAllItems"));
-    if (!table || !*table || !is_a(*table, L"DataTable"))
+    UObject* table = k_all_items.get(ctx.game_state).value_or(nullptr);
+    if (!table || !is_a(table, L"DataTable"))
     {
         if (!std::exchange(m_load_logged, true))
         {
@@ -123,7 +122,7 @@ void ProductTools::load(const ToolContext& ctx)
         }
         return;
     }
-    auto* data = static_cast<UDataTable*>(*table);
+    auto* data = static_cast<UDataTable*>(table);
     UScriptStruct* row_struct = data->GetRowStruct();
     if (!row_struct || static_cast<std::size_t>(row_struct->GetPropertiesSize()) < k_row_size)
     {
@@ -168,11 +167,10 @@ void ProductTools::load(const ToolContext& ctx)
 
 void ProductTools::check_locks(const ToolContext& ctx)
 {
-    if (ctx.now < m_next_locks)
+    if (!m_locks.due(ctx.now))
     {
         return;
     }
-    m_next_locks = ctx.now + k_lock_interval;
     UObject* actions = m_singletons.find(L"ActionManagerSubsystem", ctx.now);
     for (auto& p : m_products)
     {
