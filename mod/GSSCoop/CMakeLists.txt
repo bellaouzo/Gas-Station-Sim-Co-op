@@ -85,6 +85,7 @@ add_library(${TARGET} SHARED
     src/core/sync/GarageSync.cpp
     src/core/sync/LiftRestore.cpp
     src/core/sync/GarbageOrder.cpp
+    src/core/sync/PaintingOrder.cpp
     src/core/sync/HammerEditSync.cpp
     src/core/sync/Interpolator.cpp
     src/core/sync/ItemMotion.cpp
@@ -326,6 +327,7 @@ add_library(${TARGET} SHARED
     src/game/maintenance/GarageParts.cpp
     src/game/maintenance/GarageShare.cpp
     src/game/maintenance/GarbageOrders.cpp
+    src/game/maintenance/PaintingOrders.cpp
     src/game/maintenance/LiftScreens.cpp
     src/game/maintenance/Graffiti.cpp
     src/game/maintenance/LitterActors.cpp
