@@ -18,15 +18,17 @@ struct DriveSample
     float target_hold{};
     std::uint8_t flags{};
     float steer{}; // the steering axis, which turns the wheels without moving the vehicle
+    float heat{};  // overheat over its limit, 0 to 1; the boost heats the exhaust while standing still too
 };
 
-// Sends at most every interval, when the pose moved, the arm or the steering moved or the flags changed, and
+// Sends at most every interval, when the pose moved, the arm, steering or heat moved or the flags changed, and
 // again after PoseGate::k_keepalive.
 class DriveGate
 {
   public:
     static constexpr float k_hold_step = 0.01f;
     static constexpr float k_steer_step = 0.05f;
+    static constexpr float k_heat_step = 0.02f;
 
     bool due(double now, double interval, const DriveSample& s);
     void reset() { *this = DriveGate{}; }
@@ -37,6 +39,7 @@ class DriveGate
     float m_hold{};
     float m_target_hold{};
     float m_steer{};
+    float m_heat{};
     std::uint8_t m_flags{};
     bool m_sent{};
 };

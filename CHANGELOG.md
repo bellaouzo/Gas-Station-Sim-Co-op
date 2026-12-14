@@ -9,7 +9,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 ### Added
 - **Hammer roofs, floors and queues for everyone:** a roof, shop or toilet floor, or register queue changed with the hammer changes on every machine, whoever did it, and players who join later get the current ones. Protocol 44 (`RoofLevel`, `FloorMaterial`, `QueuePoints`, actions 193 to 195).
 - **Rudy looks alive for everyone:** players watching someone drive Rudy see its wheels spin and steer, its lights, exhaust and engine sound, the boost, the overheat glow and the engine crash. Protocol 44 (`VehiclePose`).
-- **Players block each other:** you can no longer walk through another player. Cars, items and customers on your screen still pass through them.
+- **Players block each other:** you bump into another player's body as it moves, arms and legs included, instead of walking through them. Cars, items and customers on your screen still pass through them.
 - **Bank loans:** a client can take a loan on the PC's bank tab; the host's game takes it, so the money and debt count once, and the loan's deadline shows for everyone, players who join later too. Protocol 43 (action 181).
 - **Garage repairs in everyone's stats:** a repaired car counts in the player stats of every player who fixed one of its parts, the host only if it fixed one too.
 - **PC economy charts on clients:** the PC's daily economy app shows the host's numbers on every machine, and players who join later get the full history. Protocol 43 (`EconomyDay`, `EconomyDayKeys`).

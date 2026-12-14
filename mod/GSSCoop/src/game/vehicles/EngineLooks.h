@@ -27,7 +27,8 @@ void crash_look(RC::Unreal::UObject* vehicle);
 // EngineFix: clears bEngineCrashed.
 void fix_engine(RC::Unreal::UObject* vehicle);
 // EngineColor: exhaust glow, smoke colour and the heat and spark effects for CurrentOverheat.
-void heat_look(RC::Unreal::UObject* vehicle);
+// Returns the heat over its limit, 0 to 1, or a negative value if the limit can't be read.
+float heat_look(RC::Unreal::UObject* vehicle, float overheat);
 // One step of CoolEngineOnUnposses, which the game runs every 0.1 s after the driver gets out. False once
 // the engine is cold.
 bool cool_engine(RC::Unreal::UObject* vehicle);

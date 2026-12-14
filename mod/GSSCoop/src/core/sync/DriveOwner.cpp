@@ -9,7 +9,8 @@ bool DriveGate::due(double now, double interval, const DriveSample& s)
 {
     const bool changed = !m_sent || std::fabs(s.hold - m_hold) >= k_hold_step ||
                          std::fabs(s.target_hold - m_target_hold) >= k_hold_step ||
-                         std::fabs(s.steer - m_steer) >= k_steer_step || s.flags != m_flags;
+                         std::fabs(s.steer - m_steer) >= k_steer_step || std::fabs(s.heat - m_heat) >= k_heat_step ||
+                         s.flags != m_flags;
     bool send = false;
     if (changed && now - m_last >= interval)
     {
@@ -26,6 +27,7 @@ bool DriveGate::due(double now, double interval, const DriveSample& s)
         m_hold = s.hold;
         m_target_hold = s.target_hold;
         m_steer = s.steer;
+        m_heat = s.heat;
         m_flags = s.flags;
         m_sent = true;
     }

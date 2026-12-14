@@ -167,6 +167,17 @@ TEST(drive_sends_steering_without_moving)
     CHECK(o.sample(0.2, k_step, true, s) == DriveSend::Stream);
 }
 
+TEST(drive_sends_heat_without_moving)
+{
+    DriveOwner o;
+    DriveSample s = at(0);
+    CHECK(o.sample(0.0, k_step, true, s) == DriveSend::Seat);
+    s.heat = 0.01f;
+    CHECK(o.sample(0.1, k_step, true, s) == DriveSend::None);
+    s.heat = 0.3f;
+    CHECK(o.sample(0.2, k_step, true, s) == DriveSend::Stream);
+}
+
 TEST(vehicle_pose_carries_engine_and_wheels)
 {
     VehiclePoseMsg m = pose();

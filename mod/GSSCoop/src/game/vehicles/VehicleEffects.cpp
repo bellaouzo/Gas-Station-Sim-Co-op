@@ -70,7 +70,13 @@ void VehicleEffects::heard(core::NetId id, UObject* vehicle, const core::Vehicle
     if (std::fabs(msg.overheat - s.overheat) > 0.001f)
     {
         s.overheat = msg.overheat;
-        heat_look(vehicle);
+        const float heat = heat_look(vehicle, msg.overheat);
+        if ((heat > 0.4f) != s.hot)
+        {
+            s.hot = !s.hot;
+            log_info(k_system, std::format("{} {} in the other player's hands ({:.0f}% heat)", name_of(vehicle),
+                                           s.hot ? "runs hot" : "cooled down", heat * 100.f));
+        }
     }
     if (!msg.wheels.empty())
     {

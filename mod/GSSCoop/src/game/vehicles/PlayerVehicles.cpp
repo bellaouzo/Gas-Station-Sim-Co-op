@@ -108,6 +108,7 @@ VehicleRead read_vehicle(UObject* vehicle)
     r.right = read_float(vehicle, STR("InputAxisMoveRight"));
     r.fuel = read_float(inventory(vehicle), STR("CurrentFuelCapacity"));
     r.overheat = read_float(vehicle, STR("CurrentOverheat"));
+    r.overheat_limit = read_float(vehicle, STR("OverheatLimit"));
     r.full = bucket_full(vehicle).value_or(false);
     r.pouring = read_bool_property(vehicle, STR("bPlayingEmptyingMontage")).value_or(false);
     r.boost = read_bool_property(vehicle, STR("bIsBoostActive")).value_or(false);
@@ -162,6 +163,8 @@ void write_vehicle(UObject* vehicle, const core::VehiclePoseMsg& msg)
         {
             heat.invoke();
         }
+        // EngineColor reads the field, and the setter may leave a vehicle nobody possesses alone.
+        write_float(vehicle, STR("CurrentOverheat"), msg.overheat);
     }
     const bool full = (msg.flags & core::k_drive_full) != 0;
     if (const auto here = bucket_full(vehicle); here && *here != full)

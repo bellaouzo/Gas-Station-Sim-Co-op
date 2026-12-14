@@ -209,7 +209,8 @@ void VehicleShare::read_mine(double now)
         const std::uint8_t state = (r.full ? core::k_drive_full : 0) | (driving ? core::k_drive_seated : 0) |
                                    (r.pouring ? core::k_drive_pouring : 0) | (r.boost ? core::k_drive_boost : 0) |
                                    (r.crashed ? core::k_drive_crashed : 0);
-        const core::DriveSample sample{r.pos, r.rot, r.hold, r.target_hold, state, r.right};
+        const float heat = r.overheat_limit > 0.f ? r.overheat / r.overheat_limit : 0.f;
+        const core::DriveSample sample{r.pos, r.rot, r.hold, r.target_hold, state, r.right, heat};
         if (m_reset_pending && !driving)
         {
             owner.moved(now, sample);

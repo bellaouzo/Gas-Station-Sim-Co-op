@@ -419,6 +419,11 @@ UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, Puppet& p, co
     {
         log_warn("game", std::format("could not set up collision for '{}'; players walk through them", p.name));
     }
+    else
+    {
+        log_info("game", std::format("'{}' blocks other players with {}", p.name,
+                                     p.collision.on_mesh() ? "its body's shape" : "a capsule as wide as its body"));
+    }
     // Without a controller the movement component would zero the velocity the animation reads.
     if (UObject* movement = field_object(actor, STR("CharacterMovement")))
     {

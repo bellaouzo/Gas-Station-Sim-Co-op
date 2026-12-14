@@ -160,9 +160,21 @@ void fix_engine(UObject* vehicle)
     call(vehicle, STR("EngineFix"));
 }
 
-void heat_look(UObject* vehicle)
+float heat_look(UObject* vehicle, float overheat)
 {
     call(vehicle, STR("EngineColor"));
+    // The exhaust glow and heat haze EngineColor sets (ubergraph 27997-28829), written here as well so they show
+    // even if that event does nothing on a vehicle nobody possesses.
+    const float limit = read_float(vehicle, STR("OverheatLimit"));
+    if (limit <= 0.f)
+    {
+        return -1.f;
+    }
+    const float heat = overheat / limit;
+    material_scalar(part(vehicle, STR("ExhaustGlowMaterial")), STR("Exhaust Temperature"), heat);
+    set_active(part(vehicle, STR("Heat1")), heat * 10.f > 4.f);
+    set_active(part(vehicle, STR("Heat2")), heat * 10.f > 4.f);
+    return heat;
 }
 
 bool cool_engine(UObject* vehicle)
