@@ -16,6 +16,9 @@ class Interpolator
 
     // Out-of-order or duplicate snapshots (by seq) are dropped.
     void push(const PlayerTransform& snapshot, double local_time);
+    // The sender jumped to snapshot: older snapshots are dropped, so it is shown there at once instead of
+    // sliding across. Newer ones already pushed are kept.
+    void cut(const PlayerTransform& snapshot, double local_time);
 
     // Pose to show at local_time, or nullopt before the first snapshot.
     std::optional<Pose> sample(double local_time) const;

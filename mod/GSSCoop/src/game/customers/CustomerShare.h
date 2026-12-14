@@ -5,6 +5,7 @@
 #include "core/Every.h"
 #include "core/protocol/CustomerMessages.h"
 #include "core/protocol/MessageList.h"
+#include "core/sync/CarJumps.h"
 #include "core/sync/CustomerRoster.h"
 #include "core/sync/CustomerTasks.h"
 #include "core/sync/ItemMotion.h"
@@ -76,6 +77,8 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     void on_spawn(const core::CustomerSpawnMsg& spawn);               // client
     void on_gone(core::NetId id);                                     // client
     void on_transforms(const core::AiTransformsMsg& msg, double now); // client
+    void on_snap(const core::AiSnapMsg& msg, double now);             // client
+    void on_teleport(RC::Unreal::UObject* movement);                  // host
     void on_anim(const core::CustomerAnimMsg& anim);                  // client
     void on_montage(const core::CustomerMontageMsg& montage);         // client
     void on_task(const core::CustomerTaskMsg& task);                  // client
@@ -99,6 +102,7 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     TaskArrivals m_arrivals;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors; // host only
     std::map<core::NetId, SentPose> m_sent; // host: the pose and flags clients last got
+    core::CarJumps m_jumps;                 // host
     core::MessageList m_outgoing;
     std::function<core::NetId(core::EntityHandle)> m_other_id;
     std::set<std::string> m_montages_seen; // host, for the first-time log line

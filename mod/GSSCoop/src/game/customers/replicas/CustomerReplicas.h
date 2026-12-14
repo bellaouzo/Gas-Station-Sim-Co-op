@@ -21,6 +21,7 @@ class CustomerReplicas
     void clear();
 
     void push(const core::AiTransformsMsg& msg, double now);
+    void snap(const core::AiSnapMsg& msg, double now) { m_cars.snap(msg, now); }
     void play(const core::CustomerAnimMsg& anim);
     void play_montage(const core::CustomerMontageMsg& montage);
     // Also removes this game's own customers, which would stand under the replicas: every second at

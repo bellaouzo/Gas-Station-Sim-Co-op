@@ -127,6 +127,7 @@ enum class MsgType : std::uint8_t
     RoofLevel = 235,
     FloorMaterial = 236,
     QueuePoints = 237,
+    AiSnap = 239,
     PieceSpawn = 240,
     PieceMove = 241,
     PieceGone = 242,

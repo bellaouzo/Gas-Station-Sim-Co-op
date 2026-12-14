@@ -355,3 +355,61 @@ TEST(interp_added_delay_is_capped)
     }
     CHECK_NEAR(interp.delay_at(20.0), 0.2, 1e-9);
 }
+
+TEST(interp_slides_across_a_jump_without_a_cut)
+{
+    // why cut() exists: a car still at 0 that jumps 5000 cm is shown part way between
+    Interpolator interp(0.1, 0.25);
+    interp.push(snap(1, 0.0, 0.0f), 0.0);
+    interp.push(snap(2, 1.0, 0.0f), 1.0);
+    interp.push(snap(3, 1.05, 5000.0f), 1.05);
+    const float x = x_at(interp, 1.125);
+    CHECK(x > 100.0f && x < 4900.0f);
+}
+
+TEST(interp_cut_shows_the_jump_at_once)
+{
+    Interpolator interp(0.1, 0.25);
+    interp.push(snap(1, 0.0, 0.0f), 0.0);
+    interp.push(snap(2, 1.0, 0.0f), 1.0);
+    CHECK_NEAR(x_at(interp, 1.05), 0.0, k_eps);
+    interp.cut(snap(3, 1.05, 5000.0f), 1.05);
+    for (double t = 1.05; t < 1.3; t += k_frame)
+    {
+        CHECK_NEAR(x_at(interp, t), 5000.0, k_eps);
+    }
+}
+
+TEST(interp_cut_after_its_pose_came_unreliably)
+{
+    Interpolator interp(0.1, 0.25);
+    interp.push(snap(1, 0.0, 0.0f), 0.0);
+    interp.push(snap(2, 1.0, 0.0f), 1.0);
+    interp.push(snap(3, 1.05, 5000.0f), 1.05);
+    interp.cut(snap(3, 1.05, 5000.0f), 1.06);
+    CHECK_NEAR(x_at(interp, 1.06), 5000.0, k_eps);
+    interp.push(snap(3, 1.05, 5000.0f), 1.07); // a duplicate is still dropped
+    CHECK_NEAR(x_at(interp, 1.07), 5000.0, k_eps);
+}
+
+TEST(interp_cut_keeps_newer_poses_and_drops_late_older_ones)
+{
+    Interpolator interp(0.1, 0.25);
+    interp.push(snap(1, 0.0, 0.0f), 0.0);
+    interp.push(snap(2, 1.0, 0.0f), 1.0);
+    interp.push(snap(4, 1.1, 5100.0f), 1.1); // the snap pose itself (seq 3) was lost
+    interp.cut(snap(3, 1.05, 5000.0f), 1.12);
+    CHECK_NEAR(x_at(interp, 1.12), 5000.0, k_eps);
+    CHECK_NEAR(x_at(interp, 1.175), 5050.0, k_eps); // between seq 3 and 4
+    interp.push(snap(2, 1.0, 0.0f), 1.18);          // late and older: ignored
+    CHECK_NEAR(x_at(interp, 1.2), 5100.0, k_eps);
+}
+
+TEST(interp_cut_on_an_empty_interpolator)
+{
+    Interpolator interp(0.1, 0.25);
+    interp.cut(snap(7, 3.0, 42.0f), 10.0);
+    CHECK_NEAR(x_at(interp, 10.0), 42.0, k_eps);
+    interp.push(snap(8, 3.05, 52.0f), 10.05);
+    CHECK_NEAR(x_at(interp, 10.125), 47.0, k_eps);
+}

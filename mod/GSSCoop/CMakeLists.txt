@@ -44,6 +44,7 @@ add_library(${TARGET} SHARED
     src/core/sync/BuildingSync.cpp
     src/core/sync/ChallengeSync.cpp
     src/core/sync/CapsuleOverlap.cpp
+    src/core/sync/CarJumps.cpp
     src/core/sync/CarWashSync.cpp
     src/core/sync/ChartSync.cpp
     src/core/sync/CheckoutFeed.cpp

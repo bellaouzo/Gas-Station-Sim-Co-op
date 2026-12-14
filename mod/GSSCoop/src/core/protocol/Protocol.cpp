@@ -95,18 +95,33 @@ DlcDiff diff_dlcs(const std::vector<std::uint32_t>& host, const std::vector<std:
     return diff;
 }
 
-std::vector<AiTransformsMsg> split_transforms(const AiTransformsMsg& msg)
+namespace
 {
-    std::vector<AiTransformsMsg> parts;
+
+template <class Msg> std::vector<Msg> split_poses(const Msg& msg)
+{
+    std::vector<Msg> parts;
     for (std::size_t i = 0; i < msg.poses.size(); i += k_max_poses_per_packet)
     {
         const std::size_t end = std::min(msg.poses.size(), i + k_max_poses_per_packet);
-        AiTransformsMsg part{msg.seq, msg.time, {}};
+        Msg part{msg.seq, msg.time, {}};
         part.poses.assign(msg.poses.begin() + static_cast<std::ptrdiff_t>(i),
                           msg.poses.begin() + static_cast<std::ptrdiff_t>(end));
         parts.push_back(std::move(part));
     }
     return parts;
+}
+
+} // namespace
+
+std::vector<AiTransformsMsg> split_transforms(const AiTransformsMsg& msg)
+{
+    return split_poses(msg);
+}
+
+std::vector<AiSnapMsg> split_snaps(const AiSnapMsg& msg)
+{
+    return split_poses(msg);
 }
 
 namespace

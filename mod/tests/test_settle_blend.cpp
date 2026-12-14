@@ -97,3 +97,13 @@ TEST(settle_waits_for_the_next_jump)
     CHECK_NEAR(first.pos.x, 30.f, 1e-4);
     CHECK_NEAR(blend.started_jump(), 30.f, 1e-3);
 }
+
+TEST(settle_reset_shows_a_teleport_as_it_comes)
+{
+    SettleBlend blend;
+    hold(blend, 0.f, 0.0, 1.0);
+    blend.reset();
+    CHECK_NEAR(blend.apply(at(300.f), at(300.f), 1.0).pos.x, 300.f, 1e-4);
+    CHECK_NEAR(blend.started_jump(), 0.f, 1e-6);
+    CHECK_NEAR(blend.apply(at(300.f), at(300.f), 1.1).pos.x, 300.f, 1e-4);
+}

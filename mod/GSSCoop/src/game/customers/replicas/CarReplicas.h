@@ -31,6 +31,8 @@ class CarReplicas
     void add(const core::CustomerSpawnMsg& spawn);
     void remove(core::NetId id);
     void push(const core::AiTransformsMsg& msg, double now);
+    // Places each car at its pose at once: the host's game jumped it there.
+    void snap(const core::AiSnapMsg& msg, double now);
     // Spawns at most spawn_budget missing cars and takes what it used off it.
     void update(RC::Unreal::UWorld* world, double now, int& spawn_budget);
     void clear();

@@ -5,6 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 
+#include <cmath>
 #include <format>
 #include <Unreal/UObject.hpp>
 #include <Unreal/World.hpp>
@@ -85,6 +86,32 @@ void CarReplicas::push(const core::AiTransformsMsg& msg, double now)
             t.pose.rot = p.rot;
             it->second.interp.push(t, now);
         }
+    }
+}
+
+void CarReplicas::snap(const core::AiSnapMsg& msg, double now)
+{
+    for (const auto& p : msg.poses)
+    {
+        const auto it = m_cars.find(p.id);
+        if (it == m_cars.end())
+        {
+            continue;
+        }
+        Car& car = it->second;
+        const core::Vec3 from = car.interp.sample(now).value_or(car.start).pos;
+        const float dx = p.pos.x - from.x;
+        const float dy = p.pos.y - from.y;
+        const float dz = p.pos.z - from.z;
+        core::PlayerTransform t;
+        t.seq = msg.seq;
+        t.time = msg.time;
+        t.pose.pos = p.pos;
+        t.pose.rot = p.rot;
+        car.interp.cut(t, now);
+        car.settle.reset();
+        log_info(k_system, std::format("car {} jumped {:.0f} cm on the host; placed there at once", p.id,
+                                       std::sqrt(dx * dx + dy * dy + dz * dz)));
     }
 }
 
