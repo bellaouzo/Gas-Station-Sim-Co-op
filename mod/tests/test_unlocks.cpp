@@ -109,6 +109,14 @@ TEST(unlocks_building_levels_give_their_upgrade_tags)
     CHECK(building_unlocks("Airport_BP_C", 3).gameplay.empty());
 }
 
+TEST(unlocks_gas_station_tops_out_at_its_tech_tree_level)
+{
+    CHECK_EQ(building_top_level("Gas_Station_1_BP_C", 3), 5);
+    CHECK_EQ(building_top_level("Gas_Station_1_BP_C", 7), 7);
+    CHECK_EQ(building_top_level("CarWash_Building_BP_C", 5), 5);
+    CHECK_EQ(building_top_level("WareHouse_C", 3), 3);
+}
+
 TEST(unlocks_tool_presets)
 {
     const auto wash = car_wash_unlocks();

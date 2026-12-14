@@ -18,6 +18,10 @@ struct UnlockSet
 // for a building the mod knows no tags for.
 UnlockSet building_unlocks(std::string_view building_class, int level);
 
+// The highest level a building reaches. The tech tree takes the gas station to 5 (TA_GasStation_01 to 04, quest
+// 77), past its MaxActorLevel of 3; other buildings stop at their MaxActorLevel.
+int building_top_level(std::string_view building_class, int max_actor_level);
+
 // The car wash station, lever and pistol, as at car wash level 2.
 UnlockSet car_wash_unlocks();
 // The workshop at level 1: its upgrade tag, the car lifts and the car parts tab.

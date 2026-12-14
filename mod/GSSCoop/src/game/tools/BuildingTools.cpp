@@ -35,15 +35,20 @@ const Prop<std::int32_t> k_max_level{L"MaxActorLevel"};
 constexpr double k_step_gap = 3.0;
 constexpr double k_settle = 2.5;
 
-std::optional<std::int32_t> max_level(UObject* building)
-{
-    return k_max_level.get(building);
-}
-
 std::string class_name(UObject* obj)
 {
     UObject* cls = obj ? static_cast<UObject*>(obj->GetClassPrivate()) : nullptr;
     return cls ? narrow(cls->GetName()) : std::string();
+}
+
+std::optional<std::int32_t> max_level(UObject* building)
+{
+    const auto read = k_max_level.get(building);
+    if (!read)
+    {
+        return std::nullopt;
+    }
+    return core::building_top_level(class_name(building), *read);
 }
 
 // The employee homes (campers) in GSSWorldSettings.CampersData, in its order.

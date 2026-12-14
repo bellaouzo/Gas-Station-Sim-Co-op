@@ -35,7 +35,7 @@ The search box matches names and descriptions, and initials ("ast" finds "Automa
 
 ### Upgrades (`BuildingTools`)
 
-- **One row per building** (Gas Station 1, Car Wash Building, Garage, Warehouse, ...): raises it one level at a time through the game's own upgrade, up to the amount. Clients follow through the building sync.
+- **One row per building** (Gas Station 1, Car Wash Building, Garage, Warehouse, ...): raises it one level at a time through the game's own upgrade, up to the amount. Clients follow through the building sync. The gas station goes to level 5, as the tech tree takes it, though the game stores 3 as its top level.
 
 ### Unlocks
 

@@ -97,6 +97,15 @@ UnlockSet building_unlocks(std::string_view building_class, int level)
     return out;
 }
 
+int building_top_level(std::string_view building_class, int max_actor_level)
+{
+    constexpr int k_gas_station_top = 5;
+    const std::string name = lower(building_class);
+    const bool gas_station =
+        name.find("gas_station") != std::string::npos || name.find("gasstation") != std::string::npos;
+    return gas_station ? std::max(max_actor_level, k_gas_station_top) : max_actor_level;
+}
+
 UnlockSet car_wash_unlocks()
 {
     return building_unlocks("CarWash_Building_BP_C", 2);
