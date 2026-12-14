@@ -176,7 +176,7 @@ TEST(dump_text_stock_and_actions)
 {
     StockReplica stock;
     stock.observe(4, {{"/Game/Cola.Cola_C", 5}});
-    stock.set_stock(4, "/Game/Cola.Cola_C", 3);
+    stock.set_stock(4, "/Game/Cola.Cola_C", 3, 0);
     stock.set_contents(9, {{"/Game/Chips.Chips_C", 2}});
     const auto lines = stock.describe("shelf");
     CHECK(has_line(lines, "shelf 4: Cola_C=5"));

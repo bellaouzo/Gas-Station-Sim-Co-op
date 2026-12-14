@@ -31,7 +31,8 @@ const Hook::FCallbackOptions k_options{false, false, STR("GSSCoop"), STR("HookRe
 HookRegistry* g_registry = nullptr;
 
 int g_own_work = 0;
-double g_now = 0.0;    // the last tick's, for the callbacks
+double g_now = 0.0; // the last tick's, for the callbacks
+std::uint64_t g_frame = 0;
 int g_timed_depth = 0; // a callback can call a hooked function itself; only the outer one adds to the frame
 double g_frame_seconds = 0.0;
 std::uint64_t g_checked = 0;
@@ -332,8 +333,14 @@ std::optional<core::HookId> HookRegistry::add(std::string_view path, std::string
     return id;
 }
 
+std::uint64_t HookRegistry::frame()
+{
+    return g_frame;
+}
+
 void HookRegistry::tick(double now)
 {
+    ++g_frame;
     m_now = now;
     g_now = now;
     if (std::exchange(m_detach_pending, false))

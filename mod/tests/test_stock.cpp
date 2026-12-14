@@ -75,10 +75,12 @@ TEST(stock_warehouse_messages_roundtrip_and_reject_bad_values)
     CHECK(c.items.size() == 2 && c.items[1].item == k_soda && c.items[1].amount == 12);
     CHECK(decode(encode(WarehouseContentsMsg{})).has_value()); // an empty warehouse is valid
 
-    const auto stock = decode(encode(WarehouseStockMsg{k_food, 7}));
+    const auto stock = decode(encode(WarehouseStockMsg{k_food, 7, 2, 40}));
     CHECK(stock && std::get<WarehouseStockMsg>(*stock).amount == 7);
-    const auto delta = decode(encode(WarehouseDeltaMsg{k_food, -5}));
+    CHECK(std::get<WarehouseStockMsg>(*stock).by == 2 && std::get<WarehouseStockMsg>(*stock).seq == 40);
+    const auto delta = decode(encode(WarehouseDeltaMsg{k_food, -5, 40}));
     CHECK(delta && std::get<WarehouseDeltaMsg>(*delta).delta == -5);
+    CHECK(std::get<WarehouseDeltaMsg>(*delta).seq == 40);
     CHECK(!decode(encode(WarehouseDeltaMsg{k_food, 0})).has_value());
     CHECK(!decode(encode(WarehouseStockMsg{"", 3})).has_value());
 }
@@ -105,8 +107,10 @@ TEST(stock_messages_roundtrip_and_reject_bad_values)
     const auto& m = std::get<ShelfContentsMsg>(*back);
     CHECK(m.shelf == 12 && m.items.size() == 2 && m.items[0].item == k_food && m.items[0].amount == 4);
 
-    const auto delta = decode(encode(ShelfDeltaMsg{12, k_food, -3}));
-    CHECK(delta && std::get<ShelfDeltaMsg>(*delta).delta == -3);
+    const auto delta = decode(encode(ShelfDeltaMsg{12, k_food, -3, 9}));
+    CHECK(delta && std::get<ShelfDeltaMsg>(*delta).delta == -3 && std::get<ShelfDeltaMsg>(*delta).seq == 9);
+    const auto stock = decode(encode(ShelfStockMsg{12, k_food, 5, 3, 9}));
+    CHECK(stock && std::get<ShelfStockMsg>(*stock).by == 3 && std::get<ShelfStockMsg>(*stock).seq == 9);
     CHECK(!decode(encode(ShelfDeltaMsg{12, k_food, 0})).has_value());
     CHECK(!decode(encode(ShelfStockMsg{12, k_food, -1})).has_value());
     CHECK(!decode(encode(ShelfStockMsg{k_no_entity, k_food, 1})).has_value());

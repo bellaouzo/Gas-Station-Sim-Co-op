@@ -6,6 +6,7 @@
 #include "game/SyncSystem.h"
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -46,7 +47,7 @@ class WarehouseShare final : public SyncSystem
   private:
     void on_delta(SyncContext& ctx, core::PlayerId from, const core::WarehouseDeltaMsg& d); // host
     void on_contents(const core::WarehouseContentsMsg& contents);                           // client
-    void on_stock(const core::WarehouseStockMsg& stock);                                    // client
+    void on_stock(SyncContext& ctx, const core::WarehouseStockMsg& stock);                  // client
 
     RC::Unreal::UObject* inventory(double now);
     core::StockCounts read(RC::Unreal::UObject* inventory);
@@ -62,8 +63,9 @@ class WarehouseShare final : public SyncSystem
     bool m_owner_logged{};
     CachedObject m_inventory;
     std::set<std::string> m_failed_logged;
-    // host: deltas that arrived while the warehouse couldn't be found; each sender gets the real count later
-    std::set<std::pair<core::PlayerId, std::string>> m_owed;
+    // host: deltas that arrived while the warehouse couldn't be found; each sender gets the real count later,
+    // answering its newest one
+    std::map<std::pair<core::PlayerId, std::string>, std::uint32_t> m_owed;
 };
 
 // The inventory the warehouse racks show, or null. Searches every rack; cache the result.

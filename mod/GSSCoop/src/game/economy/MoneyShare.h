@@ -6,6 +6,12 @@
 
 #include <optional>
 
+namespace gsscoop::core
+{
+struct MoneyDeltaMsg;
+struct MoneyStateMsg;
+} // namespace gsscoop::core
+
 namespace gsscoop::game
 {
 
@@ -27,14 +33,15 @@ class MoneyShare final : public SyncSystem
     bool holding() const { return m_sync.held().has_value(); }
 
   private:
-    void on_delta(SyncContext& ctx, core::PlayerId from, float delta); // host
-    void on_state(SyncContext& ctx, float balance);                    // client
+    void on_delta(SyncContext& ctx, core::PlayerId from, const core::MoneyDeltaMsg& msg); // host
+    void on_state(SyncContext& ctx, const core::MoneyStateMsg& msg);                      // client
     void apply_state(SyncContext& ctx, float balance, float local, double now);
     void send_delta(SyncContext& ctx, float delta); // client
 
     Wallet m_wallet;
     core::MoneySync m_sync;
     core::EchoGuard m_echo;
+    core::ChangeSeq m_seq;
     bool m_unreadable{}; // the held balance waits for the wallet, not for an answer
     bool m_first_state{true};
     bool m_watching{};

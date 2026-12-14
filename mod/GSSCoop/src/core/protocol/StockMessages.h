@@ -42,6 +42,7 @@ struct ShelfContentsMsg
     bool valid() const { return shelf != k_no_entity; }
 };
 
+// by and seq name the delta this count answers; k_no_player and 0 when the host changed it itself.
 struct ShelfStockMsg
 {
     static constexpr MsgType k_type = MsgType::ShelfStock;
@@ -49,8 +50,11 @@ struct ShelfStockMsg
     NetId shelf{k_no_entity};
     std::string item;
     std::int32_t amount{};
+    PlayerId by{k_no_player};
+    std::uint32_t seq{};
 
-    static constexpr auto k_fields = std::tuple{&ShelfStockMsg::shelf, &ShelfStockMsg::item, &ShelfStockMsg::amount};
+    static constexpr auto k_fields = std::tuple{&ShelfStockMsg::shelf, &ShelfStockMsg::item, &ShelfStockMsg::amount,
+                                                &ShelfStockMsg::by, &ShelfStockMsg::seq};
     bool valid() const { return shelf != k_no_entity && !item.empty() && amount >= 0; }
 };
 
@@ -61,8 +65,10 @@ struct ShelfDeltaMsg
     NetId shelf{k_no_entity};
     std::string item;
     std::int32_t delta{};
+    std::uint32_t seq{}; // the sender's number for this change, echoed in the answer
 
-    static constexpr auto k_fields = std::tuple{&ShelfDeltaMsg::shelf, &ShelfDeltaMsg::item, &ShelfDeltaMsg::delta};
+    static constexpr auto k_fields =
+        std::tuple{&ShelfDeltaMsg::shelf, &ShelfDeltaMsg::item, &ShelfDeltaMsg::delta, &ShelfDeltaMsg::seq};
     bool valid() const { return shelf != k_no_entity && !item.empty() && plausible_delta(delta); }
 };
 
@@ -83,8 +89,11 @@ struct WarehouseStockMsg
     static constexpr Direction k_dir = Direction::ToClient;
     std::string item;
     std::int32_t amount{};
+    PlayerId by{k_no_player};
+    std::uint32_t seq{};
 
-    static constexpr auto k_fields = std::tuple{&WarehouseStockMsg::item, &WarehouseStockMsg::amount};
+    static constexpr auto k_fields = std::tuple{&WarehouseStockMsg::item, &WarehouseStockMsg::amount,
+                                                &WarehouseStockMsg::by, &WarehouseStockMsg::seq};
     bool valid() const { return !item.empty() && amount >= 0; }
 };
 
@@ -94,8 +103,10 @@ struct WarehouseDeltaMsg
     static constexpr Direction k_dir = Direction::ToHost;
     std::string item;
     std::int32_t delta{};
+    std::uint32_t seq{};
 
-    static constexpr auto k_fields = std::tuple{&WarehouseDeltaMsg::item, &WarehouseDeltaMsg::delta};
+    static constexpr auto k_fields =
+        std::tuple{&WarehouseDeltaMsg::item, &WarehouseDeltaMsg::delta, &WarehouseDeltaMsg::seq};
     bool valid() const { return !item.empty() && plausible_delta(delta); }
 };
 

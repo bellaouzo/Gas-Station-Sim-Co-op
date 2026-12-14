@@ -164,6 +164,8 @@ class HookRegistry
     std::optional<core::HookId> block_overrides(std::string_view path, std::string_view system, BlockFn fn);
 
     void tick(double now);
+    // Counts tick() calls, once a frame outside any game call; for core::CallDepth.
+    static std::uint64_t frame();
     // Drops every Blueprint hook, so each is looked up again on the next tick. Call before a map load:
     // the functions about to be unloaded can have their addresses reused by the new map's.
     void detach_blueprint();

@@ -100,10 +100,11 @@ TEST(money_client_watches_its_wallet_only_after_welcome)
 
 TEST(money_messages_roundtrip_and_reject_non_finite)
 {
-    const auto s = decode(encode(MoneyStateMsg{1234.5f}));
+    const auto s = decode(encode(MoneyStateMsg{1234.5f, 2, 17}));
     CHECK(s && std::get<MoneyStateMsg>(*s).balance == 1234.5f);
-    const auto d = decode(encode(MoneyDeltaMsg{-12.25f}));
-    CHECK(d && std::get<MoneyDeltaMsg>(*d).delta == -12.25f);
+    CHECK(std::get<MoneyStateMsg>(*s).by == 2 && std::get<MoneyStateMsg>(*s).seq == 17);
+    const auto d = decode(encode(MoneyDeltaMsg{-12.25f, 17}));
+    CHECK(d && std::get<MoneyDeltaMsg>(*d).delta == -12.25f && std::get<MoneyDeltaMsg>(*d).seq == 17);
     CHECK(!decode(encode(MoneyDeltaMsg{std::numeric_limits<float>::infinity()})).has_value());
 }
 

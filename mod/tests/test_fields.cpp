@@ -136,8 +136,15 @@ TEST(fields_every_message_round_trips)
 // The layouts the hand-written codecs used before the field lists; these must never change silently.
 TEST(fields_match_the_old_byte_layout)
 {
-    CHECK_EQ(encode(MoneyStateMsg{12.5f}), golden(MsgType::MoneyState, [](auto& w) { w.f32(12.5f); }));
-    CHECK_EQ(encode(MoneyDeltaMsg{-3.f}), golden(MsgType::MoneyDelta, [](auto& w) { w.f32(-3.f); }));
+    CHECK_EQ(encode(MoneyStateMsg{12.5f, 2, 6}), golden(MsgType::MoneyState, [](auto& w) {
+                 w.f32(12.5f);
+                 w.u8(2);
+                 w.u32(6);
+             }));
+    CHECK_EQ(encode(MoneyDeltaMsg{-3.f, 6}), golden(MsgType::MoneyDelta, [](auto& w) {
+                 w.f32(-3.f);
+                 w.u32(6);
+             }));
     CHECK_EQ(encode(TimeSyncMsg{40, 13, 5, 0.5f, 7.f, 8.f}), golden(MsgType::TimeSync, [](auto& w) {
                  w.u32(40);
                  w.u8(13);
@@ -155,28 +162,34 @@ TEST(fields_match_the_old_byte_layout)
                  w.str("B");
                  w.u32(0);
              }));
-    CHECK_EQ(encode(ShelfStockMsg{9, "A", 4}), golden(MsgType::ShelfStock, [](auto& w) {
+    CHECK_EQ(encode(ShelfStockMsg{9, "A", 4, 3, 11}), golden(MsgType::ShelfStock, [](auto& w) {
                  w.u32(9);
                  w.str("A");
                  w.u32(4);
+                 w.u8(3);
+                 w.u32(11);
              }));
-    CHECK_EQ(encode(ShelfDeltaMsg{9, "A", -2}), golden(MsgType::ShelfDelta, [](auto& w) {
+    CHECK_EQ(encode(ShelfDeltaMsg{9, "A", -2, 11}), golden(MsgType::ShelfDelta, [](auto& w) {
                  w.u32(9);
                  w.str("A");
                  w.u32(static_cast<std::uint32_t>(-2));
+                 w.u32(11);
              }));
     CHECK_EQ(encode(WarehouseContentsMsg{{ShelfItem{"C", 3}}}), golden(MsgType::WarehouseContents, [](auto& w) {
                  w.u16(1);
                  w.str("C");
                  w.u32(3);
              }));
-    CHECK_EQ(encode(WarehouseStockMsg{"C", 3}), golden(MsgType::WarehouseStock, [](auto& w) {
+    CHECK_EQ(encode(WarehouseStockMsg{"C", 3, 2, 12}), golden(MsgType::WarehouseStock, [](auto& w) {
                  w.str("C");
                  w.u32(3);
+                 w.u8(2);
+                 w.u32(12);
              }));
-    CHECK_EQ(encode(WarehouseDeltaMsg{"C", -1}), golden(MsgType::WarehouseDelta, [](auto& w) {
+    CHECK_EQ(encode(WarehouseDeltaMsg{"C", -1, 12}), golden(MsgType::WarehouseDelta, [](auto& w) {
                  w.str("C");
                  w.u32(static_cast<std::uint32_t>(-1));
+                 w.u32(12);
              }));
     CHECK_EQ(encode(LockClaimMsg{5}), golden(MsgType::LockClaim, [](auto& w) { w.u32(5); }));
     CHECK_EQ(encode(LockReleaseMsg{5}), golden(MsgType::LockRelease, [](auto& w) { w.u32(5); }));

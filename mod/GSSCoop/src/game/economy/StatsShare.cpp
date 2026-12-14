@@ -85,13 +85,8 @@ void StatsShare::install(HookRegistry& hooks)
     for (const char* path : k_host_logic)
     {
         hooks.on(
-            path, k_system, [this](HookCall&) { ++m_host_logic_depth; },
-            [this](HookCall&) {
-                if (m_host_logic_depth > 0)
-                {
-                    --m_host_logic_depth;
-                }
-            });
+            path, k_system, [this](HookCall&) { m_host_logic.enter(HookRegistry::frame()); },
+            [this](HookCall&) { m_host_logic.leave(HookRegistry::frame()); });
     }
 }
 
@@ -143,12 +138,17 @@ void StatsShare::stop()
     m_poll.reset();
     m_added.clear();
     m_credits.clear();
-    m_host_logic_depth = 0;
+    m_host_logic.reset();
+}
+
+bool StatsShare::in_host_logic() const
+{
+    return m_host_logic.inside(HookRegistry::frame());
 }
 
 void StatsShare::on_add_value(std::uint8_t stat, float amount)
 {
-    if (!m_running || m_role != core::Role::Client || m_host_logic_depth > 0 || replaying())
+    if (!m_running || m_role != core::Role::Client || in_host_logic() || replaying())
     {
         return;
     }
@@ -188,7 +188,7 @@ void StatsShare::after_native_adds()
     m_watched_keeper = nullptr;
     for (const auto& msg : adds)
     {
-        if (m_host_logic_depth > 0 || replaying())
+        if (in_host_logic() || replaying())
         {
             continue;
         }
@@ -205,8 +205,7 @@ void StatsShare::tick(SyncContext& ctx)
         return;
     }
     m_now = ctx.now;
-    // Calls nest inside one frame; a depth left over means a post hook didn't run.
-    m_host_logic_depth = 0;
+    // A fill never spans frames; one left open means its post hook didn't run.
     m_native.reset();
     m_watched_keeper = nullptr;
     const bool active = ctx.session.active();
