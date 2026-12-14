@@ -61,6 +61,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - Every send goes through `transmit()`, and every received packet is counted before it's decoded, in `NetStats` (packets and bytes in and out per message type). `send_failures()` is the transport's count since the session started.
 - **`MessageRouter`:** per message type, the handlers systems registered. It reads each message's direction from its `k_dir`; a message arriving from the wrong side reaches no handler.
 - **`Outbox`:** `to_host`, `broadcast`, `broadcast_except` and `to_player`, with the channel. Systems queue sends here, from hooks too; it is flushed after every session event and at the end of each tick.
+- **`NetWindow`:** a 30 s window over `NetStats` for the `[perf] net over 30 s` line: bytes and packets per second in and out, and the busiest message types.
 - **`RoomCode`:** making, normalizing and matching room codes, and the hash a code-hosted Steam lobby is tagged with.
 - **`RejoinTable`, `RejoinTicket`, `RejoinRetry`:** the host's player ids held for clients whose connection dropped, the client's `rejoin.txt` format, and when a client retries a lost host.
 - **`Actions`:** the request/result pattern from `docs/protocol.md`. `ActionHost` maps action ids to handlers and turns a request into a result plus an optional `ActionApplied` broadcast. `ActionClient` hands out request ids, matches results, times requests out and calls listeners for broadcasts. `game/PlayerActions` runs them as a system; checkout, building and fuel price register their own action handlers. `CoopController` exposes `action_host()` / `request_action()`.
@@ -68,11 +69,13 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`WorldTransfer`:** CRC-32, `WorldSender` (the host's chunks, with a bounded unacknowledged window) and `WorldReceiver` (in-order assembly and the CRC check). `Session` uses them in fetch mode (`SessionWorld.cpp`): a client with `fetch_world` only downloads the host's save, and the host answers `WorldRequested` with `serve_world` or `refuse_world`.
 
 #### `core/sync/`
+- **`Sweep`:** spreads one pass over a list of ids across frames (a pass every 0.5 s, done within 0.4 s), so `ShelfShare` reads a few shelves per frame instead of all at once.
 - **`Authority`:** whether client suppression is on for a given mode, session and role.
 - **`EntityTable`:** net ids to opaque local handles and back, host id allocation, and `match_placed` (nearest candidate within a tolerance).
 - **`Gestures`:** a player's hand gestures: which gesture a hand change or click is (pitch for the shelf height, whether the item still exists for a throw), the send rate limit, and which loop (scan, fuel) a player is in. Unit-tested.
 - **`PlayerDecalSync`:** the airbrush sticker table: host ids, the client's announce tokens, matching a client's own sticker to the host's within 10 cm, and what a joiner removes after the sync. Unit-tested.
 - **`ChartAdds`:** the growth of a PC chart entry between two export texts and adding a growth to an entry, plus the client's bases and the host's reassembly of parts. Unit-tested. `core/ExportText` reads Unreal export text into a tree and writes it back.
+- **`SeatedPoses`:** `SeatSkip` leaves a seated customer's pose out of `AiTransforms` when its car's pose is in the same packet and its seat hasn't moved; `SeatFollow` on the client learns each seat and fills the missing pose from the car's. Unit-tested.
 - **`ToolMenu`:** which tool menu slot (`ECircularMenuChoice`) spawns which tool class, so a returning player's held tool can be taken out with `SpawnTool`.
 - **`ClockSync`:** game-clock arithmetic: once-per-minute detection for the host, the 2-minute snap rule for clients, and repeated-snap detection.
 - **`MoneySync`:** spots wallet changes by comparing readings with the last known balance; `plausible_money_delta` rejects garbage deltas.
