@@ -19,6 +19,12 @@ class SettleBlend
     Pose apply(const Pose& sampled, const Pose& newest, double now);
     // How far the jump that began easing in the last apply() goes, in cm; 0 if none began.
     float started_jump() const { return m_started_jump; }
+    // Shows the next pose as it comes, as for the first one, so a teleport isn't eased in.
+    void reset()
+    {
+        m_has = false;
+        m_blending = false;
+    }
 
   private:
     Pose m_out;

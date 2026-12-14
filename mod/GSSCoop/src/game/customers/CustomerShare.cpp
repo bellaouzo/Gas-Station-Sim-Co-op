@@ -12,6 +12,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 
 #include <cstdint>
 #include <format>
@@ -30,6 +31,10 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "customers";
 // Fires twice per customer, once the pawn, its car and its first task exist (customers.md, Spawn).
 constexpr const char* k_start_ai = "/Game/Blueprints/AI/Humans/AI_Human.AI_Human_C:StartAI";
+// Puts a stopped car on its road at the point nearest the location. A driving car is retried later
+// through a timer that calls the same UFunction (vehicles.md, Stuck cars).
+constexpr const char* k_teleport = "/Script/GSS2.NewVehicleMovementComponent:TeleportToLocation";
+const Prop<std::uint8_t> k_drive_state{L"DriveState"};
 
 // The customer animation Blueprints' handlers for one-off animations, and the argument each takes.
 struct AnimHook
@@ -101,6 +106,12 @@ void CustomerShare::install(HookRegistry& hooks)
             track(call.self());
         }
     });
+    hooks.post(k_teleport, k_system, [this](HookCall& call) {
+        if (m_running && m_role == core::Role::Host)
+        {
+            on_teleport(call.self());
+        }
+    });
     hooks.post(k_play_montage_node, k_system, [this](HookCall& call) {
         on_montage_started(call.get<UObject*>("InSkeletalMeshComponent").value_or(nullptr),
                            call.get<UObject*>("MontageToPlay").value_or(nullptr),
@@ -143,6 +154,8 @@ void CustomerShare::routes(SyncRouter& router)
         [this](SyncContext&, core::PlayerId, const core::CustomerGoneMsg& m) { on_gone(m.id); });
     router.on<core::AiTransformsMsg>(
         [this](SyncContext& ctx, core::PlayerId, const core::AiTransformsMsg& m) { on_transforms(m, ctx.now); });
+    router.on<core::AiSnapMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::AiSnapMsg& m) { on_snap(m, ctx.now); });
     router.on<core::CustomerAnimMsg>(
         [this](SyncContext&, core::PlayerId, const core::CustomerAnimMsg& m) { on_anim(m); });
     router.on<core::CustomerMontageMsg>(
@@ -171,6 +184,7 @@ void CustomerShare::stop()
     m_arrivals.clear();
     m_actors.clear();
     m_sent.clear();
+    m_jumps.clear();
     m_outgoing.clear();
     m_replicas.clear();
 }
@@ -388,6 +402,31 @@ void CustomerShare::on_transforms(const core::AiTransformsMsg& msg, double now)
     }
 }
 
+void CustomerShare::on_snap(const core::AiSnapMsg& msg, double now)
+{
+    if (m_show_cars)
+    {
+        m_replicas.snap(msg, now);
+    }
+}
+
+void CustomerShare::on_teleport(UObject* movement)
+{
+    UObject* car = movement ? actor_field(movement, STR("OwnerVehicle")) : nullptr;
+    const core::NetId id = car ? m_roster.id_of(handle_of(car)) : core::k_no_entity;
+    if (id == core::k_no_entity)
+    {
+        return;
+    }
+    if (k_drive_state.get(movement).value_or(0) != 0)
+    {
+        log_verbose(k_system, std::format("car {}: the game asked to teleport it while driving; it retries later", id));
+        return;
+    }
+    m_jumps.mark(id);
+    log_info(k_system, std::format("car {} teleported onto its road by the game; clients place it at once", id));
+}
+
 void CustomerShare::update(UWorld* world, UObject*, double now)
 {
     if (m_show_cars)
@@ -506,6 +545,7 @@ void CustomerShare::drop_dead(SyncContext& ctx)
         if (const core::NetId id = m_roster.remove(handle); id != core::k_no_entity)
         {
             m_sent.erase(id);
+            m_jumps.forget(id);
             m_tasks.forget(id);
             ctx.out.broadcast(core::CustomerGoneMsg{id});
             log_verbose(k_system, std::format("{} gone, {} customers left", id, m_roster.customers()));
@@ -518,6 +558,7 @@ void CustomerShare::send_transforms(SyncContext& ctx, double now)
     core::AiTransformsMsg msg;
     msg.seq = ++m_seq;
     msg.time = now;
+    core::AiSnapMsg snaps{msg.seq, now, {}};
     for (const auto& [handle, weak] : m_actors)
     {
         UObject* actor = weak.Get();
@@ -525,9 +566,9 @@ void CustomerShare::send_transforms(SyncContext& ctx, double now)
         if (actor && id != core::k_no_entity)
         {
             std::uint8_t flags = actor_hidden(actor) ? core::k_pose_hidden : 0;
-            if (m_roster.find(id))
+            const bool customer = m_roster.find(id) != nullptr;
+            if (customer)
             {
-                // customers only, not cars
                 flags |= (attached_to_car(actor) ? core::k_pose_in_vehicle : 0) | read_anim_flags(actor);
                 flags |= static_cast<std::uint8_t>((read_movement_type(actor) << core::k_pose_movement_shift) &
                                                    core::k_pose_movement_mask);
@@ -535,7 +576,14 @@ void CustomerShare::send_transforms(SyncContext& ctx, double now)
             core::AiPose pose{id, {}, {}, flags};
             read_pose(actor, pose.pos, pose.rot);
             SentPose& sent = m_sent[id];
-            if (!sent.gate.due(now, 0.0, pose.pos, pose.rot))
+            if (!customer && m_jumps.observe(id, pose.pos, now))
+            {
+                snaps.poses.push_back(pose);
+                log_info(k_system,
+                         std::format("car {} jumped {:.0f} cm; clients place it at once", id, m_jumps.last_step(id)));
+                sent.gate.mark_sent(now, pose.pos, pose.rot);
+            }
+            else if (!sent.gate.due(now, 0.0, pose.pos, pose.rot))
             {
                 if (sent.flags == flags)
                 {
@@ -547,9 +595,9 @@ void CustomerShare::send_transforms(SyncContext& ctx, double now)
             msg.poses.push_back(pose);
         }
     }
-    if (msg.poses.empty())
+    for (const auto& part : core::split_snaps(snaps))
     {
-        return;
+        ctx.out.broadcast(part, core::Channel::Reliable);
     }
     for (const auto& part : core::split_transforms(msg))
     {

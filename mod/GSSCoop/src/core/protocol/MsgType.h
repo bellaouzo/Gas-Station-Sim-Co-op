@@ -128,6 +128,7 @@ enum class MsgType : std::uint8_t
     FloorMaterial = 236,
     QueuePoints = 237,
     RegisterStyle = 238,
+    AiSnap = 239,
     PieceSpawn = 240,
     PieceMove = 241,
     PieceGone = 242,

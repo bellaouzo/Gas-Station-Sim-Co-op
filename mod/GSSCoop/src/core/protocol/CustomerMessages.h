@@ -265,7 +265,23 @@ struct AiTransformsMsg
 // packet is sent as reliable fragments, and Steam drops a whole message when one fragment is lost.
 inline constexpr std::size_t k_max_poses_per_packet = 40;
 
+// Cars the host's game moved further at once than they could drive (a stuck car put back on its road),
+// with their pose after the jump. Seq and time are those of the AiTransforms that carries the same pose.
+// Reliable, so a lost pose packet can't turn the jump into a slide on the client.
+struct AiSnapMsg
+{
+    static constexpr MsgType k_type = MsgType::AiSnap;
+    static constexpr Direction k_dir = Direction::ToClient;
+    std::uint32_t seq{};
+    double time{};
+    std::vector<AiPose> poses;
+
+    static constexpr auto k_fields = std::tuple{&AiSnapMsg::seq, &AiSnapMsg::time, &AiSnapMsg::poses};
+    bool valid() const { return plausible_time(time) && !poses.empty() && poses.size() <= k_max_poses_per_packet; }
+};
+
 // Splits msg into parts of at most k_max_poses_per_packet poses with the same seq and time.
 std::vector<AiTransformsMsg> split_transforms(const AiTransformsMsg& msg);
+std::vector<AiSnapMsg> split_snaps(const AiSnapMsg& msg);
 
 } // namespace gsscoop::core

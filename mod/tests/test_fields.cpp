@@ -303,6 +303,16 @@ TEST(fields_match_the_old_customer_layout)
                  }
                  w.u16(0);
              }));
+    CHECK_EQ(encode(AiSnapMsg{43, 2.5, {AiPose{300, {}, {}, 0}}}), golden(MsgType::AiSnap, [](auto& w) {
+                 w.u32(43);
+                 w.f64(2.5);
+                 w.u8(1);
+                 for (const std::uint8_t b : Bytes{0, 0xAC, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+                 {
+                     w.u8(b);
+                 }
+                 w.u16(0);
+             }));
     CHECK_EQ(encode(CustomerAnimMsg{9, CustomerAnimKind::Dialog, -4}), golden(MsgType::CustomerAnim, [](auto& w) {
                  w.u32(9);
                  w.u8(2);

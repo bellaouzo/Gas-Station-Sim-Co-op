@@ -209,6 +209,36 @@ TEST(customers_transforms_split_into_packets_below_the_fragment_size)
     CHECK(split_transforms(AiTransformsMsg{}).empty());
 }
 
+TEST(customers_snaps_round_trip_split_and_check)
+{
+    const AiSnapMsg m{42, 100.25, {AiPose{7, {1.f, 2.f, 3.f}, {0.f, 45.f, 0.f}}}};
+    const auto back = decode(encode(m));
+    CHECK(back.has_value());
+    if (back)
+    {
+        const auto& s = std::get<AiSnapMsg>(*back);
+        CHECK(s.seq == 42 && s.time == 100.25 && s.poses.size() == 1);
+        CHECK(s.poses[0].id == 7 && s.poses[0].pos.z == 3.f && s.poses[0].rot.yaw == 45.f);
+    }
+    CHECK(!decode(encode(AiSnapMsg{1, 2.0, {AiPose{k_no_entity, {}, {}}}})).has_value());
+    CHECK(!decode(encode(AiSnapMsg{1, 2.0, {}})).has_value());
+    CHECK(!decode(encode(AiSnapMsg{1, -1.0, m.poses})).has_value());
+
+    AiSnapMsg many{9, 3.5, {}};
+    for (NetId id = 1; id <= 45; ++id)
+    {
+        many.poses.push_back(AiPose{id, {1.f, 2.f, 3.f}, {0.f, 90.f, 0.f}});
+    }
+    CHECK(!decode(encode(many)).has_value());
+    const auto parts = split_snaps(many);
+    CHECK_EQ(parts.size(), std::size_t{2});
+    for (const auto& part : parts)
+    {
+        CHECK(part.seq == 9 && part.time == 3.5 && decode(encode(part)).has_value());
+    }
+    CHECK(split_snaps(AiSnapMsg{}).empty());
+}
+
 TEST(customers_pose_flags_and_anims_round_trip)
 {
     const auto t = decode(encode(AiTransformsMsg{1, 2.0, {AiPose{9, {}, {}, k_pose_hidden}}}));

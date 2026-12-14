@@ -89,6 +89,7 @@ inline std::vector<core::Message> every_message()
         AiTransformsMsg{9, 12.5, {AiPose{5, {1, 2, 3}, {0, 90, 0}}, AiPose{6, {4, 5, 6}, {0, 180, 0}}}},
         AiTransformsMsg{10, 13.0, {}},
         AiTransformsMsg{11, 13.5, {AiPose{7, {1, 2, 3}, {0, 0, 0}, k_pose_hidden | k_pose_movement_mask}}},
+        AiSnapMsg{12, 14.0, {AiPose{5, {-4000, 2, 3}, {0, 90, 0}}, AiPose{6, {4, 5, 6}, {2, 180, -1}, k_pose_hidden}}},
         CustomerAnimMsg{7, CustomerAnimKind::Action, 3},
         CustomerAnimMsg{7, CustomerAnimKind::Dialog, -1},
         CustomerMoodMsg{7, 1, -5, 5, true, 3, "SHOP_CUSTOMER_SERVED"},

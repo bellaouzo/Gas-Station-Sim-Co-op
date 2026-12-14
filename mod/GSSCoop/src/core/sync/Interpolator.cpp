@@ -145,6 +145,28 @@ void Interpolator::push(const PlayerTransform& snapshot, double local_time)
     }
 }
 
+void Interpolator::cut(const PlayerTransform& snapshot, double local_time)
+{
+    if (!m_has_offset)
+    {
+        m_offset = local_time - snapshot.time;
+        m_has_offset = true;
+    }
+    const auto older = [&snapshot](const PlayerTransform& t) {
+        return static_cast<std::int32_t>(snapshot.seq - t.seq) >= 0;
+    };
+    while (!m_snapshots.empty() && older(m_snapshots.front()))
+    {
+        m_snapshots.pop_front();
+    }
+    if (m_snapshots.empty())
+    {
+        m_last_seq = snapshot.seq;
+    }
+    m_snapshots.push_front(snapshot);
+    m_blending = false;
+}
+
 void Interpolator::measure_arrival(double lateness, double local_time)
 {
     m_extra = extra_delay(local_time);

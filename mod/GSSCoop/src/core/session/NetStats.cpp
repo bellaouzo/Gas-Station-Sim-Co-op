@@ -83,6 +83,8 @@ const char* known_name(MsgType type)
         return "CustomerGone";
     case MsgType::AiTransforms:
         return "AiTransforms";
+    case MsgType::AiSnap:
+        return "AiSnap";
     case MsgType::CustomerAnim:
         return "CustomerAnim";
     case MsgType::CustomerMontage:
