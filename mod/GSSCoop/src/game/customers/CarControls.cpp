@@ -3,6 +3,7 @@
 #include "game/customers/replicas/CarReplicas.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/UObject.hpp>
@@ -13,6 +14,8 @@ namespace
 {
 
 using namespace RC::Unreal;
+
+const Prop<std::uint8_t> k_hood_state{L"VehicleHoodState"}; // AGSSWheeledVehicle
 
 bool call_with(UObject* car, const wchar_t* function, const char* param, bool value)
 {
@@ -65,8 +68,7 @@ bool set_alarm(UObject* car, bool on)
 
 std::optional<std::uint8_t> hood_state(UObject* car)
 {
-    const auto* state = car ? car->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("VehicleHoodState")) : nullptr;
-    return state ? std::optional<std::uint8_t>(*state) : std::nullopt;
+    return k_hood_state.get(car);
 }
 
 bool set_hood(UObject* car, std::uint8_t state, bool snap)

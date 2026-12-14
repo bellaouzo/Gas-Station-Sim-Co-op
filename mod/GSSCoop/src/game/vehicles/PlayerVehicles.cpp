@@ -5,6 +5,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/NameTypes.hpp>
@@ -23,7 +24,7 @@ constexpr const wchar_t* k_pour_montage =
 
 float* float_field(UObject* obj, const wchar_t* name)
 {
-    return obj ? obj->GetValuePtrByPropertyNameInChain<float>(name) : nullptr;
+    return prop_named<float>(name).ptr(obj);
 }
 
 float read_float(UObject* obj, const wchar_t* name)

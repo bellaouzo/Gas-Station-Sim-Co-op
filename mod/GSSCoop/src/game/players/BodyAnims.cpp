@@ -3,7 +3,7 @@
 #include "game/engine/AssetLoads.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
-#include "game/engine/RawTypes.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/NameTypes.hpp>
@@ -16,14 +16,16 @@ namespace
 
 using namespace RC::Unreal;
 
-// The slot the game's own montage plays in: its first FSlotAnimationTrack, which starts with SlotName.
+const ArrayLayout k_slot_tracks{L"SlotAnimTracks", 0x18, {{L"SlotName", 0x0, 0x8}}}; // UAnimMontage
+
+// The slot the game's own montage plays in: its first FSlotAnimationTrack.
 FName slot_of(std::string_view montage_path)
 {
     UObject* montage = montage_path.empty() ? nullptr : find_or_load_object(std::string(montage_path));
-    const auto* tracks = montage ? montage->GetValuePtrByPropertyNameInChain<RawArray>(STR("SlotAnimTracks")) : nullptr;
+    const RawArray* tracks = k_slot_tracks.array(montage);
     if (tracks && tracks->data && tracks->num > 0)
     {
-        return *reinterpret_cast<const FName*>(tracks->data);
+        return *reinterpret_cast<const FName*>(k_slot_tracks.entry(*tracks, 0));
     }
     return FName(STR("DefaultSlot"), FNAME_Add);
 }

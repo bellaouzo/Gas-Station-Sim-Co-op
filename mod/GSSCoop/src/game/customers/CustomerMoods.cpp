@@ -5,6 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <format>
@@ -19,6 +20,8 @@ namespace
 {
 
 using namespace RC::Unreal;
+
+const Prop<UObject*> k_customer_ref{L"AICharREF"}; // TestScalingWidget_C, the mood face
 
 constexpr const char* k_system = "customers";
 constexpr const char* k_update_happy = "/Game/UI/UI_Brushes/Employee/TestScalingWidget.TestScalingWidget_C:UpdateHappy";
@@ -117,7 +120,7 @@ void CustomerMoods::show(const core::CustomerMoodMsg& mood)
         return;
     }
     // The face compares the instigator with its own customer, so the replica stands in for the host's pawn.
-    if (auto** ref = widget->GetValuePtrByPropertyNameInChain<UObject*>(STR("AICharREF")); ref && !*ref)
+    if (UObject** ref = k_customer_ref.ptr(widget); ref && !*ref)
     {
         *ref = replica;
     }

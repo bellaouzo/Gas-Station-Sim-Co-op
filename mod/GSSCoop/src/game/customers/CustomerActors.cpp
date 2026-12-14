@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/AActor.hpp>
@@ -19,6 +20,8 @@ namespace
 {
 
 using namespace RC::Unreal;
+
+const Prop<std::uint8_t> k_setup{L"VehicleOptymalizeType"}; // AGSSWheeledVehicle
 
 // Employees share the customers' Blueprint base and may share their controller.
 bool is_employee(UObject* pawn)
@@ -77,8 +80,7 @@ int remove_local_customers()
 
 std::uint8_t vehicle_setup(UObject* car)
 {
-    const auto* setup =
-        car ? car->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("VehicleOptymalizeType")) : nullptr;
+    const auto setup = k_setup.get(car);
     return setup && *setup <= core::k_max_vehicle_setup ? *setup : 0;
 }
 

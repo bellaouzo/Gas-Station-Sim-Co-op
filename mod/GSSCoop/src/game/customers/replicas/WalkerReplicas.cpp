@@ -4,6 +4,7 @@
 #include "game/engine/AssetLoads.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 
 #include <format>
 #include <Unreal/AActor.hpp>
@@ -19,6 +20,7 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "customers";
 constexpr double k_spawn_retry = 2.0;
+const Prop<core::Vec3> k_velocity{L"Velocity"}; // UMovementComponent
 
 // Meshes whose animation Blueprints handle the customer's one-off animations: the body
 // (NPC_NBM_*_AnimBp, action) and the head (NBM_Head_ABP, dialog).
@@ -284,7 +286,7 @@ void WalkerReplicas::attach(UObject* actor, Walker& w)
         set_component_tick(movement, false);
     }
     w.movement = FWeakObjectPtr(movement);
-    w.velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
+    w.velocity = k_velocity.ptr(movement);
     w.still = false;
     w.placement.reset();
     w.actor = FWeakObjectPtr(actor);

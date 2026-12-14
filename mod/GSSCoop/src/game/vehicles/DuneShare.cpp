@@ -6,6 +6,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 
 #include <format>
 #include <optional>
@@ -20,10 +21,11 @@ namespace
 using RC::Unreal::UObject;
 
 constexpr const char* k_system = "vehicles";
+const Prop<std::int32_t> k_stage{L"Stage"}; // ARuins
 
 std::optional<int> stage_of(UObject* dune)
 {
-    const auto* stage = dune ? dune->GetValuePtrByPropertyNameInChain<std::int32_t>(STR("Stage")) : nullptr;
+    const auto stage = k_stage.get(dune);
     return stage ? std::optional<int>(*stage) : std::nullopt;
 }
 

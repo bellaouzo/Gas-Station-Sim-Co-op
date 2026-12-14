@@ -4,6 +4,7 @@
 #include "game/engine/AssetLoads.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 
 #include <cmath>
 #include <format>
@@ -21,6 +22,7 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "customers";
 constexpr double k_spawn_retry = 2.0;
 constexpr float k_moved_cm = 2.f;
+const Prop<std::uint8_t> k_setup{L"VehicleOptymalizeType"}; // AGSSWheeledVehicle
 
 // The replica only follows the host: no physics, no driving logic of its own.
 void make_inert(UObject* actor)
@@ -199,12 +201,8 @@ void CarReplicas::clear()
 UObject* CarReplicas::spawn(UWorld* world, core::NetId id, const Car& car, const core::Pose& pose)
 {
     // Before BeginPlay, which removes the parts a car of another job doesn't need (the fuel cap, ...).
-    UObject* actor = m_spawner.spawn(world, car.vehicle_class, pose, [&car](UObject* spawned) {
-        if (auto* setup = spawned->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("VehicleOptymalizeType")))
-        {
-            *setup = car.setup;
-        }
-    });
+    UObject* actor =
+        m_spawner.spawn(world, car.vehicle_class, pose, [&car](UObject* spawned) { k_setup.set(spawned, car.setup); });
     if (!actor)
     {
         return nullptr;

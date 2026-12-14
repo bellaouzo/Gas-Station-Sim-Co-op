@@ -2,6 +2,7 @@
 
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <Unreal/NameTypes.hpp>
@@ -93,8 +94,7 @@ void material_scalar(UObject* material, const wchar_t* name, float value)
 
 float read_float(UObject* obj, const wchar_t* name)
 {
-    const float* v = obj ? obj->GetValuePtrByPropertyNameInChain<float>(name) : nullptr;
-    return v ? *v : 0.f;
+    return prop_named<float>(name).get(obj).value_or(0.f);
 }
 
 } // namespace

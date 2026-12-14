@@ -5,7 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
-#include "game/engine/RawTypes.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/players/LocalPlayer.h"
 #include "game/shop/WarehouseShare.h"
@@ -48,6 +48,9 @@ struct RawCard
     std::uint8_t bytes[k_card_struct_size];
 };
 
+const Prop<float> k_money{L"money"}; // the trunk's UInventoryComponent
+const Prop<RawCard> k_card_defaults{L"CollectibleCardStruct", {{L"CollectibleStruct", 0x0, 0x90}}}; // ACollectibleCard
+
 std::set<std::string> g_logged;
 
 void log_once(const std::string& what)
@@ -60,7 +63,7 @@ void log_once(const std::string& what)
 
 std::int32_t* int_field(UObject* obj, const wchar_t* name)
 {
-    return obj ? obj->GetValuePtrByPropertyNameInChain<std::int32_t>(name) : nullptr;
+    return prop_named<std::int32_t>(name).ptr(obj);
 }
 
 std::int32_t read_int(UObject* obj, const wchar_t* name)
@@ -75,12 +78,6 @@ void write_int(UObject* obj, const wchar_t* name, std::int32_t value)
     {
         *p = value;
     }
-}
-
-FBoolProperty* bool_property(UObject* obj, const wchar_t* name)
-{
-    FProperty* prop = obj ? obj->GetPropertyByNameInChain(name) : nullptr;
-    return prop && prop->IsA<FBoolProperty>() ? static_cast<FBoolProperty*>(prop) : nullptr;
 }
 
 UObject* lock_component(UObject* trunk)
@@ -160,7 +157,7 @@ bool add_card(UObject* cards, const core::TrunkItem& card, ReplicaSpawner& class
     }
     const std::string cdo_path = card.item_class.substr(0, dot + 1) + "Default__" + card.item_class.substr(dot + 1);
     UObject* cdo = find_object_as<UObject>(widen(cdo_path).c_str());
-    const auto* source = cdo ? cdo->GetValuePtrByPropertyNameInChain<RawCard>(STR("CollectibleCardStruct")) : nullptr;
+    const RawCard* source = k_card_defaults.ptr(cdo);
     if (!source)
     {
         log_once(std::format("no card defaults for {}; that card is left out of trunks", card.item_class));
@@ -179,10 +176,7 @@ bool clear_items(UObject* inventory)
         log_once("could not empty a trunk: InventoryComponent:CleanInventory is missing");
         return false;
     }
-    if (auto* money = inventory->GetValuePtrByPropertyNameInChain<float>(STR("money")))
-    {
-        *money = 0.f;
-    }
+    k_money.set(inventory, 0.f);
     return true;
 }
 
@@ -213,19 +207,15 @@ UObject* trunk_of(UObject* car)
 core::TrunkLock read_lock(UObject* trunk)
 {
     UObject* lock = lock_component(trunk);
-    FBoolProperty* locked = bool_property(lock, STR("Locked?"));
     return core::TrunkLock{read_int(lock, STR("AvailableLockPicks")),
-                           locked && locked->GetPropertyValueInContainer(lock)};
+                           prop_named<bool>(STR("Locked?")).get(lock).value_or(false)};
 }
 
 void write_lock(UObject* trunk, const core::TrunkLock& lock)
 {
     UObject* component = lock_component(trunk);
     write_int(component, STR("AvailableLockPicks"), lock.picks);
-    if (FBoolProperty* locked = bool_property(component, STR("Locked?")))
-    {
-        locked->SetPropertyValueInContainer(component, lock.locked);
-    }
+    prop_named<bool>(STR("Locked?")).set(component, lock.locked);
 }
 
 core::TrunkLootMsg read_trunk(UObject* trunk, core::NetId vehicle)
@@ -241,7 +231,7 @@ core::TrunkLootMsg read_trunk(UObject* trunk, core::NetId vehicle)
     out.locked = l.locked;
     if (UObject* inventory = field_object(trunk, STR("ItemInventory")))
     {
-        if (const auto* money = inventory->GetValuePtrByPropertyNameInChain<float>(STR("money")))
+        if (const float* money = k_money.ptr(inventory))
         {
             out.money = *money > 0.f && *money <= core::k_max_trunk_money ? *money : 0.f;
         }
@@ -275,10 +265,7 @@ bool write_trunk(UObject* trunk, const core::TrunkLootMsg& state, ReplicaSpawner
             return false;
         }
     }
-    if (auto* money = inventory->GetValuePtrByPropertyNameInChain<float>(STR("money")))
-    {
-        *money = state.money;
-    }
+    k_money.set(inventory, state.money);
     UObject* cards = field_object(trunk, STR("CollectiblesItemsInventory"));
     clear_cards(cards);
     for (const auto& card : state.cards)
@@ -344,7 +331,7 @@ FailedPick fail_pick(UObject* trunk, bool clear_items)
     {
         FunctionCall(inventory, STR("CleanInventory")).invoke();
     }
-    auto* money = inventory ? inventory->GetValuePtrByPropertyNameInChain<float>(STR("money")) : nullptr;
+    float* money = k_money.ptr(inventory);
     if (money && *money != 0.f && call_for_actor(trunk, STR("GetAttachParentActor")))
     {
         FunctionCall take(inventory, STR("AddMoneyInventory"));
