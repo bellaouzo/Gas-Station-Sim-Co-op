@@ -16,7 +16,9 @@ add_library(${TARGET} SHARED
     src/core/LogCategories.cpp
     src/core/LossModel.cpp
     src/core/Rotation.cpp
+    src/core/ScreenLayout.cpp
     src/core/Sweep.cpp
+    src/core/TextSizeCache.cpp
     src/core/UiState.cpp
 
     src/core/protocol/Decode.cpp

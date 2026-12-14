@@ -149,7 +149,7 @@ void Overlay::draw(HookCall& call)
     const auto w = static_cast<float>(*size_x);
     const auto h = static_cast<float>(*size_y);
     const float ui = std::max(0.75f, h / 1080.f);
-    m_metrics.begin_frame(ui);
+    m_metrics.begin_frame(ui, *size_x, *size_y, now);
     HudCanvas canvas(call.self(), hud_font, ui, m_metrics);
     if (!canvas.valid())
     {

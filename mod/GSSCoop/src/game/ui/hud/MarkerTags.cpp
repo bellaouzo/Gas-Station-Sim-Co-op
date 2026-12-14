@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <format>
+#include <span>
 #include <string>
 
 namespace gsscoop::game
@@ -35,7 +36,8 @@ void diamond(HudCanvas& canvas, Point c, float r, Color color, float thickness)
     canvas.line(left, top, color, thickness);
 }
 
-void draw_pin(HudCanvas& canvas, const MarkerTag& m, const std::string& name, Point p, float dist)
+void draw_pin(HudCanvas& canvas, const MarkerTag& m, const std::string& name, Point p, float dist,
+              std::span<const Rect> hud, Point screen)
 {
     const float a = m.alpha;
     const Color own = player_color(m.id);
@@ -56,8 +58,8 @@ void draw_pin(HudCanvas& canvas, const MarkerTag& m, const std::string& name, Po
     const float range_w = range.empty() ? 0.f : 6 + canvas.measure(range, 13).w;
     const float w = 12 + std::max(label_w, name_w + range_w) + 10;
     const float h = (m.label.empty() ? 0.f : k_label_row) + k_info_row;
-    const Rect box{p.x - w / 2, p.y - k_pin - k_stem - h, w, h};
-    canvas.rect(p.x - 1, box.bottom(), 2, k_stem, faded(own, a));
+    const Rect box = clear_of_hud(Rect{p.x - w / 2, p.y - k_pin - k_stem - h, w, h}, hud, screen);
+    canvas.rect(p.x - 1, p.y - k_pin - k_stem, 2, k_stem, faded(own, a));
     canvas.rect(box, faded(k_panel_tag, a));
     canvas.rect(box.x, box.y, 2, h, faded(own, a));
     float y = box.y;
@@ -73,7 +75,8 @@ void draw_pin(HudCanvas& canvas, const MarkerTag& m, const std::string& name, Po
     }
 }
 
-void draw_edge(HudCanvas& canvas, const MarkerTag& m, const std::string& name, Point dir, float dist, const Rect& safe)
+void draw_edge(HudCanvas& canvas, const MarkerTag& m, const std::string& name, Point dir, float dist, const Rect& safe,
+               std::span<const Rect> hud)
 {
     const float a = m.alpha * k_edge_alpha;
     const std::string& main = m.label.empty() ? name : m.label;
@@ -85,7 +88,7 @@ void draw_edge(HudCanvas& canvas, const MarkerTag& m, const std::string& name, P
     const float main_w = canvas.measure(main, 14).w;
     const float extra_w = extra.empty() ? 0.f : 6 + canvas.measure(extra, 13).w;
     const float h = 26, w = 26 + main_w + extra_w + 10;
-    const EdgeChip at = edge_chip(dir, w, h, safe);
+    const EdgeChip at = edge_chip(dir, w, h, safe, hud);
     const Rect& chip = at.chip;
     const Color own = faded(player_color(m.id), a);
     canvas.rect(chip, faded(k_panel_tag, a));
@@ -110,6 +113,7 @@ void draw_marker_tags(HudCanvas& canvas, const std::vector<MarkerTag>& markers,
     }
     const auto view = view_axes(canvas, screen);
     const Rect safe = hud_safe_area(screen);
+    const auto hud = core::game_hud_rects(screen);
     for (const MarkerTag& m : markers)
     {
         const core::Vec3 at{m.x, m.y, m.z};
@@ -118,11 +122,11 @@ void draw_marker_tags(HudCanvas& canvas, const std::vector<MarkerTag>& markers,
         const auto p = canvas.project(at);
         if (p && inside(safe, *p))
         {
-            draw_pin(canvas, m, name, *p, dist);
+            draw_pin(canvas, m, name, *p, dist, hud, screen);
         }
         else if (const auto dir = edge_direction(p, view, at, screen))
         {
-            draw_edge(canvas, m, name, *dir, dist, safe);
+            draw_edge(canvas, m, name, *dir, dist, safe, hud);
         }
     }
 }

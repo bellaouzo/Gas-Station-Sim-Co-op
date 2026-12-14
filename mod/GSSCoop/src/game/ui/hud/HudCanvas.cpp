@@ -17,11 +17,11 @@ namespace
 using RC::Unreal::UObject;
 
 constexpr float k_default_em = 13.33f;
-constexpr float k_line_em = 1.17f; // GetTextSize height of one line, in ems
-constexpr std::size_t k_max_cached = 1024;
+constexpr float k_line_em = 1.17f;              // GetTextSize height of one line, in ems
 constexpr std::uint8_t k_blend_translucent = 2; // EBlendMode
 constexpr double k_slow_text = 0.005;
 constexpr double k_slow_text_log_interval = 10.0;
+constexpr double k_size_change_log_interval = 10.0;
 
 struct LinearColor
 {
@@ -54,12 +54,11 @@ float snap_text(float size, float ui)
 
 } // namespace
 
-void TextMetrics::begin_frame(float ui)
+void TextMetrics::begin_frame(float ui, int view_w, int view_h, double now)
 {
-    if (ui != m_ui || m_sizes.size() > k_max_cached)
+    if (m_sizes.begin_frame(ui, view_w, view_h, now))
     {
-        m_sizes.clear();
-        m_ui = ui;
+        m_em = 0.f;
     }
 }
 
@@ -81,24 +80,34 @@ float HudCanvas::em()
     const float h = m_size.get<float>("OutHeight").value_or(0.f);
     const float measured = h / k_line_em;
     m_metrics.m_em = measured > 5.f && measured < 40.f ? measured : k_default_em;
-    log_info("ui", std::format("HUD font: {:.2f} px at scale 1", m_metrics.m_em));
+    if (std::abs(m_metrics.m_em - m_metrics.m_logged_em) > 0.01f)
+    {
+        m_metrics.m_logged_em = m_metrics.m_em;
+        log_info("ui", std::format("HUD font: {:.2f} px at scale 1", m_metrics.m_em));
+    }
     return m_metrics.m_em;
 }
 
 TextSize HudCanvas::measure(std::string_view text, float size)
 {
     size = snap_text(size, m_ui);
-    const auto key = std::make_pair(std::string(text), size);
-    if (const auto it = m_metrics.m_sizes.find(key); it != m_metrics.m_sizes.end())
+    if (const auto cached = m_metrics.m_sizes.find(text, size))
     {
-        return it->second;
+        return *cached;
     }
     invoke_text(m_size, "measuring", text, size,
                 m_size.set_string("Text", platform::utf8_to_wide(text)) && m_size.set<UObject*>("Font", m_font) &&
                     m_size.set<float>("Scale", size / em() * m_ui));
     const TextSize result{m_size.get<float>("OutWidth").value_or(0.f) / m_ui,
                           m_size.get<float>("OutHeight").value_or(0.f) / m_ui};
-    m_metrics.m_sizes.emplace(key, result);
+    const auto before = m_metrics.m_sizes.store(text, size, result);
+    const double now = platform::now_seconds();
+    if (before && now >= m_metrics.m_next_change_log)
+    {
+        m_metrics.m_next_change_log = now + k_size_change_log_interval;
+        log_info("ui", std::format("HUD: '{}' at {:.0f} px measured {:.0f}x{:.0f}, was {:.0f}x{:.0f}", text,
+                                   size * m_ui, result.w * m_ui, result.h * m_ui, before->w * m_ui, before->h * m_ui));
+    }
     return result;
 }
 

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <map>
+#include <span>
 #include <string>
 
 namespace gsscoop::game
@@ -116,8 +117,8 @@ void draw_tag(HudCanvas& canvas, const HudIcons& icons, const Tag& t)
     }
 }
 
-// Nearest first, each pushed up clear of the ones before it.
-void place_tags(HudCanvas& canvas, std::vector<Tag>& tags)
+// Nearest first, each pushed up clear of the ones before it, then off the game's HUD.
+void place_tags(HudCanvas& canvas, std::vector<Tag>& tags, std::span<const Rect> hud, Point screen)
 {
     std::sort(tags.begin(), tags.end(), [](const Tag& x, const Tag& y) { return x.dist < y.dist; });
     for (std::size_t i = 0; i < tags.size(); ++i)
@@ -135,16 +136,18 @@ void place_tags(HudCanvas& canvas, std::vector<Tag>& tags)
                 }
             }
         }
+        t.box = clear_of_hud(t.box, hud, screen);
     }
 }
 
 // A chip on the edge of the safe area, where a ray from its centre along dir leaves it.
-void draw_marker(HudCanvas& canvas, const NameTag& tag, Point dir, float dist, const Rect& safe)
+void draw_marker(HudCanvas& canvas, const NameTag& tag, Point dir, float dist, const Rect& safe,
+                 std::span<const Rect> hud)
 {
     const std::string range = dist >= 0 ? distance_text(dist) : std::string{};
     const float name_w = canvas.measure(tag.name, 14).w;
     const float w = 12 + name_w + (range.empty() ? 0 : 6 + canvas.measure(range, 13).w) + 10, h = 26;
-    const EdgeChip at = edge_chip(dir, w, h, safe);
+    const EdgeChip at = edge_chip(dir, w, h, safe, hud);
     const Rect& chip = at.chip;
 
     const Color own = faded(player_color(tag.id), k_marker_alpha);
@@ -175,6 +178,7 @@ void draw_name_tags(HudCanvas& canvas, const HudIcons& icons, const std::vector<
     }
     const auto view = view_axes(canvas, screen);
     const Rect safe = hud_safe_area(screen);
+    const auto hud = core::game_hud_rects(screen);
     std::vector<Tag> shown;
     struct Offscreen
     {
@@ -199,7 +203,7 @@ void draw_name_tags(HudCanvas& canvas, const HudIcons& icons, const std::vector<
             markers.push_back({&tag, *dir, dist});
         }
     }
-    place_tags(canvas, shown);
+    place_tags(canvas, shown, hud, screen);
     for (auto it = shown.rbegin(); it != shown.rend(); ++it)
     {
         if (!avoid || !it->box.overlaps(*avoid))
@@ -209,7 +213,7 @@ void draw_name_tags(HudCanvas& canvas, const HudIcons& icons, const std::vector<
     }
     for (const auto& m : markers)
     {
-        draw_marker(canvas, *m.tag, m.dir, m.dist, safe);
+        draw_marker(canvas, *m.tag, m.dir, m.dist, safe, hud);
     }
 }
 
