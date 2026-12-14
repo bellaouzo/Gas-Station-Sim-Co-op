@@ -13,7 +13,7 @@ Play **Gas Station Simulator** together: one station, one wallet, the same custo
 **Status: beta (0.6.0-beta).** Hosting and joining work over Steam or a direct address, co-op worlds keep their own saves, and nearly all of the base game is shared (see [What syncs](#what-syncs)). Players can chat, mark things for each other and pick their own colour and character, and the mod updates itself from the main menu. DLC content isn't synced yet. Tested with two players; up to four can connect.
 
 > [!WARNING]
-> This is an early alpha. Back up your saves and expect bugs.
+> This is a beta. Back up your saves and expect bugs.
 
 ## Install
 
