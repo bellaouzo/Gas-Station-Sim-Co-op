@@ -68,6 +68,16 @@ std::string level_suffix(std::string_view name)
     return underscore == std::string_view::npos ? std::string() : std::string(name.substr(underscore + 1));
 }
 
+std::vector<fs::path> world_files_by_time(const fs::path& dir)
+{
+    std::vector<fs::path> out;
+    for (auto& f : world_files(dir))
+    {
+        out.push_back(std::move(f.path));
+    }
+    return out;
+}
+
 bool has_loadable_save(const fs::path& dir)
 {
     std::error_code ec;

@@ -42,6 +42,9 @@ class SaveGuard
     // Puts the backup back. Saves that changed or appeared since arm() go to set_aside_root().
     // On failure the backup stays armed so the next call retries.
     SaveGuardResult restore();
+    // Armed, and the file is not one of the saves backed up: written or changed since arm(). restore()
+    // sets these aside.
+    bool changed_since_arm(const std::filesystem::path& file) const;
 
     std::filesystem::path set_aside_root() const { return m_backup_dir / "set-aside"; }
 

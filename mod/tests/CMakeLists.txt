@@ -24,6 +24,7 @@ add_executable(GSSCoopTests
     test_rejoin.cpp
     test_player_records.cpp
     test_player_files.cpp
+    test_coop_worlds.cpp
     test_goodbye.cpp
     test_handshake.cpp
     test_uistate.cpp
@@ -152,6 +153,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/protocol/Protocol.cpp"
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"
     "${COOP_SRC}/core/session/Actions.cpp"
+    "${COOP_SRC}/core/session/CoopWorld.cpp"
     "${COOP_SRC}/core/session/IntroState.cpp"
     "${COOP_SRC}/core/session/NetStats.cpp"
     "${COOP_SRC}/core/session/Outbox.cpp"
@@ -269,6 +271,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/platform/PlayerFiles.cpp"
     "${COOP_SRC}/platform/SaveBackups.cpp"
     "${COOP_SRC}/platform/SaveGuard.cpp"
+    "${COOP_SRC}/platform/WorldFolders.cpp"
     "${COOP_SRC}/platform/WorldSave.cpp"
     "${COOP_SRC}/platform/steam/SteamApi.cpp"
     "${COOP_SRC}/platform/steam/SteamCallbacks.cpp"

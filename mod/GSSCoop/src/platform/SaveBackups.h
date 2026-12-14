@@ -45,6 +45,8 @@ struct SlotRow
     std::string name;         // GameMapName, the file stem: AutoSave13_DM
     std::int32_t index{};     // IndexSlot
     std::int64_t real_time{}; // RealTime, FDateTime ticks
+    std::int32_t days{-1};    // GameTime.Days, -1 if unread
+    std::string level;        // LevelName: DemoMapka
 };
 
 struct SlotPick

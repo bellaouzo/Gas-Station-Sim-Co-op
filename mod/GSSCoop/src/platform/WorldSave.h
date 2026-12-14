@@ -17,6 +17,9 @@ bool is_world_file(std::string_view file_name);
 // "DM" for AutoSave12_DM.sav: which level a save is for.
 std::string level_suffix(std::string_view file_name);
 
+// The autosaves and manual saves in dir, newest first.
+std::vector<std::filesystem::path> world_files_by_time(const std::filesystem::path& dir);
+
 // What Continue needs: the slot list and at least one world save.
 bool has_loadable_save(const std::filesystem::path& dir);
 

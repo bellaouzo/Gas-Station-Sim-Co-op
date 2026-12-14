@@ -280,4 +280,15 @@ SaveGuardResult SaveGuard::restore()
     return result;
 }
 
+bool SaveGuard::changed_since_arm(const fs::path& file) const
+{
+    std::error_code ec;
+    if (!armed() || !fs::is_regular_file(file, ec))
+    {
+        return false;
+    }
+    const fs::path backup = files_dir() / file.filename();
+    return !fs::exists(backup, ec) || !same_file(file, backup);
+}
+
 } // namespace gsscoop::platform
