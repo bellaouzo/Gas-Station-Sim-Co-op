@@ -321,12 +321,25 @@ The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists 
 
 ### Configurable keys
 
-The co-op keys are read from `[Keys]` in `GSSCoop.ini`: `Host=F6`, `Join=F8`, `PlayerList=LeftAlt`, `WriteState=Shift+F6`.
+The co-op keys are read from `[Keys]` in `GSSCoop.ini`: `Host=F6`, `Join=F8`, `PlayerList=LeftAlt`, `WriteState=Shift+F6`, `Mark=MiddleMouse`.
 
 - **Names** (`platform/KeyNames`): letters, digits, F1 to F12, Numpad0 to Numpad9 and the numpad operators, Insert, Delete, Home, End, PageUp, PageDown, the arrows (Up, Down, Left, Right), Space, Tab, Enter, Backspace, CapsLock, Pause, ScrollLock, Left/Right Shift, Ctrl and Alt, the punctuation keys (Tilde, Minus, Equals, LeftBracket, ...), MiddleMouse, Mouse4 and Mouse5. `Ctrl+`, `Shift+` and `Alt+` go in front. Case and spaces don't matter; `None` turns a key off. Escape and the left and right mouse buttons can't be bound.
 - **Bad names** fall back to the default with one `[GSSCoop/config]` warning each. A file without `[Keys]` gets the commented section appended on start, with the defaults.
 - **Reading:** `CoopKeys` polls `GetAsyncKeyState` once a tick on the game thread, only while the game's window has focus (`platform::KeyPoller`). A press needs exactly the chord's modifiers, so Shift+F6 doesn't also fire F6. This replaced the UE4SS `register_keydown_event` binds, which are fixed once registered.
 - **Known uses** for the clash warning: the game's bound keys above (W, A, S, D, B, C, E, F, H, I, L, M, P, Q, R, T, V, X, Z, Tab, Enter, Space, Left Shift, F1, F5, F7, F9), F10 (Windows), F12 (Steam screenshots), Tilde (the UE4SS console), and UE4SS's Ctrl+O, Ctrl+J, Ctrl+H, Ctrl+R and Ctrl+Numpad 7/8/9. The game's keys count with any modifiers held (seen for F5 and F9, assumed for the rest); UE4SS's only with exactly Ctrl.
+
+## 5. Markers
+
+A player looks at something and presses `Mark` (middle mouse by default); every player sees a marker there for 8 s in that player's colour, with what it is on, their name and the distance. Each player has one; a new one replaces it, and pressing while looking at nothing within 60 m takes it away. Off with `[Sharing] ShowOtherPlayers=off`.
+
+- **Where it lands** (`game/players/LookTrace`): `KismetSystemLibrary:LineTraceSingle` from the camera (`PlayerCameraManager:GetCameraLocation` and `GetCameraRotation`), 6000 units ahead, on the Visibility channel, ignoring the pawn (`bIgnoreSelf`), its `HandleActor` and, while driving, the vehicle. The impact point and actor come from the raw `FHitResult` (0x88 bytes; `Distance` 0x08, `ImpactPoint` 0x18, `Actor` 0x68). A second trace on the Camera channel picks up customers and workers, whose capsules the Visibility trace may pass through (the engine's default Pawn and CharacterMesh profiles ignore Visibility); it wins only when it is nearer and hits a person. Nothing happens while the controller shows the mouse cursor (`bShowMouseCursor`: menus, the shop computer).
+- **Label** (`core::marker_target`, pure): from the hit actor's class chain, else the actors it is attached to (up to 3 deep, so a car door gives Car). Trash bin (`TrashBin`), Trash (`TrashItemBase`, `00_TrashItem_C`), Pump (`FuelStation`, `FuelPistolBase`), Register (`CashShop`), Car wash (`CarWashStation`), Car (`WheeledVehicle`), Worker (`Employee_Base_C`) or Customer (`AICharacterBase`), Box (`ItemBox`), Shelf with its goods from the stand's own name (`BigStandSoftDrinks_lvl1_C` is "Shelf: Soft drinks"), a product by its base class (`FoodBase` is "Food", `SoftDrink` "Soft drink", ...), Car part (`VehiclePart`), else a plain spot. Puppets are plain spots.
+- **Wire:** `PlayerMarker` (12, reliable, both ways: `u8 sender`, `Vec3 pos`, `u8 kind` 0 to 12, `str detail` up to 32 printable ASCII) and `MarkerClear` (13, `u8 sender`). A client sends to the host with sender 0; the host checks it, sets sender and passes it to everyone else. The host's own go out the same way with its id.
+- **Rate and checks:** a player sends at most one every 0.5 s (`core::MarkerGate`). The host takes at most one per player every 0.3 s, and drops a marker more than 75 m (reach plus 15 m) from where that player's last transform put them; both are logged.
+- **HUD** (`game/ui/hud/MarkerTags`, `ScreenEdge`): a diamond pin that pops in with a pulse ring, a stem and a box with the label (16 px) over the name and distance (13 px); the last second fades out. Off screen or behind, a chip on the edge of the safe area with a chevron, as for name tags. Drawn under the name tags; `[Screen] ShowHud=off` hides them, `ShowNameTags` does not.
+- **Sound:** `GSS_UI_OBJECTIVE_SWITCH_SFX_001` through `GameplayStatics:PlaySound2D` at 0.8 volume, for every marker placed. If it can't load or play, one warning and markers stay silent.
+- **Log** (`[GSSCoop/players]`): `this player marks Pump at (x, y, z) (FuelStation_Bp_C_3)`, `player 2 marks Shelf: Soft drinks at (...)`, `this player took its marker away (nothing in reach)`, and the host's `player 2's marker ... is out of its reach; not passed on`.
+- *Unverified in game:* which channel stops at customers and shelf products, the camera manager calls, the sound, and the class names of drug and other `Consumables` products (labelled "Product").
 
 ## Probe: uispike.lua
 

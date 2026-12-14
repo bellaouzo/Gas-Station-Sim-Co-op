@@ -119,6 +119,7 @@ add_library(${TARGET} SHARED
     src/core/sync/PopularitySync.cpp
     src/core/sync/BodyAnimPick.cpp
     src/core/sync/Gestures.cpp
+    src/core/sync/Markers.cpp
     src/core/sync/ToolHold.cpp
     src/core/sync/ToolMenu.cpp
     src/core/sync/ToolSync.cpp
@@ -323,6 +324,8 @@ add_library(${TARGET} SHARED
     src/game/players/BodyAnims.cpp
     src/game/players/GestureShare.cpp
     src/game/players/LocalPlayer.cpp
+    src/game/players/LookTrace.cpp
+    src/game/players/MarkerShare.cpp
     src/game/players/PuppetCollision.cpp
     src/game/players/PuppetGestures.cpp
     src/game/players/PuppetLooks.cpp
@@ -437,9 +440,11 @@ add_library(${TARGET} SHARED
 
     src/game/ui/hud/HudCanvas.cpp
     src/game/ui/hud/HudIcons.cpp
+    src/game/ui/hud/MarkerTags.cpp
     src/game/ui/hud/NameTags.cpp
     src/game/ui/hud/Overlay.cpp
     src/game/ui/hud/PlayerList.cpp
+    src/game/ui/hud/ScreenEdge.cpp
     src/game/ui/hud/SideNotifications.cpp
     src/game/ui/hud/StatusBar.cpp
     src/game/ui/hud/ToastStack.cpp

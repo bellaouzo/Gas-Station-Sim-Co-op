@@ -101,6 +101,8 @@ Join=F8
 PlayerList=LeftAlt
 ; Write the session's state to the log, for bug reports.
 WriteState=Shift+F6
+; Put a marker on what you look at for every player to see. Look at nothing nearby to take it away.
+Mark=MiddleMouse
 
 )";
 

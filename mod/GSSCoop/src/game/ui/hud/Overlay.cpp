@@ -4,6 +4,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "MarkerTags.h"
 #include "NameTags.h"
 #include "platform/KeyBinds.h"
 #include "StatusBar.h"
@@ -69,7 +70,8 @@ void Overlay::set_enabled(bool show_overlay, bool show_name_tags)
 
 void Overlay::check_draw_seen(double now)
 {
-    const bool wants_draw = m_show && (m_frame.status.mode != core::UiState::Mode::Off || !m_frame.name_tags.empty());
+    const bool wants_draw = m_show && (m_frame.status.mode != core::UiState::Mode::Off || !m_frame.name_tags.empty() ||
+                                       !m_frame.markers.empty());
     if (m_drew || m_no_draw_logged || !m_installed || !wants_draw)
     {
         m_waiting_since = -1.0;
@@ -92,7 +94,8 @@ bool Overlay::has_content() const
 {
     const auto& status = m_frame.status;
     return (status.mode != core::UiState::Mode::Off && !status.primary.empty()) || !m_frame.toasts.empty() ||
-           (m_show_tags && !m_frame.name_tags.empty()) || m_list.rect(m_frame, 0.f).has_value();
+           (m_show_tags && !m_frame.name_tags.empty()) || !m_frame.markers.empty() ||
+           m_list.rect(m_frame, 0.f).has_value();
 }
 
 UObject* Overlay::font()
@@ -156,6 +159,7 @@ void Overlay::draw(HookCall& call)
     }
     m_icons.load(call.self());
     const Point screen{w / ui, h / ui};
+    draw_marker_tags(canvas, m_frame.markers, m_frame.players, screen);
     if (m_show_tags)
     {
         draw_name_tags(canvas, m_icons, m_frame.name_tags, m_frame.players, screen, m_list.rect(m_frame, screen.x));
