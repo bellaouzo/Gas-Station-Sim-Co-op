@@ -219,6 +219,9 @@ void CoopController::handle_keys(double now)
             break;
         case KeyAction::PlayerList:
             break;
+        case KeyAction::Mark:
+            m_sync.request_marker();
+            break;
         case KeyAction::Chat:
             m_sync.chat().request_open(m_keys.binds()[KeyAction::Chat]);
             break;
@@ -598,6 +601,7 @@ void CoopController::update_ui(double now)
         status.room_code = host ? m_host_code : std::string{};
         view.players = m_session->players();
         view.name_tags = m_sync.name_tags();
+        view.markers = m_sync.markers(now);
         view.chat = m_sync.chat().lines(now);
         view.chat_open = m_sync.chat().box_open();
     }

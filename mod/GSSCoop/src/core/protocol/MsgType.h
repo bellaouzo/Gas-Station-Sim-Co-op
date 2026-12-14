@@ -18,6 +18,8 @@ enum class MsgType : std::uint8_t
     ChatLine = 9,
     ChatRefused = 11,
     PlayerTransform = 10,
+    PlayerMarker = 12,
+    MarkerClear = 13,
     PlayerDecalSpawn = 14,
     PlayerDecalGone = 15,
     PlayerDecalAnnounce = 16,

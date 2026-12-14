@@ -129,6 +129,7 @@ void SessionUi::update(const SessionView& view, double now)
     frame.toasts = m_state.visible_toasts(now);
     frame.players = view.players;
     frame.name_tags = view.name_tags;
+    frame.markers = view.markers;
     frame.chat = view.chat;
     frame.chat_open = view.chat_open;
     m_overlay.set_frame(std::move(frame));

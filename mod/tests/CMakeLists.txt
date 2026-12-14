@@ -58,6 +58,7 @@ add_executable(GSSCoopTests
     test_tools.cpp
     test_body_anim_pick.cpp
     test_gestures.cpp
+    test_markers.cpp
     test_nozzle.cpp
     test_vehicles.cpp
     test_wheel_spin.cpp
@@ -259,6 +260,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/PopularitySync.cpp"
     "${COOP_SRC}/core/sync/BodyAnimPick.cpp"
     "${COOP_SRC}/core/sync/Gestures.cpp"
+    "${COOP_SRC}/core/sync/Markers.cpp"
     "${COOP_SRC}/core/sync/ToolHold.cpp"
     "${COOP_SRC}/core/sync/ToolMenu.cpp"
     "${COOP_SRC}/core/sync/ToolSync.cpp"

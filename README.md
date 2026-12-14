@@ -85,6 +85,7 @@ The keys below are the defaults. Change them on the main menu's **Co-op keys** s
 | **F6** | Host: open Steam's invite dialog. Press again to end the session. |
 | **F8** | Join `HostAddress` without Steam. Press again to end the session. |
 | **Ctrl+O** | The UE4SS window. Its **Co-op** tab hosts, joins, leaves, sets your name and room code, and lets the host kick players. |
+| **Middle mouse** | Put a marker on what you look at, for every player. Press it looking at the sky to take it away. |
 | **Shift+F6** | Write the session's state to the log, for bug reports. |
 | Main menu: **Co-op keys** | Change the co-op keys: pick one, press the new key (Esc cancels). Saved at once, no restart. A key already used by another co-op key or by the game gets a warning. |
 
@@ -123,7 +124,7 @@ Current as of protocol 47. Everything is on by default; see [Switches](#switches
 **The session**
 - **The station:** joining loads the host's save, so the building, stock, trash and quest progress start out as the host's.
 - **Your own place in it:** the host keeps where you were, your tools (and the one in your hand), your trunk cards, your jerry can's fuel and what you were holding. After a dropped connection or crash, or in a later session of the same world, you come back with them.
-- **Players:** you see each other walk around and use tools, and you bump into each other instead of walking through. Picking up, stocking shelves, throwing, emptying bins, bagging litter, using doors and switches, scanning at the register and fuelling play an animation on that player.
+- **Players:** you see each other walk around and use tools, and you bump into each other instead of walking through. Picking up, stocking shelves, throwing, emptying bins, bagging litter, using doors and switches, scanning at the register and fuelling play an animation on that player. Press the marker key (middle mouse) to mark what you look at: everyone sees it for a few seconds with your name and what it is (a shelf and its goods, a pump, a car, a customer, trash).
 - **Time:** everyone follows the host's clock, day and sun. The pause menu doesn't stop the shared world.
 - **Quests and the tutorial:** one shared quest line. Either player can do a step, and rewards are paid once. Cutscenes, phone calls and story scenes play for everyone.
 - **Challenges, mail, popularity and unlocks:** follow the host, with the same timers, read mail and level for everyone.
@@ -166,7 +167,7 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 | What | Setting |
 |---|---|
 | Load the host's station when you join | `LoadHostStation` |
-| See other players, and what they do at registers, pumps and the garage | `ShowOtherPlayers` |
+| See other players, what they do at registers, pumps and the garage, and their markers | `ShowOtherPlayers` |
 | The host's clock and day | `ShareTime` |
 | The pause menu doesn't stop the game | `KeepPlayingWhenPaused` |
 | One wallet, and loans | `ShareMoney` |
@@ -214,7 +215,7 @@ Settings live in `ue4ss\Mods\GSSCoop\config\GSSCoop.ini`, created on the first s
 | `Name` | `[Player]` | Your name for the other players. `Player` uses your Steam name. |
 | `Method` | `[Connection]` | `Auto` (Steam and direct), `Steam`, or `Direct` (IP address only). |
 | `HostAddress` | `[Connection]` | The host to join with F8, without Steam. |
-| `Host`, `Join`, `PlayerList`, `WriteState` | `[Keys]` | The co-op keys: F6, F8, LeftAlt (hold) and Shift+F6 by default. A key name such as `K`, `Insert`, `Numpad5` or `Mouse4`, with `Ctrl+`, `Shift+` or `Alt+` in front for a combination. `None` turns a key off; a name that isn't understood gets the default. |
+| `Host`, `Join`, `PlayerList`, `WriteState`, `Mark` | `[Keys]` | The co-op keys: F6, F8, LeftAlt (hold), Shift+F6 and MiddleMouse by default. A key name such as `K`, `Insert`, `Numpad5` or `Mouse4`, with `Ctrl+`, `Shift+` or `Alt+` in front for a combination. `None` turns a key off; a name that isn't understood gets the default. |
 | `Port` | `[Connection]` | The UDP port to host on and connect to. 7777 by default. |
 | `RoomCode` | `[Connection]` | Hosting: only players with this code can join. Joining: the host's code. |
 | `ProtectMySaves` | `[Game]` | Back up your saves when you join, and put them back when you leave. |
