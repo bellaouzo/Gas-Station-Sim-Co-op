@@ -29,6 +29,7 @@ Protocol 48: every player needs the same build.
 
 ### Fixed
 
+- **Painters on a client's PC.** A client's PC Services tab now shows the host's painters as on their way while they are queued or painting, and a second order is refused with the game's own message.
 - **Status bar overlap.** The host's status bar no longer draws "Hosting" over the player count in small windows: HUD text is measured again after the map loads and whenever the window size changes.
 - **Tags behind the game's HUD.** Name tags, edge tags and marker boxes stay clear of the game's own HUD (money and level, clock, task list, side notifications, key hints) instead of being hidden behind it.
 - **Slow host saves.** A host that took a long time to save before sending its world could drop the joiner; the host's stall clock now starts when the save is sent.
