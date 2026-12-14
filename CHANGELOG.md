@@ -9,6 +9,7 @@ Protocol 48: every player needs the same build.
 ### Added
 
 - **Achievements for purchases.** A client who buys a tech tree upgrade, a decoration or a camper through the host, or orders the garbage truck, now gets that achievement on their own PC, as in single player.
+- **Sublevels in the desync check.** The desync check now compares the whole set of loaded sublevels. A client whose sublevels differ from the host's logs which ones and loads or unloads them to match (quest zones, cutscene levels, DLC levels and PC screen previews are left out).
 - **Sticker designs.** A design bought in the airbrush picker is unlocked for every player and kept in the host's world. Before, a client's purchase was lost at the next session while the money stayed spent.
 - **Riding along.** Press interact on Rudy while another player drives it to stand on its tracks (two spots, one each side); press it again to get off. The host decides who gets a spot.
 - **Station painting.** A client's painting order on the PC (Services tab) is now made by the host: charged once, and the host's painters come for everyone. Before, the money was taken and no painters came.

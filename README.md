@@ -133,7 +133,7 @@ Current as of protocol 48. Everything is on by default; see [Switches](#switches
 - **Time:** everyone follows the host's clock, day and sun. The pause menu doesn't stop the shared world.
 - **Quests and the tutorial:** one shared quest line. Either player can do a step, and rewards are paid once. Cutscenes, phone calls and story scenes play for everyone.
 - **Challenges, mail, popularity and unlocks:** follow the host, with the same timers, read mail and level for everyone.
-- **Desync check:** every 10 s the host compares the important state, and anything that drifted is sent again.
+- **Desync check:** every 10 s the host compares the important state (money, time, shelves, the warehouse, the fuel tank and the loaded parts of the map), and anything that drifted is sent again.
 
 **Customers and money**
 - **Customers and their cars:** the host's game spawns them and everyone sees the same ones. Any player can serve them at a register, pump, car wash or garage lift; the host pays once.
