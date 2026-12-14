@@ -133,6 +133,47 @@ bool click_hire_card(const std::string& pawn_class)
     return false;
 }
 
+static UObject* first_hire_card(UObject** pc_out)
+{
+    for (UObject* pc : live_widgets(STR("PC_Employe_C")))
+    {
+        const RawArray* cards = k_pc_cards.array(pc);
+        for (std::int32_t i = 0; cards && cards->data && i < cards->num && i < 32; ++i)
+        {
+            if (UObject* card = *reinterpret_cast<UObject**>(k_pc_cards.entry(*cards, i)))
+            {
+                *pc_out = pc;
+                return card;
+            }
+        }
+    }
+    return nullptr;
+}
+
+std::string first_hire_card_class()
+{
+    UObject* pc = nullptr;
+    return hire_card_class(first_hire_card(&pc));
+}
+
+bool click_first_hire_card(UObject* pawn_class)
+{
+    UObject* pc = nullptr;
+    UObject* card = first_hire_card(&pc);
+    UObject* own = k_card_class.object(card);
+    if (!card || !own || (pawn_class && !k_card_class.set(card, pawn_class)))
+    {
+        return false;
+    }
+    FunctionCall call(pc, k_hire_function);
+    const bool ok = call.set<UObject*>("InputPin", card) && call.invoke();
+    if (pawn_class)
+    {
+        k_card_class.set(card, own);
+    }
+    return ok;
+}
+
 bool run_widget_handler(RowAction action, UObject* pawn)
 {
     if (action == RowAction::PayAll)

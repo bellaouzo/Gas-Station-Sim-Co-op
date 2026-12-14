@@ -5,7 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
-#include "game/engine/PropertyText.h"
+#include "ManagerCall.h"
 #include "WorkerPlanRead.h"
 #include "WorkerPlans.h"
 #include "WorkerRead.h"
@@ -39,63 +39,6 @@ core::ActionReply refuse(const std::string& what)
     log_warn(k_system, "refused: " + what);
     return answer(core::ActionStatus::Denied);
 }
-
-UObject* manager()
-{
-    return find_first_of(STR("ShiftsManager"));
-}
-
-// A ShiftsManager call with its parameters built the engine's way, so out parameters such as an FText are valid.
-class ManagerCall
-{
-  public:
-    explicit ManagerCall(const wchar_t* function) : m_manager(manager())
-    {
-        m_function = m_manager ? m_manager->GetFunctionByNameInChain(function) : nullptr;
-        if (m_function)
-        {
-            m_parms.emplace(m_function);
-        }
-    }
-
-    template <class T> ManagerCall& with(std::string_view name, T value)
-    {
-        FProperty* prop = nullptr;
-        if (m_function)
-        {
-            for (FProperty* p : function_params(m_function))
-            {
-                if (narrow(p->GetName()) == name)
-                {
-                    prop = p;
-                }
-            }
-        }
-        if (!prop || static_cast<std::size_t>(prop->GetSize()) != sizeof(T))
-        {
-            m_ok = false;
-            return *this;
-        }
-        std::memcpy(prop->ContainerPtrToValuePtr<void>(m_parms->data()), &value, sizeof(T));
-        return *this;
-    }
-
-    bool run()
-    {
-        if (!m_ok || !m_function || !m_manager)
-        {
-            return false;
-        }
-        m_manager->ProcessEvent(m_function, m_parms->data());
-        return true;
-    }
-
-  private:
-    UObject* m_manager{};
-    UFunction* m_function{};
-    std::optional<ParmsBlock> m_parms;
-    bool m_ok{true};
-};
 
 } // namespace
 

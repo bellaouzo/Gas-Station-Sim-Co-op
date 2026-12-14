@@ -461,6 +461,7 @@ add_library(${TARGET} SHARED
     src/game/tools/MaintenanceTools.cpp
     src/game/tools/ProductTools.cpp
     src/game/tools/SaveTools.cpp
+    src/game/tools/WorkerTools.cpp
     src/game/tools/WorldTools.cpp
 
     src/game/ui/CoopKeys.cpp
