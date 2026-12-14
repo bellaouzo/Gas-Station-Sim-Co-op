@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 42.
 
 ### Added
+- **Co-op worlds:** **Host co-op** now opens a list of co-op worlds in the main menu, each with its map, day, money and last players. Make a new one from a new game or from a copy of a single-player save, host it, rename it or delete it. A world keeps its own saves and player records in its own folder, and the single-player saves are never touched while it's loaded.
 - **Hammer roofs, floors and queues for everyone:** a roof, shop or toilet floor, or register queue changed with the hammer changes on every machine, whoever did it, and players who join later get the current ones. Protocol 44 (`RoofLevel`, `FloorMaterial`, `QueuePoints`, actions 193 to 195).
 - **Come back where you left off:** a client that drops, crashes or joins a later session of the same save gets back its spot, its tools, its trunk cards and the products it was holding. The host keeps each player's record beside every save. Protocol 45 (`PlayerRestore`, `playerKey` in `Hello`).
 - **Elvis for everyone:** the ghost who walks the station at night comes from the host's game and walks the same route on every screen, and a client's game no longer sends its own. Protocol 45 (`ElvisSpawn`, `ElvisGone`).

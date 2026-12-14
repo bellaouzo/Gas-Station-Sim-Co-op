@@ -53,17 +53,17 @@ The buttons are in the game's main menu. The **Co-op** tab of the UE4SS window (
 
 | How | Host | Join |
 |---|---|---|
-| **Steam friends** | **Host co-op**, then **Host: invite Steam friends** (or **F6** in game). | **Join co-op**, then **Join a Steam friend**, or accept the invite. |
-| **Room code** | **Host co-op**, then **Host: room code**. The 6-character code is shown and copied. | **Join co-op**, then **Join with a room code**. |
+| **Steam friends** | **Host co-op**, pick a world, then **Host: invite Steam friends** (or **F6** in game). | **Join co-op**, then **Join a Steam friend**, or accept the invite. |
+| **Room code** | **Host co-op**, pick a world, then **Host: room code**. The 6-character code is shown and copied. | **Join co-op**, then **Join with a room code**. |
 | **Direct address** | Host either way; the host also listens on UDP 7777. | Set `HostAddress` and press **F8**. See [Without Steam](#without-steam). |
 
-- **Hosting** loads your latest save. **Host: new game** starts a new game instead and hosts it from the intro.
+- **Hosting** happens in a co-op world, kept apart from your single-player saves (see [Co-op worlds](#co-op-worlds)). **F6** in a single-player game hosts that game as it is.
 - **Steam** connects through Valve's relay, so nobody needs to open ports. A room code works for anyone, friend or not.
 - **Joining** downloads and loads the host's station. You don't need a save of your own, and your own saves are put back when you leave (see [Your saves](#your-saves)).
 
 ### Starting a new game together
 
-1. The host picks **Host co-op**, **Host: new game** and a map. The intro plays and the invite dialog opens.
+1. The host picks **Host co-op**, **New world**, **Start a new game** and a map. The intro plays and the invite dialog opens.
 2. The friend joins from the main menu. Their game starts a new game too, so both watch the intro.
 3. After the intro, the friend loads the host's world and you play the tutorial together. Either player can do each step.
 
@@ -95,6 +95,17 @@ For LAN play, or two copies of the game on one PC:
 
 ## Your saves
 
+### Co-op worlds
+
+**Host co-op** opens the list of your co-op worlds, newest first, each with its map, day, money and who played it last.
+
+- **New world** starts a new game, or copies one of your single-player saves into a new world (the original isn't changed).
+- Click a world to host it, rename it or delete it.
+- Each world is a folder in `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\worlds\` holding its save, its players' records and its details. Every save in the world goes there.
+- Your single-player saves are backed up while a world is loaded and put back when you leave it, so Continue and Load only ever show them.
+
+### When you join
+
 Joining never loses your own saves. They are backed up when you join and put back when you leave.
 
 - Anything the game saves while you're joined goes to `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\set-aside\` instead of over your saves.
@@ -108,7 +119,7 @@ Current as of protocol 45. Everything is on by default; see [Switches](#switches
 
 **The session**
 - **The station:** joining loads the host's save, so the building, stock, trash and quest progress start out as the host's.
-- **Your own place in it:** the host keeps where you were, your tools, your trunk cards and what you were holding. After a dropped connection or crash, or in a later session of the same save, you come back with them.
+- **Your own place in it:** the host keeps where you were, your tools, your trunk cards and what you were holding. After a dropped connection or crash, or in a later session of the same world, you come back with them.
 - **Players:** you see each other walk around and use tools, and you bump into each other instead of walking through.
 - **Time:** everyone follows the host's clock, day and sun. The pause menu doesn't stop the shared world.
 - **Quests and the tutorial:** one shared quest line. Either player can do a step, and rewards are paid once. Cutscenes, phone calls and story scenes play for everyone.
@@ -173,7 +184,7 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 - **What tools do,** beyond trash, dirt and wall paint. Others see the tool in your hand, but its effect stays in your game.
 - **The airport fuel tank** and its orders.
 - **A client's spending in the PC charts.** It counts in the host's totals but not its charts.
-- **Clients' stats and achievements in saves.** Each player's spot, tools and trunk cards are kept with the host's save, but personal stats and achievements stay on each player's own PC. A tool comes back in the tool menu rather than in the hand, and a carried pallet or a jerry can's fuel isn't kept.
+- **Clients' stats and achievements in saves.** Each player's spot, tools and trunk cards are kept with the host's world, but personal stats and achievements stay on each player's own PC. A tool comes back in the tool menu rather than in the hand, and a carried pallet or a jerry can's fuel isn't kept.
 - **Towy (DLC).** Only the seat and the pose sync, untested. DLC content in general isn't synced.
 
 ## Compatibility
