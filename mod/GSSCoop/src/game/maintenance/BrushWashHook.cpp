@@ -1,16 +1,17 @@
 #include "BrushWashHook.h"
 
+#include "core/BytePattern.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <array>
 #include <cstdint>
 #include <cstring>
 #include <format>
 #include <memory>
 #include <polyhook2/Detour/x64Detour.hpp>
+#include <span>
 #include <utility>
 #include <Windows.h>
 
@@ -21,11 +22,13 @@ namespace
 
 constexpr const char* k_system = "carwash";
 
-// AWashableCarMesh::ApplyBrushWashes in build 22000268, from the module base, and its first bytes. The exec
-// thunk and WashLineTrace both reach it with a plain call.
-constexpr std::uintptr_t k_rva = 0x156a750;
-constexpr std::array<std::uint8_t, 16> k_prologue{0x40, 0x56, 0x57, 0x41, 0x54, 0x41, 0x56, 0x48,
-                                                  0x81, 0xec, 0xb8, 0x00, 0x00, 0x00, 0x48, 0x8b};
+// The start of AWashableCarMesh::ApplyBrushWashes, read from the shipping exe of build 22000268 (at base +
+// 0x156a750 there). The stack size, RIP-relative offsets, stack slots and the member offset are left open so a
+// rebuild of the game that only moves things around still matches.
+constexpr const char* k_pattern = "40 56 57 41 54 41 56 48 81 EC ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 "
+                                  "48 89 84 24 ?? ?? ?? ?? 48 8B F1 4C 8B F2 48 8D 4C 24 ?? FF 15 ?? ?? ?? ?? "
+                                  "BA A0 0F 00 00 48 8D 4C 24 ?? FF 15 ?? ?? ?? ?? 45 33 E4 4C 89 A6 ?? ?? ?? ?? "
+                                  "41 8B FC 45 39 66 08";
 
 using ApplyFn = void (*)(void* mesh, const RawArray* uvs);
 
@@ -59,6 +62,43 @@ void on_apply(void* mesh, const RawArray* uvs)
     }
 }
 
+std::span<const std::uint8_t> code_section(HMODULE module)
+{
+    const auto* base = reinterpret_cast<const std::uint8_t*>(module);
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section)
+    {
+        if (std::memcmp(section->Name, ".text", 6) == 0)
+        {
+            return {base + section->VirtualAddress, section->Misc.VirtualSize};
+        }
+    }
+    return {};
+}
+
+// The function's address, or 0 with the reason logged. Two matches count as none: hooking the wrong one would
+// corrupt whatever it is.
+std::uintptr_t find_apply(HMODULE module)
+{
+    const auto pattern = core::parse_pattern(k_pattern);
+    const auto code = code_section(module);
+    if (!pattern || code.empty())
+    {
+        log_warn(k_system, "can't scan the game's exe for ApplyBrushWashes; another player's spray won't show");
+        return 0;
+    }
+    const auto hits = core::find_pattern(code, *pattern, 2);
+    if (hits.size() != 1)
+    {
+        log_warn(k_system, std::format("ApplyBrushWashes {} in this game build; another player's spray won't show",
+                                       hits.empty() ? "wasn't found" : "matched more than one place"));
+        return 0;
+    }
+    return reinterpret_cast<std::uintptr_t>(code.data() + hits[0]);
+}
+
 } // namespace
 
 bool install_brush_hook()
@@ -68,11 +108,10 @@ bool install_brush_hook()
         return g_detour != nullptr;
     }
     g_tried = true;
-    const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
-    const std::uintptr_t target = base + k_rva;
-    if (std::memcmp(reinterpret_cast<const void*>(target), k_prologue.data(), k_prologue.size()) != 0)
+    const HMODULE module = GetModuleHandleW(nullptr);
+    const std::uintptr_t target = find_apply(module);
+    if (target == 0)
     {
-        log_warn(k_system, "ApplyBrushWashes isn't where build 22000268 has it; another player's spray won't show");
         return false;
     }
     auto detour = std::make_unique<PLH::x64Detour>(static_cast<std::uint64_t>(target),
@@ -83,7 +122,8 @@ bool install_brush_hook()
         return false;
     }
     g_detour = std::move(detour);
-    log_info(k_system, std::format("watching ApplyBrushWashes at 0x{:x}", target));
+    log_info(k_system, std::format("found ApplyBrushWashes by its bytes at base + 0x{:x}; watching it",
+                                   target - reinterpret_cast<std::uintptr_t>(module)));
     return true;
 }
 

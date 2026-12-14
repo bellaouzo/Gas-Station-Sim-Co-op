@@ -178,6 +178,24 @@ TEST(handshake_game_build_mismatch_rejects)
     CHECK(events_of<ev::RemoteJoined>(lb.host().events).empty());
 }
 
+TEST(handshake_game_build_reject_tells_the_host)
+{
+    Node host(Role::Host, "Host", "Station", identity(100));
+    host.session.handle({Kind::Connected, 50, {}});
+    host.session.handle({Kind::Received, 50, encode(HelloMsg{k_protocol_version, "Joiner", "Station", identity(101)})});
+    CHECK_EQ(only_reject(host.transport).reason, RejectReason::GameBuild);
+    host.collect();
+    const auto refused = events_of<ev::BuildRefused>(host.events);
+    CHECK_EQ(refused.size(), std::size_t{1});
+    if (!refused.empty())
+    {
+        CHECK_EQ(refused[0].name, std::string("Joiner"));
+        CHECK_EQ(refused[0].joiner_build, 101u);
+        CHECK_EQ(refused[0].host_build, 100u);
+    }
+    CHECK(events_of<ev::VersionRefused>(host.events).empty());
+}
+
 TEST(handshake_unknown_game_build_is_not_a_reject)
 {
     Loopback host_unknown("Station", identity(0));

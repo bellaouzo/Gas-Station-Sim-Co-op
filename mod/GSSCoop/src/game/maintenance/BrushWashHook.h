@@ -16,8 +16,8 @@ namespace gsscoop::game
 
 using BrushWatcher = std::function<void(RC::Unreal::UObject* mesh, const std::vector<core::WashPoint>& points)>;
 
-// Installs the detour once. False, with one log line, if the code at the address isn't the function read from
-// the shipping exe (another game build).
+// Finds the function by its bytes and installs the detour once. False, with one log line, when its byte pattern
+// matches no place or more than one in this game build.
 bool install_brush_hook();
 // Sees every ApplyBrushWashes call the game makes, after it ran; the mod's own calls are left out. An empty
 // watcher stops it.
