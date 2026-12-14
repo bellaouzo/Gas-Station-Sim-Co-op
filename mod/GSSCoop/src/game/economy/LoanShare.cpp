@@ -6,6 +6,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/events/GameEvents.h"
 #include "game/Notices.h"
 #include "game/PlayerActions.h"
@@ -26,6 +27,7 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "loan";
+const Prop<UObject*> k_loan_widget{L"LoanWidget"}; // Event_LoanPrologueEnd_C
 constexpr const char* k_pay_path = "/Game/NewUI/PC/PcInnerTabs/Services/PC_Bank_WBP.PC_Bank_WBP_C:OnPayLoan_Event";
 // The event's GSSGameState.OnGameTimeUpdated handler: counts a minute down and finishes the event when
 // the time is up or the credits are paid.
@@ -205,11 +207,11 @@ UObject* LoanShare::loan_event()
 // The timer widget shows the time left and the credits owed, from the event's clock and GetCredits.
 void LoanShare::redraw(UObject* event)
 {
-    auto** widget = event ? event->GetValuePtrByPropertyNameInChain<UObject*>(STR("LoanWidget")) : nullptr;
+    UObject* widget = k_loan_widget.get(event).value_or(nullptr);
     const auto left = event_clock(event);
-    if (widget && live_instance(*widget) && left)
+    if (widget && live_instance(widget) && left)
     {
-        call_with_clock(*widget, STR("UpdateTimeProgress"), "TimeStruct", *left);
+        call_with_clock(widget, STR("UpdateTimeProgress"), "TimeStruct", *left);
     }
 }
 

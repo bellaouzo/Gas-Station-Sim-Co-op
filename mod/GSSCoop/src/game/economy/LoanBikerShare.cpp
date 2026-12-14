@@ -5,6 +5,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 
 #include <cstdint>
 #include <format>
@@ -37,6 +38,10 @@ constexpr const wchar_t* k_loan_event_name = STR("Event_LoanPrologueEnd_C");
 constexpr std::int32_t k_pay_entry = 268;
 constexpr std::uint8_t k_thief_biker = 1; // WBP_MagazineThief_C.ThiefType
 
+// WBP_MagazineThief_C
+const Prop<std::uint8_t> k_thief_type{L"ThiefType"};
+const Prop<float> k_money_took{L"MoneyTook"};
+
 std::optional<float> read_credits(UObject* state)
 {
     FunctionCall call(state, STR("GetCredits"));
@@ -59,8 +64,8 @@ bool show_thief(ReplicaSpawner& classes, UObject* biker, float taken)
         return false;
     }
     UObject* widget = create.get<UObject*>("ReturnValue").value_or(nullptr);
-    auto* type = widget ? widget->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("ThiefType")) : nullptr;
-    auto* took = widget ? widget->GetValuePtrByPropertyNameInChain<float>(STR("MoneyTook")) : nullptr;
+    std::uint8_t* type = k_thief_type.ptr(widget);
+    float* took = k_money_took.ptr(widget);
     if (!type || !took)
     {
         return false;
