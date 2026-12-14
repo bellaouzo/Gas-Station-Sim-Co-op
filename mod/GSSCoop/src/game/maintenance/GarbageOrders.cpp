@@ -9,6 +9,7 @@
 #include "game/Notices.h"
 #include "game/PlayerActions.h"
 #include "game/shop/delivery/ComingVehicles.h"
+#include "game/shop/delivery/DeliveryShare.h"
 
 #include <format>
 #include <Unreal/UClass.hpp>
@@ -110,6 +111,12 @@ bool GarbageOrders::on_click()
     {
         return false;
     }
+    if (m_delivery.showing_coming(core::k_coming_garbage))
+    {
+        log_info(k_system, "the host's garbage truck is on its way, as this PC shows; the game refuses this order "
+                           "itself");
+        return false;
+    }
     m_want = true;
     m_clicked = true;
     return true;
@@ -119,6 +126,13 @@ void GarbageOrders::on_local_order()
 {
     if (!m_running || m_role != core::Role::Client)
     {
+        return;
+    }
+    // The PC's entry for the host's truck made the game refuse it, with its own message.
+    if (m_delivery.showing_coming(core::k_coming_garbage))
+    {
+        log_info(k_system, "this game refused its own order, as the host's garbage truck is on its way; the host "
+                           "isn't asked");
         return;
     }
     log_info(k_system, "this game ordered a garbage truck itself (gamepad); asking the host for the real one");
@@ -165,6 +179,7 @@ void GarbageOrders::on_answer(const core::ActionOutcome& outcome, bool clicked)
 }
 
 // No truck spawns on a client; the host's comes. Left in this game's queue, it would wait there forever.
+// The entry that shows the host's truck on this PC is not ours to take.
 void GarbageOrders::drop_local_truck(double now)
 {
     if (now >= m_drop_until)
@@ -174,12 +189,12 @@ void GarbageOrders::drop_local_truck(double now)
     }
     UObject* gs = first_live_of(L"GSSGameState");
     RawArray* queue = gs ? queue_of(gs) : nullptr;
-    const std::int32_t at = queue ? find_coming(*queue, k_truck) : -1;
-    if (at < 0)
+    const std::int32_t shown = m_delivery.showing_coming(core::k_coming_garbage) ? 1 : 0;
+    if (!queue || count_coming(*queue, k_truck) <= shown)
     {
         return;
     }
-    remove_coming(*queue, at);
+    remove_coming(*queue, find_coming(*queue, k_truck));
     m_drop_until = 0.0;
     log_info(k_system, "took this game's own garbage truck out of ComingVehicles; the host's comes instead");
 }

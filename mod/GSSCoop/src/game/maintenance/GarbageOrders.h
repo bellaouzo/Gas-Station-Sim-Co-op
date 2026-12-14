@@ -1,7 +1,8 @@
 #pragma once
 // The garbage truck ordered on the office PC (docs/systems/maintenance.md, "the garbage truck order"). A
 // client's order is made on the host: the host queues its truck, which empties the shared bins, and fires
-// OnTrashTruckOrdered for its quests. Game thread only.
+// OnTrashTruckOrdered for its quests. While a client's PC shows the host's truck (DeliveryShare), its
+// game refuses an order itself. Game thread only.
 #include "core/Every.h"
 #include "core/session/Actions.h"
 #include "core/sync/GarbageOrder.h"
@@ -15,13 +16,17 @@
 namespace gsscoop::game
 {
 
+class DeliveryShare;
 class Notices;
 class PlayerActions;
 
 class GarbageOrders final : public SyncSystem
 {
   public:
-    GarbageOrders(PlayerActions& actions, Notices& notices) : m_actions(actions), m_notices(notices) {}
+    GarbageOrders(PlayerActions& actions, Notices& notices, const DeliveryShare& delivery)
+        : m_actions(actions), m_notices(notices), m_delivery(delivery)
+    {
+    }
 
     void install(HookRegistry& hooks) override;
     void start(SyncContext& ctx) override;
@@ -31,7 +36,7 @@ class GarbageOrders final : public SyncSystem
 
   private:
     bool on_click();             // client
-    void on_local_order();       // client: the gamepad's order, which ran in this game
+    void on_local_order();       // client: an order that ran in this game (gamepad, or refused)
     void send(SyncContext& ctx); // client
     void on_answer(const core::ActionOutcome& outcome, bool clicked);                      // client
     void drop_local_truck(double now);                                                     // client
@@ -39,6 +44,7 @@ class GarbageOrders final : public SyncSystem
 
     PlayerActions& m_actions;
     Notices& m_notices;
+    const DeliveryShare& m_delivery;
     ReplicaSpawner m_loader;
     core::GarbageAsk m_ask;
     core::Every m_check{1.0};

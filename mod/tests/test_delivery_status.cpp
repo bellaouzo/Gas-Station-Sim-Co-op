@@ -12,6 +12,7 @@ namespace
 
 const std::string k_tanker = "/Game/Blueprints/Vehicles/OilTruck_BP.OilTruck_BP_C";
 const std::string k_painters = "/Game/DLC001_Customization/Blueprints/RepaintService/RepaintTruck_BP.RepaintTruck_BP_C";
+const std::string k_garbage = "/Game/Blueprints/Vehicles/TrashTruck_BP.TrashTruck_BP_C";
 
 CustomerSpawnMsg driver(NetId id, NetId car, const std::string& vehicle_class)
 {
@@ -38,6 +39,8 @@ TEST(delivery_vehicle_by_short_name_or_path)
     CHECK(delivery_vehicle("ProductsTruck_BP_C")->bit == k_coming_products);
     CHECK(delivery_vehicle(k_tanker)->bit == k_coming_fuel);
     CHECK(delivery_vehicle(k_painters)->bit == k_coming_painting);
+    CHECK(delivery_vehicle(k_garbage)->bit == k_coming_garbage);
+    CHECK(delivery_vehicle("TrashTruck_BP_C")->task == "GoToGarbage_C");
     CHECK(delivery_vehicle("/Game/Blueprints/Vehicles/00_Vehicle.00_Vehicle_C") == nullptr);
     CHECK(delivery_vehicle("") == nullptr);
 }
@@ -98,6 +101,20 @@ TEST(coming_kinds_shows_the_painters_until_they_have_painted)
     CHECK(coming_kinds(k_coming_painting, trucks, roster, tasks) == k_coming_painting); // the host queued another
 }
 
+TEST(coming_kinds_shows_the_garbage_truck_until_it_has_emptied_the_container)
+{
+    DeliveryClient trucks;
+    CustomerRoster roster;
+    CustomerTasks tasks;
+    roster.on_spawn(driver(70, 71, k_garbage));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == k_coming_garbage); // no task heard yet
+    tasks.apply(task(70, "GoToGarbage_C"));
+    CHECK(coming_kinds(k_coming_painting, trucks, roster, tasks) == (k_coming_painting | k_coming_garbage));
+    tasks.apply(task(70, "GoToHome_C"));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == 0);
+    CHECK(coming_kinds(k_coming_garbage, trucks, roster, tasks) == k_coming_garbage); // the host queued another
+}
+
 TEST(coming_kinds_ignores_customer_cars_and_products_drivers)
 {
     DeliveryClient trucks;
@@ -118,6 +135,8 @@ TEST(coming_hold_bridges_a_short_gap)
     CHECK(h.update(k_coming_products | k_coming_fuel, 3.0) == (k_coming_products | k_coming_fuel));
     CHECK(h.update(0, 3.0 + ComingHold::k_hold - 0.01) == (k_coming_products | k_coming_fuel));
     CHECK(h.update(0, 3.0 + ComingHold::k_hold) == 0);
+    CHECK(h.update(k_coming_garbage, 7.0) == k_coming_garbage);
+    CHECK(h.update(0, 7.0 + ComingHold::k_hold - 0.01) == k_coming_garbage);
     h.update(k_coming_fuel, 10.0);
     h.clear();
     CHECK(h.update(0, 10.5) == 0);
@@ -130,12 +149,17 @@ TEST(delivery_coming_round_trips)
     CHECK(m && m->queued == k_coming_fuel);
     const auto all = decode(encode(Message{DeliveryComingMsg{k_coming_kinds}}));
     CHECK(all && std::get_if<DeliveryComingMsg>(&*all)->queued == k_coming_kinds);
-    CHECK(!decode(encode(Message{DeliveryComingMsg{8}})).has_value());
+    const auto garbage = decode(encode(Message{DeliveryComingMsg{k_coming_garbage}}));
+    CHECK(garbage && std::get_if<DeliveryComingMsg>(&*garbage)->queued == k_coming_garbage);
+    CHECK(!decode(encode(Message{DeliveryComingMsg{16}})).has_value());
 }
 
 TEST(queue_text_names_every_kind)
 {
-    CHECK(queue_text(0) == "products truck not queued, fuel tanker not queued, painters' truck not queued");
+    CHECK(queue_text(0) == "products truck not queued, fuel tanker not queued, painters' truck not queued, "
+                           "garbage truck not queued");
     CHECK(queue_text(k_coming_fuel | k_coming_painting) ==
-          "products truck not queued, fuel tanker queued, painters' truck queued");
+          "products truck not queued, fuel tanker queued, painters' truck queued, garbage truck not queued");
+    CHECK(queue_text(k_coming_garbage) ==
+          "products truck not queued, fuel tanker not queued, painters' truck not queued, garbage truck queued");
 }
