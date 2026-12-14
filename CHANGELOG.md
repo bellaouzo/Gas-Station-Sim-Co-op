@@ -26,7 +26,7 @@ Protocol 48: every player needs the same build.
 - **Deploy.** `deploy.ps1` refuses while the game runs, and the dev scripts take the game folder from `GSS_GAME_DIR` (or `-GameDir`).
 - **Release symbols.** `package.ps1` also writes `GSSCoop-<version>-symbols.zip` with the matching DLL and PDB, for reading crash dumps; the player zip is unchanged. The DLL no longer contains the folder it was built in.
 - **Car wash hook.** The car wash brush hook finds the game's code by a byte pattern instead of a fixed address, so it survives game updates that only move code. If the pattern doesn't match exactly once, the hook stays off with one log line.
-- **Layout checks.** Customers, puppets, buildings, doors and levers, events, vehicle wheels and the fuel tank check the game fields they use when a session starts, so a game update that changes one turns that part off with a log line instead of misbehaving.
+- **Layout checks.** Customers, puppets, buildings, doors and levers, events, vehicle wheels, the fuel tank, trash bins, held items, the card shop, bank loans and fuel orders check the game fields they use when a session starts (the menus, Host tools and the rest check theirs on first use), so a game update that changes one turns that part off with a log line instead of misbehaving.
 - **Join timers.** The joining client's give-up timers (no answer, stalled download, host silent during its intro, intro too long) are now tested over a lagged link.
 
 ### Fixed
