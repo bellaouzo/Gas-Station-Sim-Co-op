@@ -1,6 +1,7 @@
 // BuildingShare's decoration and camper purchases through the host.
 #include "BuildingShare.h"
 #include "core/protocol/ActionMessages.h"
+#include "core/sync/Achievements.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/PlayerActions.h"
@@ -215,6 +216,31 @@ core::ActionReply BuildingShare::on_buy(core::PlayerId from, std::span<const std
         announce_map_bought(*map, row ? &*row : nullptr);
     }
     return {core::ActionStatus::Accepted, {}, core::encode_name_arg(*map)};
+}
+
+// Only the buyer's own accepted request gets here; the host's own purchases run the game's screens, which
+// grant their achievements themselves.
+void BuildingShare::grant_purchase(core::ActionId action, const std::string& what, const std::string& map,
+                                   const std::string& achievement)
+{
+    if (action == core::k_action_upgrade)
+    {
+        m_achievements.grant(achievement, what);
+    }
+    else if (action == core::k_action_buy_camper)
+    {
+        if (const auto name = core::camper_achievement(map))
+        {
+            m_achievements.grant(*name, what);
+        }
+    }
+    else if (action == core::k_action_buy_decoration)
+    {
+        for (const auto& name : core::decoration_achievements(map, m_purchases.decoration_rows(m_now)))
+        {
+            m_achievements.grant(name, what);
+        }
+    }
 }
 
 } // namespace gsscoop::game

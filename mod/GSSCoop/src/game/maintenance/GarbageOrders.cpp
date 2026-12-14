@@ -76,7 +76,9 @@ void GarbageOrders::stop()
     m_check.reset();
     m_drop_until = 0.0;
     m_want = false;
+    m_clicked = false;
     m_orders = 0;
+    m_achievements.clear();
 }
 
 std::string GarbageOrders::dump() const
@@ -109,6 +111,7 @@ bool GarbageOrders::on_click()
         return false;
     }
     m_want = true;
+    m_clicked = true;
     return true;
 }
 
@@ -120,6 +123,7 @@ void GarbageOrders::on_local_order()
     }
     log_info(k_system, "this game ordered a garbage truck itself (gamepad); asking the host for the real one");
     m_want = true;
+    m_clicked = false;
     m_drop_until = m_now + k_drop_window;
 }
 
@@ -132,24 +136,32 @@ void GarbageOrders::send(SyncContext& ctx)
         return;
     }
     log_info(k_system, "asked the host to order the garbage truck");
-    m_actions.request(
-        ctx, core::k_action_order_garbage, core::k_no_entity, {}, [this](const core::ActionOutcome& outcome) {
-            m_ask.done();
-            if (outcome.status == core::ActionStatus::Accepted)
-            {
-                log_info(k_system, "the host ordered the garbage truck");
-                m_notices.add("The garbage truck is on its way");
-                return;
-            }
-            const core::GarbageCheck why = core::decode_garbage_refusal(outcome.data);
-            log_info(k_system, std::format("the host didn't order the garbage truck: {}",
-                                           why == core::GarbageCheck::Ok ? std::string("no answer")
-                                                                         : std::string(core::garbage_check_text(why))));
-            m_notices.add(why == core::GarbageCheck::Queued || why == core::GarbageCheck::OnRoad
-                              ? "The garbage truck is already on its way"
-                              : "The host couldn't order the garbage truck",
-                          core::ToastKind::Warning);
-        });
+    m_actions.request(ctx, core::k_action_order_garbage, core::k_no_entity, {},
+                      [this, clicked = m_clicked](const core::ActionOutcome& outcome) { on_answer(outcome, clicked); });
+}
+
+void GarbageOrders::on_answer(const core::ActionOutcome& outcome, bool clicked)
+{
+    m_ask.done();
+    if (outcome.status == core::ActionStatus::Accepted)
+    {
+        log_info(k_system, "the host ordered the garbage truck");
+        m_notices.add("The garbage truck is on its way");
+        // The game's own order grants it; a gamepad order already ran here and did.
+        if (clicked && m_running)
+        {
+            m_achievements.grant(core::k_trash_order_achievement, "ordering the garbage truck");
+        }
+        return;
+    }
+    const core::GarbageCheck why = core::decode_garbage_refusal(outcome.data);
+    log_info(k_system, std::format("the host didn't order the garbage truck: {}",
+                                   why == core::GarbageCheck::Ok ? std::string("no answer")
+                                                                 : std::string(core::garbage_check_text(why))));
+    m_notices.add(why == core::GarbageCheck::Queued || why == core::GarbageCheck::OnRoad
+                      ? "The garbage truck is already on its way"
+                      : "The host couldn't order the garbage truck",
+                  core::ToastKind::Warning);
 }
 
 // No truck spawns on a client; the host's comes. Left in this game's queue, it would wait there forever.

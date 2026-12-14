@@ -9,6 +9,7 @@
 #include "core/sync/MapPurchase.h"
 #include "core/sync/PurchaseRefusal.h"
 #include "Decorations.h"
+#include "game/quests/LocalAchievements.h"
 #include "game/SyncSystem.h"
 #include "LevelStreams.h"
 #include "MapPurchases.h"
@@ -42,8 +43,9 @@ class BuildingShare final : public SyncSystem
         core::ActionId action{};
         core::NetId entity{core::k_no_entity};
         core::Bytes args;
-        std::string what; // for the log
-        std::string map;  // a decoration or camper being bought, until the host answers
+        std::string what;        // for the log
+        std::string map;         // a decoration or camper being bought, until the host answers
+        std::string achievement; // the tech tree node's, granted here once the host accepts
     };
 
     BuildingShare(PlayerActions& actions, Notices& notices) : m_actions(actions), m_notices(notices) {}
@@ -88,7 +90,10 @@ class BuildingShare final : public SyncSystem
     void poll(SyncContext& ctx);
     // client: asks the host for what this machine's game tried to buy
     void send_requests(SyncContext& ctx);
-    core::ActionDone purchase_done(std::string what, core::ActionId action);
+    core::ActionDone purchase_done(Request request);
+    // client: what the game's own purchase would have granted this player, once the host accepted it
+    void grant_purchase(core::ActionId action, const std::string& what, const std::string& map,
+                        const std::string& achievement);
     void tell_refusal(const std::string& what, const core::ActionOutcome& outcome, bool reported);
 
     void host_buildings(SyncContext& ctx, double now);
@@ -141,6 +146,7 @@ class BuildingShare final : public SyncSystem
     core::PendingBuys m_pending;
     core::HiddenFollower m_hidden;
     std::vector<core::DecorationToggle> m_toggle_requests;
+    LocalAchievements m_achievements{"building"};
 };
 
 } // namespace gsscoop::game

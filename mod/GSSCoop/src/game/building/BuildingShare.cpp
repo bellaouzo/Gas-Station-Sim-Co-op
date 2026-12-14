@@ -29,6 +29,7 @@ constexpr const char* k_system = "building";
 // on AGSSGameState and AInteractableActor
 const ArrayLayout k_maps_to_unload{L"MapsToUnload", sizeof(FName)};
 const ArrayLayout k_maps_to_load{L"MapsToLoad", sizeof(FName)};
+const Prop<FName> k_achievement_to_unlock{L"AchievementToUnlock"}; // BP_AdvencedTechnologyAsset_C
 
 bool contains(const std::vector<std::string>& names, const std::string& name)
 {
@@ -91,8 +92,13 @@ bool BuildingShare::blocks_upgrade(UObject* technology)
         return false;
     }
     const std::string path = narrow(technology->GetPathName());
-    m_requests.push_back(Request{core::k_action_upgrade, core::k_no_entity, core::encode_name_arg(path),
-                                 "tech tree node " + short_asset(path)});
+    Request request{core::k_action_upgrade, core::k_no_entity, core::encode_name_arg(path),
+                    "tech tree node " + short_asset(path)};
+    if (const FName* achievement = k_achievement_to_unlock.ptr(technology))
+    {
+        request.achievement = narrow(achievement->ToString());
+    }
+    m_requests.push_back(std::move(request));
     log_info(k_system,
              std::format("asked the host to buy tech tree node {}; nothing is paid or built here", short_asset(path)));
     return true;
@@ -129,6 +135,7 @@ void BuildingShare::stop()
     m_pending.clear();
     m_hidden.clear();
     m_toggle_requests.clear();
+    m_achievements.clear();
     m_poll.reset();
     m_track.reset();
     m_send_levels.reset();

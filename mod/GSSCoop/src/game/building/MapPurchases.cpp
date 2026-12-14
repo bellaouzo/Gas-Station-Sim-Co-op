@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <map>
 #include <Unreal/Engine/UDataTable.hpp>
 #include <Unreal/FText.hpp>
 #include <Unreal/NameTypes.hpp>
@@ -85,9 +86,18 @@ UObject* player_state()
     return live_widget(state) ? state : nullptr;
 }
 
+// GSSFunctionLibrary:IsDLCEnabled
+bool dlc_enabled(UObject* game_state, std::uint8_t dlc)
+{
+    UObject* library = find_object_as<UObject>(STR("/Script/GSS2.Default__GSSFunctionLibrary"));
+    FunctionCall call(library, STR("IsDLCEnabled"));
+    return call.set<UObject*>("WorldContextObject", game_state) && call.set<std::uint8_t>("DLCName", dlc) &&
+           call.invoke() && call.get<bool>("ReturnValue").value_or(false);
+}
+
 } // namespace
 
-const std::uint8_t* MapPurchases::find_row(const std::string& map, double now)
+UDataTable* MapPurchases::cameras_table(double now)
 {
     UObject* settings = m_buildings.singleton(L"GSSWorldSettings", now);
     UObject* table = k_cameras_table.object(settings);
@@ -98,6 +108,16 @@ const std::uint8_t* MapPurchases::find_row(const std::string& map, double now)
     auto* data = static_cast<UDataTable*>(table);
     UScriptStruct* row_struct = data->GetRowStruct();
     if (!row_struct || static_cast<std::size_t>(row_struct->GetPropertiesSize()) < k_row_size)
+    {
+        return nullptr;
+    }
+    return data;
+}
+
+const std::uint8_t* MapPurchases::find_row(const std::string& map, double now)
+{
+    UDataTable* data = cameras_table(now);
+    if (!data)
     {
         return nullptr;
     }
@@ -121,6 +141,35 @@ std::optional<MapRowKind> MapPurchases::row_kind(const std::string& map, double 
     }
     return MapRowKind{narrow(reinterpret_cast<const FText*>(row + k_row_sector)->ToString()), row[k_row_camera_type],
                       row[k_row_interactable] != 0};
+}
+
+std::vector<core::DecorationRow> MapPurchases::decoration_rows(double now)
+{
+    std::vector<core::DecorationRow> out;
+    UDataTable* data = cameras_table(now);
+    UObject* gs = m_buildings.game_state(now);
+    if (!data || !gs)
+    {
+        return out;
+    }
+    const auto owned = MapUnlocks::unlocked(gs);
+    const auto hidden = Decorations::hidden(gs);
+    std::map<std::uint8_t, bool> dlcs;
+    for (const auto& pair : data->GetRowMap())
+    {
+        const std::uint8_t* row = pair.Value;
+        core::DecorationRow r{narrow(pair.Key.ToString()), row[k_row_camera_type], row[k_row_interactable] != 0};
+        const std::uint8_t dlc = row[k_row_dlc];
+        if (!dlcs.contains(dlc))
+        {
+            dlcs[dlc] = dlc_enabled(gs, dlc);
+        }
+        r.dlc_enabled = dlcs[dlc];
+        r.owned = std::find(owned.begin(), owned.end(), r.map) != owned.end() ||
+                  std::find(hidden.begin(), hidden.end(), r.map) != hidden.end();
+        out.push_back(std::move(r));
+    }
+    return out;
 }
 
 bool MapPurchases::read_row(core::MapOffer& offer, double now)
@@ -155,17 +204,7 @@ bool gameplay_unlocked(UObject* action_manager, UObject* game_state, const std::
             return false;
         }
     }
-    if (dlc != 0)
-    {
-        UObject* library = find_object_as<UObject>(STR("/Script/GSS2.Default__GSSFunctionLibrary"));
-        FunctionCall call(library, STR("IsDLCEnabled"));
-        if (!call.set<UObject*>("WorldContextObject", game_state) || !call.set<std::uint8_t>("DLCName", dlc) ||
-            !call.invoke() || !call.get<bool>("ReturnValue").value_or(false))
-        {
-            return false;
-        }
-    }
-    return true;
+    return dlc == 0 || dlc_enabled(game_state, dlc);
 }
 
 core::MapOffer MapPurchases::offer(const std::string& map, double now)
