@@ -70,7 +70,7 @@ The buttons are in the game's main menu. The **Co-op** tab of the UE4SS window (
 ### Leaving and dropping out
 
 - **To leave,** press F6 or F8 again, or **Leave** in the Co-op tab.
-- **When the host leaves** or crashes, everyone else goes back to the main menu with their own saves back. The world belongs to the host and isn't kept on clients.
+- **When the host leaves** or crashes, everyone else goes back to the main menu with their own saves back. The world belongs to the host and isn't kept on clients. There is no host migration: nobody else can take over the session. The host loads the world again and everyone rejoins; each player's spot, tools and trunk cards come back with it, from the host's last save.
 - **If your connection drops,** the host keeps your slot for 5 minutes. Your game tries to rejoin every 15 s and puts you back where you were (Esc to give up). After a crash, start the game and join the same host within 5 minutes.
 
 ### Keys and screen

@@ -388,6 +388,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 ## Known limits (0.6.0-beta)
 
+- No host migration. The world and every player's record live in the host's save, so a client can't take over when the host leaves; the session ends and clients restore their own saves. Progress since the host's last save is lost.
 - Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.
 - Purchases the host can't check (workshops, warehouses, decorations needing blueprint items) still run in the client's own game and are then reported.
 - Customers are the host's: clients show the host's customers and cars and serve them, but the price of a client's fuel fill still comes from the client's game. Clients' saves are protected; only the host's world is saved, and what a client holds is saved once it's put down.

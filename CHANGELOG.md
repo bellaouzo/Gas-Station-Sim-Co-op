@@ -12,6 +12,7 @@ Protocol 48: every player needs the same build.
 - **Riding along.** Press interact on Rudy while another player drives it to stand on its tracks (two spots, one each side); press it again to get off. The host decides who gets a spot.
 - **Station painting.** A client's painting order on the PC (Services tab) is now made by the host: charged once, and the host's painters come for everyone. Before, the money was taken and no painters came.
 - **Dev tools.** `scripts/find-class.ps1` prints a class from the newest header dump, or finds functions and their parameters in the object dump. `scripts/trace-diff.ps1` compares two GSSTracer traces. GSSTracer re-reads its INI at each trace start, names traces `trace-<role>-<time>.log` with a header naming the build, role, start time and filters, and `[Debug] DumpScript` writes a Blueprint function's bytecode listing. `docs/UE4SS-UPGRADE.md` gives the steps for moving to a new UE4SS release.
+- **Pre-commit size check.** `scripts/install-hooks.ps1` turns on an optional git hook that blocks a commit when a staged file fails `check-size.ps1`. `check-size.ps1` also takes file paths and runs faster.
 - **Card shop.** A client's collectible card purchase on the PC goes through the host: paid once from the shared wallet, kept in the player's record and back after a rejoin. Card purchases no longer clash with a host delivery truck on the road.
 - **Broom pushes.** Trash a broom pushes slides to the same spot for every player.
 - **Version on screen.** The GSSCoop version shows in the bottom left corner of the main menu (above the game's own version) and the pause menu, with "update available" when a newer release is out. The player list (Left Alt) shows it in its footer.
@@ -30,6 +31,7 @@ Protocol 48: every player needs the same build.
 ### Fixed
 
 - **Painters on a client's PC.** A client's PC Services tab now shows the host's painters as on their way while they are queued or painting, and a second order is refused with the game's own message.
+- **Layout warning on the HUD.** The HUD's red dot tags are read as a gameplay tag container, so the `CurrentRedDotTags is 32 bytes, expected 16` warning is gone and the leftover mail red dot check works again.
 - **Status bar overlap.** The host's status bar no longer draws "Hosting" over the player count in small windows: HUD text is measured again after the map loads and whenever the window size changes.
 - **Tags behind the game's HUD.** Name tags, edge tags and marker boxes stay clear of the game's own HUD (money and level, clock, task list, side notifications, key hints) instead of being hidden behind it.
 - **Slow host saves.** A host that took a long time to save before sending its world could drop the joiner; the host's stall clock now starts when the save is sent.
