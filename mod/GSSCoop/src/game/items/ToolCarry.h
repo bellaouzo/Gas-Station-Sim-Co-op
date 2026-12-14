@@ -40,6 +40,8 @@ class ToolCarry final : public SyncSystem
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     void on_left(SyncContext& ctx, core::PlayerId id) override;
+    // Host: the tool this player holds, null for none.
+    const core::ToolCarryMsg* holding(core::PlayerId id) const { return m_board.find(id); }
 
   private:
     struct Copy

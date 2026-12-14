@@ -116,6 +116,12 @@ void PuppetManager::push(const core::PlayerTransform& transform, double now)
     m_puppets[transform.id].interp.push(transform, now);
 }
 
+std::optional<core::Pose> PuppetManager::newest(core::PlayerId id) const
+{
+    const auto it = m_puppets.find(id);
+    return it == m_puppets.end() ? std::nullopt : it->second.interp.newest();
+}
+
 void PuppetManager::face(core::PlayerId id, std::optional<core::Vec3> target)
 {
     if (auto it = m_puppets.find(id); it != m_puppets.end())

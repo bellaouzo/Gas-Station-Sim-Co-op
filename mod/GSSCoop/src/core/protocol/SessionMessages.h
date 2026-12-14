@@ -86,6 +86,7 @@ struct HelloMsg
     HelloPurpose purpose{HelloPurpose::Play};
     std::string room;             // checked against the host's room code, if it set one
     std::uint64_t rejoin_token{}; // from an earlier Welcome by this host; 0 = none
+    std::uint64_t player_key{};   // names this player across sessions (core::player_key); 0 = none
 };
 
 struct WelcomeMsg

@@ -59,6 +59,7 @@
 #include "game/quests/QuestShare.h"
 #include "game/quests/UnlockShare.h"
 #include "game/session/DesyncCheck.h"
+#include "game/session/PlayerRecords.h"
 #include "game/shop/checkout/CheckoutWatch.h"
 #include "game/shop/checkout/RegisterTotalsShare.h"
 #include "game/shop/checkout/RemoteCheckout.h"
@@ -135,7 +136,11 @@ class SyncSystems
     std::vector<Notice> take_notices() { return m_notices.take(); }
 
     // puppets a loaded save brought back; runs with or without a session
-    void on_load_map() { m_puppets.sweep_after_load(); }
+    void on_load_map()
+    {
+        m_puppets.sweep_after_load();
+        m_records.on_load_map();
+    }
     bool puppet_sweep_due() const { return m_puppets.sweep_due(); }
     void sweep_puppets(double now) { m_puppets.sweep_leftovers(now); }
 
@@ -196,6 +201,7 @@ class SyncSystems
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
+    PlayerRecords m_records{m_puppets, m_items, m_tools};
     CustomerShare m_customers;
     VehicleStateShare m_vehicle_states{m_actions, m_customers};
     CustomerMoods m_moods{m_customers};

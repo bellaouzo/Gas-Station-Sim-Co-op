@@ -22,6 +22,7 @@ add_executable(GSSCoopTests
     test_car_jumps.cpp
     test_session.cpp
     test_rejoin.cpp
+    test_player_records.cpp
     test_goodbye.cpp
     test_handshake.cpp
     test_uistate.cpp
@@ -152,6 +153,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/IntroState.cpp"
     "${COOP_SRC}/core/session/NetStats.cpp"
     "${COOP_SRC}/core/session/Outbox.cpp"
+    "${COOP_SRC}/core/session/PlayerRecord.cpp"
     "${COOP_SRC}/core/session/RejoinRetry.cpp"
     "${COOP_SRC}/core/session/RejoinTable.cpp"
     "${COOP_SRC}/core/session/RejoinTicket.cpp"

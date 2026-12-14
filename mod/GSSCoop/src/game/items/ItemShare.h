@@ -11,9 +11,11 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -44,6 +46,14 @@ class ItemShare final : public SyncSystem
     bool shared(RC::Unreal::UObject* item) const { return m_replicas.bound(item); }
     // In a hand or in the air: this machine moves it, or its copy follows another player's.
     bool moving(RC::Unreal::UObject* item) const { return m_held.moves(item) || m_replicas.following(item); }
+    // Host: the shared items in this player's hands.
+    std::vector<core::NetId> held_by(core::PlayerId id) const;
+    // Host: the item's class while it is still the host's since a leaving player's hands let it go; nullopt
+    // once it is gone or someone else took it.
+    std::optional<std::string> left_with_host(core::NetId id) const;
+    // Client: picks this machine's copy of the item up the way a click does. nullopt while there is no copy
+    // here yet; false if the hands are full or the game didn't take it.
+    std::optional<bool> pick_up(core::NetId id, RC::Unreal::UObject* pawn);
 
   private:
     void on_announce(SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& msg); // host

@@ -2,6 +2,7 @@
 
 #include "common/Ini.h"
 #include "common/Platform.h"
+#include "core/session/PlayerRecord.h"
 #include "core/session/SessionPump.h"
 #include "core/sync/Authority.h"
 #include "core/Version.h"
@@ -208,6 +209,7 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     config.room = room;
     m_sent_token = role == core::Role::Client ? saved_rejoin_token() : 0;
     config.rejoin_token = m_sent_token;
+    config.player_key = role == core::Role::Client ? core::player_key(m_net.local_steam_id(), shown_name()) : 0;
     m_session = std::make_unique<core::Session>(*m_transport, std::move(config));
     m_sync.start(*m_session, core::suppression_active(m_suppress_mode, true, role), now);
     m_session->set_map(map);

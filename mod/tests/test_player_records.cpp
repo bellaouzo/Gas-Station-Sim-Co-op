@@ -1,0 +1,188 @@
+#include "Check.h"
+#include "core/protocol/Protocol.h"
+#include "core/session/PlayerRecord.h"
+#include "core/session/Session.h"
+#include "SessionLoopback.h"
+
+#include <cstdint>
+#include <string>
+#include <variant>
+
+using namespace gsscoop::core;
+using namespace gsscoop::test;
+
+namespace
+{
+
+const std::string k_can = "/Game/Items/JerryCan_BP.JerryCan_BP_C";
+const std::string k_broom = "/Game/Items/Broom_BP.Broom_BP_C";
+
+PlayerRecord sample_record()
+{
+    PlayerRecord r;
+    r.key = 76561198000000001ull;
+    r.name = "Joel";
+    r.pose = Pose{{100.f, -20.f, 90.f}, {0.f, 45.f, 0.f}, {1.f, 2.f, 3.f}};
+    r.hold_tool(k_broom);
+    r.hold_tool("/Game/Items/Hammer_BP.Hammer_BP_C");
+    r.hold_tool(k_can);
+    return r;
+}
+
+const HelloMsg* hello_in(const FakeTransport& net)
+{
+    static std::optional<Message> msg;
+    msg = net.sent.empty() ? std::nullopt : decode(net.sent[0].data);
+    return msg ? std::get_if<HelloMsg>(&*msg) : nullptr;
+}
+
+} // namespace
+
+TEST(player_key_is_the_steam_id_or_made_from_the_name)
+{
+    CHECK_EQ(player_key(76561198000000001ull, "Joel"), 76561198000000001ull);
+    const std::uint64_t joel = player_key(0, "Joel");
+    CHECK(joel != 0 && (joel >> 63) == 1);
+    CHECK_EQ(player_key(0, "Joel"), joel);
+    CHECK(player_key(0, "Bob") != joel);
+}
+
+TEST(player_short_class_keeps_the_last_part)
+{
+    CHECK_EQ(short_class(k_can), std::string("JerryCan_BP_C"));
+    CHECK_EQ(short_class("/Game/Items/Plain"), std::string("Plain"));
+    CHECK_EQ(short_class("Plain"), std::string("Plain"));
+}
+
+TEST(player_record_lists_each_tool_once_and_tracks_the_one_in_hand)
+{
+    PlayerRecord r = sample_record();
+    CHECK_EQ(r.tools.size(), std::size_t{3});
+    CHECK_EQ(r.held_tool, k_can);
+    r.hold_tool(k_broom);
+    r.hold_tool({});
+    CHECK_EQ(r.tools.size(), std::size_t{3});
+    CHECK(r.held_tool.empty());
+}
+
+TEST(player_book_keeps_records_by_key_and_forgets_items_at_session_end)
+{
+    PlayerBook book;
+    PlayerRecord& r = book.at(5, "A");
+    r.items = {7, 8};
+    CHECK_EQ(book.at(5, "A2").name, std::string("A2"));
+    CHECK(book.find(5) != nullptr && book.find(6) == nullptr);
+    book.end_session();
+    CHECK(book.find(5)->items.empty());
+    CHECK_EQ(book.find(5)->name, std::string("A2"));
+    book.clear();
+    CHECK(book.empty());
+}
+
+TEST(player_restore_carries_the_record)
+{
+    const PlayerRecord r = sample_record();
+    const PlayerRestoreMsg msg = restore_msg(r, true, {9});
+    CHECK(msg.rejoined && msg.has_pose);
+    CHECK_EQ(msg.pos.x, 100.f);
+    CHECK_EQ(msg.rot.yaw, 45.f);
+    CHECK_EQ(msg.held_tool, k_can);
+    CHECK_EQ(msg.tools.size(), std::size_t{3});
+    CHECK(msg.items.size() == 1 && msg.items[0] == 9);
+    CHECK(!restores_nothing(msg));
+    CHECK(restores_nothing(restore_msg(PlayerRecord{}, false, {})));
+
+    const auto back = decode(encode(msg));
+    const auto* got = back ? std::get_if<PlayerRestoreMsg>(&*back) : nullptr;
+    CHECK(got && got->tools == msg.tools && got->items == msg.items && got->held_tool == k_can);
+    PlayerRestoreMsg bad = msg;
+    bad.pos.x = 1e9f;
+    CHECK(!decode(encode(bad)).has_value());
+}
+
+TEST(player_restore_log_line_names_what_comes_back)
+{
+    const PlayerRecord r = sample_record();
+    CHECK_EQ(describe_restore(2, "Joel", restore_msg(r, true, {}), {}),
+             std::string("player 2 'Joel' gets back its spot, 3 tools and the JerryCan_BP_C it held"));
+    PlayerRecord no_tool = r;
+    no_tool.hold_tool({});
+    CHECK_EQ(describe_restore(3, "Bob", restore_msg(no_tool, false, {4}), {"/Game/Items/Cola.Cola_C"}),
+             std::string("player 3 'Bob' gets back its spot, 3 tools and the Cola_C it held from an earlier visit "
+                         "to this world"));
+    PlayerRecord bare;
+    bare.hold_tool(k_broom);
+    bare.hold_tool({});
+    CHECK_EQ(describe_restore(2, "A", restore_msg(bare, true, {}), {}), std::string("player 2 'A' gets back 1 tool"));
+}
+
+TEST(player_key_goes_in_a_play_hello_only)
+{
+    for (const bool fetch : {false, true})
+    {
+        FakeTransport net;
+        SessionConfig config{Role::Client, "A"};
+        config.fetch_world = fetch;
+        config.player_key = 1234;
+        Session client(net, config);
+        client.handle({Kind::Connected, 1, {}});
+        const HelloMsg* hello = hello_in(net);
+        CHECK(hello != nullptr && hello->player_key == (fetch ? 0u : 1234u));
+    }
+}
+
+TEST(player_key_is_known_to_the_host_while_the_player_is_in)
+{
+    FakeTransport net;
+    Session host(net, SessionConfig{Role::Host, "Host"});
+    host.set_map("Station");
+    host.handle({Kind::Connected, 5, {}});
+    HelloMsg hello{k_protocol_version, "A", "Station", SessionConfig{}.identity};
+    hello.player_key = 0x8000000000000042ull;
+    host.handle({Kind::Received, 5, encode(hello)});
+    CHECK_EQ(host.player_key(2), 0x8000000000000042ull);
+    CHECK_EQ(host.player_key(3), std::uint64_t{0});
+    CHECK_EQ(host.player_key(k_no_player), std::uint64_t{0});
+    host.handle({Kind::Disconnected, 5, {}, true});
+    CHECK_EQ(host.player_key(2), std::uint64_t{0});
+}
+
+TEST(player_held_slot_says_when_it_expires)
+{
+    Loopback lb;
+    lb.connect("A");
+    lb.host().session.tick(10.0);
+    lb.lose(0);
+    lb.host().events.clear();
+    lb.host().session.tick(10.0 + k_rejoin_grace - 1.0);
+    lb.host().collect();
+    CHECK(events_of<ev::SlotReleased>(lb.host().events).empty());
+    lb.host().session.tick(10.0 + k_rejoin_grace + 1.0);
+    lb.host().collect();
+    const auto released = events_of<ev::SlotReleased>(lb.host().events);
+    CHECK(released.size() == 1 && released[0].id == 2 && released[0].name == "A" &&
+          released[0].why == ev::SlotEnd::Expired);
+}
+
+TEST(player_held_slot_says_when_it_is_given_up_or_kicked)
+{
+    Loopback lb;
+    lb.connect("A");
+    lb.connect("B");
+    lb.connect("C");
+    lb.host().session.tick(1.0);
+    lb.lose(0);
+    lb.host().session.tick(2.0);
+    lb.lose(1);
+    lb.host().events.clear();
+    lb.connect("D");
+    auto released = events_of<ev::SlotReleased>(lb.host().events);
+    CHECK(released.size() == 1 && released[0].id == 2 && released[0].why == ev::SlotEnd::GivenUp);
+
+    lb.host().events.clear();
+    CHECK(lb.host().session.kick(3));
+    lb.host().collect();
+    released = events_of<ev::SlotReleased>(lb.host().events);
+    CHECK(released.size() == 1 && released[0].id == 3 && released[0].name == "B" &&
+          released[0].why == ev::SlotEnd::Kicked);
+}

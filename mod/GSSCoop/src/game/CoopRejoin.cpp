@@ -1,5 +1,6 @@
 // CoopController: a client that lost the host gets back in with the same player id. The host keeps the slot
-// for core::k_rejoin_grace; the ticket in config/rejoin.txt also covers a crash and restart.
+// for core::k_rejoin_grace; the ticket in config/rejoin.txt also covers a crash and restart. Where the player
+// stood and what it held come back from the host's record of it (PlayerRecords).
 #include "common/Platform.h"
 #include "CoopController.h"
 #include "game/engine/Log.h"
@@ -63,7 +64,6 @@ void CoopController::forget_rejoin()
 {
     m_rejoin.stop();
     m_ticket = {};
-    m_rejoin_pose.reset();
     std::error_code ec;
     std::filesystem::remove(ticket_path(m_config), ec);
 }
@@ -84,16 +84,7 @@ void CoopController::on_welcomed(const core::ev::Welcomed& e, double now)
     if (back)
     {
         log_info("session", std::format("the host kept this player's slot; back as player {}", e.your_id));
-        if (m_rejoin_pose && m_local.teleport(*m_rejoin_pose, now))
-        {
-            log_info("session", "moved back to where the connection dropped");
-        }
-        else if (m_rejoin_pose)
-        {
-            log_warn("session", "could not move the player back to where the connection dropped");
-        }
     }
-    m_rejoin_pose.reset();
 }
 
 void CoopController::on_session_ended(const core::ev::Ended& e, double now)
@@ -101,10 +92,6 @@ void CoopController::on_session_ended(const core::ev::Ended& e, double now)
     const bool again = core::should_rejoin(e) && m_ticket.token != 0;
     // a rejoin attempt that never got in keeps the ticket for the next one
     const bool retrying = m_rejoin.active() && !e.was_joined;
-    if (again)
-    {
-        m_rejoin_pose = m_local.sample(now);
-    }
     leave_host(e.reason, e.was_joined, now, again || retrying);
     if (!again)
     {

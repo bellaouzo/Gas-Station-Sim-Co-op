@@ -47,6 +47,7 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     client->id = id;
     client->name = hello.name;
     client->token = token;
+    client->key = hello.player_key;
     transmit(peer, encode_checked(welcome), Channel::Reliable);
 
     const PlayerInfo info{id, hello.name};
