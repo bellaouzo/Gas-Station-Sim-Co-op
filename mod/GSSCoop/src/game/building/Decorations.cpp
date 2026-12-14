@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "MapPurchases.h"
 
 #include <Unreal/NameTypes.hpp>
@@ -23,6 +24,8 @@ FName to_name(const std::string& text)
     return FName(wide.c_str(), FNAME_Add);
 }
 
+const ArrayLayout k_hidden{L"DecorationsHidden", sizeof(FName)};
+
 bool live_widget(UObject* obj)
 {
     return obj && !obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) &&
@@ -33,7 +36,7 @@ bool live_widget(UObject* obj)
 
 std::vector<std::string> Decorations::hidden(UObject* game_state)
 {
-    return name_array(game_state, STR("DecorationsHidden"));
+    return name_array(game_state, k_hidden);
 }
 
 bool Decorations::hide(UObject* camera, const std::string& map)

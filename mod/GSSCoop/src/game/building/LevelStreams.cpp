@@ -3,11 +3,11 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 
 #include <algorithm>
 #include <cctype>
 #include <format>
-#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -34,11 +34,9 @@ bool usable(UObject* obj)
            !obj->HasAnyFlags(RF_ArchetypeObject);
 }
 
-std::optional<bool> flag(UObject* obj, const wchar_t* name)
-{
-    auto* prop = static_cast<FBoolProperty*>(obj->GetPropertyByNameInChain(name));
-    return prop ? std::optional<bool>(prop->GetPropertyValueInContainer(obj)) : std::nullopt;
-}
+// ULevelStreaming
+const Prop<bool> k_should_be_loaded{L"bShouldBeLoaded"};
+const Prop<bool> k_should_be_visible{L"bShouldBeVisible"};
 
 bool set_flag(UObject* obj, const wchar_t* function, const char* param, bool value)
 {
@@ -123,8 +121,8 @@ std::optional<core::StreamState> LevelStreams::state(const std::string& level, d
     {
         return std::nullopt;
     }
-    const auto loaded = flag(obj, STR("bShouldBeLoaded"));
-    const auto visible = flag(obj, STR("bShouldBeVisible"));
+    const auto loaded = k_should_be_loaded.get(obj);
+    const auto visible = k_should_be_visible.get(obj);
     if (!loaded || !visible)
     {
         return std::nullopt;

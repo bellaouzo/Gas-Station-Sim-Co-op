@@ -3,6 +3,7 @@
 // stream them in. Game thread only.
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace RC::Unreal
@@ -16,6 +17,9 @@ namespace gsscoop::game
 class MapUnlocks
 {
   public:
+    // The fields the unlocks write; false and one error line if the game's differ.
+    static bool check_layout(std::string_view system);
+
     static std::vector<std::string> unlocked(RC::Unreal::UObject* game_state);
     // unlocked() without the roof sublevel: the hammer swaps it there, and RoofFloorShare follows it.
     static std::vector<std::string> bought(RC::Unreal::UObject* game_state);

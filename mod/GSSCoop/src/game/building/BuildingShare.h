@@ -118,7 +118,7 @@ class BuildingShare final : public SyncSystem
     Decorations m_decorations;
     double m_now{};
     core::Every m_poll{0.5};
-    double m_next_levels{};
+    core::Every m_send_levels{1.0};
     core::Every m_track{2.0};
 
     // host
