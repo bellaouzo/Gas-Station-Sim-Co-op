@@ -97,7 +97,9 @@ Rules that keep it fast:
 ```powershell
 .\scripts\smoke-test.ps1            # two instances connect by themselves, then both logs are checked (PASS/FAIL)
 .\scripts\check-size.ps1            # file size limits, after large changes (see CONVENTIONS.md)
-.\scripts\check-repo.ps1            # versions, protocol table, CMake lists, includes, build-speed rules, README settings, clang-format
+.\scripts\check-repo.ps1            # versions, protocol table, CMake lists, includes, build-speed rules, README settings, game build, clang-format
+.\scripts\check-log.ps1 <log>       # the smoke test's log checks on a saved log
+.\scripts\check-exe.ps1             # after a game update: do the byte patterns still match the exe
 ```
 
 ## Package a release

@@ -326,5 +326,5 @@ GSSCoop is a C++ UE4SS mod with its own host-authoritative sync layer over ENet 
 | `mod/tests/` | Off-game unit tests for every mod's pure code. |
 | `mod/CoopProbe/` | The UE4SS Lua research mod used for the feasibility spike and the dumps (see `docs/findings.md`). |
 | `external/` | Pinned submodules: RE-UE4SS v4.0.0 and ENet v1.3.18. Never edit these. |
-| `scripts/` | `build`, `deploy`, `package`, `launch-two`, `smoke-test`, `check-size`, `check-repo`, `net-override`, `collect-logs`, `dump-game`, `new-system` |
+| `scripts/` | `build`, `deploy`, `package`, `launch-two`, `smoke-test`, `check-size`, `check-repo`, `check-hooks`, `check-log`, `check-exe`, `diff-dumps`, `compare-probe`, `net-override`, `collect-logs`, `dump-game`, `new-system` |
 | `docs/` | Building, research tools, architecture, conventions, protocol, findings, system pages, ADRs |

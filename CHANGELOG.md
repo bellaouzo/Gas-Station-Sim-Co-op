@@ -7,15 +7,20 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - **Version on screen.** The GSSCoop version shows in the bottom left corner of the main menu (above the game's own version) and the pause menu, with "update available" when a newer release is out. The player list (Left Alt) shows it in its footer.
+- **Untested game build warning.** The log and the Co-op tab say when the game build isn't the one this GSSCoop was tested on, and the host logs when it turns a player away for a different game build.
+- **Game update scripts.** `check-exe.ps1`, `check-log.ps1`, `diff-dumps.ps1` and `compare-probe.ps1`; the smoke test fails on layout, hook, car wash and Steam problems in the logs, and `check-repo.ps1` compares the README's game build with the code and the installed game.
 - **Crash reports.** `collect-logs.ps1` now also takes the newest UE4SS crash dump and `mods.txt`, and writes `build.txt` naming the installed GSSCoop and UE4SS builds. It replaces your Windows account folder with `%USERPROFILE%` in text files and drops the machine and account IDs from the crash context. `docs/CRASHES.md` explains how crash reports are read.
 
 ### Changed
 
 - **Release symbols.** `package.ps1` also writes `GSSCoop-<version>-symbols.zip` with the matching DLL and PDB, for reading crash dumps; the player zip is unchanged. The DLL no longer contains the folder it was built in.
+- **Car wash hook.** The car wash brush hook finds the game's code by a byte pattern instead of a fixed address, so it survives game updates that only move code. If the pattern doesn't match exactly once, the hook stays off with one log line.
 - **Join timers.** The joining client's give-up timers (no answer, stalled download, host silent during its intro, intro too long) are now tested over a lagged link.
 
 ### Fixed
 
+- **Status bar overlap.** The host's status bar no longer draws "Hosting" over the player count in small windows: HUD text is measured again after the map loads and whenever the window size changes.
+- **Tags behind the game's HUD.** Name tags, edge tags and marker boxes stay clear of the game's own HUD (money and level, clock, task list, side notifications, key hints) instead of being hidden behind it.
 - **Slow host saves.** A host that took a long time to save before sending its world could drop the joiner; the host's stall clock now starts when the save is sent.
 - **Long intros.** The 240 s limit on a host's new-game intro no longer cuts off a download that is already under way.
 

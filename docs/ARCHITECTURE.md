@@ -44,6 +44,10 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`Rotation`:** rotators as quaternions (`quat_of`, `turn_between`) for spawning turned actors and comparing orientations, and `turn_text` for log lines.
 - **`PerfWindow`:** the game's frame rate, longest frame, frames of 50 ms or more and the time spent in hook callbacks, logged every 30 s with the three costliest hooks.
 - **`HookTable`:** bookkeeping for declared game hooks: which still wait for their UFunction, when to retry, and which problems were already logged.
+- **`BytePattern`:** parses a byte pattern with `??` wildcards and finds it in a span of bytes. The car wash hook uses it to find `ApplyBrushWashes` in the game's code.
+- **`GameBuild`:** `k_tested_game_build`, the game build this version was tested on, and the warning shown when the running build differs.
+- **`ScreenLayout`:** `Point` and `Rect`, the game's own HUD widgets as rects at 1080p units (`game_hud_rects`), and `clear_of`, which moves a tag or chip off them.
+- **`TextSizeCache`:** the HUD's measured text sizes. It drops them when the scale or the window size changes and measures again after load at growing gaps.
 
 #### `core/protocol/`
 - **`Protocol`, `*Messages`, `MsgType`:** the binary wire format from `docs/protocol.md`. Each system's message structs live in their own header (`StockMessages.h`, `SessionMessages.h`, ...); each names its type as `k_type` and, unless the session handles it, its direction as `k_dir` (to host, to clients or both). `Protocol.h` joins them into the `Message` variant and declares `decode`, which rejects anything malformed.
@@ -337,13 +341,18 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 ### `scripts/launch-two.ps1` and `scripts/smoke-test.ps1`
 - `launch-two.ps1` starts two windowed instances with `GSSCOOP_ROLE` set, side by side. With `-Auto` it also sets `GSSCOOP_AUTO`, and starts the client once the host's log says it is hosting.
 - The client gets `-saveddirsuffix=Client`, so the game and the mod both use `%LOCALAPPDATA%\GSS2\Saved_Client` for it. A new folder starts as a copy of the host's `SaveGames` and `Config`. `-ClientSaves ''` shares the host's folder again.
-- `smoke-test.ps1` runs `launch-two.ps1 -Auto`, waits for the client's `joined ... as player` line and the host's `player ... joined` line, prints both logs' errors, closes the games and exits 0 or 1. Log reading is in `scripts/lib/CoopLogs.ps1`.
+- `smoke-test.ps1` runs `launch-two.ps1 -Auto`, waits for the client's `joined ... as player` line and the host's `player ... joined` line, prints both logs' errors, closes the games and exits 0 or 1. Log reading is in `scripts/lib/CoopLogs.ps1`. It also fails on the checks in `scripts/lib/LogChecks.ps1`: layout warnings, hook errors, native hooks that never resolved, and car wash or Steam warnings. `check-log.ps1` runs the same checks on saved logs.
 
 ### `scripts/new-system.ps1`
 - Scaffolds a synced system from `docs/systems/ADDING.md`: the `core/sync/` class, its test, the `game/` share module and both CMake entries, then lists the manual steps. `-Remove` takes it out again.
 
 ### `scripts/check-hooks.ps1`
-- Checks every game path in `mod/GSSCoop/src` and every `Class:Function` in `docs/systems/` against the object dumps and traces of the current build. Code misses fail; doc misses warn unless `-Strict`.
+- Checks every game path in `mod/GSSCoop/src` and every `Class:Function` in `docs/systems/` against the object dumps and traces of the current build. Code misses fail; doc misses warn unless `-Strict`. It reads the dumps of the newest build; `-NoTraces` leaves the traces out.
+
+### Game update scripts
+- `check-exe.ps1` checks the byte patterns against the installed exe without starting the game.
+- `diff-dumps.ps1` lists changes between two builds' header dumps to the classes and structs the mod reads or hooks.
+- `compare-probe.ps1` compares a CoopProbe Ctrl+F4 snapshot with a baseline and fails on reads that went missing.
 
 ### `mod/CoopProbe` (Lua)
 - Pawn logging and test spawns. The listen-server spike (Ctrl+F11, Shift+F11) is in `listen.lua`.
