@@ -185,6 +185,8 @@ const char* known_name(MsgType type)
         return "ElvisGone";
     case MsgType::PlayerGesture:
         return "PlayerGesture";
+    case MsgType::ThiefLoot:
+        return "ThiefLoot";
     case MsgType::QuestState:
         return "QuestState";
     case MsgType::QuestReport:

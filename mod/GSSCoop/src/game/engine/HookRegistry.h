@@ -94,8 +94,27 @@ class HookCall
         return true;
     }
 
+    // Writes an out parameter where the caller reads it: for a Blueprint call that is the caller's own
+    // variable (through the frame), not the parameter block. Works in a block, so a skipped function can
+    // still hand back a result. False when nothing the caller reads was written.
+    template <class T> bool set_out(std::string_view name, T value)
+    {
+        void* local = param_ptr(name, sizeof(T));
+        void* out = out_ptr(name, sizeof(T));
+        if (local)
+        {
+            *static_cast<T*>(local) = value;
+        }
+        if (out && out != local)
+        {
+            *static_cast<T*>(out) = value;
+        }
+        return out != nullptr;
+    }
+
   private:
     void* param_ptr(std::string_view name, std::size_t size) const;
+    void* out_ptr(std::string_view name, std::size_t size) const;
 
     HookEntry& m_entry;
     RC::Unreal::UObject* m_self;
@@ -109,7 +128,8 @@ class HookCall
 
 using HookFn = std::function<void(HookCall&)>;
 // Return true to skip the original function. Its out params and return value are left as the caller
-// initialised them, and pre/post observers don't run for a skipped call.
+// initialised them unless the check sets them (HookCall::set_out), and pre/post observers don't run for a
+// skipped call.
 using BlockFn = std::function<bool(HookCall&)>;
 
 struct HookEntry

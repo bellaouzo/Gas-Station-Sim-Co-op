@@ -100,6 +100,7 @@ add_executable(GSSCoopTests
     test_net_window.cpp
     test_dennis.cpp
     test_elvis.cpp
+    test_thief.cpp
     test_map_purchase.cpp
     test_garbage_order.cpp
     test_purchase_refusal.cpp
@@ -247,6 +248,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/StorySync.cpp"
     "${COOP_SRC}/core/sync/StreamSettle.cpp"
     "${COOP_SRC}/core/sync/TankerHoseSync.cpp"
+    "${COOP_SRC}/core/sync/ThiefSync.cpp"
     "${COOP_SRC}/core/sync/ToggleSync.cpp"
     "${COOP_SRC}/core/sync/LotterySync.cpp"
     "${COOP_SRC}/core/sync/PopularitySync.cpp"

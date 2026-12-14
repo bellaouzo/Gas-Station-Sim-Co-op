@@ -11,6 +11,7 @@ The game's random events are `UGSSEvent` objects (outer: the player controller) 
 - **Sandstorm:** the roll spawns a second event, `Event_SandstormSpawn_C`, which drives the storm and ends it. A client runs the host's copy of that event, and the host's ruins.
 - **Graffiti:** the roll spawns the NPC Dennis, who sprays a `DenisDecal_C` on a wall. `DenisDecal_C` is an `ADirtyDecal`, so the litter sync (`game/maintenance/LitterShare`, `LitterSpawn` / `LitterGone`, clean action 40) carries the decals and their cleaning. `LitterSpawn` also carries the decal's look and its wall (`game/maintenance/Graffiti`, `maintenance.md` "Implemented: graffiti look"). Dennis himself only ran on the host; now a client shows a replica of him that walks, sprays and leaves like the host's (`game/events/DennisShare`, "Implemented: Dennis on clients").
 - **Tourist bus:** the roll queues the bus in `AIManager.ComingVehicles`. The bus, its driver and its tourists are host AI and already replicate as customers *(hypothesis, untested)*.
+- **Warehouse thief:** no NPC at all. `Event_Thief_C` opens a note (`WBP_MagazineThief_C`, with Dennis's face) that empties up to four warehouse slots; the host's note reaches clients as `ThiefLoot` (`quests.md`, "Implemented: the thief's note").
 - **Elvis:** rolls nothing, but every game sent its own ghost at 22:00 on its own shuffled route, and the host's never reached clients. A client now skips its `Event_Elvis_C` minute tick and shows a replica of the host's Elvis (`game/events/ElvisShare`, "Implemented: Elvis on clients").
 
 ## Classes

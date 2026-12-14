@@ -5,6 +5,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/ObjectLookup.h"
 #include "game/events/GameEvents.h"
 #include "WorldTools.h"
 
@@ -27,6 +28,8 @@ constexpr std::int64_t k_storm_minutes = 60;
 constexpr const char* k_elvis_class = "/Game/Blueprints/AICharacters/ElvisNew.ElvisNew_C";
 constexpr core::Pose k_elvis_home{{6423.f, 8579.f, -748.f}, {1.f, 1.f, 1.f}, {}};
 constexpr std::uint8_t k_auto_ai = 3; // EAutoPossessAI::PlacedInWorldOrSpawned, the class default
+// What Event_Thief_C opens once its hour comes; its Construct takes the stock.
+constexpr const char* k_thief_note = "/Game/UI/UI_Brushes/Notification_Widget/WBP_MagazineThief.WBP_MagazineThief_C";
 constexpr float k_fuel_order_step = 1000.f;
 constexpr float k_fuel_order_most = 10000.f;
 constexpr double k_litter_interval = 3.0;
@@ -100,6 +103,8 @@ void EventTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
                            "Every ruin the storms left", "Remove"));
     out.push_back(tool_row("event:elvis", ToolCategory::Customers, "EV", "Send Elvis",
                            "The Halloween ghost walks the station now", "Send"));
+    out.push_back(tool_row("event:thief", ToolCategory::Customers, "EV", "Send thief",
+                           "Robs the warehouse now, as the hourly event does", "Send"));
     if (ctx.now >= m_next_litter)
     {
         m_next_litter = ctx.now + k_litter_interval;
@@ -172,6 +177,26 @@ ToolResult EventTools::send_elvis(const ToolContext& ctx)
         }
     });
     return elvis ? done("Sent Elvis from his spawn point") : failed("couldn't spawn ElvisNew_C");
+}
+
+// The event's own last step, without its hour, distance and minigame checks.
+ToolResult EventTools::send_thief(const ToolContext& ctx)
+{
+    UClass* cls = m_classes.load_class(k_thief_note);
+    auto* library = find_object_as<UObject>(STR("/Script/UMG.Default__WidgetBlueprintLibrary"));
+    FunctionCall create(library, STR("Create"));
+    if (!cls || !ctx.controller || !create.set<UObject*>("WorldContextObject", ctx.controller) ||
+        !create.set<UObject*>("WidgetType", cls) || !create.invoke())
+    {
+        return failed("couldn't create WBP_MagazineThief_C");
+    }
+    UObject* note = create.get<UObject*>("ReturnValue").value_or(nullptr);
+    FunctionCall add(note, STR("AddToViewport"));
+    if (!note || !add.set<std::int32_t>("ZOrder", 0) || !add.invoke())
+    {
+        return failed("couldn't show the thief note");
+    }
+    return done("Sent the warehouse thief; an empty warehouse loses nothing");
 }
 
 ToolResult EventTools::clean(const ToolContext& ctx)
@@ -249,6 +274,10 @@ std::optional<ToolResult> EventTools::run(const ToolContext& ctx, std::string_vi
     if (id == "event:elvis")
     {
         return send_elvis(ctx);
+    }
+    if (id == "event:thief")
+    {
+        return send_thief(ctx);
     }
     if (id == "event:clean")
     {

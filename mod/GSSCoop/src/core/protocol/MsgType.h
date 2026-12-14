@@ -30,6 +30,7 @@ enum class MsgType : std::uint8_t
     LoanState = 33,
     LoanBiker = 34,
     PlayerGesture = 35,
+    ThiefLoot = 36,
     TimeSync = 40,
     ShelfContents = 50,
     ShelfStock = 51,
