@@ -16,7 +16,6 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr double k_ticket_refresh = 30.0;
 constexpr int k_escape_key = 0x1B;
 constexpr const char* k_rejoin_toast = "Lost the host. Rejoining... (Esc to stop)";
 
@@ -76,7 +75,7 @@ void CoopController::on_welcomed(const core::ev::Welcomed& e, double now)
     m_ticket = core::RejoinTicket{
         e.rejoin_token, 0, m_net.joined_lobby(), m_join_target.steam_id, m_join_target.address, m_join_target.room};
     write_ticket();
-    m_next_ticket_write = now + k_ticket_refresh;
+    m_ticket_write.wait(now);
     if (was_rejoining)
     {
         m_end_notice_until = 0;
@@ -126,9 +125,8 @@ void CoopController::stop_rejoining(std::string_view why, double now)
 void CoopController::tick_rejoin(double now)
 {
     if (m_session && m_session->role() == core::Role::Client && m_session->active() && m_ticket.token != 0 &&
-        now >= m_next_ticket_write)
+        m_ticket_write.due(now))
     {
-        m_next_ticket_write = now + k_ticket_refresh;
         write_ticket();
     }
     if (!m_rejoin.active())

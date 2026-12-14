@@ -18,6 +18,8 @@ namespace gsscoop::game
 
 class ReplicaSpawner;
 
+// The fields events are read and written by; false and one error line if the game's differ.
+bool check_event_layout(std::string_view system);
 // Events only the host's game starts, whose running copy clients get: short class names.
 bool mirrored_event(std::wstring_view class_name);
 

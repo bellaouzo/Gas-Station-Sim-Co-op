@@ -5,6 +5,7 @@
 #include "FunctionCall.h"
 #include "Log.h"
 #include "ObjectLookup.h"
+#include "Prop.h"
 #include "RawTypes.h"
 
 #include <cmath>
@@ -31,6 +32,13 @@ constexpr std::uint8_t k_no_auto_ai = 0;   // EAutoPossessAI::Disabled
 constexpr double k_place_refresh = 0.5;    // seconds
 constexpr std::uint8_t k_movable = 2;      // EComponentMobility::Movable
 
+const Prop<std::uint8_t> k_mobility{L"Mobility"};
+// Only pawns have it; other actors spawn as they are.
+const Prop<std::uint8_t> k_auto_possess_ai{L"AutoPossessAI", Miss::Quiet};
+const LayoutTable k_layout{
+    "replica spawning",
+    {{L"/Script/Engine.SceneComponent", {&k_mobility}}, {L"/Script/Engine.Pawn", {&k_auto_possess_ai}}}};
+
 // A class that failed to load is logged once.
 std::set<std::string> g_failed;
 
@@ -52,8 +60,12 @@ UObject* find_or_load_object(const std::string& path)
 
 UObject* field_object(UObject* obj, const wchar_t* name)
 {
-    auto** p = obj ? obj->GetValuePtrByPropertyNameInChain<UObject*>(name) : nullptr;
-    return p && *p && !(*p)->IsUnreachable() ? *p : nullptr;
+    return prop_named<UObject*>(name).object(obj);
+}
+
+bool check_spawn_layout(std::string_view system)
+{
+    return check_layout(system, k_layout);
 }
 
 void set_component_tick(UObject* component, bool enabled)
@@ -78,7 +90,7 @@ void place_fixed_actor(UObject* actor, const core::Pose& pose)
     // The engine ignores moves of a Static root once the actor has begun play. The field is written instead of
     // calling SetMobility, which would leave every child Movable.
     UObject* root = field_object(actor, STR("RootComponent"));
-    auto* mobility = root ? root->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("Mobility")) : nullptr;
+    std::uint8_t* mobility = k_mobility.ptr(root);
     const std::uint8_t was = mobility ? *mobility : k_movable;
     if (mobility)
     {
@@ -206,7 +218,7 @@ UObject* ReplicaSpawner::spawn(UWorld* world, const std::string& class_path, con
         return nullptr;
     }
     // Before BeginPlay, so the game never gives the replica an AI controller.
-    if (auto* auto_ai = actor->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AutoPossessAI")))
+    if (std::uint8_t* auto_ai = k_auto_possess_ai.ptr(actor))
     {
         *auto_ai = k_no_auto_ai;
     }

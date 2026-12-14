@@ -5,7 +5,7 @@
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
-#include "game/engine/ReplicaSpawn.h"
+#include "game/engine/Prop.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +21,15 @@ namespace
 {
 
 constexpr const char* k_cash_start = "/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C:StartTask";
+
+// AAICharacterBase
+const Prop<UObject*> k_current_task{L"CurrentActiveTask"};
+const Prop<UObject*> k_target_actor{L"TargetActor"};
+const Prop<float> k_fuel_amount{L"FuelAmount"};
+// UTaskBase
+const Prop<std::uint8_t> k_task_result{L"TaskResult"};
+// TakeFuel_C
+const Prop<bool> k_triggered_notification{L"TriggeredNotification"};
 
 } // namespace
 
@@ -46,7 +55,7 @@ bool TaskArrivals::arrived(UObject* task) const
     }
     if (is_a(task, L"TakeFuel_C"))
     {
-        return read_bool_property(task, L"TriggeredNotification").value_or(false);
+        return k_triggered_notification.get(task).value_or(false);
     }
     return std::ranges::any_of(m_started, [task](const RC::Unreal::FWeakObjectPtr& w) { return w.Get() == task; });
 }
@@ -61,7 +70,7 @@ core::CustomerTaskMsg read_task(UObject* pawn, core::NetId id, const EntityRegis
     {
         return msg;
     }
-    if (UObject* task = field_object(pawn, STR("CurrentActiveTask")))
+    if (UObject* task = k_current_task.object(pawn))
     {
         if (auto* cls = task->GetClassPrivate())
         {
@@ -80,16 +89,16 @@ core::CustomerTaskMsg read_task(UObject* pawn, core::NetId id, const EntityRegis
             msg.assistant = core::k_no_player;
         }
         msg.arrived = arrivals.arrived(task);
-        if (const auto* result = task->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("TaskResult")))
+        if (const std::uint8_t* result = k_task_result.ptr(task))
         {
             msg.result = *result <= core::k_task_result_max ? *result : core::k_task_result_max;
         }
     }
-    if (UObject* target = field_object(pawn, STR("TargetActor")))
+    if (UObject* target = k_target_actor.object(pawn))
     {
         msg.target = entities.id_of(target);
     }
-    if (const auto* fuel = pawn->GetValuePtrByPropertyNameInChain<float>(STR("FuelAmount")))
+    if (const float* fuel = k_fuel_amount.ptr(pawn))
     {
         msg.fuel = std::isfinite(*fuel) && *fuel > 0.f && *fuel <= core::k_max_fuel_amount ? *fuel : 0.f;
     }
@@ -98,7 +107,7 @@ core::CustomerTaskMsg read_task(UObject* pawn, core::NetId id, const EntityRegis
 
 std::string target_name(UObject* pawn)
 {
-    UObject* target = pawn ? field_object(pawn, STR("TargetActor")) : nullptr;
+    UObject* target = k_target_actor.object(pawn);
     return target ? narrow(target->GetName()) : std::string("none");
 }
 

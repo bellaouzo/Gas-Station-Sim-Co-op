@@ -69,6 +69,7 @@ void VehicleShare::start(SyncContext& ctx)
     m_locks = &m_lock_table;
     m_local = ctx.session.local_id();
     m_running = true;
+    check_wheel_layout(k_system); // without it, wheels of a driven vehicle stand still
 }
 
 void VehicleShare::stop()

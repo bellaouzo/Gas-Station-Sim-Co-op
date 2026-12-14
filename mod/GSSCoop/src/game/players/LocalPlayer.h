@@ -1,10 +1,10 @@
 #pragma once
 // Finds the local PlayerController and samples its pawn. Game thread only.
 #include "core/Types.h"
+#include "game/engine/CachedObject.h"
 
 #include <optional>
 #include <string>
-#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -50,8 +50,7 @@ class LocalPlayer
     bool teleport(const core::Pose& pose, double now);
 
   private:
-    RC::Unreal::FWeakObjectPtr m_controller;
-    double m_next_search{};
+    CachedObject m_controller{1.0};
     core::Vec3 m_prev_pos{};
     double m_prev_time{};
     bool m_has_prev{};

@@ -291,6 +291,7 @@ void SyncSystems::start(core::Session& session, bool suppressed, double now)
     m_entity_faults.reset();
     SyncContext ctx = context(session, now);
     m_entities.start(ctx.role);
+    PuppetManager::check_layout("game");
     for (Entry& e : m_list)
     {
         e.update_faults.reset();

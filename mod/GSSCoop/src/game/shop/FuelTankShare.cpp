@@ -30,7 +30,7 @@ void FuelTankShare::start(SyncContext& ctx)
 {
     stop();
     m_role = ctx.role;
-    m_running = true;
+    m_running = FuelTank::check_layout(k_system);
 }
 
 void FuelTankShare::stop()

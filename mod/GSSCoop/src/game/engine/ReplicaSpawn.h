@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 #include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
@@ -59,6 +60,8 @@ class ActorPlacement
 // An asset by its object path, loaded (blocking) if nothing has loaded it yet. Null if it can't be.
 RC::Unreal::UObject* find_or_load_object(const std::string& path);
 RC::Unreal::UObject* field_object(RC::Unreal::UObject* obj, const wchar_t* name);
+// The fields spawning and placing write; false and one error line if the game's differ.
+bool check_spawn_layout(std::string_view system);
 void set_component_tick(RC::Unreal::UObject* component, bool enabled);
 void place_actor(RC::Unreal::UObject* actor, const core::Pose& pose);
 // place_actor for an actor whose root may be Static, as every placed shelf and decoration is.

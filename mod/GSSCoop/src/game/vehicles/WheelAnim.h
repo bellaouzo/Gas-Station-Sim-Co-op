@@ -7,6 +7,7 @@
 #include "core/protocol/VehicleMessages.h"
 
 #include <cstdint>
+#include <string_view>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
@@ -18,6 +19,8 @@ class UObject;
 namespace gsscoop::game
 {
 
+// The fields the wheels are read and written by; false and one error line if the game's differ.
+bool check_wheel_layout(std::string_view system);
 // Each wheel's GetRotationAngle and GetSteerAngle, in the movement component's Wheels order.
 std::vector<core::WheelAngle> read_wheels(RC::Unreal::UObject* vehicle);
 

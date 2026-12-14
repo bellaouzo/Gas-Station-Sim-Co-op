@@ -2,6 +2,7 @@
 
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/players/LocalPlayer.h"
 #include "StationCounters.h"
 
@@ -17,17 +18,12 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_search_interval = 2.0;
 // EEconomyDetailedYieldType / EEconomyGeneralYieldType::NOT_RELEVANT and EMoneyType::Normal (GSS2_enums.hpp)
 constexpr std::uint8_t k_detailed_not_relevant = 35;
 constexpr std::uint8_t k_general_not_relevant = 2;
 constexpr std::uint8_t k_money_normal = 0;
 
-bool live_state(UObject* obj)
-{
-    return obj && !obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) &&
-           !obj->HasAnyFlags(RF_ClassDefaultObject) && !obj->HasAnyFlags(RF_ArchetypeObject);
-}
+const Prop<UObject*> k_player_state{L"PlayerState"};
 
 } // namespace
 
@@ -35,25 +31,19 @@ bool live_state(UObject* obj)
 // from the last map) must not be read or written.
 UObject* Wallet::player_state(double now)
 {
-    if (UObject* cached = m_state.Get(); live_state(cached))
+    if (UObject* cached = m_state.cached(); cached && !live_instance(cached))
     {
-        return cached;
+        m_state.drop();
     }
-    m_state = FWeakObjectPtr();
-    if (now < m_next_search)
-    {
-        return nullptr;
-    }
-    m_next_search = now + k_search_interval;
-    UObject* pc = find_local_controller();
-    auto** state = pc ? pc->GetValuePtrByPropertyNameInChain<UObject*>(STR("PlayerState")) : nullptr;
-    if (!state || !live_state(*state))
-    {
-        return nullptr;
-    }
-    m_state = FWeakObjectPtr(*state);
-    log_info("money", "reading the wallet on " + narrow((*state)->GetFullName()));
-    return *state;
+    return m_state.get(now, [] {
+        UObject** state = k_player_state.ptr(find_local_controller());
+        if (!state || !live_instance(*state))
+        {
+            return static_cast<UObject*>(nullptr);
+        }
+        log_info("money", "reading the wallet on " + narrow((*state)->GetFullName()));
+        return *state;
+    });
 }
 
 std::optional<float> Wallet::read(double now)

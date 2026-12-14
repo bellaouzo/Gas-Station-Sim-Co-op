@@ -16,8 +16,10 @@ class UObject;
 namespace gsscoop::game
 {
 
+class ArrayLayout;
+
 // An FName array property as strings; empty if the object or property is missing.
-std::vector<std::string> name_array(RC::Unreal::UObject* obj, const wchar_t* property);
+std::vector<std::string> name_array(RC::Unreal::UObject* obj, const ArrayLayout& names);
 std::string object_name(RC::Unreal::UObject* obj);
 
 class Buildings

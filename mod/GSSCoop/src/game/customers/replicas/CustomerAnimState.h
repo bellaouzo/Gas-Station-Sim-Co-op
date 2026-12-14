@@ -5,6 +5,7 @@
 #include "core/protocol/CustomerMessages.h"
 
 #include <cstdint>
+#include <string_view>
 #include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
@@ -14,6 +15,9 @@ class UObject;
 
 namespace gsscoop::game
 {
+
+// The fields a client writes on its replicas; false and one error line if the game's differ.
+bool check_anim_layout(std::string_view system);
 
 RC::Unreal::UObject* anim_instance(RC::Unreal::UObject* mesh);
 
@@ -41,6 +45,9 @@ class AnimStateWriter
     std::uint8_t* m_flags[3]{};
     std::uint8_t* m_movement_type{};
 };
+
+// A movement component's Velocity; false if it has none.
+bool set_velocity(RC::Unreal::UObject* movement, const core::Vec3& velocity);
 
 // Host: the customer sits in a car (the game attaches it there while seated).
 bool attached_to_car(RC::Unreal::UObject* pawn);

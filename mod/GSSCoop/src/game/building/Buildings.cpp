@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 
 #include <cstring>
@@ -21,6 +22,13 @@ using namespace RC::Unreal;
 
 constexpr std::int32_t k_max_names = 4096;
 
+const ArrayLayout k_buildings{L"Buildings", sizeof(UObject*)};
+const Prop<std::int32_t> k_level{L"CurrentActorLevel"};
+const ArrayLayout k_focused_widgets{L"FocusedWidgets", sizeof(UObject*)};
+// BP_AdvencedTechnologyAsset_C
+const Prop<std::int32_t> k_target_level{L"BuildingLevel"};
+const Prop<RawSoftPtr> k_building{L"Building"};
+
 std::wstring soft_target_path(const RawSoftPtr& soft)
 {
     std::wstring path = soft_ptr_path(soft);
@@ -34,10 +42,10 @@ std::wstring soft_target_path(const RawSoftPtr& soft)
 
 } // namespace
 
-std::vector<std::string> name_array(UObject* obj, const wchar_t* property)
+std::vector<std::string> name_array(UObject* obj, const ArrayLayout& names)
 {
     std::vector<std::string> out;
-    const auto* arr = obj ? obj->GetValuePtrByPropertyNameInChain<RawArray>(property) : nullptr;
+    const RawArray* arr = names.array(obj);
     if (!arr || !arr->data || arr->num <= 0 || arr->num > k_max_names)
     {
         return out;
@@ -46,7 +54,7 @@ std::vector<std::string> name_array(UObject* obj, const wchar_t* property)
     for (std::int32_t i = 0; i < arr->num; ++i)
     {
         FName name;
-        std::memcpy(&name, arr->data + static_cast<std::size_t>(i) * sizeof(FName), sizeof(FName));
+        std::memcpy(&name, names.entry(*arr, i), sizeof(FName));
         std::string text = narrow(name.ToString());
         if (!text.empty() && text != "None")
         {
@@ -70,14 +78,14 @@ std::vector<UObject*> Buildings::all(double now)
 {
     std::vector<UObject*> out;
     UObject* gs = game_state(now);
-    const auto* arr = gs ? gs->GetValuePtrByPropertyNameInChain<RawArray>(STR("Buildings")) : nullptr;
+    const RawArray* arr = k_buildings.array(gs);
     if (!arr || !arr->data || arr->num <= 0 || arr->num > 256)
     {
         return out;
     }
     for (std::int32_t i = 0; i < arr->num; ++i)
     {
-        UObject* actor = reinterpret_cast<UObject**>(arr->data)[i];
+        UObject* actor = *reinterpret_cast<UObject* const*>(k_buildings.entry(*arr, i));
         if (live_actor(actor))
         {
             out.push_back(actor);
@@ -88,9 +96,7 @@ std::vector<UObject*> Buildings::all(double now)
 
 std::optional<std::int32_t> Buildings::level(UObject* building)
 {
-    const auto* p =
-        building ? building->GetValuePtrByPropertyNameInChain<std::int32_t>(STR("CurrentActorLevel")) : nullptr;
-    return p ? std::optional<std::int32_t>(*p) : std::nullopt;
+    return k_level.get(building);
 }
 
 UObject* Buildings::open_pc_screen(UObject** hud_out)
@@ -99,15 +105,14 @@ UObject* Buildings::open_pc_screen(UObject** hud_out)
     find_all_of(STR("GSS_NewHud"), huds);
     for (UObject* hud : huds)
     {
-        const auto* open =
-            live_actor(hud) ? hud->GetValuePtrByPropertyNameInChain<RawArray>(STR("FocusedWidgets")) : nullptr;
+        const RawArray* open = live_actor(hud) ? k_focused_widgets.array(hud) : nullptr;
         if (!open || !open->data || open->num <= 0 || open->num > 64)
         {
             continue;
         }
         for (std::int32_t i = 0; i < open->num; ++i)
         {
-            UObject* widget = reinterpret_cast<UObject**>(open->data)[i];
+            UObject* widget = *reinterpret_cast<UObject* const*>(k_focused_widgets.entry(*open, i));
             if (widget && !widget->IsUnreachable() && is_a(widget, L"WBP_MainPC_C"))
             {
                 if (hud_out)
@@ -142,14 +147,12 @@ bool Buildings::set_level(UObject* building, std::int32_t level, bool from_save)
 
 std::optional<std::int32_t> Buildings::target_level(UObject* technology)
 {
-    const auto* p =
-        technology ? technology->GetValuePtrByPropertyNameInChain<std::int32_t>(STR("BuildingLevel")) : nullptr;
-    return p ? std::optional<std::int32_t>(*p) : std::nullopt;
+    return k_target_level.get(technology);
 }
 
 UObject* Buildings::building_of(UObject* technology, double now)
 {
-    const auto* soft = technology ? technology->GetValuePtrByPropertyNameInChain<RawSoftPtr>(STR("Building")) : nullptr;
+    const RawSoftPtr* soft = k_building.ptr(technology);
     if (!soft)
     {
         return nullptr;

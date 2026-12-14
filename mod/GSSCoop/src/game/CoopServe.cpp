@@ -13,8 +13,6 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr double k_hold_notice_interval = 5.0; // a client gives up after 15 s without one
-
 } // namespace
 
 void CoopController::tick_intro(double now)
@@ -40,7 +38,7 @@ void CoopController::serve_world(core::PeerId peer, const std::string& name, dou
                                         "running, so it gets your world when that is over (about {} s)",
                                         name, intro.seconds_left(now)));
         m_save_after_intro = true;
-        m_next_hold_notice = 0;
+        m_hold_notice.reset();
         hold_waiting_worlds(now);
         return;
     }
@@ -57,11 +55,10 @@ void CoopController::serve_world(core::PeerId peer, const std::string& name, dou
 
 void CoopController::hold_waiting_worlds(double now)
 {
-    if (now < m_next_hold_notice)
+    if (!m_hold_notice.due(now))
     {
         return;
     }
-    m_next_hold_notice = now + k_hold_notice_interval;
     const std::uint16_t seconds = m_intro.state().seconds_left(now);
     for (const auto& [peer, name] : m_world_waits)
     {

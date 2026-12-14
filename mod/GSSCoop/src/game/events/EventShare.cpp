@@ -69,6 +69,7 @@ void EventShare::start(SyncContext& ctx)
 {
     stop();
     SyncSystem::start(ctx);
+    check_event_layout(k_system); // ruins don't need it
     if (ctx.role == core::Role::Host)
     {
         ctx.entities.track_all_of(L"RuinSpawner");

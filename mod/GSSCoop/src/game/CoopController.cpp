@@ -273,7 +273,7 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     m_sync.start(*m_session, core::suppression_active(m_suppress_mode, true, role), now);
     m_session->set_map(map);
     m_session_map = map;
-    m_next_send = now;
+    m_send.reset();
     m_join_deadline = now + m_net.connect_timeout_seconds() + k_handshake_grace;
     if (role == core::Role::Host)
     {
@@ -688,13 +688,11 @@ void CoopController::update_ui(double now)
 
 void CoopController::send_local_pose(double now)
 {
-    if (!m_config.sync_players || now < m_next_send || !m_session->active())
+    if (!m_config.sync_players || m_send.waiting(now) || !m_session->active())
     {
         return;
     }
-    // from when it was due, so 60 fps sends at 20 Hz and not every fourth frame
-    const bool on_time = now - m_next_send < core::k_send_interval * 0.5;
-    m_next_send = (on_time ? m_next_send : now) + core::k_send_interval;
+    m_send.wait(now);
     if (const auto pose = m_local.sample(now))
     {
         m_session->send_local_pose(*pose, now);

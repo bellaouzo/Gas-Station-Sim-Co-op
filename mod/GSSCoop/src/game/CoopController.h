@@ -1,5 +1,6 @@
 #pragma once
 // runs one co-op session from the game thread tick
+#include "core/Every.h"
 #include "core/Faults.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/SessionMessages.h"
@@ -9,6 +10,7 @@
 #include "core/session/Session.h"
 #include "core/sync/Authority.h"
 #include "core/update/UpdateStatus.h"
+#include "core/Version.h"
 #include "game/engine/HookRegistry.h"
 #include "game/players/LocalPlayer.h"
 #include "game/session/ClientSaves.h"
@@ -191,15 +193,15 @@ class CoopController
     std::optional<LobbyWait> m_lobby_wait;                           // a Steam code search or lobby join is running
     std::vector<std::pair<core::PeerId, std::string>> m_world_waits; // host: joiners waiting for the save
     WorldJoin m_world_join{m_net, m_client_saves, m_menu, m_ui, m_intro};
-    double m_next_hold_notice{}; // host: when the waiting clients are next told the intro still runs
-    bool m_save_after_intro{};   // host: requests were held for the intro, so save once it ends
-    bool m_save_retried{};       // host: the save for the waiting clients was tried a second time
-    bool m_pending_host{};       // Host co-op pressed in the menu; hosts once the save is loaded
-    bool m_pending_host_code{};  // ... with a room code
-    bool m_host_new_game{};      // New game pressed for hosting; hosts if a map is picked before the next map load
-    bool m_new_world{};          // ... and the new game becomes a new co-op world
-    std::string m_host_code;     // the room code this host was found by, while hosting by code
-    bool m_pending_join{};       // Join co-op pressed in the menu without an invite (ENet)
+    core::Every m_hold_notice{5.0}; // host: tells the waiting clients the intro still runs; they give up after 15 s
+    bool m_save_after_intro{};      // host: requests were held for the intro, so save once it ends
+    bool m_save_retried{};          // host: the save for the waiting clients was tried a second time
+    bool m_pending_host{};          // Host co-op pressed in the menu; hosts once the save is loaded
+    bool m_pending_host_code{};     // ... with a room code
+    bool m_host_new_game{};         // New game pressed for hosting; hosts if a map is picked before the next map load
+    bool m_new_world{};             // ... and the new game becomes a new co-op world
+    std::string m_host_code;        // the room code this host was found by, while hosting by code
+    bool m_pending_join{};          // Join co-op pressed in the menu without an invite (ENet)
     bool m_invite_when_hosting{};
     enum class AutoStart
     {
@@ -210,7 +212,7 @@ class CoopController
     AutoStart m_auto{AutoStart::Off}; // set from GSSCOOP_AUTO, back to Off once it ran
     bool m_auto_hosting{};            // the pending host came from GSSCOOP_AUTO: no Steam invite overlay
     double m_invite_continue_at{};    // when Continue ran for a pending invite; 0 = not yet
-    double m_next_send{};
+    core::Every m_send{core::k_send_interval};
     double m_join_deadline{}; // client only, until the host welcomes us
     std::string m_end_notice; // why the host ended our session, shown as the status for a while
     double m_end_notice_until{};
@@ -241,12 +243,12 @@ class CoopController
     std::atomic<bool> m_join_requested{false};
     std::atomic<bool> m_dump_requested{false};
     std::uint64_t m_failures_warned{};
-    double m_next_failure_warn{};
+    core::Every m_failure_warn{10.0};
     WorldJoin::Host m_join_target; // where the last join went
     core::RejoinTicket m_ticket;   // client: from the host's Welcome, kept while joined or rejoining
     core::RejoinRetry m_rejoin;
     std::uint64_t m_sent_token{}; // the rejoin token in this session's Hello
-    double m_next_ticket_write{};
+    core::Every m_ticket_write{30.0};
     std::unique_ptr<platform::Updater> m_updater;
     core::UpdateStatus m_update; // the updater's status as of this tick
     std::uint64_t m_update_revision{};

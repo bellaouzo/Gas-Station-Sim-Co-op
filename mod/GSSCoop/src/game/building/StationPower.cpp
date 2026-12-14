@@ -5,6 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/events/GameEvents.h"
 
@@ -26,6 +27,9 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "power";
 constexpr const wchar_t* k_event_class = L"ElectrocityEvent_C";
 constexpr std::int32_t k_max_actors = 20000;
+// AGSSGameState
+const ArrayLayout k_gameplay_stuffs{L"GameplayStuffs", sizeof(UObject*)};
+const ArrayLayout k_placeable_actors{L"PlaceableActors", sizeof(UObject*)};
 
 bool g_told_no_event{};
 
@@ -57,9 +61,9 @@ bool implements(UObject* obj, UObject* interface_class)
 }
 
 // ElectrocityEvent_C:OnEnergy's loop: EnableElectrocity on every actor of the array with the interface.
-int power_actors(UObject* game_state, const wchar_t* array, UObject* interface_class, bool on)
+int power_actors(UObject* game_state, const ArrayLayout& array, UObject* interface_class, bool on)
 {
-    const auto* arr = game_state->GetValuePtrByPropertyNameInChain<RawArray>(array);
+    const RawArray* arr = array.array(game_state);
     if (!arr || arr->num < 0 || arr->num > k_max_actors || arr->num > arr->max || (arr->num > 0 && !arr->data))
     {
         return 0;
@@ -67,7 +71,7 @@ int power_actors(UObject* game_state, const wchar_t* array, UObject* interface_c
     std::vector<FWeakObjectPtr> actors;
     for (std::int32_t i = 0; i < arr->num; ++i)
     {
-        actors.emplace_back(reinterpret_cast<UObject**>(arr->data)[i]);
+        actors.emplace_back(*reinterpret_cast<UObject* const*>(array.entry(*arr, i)));
     }
     int powered = 0;
     for (const FWeakObjectPtr& weak : actors)
@@ -103,8 +107,8 @@ bool apply_directly(UObject* generator, UObject* game_state, bool on)
         log_warn(k_system, "the game state or the Electrocity interface isn't found; only the generator switched");
         return true;
     }
-    const int powered = power_actors(game_state, STR("GameplayStuffs"), interface_class, on) +
-                        power_actors(game_state, STR("PlaceableActors"), interface_class, on);
+    const int powered = power_actors(game_state, k_gameplay_stuffs, interface_class, on) +
+                        power_actors(game_state, k_placeable_actors, interface_class, on);
     log_info(k_system, std::format("switched {} Electrocity actor(s) {}", powered, on ? "on" : "off"));
     return true;
 }

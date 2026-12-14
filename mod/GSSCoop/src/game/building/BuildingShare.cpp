@@ -5,6 +5,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/mirror/MirrorTargets.h"
 #include "game/PlayerActions.h"
@@ -12,6 +13,7 @@
 
 #include <algorithm>
 #include <format>
+#include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
@@ -23,7 +25,10 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "building";
-constexpr double k_level_interval = 1.0;
+
+// on AGSSGameState and AInteractableActor
+const ArrayLayout k_maps_to_unload{L"MapsToUnload", sizeof(FName)};
+const ArrayLayout k_maps_to_load{L"MapsToLoad", sizeof(FName)};
 
 bool contains(const std::vector<std::string>& names, const std::string& name)
 {
@@ -99,6 +104,7 @@ void BuildingShare::start(SyncContext& ctx)
     m_role = ctx.role;
     m_entities = &ctx.entities;
     m_running = true;
+    MapUnlocks::check_layout(k_system);
 }
 
 void BuildingShare::stop()
@@ -125,7 +131,7 @@ void BuildingShare::stop()
     m_toggle_requests.clear();
     m_poll.reset();
     m_track.reset();
-    m_next_levels = 0.0;
+    m_send_levels.reset();
 }
 
 void BuildingShare::tick(SyncContext& ctx)
@@ -159,9 +165,8 @@ void BuildingShare::poll(SyncContext& ctx)
         m_track.wait(now);
         track_levels(now);
     }
-    if (now >= m_next_levels)
+    if (m_send_levels.due(now))
     {
-        m_next_levels = now + k_level_interval;
         host_levels(ctx, now);
     }
 }
@@ -202,7 +207,7 @@ void BuildingShare::host_maps(SyncContext& ctx, double now)
         log_info(k_system, std::format("map {} was bought; sent to everyone", map));
     }
     // Purchases that hide other sublevels, and decorations hidden or shown again, change these.
-    auto unload = name_array(gs, STR("MapsToUnload"));
+    auto unload = name_array(gs, k_maps_to_unload);
     auto hidden = core::normalize_hidden(Decorations::hidden(gs));
     if ((m_last_unload && *m_last_unload != unload) || (m_last_hidden && *m_last_hidden != hidden))
     {
@@ -222,12 +227,12 @@ void BuildingShare::track_levels(double now)
     if (UObject* gs = m_buildings.game_state(now))
     {
         append(MapUnlocks::unlocked(gs));
-        append(name_array(gs, STR("MapsToUnload")));
+        append(name_array(gs, k_maps_to_unload));
     }
     for (UObject* building : m_buildings.all(now))
     {
-        append(name_array(building, STR("MapsToLoad")));
-        append(name_array(building, STR("MapsToUnload")));
+        append(name_array(building, k_maps_to_load));
+        append(name_array(building, k_maps_to_unload));
     }
     if (!m_camera_maps)
     {

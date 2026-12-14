@@ -1,9 +1,13 @@
 #include "ToggleTable.h"
 
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "StationPower.h"
 
+#include <cstring>
+#include <format>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UObject.hpp>
 
@@ -140,6 +144,79 @@ constexpr ToggleEntry k_entries[] = {
      apply_station_power},
 };
 
+// A row's state: a bool, or a one-byte enum.
+class ToggleState : public PropBase
+{
+  public:
+    explicit ToggleState(const wchar_t* name) : PropBase(name, 1) {}
+
+    std::optional<std::uint8_t> get(UObject* owner) const
+    {
+        FProperty* prop = property(owner);
+        if (!prop)
+        {
+            return std::nullopt;
+        }
+        if (prop->IsA<FBoolProperty>())
+        {
+            return static_cast<std::uint8_t>(static_cast<FBoolProperty*>(prop)->GetPropertyValueInContainer(owner));
+        }
+        return *prop->ContainerPtrToValuePtr<std::uint8_t>(owner);
+    }
+
+    bool set(UObject* owner, std::uint8_t state) const
+    {
+        FProperty* prop = property(owner);
+        if (!prop)
+        {
+            return false;
+        }
+        if (prop->IsA<FBoolProperty>())
+        {
+            static_cast<FBoolProperty*>(prop)->SetPropertyValueInContainer(owner, state != 0);
+        }
+        else
+        {
+            *prop->ContainerPtrToValuePtr<std::uint8_t>(owner) = state;
+        }
+        return true;
+    }
+};
+
+const ToggleState k_magazine_enabled{L"bMagazineEnabled"};
+const ToggleState k_door_opened{L"bDoorOpened"};
+const ToggleState k_building_open{L"bIsBuildingOpen"};
+const ToggleState k_lever_on{L"LeverIsOn"};
+const ToggleState k_door_state{L"ActiveDoorState"};
+const ToggleState k_switch_state{L"ActiveSwitchState"};
+const ToggleState k_unlocked{L"bUnLocked"};
+const ToggleState k_has_power{L"HasElectrocity"};
+const ToggleState* const k_states[] = {&k_magazine_enabled, &k_door_opened,  &k_building_open, &k_lever_on,
+                                       &k_door_state,       &k_switch_state, &k_unlocked,      &k_has_power};
+
+const LayoutTable k_layout{
+    "doors, levers and switches",
+    {{L"/Script/GSS2.GSSGameState", {&k_magazine_enabled}},
+     {L"/Script/GSS2.InteractableBuilding", {&k_building_open}},
+     {L"/Script/GSS2.Door", {&k_door_state}},
+     {L"/Script/GSS2.Switch", {&k_switch_state}},
+     {L"/Script/GSS2.Generator", {&k_has_power}},
+     {L"/Game/Blueprints/Gameplay/MagazineDoor_Base_BP.MagazineDoor_Base_BP_C", {&k_door_opened, &k_unlocked}},
+     {L"/Game/Blueprints/Buildings/CarWashLever_BP.CarWashLever_BP_C", {&k_lever_on}},
+     {L"/Game/Blueprints/Buildings/GenericLever_BP.GenericLever_BP_C", {&k_lever_on}}}};
+
+const ToggleState* state_named(const wchar_t* name)
+{
+    for (const ToggleState* state : k_states)
+    {
+        if (name && std::wcscmp(state->name(), name) == 0)
+        {
+            return state;
+        }
+    }
+    return nullptr;
+}
+
 UObject* state_owner(const ToggleEntry& entry, UObject* actor, UObject* game_state)
 {
     return entry.state_on_game_state ? game_state : actor;
@@ -152,44 +229,30 @@ std::span<const ToggleEntry> toggle_entries()
     return k_entries;
 }
 
+bool check_toggle_layout(std::string_view system)
+{
+    bool rows_ok = true;
+    for (const ToggleEntry& entry : k_entries)
+    {
+        if (!state_named(entry.state_field) || (entry.forward_if && !state_named(entry.forward_if)))
+        {
+            log_error(system, std::format("the {} row's field isn't in the layout table", entry.name));
+            rows_ok = false;
+        }
+    }
+    return check_layout(system, k_layout) && rows_ok;
+}
+
 std::optional<std::uint8_t> read_toggle(const ToggleEntry& entry, UObject* actor, UObject* game_state)
 {
-    UObject* owner = state_owner(entry, actor, game_state);
-    FProperty* prop = owner ? owner->GetPropertyByNameInChain(entry.state_field) : nullptr;
-    if (!prop)
-    {
-        return std::nullopt;
-    }
-    if (prop->IsA<FBoolProperty>())
-    {
-        return static_cast<std::uint8_t>(static_cast<FBoolProperty*>(prop)->GetPropertyValueInContainer(owner));
-    }
-    if (prop->GetSize() != 1)
-    {
-        return std::nullopt;
-    }
-    return *prop->ContainerPtrToValuePtr<std::uint8_t>(owner);
+    const ToggleState* state = state_named(entry.state_field);
+    return state ? state->get(state_owner(entry, actor, game_state)) : std::nullopt;
 }
 
 bool write_toggle(const ToggleEntry& entry, UObject* actor, UObject* game_state, std::uint8_t state)
 {
-    UObject* owner = state_owner(entry, actor, game_state);
-    FProperty* prop = owner ? owner->GetPropertyByNameInChain(entry.state_field) : nullptr;
-    if (!prop)
-    {
-        return false;
-    }
-    if (prop->IsA<FBoolProperty>())
-    {
-        static_cast<FBoolProperty*>(prop)->SetPropertyValueInContainer(owner, state != 0);
-        return true;
-    }
-    if (prop->GetSize() != 1)
-    {
-        return false;
-    }
-    *prop->ContainerPtrToValuePtr<std::uint8_t>(owner) = state;
-    return true;
+    const ToggleState* field = state_named(entry.state_field);
+    return field && field->set(state_owner(entry, actor, game_state), state);
 }
 
 bool apply_toggle(const ToggleEntry& entry, UObject* actor, UObject* game_state, UObject* pawn, std::uint8_t state)
@@ -232,8 +295,8 @@ bool forwards_click(const ToggleEntry& entry, UObject* actor)
     {
         return true;
     }
-    auto* prop = actor ? actor->GetPropertyByNameInChain(entry.forward_if) : nullptr;
-    return prop && prop->IsA<FBoolProperty>() && static_cast<FBoolProperty*>(prop)->GetPropertyValueInContainer(actor);
+    const ToggleState* flag = state_named(entry.forward_if);
+    return flag && flag->get(actor).value_or(0) != 0;
 }
 
 bool try_unlock(const ToggleEntry& entry, UObject* actor)

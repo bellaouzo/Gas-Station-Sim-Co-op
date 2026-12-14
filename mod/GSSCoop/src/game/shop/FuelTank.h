@@ -1,8 +1,10 @@
 #pragma once
 // The local station fuel tank: the fuel fields of the local player character's ItemInventory, the same
 // component as the wallet and the warehouse (docs/systems/fuel.md). Game thread only.
+#include "game/engine/CachedObject.h"
+
 #include <optional>
-#include <Unreal/FWeakObjectPtr.hpp>
+#include <string_view>
 
 namespace RC::Unreal
 {
@@ -21,6 +23,9 @@ class FuelTank
         float capacity{};
     };
 
+    // The fields the tank reads and writes; false and one error line if the game's differ.
+    static bool check_layout(std::string_view system);
+
     std::optional<Reading> read(double now);
     // Through AddFuel, which keeps the tank within its capacity and updates the fuel state and gauges.
     bool add(float litres, double now);
@@ -32,8 +37,7 @@ class FuelTank
   private:
     RC::Unreal::UObject* inventory(double now);
 
-    RC::Unreal::FWeakObjectPtr m_inventory;
-    double m_next_search{};
+    CachedObject m_inventory;
     bool m_changed{};
     bool m_logged{};
     bool m_read_warned{};

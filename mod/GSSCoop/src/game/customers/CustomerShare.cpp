@@ -13,6 +13,7 @@
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
+#include "game/engine/ReplicaSpawn.h"
 
 #include <cstdint>
 #include <format>
@@ -172,6 +173,8 @@ void CustomerShare::start(SyncContext& ctx)
     m_show_cars = ctx.role == core::Role::Client && ctx.suppressed;
     m_running = true;
     check_paint_layout("customers"); // cars keep their own paint without it
+    check_spawn_layout("customers");
+    check_anim_layout("customers");
 }
 
 void CustomerShare::stop()

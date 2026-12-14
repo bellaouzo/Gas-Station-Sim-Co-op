@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -28,6 +29,10 @@ constexpr std::uint8_t k_pawn = 2;
 constexpr std::uint8_t k_ignore = 0;
 constexpr std::uint8_t k_block = 2;
 constexpr std::uint8_t k_no_step_up = 0; // ECanBeCharacterBase::ECB_No
+
+const Prop<std::uint8_t> k_step_up_on{L"CanCharacterStepUpOn"};
+const LayoutTable k_layout{"puppet collision", {{L"/Script/Engine.PrimitiveComponent", {&k_step_up_on}}}};
+
 // About the torso's half width; the capsule fallback takes it, and the lag check uses it for the mesh too.
 constexpr float k_body_radius = 22.f;
 
@@ -52,10 +57,7 @@ UObject* body_of(UObject* actor, bool on_mesh)
 // Without this the player's movement steps up onto a low part of the body, like a foot.
 void no_step_up(UObject* component)
 {
-    if (auto* v = component->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("CanCharacterStepUpOn")))
-    {
-        *v = k_no_step_up;
-    }
+    k_step_up_on.set(component, k_no_step_up);
 }
 
 bool call_byte(UObject* component, const wchar_t* function, std::string_view param, std::uint8_t value)
@@ -125,6 +127,11 @@ std::optional<core::Capsule> pawn_capsule(UObject* pawn)
         return std::nullopt;
     }
     return out;
+}
+
+bool PuppetCollision::check_layout(std::string_view system)
+{
+    return game::check_layout(system, k_layout);
 }
 
 bool PuppetCollision::setup(UObject* puppet)

@@ -14,8 +14,6 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr double k_failure_warn_interval = 10.0;
-
 const char* role_text(core::Role role)
 {
     return role == core::Role::Host ? "host" : "client";
@@ -83,14 +81,13 @@ void CoopController::warn_send_failures(double now)
     {
         m_failures_warned = failures; // a new session counts from zero
     }
-    if (failures == m_failures_warned || now < m_next_failure_warn)
+    if (failures == m_failures_warned || !m_failure_warn.due(now))
     {
         return;
     }
     log_warn("net", std::format("{} more packet(s) could not be sent ({} this session)", failures - m_failures_warned,
                                 failures));
     m_failures_warned = failures;
-    m_next_failure_warn = now + k_failure_warn_interval;
 }
 
 void CoopController::fill_net_stats(UiSnapshot& snap) const

@@ -28,6 +28,10 @@ using namespace RC::Unreal;
 constexpr std::size_t k_unload_map_name = 0x8;
 const ArrayLayout k_upgrading_maps{
     L"UpgradingMaps", 0x40, {{L"Name", 0x0, 8}, {L"UnloadMapName", k_unload_map_name, 8}}};
+const ArrayLayout k_unlocked_maps{L"UnlockedMaps", sizeof(FName)};
+// ADecorationCamera, TArray<FDecorationMap>
+const ArrayLayout k_decoration_maps{L"DecorationMaps", sizeof(FName), {{L"Name", 0x0, 8}}};
+const LayoutTable k_layout{"bought maps", {{L"/Script/GSS2.GSSGameState", {&k_unlocked_maps}}}};
 
 FName to_name(const std::string& text)
 {
@@ -52,9 +56,14 @@ std::string name_at(const std::uint8_t* p)
 
 } // namespace
 
+bool MapUnlocks::check_layout(std::string_view system)
+{
+    return game::check_layout(system, k_layout);
+}
+
 std::vector<std::string> MapUnlocks::unlocked(UObject* game_state)
 {
-    return name_array(game_state, STR("UnlockedMaps"));
+    return name_array(game_state, k_unlocked_maps);
 }
 
 std::vector<std::string> MapUnlocks::bought(UObject* game_state)
@@ -66,8 +75,8 @@ std::vector<std::string> MapUnlocks::bought(UObject* game_state)
 
 bool MapUnlocks::add(UObject* game_state, const std::string& map)
 {
-    FProperty* prop = game_state ? game_state->GetPropertyByNameInChain(STR("UnlockedMaps")) : nullptr;
-    void* value = game_state ? game_state->GetValuePtrByPropertyNameInChain<void>(STR("UnlockedMaps")) : nullptr;
+    FProperty* prop = k_unlocked_maps.property(game_state);
+    void* value = k_unlocked_maps.address(game_state);
     if (!prop || !value)
     {
         return false;
@@ -97,8 +106,8 @@ bool MapUnlocks::add(UObject* game_state, const std::string& map)
 
 bool MapUnlocks::remove(UObject* game_state, const std::string& map)
 {
-    FProperty* prop = game_state ? game_state->GetPropertyByNameInChain(STR("UnlockedMaps")) : nullptr;
-    void* value = game_state ? game_state->GetValuePtrByPropertyNameInChain<void>(STR("UnlockedMaps")) : nullptr;
+    FProperty* prop = k_unlocked_maps.property(game_state);
+    void* value = k_unlocked_maps.address(game_state);
     if (!prop || !value)
     {
         return false;
@@ -124,7 +133,7 @@ UObject* MapUnlocks::camera_for(const std::string& map)
 {
     for (UObject* camera : live_of(STR("DecorationCamera")))
     {
-        const auto maps = name_array(camera, STR("DecorationMaps"));
+        const auto maps = name_array(camera, k_decoration_maps);
         if (std::find(maps.begin(), maps.end(), map) != maps.end())
         {
             return camera;

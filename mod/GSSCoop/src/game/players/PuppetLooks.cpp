@@ -3,6 +3,7 @@
 #include "core/sync/PlayerStyles.h"
 #include "core/sync/PuppetLookPick.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -24,12 +25,15 @@ constexpr const char* k_fallback[] = {
     "/Game/Blueprints/AICharacters/Customer_NBM_FE_12.Customer_NBM_FE_12_C",
 };
 
+const Prop<UObject*> k_ai_manager{L"AIManager"};
 // UAIManager's character lists (TArray<TSoftClassPtr<AAICharacterBase>>).
-constexpr const wchar_t* k_npc_lists[] = {
-    L"NormalCharactersToSpawn",       L"DeliveryCharactersToSpawn",     L"PartyCharactersToSpawn",
-    L"EmployeeCharactersToSpawn",     L"PoliceCharactersToSpawn",       L"PartySpotCharactersToSpawn",
-    L"NBM_NormalCharactersToSpawn",   L"NBM_DeliveryCharactersToSpawn", L"NBM_PartyCharactersToSpawn",
-    L"NBM_EmployeeCharactersToSpawn", L"NBM_PoliceCharactersToSpawn",   L"NBM_PartySpotCharactersToSpawn",
+const ArrayLayout k_npc_lists[] = {
+    {L"NormalCharactersToSpawn", sizeof(RawSoftPtr)},     {L"DeliveryCharactersToSpawn", sizeof(RawSoftPtr)},
+    {L"PartyCharactersToSpawn", sizeof(RawSoftPtr)},      {L"EmployeeCharactersToSpawn", sizeof(RawSoftPtr)},
+    {L"PoliceCharactersToSpawn", sizeof(RawSoftPtr)},     {L"PartySpotCharactersToSpawn", sizeof(RawSoftPtr)},
+    {L"NBM_NormalCharactersToSpawn", sizeof(RawSoftPtr)}, {L"NBM_DeliveryCharactersToSpawn", sizeof(RawSoftPtr)},
+    {L"NBM_PartyCharactersToSpawn", sizeof(RawSoftPtr)},  {L"NBM_EmployeeCharactersToSpawn", sizeof(RawSoftPtr)},
+    {L"NBM_PoliceCharactersToSpawn", sizeof(RawSoftPtr)}, {L"NBM_PartySpotCharactersToSpawn", sizeof(RawSoftPtr)},
 };
 
 } // namespace
@@ -82,23 +86,22 @@ void PuppetLooks::clear()
 bool PuppetLooks::resolve(ReplicaSpawner& spawner, double now)
 {
     UObject* gs = m_singletons.find(L"GSSGameState", now);
-    auto* const* manager_ptr = gs ? gs->GetValuePtrByPropertyNameInChain<UObject*>(STR("AIManager")) : nullptr;
+    UObject* const* manager_ptr = k_ai_manager.ptr(gs);
     UObject* manager = manager_ptr ? *manager_ptr : nullptr;
     if (!manager)
     {
         return false;
     }
-    for (const wchar_t* list : k_npc_lists)
+    for (const ArrayLayout& list : k_npc_lists)
     {
-        const auto* arr = manager->GetValuePtrByPropertyNameInChain<RawArray>(list);
+        const RawArray* arr = list.array(manager);
         if (!arr || !arr->data || arr->num <= 0 || arr->num > 1024)
         {
             continue;
         }
-        const auto* entries = reinterpret_cast<const RawSoftPtr*>(arr->data);
         for (std::int32_t i = 0; i < arr->num; ++i)
         {
-            m_npc_classes.insert(narrow(soft_ptr_path(entries[i])));
+            m_npc_classes.insert(narrow(soft_ptr_path(*reinterpret_cast<const RawSoftPtr*>(list.entry(*arr, i)))));
         }
     }
     // Older customer models and the bare base bodies, which the AI manager's lists mostly don't name. Ones the

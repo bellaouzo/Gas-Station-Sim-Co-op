@@ -1,6 +1,7 @@
 #pragma once
 // Client: the host's customers and their cars, shown in place of this game's own. Game thread only.
 #include "CarReplicas.h"
+#include "core/Every.h"
 #include "core/protocol/CustomerMessages.h"
 #include "WalkerReplicas.h"
 
@@ -39,7 +40,8 @@ class CustomerReplicas
     CarReplicas m_cars;
     WalkerReplicas m_walkers;
     double m_started{-1.0};
-    double m_next_sweep{};
+    core::Every m_fast_sweep{1.0};
+    core::Every m_slow_sweep{10.0};
     int m_removed{};
 };
 

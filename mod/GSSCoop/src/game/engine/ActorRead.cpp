@@ -1,13 +1,13 @@
 #include "ActorRead.h"
 
 #include "Log.h"
+#include "Prop.h"
 
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <Unreal/AActor.hpp>
-#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 
@@ -19,16 +19,12 @@ using namespace RC::Unreal;
 namespace
 {
 
-struct WideHash
-{
-    using is_transparent = void;
-    std::size_t operator()(std::wstring_view text) const { return std::hash<std::wstring_view>{}(text); }
-};
+const Prop<bool> k_hidden{L"bHidden"};
 
 // Kept per name: is_a runs in loops over every entity, and a class's name as text is an allocation.
 FName class_fname(std::wstring_view name)
 {
-    static std::unordered_map<std::wstring, FName, WideHash, std::equal_to<>> names;
+    static std::unordered_map<std::wstring, FName, WideNameHash, std::equal_to<>> names;
     auto it = names.find(name);
     if (it == names.end())
     {
@@ -82,39 +78,23 @@ bool is_a(UObject* obj, std::wstring_view class_name)
 
 UObject* actor_field(UObject* obj, const wchar_t* name)
 {
-    auto** p = obj->GetValuePtrByPropertyNameInChain<UObject*>(name);
+    UObject** p = prop_named<UObject*>(name).ptr(obj);
     return p && live_actor(*p) ? *p : nullptr;
 }
 
 bool actor_hidden(UObject* actor)
 {
-    static FBoolProperty* hidden = nullptr;
-    if (!hidden)
-    {
-        hidden = static_cast<FBoolProperty*>(actor->GetPropertyByNameInChain(STR("bHidden")));
-    }
-    return hidden && hidden->GetPropertyValueInContainer(actor);
+    return k_hidden.get(actor).value_or(false);
 }
 
 std::optional<bool> read_bool_property(UObject* obj, const wchar_t* name)
 {
-    auto* prop = obj ? obj->GetPropertyByNameInChain(name) : nullptr;
-    if (!prop || !prop->IsA<FBoolProperty>())
-    {
-        return std::nullopt;
-    }
-    return static_cast<FBoolProperty*>(prop)->GetPropertyValueInContainer(obj);
+    return prop_named<bool>(name).get(obj);
 }
 
 bool write_bool_property(UObject* obj, const wchar_t* name, bool value)
 {
-    auto* prop = obj ? obj->GetPropertyByNameInChain(name) : nullptr;
-    if (!prop || !prop->IsA<FBoolProperty>())
-    {
-        return false;
-    }
-    static_cast<FBoolProperty*>(prop)->SetPropertyValueInContainer(obj, value);
-    return true;
+    return prop_named<bool>(name).set(obj, value);
 }
 
 core::Vec3 actor_location(UObject* actor)

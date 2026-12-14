@@ -23,7 +23,6 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_check_interval = 2.0;
 // Save-spawned actors land on identical positions on every machine; this only absorbs float noise.
 constexpr float k_match_tolerance_cm = 10.f;
 
@@ -120,7 +119,7 @@ void EntityRegistry::stop()
     m_outgoing.clear();
     m_tracked.clear();
     m_running = false;
-    m_next_check = 0.0;
+    m_check.reset();
     m_logged_bound = static_cast<std::size_t>(-1);
     m_logged_total = 0;
 }
@@ -245,7 +244,7 @@ void EntityRegistry::on_bind(const core::EntityBindMsg& bind)
     m_actors.erase(bind.id);
     m_index.changed();
     m_table.put(bind.id, core::EntityDesc{bind.kind, bind.key, bind.pos});
-    m_next_check = 0.0; // resolve on the next tick, batched with the rest of the snapshot
+    m_check.reset(); // resolve on the next tick, batched with the rest of the snapshot
 }
 
 void EntityRegistry::on_gone(core::NetId id)
@@ -339,11 +338,10 @@ void EntityRegistry::attach(core::NetId id, UObject* actor)
 
 void EntityRegistry::tick(double now)
 {
-    if (!m_running || now < m_next_check)
+    if (!m_running || !m_check.due(now))
     {
         return;
     }
-    m_next_check = now + k_check_interval;
     drop_dead();
     if (m_role == core::Role::Host)
     {
