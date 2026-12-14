@@ -64,16 +64,16 @@ void collect(Names& names, UObject* obj)
     }
 }
 
-struct Refs
+struct Ref
 {
-    std::set<std::string> calls;
-    std::set<std::string> by_name;
-    std::set<std::string> props;
+    std::size_t at;
+    const char* kind; // call, vcall or prop
+    std::string name;
 };
 
-Refs scan(const Names& names, UFunction* f)
+std::vector<Ref> find_refs(const Names& names, UFunction* f)
 {
-    Refs refs;
+    std::vector<Ref> refs;
     const auto& script = f->GetScript();
     const auto* bytes = reinterpret_cast<const std::uint8_t*>(script.GetData());
     const auto size = static_cast<std::size_t>(script.Num());
@@ -83,12 +83,12 @@ Refs scan(const Names& names, UFunction* f)
         std::memcpy(&ptr, bytes + i, sizeof(ptr));
         if (const auto it = names.functions.find(ptr); it != names.functions.end())
         {
-            refs.calls.insert(it->second);
+            refs.push_back({i, "call", it->second});
             continue;
         }
         if (const auto it = names.properties.find(ptr); it != names.properties.end())
         {
-            refs.props.insert(it->second);
+            refs.push_back({i, "prop", it->second});
             continue;
         }
         if ((bytes[i] == k_virtual_function || bytes[i] == k_local_virtual_function) && i + 13 <= size)
@@ -99,11 +99,51 @@ Refs scan(const Names& names, UFunction* f)
             std::memcpy(&number, bytes + i + 9, sizeof(number));
             if (const auto it = names.by_name.find(index); it != names.by_name.end() && number == 0 && index != 0)
             {
-                refs.by_name.insert(it->second);
+                refs.push_back({i, "vcall", it->second});
             }
         }
     }
     return refs;
+}
+
+struct Refs
+{
+    std::set<std::string> calls;
+    std::set<std::string> by_name;
+    std::set<std::string> props;
+};
+
+Refs scan(const Names& names, UFunction* f)
+{
+    Refs refs;
+    for (const Ref& r : find_refs(names, f))
+    {
+        auto& into = r.kind[0] == 'c' ? refs.calls : r.kind[0] == 'v' ? refs.by_name : refs.props;
+        into.insert(r.name);
+    }
+    return refs;
+}
+
+void write_script(std::ofstream& out, const Names& names, UFunction* f)
+{
+    const auto& script = f->GetScript();
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(script.GetData());
+    const auto size = static_cast<std::size_t>(script.Num());
+    out << "function " << narrow(f->GetPathName()) << std::format(" ({} bytes)\n\n", size);
+    for (std::size_t row = 0; row < size; row += 32)
+    {
+        out << std::format("  {:04x} ", row);
+        for (std::size_t i = row; i < size && i < row + 32; ++i)
+        {
+            out << std::format("{:02x}", bytes[i]);
+        }
+        out << "\n";
+    }
+    out << "\n";
+    for (const Ref& r : find_refs(names, f))
+    {
+        out << std::format("  at {:04x}: {} {}\n", r.at, r.kind, r.name);
+    }
 }
 
 std::string file_name(const std::string& class_name, std::unordered_set<std::string>& used)
@@ -118,6 +158,39 @@ std::string file_name(const std::string& class_name, std::unordered_set<std::str
 }
 
 } // namespace
+
+bool dump_function_script(std::string_view function_path, const std::filesystem::path& out_file)
+{
+    const auto colon = function_path.find(':');
+    const auto dot = function_path.rfind('.', colon);
+    if (colon == std::string_view::npos || dot == std::string_view::npos)
+    {
+        return false;
+    }
+    const std::string short_name(function_path.substr(dot + 1));
+    Names names;
+    UFunction* target = nullptr;
+    UObjectGlobals::ForEachUObject([&](UObject* obj, int32, int32) {
+        if (!obj)
+        {
+            return RC::LoopAction::Continue;
+        }
+        collect(names, obj);
+        if (!target && obj->IsA<UFunction>() && names.functions[reinterpret_cast<std::uintptr_t>(obj)] == short_name &&
+            narrow(obj->GetPathName()) == function_path)
+        {
+            target = static_cast<UFunction*>(obj);
+        }
+        return RC::LoopAction::Continue;
+    });
+    if (!target)
+    {
+        return false;
+    }
+    std::ofstream out(out_file);
+    write_script(out, names, target);
+    return static_cast<bool>(out);
+}
 
 int dump_blueprint_bytecode(const std::filesystem::path& out_dir)
 {

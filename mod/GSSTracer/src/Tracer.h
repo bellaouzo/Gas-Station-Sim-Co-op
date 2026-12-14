@@ -1,6 +1,8 @@
 #pragma once
 // request_* are safe from any thread, everything else runs on the game thread.
 #include "TraceFilter.h"
+#include "TraceHeader.h"
+#include "TracerConfig.h"
 
 #include <atomic>
 #include <cstdint>
@@ -22,18 +24,6 @@ struct FFrame;
 namespace gsstracer
 {
 
-struct TracerConfig
-{
-    FilterSettings filter;
-    bool hook_script{true};
-    bool hook_native{true};
-    bool hook_events{true};
-    std::string native_prefix{"/Script/GSS2."};
-    double baseline_seconds{5.0};
-    std::vector<std::string> param_functions; // log arguments for paths containing one of these
-    std::size_t max_value_chars{120};
-};
-
 class Tracer
 {
   public:
@@ -44,7 +34,8 @@ class Tracer
         Native = 'N',
     };
 
-    Tracer(std::filesystem::path trace_dir, TracerConfig config);
+    // The config file is read again at every trace and baseline start.
+    Tracer(std::filesystem::path trace_dir, std::filesystem::path config_path, TraceRun run);
     ~Tracer();
 
     void request_toggle() { m_req_toggle = true; }
@@ -72,6 +63,9 @@ class Tracer
     };
 
     FnInfo& info(RC::Unreal::UFunction* function);
+    void classify(FnInfo& fn) const;
+    void reload_config();
+    void dump_scripts();
     void install_hooks();
     void install_native_hooks();
     void remove_hooks();
@@ -82,6 +76,8 @@ class Tracer
     void flush();
 
     std::filesystem::path m_trace_dir;
+    std::filesystem::path m_config_path;
+    TraceRun m_run;
     TracerConfig m_config;
     TraceFilter m_filter;
 

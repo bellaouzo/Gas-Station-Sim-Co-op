@@ -11,8 +11,9 @@ namespace
 
 constexpr const char* k_default_ini =
     R"(; GSSTracer configuration (research tool). Delete this file to regenerate defaults.
+; It is read again at every F2 and F3, so changes apply without restarting the game.
 ; Keys (only when this game window has focus):
-;   F2  start/stop recording -> Mods\GSSTracer\traces\trace-<time>.log
+;   F2  start/stop recording into Mods\GSSTracer\traces\trace-<role>-<time>.log
 ;   F3  baseline: mute everything that fires during the next few seconds (stand still first)
 ;   F4  clear all mutes
 
@@ -45,6 +46,12 @@ Keep=TrySpawnVehicle;SpawnAICharacter;:StartAI;:InitializeTask;:StartTask;OnTime
 Functions=Task Result;:AddMoney;:AddCashMoney;:AddFuelMoney;:FinishFuelMiniGame;:SetFuelSellPrice;:OpenCloseAllFuelStations;:UpdateHappyAngry;:UseItem;:OnHandleActorUpdated;:SetHandleActor;:RandomEmployees;:OnTimeUpdated_Hours;:UpdateTrashBinCapacity;:FinishBeginTask;:AutoFinishTask;:LeaveQueue;:LeaveFuelStation;:StartWaitingInLine;:AddReasonToStopTask
 ; Longest text logged for one argument. 0 = no limit.
 MaxValueLength=120
+
+[Debug]
+; At every F2, write the bytecode of these Blueprint functions (full paths, ';'-separated) and the
+; functions and properties it refers to into traces\script-<Class>-<Function>.txt.
+; Example: /Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C:StartTask
+DumpScript=
 )";
 
 constexpr const char* k_default_keep = "TrySpawnVehicle;SpawnAICharacter;:StartAI;:InitializeTask;:StartTask;"
@@ -78,7 +85,16 @@ TracerConfig load_or_create_tracer_config(const std::filesystem::path& path)
     c.filter.baseline_keep = split_list(ini_string(path, L"Baseline", L"Keep", k_default_keep));
     c.param_functions = split_list(ini_string(path, L"Params", L"Functions", k_default_params));
     c.max_value_chars = static_cast<std::size_t>(std::max(0, ini_int(path, L"Params", L"MaxValueLength", 120)));
+    c.dump_script = split_list(ini_string(path, L"Debug", L"DumpScript", ""));
     return c;
+}
+
+bool needs_new_hooks(const TracerConfig& before, const TracerConfig& after)
+{
+    return before.hook_script != after.hook_script || before.hook_native != after.hook_native ||
+           before.hook_events != after.hook_events || before.native_prefix != after.native_prefix ||
+           before.filter.include_prefixes != after.filter.include_prefixes ||
+           before.filter.exclude_substrings != after.filter.exclude_substrings;
 }
 
 } // namespace gsstracer

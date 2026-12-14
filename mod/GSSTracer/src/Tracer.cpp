@@ -1,11 +1,12 @@
 #include "Tracer.h"
 
+#include "BytecodeDump.h"
 #include "ParamText.h"
 #include "TracerLog.h"
 #include "TraceText.h"
 
 #include <algorithm>
-#include <chrono>
+#include <ctime>
 #include <format>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FFrame.hpp>
@@ -24,20 +25,34 @@ using namespace RC::Unreal;
 thread_local int t_depth = 0; // tracked even while inactive so it stays balanced
 Tracer* g_tracer = nullptr;   // hook callbacks can't capture, so one tracer per process
 
-std::string timestamp_name()
+std::tm local_now()
 {
-    // without the floor, %S puts fractional seconds in the file name
-    const auto secs = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-    const auto now = std::chrono::zoned_time{std::chrono::current_zone(), secs};
-    return std::format("trace-{:%Y%m%d-%H%M%S}.log", now.get_local_time());
+    const std::time_t secs = std::time(nullptr);
+    std::tm now{};
+    localtime_s(&now, &secs);
+    return now;
+}
+
+// Two traces started in the same second by one instance get -2, -3, ...
+std::filesystem::path unused_path(const std::filesystem::path& dir, const std::string& name)
+{
+    std::error_code ec;
+    auto path = dir / name;
+    const auto stem = path.stem().string();
+    for (int n = 2; std::filesystem::exists(path, ec); ++n)
+    {
+        path = dir / std::format("{}-{}.log", stem, n);
+    }
+    return path;
 }
 
 const Hook::FCallbackOptions k_options{false, false, STR("GSSTracer"), STR("Trace")};
 
 } // namespace
 
-Tracer::Tracer(std::filesystem::path trace_dir, TracerConfig config)
-    : m_trace_dir(std::move(trace_dir)), m_config(std::move(config)), m_filter(m_config.filter)
+Tracer::Tracer(std::filesystem::path trace_dir, std::filesystem::path config_path, TraceRun run)
+    : m_trace_dir(std::move(trace_dir)), m_config_path(std::move(config_path)), m_run(std::move(run)),
+      m_config(load_or_create_tracer_config(m_config_path)), m_filter(m_config.filter)
 {
     g_tracer = this;
 }
@@ -55,11 +70,49 @@ Tracer::FnInfo& Tracer::info(UFunction* function)
     if (inserted)
     {
         it->second.path = narrow(function->GetPathName());
-        it->second.matches = m_filter.matches(it->second.path);
-        it->second.log_params = contains_any(it->second.path, m_config.param_functions);
-        it->second.baseline_kept = it->second.log_params || m_filter.baseline_keeps(it->second.path);
+        classify(it->second);
     }
     return it->second;
+}
+
+void Tracer::classify(FnInfo& fn) const
+{
+    fn.matches = m_filter.matches(fn.path);
+    fn.log_params = contains_any(fn.path, m_config.param_functions);
+    fn.baseline_kept = fn.log_params || m_filter.baseline_keeps(fn.path);
+}
+
+void Tracer::reload_config()
+{
+    TracerConfig fresh = load_or_create_tracer_config(m_config_path);
+    if (m_hooks_installed && needs_new_hooks(m_config, fresh))
+    {
+        remove_hooks();
+        log_info("hook or filter settings changed; hooks will be installed again");
+    }
+    std::scoped_lock lock(m_mutex);
+    m_config = std::move(fresh);
+    m_filter.set_settings(m_config.filter);
+    for (auto& [fn, inf] : m_functions)
+    {
+        classify(inf);
+    }
+}
+
+void Tracer::dump_scripts()
+{
+    for (const auto& path : m_config.dump_script)
+    {
+        const auto out = m_trace_dir / script_file_name(path);
+        if (dump_function_script(path, out))
+        {
+            log_info(std::format("bytecode of {} written to {}", path, out.string()));
+        }
+        else
+        {
+            log_error(std::format("DumpScript: no loaded function is called {}", path));
+        }
+    }
 }
 
 void Tracer::enter(Source source, UObject* context, UFunction* function, std::uint8_t* parms, FFrame* script_frame)
@@ -137,6 +190,7 @@ void Tracer::tick(double now)
     }
     if (m_req_baseline.exchange(false) && !m_baselining)
     {
+        reload_config();
         install_hooks();
         std::scoped_lock lock(m_mutex);
         m_filter.set_baseline(true);
@@ -161,11 +215,17 @@ void Tracer::tick(double now)
 
 void Tracer::start_recording(double now)
 {
-    install_hooks();
+    if (!m_baselining)
+    {
+        reload_config();
+    }
     std::error_code ec;
     std::filesystem::create_directories(m_trace_dir, ec);
+    dump_scripts();
+    install_hooks();
+    const std::tm started = local_now();
     std::scoped_lock lock(m_mutex);
-    m_out_path = m_trace_dir / timestamp_name();
+    m_out_path = unused_path(m_trace_dir, trace_file_name(m_run.role, m_run.pid, started));
     m_out.open(m_out_path);
     m_t0 = now;
     m_lines = 0;
@@ -175,11 +235,9 @@ void Tracer::start_recording(double now)
         inf.logged = 0;
         inf.first_logged = -1.0;
     }
-    m_buffer += std::format("# GSSTracer  sources: S=Blueprint  N=native {}  E=ProcessEvent\n", m_config.native_prefix);
-    m_buffer += std::format("# {} functions muted by baseline/hot filter at start\n", m_filter.muted_count());
-    m_buffer += "# (?) after a path: arguments not readable (the hook saw a frame that is not the function's own)\n";
+    m_buffer += trace_header(m_run, m_config, started, m_filter.muted_count());
     m_recording = true;
-    log_info("recording... press F2 again to stop -> " + m_out_path.string());
+    log_info("recording into " + m_out_path.string() + "; press F2 again to stop");
 }
 
 void Tracer::stop_recording()
@@ -313,6 +371,14 @@ void Tracer::remove_hooks()
     for (auto& [fn, ids] : m_native_hooks)
     {
         UObjectGlobals::UnregisterHook(fn, ids);
+    }
+    {
+        // not held around the unregister calls: a hook running on another thread waits for this lock
+        std::scoped_lock lock(m_mutex);
+        for (auto& [fn, ids] : m_native_hooks)
+        {
+            m_functions[fn].native_hooked = false;
+        }
     }
     m_native_hooks.clear();
     for (const auto id : m_global_hook_ids)

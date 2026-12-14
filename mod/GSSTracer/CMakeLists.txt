@@ -6,6 +6,7 @@ add_library(${TARGET} SHARED
     src/dllmain.cpp
     src/ParamText.cpp
     src/TraceFilter.cpp
+    src/TraceHeader.cpp
     src/TraceText.cpp
     src/Tracer.cpp
     src/TracerConfig.cpp

@@ -1,5 +1,6 @@
 # Off-game unit tests for every mod's pure code (no UE4SS). Build+run: .\scripts\build.ps1 -Tests
-#   GSSCoop: core/ + net/ (ENet loopback, Steam faked) + platform/   GSSTracer: TraceFilter, TraceText
+#   GSSCoop: core/ + net/ (ENet loopback, Steam faked) + platform/
+#   GSSTracer: TraceFilter, TraceText, TraceHeader, TracerConfig
 cmake_minimum_required(VERSION 3.22)
 project(GSSCoopTests LANGUAGES C CXX)
 
@@ -35,6 +36,7 @@ add_executable(GSSCoopTests
     test_text_size_cache.cpp
     test_enet.cpp
     test_tracefilter.cpp
+    test_traceheader.cpp
     test_tracetext.cpp
     test_hooktable.cpp
     test_authority.cpp
@@ -338,7 +340,9 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/platform/update/UpdateFiles.cpp"
     "${COOP_SRC}/platform/update/Updater.cpp"
     "${TRACER_SRC}/TraceFilter.cpp"
+    "${TRACER_SRC}/TraceHeader.cpp"
     "${TRACER_SRC}/TraceText.cpp"
+    "${TRACER_SRC}/TracerConfig.cpp"
     "${REPO_ROOT}/mod/common/Ini.cpp"
 )
 target_include_directories(GSSCoopTests PRIVATE "${COOP_SRC}" "${REPO_ROOT}/mod" "${TRACER_SRC}" "${REPO_ROOT}/external/enet/include")
