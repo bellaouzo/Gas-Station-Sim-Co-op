@@ -4,8 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+Protocol 48: every player needs the same build.
+
 ### Added
 
+- **Broom pushes.** Trash a broom pushes slides to the same spot for every player.
 - **Version on screen.** The GSSCoop version shows in the bottom left corner of the main menu (above the game's own version) and the pause menu, with "update available" when a newer release is out. The player list (Left Alt) shows it in its footer.
 - **Untested game build warning.** The log and the Co-op tab say when the game build isn't the one this GSSCoop was tested on, and the host logs when it turns a player away for a different game build.
 - **Game update scripts.** `check-exe.ps1`, `check-log.ps1`, `diff-dumps.ps1` and `compare-probe.ps1`; the smoke test fails on layout, hook, car wash and Steam problems in the logs, and `check-repo.ps1` compares the README's game build with the code and the installed game.

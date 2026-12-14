@@ -121,7 +121,7 @@ Joining never loses your own saves. They are backed up when you join and put bac
 
 ## What syncs
 
-Current as of protocol 47. Everything is on by default; see [Switches](#switches) to turn parts off.
+Current as of protocol 48. Everything is on by default; see [Switches](#switches) to turn parts off.
 
 **The session**
 - **The station:** joining loads the host's save, so the building, stock, trash and quest progress start out as the host's.
@@ -158,7 +158,7 @@ Current as of protocol 47. Everything is on by default; see [Switches](#switches
 - **The hammer:** placing and moving shelves and decorations, swapping walls, doors and windows, the roof, floors, queue points and register looks all change for everyone.
 - **Wall paint:** walls look the same for everyone.
 - **Doors, switches and power:** follow the host's game, whoever clicks them.
-- **Trash and dirt:** litter, footprints, bins and graffiti are the same for everyone, and cleaning one cleans it everywhere, including a bin emptied with the vacuum gun.
+- **Trash and dirt:** litter, footprints, bins and graffiti are the same for everyone, and cleaning one cleans it everywhere, including a bin emptied with the vacuum gun. Trash a broom pushes ends up in the same place for everyone.
 - **Airbrush stickers:** stickers sprayed with the airbrush show for everyone, and removing one removes it everywhere.
 - **Car wash:** the same water pressure, cars and dirt for everyone. Others see the pistol in your hands and its spray.
 - **Garage repairs:** the same broken parts and lifts for everyone. Others see the pieces you're fitting.
@@ -191,7 +191,7 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 
 ### Not synced yet
 
-- **Some tool effects:** the broom pushing loose trash, the jerry can filling a customer's car, and which sticker designs each player has bought.
+- **Sticker designs bought in a session:** a design a client buys is unlocked only on that client and isn't kept in the host's world.
 - **The airport fuel tank** and its orders.
 - **Buying and selling collectible cards** on the PC.
 - **Clients' stats and achievements in saves.** Each player's spot, tools and trunk cards are kept with the host's world, but personal stats and achievements stay on each player's own PC. A pallet you were carrying isn't given back; its goods go to the warehouse.
@@ -201,6 +201,7 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
+| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 48 |
 | 0.6.0-beta | 22000268 | v4.0.0 (`30afe5ff`) | 47 |
 | 0.5.0-beta | 22000268 | v4.0.0 (`30afe5ff`) | 46 |
 | 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 38 |
