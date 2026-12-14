@@ -71,7 +71,9 @@ GitHub Actions runs the unit tests on every push and pull request (`.github/work
 .\scripts\launch-two.ps1 -Auto      # the same, but they host and join by themselves
 ```
 
-`deploy.ps1 -Mod GSSCoop` does the README's install steps for GSSCoop (the files and the `mods.txt` line) for you. It expects the game in `D:\SteamLibrary\steamapps\common\Gas Station Simulator`; pass `-GameDir` if yours is elsewhere. `launch-two.ps1` needs Steam running.
+`deploy.ps1 -Mod GSSCoop` does the README's install steps for GSSCoop (the files and the `mods.txt` line) for you. It refuses while any game instance runs, since UE4SS holds the mod DLLs open and reads `mods.txt` only at start. `launch-two.ps1` needs Steam running.
+
+Every script that needs the game folder takes it from `scripts/lib/GamePaths.ps1`: the script's `-GameDir` when given, else the `GSS_GAME_DIR` environment variable, else `D:\SteamLibrary\steamapps\common\Gas Station Simulator`. If your game is elsewhere, set `GSS_GAME_DIR` once instead of passing `-GameDir` to each script. `collect-logs.ps1` ships with the mod and finds the game from where it is installed.
 
 ### Performance in game
 
@@ -132,6 +134,8 @@ To try the updater without a newer release, build with a lower `k_mod_version` (
 | `collect-logs.ps1` | Zips the UE4SS, GSSCoop and game logs, the newest game and UE4SS crash dumps and a `build.txt` naming the installed builds onto the Desktop. Ships with the mod. See [CRASHES.md](CRASHES.md). |
 | `net-override.ps1` | Makes the game's network driver use plain IP instead of EOS P2P, for direct-IP tests. `-Remove` undoes it. Close the game first. |
 | `dump-game.ps1` | Runs the UE4SS dumpers. See [RESEARCH-TOOLS.md](RESEARCH-TOOLS.md). |
+| `find-class.ps1` | Prints a class from the newest header dump, or finds functions in the object dump. See [RESEARCH-TOOLS.md](RESEARCH-TOOLS.md#looking-things-up). |
+| `trace-diff.ps1` | Compares two GSSTracer traces. See [RESEARCH-TOOLS.md](RESEARCH-TOOLS.md#comparing-traces). |
 | `new-system.ps1` | Scaffolds the files for a new synced system. See [systems/ADDING.md](systems/ADDING.md). |
 
 ## Where to go next
@@ -141,3 +145,4 @@ To try the updater without a newer release, build with a lower `k_mod_version` (
 - [protocol.md](protocol.md): the wire format.
 - [CRASHES.md](CRASHES.md): reading crash reports from players.
 - [systems/ADDING.md](systems/ADDING.md): how to sync a new game system.
+- [UE4SS-UPGRADE.md](UE4SS-UPGRADE.md): moving to a new UE4SS release.
