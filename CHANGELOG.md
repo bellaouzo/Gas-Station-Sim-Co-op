@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.6.0-beta] - 2026-12-14
+
+Players can now talk and point things out: text chat, markers on what you look at, and a colour and character of your own that everyone sees. The mod can update itself from the main menu, the warehouse thief and the collectible cards are shared, and a refused join says which side is out of date. Protocol 47, so every player needs 0.6.0-beta; from here on the Update button takes care of that.
+
 ### Added
 
 - **Update from the game.** When a newer GSSCoop is on GitHub, the main menu and the Co-op tab offer an Update button. It downloads the release, checks it, swaps in only the mod's own files and keeps the old ones as a backup; restart the game to finish. `[Game] AutoUpdate=off` turns the check off.
