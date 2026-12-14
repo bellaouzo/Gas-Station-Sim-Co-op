@@ -22,13 +22,13 @@ $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path $Root).Path
 $dumps = Join-Path $Root 'research\dumps'
 
+. (Join-Path $PSScriptRoot 'lib\Dumps.ps1')
+
+# Each build's dump with a header dump, the -full one when there is one.
 function Get-BuildDirs {
-    $dirs = Get-ChildItem $dumps -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'CXXHeaderDump') }
-    $byBuild = $dirs | Group-Object { $_.Name -replace '-full$' }
-    foreach ($g in $byBuild) {
-        $n = 0L; [void][long]::TryParse(($g.Name -replace '^build-'), [ref]$n)
-        $pick = $g.Group | Sort-Object { $_.Name -like '*-full' } -Descending | Select-Object -First 1
-        [pscustomobject]@{ Id = $n; Dir = $pick.FullName }
+    foreach ($build in Get-DumpBuilds $Root) {
+        $dir = @($build.Dirs | Where-Object { Test-Path (Join-Path $_ 'CXXHeaderDump') }) | Select-Object -First 1
+        if ($dir) { [pscustomobject]@{ Id = $build.Id; Dir = $dir } }
     }
 }
 
