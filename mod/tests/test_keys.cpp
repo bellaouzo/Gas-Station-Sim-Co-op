@@ -89,6 +89,7 @@ TEST(keys_defaults_are_the_old_keys)
     CHECK_EQ(key_name(binds[KeyAction::Join]), std::string("F8"));
     CHECK_EQ(key_name(binds[KeyAction::PlayerList]), std::string("LeftAlt"));
     CHECK_EQ(key_name(binds[KeyAction::WriteState]), std::string("Shift+F6"));
+    CHECK_EQ(key_name(binds[KeyAction::Chat]), std::string("Y"));
     for (const auto& info : key_actions())
     {
         CHECK(key_clash(binds, info.action).empty());
@@ -222,6 +223,7 @@ TEST(keys_config_reads_and_falls_back)
     CHECK(c.keys == KeyBinds::defaults());
     CHECK(c.key_warnings.empty());
     CHECK_EQ(ini_string(path, L"Keys", L"WriteState", ""), std::string("Shift+F6"));
+    CHECK_EQ(ini_string(path, L"Keys", L"Chat", ""), std::string("Y"));
 
     ini_write(path, L"Keys", L"Host", "ctrl+k");
     ini_write(path, L"Keys", L"Join", "Banana");

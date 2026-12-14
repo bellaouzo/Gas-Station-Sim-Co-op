@@ -1,6 +1,6 @@
 # In-game UI
 
-> **Status:** done. All three features ship: the HUD overlay (`game/ui/hud/`), the pause guard (`game/ui/PauseGuard`) and the main menu buttons (`game/ui/MainMenuButtons`, `MenuWidgets`), with the co-op worlds and co-op keys screens. Checked in game on 2026-12-02 with `uispike.lua` (one instance, solo and hosting); text on the menu map is deferred.
+> **Status:** done. All three features ship: the HUD overlay (`game/ui/hud/`), the pause guard (`game/ui/PauseGuard`) and the main menu buttons (`game/ui/MainMenuButtons`, `MenuWidgets`), with the co-op worlds and co-op keys screens. Checked in game on 2026-12-02 with `uispike.lua` (one instance, solo and hosting); text on the menu map is deferred. Text chat (`game/ui/chat/`, section 5) is written but not yet checked in game.
 > **Sources:** dump build `research/dumps/build-22000268` (`CXXHeaderDump/GSS2.hpp`, `Engine.hpp`, `UMG.hpp`, `GSS_NewHUD_BP.hpp`, `MainMenuOverviewWidgetBP.hpp`, `MainMenuContainerWidgetBP.hpp`, `MainButton.hpp`, `InteractableUserWidget.hpp`, `InteractableMenuWidgetBP.hpp`, `IngameMenu*.hpp`, `WBP_SaveSlot.hpp`, `WBP_SaveScreen.hpp`, `BPC_PhotoMode.hpp`; parameter offsets from `UE4SS_ObjectDump.txt`), the player's `Input.ini`, `time.md`.
 
 ## Summary
@@ -310,7 +310,7 @@ The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists 
 
 - **Keyboard keys the game binds:** A, B (`ForceCrashButton`), C, E, F, H, I, L, M, P (photo mode), Q, R, T, V, X, Z, Tab (`CircularMenu`), Enter, Escape, Left Shift, Space Bar, F1 (`HideUI`), F7 (`ReportBug`), the mouse buttons and the wheel.
 - **Movement:** WASD is almost certainly bound through the axis mappings.
-- **Also taken:** F5 and F9 (quick save and load) ignore modifiers. F9 reloads the last save, so a joined client should not have it (`save.md`). F10 is the Windows menu. Tilde is the UE4SS console (`ConsoleEnablerMod`). UE4SS also uses Ctrl+J, Ctrl+H, Ctrl+O, Ctrl+R and Ctrl+Numpad 7/8/9. F6 and F8 are ours, and CoopProbe uses Ctrl or Shift with F2, F3, F4, F6, F8 and F11.
+- **Also taken:** F5 and F9 (quick save and load) ignore modifiers. F9 reloads the last save, so a joined client should not have it (`save.md`). F10 is the Windows menu. Tilde is the UE4SS console (`ConsoleEnablerMod`). UE4SS also uses Ctrl+J, Ctrl+H, Ctrl+O, Ctrl+R and Ctrl+Numpad 7/8/9. F6, F8 and Y (chat) are ours, and CoopProbe uses Ctrl or Shift with F2, F3, F4, F6, F8 and F11.
 - **Free:** G, J, K, N, O, U, Y, Caps Lock, Left Alt, Insert, Home, Page Up, Page Down, and plain F2, F3 and F4 (CoopProbe only uses them with Ctrl or Shift). F12 is Steam's default screenshot key.
 
 **Pick: hold `Left Alt`** for the player list, which is the common "show more info" key and has no game binding. If Alt-Tab clashes are a problem, use `U` or `K` instead.
@@ -321,12 +321,43 @@ The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists 
 
 ### Configurable keys
 
-The co-op keys are read from `[Keys]` in `GSSCoop.ini`: `Host=F6`, `Join=F8`, `PlayerList=LeftAlt`, `WriteState=Shift+F6`.
+The co-op keys are read from `[Keys]` in `GSSCoop.ini`: `Host=F6`, `Join=F8`, `PlayerList=LeftAlt`, `WriteState=Shift+F6`, `Chat=Y`.
 
 - **Names** (`platform/KeyNames`): letters, digits, F1 to F12, Numpad0 to Numpad9 and the numpad operators, Insert, Delete, Home, End, PageUp, PageDown, the arrows (Up, Down, Left, Right), Space, Tab, Enter, Backspace, CapsLock, Pause, ScrollLock, Left/Right Shift, Ctrl and Alt, the punctuation keys (Tilde, Minus, Equals, LeftBracket, ...), MiddleMouse, Mouse4 and Mouse5. `Ctrl+`, `Shift+` and `Alt+` go in front. Case and spaces don't matter; `None` turns a key off. Escape and the left and right mouse buttons can't be bound.
 - **Bad names** fall back to the default with one `[GSSCoop/config]` warning each. A file without `[Keys]` gets the commented section appended on start, with the defaults.
 - **Reading:** `CoopKeys` polls `GetAsyncKeyState` once a tick on the game thread, only while the game's window has focus (`platform::KeyPoller`). A press needs exactly the chord's modifiers, so Shift+F6 doesn't also fire F6. This replaced the UE4SS `register_keydown_event` binds, which are fixed once registered.
 - **Known uses** for the clash warning: the game's bound keys above (W, A, S, D, B, C, E, F, H, I, L, M, P, Q, R, T, V, X, Z, Tab, Enter, Space, Left Shift, F1, F5, F7, F9), F10 (Windows), F12 (Steam screenshots), Tilde (the UE4SS console), and UE4SS's Ctrl+O, Ctrl+J, Ctrl+H, Ctrl+R and Ctrl+Numpad 7/8/9. The game's keys count with any modifiers held (seen for F5 and F9, assumed for the rest); UE4SS's only with exactly Ctrl.
+
+## 5. Chat
+
+Press the Chat key (`Y`; `T` is the game's `Tip` and Enter its menus' `Enter`), type a line, Enter sends and Esc cancels. `[Screen] ShowChat=off` hides the panel and the key for that player; a host with it off still passes lines on.
+
+### Wire
+
+`ChatSay` (8, client to host), `ChatLine` (9, host to clients), `ChatRefused` (11, host to one client). The host runs every line through `core::clean_chat_text` (valid UTF-8, no control or text direction characters, single spaces, at most 200 bytes) and `core::ChatRateLimit` (a burst of 4, then one every 1.5 s per player), then sends `ChatLine` with the sender's id to every client, the sender included. Its own lines go the same way. A client shows its line only when it comes back, so every screen has the same lines in the same order. A refused line gets `ChatRefused` and a grey notice on the sender's screen.
+
+Join and leave lines aren't sent: each machine diffs `Session::players()` twice a second (`core::ChatRoster`).
+
+### Taking the keyboard
+
+The game has no text box to borrow, and `UUserWidget` is abstract, so `ChatBox` puts a UMG `EditableTextBox` into the game's own HUD widget: `AGSS_NewHud.PlayerOverlayRef` (`GSS_PlayerOverlay_WBP_C`), whose `WidgetTree.RootWidget` is a `CanvasPanel` (`CanvasPanel_16` in the object dump). `AddChildToCanvas` gives a `CanvasPanelSlot`, anchored bottom left.
+
+- **Input:** `WidgetBlueprintLibrary.SetInputMode_UIOnlyEx(PC, box, DoNotLock)`. UI-only sets the game viewport to ignore input, so no key or mouse reaches the pawn or the HUD's `OnEscapeDown`, and the viewport losing focus flushes held keys (no walking on). `SetInputMode_GameOnly` gives it back, which is what `GSS_NewHUD_BP` itself calls on `BeginPlay`.
+- **Keys:** Enter and Escape are polled (`GetAsyncKeyState`, own window focused). On Enter the text is read once (`GetText`, `Conv_TextToString`) and the box is collapsed; the input goes back only once Enter and Escape are both up, so their release doesn't reach the game. The box opens when the Chat key is let go, so its letter isn't typed. `ClearKeyboardFocusOnCommit` is off so Enter doesn't drop the focus first.
+- **Never over a menu:** it won't open while `PC.bShowMouseCursor` is set or `AGSS_NewHud.FocusedWidgets` isn't empty (the pause menu, the PC and the other screens), or while the overlay is hidden. If one of those happens while typing, or the box loses keyboard focus (a click outside it), it closes; the game mode is only given back when no game menu has taken the input.
+- **Other co-op keys** are ignored while the box is open, since they would fire on typed letters.
+- **Placement:** the HUD panel works in 1080p pixels scaled by `max(0.75, height / 1080)`; the slot is in Slate units, so its position and size are divided by `WidgetLayoutLibrary.GetViewportScale`, using `GetViewportSize` for the height. Both sit `k_chat_box_bottom` (240) above the bottom edge, 24 from the left.
+
+### Panel
+
+`hud/ChatPanel` draws on the HUD canvas, above the box: one dark row per line, the sender's name in `player_color(id)`, notices in grey, word-wrapped to 560. Closed, the newest 6 lines show for 12 s and fade over the last 2; open, the last 12 show in full (`core::ChatLog`, 50 kept).
+
+### Runtime checks
+
+- The overlay's root really is a `CanvasPanel` at run time (else one `[GSSCoop/chat]` error and the box stays off; lines still show).
+- Focus: whether `HasKeyboardFocus` or `HasFocusedDescendants` turns true on the box a frame after it opens; if neither does, losing focus never closes it.
+- The box and the panel line up at 1080p and at other heights.
+- Alt-Tab while typing: whether Slate gives the focus back to the box.
 
 ## Probe: uispike.lua
 

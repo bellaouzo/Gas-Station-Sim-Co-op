@@ -52,6 +52,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CapsuleOverlap.cpp
     src/core/sync/CarJumps.cpp
     src/core/sync/CarWashSync.cpp
+    src/core/sync/ChatSync.cpp
     src/core/sync/ChartSync.cpp
     src/core/sync/CheckoutFeed.cpp
     src/core/sync/CheckoutView.cpp
@@ -435,6 +436,10 @@ add_library(${TARGET} SHARED
     src/game/ui/SessionUi.cpp
     src/game/ui/WorldsMenu.cpp
 
+    src/game/ui/chat/ChatBox.cpp
+    src/game/ui/chat/ChatShare.cpp
+
+    src/game/ui/hud/ChatPanel.cpp
     src/game/ui/hud/HudCanvas.cpp
     src/game/ui/hud/HudIcons.cpp
     src/game/ui/hud/NameTags.cpp

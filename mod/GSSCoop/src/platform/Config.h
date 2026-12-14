@@ -45,6 +45,7 @@ struct Config
     // [Screen]
     bool show_overlay{true};
     bool name_tags{true};
+    bool show_chat{true};
     // [Keys]
     KeyBinds keys{KeyBinds::defaults()};
     std::vector<std::string> key_warnings; // a key name that was not understood, and the default used instead

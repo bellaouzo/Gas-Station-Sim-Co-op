@@ -83,6 +83,7 @@
 #include "game/shop/TankerHose.h"
 #include "game/shop/WarehouseShare.h"
 #include "game/story/StoryShare.h"
+#include "game/ui/chat/ChatShare.h"
 #include "game/vehicles/DuneShare.h"
 #include "game/vehicles/VehicleFuelShare.h"
 #include "game/vehicles/VehicleShare.h"
@@ -135,6 +136,8 @@ class SyncSystems
     EntityRegistry& entities() { return m_entities; }
     BuildingShare& building() { return m_building; }
     const PuppetManager& puppets() const { return m_puppets; }
+    ChatShare& chat() { return m_chat; }
+    const ChatShare& chat() const { return m_chat; }
     core::ActionHost& action_host() { return m_actions.host(); }
     std::vector<NameTag> name_tags() const;
     // Host: what clients still carry that a save made now would miss, joined with commas; empty for nothing.
@@ -212,6 +215,7 @@ class SyncSystems
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
     GestureShare m_gestures{m_puppets, m_watch};
+    ChatShare m_chat{m_config};
     // Only keeps m_trunks and m_collectibles, made further down.
     PlayerRecords m_records{m_actions, m_puppets, m_items, m_tools, m_trunks, m_collectibles};
     CustomerShare m_customers;
