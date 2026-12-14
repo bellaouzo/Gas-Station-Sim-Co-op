@@ -45,6 +45,9 @@ class VehicleShare final : public SyncSystem
     void tick(SyncContext& ctx) override;
     void on_left(SyncContext& ctx, core::PlayerId id) override;
     void dump_state(std::vector<std::string>& out, double now) const override;
+    // Who drives the vehicle: this player when it is driven here, else the seat's holder or the player whose
+    // poses say they sit in it.
+    core::PlayerId driver_of(core::NetId id) const;
 
   private:
     struct Shown

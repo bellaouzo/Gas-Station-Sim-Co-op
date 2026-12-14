@@ -177,6 +177,19 @@ void VehicleShare::seat_drivers()
     m_seated = std::move(seated);
 }
 
+core::PlayerId VehicleShare::driver_of(core::NetId id) const
+{
+    if (!m_running || !m_entities)
+    {
+        return core::k_no_player;
+    }
+    if (UObject* vehicle = m_entities->actor(id); live_actor(vehicle) && driven_here(vehicle))
+    {
+        return m_local;
+    }
+    return m_seats.driver(id, m_locks ? m_locks->holder(id) : core::k_no_player);
+}
+
 void VehicleShare::read_mine(double now)
 {
     for (const core::NetId id : m_vehicles)

@@ -5,7 +5,9 @@
 #include "core/Types.h"
 #include "MsgType.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <tuple>
 #include <vector>
@@ -106,6 +108,37 @@ struct VehicleFuelDeltaMsg
     {
         return vehicle != k_no_entity && std::isfinite(delta) && std::fabs(delta) >= 0.001f &&
                std::fabs(delta) <= k_max_litres;
+    }
+};
+
+// Players a player vehicle carries besides its driver (docs/systems/vehicles.md, "Riding along").
+inline constexpr std::uint8_t k_ride_seats = 2;
+inline constexpr std::size_t k_max_rides = 64;
+
+// A player riding along in a vehicle someone else drives.
+struct RideSeat
+{
+    NetId vehicle{k_no_entity};
+    std::uint8_t seat{};
+    PlayerId player{k_no_player};
+
+    static constexpr auto k_fields = std::tuple{&RideSeat::vehicle, &RideSeat::seat, &RideSeat::player};
+    bool valid() const { return vehicle != k_no_entity && seat < k_ride_seats && player != k_no_player; }
+    bool operator==(const RideSeat&) const = default;
+};
+
+// Every rider, from the host: when one gets on or off, and to a joining player.
+struct RideSeatsMsg
+{
+    static constexpr MsgType k_type = MsgType::RideSeats;
+    static constexpr Direction k_dir = Direction::ToClient;
+    std::vector<RideSeat> rides;
+
+    static constexpr auto k_fields = std::tuple{&RideSeatsMsg::rides};
+    bool valid() const
+    {
+        return rides.size() <= k_max_rides &&
+               std::all_of(rides.begin(), rides.end(), [](const RideSeat& r) { return r.valid(); });
     }
 };
 

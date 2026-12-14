@@ -6,7 +6,7 @@
 
 ## Summary
 
-Each player picks a colour and a character in `GSSCoop.ini` (`[Player] Colour` and `Character`), the main menu's **Co-op look** screen or the Co-op tab. The colour marks the player on the name tags, the player list and the top of their character on the other machines; the character is the body the others see. Both go through the host, so joiners get everyone's, and a change mid-session shows at once. The base game has no player customisation of its own: the local player is first person and other players are mod puppets (`game/players/PuppetManager`).
+Each player picks a colour and a character in `GSSCoop.ini` (`[Player] Colour` and `Character`), the main menu's **Co-op look** screen or the Co-op tab. The colour marks the player on the name tags, the player list and the top of their character on the other machines; the character is the body the others see. Both go through the host, so joiners get everyone's, and a change mid-session shows at once. The base game has no player customisation of its own: the local player is first person and other players are mod puppets (`game/players/PuppetManager`). A puppet whose player drives Rudy is hidden in its driver's seat, and one whose player rides along stands on the vehicle (`vehicles.md`, "Riding along").
 
 ## Characters
 

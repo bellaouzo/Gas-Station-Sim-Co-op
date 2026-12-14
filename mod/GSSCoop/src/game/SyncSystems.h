@@ -88,6 +88,7 @@
 #include "game/story/StoryShare.h"
 #include "game/ui/chat/ChatShare.h"
 #include "game/vehicles/DuneShare.h"
+#include "game/vehicles/RideShare.h"
 #include "game/vehicles/VehicleFuelShare.h"
 #include "game/vehicles/VehicleShare.h"
 #include "platform/Config.h"
@@ -217,6 +218,7 @@ class SyncSystems
     VehicleShare m_vehicles{m_locks, m_puppets};
     DuneShare m_dunes;
     VehicleFuelShare m_vehicle_fuel;
+    RideShare m_rides{m_actions, m_vehicles, m_puppets, m_notices};
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};

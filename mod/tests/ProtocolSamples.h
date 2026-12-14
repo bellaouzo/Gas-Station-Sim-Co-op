@@ -301,6 +301,8 @@ inline std::vector<core::Message> every_message()
         VehicleFuelMsg{12, 0.f, 0.f},
         VehicleFuelDeltaMsg{12, -0.25f},
         VehicleFuelDeltaMsg{12, 20.f},
+        RideSeatsMsg{{RideSeat{12, 0, 2}, RideSeat{12, 1, 3}}},
+        RideSeatsMsg{},
         KeyPickupTakenMsg{
             KeyPickup{"/Game/DriveableCar_basic/Maps/DemoMapka.DemoMapka:PersistentLevel.PickUpItem_JerryCan_2",
                       "/Game/Blueprints/KeyItems/JerryCan_BP.JerryCan_BP_C"}},

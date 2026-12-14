@@ -173,6 +173,8 @@ const char* known_name(MsgType type)
         return "LitterAnnounce";
     case MsgType::LitterPush:
         return "LitterPush";
+    case MsgType::RideSeats:
+        return "RideSeats";
     case MsgType::LitterSynced:
         return "LitterSynced";
     case MsgType::GameEvents:
