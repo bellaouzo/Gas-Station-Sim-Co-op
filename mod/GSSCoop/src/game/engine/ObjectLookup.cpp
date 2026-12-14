@@ -182,13 +182,17 @@ void find_all_of(std::wstring_view class_name, std::vector<UObject*>& out)
 
 UObject* find_first_of(std::wstring_view class_name)
 {
-    if (!hash_tables())
-    {
-        return UObjectGlobals::FindFirstOf(std::wstring(class_name));
-    }
     std::vector<UObject*> found;
     find_all_of(class_name, found);
-    return found.empty() ? nullptr : found.front();
+    for (UObject* obj : found)
+    {
+        // right after a map change the old world's object can still be listed first
+        if (!obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill))
+        {
+            return obj;
+        }
+    }
+    return nullptr;
 }
 
 void clear_lookup_cache()

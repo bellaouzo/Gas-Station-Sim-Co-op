@@ -27,6 +27,7 @@ RC::Unreal::UObject* find_child(RC::Unreal::UObject* outer, std::wstring_view na
 
 // UObjectGlobals::FindAllOf and FindFirstOf: instances of the class with this short name and of its
 // subclasses, without class default objects. The class itself is looked up once and kept for a while.
+// find_first_of also skips destroyed objects.
 void find_all_of(std::wstring_view class_name, std::vector<RC::Unreal::UObject*>& out);
 RC::Unreal::UObject* find_first_of(std::wstring_view class_name);
 
