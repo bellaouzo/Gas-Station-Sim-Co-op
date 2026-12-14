@@ -36,6 +36,7 @@ enum class MsgType : std::uint8_t
     TankDelta = 65,
     FuelOrder = 66,
     TankerHose = 67,
+    FuelTip = 68,
     ActionRequest = 70,
     ActionResult = 71,
     ActionApplied = 72,

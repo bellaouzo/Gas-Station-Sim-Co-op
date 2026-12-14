@@ -155,6 +155,7 @@ inline std::vector<core::Message> every_message()
                       "/Game/Blueprints/Buildings/FuelStation/FuelMagazine.FuelMagazine_C", pos,
                       "/Game/Sounds/Pour.Pour", origin},
         TankerHoseMsg{91, k_hose_gone, "", {}, "", {}},
+        FuelTipMsg{2, 31, 1.2f},
         WorldTogglesMsg{{ToggleState{0, {120.f, -4500.5f, 30.f}, 1}, ToggleState{5, {-300.f, 20.f, 0.f}, 2}}},
         QuestStateMsg{
             {QuestLine{"/Game/Quests/MainQuestLine/MainQuestLine.MainQuestLine",

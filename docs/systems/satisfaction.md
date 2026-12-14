@@ -1,6 +1,6 @@
 # Customer satisfaction, tips and complaints
 
-> **Status:** syncing. Station popularity, the mood face over each customer, the complaint bubble and voice and the missing-product icon sync (protocol 33); a client's own popularity changes are put back and its dirt overlaps and level-up rewards skipped. Client-caused popularity, the "+$" popup on clients and the HUD animation sign (protocol 36). A client's pump tip now reaches the host's challenges as `StatAdded` (no wire change; the pump's tip rule was read from the exe). Trace-pending: register tip sizes and whether the register's `TotalMoney` includes them, the angry `Count`, dirt and trash moods, what a client changes locally.
+> **Status:** syncing. Station popularity, the mood face over each customer, the complaint bubble and voice and the missing-product icon sync (protocol 33); a client's own popularity changes are put back and its dirt overlaps and level-up rewards skipped. Client-caused popularity, the "+$" popup on clients and the HUD animation sign (protocol 36). A client's pump tip now reaches the host's challenges as `StatAdded` (no wire change; the pump's tip rule was read from the exe). The pump tip popup shows on every player's screen (`FuelTip`). Trace-pending: register tip sizes and whether the register's `TotalMoney` includes them, the angry `Count`, dirt and trash moods, what a client changes locally.
 > **Sources:** `research/traces/2026-12-01_register-checkout-params.log`, `2026-12-01_register-checkout.log`, `2026-12-01_customer-visit-angry.log`, `2026-12-01_fuel-up-with-payment.log`, `2026-12-03_host-station-open.log`, `2026-12-02_fuel-price-board-apply-reset.log`; dump build `research/dumps/build-22000268-full` (`CXXHeaderDump`, `UHTHeaderDump`, `bytecode/`); the shipping exe (Steam build 22000268) for `AFuelStation::FinishFuelMiniGame`. Builds on `money.md`, `customers.md`, `shop.md`, `fuel.md`, `maintenance.md`, `stats.md`, `quests.md`.
 > **Needed by:** "Satisfaction, tips and complaints".
 
@@ -113,7 +113,8 @@ So the traced `OnExtraMoney` at 6.901 (`fuel-up-with-payment.log`) is this tip, 
 | `AIHumanBase_BP_C:CustomerProductNotFound` | forwarded call (host to client) | **Being added:** call row with the new `Target::Customers`, so `TestScalingWidget_C:DisplayMissingProduct` shows on replicas |
 | `00_TrashItem_C:OnAiCharacterOverlap`, `00_TrashItem_C:BndEvt__SphereOverlap_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature`, `TrashBinSmall_BP_C:BndEvt__Box_0_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature`, `SewerManhole_01_BP_C:BndEvt__Box_0_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature` | block (client, when the other actor is a replica) | The Blueprint callers of `UpdateCharacterDirtyStatus`. `maintenance.md` plans to block `UpdateCharacterDirtyStatus` / `CheckIsDirty` themselves, but they are natives (one called from bytecode, one from nothing) and **neither is in `ClientAuthority`'s `k_rules`** (`game/customers/ClientAuthority.cpp:24-52`) |
 | `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0` | block (client) | **Shipped** (`ClientAuthority`): a level reached on a client must not run the rewards there. The cutscene is played separately (`quests.md`) |
-| `CashShop_BP_C:UI_EndOfMinigameNotification`, `FuelStation_Bp_C:OnExtraMoney` | none | Local popup for the player who served. Already right: the serving machine runs its own minigame |
+| `CashShop_BP_C:UI_EndOfMinigameNotification` | none | Local popup for the player who served. Already right: the serving machine runs its own minigame |
+| `FuelStation_Bp_C:OnExtraMoney` | post (all), call (others) | **Shipped** (`FuelTips`): the tip popup is sent as `FuelTip` and replayed on every other screen (below) |
 | `AICharacterBase:CalculateHappyAngry` | none | Native, no Blueprint caller; employees run only on the host (`WorkerFreeze`) |
 | `GSSPlayerCharacter:TipAction_Pressed`, `OnTipAction` | none | Hint key |
 
@@ -163,6 +164,16 @@ So the traced `OnExtraMoney` at 6.901 (`fuel-up-with-payment.log`) is this tip, 
 - **Money:** nothing new. The tip is in the `money` of `CheckoutResult` (from `Task Result`'s `money`), which the host pays.
 - **Not covered:** the TIPS and GAS chart entries of a client's fill (Authority plan). A fill the mod ends itself (`stop_fill` in `StationUse`, when the host settles the customer first) still sends its tip stat if it landed within 0.25 L, as the client's game counted it.
 - **Unverified in game:** that the hook fires for the widget's bytecode call; that a VIP replica keeps `SpecialCharacterType` (only the tip size depends on it).
+
+### Implemented: tip popup for everyone
+
+- **What `OnExtraMoney` does** (`FuelStation_Bp`, exported with `tools/AssetExport` and `bp2txt.py`): the event stores `ExtraMoney` and jumps to ubergraph offset 3947, which runs `WidgetBlueprintLibrary:Create(self, MAIN_NOTIFICATION_C, None)`, `Conv_FloatToText(ExtraMoney)` into `SetTipAmmount`, `Set_Icon` = `Exclemation_Mark_Small_ICO`, `AddToViewport(0)`, and ends. `MAIN_NOTIFICATION_C`'s `Construct` only sets visibility, the text, plays `CustomerTip_Cue` and an animation, then removes itself after a delay. No money, stat, chart or popularity call anywhere, so calling the event is safe.
+- **Sender (`game/shop/FuelTips`, `core/sync/FuelTipSync`):** every machine post-hooks `FuelStation_Bp_C:OnExtraMoney`. Native `FinishFuelMiniGame` fires it only for the local player's own fill, so a call that is not the mod's own replay is this player's tip. It goes out as `FuelTip` (68) `{sender, station, amount}` with the pump's entity id; a client sends it to the host, the host to every client. Log (info): `[GSSCoop/fuel] this player got a $1.20 tip at pump 31; sending it to the others`.
+- **Relay:** the host takes the earner from the connection, not the sender field, shows the tip and passes it on to every player but the earner with `sender` set.
+- **Show:** the receiver calls `OnExtraMoney(amount)` on its own copy of that pump on the next frame, inside `TipQueue::replay()`, so its own hook does not send it back. Log (info): `[GSSCoop/fuel] player 2 got a $1.20 tip at pump 31; shown here`.
+- **Checks:** `amount` finite, above 0 and below 100000; a pump with no shared id is not sent (one warning). At most 8 queued each way.
+- **Setting:** `ShareCustomers`, like the "+$" popup.
+- **Unverified in game:** that the post hook sees the native's `ProcessEvent` call to the Blueprint event, and that the popup looks right when two tips land together.
 
 ### Double-popularity risk (before protocol 33)
 

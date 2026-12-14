@@ -89,4 +89,26 @@ struct TankerHoseMsg
     }
 };
 
+// A tip is a tenth of one fill's money, a fifth for a VIP; anything past this is garbage.
+inline constexpr float k_max_fuel_tip = 100'000.f;
+
+inline bool plausible_tip(float amount)
+{
+    return std::isfinite(amount) && amount > 0.f && amount < k_max_fuel_tip;
+}
+
+// A pump tip popup (FuelStation_Bp_C:OnExtraMoney) the sender's own fill brought up, for every other
+// screen to show. A client sends it to the host, which relays it to everyone else with sender set.
+struct FuelTipMsg
+{
+    static constexpr MsgType k_type = MsgType::FuelTip;
+    static constexpr Direction k_dir = Direction::Both;
+    PlayerId sender{k_no_player};
+    NetId station{k_no_entity};
+    float amount{};
+
+    static constexpr auto k_fields = std::tuple{&FuelTipMsg::sender, &FuelTipMsg::station, &FuelTipMsg::amount};
+    bool valid() const { return station != k_no_entity && plausible_tip(amount); }
+};
+
 } // namespace gsscoop::core
