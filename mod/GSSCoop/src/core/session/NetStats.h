@@ -40,6 +40,7 @@ class NetStats
 
     const NetCount& total_in() const { return m_in; }
     const NetCount& total_out() const { return m_out; }
+    const NetTypeStats& at(std::uint8_t type) const { return m_types[type]; }
     // Types that were sent or received, the most bytes first.
     std::vector<NetTypeStats> rows() const;
 

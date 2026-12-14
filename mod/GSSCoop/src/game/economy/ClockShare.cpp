@@ -60,6 +60,7 @@ void ClockShare::start(SyncContext& ctx)
     m_running = check_layout("time", k_layout);
     m_first_sync = true;
     m_sync.reset();
+    m_poll.reset();
 }
 
 void ClockShare::stop()
@@ -109,7 +110,7 @@ void ClockShare::write(const core::TimeSyncMsg& t)
 void ClockShare::tick(SyncContext& ctx)
 {
     const double now = ctx.now;
-    if (!m_running || m_role != core::Role::Host)
+    if (!m_running || m_role != core::Role::Host || !m_poll.due(now))
     {
         return;
     }

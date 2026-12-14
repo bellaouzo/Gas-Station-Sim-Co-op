@@ -137,15 +137,7 @@ void NozzleShare::find_pumps(double now)
             log_error(k_system, "can't find /Script/GSS2.FuelStation; nozzles in other players' hands won't show");
         }
     }
-    m_pumps.clear();
-    for (const core::NetId id : m_entities->ids())
-    {
-        UObject* obj = m_entities->actor(id);
-        if (m_pump_class && obj && obj->IsA(m_pump_class))
-        {
-            m_pumps.push_back(id);
-        }
-    }
+    m_pumps = m_pump_class ? m_entities->ids_of_class(L"FuelStation") : std::vector<core::NetId>{};
 }
 
 void NozzleShare::update(UWorld*, UObject* pawn, double now)

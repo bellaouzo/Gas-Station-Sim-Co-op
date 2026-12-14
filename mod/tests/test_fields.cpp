@@ -32,6 +32,10 @@ template <class T> void fill(T& v)
     {
         v = {1, {1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}};
     }
+    else if constexpr (std::is_same_v<T, ToolPartPose>)
+    {
+        v = {{1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}};
+    }
     else if constexpr (HasFields<T>)
     {
         std::apply([&](auto... field) { (fill(v.*field), ...); }, T::k_fields);

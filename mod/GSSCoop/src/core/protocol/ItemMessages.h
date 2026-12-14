@@ -222,4 +222,43 @@ struct ToolCarryMsg
     }
 };
 
+// Where a ToolPart sits in the tool, packed like ItemPose.
+struct ToolPartPose
+{
+    Vec3 offset;
+    Rot3 rot;
+
+    void pack(ByteWriter& w) const;
+    bool unpack(ByteReader& r);
+    bool valid() const
+    {
+        constexpr float k_reach = 1000.f;
+        return finite_vec(offset) && std::abs(offset.x) <= k_reach && std::abs(offset.y) <= k_reach &&
+               std::abs(offset.z) <= k_reach;
+    }
+};
+
+// A ToolCarry that only moved: the grip and where each part sits, without the class and mesh paths. shape is
+// tool_shape() of the ToolCarry it belongs to; a receiver without that one drops it. Same sender and seq as
+// ToolCarry, unreliable; the resting pose still comes as a reliable ToolCarry.
+struct ToolPoseMsg
+{
+    static constexpr MsgType k_type = MsgType::ToolPose;
+    static constexpr Direction k_dir = Direction::Both;
+    PlayerId sender{k_no_player};
+    std::uint32_t shape{};
+    Rot3 grip;
+    std::vector<ToolPartPose> parts;
+    std::uint32_t seq{};
+
+    static constexpr auto k_fields = std::tuple{&ToolPoseMsg::sender, &ToolPoseMsg::shape, &ToolPoseMsg::grip,
+                                                &ToolPoseMsg::parts, &ToolPoseMsg::seq};
+    bool valid() const
+    {
+        const auto angle = [](float v) { return std::isfinite(v) && std::abs(v) <= 1000.f; };
+        return !parts.empty() && parts.size() <= k_max_tool_parts && angle(grip.pitch) && angle(grip.yaw) &&
+               angle(grip.roll);
+    }
+};
+
 } // namespace gsscoop::core

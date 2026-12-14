@@ -118,7 +118,7 @@ Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `Mini
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| `Shelf:GetItemAmount` on every registered shelf | poll | **Shipped** (`ShelfShare`): read twice a second; catches the toolbar, hand placement, customers and employees alike |
+| `Shelf:GetItemAmount` on every registered shelf | poll | **Shipped** (`ShelfShare`): each shelf read twice a second, a few shelves a frame; catches the toolbar, hand placement, customers and employees alike |
 | Warehouse `UInventoryComponent.Slots` (`AGSSPlayerState.ItemInventory`) | poll | **Shipped** (`WarehouseShare`, `orders.md`) |
 | `InventorySlot_C:PutItems` (S) | n/a | Toolbar restock. Not hooked: the shelf and warehouse polls see its `Shelf:AddProduct` and `InventoryComponent:RemoveSoftItem` |
 | `00_Stand_C:SimpleInteraction` (S) | post | Hand take or place. Stock syncs by the poll; the spawned or destroyed product actor is `interaction.md`'s |
@@ -159,7 +159,7 @@ Native-to-native calls (`MiniGameStart`, `SpawnItemOnBelt`, `ScanProduct`, `Mini
 
 Customers still run on every machine, so shelves are shared the same way as the wallet: by watching them, not by blocking the restock UI.
 - **Which shelves:** every shelf the entity registry knows. The host registers all `AShelf` actors at session start and rescans every 2 s for ones that stream in later (`docs/protocol.md`, "Entities").
-- **Reading:** twice a second each side reads its shelves. The product classes come from `AShelf.Products` (an array of `{UClass*, ISM}`) plus every product it last saw there; each count comes from `Shelf:GetItemAmount(ItemToCheck)`. `core::StockSync` turns readings into per-product changes, so it catches the restock toolbar, hand placement and customers taking items alike.
+- **Reading:** twice a second each side reads its shelves, spread over 0.4 s so a frame reads only a few (`core::Sweep`). The product classes come from `AShelf.Products` (an array of `{UClass*, ISM}`) plus every product it last saw there; each count comes from `Shelf:GetItemAmount(ItemToCheck)`. `core::StockSync` turns readings into per-product changes, so it catches the restock toolbar, hand placement and customers taking items alike.
 - **Client:** sends each change as `ShelfDelta` (type 52: shelf `netId`, product class path, `i32 delta`, `u32 seq`). `seq` numbers the client's changes (`core::ChangeSeq`, never 0).
 - **Host:** applies each delta with `Shelf:AddProduct` / `RemoveProduct`, then broadcasts the real count as `ShelfStock` (type 51: shelf, product, `i32 amount`, `u8 by`, `u32 seq`), with `by` and `seq` naming the delta it answers. The shelf clamps at capacity and zero, so the broadcast count corrects the client; the target is clamped to [0, 2^31-1] first. When a delta can't be applied (product class not loaded on the host, a count that can't be read or set), the host sends the sender its own count as `ShelfStock`, or `ShelfContents` if it has no reading of that shelf yet, so the client snaps back; a product class the host can't load counts as 0. A delta for a shelf the host doesn't have is logged once and dropped. The snap-back count names the delta too. The host's own changes go out as `ShelfStock` too, with `by` 0 and `seq` 0.
 - **Join:** the host sends each shelf's full contents as `ShelfContents` (type 50). The client sets its shelf to exactly that, removing anything not listed. A shelf registered after players joined gets its `ShelfContents` broadcast on the host's first reading.

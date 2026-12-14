@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Every.h"
 #include "core/sync/EchoGuard.h"
 #include "core/sync/MoneySync.h"
 #include "game/SyncSystem.h"
@@ -42,6 +43,8 @@ class MoneyShare final : public SyncSystem
     core::MoneySync m_sync;
     core::EchoGuard m_echo;
     core::ChangeSeq m_seq;
+    // GetMoney is a ProcessEvent call, too much for every frame.
+    core::Every m_poll{0.1};
     bool m_unreadable{}; // the held balance waits for the wallet, not for an answer
     bool m_first_state{true};
     bool m_watching{};

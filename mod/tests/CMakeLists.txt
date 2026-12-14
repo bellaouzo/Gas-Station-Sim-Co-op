@@ -19,6 +19,7 @@ add_executable(GSSCoopTests
     test_fields.cpp
     test_interpolator.cpp
     test_settle_blend.cpp
+    test_seated_poses.cpp
     test_car_jumps.cpp
     test_session.cpp
     test_rejoin.cpp
@@ -90,9 +91,11 @@ add_executable(GSSCoopTests
     test_litter.cpp
     test_events.cpp
     test_every.cpp
+    test_sweep.cpp
     test_faults.cpp
     test_tick_profile.cpp
     test_perf_window.cpp
+    test_net_window.cpp
     test_dennis.cpp
     test_elvis.cpp
     test_map_purchase.cpp
@@ -146,6 +149,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/LogCategories.cpp"
     "${COOP_SRC}/core/LossModel.cpp"
     "${COOP_SRC}/core/Rotation.cpp"
+    "${COOP_SRC}/core/Sweep.cpp"
     "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/protocol/Decode.cpp"
     "${COOP_SRC}/core/protocol/Message.cpp"
@@ -156,6 +160,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/CoopWorld.cpp"
     "${COOP_SRC}/core/session/IntroState.cpp"
     "${COOP_SRC}/core/session/NetStats.cpp"
+    "${COOP_SRC}/core/session/NetWindow.cpp"
     "${COOP_SRC}/core/session/Outbox.cpp"
     "${COOP_SRC}/core/session/PlayerRecord.cpp"
     "${COOP_SRC}/core/session/RejoinRetry.cpp"
@@ -222,6 +227,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/RegisterTotalsSync.cpp"
     "${COOP_SRC}/core/sync/RepairFeed.cpp"
     "${COOP_SRC}/core/sync/RegisterWearSync.cpp"
+    "${COOP_SRC}/core/sync/SeatedPoses.cpp"
     "${COOP_SRC}/core/sync/ServeClaims.cpp"
     "${COOP_SRC}/core/sync/SettleBlend.cpp"
     "${COOP_SRC}/core/sync/StateDigest.cpp"

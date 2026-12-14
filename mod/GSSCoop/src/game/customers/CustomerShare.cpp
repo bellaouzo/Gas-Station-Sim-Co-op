@@ -185,6 +185,8 @@ void CustomerShare::stop()
     m_actors.clear();
     m_sent.clear();
     m_jumps.clear();
+    m_seat_skip.clear();
+    m_seat_follow.clear();
     m_outgoing.clear();
     m_replicas.clear();
 }
@@ -296,6 +298,7 @@ void CustomerShare::on_gone(core::NetId id)
     {
         m_roster.on_gone(id);
         m_tasks.forget(id);
+        m_seat_follow.forget(id);
         m_replicas.remove(id);
     }
 }
@@ -398,8 +401,17 @@ void CustomerShare::on_transforms(const core::AiTransformsMsg& msg, double now)
 {
     if (m_show_cars)
     {
-        m_replicas.push(msg, now);
+        // the host leaves out customers who sit still in a car that moves
+        core::AiTransformsMsg filled = msg;
+        m_seat_follow.fill(filled, [this](core::NetId id) { return car_id_of(id); });
+        m_replicas.push(filled, now);
     }
+}
+
+core::NetId CustomerShare::car_id_of(core::NetId customer) const
+{
+    const core::CustomerSpawnMsg* spawn = m_roster.find(customer);
+    return spawn ? spawn->vehicle : core::k_no_entity;
 }
 
 void CustomerShare::on_snap(const core::AiSnapMsg& msg, double now)
@@ -453,6 +465,7 @@ void CustomerShare::track(UObject* controller)
             if (const core::NetId gone = m_roster.remove(handle_of(obj)); gone != core::k_no_entity)
             {
                 m_sent.erase(gone);
+                m_seat_skip.forget(gone);
                 m_outgoing.push(core::CustomerGoneMsg{gone});
             }
         }
@@ -545,6 +558,7 @@ void CustomerShare::drop_dead(SyncContext& ctx)
         if (const core::NetId id = m_roster.remove(handle); id != core::k_no_entity)
         {
             m_sent.erase(id);
+            m_seat_skip.forget(id);
             m_jumps.forget(id);
             m_tasks.forget(id);
             ctx.out.broadcast(core::CustomerGoneMsg{id});
@@ -599,7 +613,7 @@ void CustomerShare::send_transforms(SyncContext& ctx, double now)
     {
         ctx.out.broadcast(part, core::Channel::Reliable);
     }
-    for (const auto& part : core::split_transforms(msg))
+    for (const auto& part : m_seat_skip.pack(msg, [this](core::NetId id) { return car_id_of(id); }, now))
     {
         ctx.out.broadcast(part, core::Channel::Unreliable);
     }

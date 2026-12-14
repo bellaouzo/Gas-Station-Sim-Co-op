@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Every.h"
 #include "core/protocol/ClockMessages.h"
 #include "core/sync/ClockSync.h"
 #include "game/engine/CachedObject.h"
@@ -36,6 +37,7 @@ class ClockShare final : public SyncSystem
 
     core::ClockSync m_sync;
     bool m_first_sync{true};
+    core::Every m_poll{0.25}; // a game minute lasts longer
     SingletonCache m_objects;
 };
 

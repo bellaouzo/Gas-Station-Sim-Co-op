@@ -127,14 +127,7 @@ void VehicleShare::find_vehicles(double now)
     {
         return;
     }
-    m_vehicles.clear();
-    for (const core::NetId id : m_entities->ids())
-    {
-        if (is_player_vehicle(m_entities->actor(id)))
-        {
-            m_vehicles.push_back(id);
-        }
-    }
+    m_vehicles = m_entities->ids_of_class(L"PlayerVehicle");
 }
 
 void VehicleShare::update(RC::Unreal::UWorld*, UObject*, double now)

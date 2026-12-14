@@ -248,10 +248,9 @@ void EventShare::client_ruins(SyncContext& ctx)
 std::map<core::NetId, UObject*> EventShare::ruin_spawners(SyncContext& ctx) const
 {
     std::map<core::NetId, UObject*> out;
-    for (core::NetId id : ctx.entities.ids())
+    for (const core::NetId id : ctx.entities.ids_of_class(L"RuinSpawner"))
     {
-        UObject* actor = ctx.entities.actor(id);
-        if (actor && is_a(actor, L"RuinSpawner"))
+        if (UObject* actor = ctx.entities.actor(id))
         {
             out[id] = actor;
         }

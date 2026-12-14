@@ -1,5 +1,6 @@
 #include "ToolSync.h"
 
+#include "core/Hash.h"
 #include "ToolHold.h"
 
 #include <algorithm>
@@ -97,6 +98,45 @@ bool tool_event(const ToolCarryMsg& a, const ToolCarryMsg& b)
     return !same_meshes(a, b) || a.in_use != b.in_use || a.uses != b.uses;
 }
 
+std::uint32_t tool_shape(const ToolCarryMsg& msg)
+{
+    Fnv1a hash;
+    hash.add(msg.tool_class).add_int(msg.parts.size());
+    for (const ToolPart& part : msg.parts)
+    {
+        // the lengths keep "ab" + "c" apart from "a" + "bc"
+        hash.add_int(part.mesh.size()).add(part.mesh).add_int(part.skeletal ? 1 : 0);
+        hash.add_int(part.anim.size()).add(part.anim);
+    }
+    return hash.value32();
+}
+
+ToolPoseMsg pose_of(const ToolCarryMsg& msg)
+{
+    ToolPoseMsg pose{msg.sender, tool_shape(msg), msg.grip, {}, msg.seq};
+    for (const ToolPart& part : msg.parts)
+    {
+        pose.parts.push_back(ToolPartPose{part.offset, part.rot});
+    }
+    return pose;
+}
+
+bool apply_pose(ToolCarryMsg& state, const ToolPoseMsg& pose)
+{
+    if (!state.holding() || state.parts.size() != pose.parts.size() || tool_shape(state) != pose.shape)
+    {
+        return false;
+    }
+    state.grip = pose.grip;
+    for (std::size_t i = 0; i < pose.parts.size(); ++i)
+    {
+        state.parts[i].offset = pose.parts[i].offset;
+        state.parts[i].rot = pose.parts[i].rot;
+    }
+    state.seq = pose.seq;
+    return true;
+}
+
 std::optional<ToolCarryMsg> ToolReporter::next(const ToolCarryMsg& state, double now)
 {
     ToolCarryMsg msg = state;
@@ -106,6 +146,7 @@ std::optional<ToolCarryMsg> ToolReporter::next(const ToolCarryMsg& state, double
     {
         msg = ToolCarryMsg{};
     }
+    m_pose_only = false;
     if (tool_event(msg, m_sent))
     {
         m_channel = m_stream.event();
@@ -113,6 +154,7 @@ std::optional<ToolCarryMsg> ToolReporter::next(const ToolCarryMsg& state, double
     else if (msg.holding() && now >= m_next && moved(msg))
     {
         m_channel = m_stream.moving(now);
+        m_pose_only = true;
     }
     else if (m_stream.settled(now) && msg.holding())
     {
@@ -134,6 +176,7 @@ void ToolReporter::reset()
     m_next = 0.0;
     m_stream.reset();
     m_channel = Channel::Reliable;
+    m_pose_only = false;
 }
 
 void ToolUseClock::update(bool in_use, std::uint8_t uses, double now)
@@ -198,6 +241,12 @@ const ToolCarryMsg* ToolBoard::find(PlayerId player) const
 {
     const auto it = m_holding.find(player);
     return it == m_holding.end() ? nullptr : &it->second;
+}
+
+bool ToolBoard::move(PlayerId player, const ToolPoseMsg& pose)
+{
+    const auto it = m_holding.find(player);
+    return it != m_holding.end() && apply_pose(it->second, pose);
 }
 
 std::vector<ToolCarryMsg> ToolBoard::snapshot() const
