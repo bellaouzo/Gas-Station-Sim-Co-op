@@ -227,6 +227,8 @@ const char* known_name(MsgType type)
         return "ToolCarry";
     case MsgType::ToolPose:
         return "ToolPose";
+    case MsgType::CollectiblesTaken:
+        return "CollectiblesTaken";
     case MsgType::BinState:
         return "BinState";
     case MsgType::BinFill:

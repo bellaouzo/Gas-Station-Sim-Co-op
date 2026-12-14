@@ -306,6 +306,10 @@ inline std::vector<core::Message> every_message()
         KeyItemsBoughtMsg{{"/Game/Blueprints/KeyItems/BigTrashBag_BP.BigTrashBag_BP_C",
                            "/Game/DLC001_Customization/Blueprints/Tools/Hammer/Hammer_BP.Hammer_BP_C"}},
         KeyItemsBoughtMsg{},
+        CollectiblesTakenMsg{
+            {"/Game/Maps/Demo_map_Environment.Demo_map_Environment:PersistentLevel.CollectibleCard_BP_Child007_2",
+             "/Game/Maps/Sublevels/SandPiles.SandPiles:PersistentLevel.CollectibleCard_BP_Child014_2"}},
+        CollectiblesTakenMsg{},
         WallPaintMsg{40, 1, WallPaint{80.5f, 100.f, 0.25f, 0.5f, 0.75f, 1.f, 1, ""}},
         WallPaintMsg{41, 0,
                      WallPaint{12.f, 100.f, 1.f, 1.f, 1.f, 1.f, 2, "/Game/Materials/MI_Wallpaper_03.MI_Wallpaper_03"}},

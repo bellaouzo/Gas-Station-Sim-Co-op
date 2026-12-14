@@ -3,6 +3,7 @@
 #include "core/protocol/Protocol.h"
 #include "game/customers/TrunkShare.h"
 #include "game/engine/Log.h"
+#include "game/items/CollectibleShare.h"
 #include "game/items/ItemShare.h"
 #include "game/items/ToolCarry.h"
 #include "game/PlayerActions.h"
@@ -114,7 +115,12 @@ void PlayerRecords::refresh(SyncContext& ctx)
 
 void PlayerRecords::take_cards()
 {
-    for (const auto& [id, cards] : m_trunks.take_card_grants())
+    auto grants = m_trunks.take_card_grants();
+    for (auto& grant : m_collectibles.take_card_grants())
+    {
+        grants.push_back(std::move(grant));
+    }
+    for (const auto& [id, cards] : grants)
     {
         const auto key = m_keys.find(id);
         core::PlayerRecord* record = key == m_keys.end() ? nullptr : m_book.find(key->second);
