@@ -31,6 +31,11 @@ std::string hire_card_class(RC::Unreal::UObject* card);
 
 // Host: replays the click on the PC's own hire card for this pawn class. False if the PC tab has no such card.
 bool click_hire_card(const std::string& pawn_class);
+// Host tools: the class of the PC's first hire card, empty if the PC tab has none.
+std::string first_hire_card_class();
+// Host tools: hires through the PC's first hire card, as clicking it does. A pawn_class other than null is put
+// into the card for the click and the card's own class put back after. False if the PC tab has no card.
+bool click_first_hire_card(RC::Unreal::UObject* pawn_class);
 enum class RowAction : std::uint8_t
 {
     Pay0,

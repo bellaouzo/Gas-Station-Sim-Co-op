@@ -130,4 +130,23 @@ UnlockTags::Applied UnlockTags::unlock(UObject* manager, const core::UnlockSet& 
     return out;
 }
 
+std::optional<std::size_t> UnlockTags::still_locked(UObject* manager, const core::UnlockSet& set)
+{
+    const auto now = read(manager);
+    if (!now)
+    {
+        return std::nullopt;
+    }
+    std::size_t locked = 0;
+    for (const auto& tag : set.gameplay)
+    {
+        locked += !is_unlocked(now->gameplay, tag, core::k_stuff_unlocked);
+    }
+    for (const auto& tag : set.ui)
+    {
+        locked += !is_unlocked(now->ui, tag, core::k_ui_unlocked);
+    }
+    return locked;
+}
+
 } // namespace gsscoop::game

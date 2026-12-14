@@ -69,8 +69,8 @@ void CheatTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
     {
         out.push_back(tool_row(kind.id, ToolCategory::Customers, "CU", kind.name, kind.meta, "Spawn"));
     }
-    out.push_back(tool_row("cheat:gateoff", ToolCategory::Unlocks, "UN", "Upgrades ignore quests",
-                           "Upgrades no longer wait for quest progress", "Allow"));
+    out.push_back(tool_row("cheat:gateoff", ToolCategory::Unlocks, "UN", "Upgrades ignore quests (tech tree)",
+                           "PC tech tree upgrades no longer wait for quest progress; they still cost money", "Allow"));
     out.push_back(tool_row("cheat:gateon", ToolCategory::Unlocks, "UN", "Upgrades follow quests again",
                            "Upgrades wait for their quest, as normal", "Restore"));
 }

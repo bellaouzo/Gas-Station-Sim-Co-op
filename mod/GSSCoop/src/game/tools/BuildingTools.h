@@ -26,6 +26,11 @@ class BuildingTools final : public ToolSet
     // The sectors, decorations and campers the Unlocks rows list.
     std::vector<std::string> map_names(const ToolContext& ctx);
     ToolResult unlock(const ToolContext& ctx, const std::string& map);
+    // Raises the first building whose class name holds class_part to level (or its top), one level at a time.
+    // Text for a result line: empty if it is already there.
+    std::string raise_to(const ToolContext& ctx, const char* class_part, const char* title, std::int32_t level);
+    // The level of that building; nullopt if there is none or it can't be read.
+    std::optional<std::int32_t> level_of(const ToolContext& ctx, const char* class_part);
 
   private:
     struct Map
@@ -55,8 +60,6 @@ class BuildingTools final : public ToolSet
                            std::int32_t target, std::int32_t top);
     // Runs the next level of the raise; false if the game wouldn't.
     bool step(const ToolContext& ctx, Raise& raise);
-    // For the unlock rows: raises a building at level 0 to level 1. Text for the result line, empty if it is built.
-    std::string build_first_level(const ToolContext& ctx, const char* class_part, const char* title);
     ToolResult level_up(const ToolContext& ctx, const std::string& name, core::GiveAmount amount);
     ToolResult unlock_tags(const ToolContext& ctx, std::string_view id);
     // Buys the first employee camper if none is owned; text for the result line.

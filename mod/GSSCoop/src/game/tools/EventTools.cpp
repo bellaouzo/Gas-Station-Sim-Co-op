@@ -98,8 +98,9 @@ void EventTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
         out.push_back(tool_row("event:endstorm", ToolCategory::Customers, "EV", "End sandstorm",
                                "Ends on the next game minute", "End"));
     }
-    out.push_back(tool_row("event:ruins", ToolCategory::Customers, "EV", "Remove sandstorm ruins",
-                           "Every ruin the storms left", "Remove"));
+    out.push_back(tool_row("event:ruins", ToolCategory::Customers, "EV", "Remove every sand dune",
+                           "Storm dunes and the world's own dunes too (Cheat_RemoveAllRuins), so Rudy has none left",
+                           "Remove"));
     out.push_back(tool_row("event:elvis", ToolCategory::Customers, "EV", "Send Elvis",
                            "The Halloween ghost walks the station now", "Send"));
     out.push_back(tool_row("event:thief", ToolCategory::Customers, "EV", "Send thief",
