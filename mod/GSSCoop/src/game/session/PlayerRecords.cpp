@@ -5,8 +5,10 @@
 #include "game/engine/Log.h"
 #include "game/items/ItemShare.h"
 #include "game/items/ToolCarry.h"
+#include "game/PlayerActions.h"
 #include "game/players/PuppetManager.h"
 
+#include <cmath>
 #include <format>
 #include <utility>
 
@@ -24,6 +26,12 @@ std::string held_text(std::size_t items)
 
 } // namespace
 
+void PlayerRecords::install(HookRegistry&)
+{
+    m_actions.handle(core::k_action_can_fuel,
+                     [this](core::PlayerId from, core::NetId, auto args) { return on_can_fuel(from, args); });
+}
+
 void PlayerRecords::routes(SyncRouter& router)
 {
     router.on<core::PlayerRestoreMsg>(
@@ -37,6 +45,10 @@ void PlayerRecords::start(SyncContext& ctx)
     m_held.clear();
     m_restore.reset();
     m_trunks.take_card_grants();
+    m_report_after = ctx.now + k_first_fuel_report;
+    m_reported_fuel.reset();
+    m_fuel_unreadable = false;
+    m_singletons.clear();
     if (ctx.role == core::Role::Client)
     {
         // A file of the client's own that shares the host's save name is some other world's.
@@ -122,6 +134,7 @@ void PlayerRecords::tick(SyncContext& ctx)
     if (ctx.role == core::Role::Client)
     {
         apply(ctx.now);
+        report_can_fuel(ctx);
         return;
     }
     if (m_refresh.due(ctx.now))
@@ -129,6 +142,27 @@ void PlayerRecords::tick(SyncContext& ctx)
         refresh(ctx);
         take_cards();
     }
+}
+
+core::ActionReply PlayerRecords::on_can_fuel(core::PlayerId from, std::span<const std::uint8_t> args)
+{
+    const auto fuel = core::decode_can_fuel(args);
+    if (!fuel)
+    {
+        return {core::ActionStatus::BadArgs, {}, std::nullopt};
+    }
+    const auto key = m_keys.find(from);
+    core::PlayerRecord* record = !m_running || key == m_keys.end() ? nullptr : m_book.find(key->second);
+    if (!record)
+    {
+        return {core::ActionStatus::Denied, {}, std::nullopt};
+    }
+    if (!record->can_fuel || std::abs(*record->can_fuel - *fuel) > 0.01f)
+    {
+        log_info(k_system, std::format("player {} ({})'s jerry can holds {:.1f} fuel", from, record->name, *fuel));
+    }
+    record->can_fuel = *fuel;
+    return {};
 }
 
 void PlayerRecords::on_join(SyncContext& ctx, core::PlayerId id)

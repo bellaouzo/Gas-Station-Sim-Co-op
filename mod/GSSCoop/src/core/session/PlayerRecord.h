@@ -1,18 +1,26 @@
 #pragma once
 // Host: what it keeps of each client's own state, to give back when that player returns after a lost
 // connection or a crash, or in a later session of the same save (docs/systems/save.md, "Per-player records").
+#include "core/protocol/ActionMessages.h"
 #include "core/protocol/PlayerMessages.h"
 #include "core/Types.h"
 
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace gsscoop::core
 {
+
+// Client: the fuel in its own jerry can, which lives in its game state, not in the host's world.
+inline constexpr ActionId k_action_can_fuel = 197;
+
+Bytes encode_can_fuel(float fuel);
+std::optional<float> decode_can_fuel(std::span<const std::uint8_t> data);
 
 // What a client sends in its Hello to be known again: its Steam id, or without Steam one made from its name.
 std::uint64_t player_key(std::uint64_t steam_id, std::string_view name);
@@ -29,6 +37,7 @@ struct PlayerRecord
     std::vector<std::string> tools; // key items seen in its hands, in the order first seen
     std::vector<NetId> items;       // this session only: shared items it held when its connection dropped
     std::vector<TrunkItem> cards;   // collectible cards it looted from trunks, one entry per class
+    std::optional<float> can_fuel;  // in its jerry can, as its game last reported
 
     // Notes the tool in its hands now; empty for none.
     void hold_tool(const std::string& tool);

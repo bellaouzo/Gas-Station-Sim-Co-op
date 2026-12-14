@@ -1,11 +1,17 @@
 // PlayerRecords on a client: what the host kept of this player, given back once the world is up.
 #include "core/protocol/Protocol.h"
+#include "core/sync/ToolMenu.h"
 #include "game/customers/TrunkContents.h"
+#include "game/engine/ActorRead.h"
+#include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/items/ItemShare.h"
+#include "game/PlayerActions.h"
 #include "PlayerRecords.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <Unreal/UObject.hpp>
 #include <utility>
@@ -18,6 +24,10 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "session";
+
+// AJerryCan has no fuel of its own: the can is spawned anew from the tool menu each time and its GetFuel and
+// SetFuel go through the game state, which the save keeps (FGameStateSave.JerryCanFuel).
+const Prop<float> k_can_fuel{L"JerryCanFuel"};
 
 } // namespace
 
@@ -33,6 +43,8 @@ void PlayerRecords::on_restore(const core::PlayerRestoreMsg& msg, double now)
     m_next_tool = 0;
     m_tools_given = 0;
     m_cards_given = 0;
+    m_fuel_given = msg.has_can_fuel ? std::nullopt : std::optional<bool>(false);
+    m_tool_in_hand = msg.held_tool.empty() ? std::optional<bool>(false) : std::nullopt;
     m_picked.clear();
     m_problems.clear();
     log_info(k_system, std::format("the host kept this player's {}{} tool(s), {} kind(s) of trunk card and {} item(s) "
@@ -65,7 +77,8 @@ void PlayerRecords::apply(double now)
             return;
         }
     }
-    if (give_tools(now) && give_cards(now) && give_items(now))
+    // The held tool last: it needs its key item back, and a product picked up again fills the hands first.
+    if (give_tools(now) && give_can_fuel(now) && give_cards(now) && give_items(now) && take_out_held_tool(now))
     {
         finish();
     }
@@ -120,6 +133,61 @@ bool PlayerRecords::give_cards(double now)
     return true;
 }
 
+bool PlayerRecords::give_can_fuel(double now)
+{
+    if (m_fuel_given)
+    {
+        return true;
+    }
+    UObject* state = m_singletons.find(L"GSSGameState", now);
+    if (!state)
+    {
+        return false;
+    }
+    m_fuel_given = k_can_fuel.set(state, m_restore->can_fuel);
+    if (!*m_fuel_given)
+    {
+        m_problems.push_back("could not set the jerry can's fuel");
+    }
+    return true;
+}
+
+bool PlayerRecords::take_out_held_tool(double now)
+{
+    if (m_tool_in_hand)
+    {
+        return true;
+    }
+    LocalPlayer& local = m_grants.local();
+    UObject* character = local.character(now);
+    if (!character)
+    {
+        return false;
+    }
+    const std::string tool = core::short_class(m_restore->held_tool);
+    m_tool_in_hand = false;
+    const auto slot = core::tool_menu_slot(tool);
+    if (!slot)
+    {
+        m_problems.push_back(std::format("no tool menu slot takes out the {}", tool));
+        return true;
+    }
+    if (character != local.pawn(now) || live_actor(field_object(character, STR("HandleActor"))))
+    {
+        m_problems.push_back(std::format("its hands were not free, so the {} it held stays in its tools", tool));
+        return true;
+    }
+    FunctionCall call(character, STR("SpawnTool"));
+    const bool called = call.set<std::uint8_t>("ToolChoice", *slot) && call.invoke();
+    UObject* held = field_object(character, STR("HandleActor"));
+    m_tool_in_hand = called && live_actor(held) && core::short_class(class_path(held)) == tool;
+    if (!*m_tool_in_hand)
+    {
+        m_problems.push_back(std::format("could not take the {} it held out of the tool menu (slot {})", tool, *slot));
+    }
+    return true;
+}
+
 bool PlayerRecords::give_items(double now)
 {
     auto& items = m_restore->items;
@@ -157,10 +225,13 @@ void PlayerRecords::finish()
     {
         text += std::format(", picked {} up again", m_picked.front());
     }
-    if (!r.held_tool.empty())
+    if (m_fuel_given == true)
     {
-        text += std::format("; the {} it held is in its tools (take it out from the tool menu)",
-                            core::short_class(r.held_tool));
+        text += std::format(", the jerry can holds {:.1f} fuel again", r.can_fuel);
+    }
+    if (m_tool_in_hand == true)
+    {
+        text += std::format("; the {} it held is in its hands again", core::short_class(r.held_tool));
     }
     for (const auto& problem : m_problems)
     {
@@ -175,6 +246,45 @@ void PlayerRecords::finish()
         log_warn(k_system, text);
     }
     m_restore.reset();
+}
+
+void PlayerRecords::report_can_fuel(SyncContext& ctx)
+{
+    if (m_restore || ctx.now < m_report_after || !m_refresh.due(ctx.now))
+    {
+        return;
+    }
+    LocalPlayer& local = m_grants.local();
+    if (!local.pawn(ctx.now) || local.game_loading(ctx.now) != false)
+    {
+        return;
+    }
+    UObject* state = m_singletons.find(L"GSSGameState", ctx.now);
+    if (!state)
+    {
+        return;
+    }
+    const auto fuel = k_can_fuel.get(state);
+    if (!fuel || !core::plausible_can_fuel(*fuel))
+    {
+        if (!std::exchange(m_fuel_unreadable, true))
+        {
+            log_warn(k_system, "can't read this player's jerry can fuel; the host won't keep it");
+        }
+        return;
+    }
+    if (m_reported_fuel && std::abs(*m_reported_fuel - *fuel) <= 0.01f)
+    {
+        return;
+    }
+    m_reported_fuel = *fuel;
+    m_actions.request(ctx, core::k_action_can_fuel, core::k_no_entity, core::encode_can_fuel(*fuel),
+                      [this](const core::ActionOutcome& outcome) {
+                          if (outcome.status == core::ActionStatus::TimedOut)
+                          {
+                              m_reported_fuel.reset(); // sent again on the next refresh
+                          }
+                      });
 }
 
 } // namespace gsscoop::game

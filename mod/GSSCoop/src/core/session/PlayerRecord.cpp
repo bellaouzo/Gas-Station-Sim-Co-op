@@ -1,5 +1,6 @@
 #include "PlayerRecord.h"
 
+#include "core/Bytes.h"
 #include "core/Hash.h"
 
 #include <algorithm>
@@ -107,6 +108,10 @@ void read_line(PlayerRecord& r, std::string_view key, std::string_view value)
     else if (key == "tool" && !value.empty() && std::find(r.tools.begin(), r.tools.end(), value) == r.tools.end())
     {
         r.tools.emplace_back(value);
+    }
+    else if (float fuel = 0.f; key == "can_fuel" && parse_number(value, fuel) && plausible_can_fuel(fuel))
+    {
+        r.can_fuel = fuel;
     }
     else if (key == "card")
     {
@@ -226,6 +231,10 @@ std::string format_records(const PlayerBook& book)
         {
             out += std::format("card={} {}\n", one_line(card.item_class), card.amount);
         }
+        if (r.can_fuel)
+        {
+            out += std::format("can_fuel={}\n", *r.can_fuel);
+        }
     }
     return out;
 }
@@ -281,12 +290,15 @@ PlayerRestoreMsg restore_msg(const PlayerRecord& record, bool rejoined, std::vec
     msg.tools = record.tools;
     msg.items = std::move(items);
     msg.cards = record.cards;
+    msg.has_can_fuel = record.can_fuel.has_value();
+    msg.can_fuel = record.can_fuel.value_or(0.f);
     return msg;
 }
 
 bool restores_nothing(const PlayerRestoreMsg& msg)
 {
-    return !msg.has_pose && msg.held_tool.empty() && msg.tools.empty() && msg.items.empty() && msg.cards.empty();
+    return !msg.has_pose && msg.held_tool.empty() && msg.tools.empty() && msg.items.empty() && msg.cards.empty() &&
+           !msg.has_can_fuel;
 }
 
 std::string describe_restore(PlayerId id, const std::string& name, const PlayerRestoreMsg& msg,
@@ -314,6 +326,10 @@ std::string describe_restore(PlayerId id, const std::string& name, const PlayerR
     {
         parts.push_back(std::format("the {} it held", short_class(msg.held_tool)));
     }
+    if (msg.has_can_fuel)
+    {
+        parts.push_back(std::format("{:.1f} fuel in its jerry can", msg.can_fuel));
+    }
     for (const auto& item : item_classes)
     {
         parts.push_back(std::format("the {} it held", short_class(item)));
@@ -324,6 +340,24 @@ std::string describe_restore(PlayerId id, const std::string& name, const PlayerR
     }
     return std::format("player {} '{}' gets back {}{}", id, name, join_list(parts),
                        msg.rejoined ? "" : " from an earlier visit to this world");
+}
+
+Bytes encode_can_fuel(float fuel)
+{
+    ByteWriter w;
+    w.f32(fuel);
+    return w.take();
+}
+
+std::optional<float> decode_can_fuel(std::span<const std::uint8_t> data)
+{
+    ByteReader r(data);
+    const float fuel = r.f32();
+    if (!r.ok() || !r.at_end() || !plausible_can_fuel(fuel))
+    {
+        return std::nullopt;
+    }
+    return fuel;
 }
 
 } // namespace gsscoop::core

@@ -111,6 +111,7 @@ add_library(${TARGET} SHARED
     src/core/sync/PopularitySync.cpp
     src/core/sync/BodyAnimPick.cpp
     src/core/sync/ToolHold.cpp
+    src/core/sync/ToolMenu.cpp
     src/core/sync/ToolSync.cpp
     src/core/sync/TrunkSync.cpp
     src/core/sync/UnlockSync.cpp

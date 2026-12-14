@@ -238,6 +238,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/PopularitySync.cpp"
     "${COOP_SRC}/core/sync/BodyAnimPick.cpp"
     "${COOP_SRC}/core/sync/ToolHold.cpp"
+    "${COOP_SRC}/core/sync/ToolMenu.cpp"
     "${COOP_SRC}/core/sync/ToolSync.cpp"
     "${COOP_SRC}/core/sync/TrunkSync.cpp"
     "${COOP_SRC}/core/sync/UnlockSync.cpp"

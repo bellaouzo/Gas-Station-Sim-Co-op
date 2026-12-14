@@ -206,7 +206,7 @@ class SyncSystems
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
-    PlayerRecords m_records{m_puppets, m_items, m_tools, m_trunks}; // only keeps m_trunks, made further down
+    PlayerRecords m_records{m_actions, m_puppets, m_items, m_tools, m_trunks}; // only keeps m_trunks, made further down
     CustomerShare m_customers;
     VehicleStateShare m_vehicle_states{m_actions, m_customers};
     CustomerMoods m_moods{m_customers};

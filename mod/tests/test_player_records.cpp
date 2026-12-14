@@ -2,9 +2,12 @@
 #include "core/protocol/Protocol.h"
 #include "core/session/PlayerRecord.h"
 #include "core/session/Session.h"
+#include "core/sync/ToolMenu.h"
 #include "SessionLoopback.h"
 
+#include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <variant>
 
@@ -254,4 +257,55 @@ TEST(player_records_file_skips_what_it_cannot_read)
     CHECK(back[0].key == 42 && back[0].name == "Ok" && !back[0].pose);
     CHECK(back[0].tools.size() == 1 && back[0].cards.empty());
     CHECK(parse_records("").empty());
+}
+
+TEST(player_tool_menu_slot_matches_the_spawn_tool_switch)
+{
+    CHECK(tool_menu_slot(k_can) == std::optional<std::uint8_t>(7));
+    CHECK(tool_menu_slot("Broom_BP_C") == std::optional<std::uint8_t>(1));
+    CHECK(tool_menu_slot("/Game/Blueprints/KeyItems/BigTrashBag_BP.BigTrashBag_BP_C") ==
+          std::optional<std::uint8_t>(3));
+    CHECK(tool_menu_slot("/Game/Blueprints/KeyItems/Picklock.Picklock_C") == std::optional<std::uint8_t>(5));
+    CHECK(tool_menu_slot("/DLC006_CarJunkyard/Blueprints/Wrench/BP_Wrench.BP_Wrench_C") ==
+          std::optional<std::uint8_t>(15));
+    CHECK(!tool_menu_slot("/Game/Items/Cola.Cola_C"));
+    CHECK(!tool_menu_slot(""));
+}
+
+TEST(player_can_fuel_goes_into_the_restore_and_the_file)
+{
+    PlayerRecord r;
+    r.key = 7;
+    r.name = "Sam";
+    CHECK(restores_nothing(restore_msg(r, false, {})));
+    r.can_fuel = 12.5f;
+    const PlayerRestoreMsg msg = restore_msg(r, false, {});
+    CHECK(msg.has_can_fuel && msg.can_fuel == 12.5f && !restores_nothing(msg));
+    CHECK_EQ(describe_restore(2, "Sam", msg, {}),
+             std::string("player 2 'Sam' gets back 12.5 fuel in its jerry can from an earlier visit to this world"));
+    const auto back = decode(encode(msg));
+    const auto* got = back ? std::get_if<PlayerRestoreMsg>(&*back) : nullptr;
+    CHECK(got && got->has_can_fuel && got->can_fuel == 12.5f);
+    PlayerRestoreMsg bad = msg;
+    bad.can_fuel = -1.f;
+    CHECK(!decode(encode(bad)).has_value());
+
+    PlayerBook book;
+    book.at(7, "Sam") = r;
+    book.at(8, "Empty");
+    const auto read = parse_records(format_records(book));
+    CHECK(read.size() == 2 && read[0].can_fuel == 12.5f && !read[1].can_fuel);
+    CHECK(!parse_records("[player 9]\ncan_fuel=-3\n")[0].can_fuel);
+    CHECK(!parse_records("[player 9]\ncan_fuel=lots\n")[0].can_fuel);
+}
+
+TEST(player_can_fuel_action_args)
+{
+    CHECK(decode_can_fuel(encode_can_fuel(20.f)) == std::optional<float>(20.f));
+    CHECK(!decode_can_fuel(encode_can_fuel(-0.5f)));
+    CHECK(!decode_can_fuel(encode_can_fuel(std::nanf(""))));
+    Bytes longer = encode_can_fuel(1.f);
+    longer.push_back(0);
+    CHECK(!decode_can_fuel(longer));
+    CHECK(!decode_can_fuel({}));
 }
