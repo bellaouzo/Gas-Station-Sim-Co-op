@@ -3,6 +3,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -60,9 +61,20 @@ RawTime raw_of(const core::EventClock& c)
     return {c.minutes, c.hours, c.days, c.time_of_day};
 }
 
+const Prop<RawEventTime> k_event_time{L"GSSEventTime",
+                                      {{L"GSSEventClass", 0x0, 8},
+                                       {L"bIsEventEnabled", 0x8, 1},
+                                       {L"CurrentTime", offsetof(RawEventTime, current), sizeof(RawTime)},
+                                       {L"MaxTime", offsetof(RawEventTime, max), sizeof(RawTime)}}};
+// Only Event_SandstormSpawn_C has it.
+const Prop<bool> k_finish{L"Finish", Miss::Quiet};
+const ArrayLayout k_active_events{L"ActiveEvents", sizeof(UObject*)};
+const LayoutTable k_layout{
+    "game events", {{L"/Script/GSS2.GSSGameState", {&k_active_events}}, {L"/Script/GSS2.GSSEvent", {&k_event_time}}}};
+
 RawEventTime* event_time(UObject* event)
 {
-    return event ? event->GetValuePtrByPropertyNameInChain<RawEventTime>(STR("GSSEventTime")) : nullptr;
+    return k_event_time.ptr(event);
 }
 
 std::vector<UObject*> live_actors_of(const wchar_t* class_name)
@@ -74,6 +86,11 @@ std::vector<UObject*> live_actors_of(const wchar_t* class_name)
 }
 
 } // namespace
+
+bool check_event_layout(std::string_view system)
+{
+    return check_layout(system, k_layout);
+}
 
 bool mirrored_event(std::wstring_view class_name)
 {
@@ -90,15 +107,14 @@ bool mirrored_event(std::wstring_view class_name)
 std::vector<UObject*> active_events(UObject* game_state)
 {
     std::vector<UObject*> out;
-    const auto* arr =
-        game_state ? game_state->GetValuePtrByPropertyNameInChain<RawArray>(STR("ActiveEvents")) : nullptr;
+    const RawArray* arr = k_active_events.array(game_state);
     if (!arr || arr->num < 0 || arr->num > k_max_events || arr->num > arr->max || (arr->num > 0 && !arr->data))
     {
         return out;
     }
     for (std::int32_t i = 0; i < arr->num; ++i)
     {
-        UObject* e = reinterpret_cast<UObject**>(arr->data)[i];
+        UObject* e = *reinterpret_cast<UObject* const*>(k_active_events.entry(*arr, i));
         if (e && !e->IsUnreachable() && !e->HasAnyFlags(RF_ClassDefaultObject))
         {
             out.push_back(e);
@@ -114,7 +130,7 @@ std::optional<core::RunningEvent> read_event(UObject* event)
     {
         return std::nullopt;
     }
-    if (const auto* finish = event->GetValuePtrByPropertyNameInChain<bool>(STR("Finish")); finish && *finish)
+    if (k_finish.get(event).value_or(false))
     {
         return std::nullopt;
     }
