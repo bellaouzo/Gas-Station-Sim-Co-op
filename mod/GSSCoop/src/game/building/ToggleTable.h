@@ -48,6 +48,8 @@ struct ToggleEntry
 };
 
 std::span<const ToggleEntry> toggle_entries();
+// The rows' fields; false and one error line if the game's differ.
+bool check_toggle_layout(std::string_view system);
 
 // The state field of the entry: on the actor, or on game_state.
 std::optional<std::uint8_t> read_toggle(const ToggleEntry& entry, RC::Unreal::UObject* actor,

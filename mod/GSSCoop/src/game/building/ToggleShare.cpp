@@ -100,6 +100,7 @@ void ToggleShare::start(SyncContext& ctx)
     stop();
     m_role = ctx.role;
     m_running = true;
+    check_toggle_layout(k_system); // a row whose field doesn't match stays as each game has it
 }
 
 void ToggleShare::stop()
