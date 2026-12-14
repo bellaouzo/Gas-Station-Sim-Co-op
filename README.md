@@ -116,7 +116,7 @@ Current as of protocol 45. Everything is on by default; see [Switches](#switches
 
 **Customers and money**
 - **Customers and their cars:** the host's game spawns them and everyone sees the same ones. Any player can serve them at a register, pump, car wash or garage lift; the host pays once.
-- **Money:** one wallet. Payments show their "+$" popup on every screen.
+- **Money:** one wallet. Payments and pump tips show their popup on every screen.
 - **Loans:** take or pay one back on any PC. The deadline runs on the host.
 - **Stats:** the station's totals and PC charts are the host's. Your own checkouts and fills count in your own stats and achievements, and toward the host's challenges.
 - **Trunks:** each trunk is looted once, by whoever gets there first. A failed lockpick sets off the alarm for everyone.
