@@ -8,6 +8,8 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 
 ### Added
 - **Hammer roofs, floors and queues for everyone:** a roof, shop or toilet floor, or register queue changed with the hammer changes on every machine, whoever did it, and players who join later get the current ones. Protocol 44 (`RoofLevel`, `FloorMaterial`, `QueuePoints`, actions 193 to 195).
+- **Register looks for everyone:** a register's counter model and colour changed with the hammer change on every machine, whoever did it, and players who join later see them too. Protocol 45 (`RegisterStyle`, action 196).
+- **A client's pump tips count:** tips a client earns at the pump now count toward the host's tip stats and challenges.
 - **Rudy looks alive for everyone:** players watching someone drive Rudy see its wheels spin and steer, its lights, exhaust and engine sound, the boost, the exhaust pipes' heat glow and the engine crash. Protocol 45 (`VehiclePose`).
 - **Players block each other:** you bump into another player's body as it moves, arms and legs included, instead of walking through them. Cars, items and customers on your screen still pass through them.
 - **Bank loans:** a client can take a loan on the PC's bank tab; the host's game takes it, so the money and debt count once, and the loan's deadline shows for everyone, players who join later too. Protocol 43 (action 181).
@@ -38,6 +40,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Purchases made for a client count for quests:** sectors and outdoor decorations a client buys now fire the host's quest and challenge events, and the decorations-bought stat goes to the buyer.
 
 ### Fixed
+- **Customer cars sliding across the lot on clients:** a car the host's game teleports, such as one that got stuck and was put back on the road, now appears at its new spot at once instead of gliding there. Protocol 45 (`AiSnap`).
 - **Leaving a client's lockpick with Escape:** the trunk's items are now emptied for everyone, as in single player, instead of only on that client. Protocol 44 (action 82).
 - **A repaired car stuck on a raised lift after loading:** a lift that was up when the game was saved now ends its job on the last fix after a load or rejoin, instead of waiting for a button press.
 - **The loan biker charged a client's wallet:** a client's own copy of the loan biker no longer takes money from the shared wallet.
