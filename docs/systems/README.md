@@ -25,7 +25,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | In-game UI: HUD text, pause, main menu buttons | `ui.md` | done | Player Presence / UX, Lobby & Steam |
 | Save system | `save.md` | syncing (join loads the host's save; traced) | Save, Load & Join-in-Progress |
 | Building, expansion and the tech tree | `building.md` | draft (partly traced) | Station Building & Upgrades |
-| World: map layout, streaming and actor path stability | `world.md` | draft (static: dumps and bytecode; not traced); doors, levers and switches syncing | Core Sync Framework |
+| World: map layout, streaming and actor path stability | `world.md` | mapped (static: level export, dumps, bytecode and mod logs; streaming not traced); purchase sublevels, doors, levers and switches syncing | Core Sync Framework |
 | Vehicles | `vehicles.md` | mapped | Vehicles, Deliveries & Orders |
 | Workers | `workers.md` | mapped (static, plus the load and midnight traces; wages, shift hours and the client's copies of host workers still to trace) | Customers & AI |
 | Quests, events and the tutorial | `quests.md` | mapped (static; quest lines syncing, events and challenges not yet) | Quests, Progression & Achievements |

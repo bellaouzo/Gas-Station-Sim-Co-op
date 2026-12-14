@@ -1,177 +1,207 @@
 # World: map layout, streaming and actor path stability
 
-> **Status:** draft (static: dumps and bytecode; not traced). Doors, levers and switches: syncing (partly traced).
-> **Sources:** dump build `research/dumps/build-22000268-full` (object dump, CXX headers, bytecode, actor CSV), compared with the earlier dump `research/dumps/build-22000268` of a lower station level. No trace touches level streaming yet.
-> **Needed by:** Core Sync Framework (entity ids, including runtime-spawned actors), Station Building & Upgrades (expansions load sublevels), DLC content, map travel.
+> **Status:** mapped (static: the persistent level's export, dumps, bytecode and the mod's own logs; no trace of level streaming yet). Sublevels of purchases and building levels: syncing (`building.md`). Doors, levers and switches: syncing (partly traced).
+> **Sources:** `research/extracted/Game/DriveableCar_basic/Maps/DemoMapka.json` (the persistent level exported from the pak with `tools/AssetExport`: all 552 streaming entries and their packages), dump build `research/dumps/build-22000268-full` (object dump, CXX headers, bytecode, actor CSV) compared with the earlier dump `research/dumps/build-22000268` of a lower station level, the pak file list, and the GSSCoop client logs of 7 two-player sessions (2026-12-13 and 2026-12-14).
+> **Needed by:** Core Sync Framework (entity ids), Station Building & Upgrades (expansions load sublevels), Save, Load & Join (the joiner's level set), DLC content (deferred), map travel.
 
 ## Summary
 
-The gameplay map is one persistent level, `/Game/DriveableCar_basic/Maps/DemoMapka`, plus sublevels that the game loads and unloads as the station grows (building levels, decorations, popularity rewards, promotions, DLC areas). There is no World Composition and no streaming volume: every sublevel is listed in the persistent level and switched by script.
-Co-op needs this for two reasons. First, every machine must have the same sublevels loaded, or actors the host talks about don't exist on the client. Second, the mod names world actors by path, so it must know which names are stable.
+The gameplay map is one persistent level, `/Game/DriveableCar_basic/Maps/DemoMapka`, with 552 sublevels listed in it. There is no World Composition, no World Partition and no streaming volume: 94 sublevels are always loaded with the map, and the other 458 are loaded only when script asks. The base game has no other gameplay map in its pak; the rest are the main menu (`/Game/Maps/MenuMap/MainMenu4/Menu_Map4`), `Engine/Maps/Entry` and two test maps.
+Co-op needs this for two reasons. First, every machine must have the same sublevels loaded, or the actors the host talks about don't exist on the client. Second, the mod names world actors by path, so it must know which names are stable.
 
 Key findings:
-- **Map-placed actor paths are stable.** Two dumps from different sessions and saves share 3711 placed-actor paths. In the 47 levels loaded in both, there is not one difference. All differences come from different sublevels being loaded.
-- **Most gameplay actors live in sublevels, not in the persistent level of `DemoMapka`.** The pump, register and trash bins are in `Logic_Main` (for example `/Game/Maps/Sublevels/Logic/Logic_Main.Logic_Main:PersistentLevel.FuelStation_Bp_2`). `docs/protocol.md` gives the pump under the `DemoMapka` persistent level as its example; that example is wrong.
-- **Runtime-spawned objects get names counting down from 2147483647** (`AI_Human_C_2147480xxx`, `DLCManagerSubsystem_2147481475`). This is UE4's fast unique-name path in cooked builds *(hypothesis on the mechanism)*. One counter is shared by every runtime object, so these names depend on creation order and are not stable across machines.
-- **The game's own save keys many actors by `PathName`** (`FSavedSpawnedRuin`, `FSavedDoor`, `FSavedSwitch`, `FSavedTrashBin`, ...). So the game itself depends on stable placed-actor paths.
-- **Which sublevels are loaded follows from saved state:** building levels (`FSavedGasStation`), `UGSSSaveGame.UnlockedMaps` / `MapsToUnload`, hidden decorations, and enabled DLCs. A client that loads the host save starts with the same set. Changes during a session are not synced yet.
+- **Map-placed actor paths are stable.** Two dumps from different sessions and saves share 3711 placed-actor paths, with not one difference in the 47 levels loaded in both. Child actors that were cooked into a level keep their names too (`Logic_Main...Computer_GEN_VARIABLE_Computer_C_CAT_0`, `DemoMapka...Link_GEN_VARIABLE_NLP_DoorLink_C_CAT_22`, identical in both dumps). In every two-player session in the logs, the client matched all of the host's entities to its own actors (`189 of 189 host entities matched`, later `197 of 197` after a sublevel loaded).
+- **Runtime-spawned objects are not stable.** They get names counting down from 2147483647 (`AI_Human_C_2147480xxx`, `GSSGameState_BP_C_2147482xxx`). One counter is shared by every runtime object, so the names depend on creation order. The mod never keys on them.
+- **Most gameplay actors live in sublevels, not in the persistent level.** The pump, register and trash bins are in `Logic_Main` (`/Game/Maps/Sublevels/Logic/Logic_Main.Logic_Main:PersistentLevel.FuelStation_Bp_2`). The pump example in `docs/protocol.md` puts it under `DemoMapka`; that example is wrong.
+- **The loaded set follows saved state.** Building levels, `UnlockedMaps`, `MapsToUnload`, hidden decorations and the roof decide which dynamic sublevels load. A joiner loads the host's save, so it starts with the same set, and the mod already follows the host's purchase sublevels during a session (`building.md`, "Sublevels").
+- **DLC is the one source of different level sets.** 53 of the 94 always-loaded entries (32 Junkyard, 21 RV Camp) point into DLC plugin mounts that are not in the base pak. A machine that owns the DLC loads them with the map; one that doesn't, can't. The game's own save keys many actors by `PathName` (`FSavedSpawnedRuin`, `FSavedDoor`, `FSavedSwitch`, `FSavedTrashBin`), so it depends on stable placed paths as much as the mod does.
 
 ## Classes
 
 | Class | Kind | Role |
 |---|---|---|
-| `World` / `Level` `DemoMapka` (`/Game/DriveableCar_basic/Maps/DemoMapka`) | engine | Persistent level. Holds 94 `LevelStreamingAlwaysLoaded` and 458 `LevelStreamingDynamic` entries (editor-authored, names `_0` to `_469` with gaps). No `LevelStreamingVolume` or `WorldComposition` instance |
-| `DemoMapka_C` | BP level script | `ReceiveBeginPlay`, `StartQuestLogicLevelBp`, `CreateUI`, intro sequence, decoration camera refs (`Camera_*`), debug keys (J, K, 0, +, -). Calls `GameplayStatics:LoadStreamLevel` / `UnloadStreamLevel` in its ubergraph |
-| `AGSSWorldSettings` | native | Per-map settings: `MainMapDLC` (0x03A0), `BuildingUpgrades` (0x03C8), `SaveGameActor` (0x05E0), `PartyBallLevelName` (0x0530), `Sections`, camera lists |
-| `AGSS2GameMode` | native | `InitManagers`. Holds soft classes and level names for DLC managers: `DLCJunkyardManagerLevelName` (0x0348), `DLCCinemaManagerLevelName` (0x0378), `DLCRVCampManagerLevelName` (0x03A8), and the spawned managers (`DLCAirstripManager` 0x03C8 ... `DLCShadyDealsManager` 0x03E8) |
-| `UGSSGameInstance` | native | `LoadMaps`, `SaveMaps`, `CacheStreamingLevelsNames`, `CheckLevelsVisibility`, `DoesLevelFileExist`, `ConnectOtherLevelsToSaveSlot`, `SpawnEditedWall(..., MoveToLevel)`, `LoadWorldObjects`. Fields `MapsToInstantLoad` (0x0258), `CachedStreamingLevelsNames` (0x04C0), `bChangedMap` (0x01C3), DLC flags `bDLC*Enabled` (0x0458 to 0x045F), `DLCOwnershipData` (0x0480). Delegates `OnMapsLoaded`, `OnLoadGameProgressUpdated(..., LoadedMap, ...)` |
-| `AInteractableActor` | native | Every upgradable building. `SetActorLevel`, `LoadMaps`, `UnloadMaps`, `PostLoadMapsEvent`; `MapsToLoad` (0x03D0), `MapsToUnload` (0x03E0), `LoadUUID` / `UnloadUUID` (latent action ids) |
+| `World` / `Level` `DemoMapka` | engine | Persistent level. `StreamingLevels` holds 94 `LevelStreamingAlwaysLoaded` and 458 `LevelStreamingDynamic` (names `_0` to `_469` with gaps) |
+| `ULevelStreamingAlwaysLoaded` | engine | Loaded with the map. The engine keeps it loaded whatever script asks; an unload request can at most hide it *(hypothesis from the engine source; not checked in game)* |
+| `ULevelStreamingDynamic` | engine | "Blueprint" streaming. None sets `bInitiallyLoaded` or `bInitiallyVisible`, so all start unloaded. Read and set through `bShouldBeLoaded`, `bShouldBeVisible`, `LevelStreaming:SetShouldBeLoaded`, `LevelStreaming:SetShouldBeVisible`, `LevelStreaming:GetWorldAssetPackageFName` |
+| `DemoMapka_C` | BP level script | `ReceiveBeginPlay`, `StartQuestLogicLevelBp`, `CreateUI`; loads and unloads `Intro_Sequencer` around the intro; decoration camera refs (`Camera_*`); debug keys |
+| `AGSSWorldSettings` | native | `MainMapDLC` (0x03A0), `BuildingUpgrades` (0x03C8), `SaveGameActor` (0x05E0), `PartyBallLevelName` (0x0530), `Sections` |
+| `AGSS2GameMode` | native | `InitManagers`. DLC manager level names `DLCJunkyardManagerLevelName` (0x0348), `DLCCinemaManagerLevelName` (0x0378), `DLCRVCampManagerLevelName` (0x03A8) |
+| `UGSSGameInstance` | native | `LoadMaps`, `SaveMaps`, `CacheStreamingLevelsNames`, `CheckLevelsVisibility`, `DoesLevelFileExist`, `ConnectOtherLevelsToSaveSlot`, `SpawnEditedWall(..., MoveToLevel)`, `LoadWorldObjects`. `MapsToInstantLoad` (0x0258), `CachedStreamingLevelsNames` (0x04C0), DLC flags `bDLC*Enabled` (0x0458 to 0x045F). Delegates `OnMapsLoaded`, `OnLoadGameProgressUpdated` |
+| `AInteractableActor` | native | Every upgradable building. `SetActorLevel`, `LoadMaps`, `UnloadMaps`, `PostLoadMapsEvent`; `MapsToLoad` (0x03D0), `MapsToUnload` (0x03E0) |
 | `UDA_SpecificBuildingUpgrade`, `FMapIndependentBuildingSublevels` | native data | Per building level: `SubLevelsToLoad`, `SubLevelsToUnload`, `UpgradeActions`. `UBiomsFunctionLibrary:GetRelevantUpgradeMaps` resolves them |
 | `AUpgradeStationCamera` / `UpgradeDecorationCamera_BP_C` | native / BP | Expansion spots (`FUpgradingMap{Name, UnloadMapName, PathStations, RuinsToRemove}`): `UnblockMap`, `GetMapsToUnblock`, `DestroyRuin` |
-| `ADecorationCamera` / `DecorationCamera_BP_C` | native / BP | 58 placed in `DemoMapka`. `LoadDecorationLevel(LevelName, UUID)`, `UnloadDecorationLevel`, `LoadEventDecorationLevel`, `UnloadCollidingLevels` |
+| `ADecorationCamera` / `DecorationCamera_BP_C` | native / BP | 58 placed in `DemoMapka`. `LoadDecorationLevel`, `UnloadDecorationLevel`, `LoadEventDecorationLevel`, `UnloadCollidingLevels`, `ShowActorsOnLevelVisible`, `ShowPreviouslyHiddenActors`. `DependingMapsLevelNames` (13 cameras, e.g. `Camera_Christmas` loads `Christmas_Enviro`, `Camera_Dino` loads `Dino_Rancho_lvl01`) |
 | `AGSSGameState` | native | `UnlockedMaps` (0x08A0), `MapsToUnload` (0x08B0), `DecorationsHidden` (0x0908), `OnMapUnlocked(NameMap)` |
-| `ULoadLevelGameAction`, `UUnLoadLevelGameAction` | native | Game actions with one `LevelName` (0x0040). Run through `ActionManagerSubsystem:HandleAction` |
-| `UDLCManagerSubsystem` | native world subsystem | `IsDLCEnabled`, `ActivateDLC`, `DeactivateDLC`, `GetDeactivatedDLCs`; `DeactivatedDLCs` set (0x0040); `OnDLCActivationStateChanged` |
+| `UEnterQuestZoneObjective` | native | Quest objective with a soft `Level` (0x0088): the zone sublevel it streams in, and `FOnLevelQuestZoneTriggered(LevelName)`. Used by quest 01 (`MainGame_Quest_01`), 69 and 70 (`MainGame_Quest_69`, `_70`) |
+| `ALotteryMachine.MachineMapName` (0x05E0), `UFeatureUpgrade.LevelToLoad` (0x0068) | native | The lottery's sector sublevel (`machines.md`); an extra feature's sublevel (`building.md`) |
+| `ULoadLevelGameAction`, `UUnLoadLevelGameAction` | native | Game action with one `LevelName` (0x0040). The quest instances (Q01, Q02, Q36, Q37, Q79) have no `LevelName` serialized, so they name no level *(hypothesis: they do nothing)* |
+| `UDLCManagerSubsystem` | native world subsystem | `IsDLCEnabled`, `ActivateDLC`, `DeactivateDLC`; `DeactivatedDLCs` (0x0040) |
 | `UGSSFunctionLibrary` | native | `IsDLCEnabled(WorldContext, DLCName)` (47 BP call sites), `GetStreamingLevelNameFromActor`, `GetAllActorsFromLevelMap(LevelStreaming)` |
-| `DarkPortal_BP_C` | BP | Travel to another map: `ContinueJourney`, `LoadGameFromOtherMap`, `GameplayStatics:OpenLevel`. Cost from `ULevelTeleporterDataAsset.MoneyCostPerTargetMap` |
-| `ARuinSpawner` / `RuinSpawner_BP_C`, `ARuins` | native / BP | 14 spawners placed in `Logic_Main`; `TrySpawnRuin` spawns a ruin at runtime; saved by path in `FSavedSpawnedRuin` |
-| `DemoMapkaSaveGameActor_BP_C` | BP | Placed in `DemoMapka`. Holds the per-DLC save components (`SaveGameAirstripActor`, `SaveGameJunkyardActor`, ...) |
-| `EDLCName` (`GSS2_enums.hpp`) | enum | `BASE`, `CUSTOMIZATION`, `PARTY_TIME`, `AIRSTRIP`, `PARADISE_ISLAND`, `SHADY_DEALS`, `JUNKYARD`, `DRIVEINCINEMA`, `RVCAMP` |
+| `DarkPortal_BP_C` | BP | Travel to another map: `ContinueJourney`, `LoadGameFromOtherMap`, `GameplayStatics:OpenLevel` |
+| `ARuinSpawner` / `RuinSpawner_BP_C`, `ARuins` | native / BP | 14 spawners in `Logic_Main`; ruins spawned at runtime, saved by path in `FSavedSpawnedRuin` (`events.md`) |
+| `EDLCName` | enum | `BASE`, `CUSTOMIZATION`, `PARTY_TIME`, `AIRSTRIP`, `PARADISE_ISLAND`, `SHADY_DEALS`, `JUNKYARD`, `DRIVEINCINEMA`, `RVCAMP` |
 
-## Level list
+## Level inventory
 
-Loaded in the full dump (station level 2, several DLCs). Actor counts are actors directly in each level.
+From `DemoMapka.json`, checked against which levels were loaded in the two dumps (58 and 49 `Level` objects).
 
-| Group | Levels (package under `/Game/Maps/` unless noted) | Notes |
-|---|---|---|
-| Persistent | `DriveableCar_basic/Maps/DemoMapka` (668 actors) | Level script, decoration cameras, price boards, save actor, doors, runtime-spawned actors |
-| Base world, always present *(hypothesis)* | `DriveableCar_basic/Maps/Lighting`, `Roads`, `Terrain`, `Vista_DemoMapka`; `Demo_map_Environment`, `Demo_map_GSS_Outside`, `Demo_Map_Player_Room`, `Foliage`, `Particles`, `Sounds`, `ParkingDecals`, `Sequencers/Sequencer_Main` | Scenery, cameras, cinematics |
-| Logic | `Sublevels/Logic/Logic_Main` (754 actors), `LogicGarbages`, `ParkingGarbages` | `Logic_Main` holds the gameplay actors: `FuelStation_Bp_C`, `CashShop_BP_C`, `TrashBinSmall_In_C`, `WareHouse_C`, `Computer_C`, 456 `PathPoint_BP_C`, 31 `PathStation_BP_C`, `AISpawnPoint_BP_C`, `RuinSpawner_BP_C`, `UpgradeDecorationCamera_BP_C`, `RVCampParkingSpot` |
-| Station building | `Sublevels/GasStation_Levels/GasStation_lvl1`, `_lvl1_Addon`, `_lvl1_2Addon`, `_lvl1_4_Addon`, `_lvl2`, `_lvl2_Addon`, `GasStation_Electrocity`, `RoofLevels/Roof_GableWood_Level_2` | Walls, windows, doors (`Customization_*_BP_C`), shop areas. The lower-level dump had `Roof_GableWood_Level_1` instead of `_Level_2` and no `_lvl2` levels |
-| Other buildings | `Sublevels/Warehouse/Warehouse`, `Warehouse_lvl1`, `Warehouse_lvl1_Addon`, `Warehouse_lvl1_5_Addon`, `Warehouse_Concert`; `Garage_Levels/Garage_lvl0`; `CarWash_Levels/CarWash_ruined`, `CarWash_TrashSpawners`; `Toilets_Levels/Toilet_1`; `Parking_Levels/Parking_1`; `EmployeesCaravans`; `UpgradingStructures/UpgradingStructures` | `MagazineShelf_C` is in `Warehouse_lvl1`. The lower dump had `Warehouse_Concert_Addon` |
-| Decorations and rewards | `Sublevels/Decoration/Decoration_*` (7 loaded), `PopularityAward/PopularityAward_1`, `_2`, `Minigolf/Minigolf`, `SandPiles` | Toggled by decoration cameras and popularity rewards |
-| Story and events | `GSS_Prologue`, `Electricity_Broken`, `Sublevels/Underground/Undergound_Chamber` (383 actors), `Sublevels/Sandstorm/GSS_Sandstorm` | Prologue trash, sewer quest |
-| DLC | `Junkyard`, `Sublevels/Junkyard/Junkyard_01` to `_03`; `/Game/DLC003_Airstrip/Airstrip_HangarRuins`; `/Game/Airstrip/Cine/Airstrip_Cine`; `/CollectibleItems/Collectibles` | DLC areas are sublevels of `DemoMapka`, some in plugin mount points |
+| Group | Always loaded | Dynamic | Notes |
+|---|---|---|---|
+| Base world | 41 | 0 | `DriveableCar_basic/Maps/Lighting`, `Terrain`, `Roads`, `Vista_DemoMapka`; `/Game/Maps/Demo_map_Environment`, `Demo_map_GSS_Outside`, `Demo_Map_Player_Room`, `Foliage`, `Particles`, `Sounds`, `ParkingDecals`, `GSS_Prologue`, `Electricity_Broken`, `Junkyard`; `Sublevels/Logic/Logic_Main`, `LogicGarbages`, `ParkingGarbages`; `EmployeesCaravans`, `SandPiles`, `Garage_lvl0`, `GasStation_lvl1`, `GasStation_lvl1_Addon`, `CarWash_ruined`, `CarWash_TrashSpawners`, `Warehouse`, `Warehouse_Concert`, `UpgradingStructures`, `Minigolf`, `PopularityAward_1`, `Undergound_Chamber`, `GSS_Sandstorm`, six `Decoration_*` (`Electric_Pole`, `Fence`, `Gas_Station_Benches_Side_LVL1`, `Gas_Station_Pennant_LVL1`, `Gas_Station_Posters_LVL1`, `Windmill`); `Sequencers/Sequencer_Main`; `/Game/DLC003_Airstrip/Airstrip_HangarRuins`, `/Game/Airstrip/Cine/Airstrip_Cine`; `/CollectibleItems/Collectibles`. All 41 were loaded in both dumps |
+| Building levels | | 56 | `GasStation_Levels` (11, plus `RoofLevels` 5), `Warehouse` (13), `Garage_Levels` (6), `CarWash_Levels` (9), `Toilets_Levels` (5), `Parking_Levels` (4), `Fuel_Station_Levels` (2), `Logic/GarageLevel`. Follow building levels, sector purchases and the hammer's roof |
+| Bought maps and rewards | | 130 | `Caravans` (8, campers), `Decoration` (63, plus `Teepee` 6, `Wagon` 5, `DenisDefenseSiren` 1), `PopularityAward` (12), `Popularity_Award_DustBowl` (9), `Minigolf` (5), `Junkyard` (5), `BusStop`, `LotteryMachine`, `FoodTruck`, `BikerDecals`, `Road/Decoration_AsphaltRoad`, `RC_Track_2`; seasonal decoration levels `Assets/Halloween/Levels` (7), `Christmas/Maps` (2), `Valentines_Day/Maps` (1). Bought or rewarded; listed in `UnlockedMaps` |
+| Story and cinematics | | 9 | Quest zones `MainGame_Quest_01`, `Quests/.../MainGame_Quest_69`, `MainGame_Quest_70`; `Sequencer/Biker_Sequencer`, `Uncle_Sequencer`; `Sequencers/Intro_Sequencer`, `Outro/Outro_Seq`; `Prologue_Basketball_Destroyed`; `Upgrade/UpgradeLevel` |
+| Base levels for DLC quests | | 2 | `AirStrip_Quest_04`, `AirStrip_Quest_26` (in the base pak, used by Airstrip quest zones *(hypothesis)*) |
+| Leftovers | | 12 | `Maps/test` (4), `GSS_Demo`, `Demo_Map_Blockout`, `Rocks`, `Foliage_Generators`, `GarageOutline`, `Karol_Renders`, `ArtSample_CampingField`, `SoulCoasterSimple`. Development levels nothing loads *(hypothesis)* |
+| DLC plugins | 53 | 249 | Below, "DLC map additions" |
 
-Only 57 of the 552 streaming entries had a loaded level. The other entries are later building levels, other decorations, events and DLC areas *(hypothesis)*. 94 entries are `AlwaysLoaded`, more than the loaded levels, so some always-loaded entries probably point at DLC plugin content that isn't mounted *(hypothesis)*. The dump doesn't record each entry's package (`ULevelStreaming.WorldAsset`).
+16 dynamic levels were loaded in the full dump (station level 2): `GasStation_Electrocity`, `GasStation_lvl1_2Addon`, `_lvl1_4_Addon`, `_lvl2`, `_lvl2_Addon`, `Roof_GableWood_Level_2`, `Warehouse_lvl1`, `_lvl1_Addon`, `_lvl1_5_Addon`, `Parking_1`, `Toilet_1`, `PopularityAward_2`, `Decoration_Front_Old_Cars_01`, `Junkyard_01` to `_03`. The lower dump had `Roof_GableWood_Level_1` and `Warehouse_Concert_Addon` instead of some of these.
+Story levels that look one-off (`GSS_Prologue`, `Electricity_Broken`, `CarWash_ruined`) are always loaded and were still loaded at station level 2 with power on, so the game hides their contents rather than unloading them *(hypothesis: by level visibility or by hiding actors)*.
+17 entries also carry `PackageNameToLoad`; one loads another package than its asset (`Drive-In_Cinema_lvl_02_new` loads `Drive-In_Cinema_lvl_02`). No level is chosen by the real-world date: the seasonal levels are decorations bought like any other, and the only real-clock values found are save slot times, news dates, bark timers and photo mode (`KismetMathLibrary:Now` is called only by `BPFL_PhotoModeUtilities_C`).
+
+## What streams at runtime
+
+Every caller of a level stream in the bytecode: `CashShop_BP_C`, `DarkPortal_BP_C`, `DecorationCamera_BP_C`, `DemoMapka_C`, `Event_PromotionActivateParent_C`, `GSSGameState_BP_C`, `GSSPlayerController_BP_C`, `PlayerCharacter_BP_C` and `WBP_SaveSlot_C` (both `OpenLevel`), `Player_AnimationManager_C`, `UpgradeDecorationCamera_BP_C`, `WBP_CampersStatus_C`. Native callers (`AInteractableActor:LoadMaps`, `UGSSGameInstance:LoadMaps`, `ADecorationCamera:LoadDecorationLevel`, quest zones) don't show in bytecode.
+
+| Trigger | Levels | Same on every machine through | Co-op today |
+|---|---|---|---|
+| Map open | the 41 base always-loaded, plus the owned DLCs' always-loaded | the map package | same, except DLC (risk 1) |
+| Save load (`UGSSGameInstance:LoadMaps`, `AInteractableActor:LoadMaps`) | building levels, `UnlockedMaps`, roof, visible decorations | the save | joiner loads the host's save |
+| Building upgrade (`AInteractableActor:SetActorLevel`) | `GasStation_lvlN*`, `Warehouse_*`, `Garage_*`, `CarWash_*`, `Toilet_*`, `Parking_*`, roof | building level | `BuildingShare` sends the level, `LevelStreams` the sublevels |
+| Expansion spot, decoration or camper bought | `Decoration_*`, `Caravans`, depending maps | `UnlockedMaps` | `MapUnlocks`, `LevelStreams` (`building.md`) |
+| Decoration hidden or shown | decoration levels | `DecorationsHidden` | `DecorationSync` |
+| Decoration preview (`DecorationCamera_BP_C` while the screen is open) | the previewed decoration | nothing; one player's screen | left local on purpose (risk 3) |
+| Popularity level-up (`GSSGameState_BP_C`) | `PopularityAward_N`, `Popularity_Award_DustBowl_*` | `UnlockedMaps`, `MapsToUnload` | blocked on clients; maps follow as bought maps (`quests.md`) |
+| Promotion (`Event_PromotionActivateParent_C`, only child `Event_PromotionActivate_Junkyard_C`) | DLC promotion levels | `UnlockedMaps` | event blocked on clients; maps follow |
+| Hammer roof swap | `Roof_*` | `RoofLevelName` | `RoofFloorShare` |
+| Quest zone (`UEnterQuestZoneObjective`) | `MainGame_Quest_01`, `_69`, `_70` | quest progress | each machine streams it for its own running objective; quest lines are shared (`quests.md`) |
+| Intro and cinematics (`DemoMapka_C`, `Player_AnimationManager_C`) | `Intro_Sequencer`, `Uncle_Sequencer`, `Biker_Sequencer` | the story scene | each machine plays the scene (`quests.md`, "Prologue scene") |
+| Lottery section, extra feature | `LotteryMachine`, `UFeatureUpgrade.LevelToLoad` | `UnlockedMaps` / `UnlockedFeatures` | lottery section as a bought map; a feature's level isn't streamed on clients (`building.md`) |
+| Map travel (`DarkPortal_BP_C:ContinueJourney`) | another persistent map (DLC) | none | not handled; travel would leave the session |
 
 ## State
 
 | Where (`Class.Field`) | Type | Meaning | Changes when |
 |---|---|---|---|
-| `UWorld.StreamingLevels`, each `ULevelStreaming` should-be-loaded / visible flags | engine | **The real loaded set.** Must match on every machine | `LoadStreamLevel` / `UnloadStreamLevel`, native `AInteractableActor:LoadMaps` |
-| `AGSSGameState.UnlockedMaps` (0x08A0), `MapsToUnload` (0x08B0) | `TArray<FName>` | Sublevels unlocked by expansions and rewards, and ones removed. Saved as `UGSSSaveGame.UnlockedMaps` / `MapsToUnload` | `UnblockMap`, popularity level-up, promotions |
-| `AGSSGameState.DecorationsHidden` (0x0908) | `TArray<FName>` | Decoration levels the player hid. Saved | decoration camera |
-| `FSavedGasStation.GasStationLevel`, `GarageLevel`, `MagazineLevel`, `CarWashLevel`, ...; `RoofLevelName` (0x50) | int32, FName | Building levels; sublevels follow from them via `FMapIndependentBuildingSublevels` | building upgrade |
-| `AInteractableActor.CurrentActorLevel` (0x0368), `MapsToLoad` (0x03D0), `MapsToUnload` (0x03E0) | int32, `TArray<FName>` | Per building: current level and the sublevels it needs | `SetActorLevel` |
-| `UDLCManagerSubsystem.DeactivatedDLCs` (0x0040); `UGSSSaveGame.EnabledDLCs`, `SavedDeactivatedDLCs`; `FSavedSlotStruct.ActivatedDLCs` | sets, arrays | DLCs active in this save. Owned is not the same as active: the PC can switch DLC sections off | `ActivateDLC` / `DeactivateDLC` (`PC_OpenCloseDLC_C`, `PC_OpenCloseSection_WBP_C`) |
-| `UGSSGameInstance.bDLC*Enabled` (0x0458 to 0x045F), `DLCOwnershipData` | bool, array | Owned and mounted DLCs on this machine | startup, `DLCQueryFinished` |
-| `FSavedSlotStruct.GameMapName`, `LevelName`, `ConnectedSaveSlotsForOtherLevels` | strings | Which persistent map the save is for, and save slots of other maps | map travel (`ConnectOtherLevelsToSaveSlot`) |
+| `ULevelStreaming.bShouldBeLoaded`, `bShouldBeVisible` on each entry of `UWorld.StreamingLevels` | bool | **The real loaded set.** Must match on every machine | stream calls, native `LoadMaps` |
+| `AGSSGameState.UnlockedMaps` (0x08A0), `MapsToUnload` (0x08B0) | `TArray<FName>` | Sublevels unlocked by purchases and rewards, and ones removed. Saved | purchases, popularity, promotions |
+| `AGSSGameState.DecorationsHidden` (0x0908) | `TArray<FName>` | Decoration levels the player hid. Saved | decoration screen |
+| `FSavedGasStation.GasStationLevel`, `GarageLevel`, `MagazineLevel`, `CarWashLevel`, ...; `RoofLevelName` (0x50) | int32, FName | Building levels; their sublevels follow through `FMapIndependentBuildingSublevels` | building upgrade, hammer |
+| `AInteractableActor.CurrentActorLevel` (0x0368), `MapsToLoad` (0x03D0), `MapsToUnload` (0x03E0) | int32, `TArray<FName>` | Per building: level and the sublevels it needs | `SetActorLevel` |
+| `UDLCManagerSubsystem.DeactivatedDLCs` (0x0040); `UGSSSaveGame.EnabledDLCs`, `SavedDeactivatedDLCs` | sets, arrays | DLCs active in this save (owned is not the same as active) | PC DLC screens |
+| `UGSSGameInstance.bDLC*Enabled` (0x0458 to 0x045F), `DLCOwnershipData` | bool, array | Owned and mounted DLCs on this machine | startup |
+| `FSavedSlotStruct.GameMapName`, `LevelName`, `ConnectedSaveSlotsForOtherLevels` | strings | Which persistent map the save is for, and other maps' save slots | map travel |
 
 ## Flow
 
-Static only. Nothing here is traced.
+Static only; nothing here is traced.
 
-### Map load
-1. The menu calls `GameplayStatics:OpenLevel` with `DemoMapka` (see `docs/findings.md`). Always-loaded sublevels come in with the map.
-2. `UGSSGameInstance:InitLoadGame` / `StartLoadingGame` then `LoadMaps` (N) loads the saved sublevel set. Progress goes out through `OnLoadGameProgressUpdated(CurrentProgress, MaxProgress, LoadedMap, LoadGameCompleted)`; the end fires `OnMapsLoaded`. `MapsToInstantLoad` probably skips the async wait for some levels *(hypothesis)*.
-3. Each building runs `AInteractableActor:LoadGameBeginPlay` then `SetActorLevel(Level, bLoadedFromSaveGame=true, ...)` then `LoadMaps(true)` then `PostLoadMapsEvent` *(hypothesis on order)*.
-4. `LoadWorldObjects`, `LoadWalls` (`SpawnEditedWall` into a given `ULevel`), `LoadShelves`, `LoadDecorations`, `LoadRuins` spawn the saved runtime actors. These get the unstable `_2147xxxxxx` names.
-
-### Expansion and upgrade (in session)
-- Building upgrade: `AInteractableActor:SetActorLevel` reads `UBiomsFunctionLibrary:GetRelevantUpgradeMaps` (building type, level) and fills `MapsToLoad` / `MapsToUnload`, then `LoadMaps` / `UnloadMaps`, `PerformUpgradeActions` (`UGameAction` list, may include `ULoadLevelGameAction`). Example from the two dumps: going from station level 1 to 2 swaps `Roof_GableWood_Level_1` for `Roof_GableWood_Level_2` and adds `GasStation_lvl2` and `GasStation_lvl2_Addon`.
-- Expansion spot: `UpgradeDecorationCamera_BP_C` ubergraph calls `GameplayStatics:GetStreamingLevel`, `LoadStreamLevel`, `UnloadStreamLevel` for an `FUpgradingMap` (`Name`, `UnloadMapName`), and `GSSFunctionLibrary:GetAllActorsFromLevelMap`. `UpgradeDecorationCamera_BP_C:CanUnload` checks `LevelStreaming:IsLevelLoaded`.
-- Popularity reward: `GSSGameState_BP_C` ubergraph on `OnHappyAngryPopularityLevelUp` reads `PopularityRewardsDataAsset.RewardPerLevel`; `MapsToUnlock` go through `LoadStreamLevel` and into `UnlockedMaps`, `MapsToRemove` through `UnloadStreamLevel` and into `MapsToUnload`.
-- Decorations: `DecorationCamera_BP_C` ubergraph loads and unloads `DecorationMap.Name` levels and checks `LevelStreaming:IsLevelVisible`.
-- Promotions: `Event_PromotionActivateParent_C:GetStreamingLevelToLoad` then `LoadStreamLevel` (`LevelNamesWithDelayInDays`).
-- Others calling `LoadStreamLevel` / `UnloadStreamLevel`: `CashShop_BP_C` (register mesh level), `Player_AnimationManager_C`, `WBP_CampersStatus_C` (RV camp, `CamperStruct.EmployeeHomeLevelName`), `DemoMapka_C`. `GSSPlayerController_BP_C` calls `UnloadStreamLevelBySoftObjectPtr` with `ExitMap`.
-- Native callers (`AInteractableActor:LoadMaps`, `UGSSGameInstance:LoadMaps`, `ADecorationCamera:LoadDecorationLevel`) don't show in bytecode; they may call the engine directly, which no UFunction hook sees.
-
-### DLC content
-- DLC areas are **sublevels of `DemoMapka`** (`Junkyard_01`, `Airstrip_HangarRuins`, ...) and DLC actors in `Logic_Main` (`RVCampParkingSpot`). DLC blueprints come from plugin mount points (`/DLC003_Airstrip/`, `/DLC006_CarJunkyard/`, `/DLC008_RVCamp/`, `/CollectibleItems/`) or `/Game/DLC00x_*`.
-- DLC managers are spawned at runtime by `AGSS2GameMode:InitManagers` from soft classes, into a named level for Junkyard, Cinema and RV camp *(hypothesis)*. None was spawned in the full dump.
-- Gameplay checks go through `GSSFunctionLibrary:IsDLCEnabled` (47 BP call sites, including `DemoMapka_C` and `DarkPortal_BP_C`).
-
-### Map travel
-`DarkPortal_BP_C:ContinueJourney` reads `ULevelTeleporterDataAsset.MoneyCostPerTargetMap`, calls `GSSPlayerState:SubtractMoney`, `GSSGameInstance:SaveGame`, `GSSGameInstance:ConnectOtherLevelsToSaveSlot`, then `LoadGameFromOtherMap` and `GameplayStatics:OpenLevel`. Each map has its own save slot; `UMoneyTransferEvent` moves money between them (`money.md`).
+1. **Map load.** The menu calls `GameplayStatics:OpenLevel` with `DemoMapka`; the always-loaded sublevels come in with it. `UGSSGameInstance:InitLoadGame` / `StartLoadingGame`, then `LoadMaps` (N) loads the saved set, reporting through `OnLoadGameProgressUpdated(CurrentProgress, MaxProgress, LoadedMap, LoadGameCompleted)` and ending with `OnMapsLoaded`. Each building runs `LoadGameBeginPlay`, `SetActorLevel(Level, bLoadedFromSaveGame=true, ...)`, `LoadMaps(true)`, `PostLoadMapsEvent` *(hypothesis on order)*. `LoadWorldObjects`, `LoadWalls`, `LoadShelves`, `LoadDecorations`, `LoadRuins` then spawn the saved runtime actors, which get the unstable `_2147xxxxxx` names.
+2. **Building upgrade.** `AInteractableActor:SetActorLevel` reads `UBiomsFunctionLibrary:GetRelevantUpgradeMaps` (building type, level), fills `MapsToLoad` / `MapsToUnload`, calls `LoadMaps` / `UnloadMaps` and `PerformUpgradeActions`. Station level 1 to 2 swaps `Roof_GableWood_Level_1` for `_Level_2` and adds `GasStation_lvl2` and `GasStation_lvl2_Addon` (the two dumps).
+3. **Expansion spot.** `UpgradeDecorationCamera_BP_C` calls `GameplayStatics:GetStreamingLevel`, `LoadStreamLevel`, `UnloadStreamLevel` for an `FUpgradingMap` and `GSSFunctionLibrary:GetAllActorsFromLevelMap`; `CanUnload` checks `LevelStreaming:IsLevelLoaded`.
+4. **Decorations.** `DecorationCamera_BP_C`'s ubergraph loads and unloads `DecorationMap.Name` levels, adds them to `UnlockedMaps`, checks `LevelStreaming:IsLevelVisible`, calls `DecorationCamera:LoadEventDecorationLevel` and then `LoadDependingMaps`.
+5. **Popularity reward.** `GSSGameState_BP_C` on `OnHappyAngryPopularityLevelUp` reads `PopularityRewardsDataAsset.RewardPerLevel`: `MapsToUnlock` through `LoadStreamLevel` into `UnlockedMaps`, `MapsToRemove` through `UnloadStreamLevel` into `MapsToUnload`.
+6. **Map travel.** `DarkPortal_BP_C:ContinueJourney` reads `ULevelTeleporterDataAsset.MoneyCostPerTargetMap`, pays, saves, `ConnectOtherLevelsToSaveSlot`, then `LoadGameFromOtherMap` and `OpenLevel`. Each map has its own save slot (`money.md`).
 
 ## Actor naming rules
 
-| Kind | Example | Stable across machines? | How to name it |
+| Kind | Example | Stable across machines? | How the mod names it |
 |---|---|---|---|
 | Placed in the persistent level | `.../DemoMapka.DemoMapka:PersistentLevel.FuelPriceBoard_BP_2` | yes | path (`EntityKind::Path`) |
-| Placed in a sublevel | `.../Logic_Main.Logic_Main:PersistentLevel.CashShop_BP_2`, `.../Warehouse_lvl1.Warehouse_lvl1:PersistentLevel.MagazineShelf3` | yes, **while that sublevel is loaded** | path; may be unresolvable until the level loads |
-| Spawned by the save on every machine | `SmallStandSoftDrinks_lvl1_C_2147xxxxxx`, `SnapPoint_Wall_C_*`, `Decoration_Hanger_C_*` | no | class path plus position (`EntityKind::Placed`) |
-| Spawned by host-only logic | customers, cars, car parts (`Wheel_BP_C`, `FuelEnter_*`, `*_MaskBack_C`), `AIVehicleController_BP_C`, trash dropped at runtime | no, and absent on clients | id from the host (`CustomerSpawn` style) |
-| Singletons spawned at start | `GlobalGameEventManager`, `ActionManager`, `DialogueManager`, `QuestChallengeManager`, `GSSAIManager_BP_C`, world subsystems | no (name), yes (one per world) | by class, never by name |
+| Placed in a sublevel | `.../Logic_Main.Logic_Main:PersistentLevel.CashShop_BP_2`, `.../Warehouse_lvl1.Warehouse_lvl1:PersistentLevel.MagazineShelf3` | yes, while that sublevel is loaded | path; unresolved until the level loads |
+| Child actor cooked into a level | `.../Logic_Main.Logic_Main:PersistentLevel.Computer_GEN_VARIABLE_Computer_C_CAT_0` | yes (same in both dumps) | path |
+| Child actor of a runtime actor | `mask_stealing_AmericanCar_MaskBack_C_CAT_2147480348`, `DESTROYED_Wheel_BP_C_CHILDACTOR_*` | no | through its parent's host id |
+| Spawned by the save on every machine | `SmallStandSoftDrinks_lvl1_C_2147xxxxxx`, `SnapPoint_Wall_C_*` | no | class path plus position (`EntityKind::Placed`) |
+| Spawned by host-only logic | customers, cars, car parts, trash dropped at runtime | no, and absent on clients | id from the host |
+| Singletons spawned at start | `GlobalGameEventManager`, `GSSGameState_BP_C_2147482xxx`, world subsystems | name no, one per world yes | by class (`CachedObject`) |
 
-359 of the 4194 actors in the full dump had a `_2147xxxxxx` name: 356 in the `DemoMapka` persistent level, 3 in sublevels (AI controllers of placed pawns in `Logic_Main` and `Warehouse_Concert`). Runtime spawns land in the persistent level unless the spawner picks a level (`SpawnEditedWall`).
+359 of the 4194 actors in the full dump had a `_2147xxxxxx` name: 356 in the persistent level and 3 in sublevels (AI controllers of placed pawns). Runtime spawns land in the persistent level unless the spawner picks a level (`SpawnEditedWall`).
 
-### Rules for `EntityRegistry`
-- Path keys are only valid for actors with `RF_WasLoaded`. This is what `EntityRegistry::add` already checks.
-- Never use a `_2147xxxxxx` name as a key. Code that sees such a name in a path must treat it as unstable.
-- A path entity may live in a sublevel the client hasn't loaded yet. The 2 s retry covers async loading; it can't cover a level the client never loads (missing DLC, unsynced upgrade).
-- The host rescans `k_shared_actor_classes` every 2 s, so actors in a sublevel loaded later (new building level, decoration) are registered and broadcast. When a sublevel unloads, its actors die and the host sends `EntityGone`; if the level comes back, the rescan registers its actors under new ids. Pending-kill actors are skipped.
-- Clients keep ids of unloaded actors and rebind them by path once the level returns (`drop_dead` only unbinds on clients). An id for a sublevel the client hasn't streamed stays unresolved until level sync exists.
+**What the mod keys by path.** Every path key is taken only from an actor with `RF_WasLoaded` (loaded from a package, so cooked in):
+- `EntityRegistry::add` for the shared station classes (`Shelf`, `FuelStation`, `CashShop`, `TrashBin`, `CarLift`, `Computer`, `CarWashStation`, `PlayerVehicle`); others fall back to class plus position.
+- `CollectibleShare` (cards), `KeyPickupShare` (key items), `LevelTrunks` (trunks placed in a level), `Placements` (`from_level`), `WallParts` (wall slots).
+- `ToggleShare` (doors, levers, switches) uses a row index plus the actor's position instead, matched within 1 m, because the car wash levers are child actors of a building that isn't cooked into a level.
+
+Rules:
+- Never key on a `_2147xxxxxx` name.
+- A path entity may live in a sublevel the client hasn't streamed yet; the 2 s retry covers async loading, but not a level the client never loads (missing DLC).
+- The host rescans the shared classes every 2 s, so actors of a sublevel that loads later get ids then. When a sublevel unloads, its actors die and the host sends `EntityGone`; if it comes back, they get new ids. Clients keep the ids of unloaded actors and rebind them by path.
 
 ## Hook points
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| **Level watcher**: compare the loaded and visible flags of `UWorld.StreamingLevels` every second | poll | **Host:** detect every load and unload, including native ones; broadcast `LevelState`. The registry's own 2 s rescan already covers new entities |
-| `AInteractableActor:SetActorLevel` (N) | pre | **Client:** block outside save loading; the host's building level arrives as a message (building doc) |
-| `AInteractableActor:LoadMaps` / `UnloadMaps` (N) | post | **Host:** tag the next `LevelState` with the building that caused it |
-| `GameplayStatics:LoadStreamLevel` / `UnloadStreamLevel` | pre | **Client:** block when called from game logic (rewards, promotions, expansions); allow when the mod applies `LevelState`. Watch out for the save load, which must stay local |
-| `AUpgradeStationCamera:UnblockMap` (N) | pre | **Client:** block; becomes a request to the host |
-| `ADecorationCamera:LoadDecorationLevel` / `UnloadDecorationLevel` (N) | pre | **Client:** block; request to host |
-| `ActionManagerSubsystem:HandleAction` (N) | pre | **Client:** already planned to block shared actions (`money.md`); this includes `ULoadLevelGameAction` / `UUnLoadLevelGameAction` |
-| `DLCManagerSubsystem:ActivateDLC` / `DeactivateDLC` (N) | pre | **Client:** block; request to host. **Host:** post, broadcast |
-| `DarkPortal_BP_C:ContinueJourney`, `GameplayStatics:OpenLevel` | pre | **Client:** block map travel during a session. **Host:** travel ends the session for now |
-| `UGSSGameInstance:LoadMaps` (N), `OnMapsLoaded` | post | Both: the save's sublevels are in; safe point to register entities and send the first `LevelState` *(hypothesis: fires once per load)* |
+| Poll of `bShouldBeLoaded` / `bShouldBeVisible` on the `LevelStreamingDynamic` entries | poll | **Host:** `LevelStreams` reads the purchase sublevels and sends changes as `LevelState`. Catches native loads that no UFunction hook sees |
+| `LevelStreaming:SetShouldBeLoaded`, `LevelStreaming:SetShouldBeVisible` | call | **Client:** how `LevelStreams` applies the host's state |
+| `AInteractableActor:SetActorLevel` (N) | call | **Client:** applies the host's building level (`BuildingShare`); the sublevels follow |
+| `ADecorationCamera:LoadDecorationLevel` / `UnloadCollidingLevels` (N) | call | **Client:** applies a bought map (`MapUnlocks`) |
+| `GameplayStatics:LoadStreamLevel` / `UnloadStreamLevel` | pre | Not hooked. Blocking them would also block the client's own save load, quest zones and cinematics, which must stay local |
+| `DLCManagerSubsystem:ActivateDLC` / `DeactivateDLC` (N) | pre / post | **Later (DLC):** client blocks and asks; host broadcasts |
+| `DarkPortal_BP_C:ContinueJourney` | pre | **Later:** block on clients during a session |
+| `UGSSGameInstance:LoadMaps` (N), `OnMapsLoaded` | post | Both: the save's sublevels are in; a safe point to compare level sets *(hypothesis: fires once per load)* |
 
 ## Authority plan
 
-| Decision / change | Who decides | Clients do |
-|---|---|---|
-| Loaded sublevel set | **host** | Load and unload to match `LevelState`. Never stream levels from local game logic |
-| Building upgrades and expansions (sublevels follow) | **host** | Send a request; apply the host's building level and level set |
-| Decoration levels shown or hidden, `DecorationsHidden` | **host** | Request; apply |
-| Popularity reward and promotion maps | **host** (they follow host popularity and the day) | Blocked locally |
-| Active DLC sections (`DeactivatedDLCs`) | **host** | Apply the host set. A DLC the client doesn't own can't load; it shows the existing DLC mismatch warning and skips those entities |
-| Runtime spawns with random or host-only results (ruins, trash, customers) | **host** | Receive them with host ids |
-| Map travel (`DarkPortal_BP_C`) | **host** only, and only after the session can follow (later) | Blocked |
-
-## Sync design (draft)
-
-| Message | Dir | Channel | Fields |
+| Decision / change | Who decides | Clients do | Status |
 |---|---|---|---|
-| `LevelState` | H to C | reliable | `u16 count`, `count x {str package, u8 flags}` (bit 0 loaded, bit 1 visible). Full set on join, then changes only |
-| `DlcState` | H to C | reliable | `u8 n`, `n x u8 EDLCName` deactivated on the host |
-| `LevelRequest` | C to H | reliable | through `ActionRequest` (a new action id): `u8 kind` (unblock map, decoration show/hide), `str name`, `u32 entityNetId` |
+| Purchase and building sublevels | **host** | Apply `BuildingLevel`, `MapUnlocked`, `LevelState` | syncing (`building.md`) |
+| Decoration levels hidden or shown | **host** | Apply `DecorationsHidden` | syncing |
+| Popularity reward and promotion maps | **host** | Blocked locally; maps follow as bought maps | syncing |
+| Quest zones and cinematic sublevels | each machine, from the shared quest state | Stream them locally | local by design |
+| Decoration preview | the player at the screen | Local | local by design |
+| Always-loaded DLC sublevels | nobody (the DLC files on each machine) | Can't load a DLC they don't own | mismatch only warned (risk 1) |
+| Active DLC sections (`DeactivatedDLCs`) | **host** | Apply the host's set | not synced (DLC deferred) |
+| Map travel | **host**, once a session can follow | Blocked | not handled |
 
-Notes:
-- Client apply: `GameplayStatics:LoadStreamLevel` / `UnloadStreamLevel` by package short name, with a guard flag so the client-side block lets it through. Entities in the level bind on the next registry retry.
-- Join: the client already loads the host save, so `LevelState` on join should be a no-op. Logging every difference it finds is a cheap check that the save transfer covers the level set.
-- Rescanning after a load must give actors the same ids on rejoin; ids only live for one session, so a fresh id per (re)load is fine.
+## Sync design
+
+Implemented (protocol 28, `game/building/LevelStreams`, `core/sync/BuildingSync`; details in `building.md`, "Sublevels"):
+
+| Message | Dir | Fields |
+|---|---|---|
+| `LevelState` (122) | H to C | `str level` (short package name), `bool loaded`, `bool visible`. Changes of tracked purchase sublevels within 30 s of a purchase; every tracked sublevel to a joiner |
+| `BuildingLevel`, `MapUnlocked`, `DecorationsHidden` | H to C | The saved state the game's own code turns into sublevels on the client |
+
+Proposed, for risk 2: a **level set part in the desync check** (`desync.md`). Both sides hash the sorted short names of the `LevelStreamingDynamic` entries with `bShouldBeLoaded` set, plus a bit for `bShouldBeVisible`, leaving out the levels that are local by design (quest zones, `*_Sequencer`, `Intro_Sequencer`, `Outro_Seq`, the open decoration preview). A difference on two checks in a row logs both lists and the client asks for a resync, which the host answers with a `LevelState` for every level that differs. That covers any stream the tracked list misses, without hooking `LoadStreamLevel`. Generic pieces: none fit; the field mirror and call forwarding work on actors, and a level isn't one.
+
+## Risks for co-op
+
+1. **Different DLCs, different levels.** The 53 always-loaded Junkyard and RV Camp entries load only where the DLC is installed, and dynamic DLC levels only exist there. A host with the Junkyard DLC registers its DLC actors by path; a client without it never resolves them, and its log shows `N of M host entities matched ... not found locally yet`. A client with a DLC the host lacks has DLC actors and DLC managers nobody drives. The handshake already warns about different DLCs and allows the session.
+2. **Purchase sublevels only.** `LevelStreams` follows the sublevels named by purchases, buildings and upgrade cameras. A dynamic level loaded any other way on the host (a native path no list names) isn't sent. Nothing compares the two machines' full level sets, so such a difference would only show as unresolved entities.
+3. **The 30 s window.** `LevelStreams` sends changes for 30 s after a purchase. A decoration preview the host opens in that window could reach clients as a load *(hypothesis; the preview usually comes before the purchase)*.
+4. **Hidden always-loaded levels keep their actors.** If an unload request on an always-loaded level only hides it, its actors stay findable by class and path, so a shared class there (a trash bin in `CarWash_ruined`, say) is still registered and synced while invisible *(hypothesis)*.
+5. **Reloaded sublevels reset.** A sublevel that unloads and loads again recreates its placed actors from the package: the same paths, fresh state. Anything the save hides by path (taken cards, opened doors, removed ruins) has to be applied again by the game; if it isn't, that actor reappears.
+6. **Child actors of buildings.** Child actors that are not cooked into a level (the car wash levers inside `CarWashStation_BP_C`) get names that depend on when they were created. Anything new that keys such actors must use the parent's id or a position, as `ToggleShare` does.
+
+## DLC map additions
+
+Listed only; DLC work is deferred. None of these packages is in the base pak (`pakchunk0-WindowsNoEditor.pak` holds only base content and the `CollectibleItems` and `MenuSystemPro` plugins), so none loaded on the machine that made the dumps.
+
+| DLC (`EDLCName`) | Mount | Always loaded | Dynamic | What |
+|---|---|---|---|---|
+| `CUSTOMIZATION` | `/DLC001_Customization/Maps/` | 0 | 91 | Roof types and materials (`CustomizationRoofs`, 70), decorations (14), garage, gas station and warehouse variants (7) |
+| `PARTY_TIME` | `/DLC002_PartyTime/Maps/` | 0 | 16 | Party spot, ice cream stand, `Dino_Rancho_lvl01` |
+| `AIRSTRIP` | `/DLC003_Airstrip/` | 0 (2 in the base pak) | 52 | Airstrip areas, landmarks, `CrashSite`. `Airstrip_HangarRuins` and `Airstrip_Cine` are base-pak always-loaded levels |
+| `JUNKYARD` | `/DLC006_CarJunkyard/` | 32 | 45 | Workshop, chemical bath, exhibition, office, parking, gates, `Junkyard_CarCrusher`, `Junkyard_Quests`, landmarks (7) |
+| `DRIVEINCINEMA` | `/DLC007_DriveInCinema/Maps/` | 0 | 14 | Drive-in cinema levels |
+| `RVCAMP` | `/DLC008_RVCamp/Maps/` | 21 | 31 | Camp spots (8), BBQ, gym, sauna, laundry, shooting range, concert, cousin's house and trailers, landmarks (6), `RVCampQuests`, `Lighting_RV` |
+| `PARADISE_ISLAND`, `SHADY_DEALS` | none in `DemoMapka` | | | No sublevels here; Paradise Island is probably a separate map reached by `DarkPortal_BP_C` *(hypothesis)* |
 
 ## Randomness
 
-- `DemoMapka_C:AddPartWithRandomSettings`: `KismetMathLibrary:RandomFloatInRange`, `KismetMathLibrary:RandomIntegerInRange` (junkyard car part stats). Reached from the level script's ubergraph, which also handles the debug keys and `GSSFunctionLibrary:GetDebugMode`; probably a debug cheat *(hypothesis)*.
-- `Event_Sandstorm_C` ubergraph: `KismetMathLibrary:RandomIntegerInRange` (sandstorm event; belongs to `quests.md` / events, listed here because of the `GSS_Sandstorm` sublevel).
-- `ARuinSpawner:TrySpawnRuin` (native) may pick randomly *(hypothesis; not in bytecode)*.
-- No `RandomStream` use found in the world classes.
+- `DemoMapka_C:AddPartWithRandomSettings`: `RandomFloatInRange`, `RandomIntegerInRange` (junkyard car part stats), reached from the level script's debug-key graph; probably a debug cheat *(hypothesis)*.
+- `Event_Sandstorm_C` and `ARuinSpawner:TrySpawnRuin`: in `events.md` and `rng.md`.
+- No level is picked at random: every dynamic load names its level from data or saved state.
 
 ## Open questions / next traces
 
-- [ ] **Trace: building upgrade.** On a save with enough money, upgrade the gas station on the PC (or an expansion spot). Watch `AInteractableActor:SetActorLevel`, `LoadMaps`, `UnloadMaps`, `PerformUpgradeActions`, `UBiomsFunctionLibrary:GetRelevantUpgradeMaps`, `GameplayStatics:LoadStreamLevel`, `AUpgradeStationCamera:UnblockMap`. Question: do the native loads go through `LoadStreamLevel` as a UFunction?
-- [ ] **Trace: save load.** From the main menu, Continue a save. Watch `GSSGameInstance:InitLoadGame`, `LoadMaps`, `CheckLevelsVisibility`, `CacheStreamingLevelsNames`, `OnLoadGameProgressUpdated`, `OnMapsLoaded`, and every `LoadStreamLevel`. Gives the order of level loads and the point where all levels are in.
-- [ ] **Trace: decoration camera.** Open decoration mode, buy or hide a landmark decoration. Watch `ADecorationCamera:LoadDecorationLevel`, `UnloadDecorationLevel`, `UnloadCollidingLevels`, `IsDecorationShown`.
-- [ ] **Trace: popularity level-up.** Serve customers until a popularity level is reached. Watch `GSSGameState:UpdateHappyAngry`, the `OnHappyAngryPopularityLevelUp` handler, `LoadStreamLevel`, `OnMapUnlocked`.
-- [ ] **Trace: DLC section toggle.** On the PC, close then reopen a DLC section. Watch `DLCManagerSubsystem:ActivateDLC` / `DeactivateDLC` and whether levels or managers spawn or unload.
-- [ ] **Probe:** dump every `ULevelStreaming` in `UWorld.StreamingLevels` with its package name, class and loaded/visible state. This gives the full list of 552 entries, which entries are DLC, and whether always-loaded entries are skipped when a DLC is missing.
-- [ ] Does a sublevel that unloads and loads again recreate its placed actors with the same path and fresh state? Expected yes (engine behaviour); placed trash or ruins may then come back unless the game hides them from the save.
-- [ ] Two clients with different DLC sets: which host entities stay unbound? Check the registry's "not found locally" log line.
-- [ ] Are the startup singleton names (`GlobalGameEventManager_2147481111`) the same on two machines? Expected no, as soon as anything else creates objects earlier.
+- [ ] **Probe: the full level set on both machines.** In a session, dump every `UWorld.StreamingLevels` entry with its package, class, `bShouldBeLoaded`, `bShouldBeVisible` and whether its level is loaded, on host and client, and diff them. Settles risk 2, whether unload requests on always-loaded levels hide them (risk 4), and what `CarWash_ruined`, `Electricity_Broken` and `GSS_Prologue` look like once built over.
+- [ ] **Trace: building upgrade.** Upgrade the gas station on the PC. Watch `AInteractableActor:SetActorLevel`, `LoadMaps`, `UnloadMaps`, `PerformUpgradeActions`, `UBiomsFunctionLibrary:GetRelevantUpgradeMaps`, `GameplayStatics:LoadStreamLevel`. Do the native loads go through `LoadStreamLevel`?
+- [ ] **Trace: save load.** Continue a save from the menu. Watch `GSSGameInstance:InitLoadGame`, `LoadMaps`, `CheckLevelsVisibility`, `CacheStreamingLevelsNames`, `OnLoadGameProgressUpdated`, `OnMapsLoaded`, every `LoadStreamLevel`.
+- [ ] **Trace: decoration camera.** Open the decoration screen, preview, buy and hide a decoration. Watch `ADecorationCamera:LoadDecorationLevel`, `UnloadDecorationLevel`, `UnloadCollidingLevels`, `ShowActorsOnLevelVisible`, `IsDecorationShown`. Shows whether hiding unloads a level or hides its actors.
+- [ ] **Trace: DLC section toggle** (DLC owners only, deferred). Close and reopen a DLC section on the PC; watch `DLCManagerSubsystem:ActivateDLC` / `DeactivateDLC` and whether its always-loaded levels change.
+- [ ] Does a sublevel that unloads and loads again bring back trash, cards or ruins the save had removed (risk 5)?
+- [ ] Are the host's and client's logs from the same PC? The 189 of 189 matches prove stable names across processes and saves; two PCs should give the same result, since names come from the cooked packages.
 
 ## Doors, levers and switches
 
@@ -240,9 +270,12 @@ One table (`game/building/ToggleTable.cpp`, the rows above) and one module, unde
 
 ## Sources
 
-- Headers: `research/dumps/build-22000268-full/CXXHeaderDump/GSS2.hpp` (`AGSSWorldSettings`, `AGSS2GameMode`, `UGSSGameInstance`, `AInteractableActor`, `AGSSGameState`, `UGSSSaveGame`, `UDLCManagerSubsystem`), `GSS2_enums.hpp` (`EDLCName`), `DemoMapka.hpp`, `Logic_Main.hpp`
-- Object dumps: `research/dumps/build-22000268-full/UE4SS_ObjectDump.txt` (World, Level, LevelStreaming objects and `:PersistentLevel.` actor paths), compared with `research/dumps/build-22000268/UE4SS_ObjectDump.txt`
-- Bytecode: `research/dumps/build-22000268-full/bytecode/` (`DemoMapka_C`, `GSSGameState_BP_C`, `DecorationCamera_BP_C`, `UpgradeDecorationCamera_BP_C`, `Event_PromotionActivateParent_C`, `DarkPortal_BP_C`, `PC_OpenCloseDLC_C`, `WBP_CampersStatus_C`)
-- Actor CSV: `research/dumps/build-22000268-full/*-ue4ss_actor_data.csv` has class, transform and meshes but no object names, so it can't tell placed from spawned actors
-- Mod: `mod/GSSCoop/src/game/engine/EntityRegistry.cpp`, `mod/GSSCoop/src/game/SyncSystems.cpp`, `mod/GSSCoop/src/game/building/ToggleShare.cpp`, `ToggleTable.cpp`
+- Persistent level: `research/extracted/Game/DriveableCar_basic/Maps/DemoMapka.json` (`tools/AssetExport`; `LevelStreamingAlwaysLoaded` and `LevelStreamingDynamic` exports with `WorldAsset` and `PackageNameToLoad`, `DecorationCamera_BP_C` properties), `DemoMapka.bp.txt` (level script). Pak file list from `AssetExport --list .umap` and `--list .uasset`.
+- Quests: `research/extracted/Game/Quests/MainQuestLine/` (`MainGame_Q_01_O_01_EnterGasStation`, `MainGame_Q_69_O_01_FindSewerEntrance`, `MainGame_Q_70_O_01_GetToTheCore` for quest zone levels; Q01, Q02, Q36, Q37, Q79 for the empty level actions), `research/extracted/TUTORIAL-SUMMARY.md`.
+- Headers: `research/dumps/build-22000268-full/CXXHeaderDump/GSS2.hpp` (`AGSSWorldSettings`, `AGSS2GameMode`, `UGSSGameInstance`, `AInteractableActor`, `AGSSGameState`, `ADecorationCamera`, `FEventMaps`, `UEnterQuestZoneObjective`, `ALotteryMachine`, `UFeatureUpgrade`, `ULoadLevelGameAction`, `UDLCManagerSubsystem`), `GSS2_enums.hpp` (`EDLCName`)
+- Object dumps: `research/dumps/build-22000268-full/UE4SS_ObjectDump.txt` and `research/dumps/build-22000268/UE4SS_ObjectDump.txt` (`World` and `Level` objects, `:PersistentLevel.` actor paths, `_CAT_` child actors)
+- Bytecode: `research/dumps/build-22000268-full/bytecode/` (every caller of `LoadStreamLevel`, `UnloadStreamLevel` and `OpenLevel` listed under "What streams at runtime")
+- Actor CSV: `research/dumps/build-22000268-full/*-ue4ss_actor_data.csv` (class, transform and meshes, no object names)
+- Mod logs: `GSSCoop/logs/gsscoop-client-20261213-*.log` and `-20261214-*.log` (`[entities] N of N host entities matched to local actors`, `sublevel ... like the host's`)
+- Mod: `mod/GSSCoop/src/game/engine/EntityRegistry.cpp`, `game/SyncSystems.cpp`, `game/building/LevelStreams.cpp`, `BuildingShare.cpp`, `ToggleShare.cpp`, `ToggleTable.cpp`, `game/items/CollectibleShare.cpp`, `game/quests/KeyPickupShare.cpp`, `game/customers/LevelTrunks.cpp`, `core/sync/BuildingSync.h`
 - Doors and levers: traces `2026-12-01_pc-order-and-delivery.log`, `2026-12-03_products-truck-arrival-exit.log`, `2026-12-01_close-station-sign.log`; bytecode `OpenMagazine_C`, `GarageDoor_AnimBP_C`, `MagazineDoor_BP_C`, `OpenGasStation_C`, `CarWashLever_BP_C`, `GenericLever_BP_C`, `Sewer*_BP_C`, `GoToMagazine_C`, `Event_Thief_C`, `BP_ToiletDoor_C`; headers `OpenMagazine.hpp`, `MagazineDoor_BP.hpp`, `MagazineDoor_Base_BP.hpp`, `GSS2.hpp` (`ADoor`, `ASwitch`, `AInteractableBuilding`, `FSavedDoor`, `FSavedSwitch`)
