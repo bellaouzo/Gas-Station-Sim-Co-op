@@ -133,7 +133,7 @@ Current as of protocol 46. Everything is on by default; see [Switches](#switches
 - **Customers and their cars:** the host's game spawns them and everyone sees the same ones. Any player can serve them at a register, pump, car wash or garage lift; the host pays once.
 - **Money:** one wallet. Payments and pump tips show their popup on every screen.
 - **Loans:** take or pay one back on any PC. The deadline runs on the host, and the loan biker's visit plays for everyone.
-- **Stats:** the station's totals and PC charts are the host's. Your own checkouts and fills count in your own stats and achievements, and toward the host's challenges.
+- **Stats:** the station's totals and PC charts are the host's, and every player's sales and orders count in them. Your own checkouts and fills count in your own stats and achievements, and toward the host's challenges.
 - **Trunks:** each trunk is looted once, by whoever gets there first. A failed lockpick sets off the alarm for everyone.
 - **Events:** sandstorms, tourist buses, Dennis the graffiti artist and Elvis's night walk come from the host's game.
 - **Lottery machine:** one round at a time; anyone can press its buttons, and the stake and payout happen once.
@@ -187,7 +187,6 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 
 - **Some tool effects:** the broom pushing loose trash, the jerry can filling a customer's car, and which sticker designs each player has bought.
 - **The airport fuel tank** and its orders.
-- **A client's spending in the PC charts.** It counts in the host's totals but not its charts.
 - **Clients' stats and achievements in saves.** Each player's spot, tools and trunk cards are kept with the host's world, but personal stats and achievements stay on each player's own PC. A pallet you were carrying isn't given back; its goods go to the warehouse.
 - **Towy (DLC).** Only the seat and the pose sync, untested. DLC content in general isn't synced.
 
