@@ -54,10 +54,11 @@ TEST(config_reads_readable_switches)
     ini_write(path, L"Sharing", L"ShareMoney", "off");
     ini_write(path, L"Sharing", L"ShareItems", "off");
     ini_write(path, L"Screen", L"ShowNameTags", "no");
+    ini_write(path, L"Screen", L"ShowChat", "off");
     ini_write(path, L"Debug", L"ExtraLogging", "shelves, locks");
     ini_write(path, L"Sharing", L"ShareTime", "nonsense"); // falls back to the default
     const Config c = load_or_create_config(path);
-    CHECK(!c.share_money && !c.share_items && !c.name_tags && c.sync_time);
+    CHECK(!c.share_money && !c.share_items && !c.name_tags && !c.show_chat && c.sync_time);
     CHECK_EQ(c.extra_logging, std::string("shelves, locks"));
 }
 
@@ -85,6 +86,20 @@ TEST(config_old_file_is_moved_to_the_new_layout)
 
     const Config again = load_or_create_config(path); // already new: left alone
     CHECK(!again.migrated && !again.share_money);
+}
+
+TEST(config_reads_colour_and_character)
+{
+    const auto path = fresh_dir("look") / "GSSCoop.ini";
+    const Config fresh = load_or_create_config(path);
+    CHECK_EQ(fresh.colour, std::string("Auto"));
+    CHECK_EQ(fresh.character, std::string("Auto"));
+    CHECK_EQ(ini_string(path, L"Player", L"Colour", ""), std::string("Auto"));
+    ini_write(path, L"Player", L"Colour", "Teal");
+    ini_write(path, L"Player", L"Character", "Top");
+    const Config c = load_or_create_config(path);
+    CHECK_EQ(c.colour, std::string("Teal"));
+    CHECK_EQ(c.character, std::string("Top"));
 }
 
 TEST(config_shown_name_falls_back_to_steam)

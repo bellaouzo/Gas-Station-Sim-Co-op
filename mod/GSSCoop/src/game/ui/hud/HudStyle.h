@@ -72,22 +72,12 @@ constexpr Color toast_color(core::ToastKind kind)
     }
 }
 
-constexpr Color player_color(core::PlayerId id)
-{
-    switch (id)
-    {
-    case 1:
-        return k_orange;
-    case 2:
-        return hex(0x38BDF8FF);
-    case 3:
-        return hex(0xF472B6FF);
-    case 4:
-        return hex(0xA3E635FF);
-    default:
-        return k_text_3;
-    }
-}
+// The colour the player chose, or the one the host gave them (StyleShare); until the host says, one by id.
+// Game thread only.
+Color player_color(core::PlayerId id);
+// nullopt goes back to the colour by id.
+void set_player_color(core::PlayerId id, std::optional<std::uint32_t> rgb);
+void clear_player_colors();
 
 struct PingQuality
 {

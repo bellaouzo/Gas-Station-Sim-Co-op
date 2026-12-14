@@ -52,6 +52,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CapsuleOverlap.cpp
     src/core/sync/CarJumps.cpp
     src/core/sync/CarWashSync.cpp
+    src/core/sync/ChatSync.cpp
     src/core/sync/ChartSync.cpp
     src/core/sync/CheckoutFeed.cpp
     src/core/sync/CheckoutView.cpp
@@ -95,6 +96,7 @@ add_library(${TARGET} SHARED
     src/core/sync/NozzleTable.cpp
     src/core/sync/PlacementSync.cpp
     src/core/sync/PlayerDecalSync.cpp
+    src/core/sync/PlayerStyles.cpp
     src/core/sync/PurchaseRefusal.cpp
     src/core/sync/PuppetLookPick.cpp
     src/core/sync/QuestSync.cpp
@@ -119,6 +121,7 @@ add_library(${TARGET} SHARED
     src/core/sync/PopularitySync.cpp
     src/core/sync/BodyAnimPick.cpp
     src/core/sync/Gestures.cpp
+    src/core/sync/Markers.cpp
     src/core/sync/ToolHold.cpp
     src/core/sync/ToolMenu.cpp
     src/core/sync/ToolSync.cpp
@@ -338,11 +341,15 @@ add_library(${TARGET} SHARED
     src/game/players/BodyAnims.cpp
     src/game/players/GestureShare.cpp
     src/game/players/LocalPlayer.cpp
+    src/game/players/LookTrace.cpp
+    src/game/players/MarkerShare.cpp
     src/game/players/PuppetCollision.cpp
     src/game/players/PuppetGestures.cpp
     src/game/players/PuppetLooks.cpp
     src/game/players/PuppetManager.cpp
     src/game/players/PuppetSeat.cpp
+    src/game/players/PuppetTint.cpp
+    src/game/players/StyleShare.cpp
 
     src/game/quests/ChallengeShare.cpp
     src/game/quests/Challenges.cpp
@@ -443,6 +450,7 @@ add_library(${TARGET} SHARED
     src/game/ui/HostToolsSide.cpp
     src/game/ui/HostToolsStyle.cpp
     src/game/ui/KeysMenu.cpp
+    src/game/ui/LookMenu.cpp
     src/game/ui/MainMenuButtons.cpp
     src/game/ui/MenuStyle.cpp
     src/game/ui/MenuWidgets.cpp
@@ -450,11 +458,18 @@ add_library(${TARGET} SHARED
     src/game/ui/SessionUi.cpp
     src/game/ui/WorldsMenu.cpp
 
+    src/game/ui/chat/ChatBox.cpp
+    src/game/ui/chat/ChatShare.cpp
+
+    src/game/ui/hud/ChatPanel.cpp
     src/game/ui/hud/HudCanvas.cpp
     src/game/ui/hud/HudIcons.cpp
+    src/game/ui/hud/MarkerTags.cpp
+    src/game/ui/hud/HudStyle.cpp
     src/game/ui/hud/NameTags.cpp
     src/game/ui/hud/Overlay.cpp
     src/game/ui/hud/PlayerList.cpp
+    src/game/ui/hud/ScreenEdge.cpp
     src/game/ui/hud/SideNotifications.cpp
     src/game/ui/hud/StatusBar.cpp
     src/game/ui/hud/ToastStack.cpp
@@ -472,10 +487,10 @@ add_library(${TARGET} SHARED
 # without optimization, which takes about half as long; releases are always GSSCoop.
 get_target_property(_coop_sources ${TARGET} SOURCES)
 add_library(${TARGET}Fast SHARED EXCLUDE_FROM_ALL ${_coop_sources})
-# Unoptimized, the Message variant's code needs more sections than an object file holds by default.
-target_compile_options(${TARGET}Fast PRIVATE /bigobj)
 
 foreach(_coop_target ${TARGET} ${TARGET}Fast)
+    # The Message variant's code needs more sections than an object file holds by default.
+    target_compile_options(${_coop_target} PRIVATE /bigobj)
     target_include_directories(${_coop_target} PRIVATE
         src
         "${PROJECT_SOURCE_DIR}/external/enet/include"

@@ -2,6 +2,7 @@
 
 #include "common/Ini.h"
 #include "core/session/NetStats.h"
+#include "core/sync/PlayerStyles.h"
 #include "platform/KeyBinds.h"
 
 #include <algorithm>
@@ -103,6 +104,7 @@ void CoopPanel::render_settings(const UiSnapshot& snap)
     {
         m_bridge.push(cmd::SetName{m_name.data()});
     }
+    render_style(snap);
 
     const int current = transport_index(snap.transport);
     ImGui::BeginDisabled(snap.in_session);
@@ -139,6 +141,53 @@ void CoopPanel::render_settings(const UiSnapshot& snap)
         m_bridge.push(cmd::SetRoomCode{m_room.data()});
     }
     ImGui::EndDisabled();
+}
+
+void CoopPanel::render_style(const UiSnapshot& snap)
+{
+    const std::uint8_t colour = core::colour_from_name(snap.colour).value_or(core::k_style_auto);
+    if (ImGui::RadioButton("Auto##colour", colour == core::k_style_auto) && colour != core::k_style_auto)
+    {
+        m_bridge.push(cmd::SetColour{"Auto"});
+    }
+    for (std::size_t i = 0; i < core::k_palette.size(); ++i)
+    {
+        const auto& entry = core::k_palette[i];
+        const ImVec4 rgb(static_cast<float>((entry.rgb >> 16) & 0xFF) / 255.f,
+                         static_cast<float>((entry.rgb >> 8) & 0xFF) / 255.f,
+                         static_cast<float>(entry.rgb & 0xFF) / 255.f, 1.f);
+        ImGui::SameLine();
+        if (ImGui::ColorButton(entry.name, rgb, ImGuiColorEditFlags_NoTooltip) && colour != i + 1)
+        {
+            m_bridge.push(cmd::SetColour{entry.name});
+        }
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip("%s", entry.name);
+        }
+        if (colour == i + 1)
+        {
+            const ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
+            ImGui::GetWindowDrawList()->AddRect(ImVec2(lo.x - 2.f, lo.y - 2.f), ImVec2(hi.x + 2.f, hi.y + 2.f),
+                                                IM_COL32(255, 255, 255, 255), 0.f, 0, 2.f);
+        }
+    }
+    ImGui::SameLine();
+    ImGui::Text("Colour: %s", core::colour_name(colour));
+
+    const std::uint8_t body = core::body_from_name(snap.character).value_or(core::k_style_auto);
+    if (ImGui::BeginCombo("Character", body == core::k_style_auto ? "Auto" : core::body_label(body)))
+    {
+        for (std::uint8_t i = 0; i <= core::k_body_count; ++i)
+        {
+            if (ImGui::Selectable(i == core::k_style_auto ? "Auto" : core::body_label(i), i == body) && i != body)
+            {
+                m_bridge.push(cmd::SetCharacter{core::body_name(i)});
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::TextDisabled("How the other players see you. Changes work at once, in a session too.");
 }
 
 void CoopPanel::render_actions(const UiSnapshot& snap)

@@ -201,7 +201,12 @@ void CoopController::request_action(core::ActionId action, core::NetId entity, c
 void CoopController::handle_keys(double now)
 {
     using platform::KeyAction;
-    for (const auto action : m_keys.tick(now))
+    auto actions = m_keys.tick(now);
+    if (m_sync.chat().box_open())
+    {
+        actions.clear(); // the keys are being typed into the chat box
+    }
+    for (const auto action : actions)
     {
         switch (action)
         {
@@ -215,6 +220,12 @@ void CoopController::handle_keys(double now)
             m_dump_requested = true;
             break;
         case KeyAction::PlayerList:
+            break;
+        case KeyAction::Mark:
+            m_sync.request_marker();
+            break;
+        case KeyAction::Chat:
+            m_sync.chat().request_open(m_keys.binds()[KeyAction::Chat]);
             break;
         }
     }
@@ -539,6 +550,16 @@ void CoopController::handle_commands(double now)
                     m_config.player_name = c.name;
                     save(L"Player", L"Name", c.name);
                 }
+                else if constexpr (std::is_same_v<T, cmd::SetColour>)
+                {
+                    m_config.colour = c.name;
+                    save(L"Player", L"Colour", c.name);
+                }
+                else if constexpr (std::is_same_v<T, cmd::SetCharacter>)
+                {
+                    m_config.character = c.name;
+                    save(L"Player", L"Character", c.name);
+                }
                 else if constexpr (std::is_same_v<T, cmd::SetJoinAddress>)
                 {
                     m_config.join_address = c.address;
@@ -601,6 +622,9 @@ void CoopController::update_ui(double now)
         status.room_code = host ? m_host_code : std::string{};
         view.players = m_session->players();
         view.name_tags = m_sync.name_tags();
+        view.markers = m_sync.markers(now);
+        view.chat = m_sync.chat().lines(now);
+        view.chat_open = m_sync.chat().box_open();
     }
     else if (now < m_end_notice_until)
     {
@@ -633,6 +657,8 @@ void CoopController::update_ui(double now)
     }
     UiSnapshot settings;
     settings.player_name = m_config.player_name;
+    settings.colour = m_config.colour;
+    settings.character = m_config.character;
     settings.join_address = m_config.join_address;
     settings.room_code = m_config.room_code;
     settings.transport = m_config.transport;

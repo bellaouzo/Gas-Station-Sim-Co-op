@@ -12,6 +12,7 @@
 #include "game/players/PuppetSeat.h"
 #include "game/ui/hud/HudFrame.h"
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -46,6 +47,10 @@ class PuppetManager
     // stands it up again where the player's transform says.
     void seat(core::PlayerId id, RC::Unreal::UObject* vehicle);
 
+    // The character the player chose (core::k_bodies, 0 for the one picked by id) and the colour for its top
+    // (0xRRGGBB, none for the model's own). A new character respawns the puppet. Players not added are skipped.
+    void set_style(core::PlayerId id, std::uint8_t body, std::optional<std::uint32_t> tint);
+
     // Spawns missing puppets, then moves each one to its interpolated pose. local_pawn is only used
     // to put the puppet's feet where the remote player's capsule stands.
     void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* local_pawn, double now);
@@ -78,6 +83,9 @@ class PuppetManager
     {
         std::string name;
         std::string look; // character class path, empty until picked
+        std::uint8_t body{};
+        std::optional<std::uint32_t> tint;
+        bool tinted{}; // the tint is on the spawned character, or there is none to put on
         core::Interpolator interp;
         RC::Unreal::FWeakObjectPtr actor;
         double next_spawn_attempt{};
@@ -101,6 +109,9 @@ class PuppetManager
 
     RC::Unreal::UObject* spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose,
                                double now);
+    // The chosen character if it is usable, else the one picked by id; empty while the AI manager isn't there.
+    std::string pick_look(core::PlayerId id, const Puppet& p, double now);
+    void apply_tint(RC::Unreal::UObject* actor, core::PlayerId id, Puppet& p);
     RC::Unreal::UObject* spawn_character(RC::Unreal::UWorld* world, Puppet& p, const core::Pose& pose);
     RC::Unreal::UObject* spawn_cube(RC::Unreal::UWorld* world, const core::Pose& pose);
     void animate(RC::Unreal::UObject* actor, Puppet& p, const core::Pose& pose, double now);

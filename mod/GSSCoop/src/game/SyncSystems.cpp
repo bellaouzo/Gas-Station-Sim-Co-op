@@ -114,6 +114,10 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_items, [](const Config& c) { return c.share_items; }, false},
         {&m_tools, [](const Config& c) { return c.share_items; }, false},
         {&m_gestures, [](const Config& c) { return c.sync_players; }, false},
+        {&m_markers, [](const Config& c) { return c.sync_players; }, false},
+        // Colours also mark players in the HUD, so they go with ShowOtherPlayers off too.
+        {&m_styles, [](const Config&) { return true; }, false},
+        {&m_chat, [](const Config&) { return true; }, false},
         // Replicas only replace customers the client no longer spawns itself.
         {&m_customers, [](const Config& c) { return c.share_customers; }, false},
         // Joiners get the cars' states after CustomerShare has sent the cars.

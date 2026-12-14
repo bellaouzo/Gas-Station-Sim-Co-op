@@ -9,6 +9,9 @@ constexpr KeyChord k_f6{0x75};
 constexpr KeyChord k_f8{0x77};
 constexpr KeyChord k_left_alt{0xA4};
 constexpr KeyChord k_shift_f6{0x75, false, true, false};
+constexpr KeyChord k_middle_mouse{0x04};
+// T and Enter are the game's (tips, menus).
+constexpr KeyChord k_y{'Y'};
 
 constexpr std::array<KeyActionInfo, k_key_action_count> k_actions{{
     {KeyAction::Host, L"Host", "Host", "Start hosting your game. Press again to end the session.", k_f6, false},
@@ -18,6 +21,10 @@ constexpr std::array<KeyActionInfo, k_key_action_count> k_actions{{
      true},
     {KeyAction::WriteState, L"WriteState", "Write state to log",
      "Write the session's state to the log, for bug reports.", k_shift_f6, false},
+    {KeyAction::Mark, L"Mark", "Place marker",
+     "Put a marker on what you look at for every player to see. Look at nothing nearby to take it away.",
+     k_middle_mouse, false},
+    {KeyAction::Chat, L"Chat", "Chat", "Type to the other players. Enter sends, Esc cancels.", k_y, false},
 }};
 
 } // namespace

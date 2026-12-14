@@ -58,6 +58,7 @@ add_executable(GSSCoopTests
     test_tools.cpp
     test_body_anim_pick.cpp
     test_gestures.cpp
+    test_markers.cpp
     test_nozzle.cpp
     test_vehicles.cpp
     test_wheel_spin.cpp
@@ -70,6 +71,7 @@ add_executable(GSSCoopTests
     test_fuel_order.cpp
     test_fuel_tip.cpp
     test_puppet_looks.cpp
+    test_player_styles.cpp
     test_capsule_overlap.cpp
     test_router.cpp
     test_stock_replica.cpp
@@ -146,6 +148,7 @@ add_executable(GSSCoopTests
     test_key_buy.cpp
     test_key_pickup.cpp
     test_collectibles.cpp
+    test_chat.cpp
     test_loan_biker.cpp
     test_semver.cpp
     test_release_list.cpp
@@ -193,6 +196,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/CapsuleOverlap.cpp"
     "${COOP_SRC}/core/sync/CarJumps.cpp"
     "${COOP_SRC}/core/sync/CarWashSync.cpp"
+    "${COOP_SRC}/core/sync/ChatSync.cpp"
     "${COOP_SRC}/core/sync/ChartAdds.cpp"
     "${COOP_SRC}/core/sync/ChartSync.cpp"
     "${COOP_SRC}/core/sync/CheckoutFeed.cpp"
@@ -237,6 +241,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/NozzleTable.cpp"
     "${COOP_SRC}/core/sync/PlacementSync.cpp"
     "${COOP_SRC}/core/sync/PlayerDecalSync.cpp"
+    "${COOP_SRC}/core/sync/PlayerStyles.cpp"
     "${COOP_SRC}/core/sync/PurchaseRefusal.cpp"
     "${COOP_SRC}/core/sync/PuppetLookPick.cpp"
     "${COOP_SRC}/core/sync/ChallengeSync.cpp"
@@ -262,6 +267,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/PopularitySync.cpp"
     "${COOP_SRC}/core/sync/BodyAnimPick.cpp"
     "${COOP_SRC}/core/sync/Gestures.cpp"
+    "${COOP_SRC}/core/sync/Markers.cpp"
     "${COOP_SRC}/core/sync/ToolHold.cpp"
     "${COOP_SRC}/core/sync/ToolMenu.cpp"
     "${COOP_SRC}/core/sync/ToolSync.cpp"

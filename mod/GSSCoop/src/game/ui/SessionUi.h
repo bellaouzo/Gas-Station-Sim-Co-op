@@ -23,6 +23,9 @@ struct SessionView
     core::UiState::Status status; // the player count is filled in from players
     std::vector<core::PlayerView> players;
     std::vector<NameTag> name_tags;
+    std::vector<MarkerTag> markers;
+    std::vector<core::ChatLineView> chat;
+    bool chat_open{};
     bool steam_available{};
     bool can_invite{};
 };

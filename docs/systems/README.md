@@ -15,6 +15,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Customers & AI spawning (incl. trunk loot RNG) | `customers.md` | syncing | Customers & AI |
 | Fuel pumps | `fuel.md` | syncing | Fuel, Pumps & Car Services |
 | Interaction & held items | `interaction.md` | syncing | Shop, Stock & Checkout / Player Presence |
+| Player looks: each player's colour and character | `players.md` | syncing (untested in game) | Player Presence |
 | Money & economy | `money.md` | syncing | Time, Money & Economy |
 | Time of day | `time.md` | syncing | Time, Money & Economy |
 | Desync check: state digests and resync on request | `desync.md` | syncing | Session |

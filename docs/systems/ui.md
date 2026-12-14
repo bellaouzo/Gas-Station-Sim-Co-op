@@ -1,6 +1,6 @@
 # In-game UI
 
-> **Status:** done. All three features ship: the HUD overlay (`game/ui/hud/`), the pause guard (`game/ui/PauseGuard`) and the main menu buttons (`game/ui/MainMenuButtons`, `MenuWidgets`), with the co-op worlds and co-op keys screens. Checked in game on 2026-12-02 with `uispike.lua` (one instance, solo and hosting); text on the menu map is deferred.
+> **Status:** done. All three features ship: the HUD overlay (`game/ui/hud/`), the pause guard (`game/ui/PauseGuard`) and the main menu buttons (`game/ui/MainMenuButtons`, `MenuWidgets`), with the co-op worlds and co-op keys screens. Checked in game on 2026-12-02 with `uispike.lua` (one instance, solo and hosting); text on the menu map is deferred. Text chat (`game/ui/chat/`, section 6) is written but not yet checked in game.
 > **Sources:** dump build `research/dumps/build-22000268` (`CXXHeaderDump/GSS2.hpp`, `Engine.hpp`, `UMG.hpp`, `GSS_NewHUD_BP.hpp`, `MainMenuOverviewWidgetBP.hpp`, `MainMenuContainerWidgetBP.hpp`, `MainButton.hpp`, `InteractableUserWidget.hpp`, `InteractableMenuWidgetBP.hpp`, `IngameMenu*.hpp`, `WBP_SaveSlot.hpp`, `WBP_SaveScreen.hpp`, `BPC_PhotoMode.hpp`; parameter offsets from `UE4SS_ObjectDump.txt`), the player's `Input.ini`, `time.md`.
 
 ## Summary
@@ -310,7 +310,7 @@ The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists 
 
 - **Keyboard keys the game binds:** A, B (`ForceCrashButton`), C, E, F, H, I, L, M, P (photo mode), Q, R, T, V, X, Z, Tab (`CircularMenu`), Enter, Escape, Left Shift, Space Bar, F1 (`HideUI`), F7 (`ReportBug`), the mouse buttons and the wheel.
 - **Movement:** WASD is almost certainly bound through the axis mappings.
-- **Also taken:** F5 and F9 (quick save and load) ignore modifiers. F9 reloads the last save, so a joined client should not have it (`save.md`). F10 is the Windows menu. Tilde is the UE4SS console (`ConsoleEnablerMod`). UE4SS also uses Ctrl+J, Ctrl+H, Ctrl+O, Ctrl+R and Ctrl+Numpad 7/8/9. F6 and F8 are ours, and CoopProbe uses Ctrl or Shift with F2, F3, F4, F6, F8 and F11.
+- **Also taken:** F5 and F9 (quick save and load) ignore modifiers. F9 reloads the last save, so a joined client should not have it (`save.md`). F10 is the Windows menu. Tilde is the UE4SS console (`ConsoleEnablerMod`). UE4SS also uses Ctrl+J, Ctrl+H, Ctrl+O, Ctrl+R and Ctrl+Numpad 7/8/9. F6, F8 and Y (chat) are ours, and CoopProbe uses Ctrl or Shift with F2, F3, F4, F6, F8 and F11.
 - **Free:** G, J, K, N, O, U, Y, Caps Lock, Left Alt, Insert, Home, Page Up, Page Down, and plain F2, F3 and F4 (CoopProbe only uses them with Ctrl or Shift). F12 is Steam's default screenshot key.
 
 **Pick: hold `Left Alt`** for the player list, which is the common "show more info" key and has no game binding. If Alt-Tab clashes are a problem, use `U` or `K` instead.
@@ -321,12 +321,56 @@ The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists 
 
 ### Configurable keys
 
-The co-op keys are read from `[Keys]` in `GSSCoop.ini`: `Host=F6`, `Join=F8`, `PlayerList=LeftAlt`, `WriteState=Shift+F6`.
+The co-op keys are read from `[Keys]` in `GSSCoop.ini`: `Host=F6`, `Join=F8`, `PlayerList=LeftAlt`, `WriteState=Shift+F6`, `Mark=MiddleMouse`, `Chat=Y`.
 
 - **Names** (`platform/KeyNames`): letters, digits, F1 to F12, Numpad0 to Numpad9 and the numpad operators, Insert, Delete, Home, End, PageUp, PageDown, the arrows (Up, Down, Left, Right), Space, Tab, Enter, Backspace, CapsLock, Pause, ScrollLock, Left/Right Shift, Ctrl and Alt, the punctuation keys (Tilde, Minus, Equals, LeftBracket, ...), MiddleMouse, Mouse4 and Mouse5. `Ctrl+`, `Shift+` and `Alt+` go in front. Case and spaces don't matter; `None` turns a key off. Escape and the left and right mouse buttons can't be bound.
 - **Bad names** fall back to the default with one `[GSSCoop/config]` warning each. A file without `[Keys]` gets the commented section appended on start, with the defaults.
 - **Reading:** `CoopKeys` polls `GetAsyncKeyState` once a tick on the game thread, only while the game's window has focus (`platform::KeyPoller`). A press needs exactly the chord's modifiers, so Shift+F6 doesn't also fire F6. This replaced the UE4SS `register_keydown_event` binds, which are fixed once registered.
 - **Known uses** for the clash warning: the game's bound keys above (W, A, S, D, B, C, E, F, H, I, L, M, P, Q, R, T, V, X, Z, Tab, Enter, Space, Left Shift, F1, F5, F7, F9), F10 (Windows), F12 (Steam screenshots), Tilde (the UE4SS console), and UE4SS's Ctrl+O, Ctrl+J, Ctrl+H, Ctrl+R and Ctrl+Numpad 7/8/9. The game's keys count with any modifiers held (seen for F5 and F9, assumed for the rest); UE4SS's only with exactly Ctrl.
+
+## 5. Markers
+
+A player looks at something and presses `Mark` (middle mouse by default); every player sees a marker there for 8 s in that player's colour, with what it is on, their name and the distance. Each player has one; a new one replaces it, and pressing while looking at nothing within 60 m takes it away. Off with `[Sharing] ShowOtherPlayers=off`.
+
+- **Where it lands** (`game/players/LookTrace`): `KismetSystemLibrary:LineTraceSingle` from the camera (`PlayerCameraManager:GetCameraLocation` and `GetCameraRotation`), 6000 units ahead, on the Visibility channel, ignoring the pawn (`bIgnoreSelf`), its `HandleActor` and, while driving, the vehicle. The impact point and actor come from the raw `FHitResult` (0x88 bytes; `Distance` 0x08, `ImpactPoint` 0x18, `Actor` 0x68). A second trace on the Camera channel picks up customers and workers, whose capsules the Visibility trace may pass through (the engine's default Pawn and CharacterMesh profiles ignore Visibility); it wins only when it is nearer and hits a person. Nothing happens while the controller shows the mouse cursor (`bShowMouseCursor`: menus, the shop computer).
+- **Label** (`core::marker_target`, pure): from the hit actor's class chain, else the actors it is attached to (up to 3 deep, so a car door gives Car). Trash bin (`TrashBin`), Trash (`TrashItemBase`, `00_TrashItem_C`), Pump (`FuelStation`, `FuelPistolBase`), Register (`CashShop`), Car wash (`CarWashStation`), Car (`WheeledVehicle`), Worker (`Employee_Base_C`) or Customer (`AICharacterBase`), Box (`ItemBox`), Shelf with its goods from the stand's own name (`BigStandSoftDrinks_lvl1_C` is "Shelf: Soft drinks"), a product by its base class (`FoodBase` is "Food", `SoftDrink` "Soft drink", ...), Car part (`VehiclePart`), else a plain spot. Puppets are plain spots.
+- **Wire:** `PlayerMarker` (12, reliable, both ways: `u8 sender`, `Vec3 pos`, `u8 kind` 0 to 12, `str detail` up to 32 printable ASCII) and `MarkerClear` (13, `u8 sender`). A client sends to the host with sender 0; the host checks it, sets sender and passes it to everyone else. The host's own go out the same way with its id.
+- **Rate and checks:** a player sends at most one every 0.5 s (`core::MarkerGate`). The host takes at most one per player every 0.3 s, and drops a marker more than 75 m (reach plus 15 m) from where that player's last transform put them; both are logged.
+- **HUD** (`game/ui/hud/MarkerTags`, `ScreenEdge`): a diamond pin that pops in with a pulse ring, a stem and a box with the label (16 px) over the name and distance (13 px); the last second fades out. Off screen or behind, a chip on the edge of the safe area with a chevron, as for name tags. Drawn under the name tags; `[Screen] ShowHud=off` hides them, `ShowNameTags` does not.
+- **Sound:** `GSS_UI_OBJECTIVE_SWITCH_SFX_001` through `GameplayStatics:PlaySound2D` at 0.8 volume, for every marker placed. If it can't load or play, one warning and markers stay silent.
+- **Log** (`[GSSCoop/players]`): `this player marks Pump at (x, y, z) (FuelStation_Bp_C_3)`, `player 2 marks Shelf: Soft drinks at (...)`, `this player took its marker away (nothing in reach)`, and the host's `player 2's marker ... is out of its reach; not passed on`.
+- *Unverified in game:* which channel stops at customers and shelf products, the camera manager calls, the sound, and the class names of drug and other `Consumables` products (labelled "Product").
+
+## 6. Chat
+
+Press the Chat key (`Y`; `T` is the game's `Tip` and Enter its menus' `Enter`), type a line, Enter sends and Esc cancels. `[Screen] ShowChat=off` hides the panel and the key for that player; a host with it off still passes lines on.
+
+### Wire
+
+`ChatSay` (8, client to host), `ChatLine` (9, host to clients), `ChatRefused` (11, host to one client). The host runs every line through `core::clean_chat_text` (valid UTF-8, no control or text direction characters, single spaces, at most 200 bytes) and `core::ChatRateLimit` (a burst of 4, then one every 1.5 s per player), then sends `ChatLine` with the sender's id to every client, the sender included. Its own lines go the same way. A client shows its line only when it comes back, so every screen has the same lines in the same order. A refused line gets `ChatRefused` and a grey notice on the sender's screen.
+
+Join and leave lines aren't sent: each machine diffs `Session::players()` twice a second (`core::ChatRoster`).
+
+### Taking the keyboard
+
+The game has no text box to borrow, and `UUserWidget` is abstract, so `ChatBox` puts a UMG `EditableTextBox` into the game's own HUD widget: `AGSS_NewHud.PlayerOverlayRef` (`GSS_PlayerOverlay_WBP_C`), whose `WidgetTree.RootWidget` is a `CanvasPanel` (`CanvasPanel_16` in the object dump). `AddChildToCanvas` gives a `CanvasPanelSlot`, anchored bottom left.
+
+- **Input:** `WidgetBlueprintLibrary.SetInputMode_UIOnlyEx(PC, box, DoNotLock)`. UI-only sets the game viewport to ignore input, so no key or mouse reaches the pawn or the HUD's `OnEscapeDown`, and the viewport losing focus flushes held keys (no walking on). `SetInputMode_GameOnly` gives it back, which is what `GSS_NewHUD_BP` itself calls on `BeginPlay`.
+- **Keys:** Enter and Escape are polled (`GetAsyncKeyState`, own window focused). On Enter the text is read once (`GetText`, `Conv_TextToString`) and the box is collapsed; the input goes back only once Enter and Escape are both up, so their release doesn't reach the game. The box opens when the Chat key is let go, so its letter isn't typed. `ClearKeyboardFocusOnCommit` is off so Enter doesn't drop the focus first.
+- **Never over a menu:** it won't open while `PC.bShowMouseCursor` is set or `AGSS_NewHud.FocusedWidgets` isn't empty (the pause menu, the PC and the other screens), or while the overlay is hidden. If one of those happens while typing, or the box loses keyboard focus (a click outside it), it closes; the game mode is only given back when no game menu has taken the input.
+- **Other co-op keys** are ignored while the box is open, since they would fire on typed letters.
+- **Placement:** the HUD panel works in 1080p pixels scaled by `max(0.75, height / 1080)`; the slot is in Slate units, so its position and size are divided by `WidgetLayoutLibrary.GetViewportScale`, using `GetViewportSize` for the height. Both sit `k_chat_box_bottom` (240) above the bottom edge, 24 from the left.
+
+### Panel
+
+`hud/ChatPanel` draws on the HUD canvas, above the box: one dark row per line, the sender's name in `player_color(id)`, notices in grey, word-wrapped to 560. Closed, the newest 6 lines show for 12 s and fade over the last 2; open, the last 12 show in full (`core::ChatLog`, 50 kept).
+
+### Runtime checks
+
+- The overlay's root really is a `CanvasPanel` at run time (else one `[GSSCoop/chat]` error and the box stays off; lines still show).
+- Focus: whether `HasKeyboardFocus` or `HasFocusedDescendants` turns true on the box a frame after it opens; if neither does, losing focus never closes it.
+- The box and the panel line up at 1080p and at other heights.
+- Alt-Tab while typing: whether Slate gives the focus back to the box.
 
 ## Probe: uispike.lua
 

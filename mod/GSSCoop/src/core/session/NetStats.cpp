@@ -37,6 +37,10 @@ const char* known_name(MsgType type)
         return "EntitiesSynced";
     case MsgType::EconomyAdd:
         return "EconomyAdd";
+    case MsgType::StyleChoice:
+        return "StyleChoice";
+    case MsgType::PlayerStyles:
+        return "PlayerStyles";
     case MsgType::MoneyState:
         return "MoneyState";
     case MsgType::MoneyDelta:
@@ -185,6 +189,16 @@ const char* known_name(MsgType type)
         return "ElvisGone";
     case MsgType::PlayerGesture:
         return "PlayerGesture";
+    case MsgType::PlayerMarker:
+        return "PlayerMarker";
+    case MsgType::MarkerClear:
+        return "MarkerClear";
+    case MsgType::ChatSay:
+        return "ChatSay";
+    case MsgType::ChatLine:
+        return "ChatLine";
+    case MsgType::ChatRefused:
+        return "ChatRefused";
     case MsgType::ThiefLoot:
         return "ThiefLoot";
     case MsgType::QuestState:

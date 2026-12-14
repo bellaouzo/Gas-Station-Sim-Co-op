@@ -20,6 +20,10 @@ void style_code_box(RC::Unreal::UObject* text_box, RC::Unreal::UObject* template
 // A text box in tree styled like style_code_box, with a hint and a minimum width; null if it can't be made.
 RC::Unreal::UObject* make_text_box(RC::Unreal::UObject* tree, RC::Unreal::UObject* template_button, const wchar_t* hint,
                                    float width);
+// A text box drawn like the HUD's panels: their dark fill and white text in its own font at font_size.
+void style_hud_text_box(RC::Unreal::UObject* text_box, int font_size);
+// A new widget of the class (a /Script/UMG path) owned by tree; null if it can't be made.
+RC::Unreal::UObject* make_widget(RC::Unreal::UObject* tree, const wchar_t* class_path);
 
 enum class MenuText
 {

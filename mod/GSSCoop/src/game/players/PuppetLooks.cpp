@@ -1,10 +1,12 @@
 #include "PuppetLooks.h"
 
+#include "core/sync/PlayerStyles.h"
 #include "core/sync/PuppetLookPick.h"
 #include "game/engine/Log.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
+#include <algorithm>
 #include <format>
 #include <iterator>
 #include <Unreal/UObject.hpp>
@@ -15,15 +17,6 @@ namespace
 {
 
 using RC::Unreal::UObject;
-
-// Older customer models and the bare base bodies, which the AI manager's lists mostly don't name. Ones the
-// game can spawn are only used when nothing else is left; ones that don't load are skipped.
-constexpr const char* k_candidates[] = {
-    "/Game/Blueprints/AICharacters/Customer_ma_Hoodie01_v01.Customer_ma_Hoodie01_v01_C",
-    "/Game/Blueprints/AICharacters/Customer_fe_Tshirt02_v01.Customer_fe_Tshirt02_v01_C",
-    "/Game/Blueprints/AICharacters/AIHuman_NBM_Male_BP.AIHuman_NBM_Male_BP_C",
-    "/Game/Blueprints/AICharacters/AIHuman_NBM_Female_BP.AIHuman_NBM_Female_BP_C",
-};
 
 // Used only if none of the candidates load: the looks players had before, which customers share.
 constexpr const char* k_fallback[] = {
@@ -48,6 +41,17 @@ std::string PuppetLooks::for_player(core::PlayerId id, ReplicaSpawner& spawner, 
         return {};
     }
     return core::pick_puppet_look(m_usable, m_npc_classes, id);
+}
+
+std::string PuppetLooks::chosen(std::uint8_t body, ReplicaSpawner& spawner, double now)
+{
+    const std::string path = core::body_class(body);
+    if (path.empty() || (!m_ready && !resolve(spawner, now)))
+    {
+        return {};
+    }
+    const bool usable = std::find(m_usable.begin(), m_usable.end(), path) != m_usable.end();
+    return usable && !m_npc_classes.contains(path) ? path : std::string{};
 }
 
 std::vector<std::string> PuppetLooks::player_only_classes(ReplicaSpawner& spawner, double now)
@@ -97,11 +101,13 @@ bool PuppetLooks::resolve(ReplicaSpawner& spawner, double now)
             m_npc_classes.insert(narrow(soft_ptr_path(entries[i])));
         }
     }
-    for (const char* path : k_candidates)
+    // Older customer models and the bare base bodies, which the AI manager's lists mostly don't name. Ones the
+    // game can spawn are only used when nothing else is left; ones that don't load are skipped.
+    for (const auto& body : core::k_bodies)
     {
-        if (spawner.load_class(path))
+        if (spawner.load_class(body.class_path))
         {
-            m_usable.emplace_back(path);
+            m_usable.emplace_back(body.class_path);
         }
     }
     std::size_t free = 0;

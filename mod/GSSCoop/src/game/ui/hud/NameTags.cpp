@@ -2,11 +2,9 @@
 
 #include "HudCanvas.h"
 #include "HudIcons.h"
+#include "ScreenEdge.h"
 
 #include <algorithm>
-#include <cmath>
-#include <format>
-#include <limits>
 #include <map>
 #include <string>
 
@@ -18,53 +16,7 @@ namespace
 using core::Vec3;
 
 constexpr float k_marker_alpha = 0.9f;
-constexpr float k_chevron_room = 13.f;   // chevron (7) plus its gap to the chip (6)
 constexpr float k_activity_range = 20.f; // metres
-
-Vec3 sub(Vec3 a, Vec3 b)
-{
-    return {a.x - b.x, a.y - b.y, a.z - b.z};
-}
-
-float dot(Vec3 a, Vec3 b)
-{
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-Vec3 unit(Vec3 v)
-{
-    const float n = std::sqrt(dot(v, v));
-    return n > 1e-6f ? Vec3{v.x / n, v.y / n, v.z / n} : Vec3{};
-}
-
-Point unit(Point p)
-{
-    const float n = std::hypot(p.x, p.y);
-    return n > 1e-4f ? Point{p.x / n, p.y / n} : Point{0, 1};
-}
-
-struct Camera
-{
-    Vec3 pos, right, up;
-};
-
-// The HUD has no camera accessor, but deprojecting the centre and two edges gives the view axes.
-std::optional<Camera> camera(HudCanvas& canvas, Point screen)
-{
-    const auto centre = canvas.deproject({screen.x / 2, screen.y / 2});
-    const auto right = canvas.deproject({screen.x, screen.y / 2});
-    const auto up = canvas.deproject({screen.x / 2, 0});
-    if (!centre || !right || !up)
-    {
-        return std::nullopt;
-    }
-    const Vec3 f = unit(centre->dir);
-    const auto axis = [&](Vec3 d) {
-        const float along = dot(d, f);
-        return unit(sub(d, {f.x * along, f.y * along, f.z * along}));
-    };
-    return Camera{centre->origin, axis(right->dir), axis(up->dir)};
-}
 
 // Two sizes, not a smooth shrink: the engine draws the glyphs of every new text size again, which
 // stalled a frame for 30 ms or more each time a player walked through one.
@@ -91,11 +43,6 @@ float tag_alpha(float d)
         return 0.35f + 0.65f * (d - 1.5f) / 1.5f;
     }
     return d < 25 ? 1.f : d < 35 ? 1.f - 0.15f * (d - 25) / 10 : 0.85f;
-}
-
-std::string distance_text(float d)
-{
-    return std::format("{} m", std::lround(d));
 }
 
 struct Tag
@@ -191,59 +138,14 @@ void place_tags(HudCanvas& canvas, std::vector<Tag>& tags)
     }
 }
 
-enum class Edge
-{
-    Left,
-    Right,
-    Top,
-    Bottom,
-};
-
-void draw_chevron(HudCanvas& canvas, const Rect& chip, Edge edge, Color c)
-{
-    const float cx = chip.x + chip.w / 2, cy = chip.y + chip.h / 2;
-    Point tip, arm1, arm2;
-    switch (edge)
-    {
-    case Edge::Left:
-        tip = {chip.x - k_chevron_room, cy}, arm1 = {tip.x + 7, cy - 7}, arm2 = {tip.x + 7, cy + 7};
-        break;
-    case Edge::Right:
-        tip = {chip.right() + k_chevron_room, cy}, arm1 = {tip.x - 7, cy - 7}, arm2 = {tip.x - 7, cy + 7};
-        break;
-    case Edge::Top:
-        tip = {cx, chip.y - k_chevron_room}, arm1 = {cx - 7, tip.y + 7}, arm2 = {cx + 7, tip.y + 7};
-        break;
-    case Edge::Bottom:
-        tip = {cx, chip.bottom() + k_chevron_room}, arm1 = {cx - 7, tip.y - 7}, arm2 = {cx + 7, tip.y - 7};
-        break;
-    }
-    canvas.line(arm1, tip, c, 2.5f);
-    canvas.line(tip, arm2, c, 2.5f);
-}
-
 // A chip on the edge of the safe area, where a ray from its centre along dir leaves it.
 void draw_marker(HudCanvas& canvas, const NameTag& tag, Point dir, float dist, const Rect& safe)
 {
     const std::string range = dist >= 0 ? distance_text(dist) : std::string{};
     const float name_w = canvas.measure(tag.name, 14).w;
     const float w = 12 + name_w + (range.empty() ? 0 : 6 + canvas.measure(range, 13).w) + 10, h = 26;
-
-    const Point c{safe.x + safe.w / 2, safe.y + safe.h / 2};
-    constexpr float none = std::numeric_limits<float>::max();
-    const float tx = dir.x > 0 ? (safe.right() - c.x) / dir.x : dir.x < 0 ? (safe.x - c.x) / dir.x : none;
-    const float ty = dir.y > 0 ? (safe.bottom() - c.y) / dir.y : dir.y < 0 ? (safe.y - c.y) / dir.y : none;
-    const Edge edge = tx < ty ? (dir.x > 0 ? Edge::Right : Edge::Left) : (dir.y > 0 ? Edge::Bottom : Edge::Top);
-    const float t = std::min(tx, ty);
-    const Point hit{c.x + dir.x * t, c.y + dir.y * t};
-
-    Rect inner = safe;
-    inner.x += edge == Edge::Left ? k_chevron_room : 0;
-    inner.y += edge == Edge::Top ? k_chevron_room : 0;
-    inner.w -= edge == Edge::Left || edge == Edge::Right ? k_chevron_room : 0;
-    inner.h -= edge == Edge::Top || edge == Edge::Bottom ? k_chevron_room : 0;
-    const Rect chip{std::max(inner.x, std::min(hit.x - w / 2, inner.right() - w)),
-                    std::max(inner.y, std::min(hit.y - h / 2, inner.bottom() - h)), w, h};
+    const EdgeChip at = edge_chip(dir, w, h, safe);
+    const Rect& chip = at.chip;
 
     const Color own = faded(player_color(tag.id), k_marker_alpha);
     canvas.rect(chip, faded(k_panel_tag, k_marker_alpha));
@@ -253,7 +155,7 @@ void draw_marker(HudCanvas& canvas, const NameTag& tag, Point dir, float dist, c
     {
         canvas.text_in_row(range, chip.x + 12 + name_w + 6, chip.y, h, faded(k_text_3, k_marker_alpha), 13);
     }
-    draw_chevron(canvas, chip, edge, own);
+    draw_chevron(canvas, at, own);
 }
 
 std::optional<int> ping_of(const std::vector<core::PlayerView>& players, core::PlayerId id)
@@ -271,8 +173,8 @@ void draw_name_tags(HudCanvas& canvas, const HudIcons& icons, const std::vector<
     {
         return;
     }
-    const auto cam = camera(canvas, screen);
-    const Rect safe{48, 96, screen.x - 96, screen.y - 168};
+    const auto view = view_axes(canvas, screen);
+    const Rect safe = hud_safe_area(screen);
     std::vector<Tag> shown;
     struct Offscreen
     {
@@ -284,24 +186,17 @@ void draw_name_tags(HudCanvas& canvas, const HudIcons& icons, const std::vector<
     for (const auto& tag : tags)
     {
         const Vec3 head{tag.x, tag.y, tag.z};
-        const Vec3 rel = cam ? sub(head, cam->pos) : Vec3{};
-        const float dist = cam ? std::sqrt(dot(rel, rel)) / 100 : -1.f;
+        const float dist = distance_m(view, head);
         const auto p = canvas.project(head);
-        if (p && p->x >= safe.x && p->x <= safe.right() && p->y >= safe.y && p->y <= safe.bottom())
+        if (p && inside(safe, *p))
         {
             Tag shown_tag{&tag, *p, dist, ping_of(players, tag.id)};
             shown_tag.scale = tag_scale(tag.id, std::max(dist, 0.f));
             shown.push_back(std::move(shown_tag));
         }
-        else if (p)
+        else if (const auto dir = edge_direction(p, view, head, screen))
         {
-            markers.push_back({&tag, unit(Point{p->x - screen.x / 2, p->y - screen.y / 2}), dist});
-        }
-        else if (cam)
-        {
-            Point dir = unit(Point{dot(rel, cam->right), -dot(rel, cam->up)});
-            dir.y = std::max(dir.y, 0.35f); // behind you reads as below, not above
-            markers.push_back({&tag, unit(dir), dist});
+            markers.push_back({&tag, *dir, dist});
         }
     }
     place_tags(canvas, shown);
