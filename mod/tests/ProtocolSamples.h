@@ -345,6 +345,7 @@ inline std::vector<core::Message> every_message()
         EconomyDayMsg{"12_1", 3, true, Bytes{}},
         EconomyDayKeysMsg{{"12_0", "12_1"}},
         EconomyDayKeysMsg{},
+        EconomyAddMsg{"12_0", 0, true, Bytes{'(', 'T', ')'}},
         RegisterWearMsg{5, 742.5f, 1000.f, false, {}, 17},
         RegisterWearMsg{6, 0.f, 1000.f, true},
         RegisterWornMsg{5, -12.5f, true},

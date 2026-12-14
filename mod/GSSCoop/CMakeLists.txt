@@ -7,6 +7,7 @@ add_library(${TARGET} SHARED
 
     src/core/Bytes.cpp
     src/core/DumpText.cpp
+    src/core/ExportText.cpp
     src/core/Faults.cpp
     src/core/HookTable.cpp
     src/core/TickProfile.cpp
@@ -45,6 +46,7 @@ add_library(${TARGET} SHARED
     src/core/sync/BinSync.cpp
     src/core/sync/BuildingSync.cpp
     src/core/sync/ChallengeSync.cpp
+    src/core/sync/ChartAdds.cpp
     src/core/sync/CapsuleOverlap.cpp
     src/core/sync/CarJumps.cpp
     src/core/sync/CarWashSync.cpp
@@ -220,6 +222,7 @@ add_library(${TARGET} SHARED
     src/game/customers/replicas/WalkerReplicas.cpp
 
     src/game/economy/BankLoanShare.cpp
+    src/game/economy/ChartForwarding.cpp
     src/game/economy/ChartShare.cpp
     src/game/economy/ClockShare.cpp
     src/game/economy/EconomyChart.cpp

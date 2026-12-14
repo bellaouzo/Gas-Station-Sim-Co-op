@@ -68,6 +68,7 @@ class ChartReplica
     // every listed key has its whole text
     bool complete() const;
     std::size_t entry_count() const { return m_keys.size(); }
+    const std::vector<std::string>& keys() const { return m_keys; }
 
     // What to write, given the local chart. Entries are only written in place before every text is here,
     // so the local chart keeps what it loaded from the save until the host's history has arrived.
@@ -78,6 +79,9 @@ class ChartReplica
     // After writing: what the local chart reads now. False if a rebuild didn't give the host's keys; the
     // replica then waits for the host's next change instead of trying again every poll.
     bool applied(const Plan& plan, const ChartScan& local);
+    // Client: keep what the local game added to this entry until the host's next text for it, which has
+    // the addition in it once the host has counted it.
+    void accept_local(std::string_view key, float total);
     void reset();
 
   private:

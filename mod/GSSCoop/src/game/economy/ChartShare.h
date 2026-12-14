@@ -1,4 +1,5 @@
 #pragma once
+#include "ChartForwarding.h"
 #include "core/Every.h"
 #include "core/sync/ChartSync.h"
 #include "EconomyChart.h"
@@ -15,7 +16,8 @@ namespace gsscoop::game
 {
 
 // The PC economy charts are the host's (docs/systems/stats.md). The host sends each chart entry that
-// changed, and a joiner the whole history a bit at a time; clients write the host's entries over their own.
+// changed, and a joiner the whole history a bit at a time; clients write the host's entries over their own
+// and send what their own game added, which the host counts in its chart.
 class ChartShare final : public SyncSystem
 {
   public:
@@ -25,6 +27,8 @@ class ChartShare final : public SyncSystem
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     void on_left(SyncContext& ctx, core::PlayerId id) override;
+    void before_replay(SyncContext& ctx) override;
+    void after_replay(SyncContext& ctx) override;
     std::string dump() const override;
 
   private:
@@ -35,13 +39,15 @@ class ChartShare final : public SyncSystem
                            std::optional<core::PlayerId> to);
     std::optional<core::ChartScan> read(RC::Unreal::UObject* economy);
     core::LongList<std::string> listed_keys(const core::ChartScan& scan);
-    void client_poll(RC::Unreal::UObject* economy);
+    void client_poll(SyncContext& ctx, RC::Unreal::UObject* economy);
+    void write_host_entries(RC::Unreal::UObject* economy, const core::ChartReplica::Plan& plan);
     void on_keys(const core::EconomyDayKeysMsg& m);
     void on_part(const core::EconomyDayMsg& m);
 
     EconomyChart m_chart;
     core::ChartSource m_source;
     core::ChartReplica m_replica;
+    ChartForwarding m_adds;
     core::Every m_poll{1.0};
     core::Every m_join_pace{0.25};
     std::map<core::PlayerId, std::deque<std::string>> m_joiners; // host: entries still to send

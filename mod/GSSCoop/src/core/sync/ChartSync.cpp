@@ -222,6 +222,15 @@ bool ChartReplica::applied(const Plan& plan, const ChartScan& local)
     return false;
 }
 
+void ChartReplica::accept_local(std::string_view key, float total)
+{
+    const auto it = m_entries.find(key);
+    if (it != m_entries.end() && it->second.whole && !it->second.dirty)
+    {
+        it->second.applied_total = bits(total);
+    }
+}
+
 void ChartReplica::reset()
 {
     m_keys.clear();
