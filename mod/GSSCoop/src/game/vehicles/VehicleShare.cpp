@@ -210,6 +210,12 @@ void VehicleShare::read_mine(double now)
                                    (r.pouring ? core::k_drive_pouring : 0) | (r.boost ? core::k_drive_boost : 0) |
                                    (r.crashed ? core::k_drive_crashed : 0);
         const float heat = r.overheat_limit > 0.f ? r.overheat / r.overheat_limit : 0.f;
+        if (const int band = static_cast<int>(heat * 5.f); driving && band != m_heat_band[id])
+        {
+            m_heat_band[id] = band;
+            log_info(k_system, std::format("{} is at {:.0f}% heat here (overheat {:.2f} of {:.2f}), sent to the others",
+                                           name_of(vehicle), heat * 100.f, r.overheat, r.overheat_limit));
+        }
         const core::DriveSample sample{r.pos, r.rot, r.hold, r.target_hold, state, r.right, heat};
         if (m_reset_pending && !driving)
         {

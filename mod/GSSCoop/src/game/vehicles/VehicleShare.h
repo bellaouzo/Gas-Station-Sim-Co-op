@@ -76,6 +76,7 @@ class VehicleShare final : public SyncSystem
     core::Every m_scan{2.0};
     core::Every m_read{core::k_send_interval};
     std::map<core::NetId, core::DriveOwner> m_mine;
+    std::map<core::NetId, int> m_heat_band; // fifths of the overheat limit while this machine drives
     std::vector<std::pair<core::VehiclePoseMsg, bool>> m_outgoing; // reliable when true
     std::uint32_t m_seq{};
     bool m_reset_pending{};

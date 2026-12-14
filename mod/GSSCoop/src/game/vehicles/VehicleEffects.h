@@ -49,7 +49,7 @@ class VehicleEffects
         bool wheels_failed{};
         bool cooling{};
         float overheat{-1.f};
-        bool hot{};
+        int heat_band{-1}; // fifths of the overheat limit, logged as they change
     };
 
     void apply(Shown& s, RC::Unreal::UObject* vehicle, const core::EngineChange& change, bool engine_off);

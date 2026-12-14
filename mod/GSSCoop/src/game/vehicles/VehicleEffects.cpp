@@ -71,11 +71,17 @@ void VehicleEffects::heard(core::NetId id, UObject* vehicle, const core::Vehicle
     {
         s.overheat = msg.overheat;
         const float heat = heat_look(vehicle, msg.overheat);
-        if ((heat > 0.4f) != s.hot)
+        const int band = heat < 0.f ? -2 : static_cast<int>(heat * 5.f);
+        if (band != s.heat_band)
         {
-            s.hot = !s.hot;
-            log_info(k_system, std::format("{} {} in the other player's hands ({:.0f}% heat)", name_of(vehicle),
-                                           s.hot ? "runs hot" : "cooled down", heat * 100.f));
+            s.heat_band = band;
+            log_info(k_system, heat < 0.f ? std::format("{}: overheat {:.2f} from the driver, but its limit can't be "
+                                                        "read here",
+                                                        name_of(vehicle), msg.overheat)
+                                          : std::format("{}: {:.0f}% heat from the driver (overheat {:.2f}); exhaust "
+                                                        "glow material {}",
+                                                        name_of(vehicle), heat * 100.f, msg.overheat,
+                                                        has_exhaust_glow(vehicle) ? "found" : "missing"));
         }
     }
     if (!msg.wheels.empty())

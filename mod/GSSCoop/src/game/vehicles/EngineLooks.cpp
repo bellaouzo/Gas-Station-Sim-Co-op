@@ -177,6 +177,11 @@ float heat_look(UObject* vehicle, float overheat)
     return heat;
 }
 
+bool has_exhaust_glow(UObject* vehicle)
+{
+    return part(vehicle, STR("ExhaustGlowMaterial")) != nullptr;
+}
+
 bool cool_engine(UObject* vehicle)
 {
     if (read_float(vehicle, STR("CurrentOverheat")) <= 0.f)
