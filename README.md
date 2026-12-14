@@ -162,6 +162,7 @@ Current as of protocol 48. Everything is on by default; see [Switches](#switches
 - **Doors, switches and power:** follow the host's game, whoever clicks them.
 - **Trash and dirt:** litter, footprints, bins and graffiti are the same for everyone, and cleaning one cleans it everywhere, including a bin emptied with the vacuum gun. Trash a broom pushes ends up in the same place for everyone.
 - **Airbrush stickers:** stickers sprayed with the airbrush show for everyone, and removing one removes it everywhere.
+- **Sticker designs:** a design bought in the airbrush picker is unlocked for everyone and kept in the host's world. Favourites stay your own.
 - **Car wash:** the same water pressure, cars and dirt for everyone. Others see the pistol in your hands and its spray.
 - **Garage repairs:** the same broken parts and lifts for everyone. Others see the pieces you're fitting.
 - **Rudy the digger:** one driver at a time. Everyone sees it drive and dig, with its lights, sound, exhaust and overheat glow, and the dunes it digs. Its fuel is shared.
@@ -196,7 +197,6 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 
 ### Not synced yet
 
-- **Sticker designs bought in a session:** a design a client buys is unlocked only on that client and isn't kept in the host's world.
 - **The airport fuel tank** and its orders.
 - **Clients' stats and achievements in saves.** Each player's spot, tools and trunk cards are kept with the host's world, but personal stats and achievements stay on each player's own PC. A pallet you were carrying isn't given back; its goods go to the warehouse.
 - **Towy (DLC).** Only the seat and the pose sync, untested. DLC content in general isn't synced.

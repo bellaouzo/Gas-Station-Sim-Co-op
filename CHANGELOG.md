@@ -9,6 +9,7 @@ Protocol 48: every player needs the same build.
 ### Added
 
 - **Achievements for purchases.** A client who buys a tech tree upgrade, a decoration or a camper through the host, or orders the garbage truck, now gets that achievement on their own PC, as in single player.
+- **Sticker designs.** A design bought in the airbrush picker is unlocked for every player and kept in the host's world. Before, a client's purchase was lost at the next session while the money stayed spent.
 - **Riding along.** Press interact on Rudy while another player drives it to stand on its tracks (two spots, one each side); press it again to get off. The host decides who gets a spot.
 - **Station painting.** A client's painting order on the PC (Services tab) is now made by the host: charged once, and the host's painters come for everyone. Before, the money was taken and no painters came.
 - **Dev tools.** `scripts/find-class.ps1` prints a class from the newest header dump, or finds functions and their parameters in the object dump. `scripts/trace-diff.ps1` compares two GSSTracer traces. GSSTracer re-reads its INI at each trace start, names traces `trace-<role>-<time>.log` with a header naming the build, role, start time and filters, and `[Debug] DumpScript` writes a Blueprint function's bytecode listing. `docs/UE4SS-UPGRADE.md` gives the steps for moving to a new UE4SS release.
