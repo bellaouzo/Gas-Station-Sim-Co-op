@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 42.
 
 ### Added
+- **Airbrush stickers for everyone:** a sticker sprayed with the airbrush shows on every screen, removing one removes it everywhere, and players who join later see them. Protocol 46 (`PlayerDecalSpawn`, `PlayerDecalGone`, `PlayerDecalAnnounce`, `PlayerDecalsSynced`, action 200).
 - **See what other players do:** picking up, putting things on shelves (high, middle or low), throwing, emptying bins, bagging litter, using doors and switches, scanning at the register and fuelling now play an animation on that player's body for everyone else. Protocol 46 (`PlayerGesture`).
 - **Co-op worlds:** **Host co-op** now opens a list of co-op worlds in the main menu, each with its map, day, money and last players. Make a new one from a new game or from a copy of a single-player save, host it, rename it or delete it. A world keeps its own saves and player records in its own folder, and the single-player saves are never touched while it's loaded.
 - **Hammer roofs, floors and queues for everyone:** a roof, shop or toilet floor, or register queue changed with the hammer changes on every machine, whoever did it, and players who join later get the current ones. Protocol 44 (`RoofLevel`, `FloorMaterial`, `QueuePoints`, actions 193 to 195).
@@ -46,6 +47,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Purchases made for a client count for quests:** sectors and outdoor decorations a client buys now fire the host's quest and challenge events, and the decorations-bought stat goes to the buyer.
 
 ### Fixed
+- **Vacuumed bins filled up again:** a bin a client emptied with the vacuum gun now empties for everyone instead of going back to the host's fill level.
 - **Old save backups pile up:** only the newest 10 folders of saves set aside after co-op are kept.
 - **New workers took 15 s to show on clients:** a worker hired during the session now appears for clients right away; before, every new hire was taken for one already in the client's save and waited for it.
 - **Only the broom moved when another player swept:** their character now plays the sweep made for its own body, so the whole body sweeps.
