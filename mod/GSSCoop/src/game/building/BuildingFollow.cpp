@@ -47,9 +47,14 @@ void BuildingShare::routes(SyncRouter& router)
         [this](SyncContext& ctx, core::PlayerId, const core::DecorationsHiddenMsg& m) { on_hidden(m, ctx.now); });
 }
 
-core::ActionDone BuildingShare::purchase_done(std::string what, core::ActionId action)
+core::ActionDone BuildingShare::purchase_done(Request request)
 {
-    return [this, what = std::move(what), action](const core::ActionOutcome& outcome) {
+    return [this, what = std::move(request.what), action = request.action, map = std::move(request.map),
+            achievement = std::move(request.achievement)](const core::ActionOutcome& outcome) {
+        if (!map.empty())
+        {
+            m_pending.done(map);
+        }
         if (outcome.status != core::ActionStatus::Accepted)
         {
             tell_refusal(what, outcome,
@@ -60,6 +65,10 @@ core::ActionDone BuildingShare::purchase_done(std::string what, core::ActionId a
         if (action == core::k_action_upgrade && Buildings::close_pc_screen())
         {
             log_info(k_system, "closed the PC screen so the upgrade shows");
+        }
+        if (m_running)
+        {
+            grant_purchase(action, what, map, achievement);
         }
     };
 }
@@ -85,15 +94,10 @@ void BuildingShare::send_requests(SyncContext& ctx)
 {
     for (auto& r : std::exchange(m_requests, {}))
     {
-        core::ActionDone done = purchase_done(std::move(r.what), r.action);
-        if (!r.map.empty())
-        {
-            done = [this, map = std::move(r.map), inner = std::move(done)](const core::ActionOutcome& outcome) {
-                m_pending.done(map);
-                inner(outcome);
-            };
-        }
-        m_actions.request(ctx, r.action, r.entity, std::move(r.args), std::move(done));
+        const core::ActionId action = r.action;
+        const core::NetId entity = r.entity;
+        core::Bytes args = std::move(r.args);
+        m_actions.request(ctx, action, entity, std::move(args), purchase_done(std::move(r)));
     }
 }
 

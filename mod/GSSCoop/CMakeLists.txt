@@ -47,6 +47,7 @@ add_library(${TARGET} SHARED
     src/core/session/SessionWorld.cpp
     src/core/session/WorldTransfer.cpp
 
+    src/core/sync/Achievements.cpp
     src/core/sync/Authority.cpp
     src/core/sync/BankLoanSync.cpp
     src/core/sync/BeltStall.cpp
@@ -365,6 +366,7 @@ add_library(${TARGET} SHARED
     src/game/quests/KeyBuyShare.cpp
     src/game/quests/KeyItemGrant.cpp
     src/game/quests/KeyPickupShare.cpp
+    src/game/quests/LocalAchievements.cpp
     src/game/quests/Mail.cpp
     src/game/quests/MailShare.cpp
     src/game/quests/NewItemPopup.cpp

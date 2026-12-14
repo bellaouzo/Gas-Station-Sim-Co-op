@@ -142,7 +142,8 @@ Walking into an `ATutorialVolume` runs `TutorialVolume:OnOverlapBegin`, `MiniGam
 | `WBP_MagazineThief_C:StealProducts` | post (host), block (client) | **Implemented (`ThiefShare`):** host reads the note's lines and sends `ThiefLoot`; the warehouse change syncs through `WarehouseShare`. Client: always skipped, so it never takes stock; on the mod's own note `Stealed1` is set true (`HookCall::set_out`) so the note stays open |
 | `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0` | pre (client) | **Implemented:** blocked; `UnlockedMaps` come through `BuildingShare`, and `LevelUpCutscene` calls `AddEventDisplay` for the cutscene |
 | `StatKeeper:AddValue` | post (host) | When the host credits a stat for a client's action (a client-served customer), send `StatCredit` to that client |
-| `AchievementManager:NativeHandleAchievement`, `TutorialVolume:OnOverlapBegin` | none | Per player, leave alone |
+| `AchievementManager:NativeHandleAchievement` | call (client) | Called by the mod on the buyer's machine for a purchase the host made for it (below). Otherwise per player, left alone |
+| `TutorialVolume:OnOverlapBegin` | none | Per player, leave alone |
 
 ## Authority plan
 
@@ -155,7 +156,8 @@ Walking into an `ATutorialVolume` runs `TutorialVolume:OnOverlapBegin`, `MiniGam
 | Random events: whether, when, what (thief loot, employee offers, bus, Denis, sandstorm) | **host** (all rolls) | Blocked; show results (`GameEvents`, `ThiefLoot`, the field mirror for employee offers) |
 | Popularity and level-up rewards (maps, displays) | **host** | Apply `PopularityState` (`money.md`) and the unlocked maps |
 | Stats | each player for their own actions; host credits shared work | Run their own `AddValue`; apply `StatCredit` |
-| Achievements, tutorial popups | each player, local | Unchanged |
+| Achievements | the player who did it, on their own machine | Granted by the game for what ran locally; for a purchase or order the host made for them, granted by the mod once the host accepts (below) |
+| Tutorial popups | each player, local | Unchanged |
 | Saving quest state | host save only | Clients must not autosave quest progress (`save.md`) |
 
 ## Sync design (draft)
@@ -289,6 +291,27 @@ Not verified in game: that the native objective sets `CallType` within 0.2 s of 
 - Log lines (subsystem `thief`): host `the warehouse thief took N items (A x Name, ...); told the clients` or `the warehouse thief came and found nothing to take`; client `the host's warehouse thief took N items (...); the note shows once the player is free`, `showed the host's thief note (N lines)`, warnings `the thief note here could not be kept open; closed it`, `the thief note here lists N of the host's M lines`, `a thief note of this game's own tried to take stock here; skipped, the host's decides`.
 - Not verified in game: that `AddToViewport` runs `Construct` at once (as the phone call and loan biker notes assume); that the out parameter written in the block reaches the ubergraph's `Stealed1`; that the lines show their icons from the soft path alone; that `UPanelWidget.Slots` holds the lines in the order shown.
 
+### Implemented: achievements for purchases (`game/quests/LocalAchievements`, `core/sync/Achievements`)
+
+Policy: an achievement goes to the player who did the thing, on their own machine, as in single player. Stat achievements already follow `StatKeeper` and `StatCredit` (`stats.md`). The gaps were one-off (`CUSTOM`) achievements that the game grants from a purchase screen which a client's request skips:
+
+| Client action, once the host accepts it | Granted on the client | Game code it stands for |
+|---|---|---|
+| 10, tech tree node | the node's `BP_AdvencedTechnologyAsset_C.AchievementToUnlock` (0x238), read when the click is blocked; none for an empty or `None` name | `BP_TechTreeManager_C:UnlockCurrentTechnology`, after `SetActorLevel` |
+| 70, decoration | `GSS_ACH_92_BASKETBALL` for `Decoration_Basketball`; `GSS_TW_ACH_LOVER_OF_OCEAN_ART` when every `DT_Cameras` row with `CameraType` DECORATION, not `bIsInteractable` and its `NameOfDLC` enabled (`IsDLCEnabled`) is in `UnlockedMaps` or `DecorationsHidden`, the bought map counted as owned | `PC_DecorationBase_WBP_C:AchievementCheck(Map)`, after `StatKeeper:AddValue(9)` |
+| 71, camper | `Caravan_01` `GSS_ACH_42_CARAVAN_01`, `Caravan_03` `GSS_ACH_43_CARAVAN_02`, `Caravan_05` `GSS_ACH_44_CARAVAN_03` | `WBP_CampersStatus_C:HandleAchievement` |
+| 190, garbage truck (clicked) | `GSS_ACH_17_ORDER_TRASH_COLLECTION` | the native `OrderGarbageCollector` (`maintenance.md`) |
+
+- **Where:** only in the request's own result callback (`ActionResult` Accepted for this machine's request), never from `ActionApplied`, a joiner's snapshot, `MapUnlocked` or `BuildingLevel`. The host grants nothing for a client's request; its own purchases run the game's screens and get theirs from the game.
+- **The call:** `GSSFunctionLibrary:GetAchievementManager(WorldContextObject = the local controller)`, which returns the first `AAchievementManager` in the world (exe), then `NativeHandleAchievement(AchievementToTrigger)`, as every Blueprint call site does.
+- **Once:** each name is granted at most once per session per system (`AchievementLedger`); a failed call isn't recorded, so the next purchase tries again.
+- **Decoration timing:** the host's `MapUnlocked` comes on its next poll, after the `ActionResult`, so the bought map counts as owned instead of waiting for it. The game makes the second check even when no row counts (0 of 0), and so does the mod.
+- **Logs** (`[GSSCoop/building]`, `[GSSCoop/garbage]`): `granted achievement GSS_ACH_43_CARAVAN_02 to this player for camper Caravan_03`, or `couldn't grant achievement X for Y: no achievement manager or NativeHandleAchievement here`.
+
+What else grants achievements in co-op (read from the exe and bytecode, not changed):
+- **`RetroactiveAchievementCheck` runs at the end of every save load**, so on a client's join load too. `UGSSGameInstance`'s load finish broadcasts `OnFinishGameLoaded`, then calls `GetAchievementManager()->RetroactiveAchievementCheck()` (virtual, exe 0x141491aca; the body is at 0x141337970, build 22000268). It grants from the loaded world: building levels (gas station levels 2 to 5 `GSS_ACH_47` to `50`, workshop `51` to `55`, warehouse `56` to `60`, car wash `ACH_CAR_WASH_01` to `05`, `GSS_DIC_ACH_CRITICSCHOICE`), passed quests (`GSS_ACH_25_DENNIS`, `73_MEETING_THE_UNCLE`, `74_SANDSTORM`, `72_GAME_COMPLETE`), popularity levels (`61` to `70`), the number of caravans in `AGSSGameState.PlaceableActors` (1, 3, 5: `42` to `44`) and employee levels in `AGSSGameState.Pawns` (`76` to `79`). A joiner therefore earns these from the host's world, and the host earns a client's building upgrades at its next load. It is called natively, so a UFunction hook can't skip it.
+- **Sandstorm:** `Event_SandstormSpawn_C` grants `GSS_ACH_74_SANDSTORM` itself on its minute tick when its countdown reaches 0, just before `OnSandstormEnded` and `FinishEvent` (not inside `FinishEvent`). A client runs its own copy of the host's storm (`events.md`), and ending it zeroes the copy's time, so the next tick there should grant it *(hypothesis: not seen in a log; it fails only if the copy is destroyed before its next minute tick)*.
+
 ### Randomness
 
 - `Event_Thief_C:ExecuteUbergraph_Event_Thief`: `KismetMathLibrary:RandomIntegerInRange` (whether the thief comes).
@@ -313,6 +336,8 @@ Not verified in game: that the native objective sets `CallType` within 0.2 s of 
 - [ ] Is the old `UGSSQuest` path dead in current saves (`AGSSGameState.QuestActive` null)? Only `CheckEvents` seems to use it.
 - [ ] Does `WriteAchievementToOnlineSubsystem` go to Steam or only EOS? It calls `EOSAchievmentsSubsystem:UnlockAchievmentsForLocalPlayer`; `OnlineSubsystemSteam` is also loaded.
 - [ ] Should a client earn stat achievements for customers it serves (via `StatCredit`), or only for its local minigames?
+- [ ] Does `NativeHandleAchievement` show the popup again or rewrite the online achievement for one already owned? The game calls it for owned ones too (the decoration check on every purchase), so the mod's repeat should be as harmless.
+- [ ] Should `RetroactiveAchievementCheck` be kept off a client's join load? Only a native patch could do it.
 
 ## Sources
 
@@ -326,4 +351,5 @@ Not verified in game: that the native objective sets `CallType` within 0.2 s of 
   - `GSS2_enums.hpp`: `EGSS_Stat`, `EQuestState`, `ERenown_Reasons`, `EGameActivityType`, `EAchievementType`, `EGameAction`
   - `EOSManagers.hpp`: `UEOSAchievmentsSubsystem`
 - Bytecode: `Event_*_C`, `ElectrocityEvent_C`, `WBP_MagazineThief_C`, `GSSGameState_BP_C`, `DemoMapka_C`, `GSSQuest_Base_C`, `Modular_Quest_C`, `WBP_QuestHolder_C`, `WBP_ChallangeMaster_C`, `AchievementManager_BP_C`, `Happy_Widget_C`, `PC_Station_Renown_C`, `MiniGames_Tutorial_C`, `GSSPlayerController_BP_C`
+- Exported with `tools/AssetExport` and `bp2txt.py`: `PC_DecorationBase_WBP` (`AchievementCheck`), `WBP_CampersStatus` (`HandleAchievement`), `BP_TechTreeManager` (`UnlockCurrentTechnology`), `Event_SandstormSpawn`. The exe (`GSS2-Win64-Shipping.exe`, build 22000268) for `RetroactiveAchievementCheck`, its caller and `GetAchievementManager`, found through the native name tables' exec thunks and disassembled with capstone. Load traces `2026-12-02_continue-from-menu.log` (2.636 and 6.814) and `2026-12-02_load-f9.log` (5.570) show the bursts of `WriteAchievementToOnlineSubsystem` at load.
 - Related docs: `money.md`, `time.md`, `save.md`, `customers.md`, `shop.md`

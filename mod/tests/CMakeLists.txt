@@ -112,6 +112,7 @@ add_executable(GSSCoopTests
     test_thief.cpp
     test_map_purchase.cpp
     test_garbage_order.cpp
+    test_achievements.cpp
     test_purchase_refusal.cpp
     test_placing.cpp
     test_player_decals.cpp
@@ -202,6 +203,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/SessionHandshake.cpp"
     "${COOP_SRC}/core/session/SessionWorld.cpp"
     "${COOP_SRC}/core/session/WorldTransfer.cpp"
+    "${COOP_SRC}/core/sync/Achievements.cpp"
     "${COOP_SRC}/core/sync/Authority.cpp"
     "${COOP_SRC}/core/sync/BankLoanSync.cpp"
     "${COOP_SRC}/core/sync/BeltStall.cpp"

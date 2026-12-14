@@ -1,16 +1,19 @@
 #pragma once
 // Decoration and camper purchases read from this machine's game: the price table (GSSWorldSettings.DT_Cameras),
 // what is next to unlock, and the local wallet. Game thread only.
+#include "core/sync/Achievements.h"
 #include "core/sync/MapPurchase.h"
 
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace RC::Unreal
 {
 class UObject;
-}
+class UDataTable;
+} // namespace RC::Unreal
 
 namespace gsscoop::game
 {
@@ -44,6 +47,8 @@ class MapPurchases
     core::MapOffer camper(const std::string& map, double now);
 
     std::optional<MapRowKind> row_kind(const std::string& map, double now);
+    // Every DT_Cameras row with what the decoration screen's AchievementCheck reads of it.
+    std::vector<core::DecorationRow> decoration_rows(double now);
 
     std::int32_t shop_level(double now);
     std::optional<float> money();
@@ -58,6 +63,7 @@ class MapPurchases
     static void refresh_screens();
 
   private:
+    RC::Unreal::UDataTable* cameras_table(double now);
     const std::uint8_t* find_row(const std::string& map, double now);
     bool read_row(core::MapOffer& offer, double now);
     bool unlocked(const std::string& tag, std::uint8_t dlc, double now);

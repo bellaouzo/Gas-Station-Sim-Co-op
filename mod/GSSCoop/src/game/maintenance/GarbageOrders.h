@@ -6,6 +6,7 @@
 #include "core/session/Actions.h"
 #include "core/sync/GarbageOrder.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "game/quests/LocalAchievements.h"
 #include "game/SyncSystem.h"
 
 #include <span>
@@ -29,10 +30,11 @@ class GarbageOrders final : public SyncSystem
     std::string dump() const override;
 
   private:
-    bool on_click();                   // client
-    void on_local_order();             // client: the gamepad's order, which ran in this game
-    void send(SyncContext& ctx);       // client
-    void drop_local_truck(double now); // client
+    bool on_click();             // client
+    void on_local_order();       // client: the gamepad's order, which ran in this game
+    void send(SyncContext& ctx); // client
+    void on_answer(const core::ActionOutcome& outcome, bool clicked);                      // client
+    void drop_local_truck(double now);                                                     // client
     core::ActionReply on_request(core::PlayerId from, std::span<const std::uint8_t> args); // host
 
     PlayerActions& m_actions;
@@ -43,7 +45,9 @@ class GarbageOrders final : public SyncSystem
     double m_now{};
     double m_drop_until{};
     bool m_want{};
-    int m_orders{}; // host: client orders made here this session
+    bool m_clicked{}; // client: the order was skipped here, so the game didn't grant its achievement
+    int m_orders{};   // host: client orders made here this session
+    LocalAchievements m_achievements{"garbage"};
 };
 
 } // namespace gsscoop::game
