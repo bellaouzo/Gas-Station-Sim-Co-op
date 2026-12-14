@@ -1,5 +1,6 @@
 #pragma once
 // game thread only
+#include "core/Every.h"
 #include "core/protocol/EntityMessages.h"
 #include "core/protocol/MessageList.h"
 #include "core/session/Session.h"
@@ -81,7 +82,7 @@ class EntityRegistry
     std::vector<std::wstring> m_tracked;
     core::Role m_role{core::Role::Host};
     bool m_running{};
-    double m_next_check{};
+    core::Every m_check{2.0};
     std::size_t m_logged_bound{static_cast<std::size_t>(-1)};
     std::size_t m_logged_total{};
 };

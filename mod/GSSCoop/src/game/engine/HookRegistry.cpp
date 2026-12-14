@@ -24,7 +24,6 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_validate_interval = 1.0;
 const Hook::FCallbackOptions k_options{false, false, STR("GSSCoop"), STR("HookRegistry")};
 
 // The script callbacks are captureless, so they reach the registry through this.
@@ -369,9 +368,8 @@ void HookRegistry::tick(double now)
     {
         resolve(id, now);
     }
-    if (now >= m_next_validate)
+    if (m_validate.due(now))
     {
-        m_next_validate = now + k_validate_interval;
         validate(now);
     }
 }

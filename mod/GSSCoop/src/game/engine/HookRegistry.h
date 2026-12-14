@@ -1,5 +1,6 @@
 #pragma once
 // Game thread only: declaring, tick() and every callback.
+#include "core/Every.h"
 #include "core/Faults.h"
 #include "core/HookTable.h"
 #include "core/PerfWindow.h"
@@ -245,7 +246,7 @@ class HookRegistry
     std::vector<std::uint64_t> m_global_callback_ids;
     bool m_script_callbacks{};
     bool m_event_callbacks{};
-    double m_next_validate{};
+    core::Every m_validate{1.0};
     double m_now{};
     int m_dispatching{}; // callbacks running; the maps must not change under them
     bool m_detach_pending{};

@@ -11,8 +11,6 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr double k_fast_sweep = 1.0;
-constexpr double k_slow_sweep = 10.0;
 constexpr double k_fast_sweep_time = 10.0; // after the replicas start
 // Spawning runs the actor's construction and BeginPlay, tens of milliseconds for a car or a customer,
 // so a new customer's car and body come in on separate frames, and so does everyone on join.
@@ -40,7 +38,8 @@ void CustomerReplicas::clear()
     m_cars.clear();
     m_walkers.clear();
     m_started = -1.0;
-    m_next_sweep = 0.0;
+    m_fast_sweep.reset();
+    m_slow_sweep.reset();
     m_removed = 0;
 }
 
@@ -73,9 +72,8 @@ void CustomerReplicas::update(RC::Unreal::UWorld* world, double now)
     {
         m_started = now;
     }
-    if (now >= m_next_sweep)
+    if ((now - m_started < k_fast_sweep_time ? m_fast_sweep : m_slow_sweep).due(now))
     {
-        m_next_sweep = now + (now - m_started < k_fast_sweep_time ? k_fast_sweep : k_slow_sweep);
         if (const int removed = remove_local_customers(); removed > 0)
         {
             m_removed += removed;
