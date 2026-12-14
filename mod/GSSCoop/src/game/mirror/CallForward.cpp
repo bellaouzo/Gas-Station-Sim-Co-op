@@ -15,6 +15,7 @@
 #include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -112,12 +113,19 @@ void CallForward::on_pre(std::uint16_t index, HookCall& call)
     {
         return;
     }
+    // Calls never span frames; any still open from an earlier one lost its post hook.
+    const std::uint64_t frame = HookRegistry::frame();
+    if (std::exchange(m_open_frame, frame) != frame)
+    {
+        m_open.clear();
+    }
     m_open.push_back(m_open.empty() ? capture(index, call) : std::nullopt);
 }
 
 void CallForward::on_post(std::uint16_t index)
 {
-    if (!m_running || m_role != core::Role::Host || replaying() || m_open.empty())
+    if (!m_running || m_role != core::Role::Host || replaying() || m_open.empty() ||
+        m_open_frame != HookRegistry::frame())
     {
         return;
     }

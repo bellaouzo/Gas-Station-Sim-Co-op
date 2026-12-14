@@ -5,6 +5,7 @@
 #include "game/engine/Log.h"
 #include "GarageParts.h"
 
+#include <cstdint>
 #include <format>
 #include <string>
 
@@ -40,16 +41,34 @@ void RepairStats::stop()
     m_scope.reset();
     m_credits.clear();
     m_finishing = core::k_no_entity;
-    m_depth = 0;
+    m_depth.reset();
     m_host = false;
+}
+
+// A finish never spans frames, so a job still open here lost its post hook.
+void RepairStats::tick()
+{
+    if (m_scope)
+    {
+        log_warn(k_system,
+                 "a garage job's finish never returned here; its stats stop going to the players who fixed it");
+    }
+    close();
 }
 
 void RepairStats::before_finish(UObject* lift)
 {
-    if (!m_host || ++m_depth > 1)
+    if (!m_host)
     {
         return;
     }
+    const std::uint64_t frame = HookRegistry::frame();
+    m_depth.enter(frame);
+    if (m_depth.depth(frame) > 1)
+    {
+        return;
+    }
+    close();
     UObject* car = lift_car(lift);
     core::NetId id = core::k_no_entity;
     for (const auto& [vehicle, actor] : m_customers.host_cars())
@@ -79,10 +98,15 @@ void RepairStats::before_finish(UObject* lift)
 
 void RepairStats::after_finish()
 {
-    if (!m_host || m_depth == 0 || --m_depth > 0)
+    const std::uint64_t frame = HookRegistry::frame();
+    if (m_host && m_depth.leave(frame) && !m_depth.inside(frame))
     {
-        return;
+        close();
     }
+}
+
+void RepairStats::close()
+{
     m_scope.reset();
     if (m_finishing != core::k_no_entity)
     {

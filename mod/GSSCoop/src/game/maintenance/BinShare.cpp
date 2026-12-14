@@ -45,14 +45,13 @@ void BinShare::install(HookRegistry& hooks)
             UObject* pawn = call.get<UObject*>("Pawn").value_or(nullptr);
             if (m_running && (!m_pawn.Get() || pawn == m_pawn.Get()))
             {
-                ++m_using;
+                m_using.enter(HookRegistry::frame());
             }
         },
         [this](HookCall& call) {
             UObject* pawn = call.get<UObject*>("Pawn").value_or(nullptr);
-            if (m_using > 0 && (!m_pawn.Get() || pawn == m_pawn.Get()))
+            if ((!m_pawn.Get() || pawn == m_pawn.Get()) && m_using.leave(HookRegistry::frame()))
             {
-                --m_using;
                 m_released[call.self()] = m_now;
             }
         });
@@ -73,8 +72,8 @@ void BinShare::install(HookRegistry& hooks)
     }
     hooks.block(k_empty_click, k_system, [this](HookCall& call) { return on_empty_click(call); });
     hooks.on(
-        k_bag_click, k_system, [this](HookCall&) { ++m_bagging; },
-        [this](HookCall&) { m_bagging = m_bagging > 0 ? m_bagging - 1 : 0; });
+        k_bag_click, k_system, [this](HookCall&) { m_bagging.enter(HookRegistry::frame()); },
+        [this](HookCall&) { m_bagging.leave(HookRegistry::frame()); });
     hooks.on(
         k_empty, k_system, [this](HookCall& call) { m_empty_before = bin_level(call.self()).capacity; },
         [this](HookCall& call) { on_local_empty(call.self()); });
@@ -104,13 +103,13 @@ void BinShare::stop()
     m_entities = nullptr;
     m_pawn = FWeakObjectPtr();
     m_poll.reset();
-    m_using = 0;
+    m_using.reset();
     m_landing = 0;
     m_released.clear();
     m_redrawn = false;
     m_applying = false;
     m_passing = false;
-    m_bagging = 0;
+    m_bagging.reset();
     m_empty_before = 0.f;
     m_fills.clear();
     m_ask.reset();
@@ -130,9 +129,7 @@ void BinShare::update(UWorld*, UObject* pawn, double now)
     }
     m_pawn = FWeakObjectPtr(pawn);
     m_now = now;
-    m_using = 0; // UseItem never spans frames; a post hook that didn't run must not leave it counting
     m_landing = 0;
-    m_bagging = 0;
     std::erase_if(m_released, [now](const auto& r) { return now - r.second > k_landing_window; });
 }
 

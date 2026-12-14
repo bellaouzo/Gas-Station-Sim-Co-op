@@ -65,6 +65,7 @@ add_executable(GSSCoopTests
     test_router.cpp
     test_stock_replica.cpp
     test_echo_guard.cpp
+    test_call_depth.cpp
     test_id_index.cpp
     test_delivery.cpp
     test_delivery_status.cpp

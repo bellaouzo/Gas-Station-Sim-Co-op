@@ -62,7 +62,8 @@ void ShelfShare::routes(SyncRouter& router)
         [this](SyncContext& ctx, core::PlayerId from, const core::ShelfDeltaMsg& m) { on_delta(ctx, from, m); });
     router.on<core::ShelfContentsMsg>(
         [this](SyncContext&, core::PlayerId, const core::ShelfContentsMsg& m) { on_contents(m); });
-    router.on<core::ShelfStockMsg>([this](SyncContext&, core::PlayerId, const core::ShelfStockMsg& m) { on_stock(m); });
+    router.on<core::ShelfStockMsg>(
+        [this](SyncContext& ctx, core::PlayerId, const core::ShelfStockMsg& m) { on_stock(ctx, m); });
 }
 
 void ShelfShare::start(SyncContext& ctx)
@@ -289,14 +290,14 @@ void ShelfShare::poll_shelves(SyncContext& ctx, const std::set<core::NetId>& ski
             {
                 trace(k_cat, k_system, "shelf {} {} changed here by {:+}; sent {}", id, core::short_path(change.item),
                       change.delta, change.amount);
-                ctx.out.broadcast(core::ShelfStockMsg{id, change.item, change.amount});
+                ctx.out.broadcast(core::ShelfStockMsg{id, change.item, change.amount, core::k_no_player, 0});
             }
             else
             {
-                trace(k_cat, k_system, "shelf {} {} changed here by {:+} to {}; sent to the host", id,
-                      core::short_path(change.item), change.delta, change.amount);
-                ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
-                m_stock.sent(id, change.item, ctx.now);
+                const std::uint32_t seq = m_stock.sent(id, change.item, ctx.now);
+                trace(k_cat, k_system, "shelf {} {} changed here by {:+} to {}; sent to the host as change {}", id,
+                      core::short_path(change.item), change.delta, change.amount, seq);
+                ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta, seq});
             }
         }
     }
@@ -370,27 +371,28 @@ void ShelfShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::She
     }
     if (!actual)
     {
-        trace(k_cat, k_system, "player {} changed shelf {} {} by {:+}; could not apply it, so it gets the count back",
-              from, d.shelf, core::short_path(d.item), d.delta);
-        correct(ctx, from, d.shelf, shelf, d.item);
+        trace(k_cat, k_system,
+              "player {} changed shelf {} {} by {:+} (change {}); could not apply it, so it gets the count back", from,
+              d.shelf, core::short_path(d.item), d.delta, d.seq);
+        correct(ctx, d, from, shelf);
         return;
     }
-    trace(k_cat, k_system, "player {} changed shelf {} {} by {:+}; applied, now {}", from, d.shelf,
-          core::short_path(d.item), d.delta, *actual);
+    trace(k_cat, k_system, "player {} changed shelf {} {} by {:+} (change {}); applied, now {}", from, d.shelf,
+          core::short_path(d.item), d.delta, d.seq, *actual);
     m_stock.set_known(d.shelf, d.item, *actual);
-    ctx.out.broadcast(core::ShelfStockMsg{d.shelf, d.item, *actual});
+    ctx.out.broadcast(core::ShelfStockMsg{d.shelf, d.item, *actual, from, d.seq});
 }
 
 // The sender already changed its own shelf, so it gets the host's count back even when nothing changed here.
-void ShelfShare::correct(SyncContext& ctx, core::PlayerId to, core::NetId id, UObject* shelf, const std::string& item)
+void ShelfShare::correct(SyncContext& ctx, const core::ShelfDeltaMsg& d, core::PlayerId to, UObject* shelf)
 {
-    if (m_stock.has_baseline(id))
+    if (m_stock.has_baseline(d.shelf))
     {
-        ctx.out.to_player(to, core::ShelfStockMsg{id, item, m_stock.known(id, item)});
+        ctx.out.to_player(to, core::ShelfStockMsg{d.shelf, d.item, m_stock.known(d.shelf, d.item), to, d.seq});
     }
     else
     {
-        ctx.out.to_player(to, contents_msg(id, read(id, shelf)));
+        ctx.out.to_player(to, contents_msg(d.shelf, read(d.shelf, shelf)));
     }
 }
 
@@ -407,12 +409,14 @@ void ShelfShare::on_contents(const core::ShelfContentsMsg& contents)
     }
 }
 
-void ShelfShare::on_stock(const core::ShelfStockMsg& stock)
+void ShelfShare::on_stock(SyncContext& ctx, const core::ShelfStockMsg& stock)
 {
     if (m_running)
     {
-        trace(k_cat, k_system, "host set shelf {} {} to {}", stock.shelf, core::short_path(stock.item), stock.amount);
-        m_stock.set_stock(stock.shelf, stock.item, stock.amount);
+        const std::uint32_t answers = core::answered_here(ctx.session.local_id(), stock.by, stock.seq);
+        trace(k_cat, k_system, "host set shelf {} {} to {} (answers change {})", stock.shelf,
+              core::short_path(stock.item), stock.amount, answers);
+        m_stock.set_stock(stock.shelf, stock.item, stock.amount, answers);
     }
 }
 
@@ -445,10 +449,11 @@ std::set<core::NetId> ShelfShare::apply_pending(SyncContext& ctx, EntityRegistry
         const auto result = m_stock.apply(id, read(id, shelf), set, ctx.now);
         for (const auto& change : result.local)
         {
-            trace(k_cat, k_system, "shelf {} {} changed here by {:+} before the host's counts; sent to the host", id,
-                  core::short_path(change.item), change.delta);
-            ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta});
-            m_stock.sent(id, change.item, ctx.now);
+            const std::uint32_t seq = m_stock.sent(id, change.item, ctx.now);
+            trace(k_cat, k_system,
+                  "shelf {} {} changed here by {:+} before the host's counts; sent to the host as change {}", id,
+                  core::short_path(change.item), change.delta, seq);
+            ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta, seq});
         }
         if (result.held > 0)
         {

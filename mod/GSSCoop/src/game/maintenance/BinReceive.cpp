@@ -31,7 +31,7 @@ constexpr const char* k_system = "bins";
 // the litter sync placed, and that player's game already counted it.
 bool BinShare::blocks_overlap(UObject* bin, UObject* other)
 {
-    if (!m_running || m_using > 0 || bin_id(bin) == core::k_no_entity)
+    if (!m_running || m_using.inside(HookRegistry::frame()) || bin_id(bin) == core::k_no_entity)
     {
         return false;
     }
@@ -52,7 +52,7 @@ bool BinShare::blocks_overlap(UObject* bin, UObject* other)
 
 void BinShare::on_fill(HookCall& call)
 {
-    if (!m_running || host() || m_applying || (m_using == 0 && m_landing == 0))
+    if (!m_running || host() || m_applying || (!m_using.inside(HookRegistry::frame()) && m_landing == 0))
     {
         return;
     }
@@ -82,7 +82,7 @@ bool BinShare::on_empty_click(HookCall& call)
     UObject* given = call.get<UObject*>("Pawn").value_or(nullptr);
     UObject* pawn = given ? given : m_pawn.Get();
     const float capacity = bin_level(bin).capacity;
-    const bool bag = m_bagging > 0 || holds_trash_bag(pawn);
+    const bool bag = m_bagging.inside(HookRegistry::frame()) || holds_trash_bag(pawn);
     if (id == core::k_no_entity || !bag || capacity <= 0.f)
     {
         if (id != core::k_no_entity)
@@ -115,7 +115,7 @@ void BinShare::on_local_empty(UObject* bin)
         return;
     }
     const core::NetId id = bin_id(bin);
-    if (id == core::k_no_entity || (m_bagging == 0 && !holds_trash_bag(m_pawn.Get())))
+    if (id == core::k_no_entity || (!m_bagging.inside(HookRegistry::frame()) && !holds_trash_bag(m_pawn.Get())))
     {
         return;
     }

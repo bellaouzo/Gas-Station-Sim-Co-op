@@ -2,6 +2,7 @@
 // Trash bin fill (docs/systems/maintenance.md, "Implemented: trash bins"). The host owns every bin's
 // capacity: a client reports its player's throws, asks before emptying a bin into its bag, and keeps its
 // bins at the host's values. Game thread only.
+#include "core/CallDepth.h"
 #include "core/Every.h"
 #include "core/protocol/BinMessages.h"
 #include "core/session/Actions.h"
@@ -79,13 +80,13 @@ class BinShare final : public SyncSystem
     RC::Unreal::FWeakObjectPtr m_pawn;
     double m_now{};
     core::Every m_poll{k_poll_interval};
-    int m_using{};                                     // depth of the local player's Item:UseItem calls this frame
+    core::CallDepth m_using;                           // depth of the local player's Item:UseItem calls this frame
     int m_landing{};                                   // an item this player let go of is landing in a bin right now
     std::map<RC::Unreal::UObject*, double> m_released; // compared by address only, never dereferenced
     bool m_redrawn{};
     bool m_applying{};
-    bool m_passing{}; // the bin click this mod runs itself
-    int m_bagging{};  // inside the trash bag tool's click, which empties the bin it points at
+    bool m_passing{};          // the bin click this mod runs itself
+    core::CallDepth m_bagging; // inside the trash bag tool's click, which empties the bin it points at
     float m_empty_before{};
     std::vector<core::BinFillMsg> m_fills;
     std::optional<Ask> m_ask;

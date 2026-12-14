@@ -13,9 +13,9 @@ namespace gsscoop::game
 void MoneyShare::routes(SyncRouter& router)
 {
     router.on<core::MoneyDeltaMsg>(
-        [this](SyncContext& ctx, core::PlayerId from, const core::MoneyDeltaMsg& m) { on_delta(ctx, from, m.delta); });
+        [this](SyncContext& ctx, core::PlayerId from, const core::MoneyDeltaMsg& m) { on_delta(ctx, from, m); });
     router.on<core::MoneyStateMsg>(
-        [this](SyncContext& ctx, core::PlayerId, const core::MoneyStateMsg& m) { on_state(ctx, m.balance); });
+        [this](SyncContext& ctx, core::PlayerId, const core::MoneyStateMsg& m) { on_state(ctx, m); });
 }
 
 void MoneyShare::start(SyncContext& ctx)
@@ -69,7 +69,7 @@ void MoneyShare::tick(SyncContext& ctx)
     }
     if (m_role == core::Role::Host)
     {
-        ctx.out.broadcast(core::MoneyStateMsg{*local});
+        ctx.out.broadcast(core::MoneyStateMsg{*local, core::k_no_player, 0});
     }
     else
     {
@@ -80,8 +80,9 @@ void MoneyShare::tick(SyncContext& ctx)
 
 void MoneyShare::send_delta(SyncContext& ctx, float delta)
 {
-    ctx.out.to_host(core::MoneyDeltaMsg{delta});
-    m_echo.sent(ctx.now);
+    const std::uint32_t seq = m_seq.next();
+    ctx.out.to_host(core::MoneyDeltaMsg{delta, seq});
+    m_echo.sent(seq, ctx.now);
 }
 
 void MoneyShare::on_join(SyncContext& ctx, core::PlayerId id)
@@ -90,7 +91,7 @@ void MoneyShare::on_join(SyncContext& ctx, core::PlayerId id)
     {
         if (const auto local = m_wallet.read(ctx.now))
         {
-            ctx.out.to_player(id, core::MoneyStateMsg{*local});
+            ctx.out.to_player(id, core::MoneyStateMsg{*local, core::k_no_player, 0});
         }
     }
 }
@@ -131,9 +132,10 @@ void MoneyShare::after_replay(SyncContext& ctx)
     m_sync.set_known(m_wallet.read(ctx.now).value_or(*base));
 }
 
-void MoneyShare::on_delta(SyncContext& ctx, core::PlayerId from, float delta)
+void MoneyShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::MoneyDeltaMsg& msg)
 {
     const double now = ctx.now;
+    const float delta = msg.delta;
     if (!m_running || !core::plausible_money_delta(delta))
     {
         return;
@@ -144,19 +146,21 @@ void MoneyShare::on_delta(SyncContext& ctx, core::PlayerId from, float delta)
     if (const auto actual = m_wallet.read(now))
     {
         m_sync.set_known(*actual);
-        ctx.out.broadcast(core::MoneyStateMsg{*actual});
-        log_verbose("money", std::format("player {} {:+.2f}, shared balance {:.2f}", from, delta, *actual));
+        ctx.out.broadcast(core::MoneyStateMsg{*actual, from, msg.seq});
+        log_verbose("money",
+                    std::format("player {} {:+.2f} (change {}), shared balance {:.2f}", from, delta, msg.seq, *actual));
     }
 }
 
-void MoneyShare::on_state(SyncContext& ctx, float balance)
+void MoneyShare::on_state(SyncContext& ctx, const core::MoneyStateMsg& msg)
 {
     const double now = ctx.now;
+    const float balance = msg.balance;
     if (!m_running)
     {
         return;
     }
-    m_echo.heard();
+    m_echo.heard(core::answered_here(ctx.session.local_id(), msg.by, msg.seq));
     const auto local = m_wallet.read(now);
     if (!local)
     {

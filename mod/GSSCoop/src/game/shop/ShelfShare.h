@@ -43,7 +43,7 @@ class ShelfShare final : public SyncSystem
   private:
     void on_delta(SyncContext& ctx, core::PlayerId from, const core::ShelfDeltaMsg& d); // host
     void on_contents(const core::ShelfContentsMsg& contents);                           // client
-    void on_stock(const core::ShelfStockMsg& stock);                                    // client
+    void on_stock(SyncContext& ctx, const core::ShelfStockMsg& stock);                  // client
     struct ClassPath
     {
         RC::Unreal::FWeakObjectPtr cls;
@@ -56,8 +56,7 @@ class ShelfShare final : public SyncSystem
     std::optional<std::int32_t> amount(RC::Unreal::UObject* shelf, RC::Unreal::UClass* item);
     std::optional<std::int32_t> set_amount(RC::Unreal::UObject* shelf, const std::string& item, std::int32_t target);
     RC::Unreal::UClass* item_class(const std::string& path);
-    void correct(SyncContext& ctx, core::PlayerId to, core::NetId id, RC::Unreal::UObject* shelf,
-                 const std::string& item);
+    void correct(SyncContext& ctx, const core::ShelfDeltaMsg& d, core::PlayerId to, RC::Unreal::UObject* shelf);
     void poll_shelves(SyncContext& ctx, const std::set<core::NetId>& skip);
     void forget_removed(SyncContext& ctx);
     // returns the shelves it read, so the poll in the same tick can skip them

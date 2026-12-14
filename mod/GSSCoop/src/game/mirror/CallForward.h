@@ -77,6 +77,7 @@ class CallForward final : public SyncSystem
     std::vector<std::vector<std::string>> m_keep_default;
     // one per listed call in progress on the host, innermost last; empty when it isn't sent
     std::vector<std::optional<core::ForwardedCallMsg>> m_open;
+    std::uint64_t m_open_frame{};
     core::MessageList m_outgoing;
     EntityRegistry* m_entities{};
     SingletonCache m_singletons;

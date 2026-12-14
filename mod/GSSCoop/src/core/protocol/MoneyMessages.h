@@ -1,5 +1,6 @@
 #pragma once
 // The shared balance; part of the Message variant.
+#include "core/Types.h"
 #include "MsgType.h"
 
 #include <cmath>
@@ -10,13 +11,16 @@
 namespace gsscoop::core
 {
 
+// by and seq name the MoneyDelta this balance answers; k_no_player and 0 when the host's wallet changed itself.
 struct MoneyStateMsg
 {
     static constexpr MsgType k_type = MsgType::MoneyState;
     static constexpr Direction k_dir = Direction::ToClient;
     float balance{};
+    PlayerId by{k_no_player};
+    std::uint32_t seq{};
 
-    static constexpr auto k_fields = std::tuple{&MoneyStateMsg::balance};
+    static constexpr auto k_fields = std::tuple{&MoneyStateMsg::balance, &MoneyStateMsg::by, &MoneyStateMsg::seq};
     bool valid() const { return std::isfinite(balance); }
 };
 
@@ -25,8 +29,9 @@ struct MoneyDeltaMsg
     static constexpr MsgType k_type = MsgType::MoneyDelta;
     static constexpr Direction k_dir = Direction::ToHost;
     float delta{};
+    std::uint32_t seq{}; // the sender's number for this change, echoed in the answer
 
-    static constexpr auto k_fields = std::tuple{&MoneyDeltaMsg::delta};
+    static constexpr auto k_fields = std::tuple{&MoneyDeltaMsg::delta, &MoneyDeltaMsg::seq};
     bool valid() const { return std::isfinite(delta); }
 };
 

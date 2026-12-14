@@ -106,7 +106,7 @@ void WarehouseShare::routes(SyncRouter& router)
     router.on<core::WarehouseContentsMsg>(
         [this](SyncContext&, core::PlayerId, const core::WarehouseContentsMsg& m) { on_contents(m); });
     router.on<core::WarehouseStockMsg>(
-        [this](SyncContext&, core::PlayerId, const core::WarehouseStockMsg& m) { on_stock(m); });
+        [this](SyncContext& ctx, core::PlayerId, const core::WarehouseStockMsg& m) { on_stock(ctx, m); });
 }
 
 void WarehouseShare::start(SyncContext& ctx)
@@ -269,7 +269,7 @@ void WarehouseShare::tick(SyncContext& ctx)
     {
         trace(k_cat, k_system, "warehouse {} changed here by {:+}; sent {}", core::short_path(change.item),
               change.delta, change.amount);
-        ctx.out.broadcast(core::WarehouseStockMsg{change.item, change.amount});
+        ctx.out.broadcast(core::WarehouseStockMsg{change.item, change.amount, core::k_no_player, 0});
     }
 }
 
@@ -283,10 +283,10 @@ void WarehouseShare::send_deltas(SyncContext& ctx, std::vector<core::StockChange
     }
     for (const auto& change : changes)
     {
-        trace(k_cat, k_system, "warehouse {} changed here by {:+} to {}; sent to the host",
-              core::short_path(change.item), change.delta, change.amount);
-        ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta});
-        m_stock.sent(k_store, change.item, ctx.now);
+        const std::uint32_t seq = m_stock.sent(k_store, change.item, ctx.now);
+        trace(k_cat, k_system, "warehouse {} changed here by {:+} to {}; sent to the host as change {}",
+              core::short_path(change.item), change.delta, change.amount, seq);
+        ctx.out.to_host(core::WarehouseDeltaMsg{change.item, change.delta, seq});
     }
 }
 
@@ -322,22 +322,22 @@ void WarehouseShare::on_delta(SyncContext& ctx, core::PlayerId from, const core:
     {
         trace(k_cat, k_system, "player {} changed warehouse {} by {:+}; the warehouse isn't found yet, answered later",
               from, core::short_path(d.item), d.delta);
-        m_owed.emplace(from, d.item);
+        m_owed[{from, d.item}] = d.seq;
         return;
     }
     const std::int32_t target = core::StockReplica::target(amount_in(inv, d.item), d.delta);
     if (const auto actual = set_amount(inv, d.item, target))
     {
-        trace(k_cat, k_system, "player {} changed warehouse {} by {:+}; applied, now {}", from,
-              core::short_path(d.item), d.delta, *actual);
+        trace(k_cat, k_system, "player {} changed warehouse {} by {:+} (change {}); applied, now {}", from,
+              core::short_path(d.item), d.delta, d.seq, *actual);
         m_stock.set_known(k_store, d.item, *actual);
-        ctx.out.broadcast(core::WarehouseStockMsg{d.item, *actual});
+        ctx.out.broadcast(core::WarehouseStockMsg{d.item, *actual, from, d.seq});
     }
     else
     {
         trace(k_cat, k_system, "player {} changed warehouse {} by {:+}; could not apply it, so it gets the count back",
               from, core::short_path(d.item), d.delta);
-        ctx.out.to_player(from, core::WarehouseStockMsg{d.item, amount_in(inv, d.item)});
+        ctx.out.to_player(from, core::WarehouseStockMsg{d.item, amount_in(inv, d.item), from, d.seq});
     }
 }
 
@@ -348,9 +348,10 @@ void WarehouseShare::answer_owed(SyncContext& ctx, UObject* inv)
         return;
     }
     const auto counts = read(inv);
-    for (const auto& [player, item] : std::exchange(m_owed, {}))
+    for (const auto& [key, seq] : std::exchange(m_owed, {}))
     {
-        ctx.out.to_player(player, core::WarehouseStockMsg{item, amount_of(counts, item)});
+        const auto& [player, item] = key;
+        ctx.out.to_player(player, core::WarehouseStockMsg{item, amount_of(counts, item), player, seq});
     }
 }
 
@@ -366,12 +367,14 @@ void WarehouseShare::on_contents(const core::WarehouseContentsMsg& contents)
     }
 }
 
-void WarehouseShare::on_stock(const core::WarehouseStockMsg& stock)
+void WarehouseShare::on_stock(SyncContext& ctx, const core::WarehouseStockMsg& stock)
 {
     if (m_running)
     {
-        trace(k_cat, k_system, "host set warehouse {} to {}", core::short_path(stock.item), stock.amount);
-        m_stock.set_stock(k_store, stock.item, stock.amount);
+        const std::uint32_t answers = core::answered_here(ctx.session.local_id(), stock.by, stock.seq);
+        trace(k_cat, k_system, "host set warehouse {} to {} (answers change {})", core::short_path(stock.item),
+              stock.amount, answers);
+        m_stock.set_stock(k_store, stock.item, stock.amount, answers);
     }
 }
 

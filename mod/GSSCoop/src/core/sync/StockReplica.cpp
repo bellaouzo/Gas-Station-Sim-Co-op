@@ -26,15 +26,22 @@ void StockReplica::set_contents(NetId store, StockCounts counts)
     forget_echoes(store);
 }
 
-void StockReplica::set_stock(NetId store, const std::string& item, std::int32_t amount)
+void StockReplica::set_stock(NetId store, const std::string& item, std::int32_t amount, std::uint32_t answers)
 {
     // merged into waiting contents if there are some, otherwise it only touches this item
     m_pending[store].counts[item] = amount;
     m_fresh.insert(store);
     if (const auto it = m_echo.find({store, item}); it != m_echo.end())
     {
-        it->second.heard();
+        it->second.heard(answers);
     }
+}
+
+std::uint32_t StockReplica::sent(NetId store, const std::string& item, double now)
+{
+    const std::uint32_t seq = m_seq.next();
+    m_echo[{store, item}].sent(seq, now);
+    return seq;
 }
 
 void StockReplica::forget_echoes(NetId store)

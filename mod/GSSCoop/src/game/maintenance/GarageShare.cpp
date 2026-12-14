@@ -198,6 +198,7 @@ void GarageShare::tick(SyncContext& ctx)
         return;
     }
     send_presses(ctx);
+    m_stats.tick();
     if (!m_poll.due(ctx.now))
     {
         return;
