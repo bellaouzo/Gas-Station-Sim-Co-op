@@ -60,6 +60,7 @@ add_executable(GSSCoopTests
     test_fuel_price.cpp
     test_fuel_tank.cpp
     test_fuel_order.cpp
+    test_fuel_tip.cpp
     test_puppet_looks.cpp
     test_capsule_overlap.cpp
     test_router.cpp
@@ -184,6 +185,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/FuelPriceSync.cpp"
     "${COOP_SRC}/core/sync/FuelOrderSync.cpp"
     "${COOP_SRC}/core/sync/FuelTankSync.cpp"
+    "${COOP_SRC}/core/sync/FuelTipSync.cpp"
     "${COOP_SRC}/core/sync/GarageCredits.cpp"
     "${COOP_SRC}/core/sync/GarageSync.cpp"
     "${COOP_SRC}/core/sync/LiftRestore.cpp"

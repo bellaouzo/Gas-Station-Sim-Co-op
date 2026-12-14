@@ -71,6 +71,8 @@ const char* known_name(MsgType type)
         return "FuelOrder";
     case MsgType::TankerHose:
         return "TankerHose";
+    case MsgType::FuelTip:
+        return "FuelTip";
     case MsgType::ActionRequest:
         return "ActionRequest";
     case MsgType::ActionResult:

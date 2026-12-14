@@ -66,6 +66,7 @@
 #include "game/shop/FuelOrderForward.h"
 #include "game/shop/FuelPriceShare.h"
 #include "game/shop/FuelTankShare.h"
+#include "game/shop/FuelTips.h"
 #include "game/shop/FuelValve.h"
 #include "game/shop/LotteryShare.h"
 #include "game/shop/NozzleShare.h"
@@ -198,6 +199,7 @@ class SyncSystems
     CustomerMoods m_moods{m_customers};
     CustomerHits m_hits{m_actions, m_customers};
     MoneyPopups m_money_popups;
+    FuelTips m_fuel_tips;
     PopularityShare m_popularity{m_actions};
     WorkerFreeze m_workers;
     WorkerShare m_worker_share;

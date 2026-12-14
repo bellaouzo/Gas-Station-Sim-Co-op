@@ -65,6 +65,7 @@ add_library(${TARGET} SHARED
     src/core/sync/FuelPriceSync.cpp
     src/core/sync/FuelOrderSync.cpp
     src/core/sync/FuelTankSync.cpp
+    src/core/sync/FuelTipSync.cpp
     src/core/sync/GarageCredits.cpp
     src/core/sync/GarageSync.cpp
     src/core/sync/LiftRestore.cpp
@@ -324,6 +325,7 @@ add_library(${TARGET} SHARED
     src/game/shop/FuelPriceShare.cpp
     src/game/shop/FuelTank.cpp
     src/game/shop/FuelTankShare.cpp
+    src/game/shop/FuelTips.cpp
     src/game/shop/FuelValve.cpp
     src/game/shop/LotteryMachine.cpp
     src/game/shop/LotteryShare.cpp
