@@ -149,6 +149,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         // Bins fill from the same trash, so they follow the same switch.
         {&m_bins, [](const Config& c) { return c.share_customers; }, false},
         {&m_garbage_orders, [](const Config& c) { return c.share_customers; }, false},
+        {&m_painting_orders, [](const Config& c) { return c.share_customers; }, false},
         // A client wears the register serving the host's customers.
         {&m_register_wear, [](const Config& c) { return c.share_customers; }, false},
         // And counts its checkouts in that register's totals.

@@ -50,6 +50,7 @@
 #include "game/maintenance/GarageShare.h"
 #include "game/maintenance/GarbageOrders.h"
 #include "game/maintenance/LitterShare.h"
+#include "game/maintenance/PaintingOrders.h"
 #include "game/maintenance/RegisterWearShare.h"
 #include "game/maintenance/RepairWatch.h"
 #include "game/maintenance/WashPistolShare.h"
@@ -245,6 +246,7 @@ class SyncSystems
     LitterShare m_litter{m_actions, m_items};
     BinShare m_bins{m_actions, m_notices};
     GarbageOrders m_garbage_orders{m_actions, m_notices};
+    PaintingOrders m_painting_orders{m_actions, m_notices};
     RegisterWearShare m_register_wear;
     RegisterTotalsShare m_register_totals;
     CarWashShare m_car_wash{m_actions, m_customers};

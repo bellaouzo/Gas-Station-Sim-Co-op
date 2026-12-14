@@ -110,10 +110,25 @@ Looting (bytecode, `00_MaskBack_C:ExecuteUbergraph_00_MaskBack`): it reads `Inve
 | `DarkPortal_BP_C:ContinueJourney`, `WBP_SaveSlot_C` ubergraph | `SubtractMoney` | Fare to another map (DLC; `save.md`) |
 | `WBP_CampersStatus_C` ubergraph | `HasEnoughMoney`, `AddMoney` | RV camp (DLC) |
 | `Event_MoneyTransfer_C` ubergraph | `AddMoney` | Money moved between maps (DLC) |
-| `PlayerCharacter_BP_C` ubergraph | `AddMoney` | Unknown |
+| `PlayerCharacter_BP_C` ubergraph | `AddMoney` | Debug +5000, only with `bDebugMode` set |
 | `GSSPlayerController_BP_C:Cheat_AddMoney` | `AddMoney` | Cheat |
 
 Native only (no Blueprint caller): `TryOrderProducts`, `UPC_FuelOrder:TryOrderFuel`, loans, `TryToPaySalary`, `RecievePassiveIncome`, `HandleAction`.
+
+### Recurring costs
+
+Checked for the "Bills, expenses and rent" card: **in the base game, wages and loans are the only money that leaves the wallet on a timer.** There is no rent, bill, tax, electricity or upkeep charge.
+
+Evidence:
+- **Exe call graph** (build 22000268). Native `AddMoney` (0x1414e7160) has 38 call sites and `SubtractMoney` (0x141515d60) 3. Every base-game caller is a player action: `OrderProducts`, `OrderFuel`, `OrderPainting` (`services.md`), `DirectBuy`, `BuyCards`, `SellItem`, PC Tools `TryUnlockItem`, `PayUpgradeCost`, the hammer's floor and wall swaps, `RequestLoan`, `PayLoan`, the lottery, `LoadPlayer`, `DebugAddMoney`, and `UAddMoneyGameAction` (quest and upgrade rewards, run on the host). The one timed caller is `UEmployeeShift::TryToPaySalary` (0x1415637a0).
+- **Bytecode:** every Blueprint `AddMoney` / `SubtractMoney` is in the table above; all are player actions or customers.
+- **Yield types:** `EEconomyDetailedYieldType` has no rent, bill or tax entry. `INVESTOR_SHAER` and `SALE_FEE` exist but nothing in the bytecode passes them.
+- **Electricity:** the generator only switches on, at no cost. `time.md`: no day-end economy runs at midnight.
+- **Traces:** the only negative `AddMoney` calls are `SALARIES` (the pay button) and `UPGRADES`.
+
+Wages (`TryToPaySalary`: `HasEnoughMoney(owed)`, then `AddMoney(SALARIES, 1, -owed, ...)` and the worker's own `AddMoney`; it turns autopay off when the wallet is short) are called from `ShiftsManager:NewShiftStarted` and `NextShiftStartsCheck`, `EmployeeShift:OnInitializeTaskCharacter`, `ShiftFinished` and `SetEmployeeAutopay` (pays what is owed when autopay is turned on). They are charged once, on the host: clients block `NextShiftStartsCheck` (`ClientAuthority`) and `TryToPaySalary` and `WorkTime` (`WorkerFreeze`), replica workers have no shift, and a client applies the host's autopay by writing `bAutopay` directly (`WorkerPlanRead`), never through `SetEmployeeAutopay`. Loans: `LoanShare`, `BankLoanShare` above.
+
+DLC maps have their own timed costs, all native and none handled yet (DLC work is deferred): the RV camp employee's pay (`ARVCampEmployee::TryPayEmployee`, `PayCooldown`), RV resource refills (`URVResourceManager::TryRefillResources`), RV booking (`AutoBookingLoop`, `TryDismissCustomer`, `TryRefreshInterestedCustomers`, `ClaimSummary`), the sheriff's fine (`USDApplyPenaltyAction`, `SubtractMoney` with `FixedPenalty`), `TransferMoney` and `RecievePassiveIncome` between maps. Each would charge twice if it ran on a client as well, because the wallet watcher forwards a client's own change.
 
 ## Hook points
 

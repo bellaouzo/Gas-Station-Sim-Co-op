@@ -38,6 +38,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Garage: repairs and tires | `garage.md` | syncing, tested (broken parts, fixes, lift button, movement and countdown, one player per part) | Fuel, Pumps & Car Services |
 | Customer satisfaction: popularity, mood faces, tips, complaints | `satisfaction.md` | mapped (popularity syncing; faces, tips and client-side changes still to do) | Customers & AI |
 | Shop machines: lottery, ice cream stand, popcorn (no coffee machine, grill or fridge in this build) | `machines.md` | lottery implemented, untested; ice cream and popcorn mapped (static, not traced) | Shop, Stock & Checkout |
+| Station services: toilet, PC Services painting order, and the survey of services this build lacks (air, water, EV, vending) | `services.md` | syncing (painting order implemented, untested) | Fuel, Pumps & Car Services |
 | Randomness audit (collects every RNG site from the files above) | `rng.md` | mapped (open: repair replicas, traffic events, lottery) | Research & Reverse Engineering |
 
 ## Cross-cutting patterns found so far
