@@ -8,6 +8,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 
 ### Added
 - **Hammer roofs, floors and queues for everyone:** a roof, shop or toilet floor, or register queue changed with the hammer changes on every machine, whoever did it, and players who join later get the current ones. Protocol 44 (`RoofLevel`, `FloorMaterial`, `QueuePoints`, actions 193 to 195).
+- **The loan biker for everyone:** when a bank loan runs out, every player sees the biker's visit and its note, while the money, debt and popularity change only once, on the host. Protocol 45 (`LoanBiker`).
 - **Pump tips on every screen:** the tip popup from a pump fill shows for every player, whoever earned it. Protocol 45 (`FuelTip`).
 - **Register looks for everyone:** a register's counter model and colour changed with the hammer change on every machine, whoever did it, and players who join later see them too. Protocol 45 (`RegisterStyle`, action 196).
 - **A client's pump tips count:** tips a client earns at the pump now count toward the host's tip stats and challenges.

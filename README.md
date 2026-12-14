@@ -117,7 +117,7 @@ Current as of protocol 45. Everything is on by default; see [Switches](#switches
 **Customers and money**
 - **Customers and their cars:** the host's game spawns them and everyone sees the same ones. Any player can serve them at a register, pump, car wash or garage lift; the host pays once.
 - **Money:** one wallet. Payments and pump tips show their popup on every screen.
-- **Loans:** take or pay one back on any PC. The deadline runs on the host.
+- **Loans:** take or pay one back on any PC. The deadline runs on the host, and the loan biker's visit plays for everyone.
 - **Stats:** the station's totals and PC charts are the host's. Your own checkouts and fills count in your own stats and achievements, and toward the host's challenges.
 - **Trunks:** each trunk is looted once, by whoever gets there first. A failed lockpick sets off the alarm for everyone.
 - **Events:** sandstorms, tourist buses and Dennis the graffiti artist come from the host's game.
@@ -172,7 +172,6 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 - **What tools do,** beyond trash, dirt and wall paint. Others see the tool in your hand, but its effect stays in your game.
 - **The airport fuel tank** and its orders.
 - **A client's spending in the PC charts.** It counts in the host's totals but not its charts.
-- **The loan biker scene.** When a bank loan runs out, only the host sees the biker; clients just see the money and debt change.
 - **Clients' own progress in saves.** Only the host's world is saved. A client's position, tools, trunk cards, stats and achievements aren't kept. Things a client still holds when the host saves are missed.
 - **Towy (DLC).** Only the seat and the pose sync, untested. DLC content in general isn't synced.
 
