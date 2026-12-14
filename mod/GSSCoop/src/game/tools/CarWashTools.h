@@ -1,6 +1,6 @@
 #pragma once
-// Car wash rows: the pump pressure, the pump trash and the cars in the wash stations. The host's own
-// game changes them; the car wash sync carries them to the clients.
+// Car wash rows: the pump pressure, the pump trash, the cars in the wash stations and the automatic wash. The
+// host's own game changes them; the car wash and door syncs carry them to the clients.
 #include "core/tools/ToolPresets.h"
 #include "ToolSet.h"
 
@@ -21,8 +21,10 @@ class CarWashTools final : public ToolSet
     ToolResult set_pressure(core::PumpLevel level);
     ToolResult remove_trash();
     ToolResult finish_cars();
+    ToolResult automatic_on(const ToolContext& ctx);
 
     std::string m_pressure_text;
+    std::string m_automatic_text;
     std::size_t m_trash{};
     double m_next_count{};
 };
