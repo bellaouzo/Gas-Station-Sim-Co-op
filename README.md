@@ -120,7 +120,7 @@ Current as of protocol 45. Everything is on by default; see [Switches](#switches
 - **Loans:** take or pay one back on any PC. The deadline runs on the host, and the loan biker's visit plays for everyone.
 - **Stats:** the station's totals and PC charts are the host's. Your own checkouts and fills count in your own stats and achievements, and toward the host's challenges.
 - **Trunks:** each trunk is looted once, by whoever gets there first. A failed lockpick sets off the alarm for everyone.
-- **Events:** sandstorms, tourist buses and Dennis the graffiti artist come from the host's game.
+- **Events:** sandstorms, tourist buses, Dennis the graffiti artist and Elvis's night walk come from the host's game.
 - **Lottery machine:** one round at a time; anyone can press its buttons, and the stake and payout happen once.
 - **Workers:** the host's workers show on every machine, and any player can hire and manage them from the PC.
 
