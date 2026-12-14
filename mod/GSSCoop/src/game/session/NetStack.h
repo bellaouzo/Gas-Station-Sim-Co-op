@@ -1,6 +1,7 @@
 #pragma once
 // Owns every transport and the Steam lobby, and picks which ones a session runs on. A host listens on
 // ENet and Steam together unless the ini says otherwise. Game thread only.
+#include "core/Every.h"
 #include "core/protocol/SessionMessages.h"
 #include "core/Transport.h"
 #include "net/EnetTransport.h"
@@ -99,7 +100,7 @@ class NetStack
     std::optional<net::LossyTransport> m_lossy;
     std::optional<std::uint64_t> m_launch_lobby;
     core::GameIdentity m_identity;
-    double m_next_steam_try{};
+    core::Every m_steam_try{2.0};
     bool m_steam_reported{};
     bool m_using_steam{};
 };

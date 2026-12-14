@@ -3,6 +3,7 @@
 // worlds"). Hosting one backs up the single-player saves with ClientSaves' guard, writes the world's save as
 // a new slot and loads it. Every save the game then makes is copied into the world's folder, and the
 // single-player saves go back when the world is left, or at the next start after a crash. Game thread only.
+#include "core/Every.h"
 #include "core/session/CoopWorld.h"
 #include "game/economy/Wallet.h"
 #include "platform/WorldFolders.h"
@@ -102,7 +103,7 @@ class CoopWorlds
     std::string m_map;
     std::optional<std::int32_t> m_day;
     std::optional<std::int64_t> m_money;
-    double m_next_read{};
+    core::Every m_read{5.0};
     Wallet m_wallet;
 };
 

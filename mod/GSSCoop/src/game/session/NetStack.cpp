@@ -23,7 +23,6 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr double k_steam_retry = 2.0;
 constexpr auto k_quit_linger = std::chrono::milliseconds(250);
 constexpr platform::steam::AppId k_app_id = 1149620;
 
@@ -102,11 +101,10 @@ bool NetStack::steam_available() const
 
 void NetStack::try_steam(double now)
 {
-    if (m_callbacks || m_pref == TransportPref::Enet || now < m_next_steam_try)
+    if (m_callbacks || m_pref == TransportPref::Enet || !m_steam_try.due(now))
     {
         return;
     }
-    m_next_steam_try = now + k_steam_retry;
     std::string why;
     if (!platform::steam::init(why))
     {

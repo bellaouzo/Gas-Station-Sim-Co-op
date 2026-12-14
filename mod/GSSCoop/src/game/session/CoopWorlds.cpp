@@ -3,6 +3,7 @@
 #include "ClientSaves.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "platform/PlayerFiles.h"
 #include "platform/SaveGuard.h"
 #include "platform/WorldSave.h"
@@ -27,7 +28,6 @@ constexpr const char* k_system = "saves";
 constexpr double k_open_delay = 1.0;     // F9 opens the level 3 s after InitLoadGame; 1 s shows the load screen
 constexpr double k_open_timeout = 15.0;  // OpenLevel ran but no map load followed
 constexpr double k_new_game_wait = 30.0; // a map was picked but no map load followed
-constexpr double k_read_interval = 5.0;
 constexpr const char* k_default_level = "DemoMapka";
 
 // FTimeStruct (GSS2.hpp): Minutes +0, Hours +4, Days +8, TimeOfDay +0xC.
@@ -39,6 +39,8 @@ struct RawTime
     float time_of_day;
 };
 static_assert(sizeof(RawTime) == 0x10);
+
+const Prop<RawTime> k_time{L"TimeStruct", {{L"Days", 0x8, 4}}}; // AGSSGameState
 
 bool is_menu(const std::string& map)
 {
@@ -304,17 +306,16 @@ void CoopWorlds::tick(double now, RC::Unreal::UObject* context, bool in_world, c
 
 void CoopWorlds::read_state(double now, bool in_world)
 {
-    if (!in_world || now < m_next_read)
+    if (!in_world || !m_read.due(now))
     {
         return;
     }
-    m_next_read = now + k_read_interval;
     if (const auto money = m_wallet.read(now))
     {
         m_money = std::llround(*money);
     }
     RC::Unreal::UObject* state = find_first_of(STR("GSSGameState"));
-    const auto* time = state ? state->GetValuePtrByPropertyNameInChain<RawTime>(STR("TimeStruct")) : nullptr;
+    const RawTime* time = k_time.ptr(state);
     if (time && time->days >= 0)
     {
         m_day = time->days;

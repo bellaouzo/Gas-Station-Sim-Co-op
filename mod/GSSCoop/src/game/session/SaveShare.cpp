@@ -25,7 +25,6 @@ constexpr const char* k_init_load_game = "/Script/GSS2.GSSGameInstance:InitLoadG
 constexpr const char* k_save_progress =
     "/Game/Blueprints/GSSGameInstance_BP.GSSGameInstance_BP_C:OnSaveGameProgressUpdated_Event_0";
 constexpr double k_save_wait = 5.0; // the client allows 10 s past its connect timeout for the answer
-constexpr double k_save_poll = 0.2;
 // File times come from a clock that only ticks every 15 ms or so, so a file written right after now()
 // can look older than it.
 constexpr auto k_clock_slack = std::chrono::seconds(2);
@@ -108,7 +107,7 @@ bool SaveShare::save_now(RC::Unreal::UObject* context, double now, bool force)
         return false;
     }
     m_save_deadline = now + k_save_wait;
-    m_next_check = now;
+    m_check.reset();
     return true;
 }
 
@@ -160,11 +159,10 @@ void SaveShare::follow_up(bool hosting, const std::function<std::string()>& unsa
 
 bool SaveShare::saving(double now)
 {
-    if (!m_save_deadline || now < m_next_check)
+    if (!m_save_deadline || !m_check.due(now))
     {
         return m_save_deadline.has_value();
     }
-    m_next_check = now + k_save_poll;
     if (fresh_save_on_disk())
     {
         m_save_deadline.reset();
