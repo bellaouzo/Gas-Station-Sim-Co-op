@@ -38,12 +38,6 @@ std::string graffiti_size(const core::LitterRecord& r)
 
 } // namespace
 
-void LitterShare::install(HookRegistry&)
-{
-    m_actions.handle(core::k_action_litter_clean,
-                     [this](core::PlayerId from, core::NetId id, auto) { return on_clean(from, id); });
-}
-
 void LitterShare::start(SyncContext& ctx)
 {
     stop();
@@ -60,10 +54,13 @@ void LitterShare::stop()
     m_local = core::k_no_player;
     m_scan.reset();
     m_cleaned.clear();
+    m_pushes.clear();
+    m_push_send.reset();
     m_synced = false;
     m_purge_due = false;
     m_spawned = 0;
     m_removed = 0;
+    m_pushed = 0;
 }
 
 void LitterShare::update(UWorld* world, UObject*, double now)
@@ -74,6 +71,7 @@ void LitterShare::update(UWorld* world, UObject*, double now)
     }
     m_world = FWeakObjectPtr(world);
     m_now = now;
+    glide_copies();
 }
 
 void LitterShare::tick(SyncContext& ctx)
@@ -89,6 +87,7 @@ void LitterShare::tick(SyncContext& ctx)
         ctx.out.broadcast(core::LitterGoneMsg{id});
     }
     m_cleaned.clear();
+    send_pushes(ctx);
     if (m_scan.waiting(ctx.now) || !m_world.Get())
     {
         return;
@@ -117,7 +116,7 @@ void LitterShare::host_scan(SyncContext& ctx, const std::vector<core::LitterSeen
         const core::LitterRecord* r = m_table.find(id);
         log_info(k_system, std::format("{} {} was cleaned up or destroyed here; removing it for everyone",
                                        r ? short_class_name(r->item_class) : "piece", id));
-        m_table.remove(id);
+        forget(id);
         ctx.out.broadcast(core::LitterGoneMsg{id});
     }
     const auto strangers = m_table.settled(m_table.strangers(seen), k_settled_cm);
@@ -165,7 +164,7 @@ void LitterShare::client_scan(SyncContext& ctx, const std::vector<core::LitterSe
         if (r && !core::reports_clean(*r))
         {
             log_info(k_system, std::format("fake graffiti {} went by itself; the host removes its own", id));
-            m_table.remove(id);
+            forget(id);
             continue;
         }
         report_clean(ctx, id);
@@ -260,7 +259,7 @@ void LitterShare::report_clean(SyncContext& ctx, core::NetId id)
     const core::LitterRecord* r = m_table.find(id);
     const std::string name = r ? short_class_name(r->item_class) : "piece";
     log_info(k_system, std::format("{} {} was cleaned up here; asking the host to remove it", name, id));
-    m_table.remove(id);
+    forget(id);
     m_actions.request(ctx, core::k_action_litter_clean, id, {}, [id, name](const core::ActionOutcome& outcome) {
         if (outcome.status != core::ActionStatus::Accepted)
         {
@@ -276,8 +275,8 @@ std::string LitterShare::dump() const
     {
         return {};
     }
-    return std::format("litter: {} pieces named, {} spawned here, {} of this game's own removed", m_table.size(),
-                       m_spawned, m_removed);
+    return std::format("litter: {} pieces named, {} spawned here, {} of this game's own removed, {} pushes sent",
+                       m_table.size(), m_spawned, m_removed, m_pushed);
 }
 
 } // namespace gsscoop::game

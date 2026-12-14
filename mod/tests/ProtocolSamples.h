@@ -219,6 +219,8 @@ inline std::vector<core::Message> every_message()
                        rot,
                        {1.5f, 1.5f, 0.75f},
                        0x02000003u},
+        LitterPushMsg{3, 120, pos, rot, 0xFFFFFFF0u, true},
+        LitterPushMsg{0, 121, origin, {}, 1, false},
         LitterSpawnMsg{121, "/Game/Blueprints/Dirty/Dirty_Feet.Dirty_Feet_C", origin, {}, {1.f, 1.f, 1.f}, 0},
         LitterSpawnMsg{122,
                        "/Game/Blueprints/AICharacters/SubDecals/DenisDecal.DenisDecal_C",

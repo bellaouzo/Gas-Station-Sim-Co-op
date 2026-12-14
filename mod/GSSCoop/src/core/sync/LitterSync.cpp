@@ -104,6 +104,15 @@ void LitterSync::put(NetId id, LitterRecord record)
     m_records[id].record = std::move(record);
 }
 
+void LitterSync::move(NetId id, const Vec3& pos, const Rot3& rot)
+{
+    if (auto it = m_records.find(id); it != m_records.end())
+    {
+        it->second.record.pos = pos;
+        it->second.record.rot = rot;
+    }
+}
+
 void LitterSync::bind(NetId id, EntityHandle handle)
 {
     auto it = m_records.find(id);

@@ -32,6 +32,8 @@ void LitterShare::routes(SyncRouter& router)
         [this](SyncContext&, core::PlayerId, const core::LitterGoneMsg& m) { on_gone(m.id); });
     router.on<core::LitterSyncedMsg>(
         [this](SyncContext&, core::PlayerId, const core::LitterSyncedMsg& m) { on_synced(m); });
+    router.on<core::LitterPushMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::LitterPushMsg& m) { on_push(ctx, from, m); });
 }
 
 void LitterShare::on_join(SyncContext& ctx, core::PlayerId id)
@@ -69,7 +71,7 @@ core::ActionReply LitterShare::on_clean(core::PlayerId from, core::NetId id)
     {
         m_actors.destroy(*handle);
     }
-    m_table.remove(id);
+    forget(id);
     m_cleaned.push_back(id);
     return core::ActionReply{};
 }
@@ -135,7 +137,7 @@ void LitterShare::on_gone(core::NetId id)
     {
         m_actors.destroy(*handle);
     }
-    m_table.remove(id);
+    forget(id);
     log_info(k_system, std::format("the host removed {} {}", name, id));
 }
 

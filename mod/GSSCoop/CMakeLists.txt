@@ -85,6 +85,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ItemTable.cpp
     src/core/sync/KeyBuySync.cpp
     src/core/sync/KeyPickupSync.cpp
+    src/core/sync/LitterPushes.cpp
     src/core/sync/LitterSync.cpp
     src/core/sync/LoanBikerSync.cpp
     src/core/sync/LoanSync.cpp
@@ -321,6 +322,7 @@ add_library(${TARGET} SHARED
     src/game/maintenance/LiftScreens.cpp
     src/game/maintenance/Graffiti.cpp
     src/game/maintenance/LitterActors.cpp
+    src/game/maintenance/LitterPush.cpp
     src/game/maintenance/LitterReceive.cpp
     src/game/maintenance/LitterShare.cpp
     src/game/maintenance/RegisterWearShare.cpp

@@ -40,6 +40,7 @@ enum class MsgType : std::uint8_t
     PlayerGesture = 35,
     ThiefLoot = 36,
     TimeSync = 40,
+    LitterPush = 41,
     ShelfContents = 50,
     ShelfStock = 51,
     ShelfDelta = 52,
