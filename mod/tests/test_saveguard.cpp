@@ -7,11 +7,13 @@
 #include <iterator>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 using gsscoop::platform::is_world_save;
 using gsscoop::platform::saved_dir_name;
 using gsscoop::platform::SaveGuard;
+using gsscoop::platform::set_aside_to_remove;
 
 namespace
 {
@@ -227,4 +229,36 @@ TEST(saveguard_leaving_then_loading_the_menu_keeps_own_saves)
     CHECK_EQ(read(d.saves / "AutoSave6_DM.sav"), std::string("mine"));
     CHECK_EQ(read(d.saves / "SaveSlots.sav"), std::string("slots"));
     CHECK(!fs::exists(d.saves / "AutoSave7_DM.sav"));
+}
+
+TEST(saveguard_set_aside_keeps_the_newest_folders)
+{
+    using Names = std::vector<std::string>;
+    const Names names = {"20261213-195301-2", "20261212-080000",    "notes",
+                         "20261213-195301",   "20261213-195301-10", "2026121-195301",
+                         "20261214-000000-1", "20261214-000000"};
+    CHECK(set_aside_to_remove(names, 2) == Names({"20261212-080000", "20261213-195301", "20261213-195301-2"}));
+    CHECK(set_aside_to_remove(names, 5).empty());
+    CHECK(set_aside_to_remove(names, 0).size() == 5);
+    CHECK(set_aside_to_remove({}, 0).empty());
+}
+
+TEST(saveguard_prune_set_aside_removes_old_folders_only)
+{
+    Dirs d("prune");
+    SaveGuard guard(d.saves, d.backup);
+    CHECK_EQ(guard.prune_set_aside(1), std::size_t{0}); // no folder yet
+    const fs::path root = guard.set_aside_root();
+    for (const char* name : {"20261201-100000", "20261202-100000", "20261203-100000", "mine"})
+    {
+        fs::create_directories(root / name);
+        write(root / name / "AutoSave3_DM.sav", "x");
+    }
+    write(root / "20261130-100000", "a file, not a folder");
+    CHECK_EQ(guard.prune_set_aside(2), std::size_t{1});
+    CHECK(!fs::exists(root / "20261201-100000"));
+    CHECK(fs::exists(root / "20261202-100000" / "AutoSave3_DM.sav"));
+    CHECK(fs::exists(root / "20261203-100000"));
+    CHECK(fs::exists(root / "mine"));
+    CHECK(fs::exists(root / "20261130-100000"));
 }

@@ -9,6 +9,12 @@
 
 namespace gsscoop::game
 {
+namespace
+{
+
+constexpr std::size_t k_set_aside_kept = 10;
+
+} // namespace
 
 ClientSaves::ClientSaves(bool enabled) : m_enabled(enabled)
 {
@@ -18,6 +24,12 @@ ClientSaves::ClientSaves(bool enabled) : m_enabled(enabled)
         return;
     }
     m_guard.emplace(save_dir, save_dir.parent_path() / "GSSCoop");
+    if (const std::size_t removed = m_guard->prune_set_aside(k_set_aside_kept); removed > 0)
+    {
+        log_info("saves", std::format("removed {} old folder(s) of saves set aside after co-op from {}; the newest {} "
+                                      "stay",
+                                      removed, m_guard->set_aside_root().string(), k_set_aside_kept));
+    }
     if (m_guard->armed())
     {
         log_info("saves",

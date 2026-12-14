@@ -66,6 +66,31 @@ bool copy_exact(const fs::path& from, const fs::path& to, std::error_code& ec)
     return !ec;
 }
 
+// "20261213-195301" is 1, "20261213-195301-2" is 2; nullopt for any other name.
+std::optional<int> set_aside_number(std::string_view name)
+{
+    const auto digits = [&](std::size_t from, std::size_t count) {
+        return name.size() >= from + count && std::all_of(name.begin() + from, name.begin() + from + count,
+                                                          [](char c) { return c >= '0' && c <= '9'; });
+    };
+    if (!digits(0, 8) || name.size() < 15 || name[8] != '-' || !digits(9, 6))
+    {
+        return std::nullopt;
+    }
+    if (name.size() == 15)
+    {
+        return 1;
+    }
+    int n = 0;
+    const auto rest = name.substr(16);
+    if (name[15] != '-' || rest.empty() ||
+        std::from_chars(rest.data(), rest.data() + rest.size(), n).ptr != rest.data() + rest.size() || n < 2)
+    {
+        return std::nullopt;
+    }
+    return n;
+}
+
 fs::path new_set_aside_dir(const fs::path& root)
 {
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
@@ -278,6 +303,52 @@ SaveGuardResult SaveGuard::restore()
     }
     fs::remove_all(files_dir(), ec);
     return result;
+}
+
+std::vector<std::string> set_aside_to_remove(const std::vector<std::string>& names, std::size_t keep)
+{
+    std::vector<std::pair<std::string_view, int>> folders;
+    for (const auto& name : names)
+    {
+        if (const auto n = set_aside_number(name))
+        {
+            folders.emplace_back(std::string_view(name).substr(0, 15), *n);
+        }
+    }
+    std::vector<std::string> out;
+    if (folders.size() <= keep)
+    {
+        return out;
+    }
+    std::sort(folders.begin(), folders.end());
+    for (std::size_t i = 0; i + keep < folders.size(); ++i)
+    {
+        const auto& [stamp, n] = folders[i];
+        out.push_back(n == 1 ? std::string(stamp) : std::format("{}-{}", stamp, n));
+    }
+    return out;
+}
+
+std::size_t SaveGuard::prune_set_aside(std::size_t keep) const
+{
+    std::vector<std::string> names;
+    std::error_code ec;
+    for (fs::directory_iterator it(set_aside_root(), ec), end; !ec && it != end; it.increment(ec))
+    {
+        std::error_code dir_ec;
+        if (it->is_directory(dir_ec))
+        {
+            names.push_back(it->path().filename().string());
+        }
+    }
+    std::size_t removed = 0;
+    for (const auto& name : set_aside_to_remove(names, keep))
+    {
+        std::error_code remove_ec;
+        fs::remove_all(set_aside_root() / name, remove_ec);
+        removed += remove_ec ? 0 : 1;
+    }
+    return removed;
 }
 
 bool SaveGuard::changed_since_arm(const fs::path& file) const
