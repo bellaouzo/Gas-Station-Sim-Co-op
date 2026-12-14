@@ -40,9 +40,10 @@ void Session::handle(const TransportEvent& event)
         m_host_peer = event.peer;
         const auto purpose = m_config.fetch_world ? HelloPurpose::World : HelloPurpose::Play;
         const std::uint64_t token = m_config.fetch_world ? 0 : m_config.rejoin_token;
+        const std::uint64_t key = m_config.fetch_world ? 0 : m_config.player_key;
         transmit(event.peer,
                  encode_checked(HelloMsg{k_protocol_version, m_config.player_name, m_map, m_config.identity, purpose,
-                                         m_config.room, token}),
+                                         m_config.room, token, key}),
                  Channel::Reliable);
         return;
     }
@@ -83,7 +84,10 @@ void Session::tick(double now)
         return;
     }
     m_now = now;
-    m_rejoin.expire(now);
+    for (const auto& slot : m_rejoin.expire(now))
+    {
+        released(slot, ev::SlotEnd::Expired);
+    }
     // A connection that never says Hello, or a save transfer that stops, would hold a slot forever.
     std::vector<PeerId> stale;
     for (auto& r : m_remotes)
@@ -307,7 +311,16 @@ bool Session::kick(PlayerId id)
     const auto it = std::find_if(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; });
     if (it == m_remotes.end())
     {
-        return m_rejoin.release(id);
+        const auto& held = m_rejoin.slots();
+        const auto slot = std::find_if(held.begin(), held.end(), [&](const auto& s) { return s.id == id; });
+        if (slot == held.end())
+        {
+            return false;
+        }
+        const RejoinTable::Slot gone = *slot;
+        m_rejoin.release(id);
+        released(gone, ev::SlotEnd::Kicked);
+        return true;
     }
     const PeerId peer = it->peer;
     m_remotes.erase(it);
@@ -454,7 +467,23 @@ PlayerId Session::next_free_id()
         }
     }
     const auto oldest = m_rejoin.drop_oldest();
-    return oldest ? oldest->id : k_no_player;
+    if (!oldest)
+    {
+        return k_no_player;
+    }
+    released(*oldest, ev::SlotEnd::GivenUp);
+    return oldest->id;
+}
+
+void Session::released(const RejoinTable::Slot& slot, ev::SlotEnd why)
+{
+    m_events.emplace_back(ev::SlotReleased{slot.id, slot.name, why});
+}
+
+std::uint64_t Session::player_key(PlayerId id) const
+{
+    const auto it = std::find_if(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; });
+    return it == m_remotes.end() || id == k_no_player ? 0 : it->key;
 }
 
 Session::Remote* Session::find_by_peer(PeerId peer)

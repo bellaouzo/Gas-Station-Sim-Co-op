@@ -27,6 +27,7 @@ add_library(${TARGET} SHARED
     src/core/session/IntroState.cpp
     src/core/session/NetStats.cpp
     src/core/session/Outbox.cpp
+    src/core/session/PlayerRecord.cpp
     src/core/session/RejoinRetry.cpp
     src/core/session/RejoinTable.cpp
     src/core/session/RejoinTicket.cpp
@@ -141,6 +142,7 @@ add_library(${TARGET} SHARED
 
     src/platform/Config.cpp
     src/platform/LogFiles.cpp
+    src/platform/PlayerFiles.cpp
     src/platform/SaveBackups.cpp
     src/platform/SaveGuard.cpp
     src/platform/WorldSave.cpp
@@ -320,6 +322,9 @@ add_library(${TARGET} SHARED
     src/game/session/DesyncCheck.cpp
     src/game/session/IntroWatch.cpp
     src/game/session/NetStack.cpp
+    src/game/session/PlayerRecordFiles.cpp
+    src/game/session/PlayerRecords.cpp
+    src/game/session/PlayerRestore.cpp
     src/game/session/SaveShare.cpp
     src/game/session/SaveLoad.cpp
     src/game/session/SaveSlotList.cpp

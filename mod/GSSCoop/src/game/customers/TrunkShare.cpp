@@ -379,6 +379,10 @@ core::ActionReply TrunkShare::on_level_loot(core::PlayerId from, core::NetId id)
         return core::ActionReply{core::ActionStatus::Denied, {}, {}};
     }
     ++m_loots;
+    if (!loot->cards.empty())
+    {
+        m_card_grants.emplace_back(from, loot->cards);
+    }
     log_info(k_system, std::format("player {} picked level trunk {}; opened it here for them", from, id));
     return core::ActionReply{core::ActionStatus::Accepted, core::encode_level_loot(*loot), {}};
 }
@@ -402,6 +406,10 @@ core::ActionReply TrunkShare::on_loot(core::PlayerId from, core::NetId vehicle)
     }
     empty_trunk(trunk);
     ++m_loots;
+    if (!current.cards.empty())
+    {
+        m_card_grants.emplace_back(from, current.cards);
+    }
     log_info(k_system,
              std::format("player {} looted the trunk of car {} ({}); emptied here", from, vehicle, describe(current)));
     return core::ActionReply{};

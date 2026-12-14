@@ -25,6 +25,7 @@
 #include "MoneyMessages.h"
 #include "MsgType.h"
 #include "PlacementMessages.h"
+#include "PlayerMessages.h"
 #include "QuestMessages.h"
 #include "RegisterMessages.h"
 #include "SessionMessages.h"
@@ -74,7 +75,7 @@ using MessageVariant = std::variant<
     GarageCarMsg, GarageCarGoneMsg, VehiclePoseMsg, DuneStageMsg, EntitiesSyncedMsg, StoryCueMsg, StoryStateMsg,
     WorldWaitMsg, VehicleFuelMsg, VehicleFuelDeltaMsg, KeyPickupTakenMsg, KeyPickupsMsg, KeyItemBoughtMsg,
     KeyItemsBoughtMsg, WashPistolMsg, RoofLevelMsg, FloorMaterialMsg, QueuePointsMsg, RegisterStyleMsg, AiSnapMsg,
-    FuelTipMsg, LoanBikerMsg, ElvisSpawnMsg, ElvisGoneMsg>;
+    FuelTipMsg, LoanBikerMsg, ElvisSpawnMsg, ElvisGoneMsg, PlayerRestoreMsg>;
 
 // Copying, moving and destroying a variant this wide is slow to compile, so those are defined once in
 // Message.cpp instead of in every file that holds a Message.

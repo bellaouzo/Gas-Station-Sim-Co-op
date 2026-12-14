@@ -1,6 +1,8 @@
-// The part of ItemShare that handles item messages from other players.
+// The part of ItemShare that handles item messages from other players, and the items a returning player
+// gets back.
 #include "core/protocol/ItemMessages.h"
 #include "game/engine/EntityRegistry.h"
+#include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "ItemActors.h"
@@ -87,6 +89,51 @@ void ItemShare::on_left(SyncContext& ctx, core::PlayerId id)
         ctx.out.broadcast(m_table.state_msg(item));
         log_info(k_system, std::format("player {} left with item {}; it falls here and lies where it lands", id, item));
     }
+}
+
+std::vector<core::NetId> ItemShare::held_by(core::PlayerId id) const
+{
+    std::vector<core::NetId> out;
+    for (const core::NetId item : m_table.ids())
+    {
+        const core::ItemRecord* r = m_table.find(item);
+        if (r && r->owner == id && r->phase == core::ItemPhase::Held)
+        {
+            out.push_back(item);
+        }
+    }
+    return out;
+}
+
+std::optional<std::string> ItemShare::left_with_host(core::NetId id) const
+{
+    const core::ItemRecord* r = m_running && host() ? m_table.find(id) : nullptr;
+    if (!r || r->owner != core::k_host_player || r->phase == core::ItemPhase::Held)
+    {
+        return std::nullopt;
+    }
+    return r->item_class;
+}
+
+std::optional<bool> ItemShare::pick_up(core::NetId id, UObject* pawn)
+{
+    UObject* actor = m_running ? m_replicas.actor(id) : nullptr;
+    if (!pawn || !item_exists(actor))
+    {
+        return std::nullopt;
+    }
+    auto** hand = pawn->GetValuePtrByPropertyNameInChain<UObject*>(STR("HandleActor"));
+    if (!hand || *hand || m_table.held_by_other(id, m_local))
+    {
+        return false;
+    }
+    // What a click on a lying product runs (docs/systems/interaction.md, flow J).
+    FunctionCall interact(actor, STR("SimpleInteraction"));
+    if (!interact.set<UObject*>("Pawn", pawn) || !interact.invoke())
+    {
+        return false;
+    }
+    return m_held.actors().in_hand(pawn) == actor;
 }
 
 void ItemShare::on_announce(SyncContext& ctx, core::PlayerId from, const core::ItemAnnounceMsg& msg)

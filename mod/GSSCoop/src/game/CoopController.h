@@ -225,7 +225,6 @@ class CoopController
     core::RejoinTicket m_ticket;   // client: from the host's Welcome, kept while joined or rejoining
     core::RejoinRetry m_rejoin;
     std::uint64_t m_sent_token{}; // the rejoin token in this session's Hello
-    std::optional<core::Pose> m_rejoin_pose;
     double m_next_ticket_write{};
 };
 

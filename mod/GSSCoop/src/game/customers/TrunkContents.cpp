@@ -314,6 +314,11 @@ std::vector<core::TrunkItem> take_cards(UObject* trunk)
     return out;
 }
 
+std::vector<core::TrunkItem> card_counts(UObject* collection)
+{
+    return read_cards(collection);
+}
+
 std::size_t give_cards(UObject* collection, const std::vector<core::TrunkItem>& cards, ReplicaSpawner& classes)
 {
     std::size_t given = 0;

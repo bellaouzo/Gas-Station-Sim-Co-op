@@ -88,6 +88,8 @@ class Lap
 SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
 {
     m_list = {
+        // First, so a leaving player's record is taken before the items and tools hand over what it held.
+        {&m_records, [](const Config&) { return true; }, false},
         {&m_money, [](const Config& c) { return c.share_money; }, false},
         {&m_loan, [](const Config& c) { return c.share_money; }, false},
         {&m_bank_loan, [](const Config& c) { return c.share_money; }, false},
@@ -454,6 +456,10 @@ bool SyncSystems::apply(core::Session& session, const core::SessionEvent& event,
     else if (const auto* l = std::get_if<core::ev::RemoteLeft>(&event))
     {
         left(ctx, *l);
+    }
+    else if (const auto* released = std::get_if<core::ev::SlotReleased>(&event))
+    {
+        m_records.on_slot_released(*released);
     }
     else if (const auto* t = std::get_if<core::ev::RemoteTransform>(&event))
     {

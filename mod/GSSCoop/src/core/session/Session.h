@@ -38,6 +38,7 @@ struct SessionConfig
     bool fetch_world{};           // client: only download the host's save, never join as a player
     std::string room;             // host: required of every Hello unless empty; client: sent in its Hello
     std::uint64_t rejoin_token{}; // client: from this host's earlier Welcome, to get the same player id back
+    std::uint64_t player_key{};   // client: core::player_key, so the host finds what it kept of this player
 };
 
 namespace ev
@@ -63,6 +64,19 @@ struct RemoteLeft
     bool timed_out{};
     bool held{}; // host: its id is kept for k_rejoin_grace in case it comes back
     std::string name;
+};
+enum class SlotEnd : std::uint8_t
+{
+    Expired, // nobody came back within k_rejoin_grace
+    GivenUp, // the session was full and a new player needed the id
+    Kicked,
+};
+// Host only: a slot held for a dropped player is free again.
+struct SlotReleased
+{
+    PlayerId id{k_no_player};
+    std::string name;
+    SlotEnd why{SlotEnd::Expired};
 };
 struct RemoteTransform
 {
@@ -117,9 +131,9 @@ struct Truncated
 };
 } // namespace ev
 
-using SessionEvent =
-    std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::RemoteTransform, ev::Ended,
-                 ev::DlcMismatch, ev::WorldRequested, ev::WorldReceived, ev::WorldWait, ev::Truncated, ev::Received>;
+using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::SlotReleased,
+                                  ev::RemoteTransform, ev::Ended, ev::DlcMismatch, ev::WorldRequested,
+                                  ev::WorldReceived, ev::WorldWait, ev::Truncated, ev::Received>;
 
 class Session
 {
@@ -153,6 +167,8 @@ class Session
     bool kick(PlayerId id);
     // host: ids held for clients that lost their connection
     const RejoinTable& held_slots() const { return m_rejoin; }
+    // host: the player_key this player sent in its Hello; 0 for none or an unknown player
+    std::uint64_t player_key(PlayerId id) const;
     // Tells the other side (every client, or the host) we are leaving on purpose. The transport should be
     // stopped right after, which flushes it.
     void say_goodbye(LeaveReason reason);
@@ -191,6 +207,7 @@ class Session
         std::optional<double> waiting_since; // host only: set by tick, reset when a transfer moves on
         std::uint32_t last_acked{};
         std::uint64_t token{}; // host only: the rejoin token sent in its Welcome
+        std::uint64_t key{};   // host only: from its Hello
     };
 
     void host_receive(PeerId peer, Message& msg);
@@ -214,6 +231,7 @@ class Session
     void transmit(PeerId peer, Bytes bytes, Channel channel);
     // gives up the oldest held slot when nothing else is free
     PlayerId next_free_id();
+    void released(const RejoinTable::Slot& slot, ev::SlotEnd why);
     Remote* find_by_peer(PeerId peer);
 
     Transport& m_transport;

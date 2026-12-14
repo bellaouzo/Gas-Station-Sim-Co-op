@@ -53,6 +53,7 @@ void write(ByteWriter& w, const HelloMsg& m)
     w.u8(static_cast<std::uint8_t>(m.purpose));
     w.str(m.room);
     w.u64(m.rejoin_token);
+    w.u64(m.player_key);
 }
 
 bool read(ByteReader& r, HelloMsg& m)
@@ -73,6 +74,7 @@ bool read(ByteReader& r, HelloMsg& m)
     m.purpose = static_cast<HelloPurpose>(purpose);
     m.room = r.str();
     m.rejoin_token = r.u64();
+    m.player_key = r.u64();
     return purpose <= static_cast<std::uint8_t>(HelloPurpose::World);
 }
 

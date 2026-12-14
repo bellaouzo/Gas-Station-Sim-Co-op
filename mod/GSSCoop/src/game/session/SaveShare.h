@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace RC::Unreal
 {
@@ -39,6 +40,9 @@ class SaveShare
     // Only ever a save of the world in memory: written since it loaded, or the slot it loaded from.
     std::optional<Save> load(std::string& error) const;
 
+    // True once after each finished save.
+    bool take_finished_save() { return std::exchange(m_finished_save, false); }
+
     // Saves the world the way F5 does, so a joiner gets it as it is now rather than as of the last
     // autosave. context is the player or the world. False if the save could not be started. force is the
     // call's ForceSave, for a second try.
@@ -63,6 +67,7 @@ class SaveShare
     std::optional<double> m_save_deadline;
     double m_next_check{};
     bool m_game_saved{};
+    bool m_finished_save{};
     core::SaveFollowUp m_follow_up;
 };
 
