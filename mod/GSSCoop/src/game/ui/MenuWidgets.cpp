@@ -5,14 +5,18 @@
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "MenuStyle.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
+#include <iterator>
 #include <optional>
 #include <string_view>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -36,31 +40,65 @@ static_assert(sizeof(RawString) == 16);
 
 constexpr std::uint8_t k_visible = 0;   // ESlateVisibility::Visible
 constexpr std::uint8_t k_collapsed = 1; // ESlateVisibility::Collapsed
-constexpr float k_detail_indent = 16.f;
-constexpr float k_detail_gap = 6.f;
 
-// A VerticalBoxSlot's layout. The slot object itself dies when its widget is removed.
-struct SlotLayout
+// A slot property and the setter that also updates the live Slate slot. Writing the property alone
+// only takes effect when the panel is rebuilt.
+struct SlotField
 {
-    std::array<std::uint8_t, 8> size{}; // FSlateChildSize
-    std::array<float, 4> padding{};     // FMargin
-    std::uint8_t h_align{};
-    std::uint8_t v_align{};
+    const wchar_t* name;
+    const wchar_t* setter;
+    const char* param;
+    std::size_t size;
 };
 
-template <class T> void read_field(UObject* obj, const wchar_t* name, T& out)
+constexpr SlotField k_slot_fields[] = {
+    {STR("Size"), STR("SetSize"), "InSize", 8},           // FSlateChildSize: box slots
+    {STR("Padding"), STR("SetPadding"), "InPadding", 16}, // FMargin
+    {STR("HorizontalAlignment"), STR("SetHorizontalAlignment"), "InHorizontalAlignment", 1},
+    {STR("VerticalAlignment"), STR("SetVerticalAlignment"), "InVerticalAlignment", 1},
+    {STR("LayoutData"), STR("SetLayout"), "InLayoutData", 40}, // FAnchorData: canvas slots
+    {STR("bAutoSize"), STR("SetAutoSize"), "InbAutoSize", 1},
+    {STR("ZOrder"), STR("SetZOrder"), "InZOrder", 4},
+};
+constexpr std::size_t k_largest_slot_field = 40;
+
+// The layout of a slot of any panel. The slot object itself dies when its widget is removed.
+struct SlotLayout
 {
-    if (const T* p = obj->GetValuePtrByPropertyNameInChain<T>(name))
-    {
-        out = *p;
-    }
-}
+    std::array<std::optional<std::array<std::uint8_t, k_largest_slot_field>>, std::size(k_slot_fields)> values;
+};
 
 template <class T> void call_setter(UObject* slot, const wchar_t* fn, std::string_view param, T value)
 {
     FunctionCall set(slot, fn);
     set.set(param, value);
     set.invoke();
+}
+
+template <std::size_t N> bool set_bytes(FunctionCall& call, std::string_view param, const std::uint8_t* data)
+{
+    std::array<std::uint8_t, N> value;
+    std::memcpy(value.data(), data, N);
+    return call.set(param, value);
+}
+
+bool set_raw(FunctionCall& call, std::string_view param, const std::uint8_t* data, std::size_t size)
+{
+    switch (size)
+    {
+    case 1:
+        return set_bytes<1>(call, param, data);
+    case 4:
+        return set_bytes<4>(call, param, data);
+    case 8:
+        return set_bytes<8>(call, param, data);
+    case 16:
+        return set_bytes<16>(call, param, data);
+    case 40:
+        return set_bytes<40>(call, param, data);
+    default:
+        return false;
+    }
 }
 
 std::optional<SlotLayout> read_layout(UObject* widget)
@@ -71,19 +109,35 @@ std::optional<SlotLayout> read_layout(UObject* widget)
         return std::nullopt;
     }
     SlotLayout layout;
-    read_field(slot, STR("Size"), layout.size);
-    read_field(slot, STR("Padding"), layout.padding);
-    read_field(slot, STR("HorizontalAlignment"), layout.h_align);
-    read_field(slot, STR("VerticalAlignment"), layout.v_align);
+    for (std::size_t i = 0; i < std::size(k_slot_fields); ++i)
+    {
+        if (const auto* p = slot->GetValuePtrByPropertyNameInChain<std::uint8_t>(k_slot_fields[i].name))
+        {
+            layout.values[i].emplace();
+            std::memcpy(layout.values[i]->data(), p, k_slot_fields[i].size);
+        }
+    }
     return layout;
 }
 
 void apply_layout(UObject* slot, const SlotLayout& layout)
 {
-    call_setter(slot, STR("SetSize"), "InSize", layout.size);
-    call_setter(slot, STR("SetPadding"), "InPadding", layout.padding);
-    call_setter(slot, STR("SetHorizontalAlignment"), "InHorizontalAlignment", layout.h_align);
-    call_setter(slot, STR("SetVerticalAlignment"), "InVerticalAlignment", layout.v_align);
+    for (std::size_t i = 0; i < std::size(k_slot_fields); ++i)
+    {
+        const SlotField& field = k_slot_fields[i];
+        FunctionCall set(slot, field.setter);
+        if (layout.values[i] && set_raw(set, field.param, layout.values[i]->data(), field.size))
+        {
+            set.invoke();
+        }
+    }
+}
+
+UObject* add_child(UObject* panel, UObject* widget)
+{
+    FunctionCall add(panel, STR("AddChild"));
+    add.set("Content", widget);
+    return add.invoke() ? add.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
 }
 
 std::vector<UObject*> children_after(UObject* box, UObject* anchor)
@@ -173,6 +227,7 @@ UObject* make_menu_button(UObject* overview, const wchar_t* label)
         return nullptr;
     }
     set_label(button, label);
+    style_button_label(button, templ);
     if (!add_to_menu_box(box, button, templ))
     {
         log_warn("menu", "could not add a button to MainButtonsVerticalBox");
@@ -207,6 +262,64 @@ void place_after(UObject* box, UObject* anchor, const std::vector<UObject*>& our
                 apply_layout(slot, *layout);
             }
         }
+    }
+}
+
+bool wrap_in_place(UObject* content, UObject* holder, UObject* top)
+{
+    FunctionCall get_parent(content, STR("GetParent"));
+    UObject* parent = get_parent.invoke() ? get_parent.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    const auto layout = parent ? read_layout(content) : std::nullopt;
+    if (!layout || !holder || !top)
+    {
+        return false;
+    }
+    // Panels have no insert, so everything after content comes out and goes back in after top.
+    std::vector<std::pair<UObject*, SlotLayout>> later;
+    for (UObject* child : children_after(parent, content))
+    {
+        if (const auto child_layout = read_layout(child))
+        {
+            later.emplace_back(child, *child_layout);
+            call_setter(parent, STR("RemoveChild"), "Content", child);
+        }
+    }
+    FunctionCall hold(holder, STR("SetContent"));
+    const bool held =
+        hold.set("Content", content) && hold.invoke() && hold.get<UObject*>("ReturnValue").value_or(nullptr);
+    UObject* slot = held ? add_child(parent, top) : nullptr;
+    const bool wrapped = slot != nullptr;
+    if (!wrapped)
+    {
+        remove_from_parent(content);
+        slot = add_child(parent, content);
+    }
+    if (slot)
+    {
+        apply_layout(slot, *layout);
+    }
+    for (const auto& [child, child_layout] : later)
+    {
+        if (UObject* child_slot = add_child(parent, child))
+        {
+            apply_layout(child_slot, child_layout);
+        }
+    }
+    return wrapped;
+}
+
+std::array<float, 4> slot_padding(UObject* widget)
+{
+    UObject* slot = widget ? field_object(widget, STR("Slot")) : nullptr;
+    const auto* padding = slot ? slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")) : nullptr;
+    return padding ? *padding : std::array<float, 4>{};
+}
+
+void set_slot_padding(UObject* slot, const std::array<float, 4>& padding)
+{
+    if (slot)
+    {
+        call_setter(slot, STR("SetPadding"), "InPadding", padding);
     }
 }
 
@@ -247,22 +360,6 @@ void show_text(UObject* text_block, const std::string& text)
         set_text(text_block, platform::utf8_to_wide(text));
         set_visible(text_block, !text.empty());
     }
-}
-
-void tuck_under(UObject* slot, UObject* template_button)
-{
-    UObject* template_slot = template_button ? field_object(template_button, STR("Slot")) : nullptr;
-    const auto* padding =
-        template_slot ? template_slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")) : nullptr;
-    if (!slot || !padding)
-    {
-        return;
-    }
-    const std::array<float, 4> tucked{(*padding)[0] + k_detail_indent, 0.f, (*padding)[2],
-                                      (*padding)[3] + k_detail_gap};
-    FunctionCall pad(slot, STR("SetPadding"));
-    pad.set("InPadding", tucked);
-    pad.invoke();
 }
 
 void set_hint(UObject* text_box, const wchar_t* hint)

@@ -244,6 +244,7 @@ void MainMenuButtons::press(Item item)
 void MainMenuButtons::show(Page page)
 {
     m_page = page;
+    const bool co_op_page = page == Page::Worlds || page == Page::Keys || page == Page::Join || page == Page::Code;
     const auto on = [&](Item item, bool visible) { set_visible(m_items[item].Get(), visible); };
     on(HostMenu, page == Page::Main);
     on(JoinMenu, page == Page::Main);
@@ -254,6 +255,9 @@ void MainMenuButtons::show(Page page)
     on(Back, page == Page::Join || page == Page::Code);
     on(CancelJoin, page == Page::Busy && m_status.can_cancel);
     set_visible(m_code_box.Get(), page == Page::Code);
+    show_text(m_join_title.Get(), page == Page::Join   ? "Join co-op"
+                                  : page == Page::Code ? "Join with a room code"
+                                                       : "");
     if (page != Page::Worlds && m_worlds.is_open())
     {
         m_worlds.close();
@@ -262,7 +266,8 @@ void MainMenuButtons::show(Page page)
     {
         m_keys_menu.close();
     }
-    hide_game_buttons(page == Page::Worlds || page == Page::Keys);
+    hide_game_buttons(co_op_page);
+    show_panel(co_op_page);
     if (UObject* overview = m_overview.Get())
     {
         FunctionCall nav(overview, STR("RebuildNavigation"));
@@ -338,11 +343,31 @@ void MainMenuButtons::hide_game_buttons(bool hide)
     m_hidden = hide_others(field_object(overview, STR("MainButtonsVerticalBox")), ours);
 }
 
+void MainMenuButtons::show_panel(bool shown)
+{
+    UObject* overview = m_overview.Get();
+    if (shown && overview && !std::exchange(m_backdrop_tried, true))
+    {
+        // Wrapping takes the column out of Slate and back, which drops the keyboard focus; every page sets
+        // the focus again on the next tick.
+        m_backdrop = make_backdrop(field_object(overview, STR("WidgetTree")),
+                                   field_object(overview, STR("MainButtonsVerticalBox")));
+        if (!m_backdrop.panel.Get())
+        {
+            log_warn("menu", "could not put a panel behind the co-op screens; their text only has a shadow");
+        }
+    }
+    show_backdrop(m_backdrop, shown);
+}
+
 void MainMenuButtons::forget()
 {
     m_overview = FWeakObjectPtr();
     m_items.fill(FWeakObjectPtr());
     m_code_box = FWeakObjectPtr();
+    m_join_title = FWeakObjectPtr();
+    m_backdrop = {};
+    m_backdrop_tried = false;
     m_worlds.forget();
     m_worlds_built = false;
     m_keys_menu.forget();
@@ -369,7 +394,7 @@ bool MainMenuButtons::attach(UObject* overview)
         {
             remove_from_parent(widget);
         }
-        m_code_box = FWeakObjectPtr();
+        m_code_box = m_join_title = FWeakObjectPtr();
         m_status_line = {};
         if (++m_attempts >= k_max_attempts)
         {
@@ -378,8 +403,18 @@ bool MainMenuButtons::attach(UObject* overview)
         }
         return false;
     };
+    UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
+    UObject* templ = field_object(overview, STR("LoadGameButton"));
     for (int i = 0; i < ItemCount; ++i)
     {
+        if (i == JoinFriend)
+        {
+            if (UObject* title = add_menu_text(field_object(overview, STR("WidgetTree")), box, templ, MenuText::Title))
+            {
+                added.push_back(title);
+                m_join_title = FWeakObjectPtr(title);
+            }
+        }
         if (i == CodeOk)
         {
             // the text box goes right above its Join button; the menu still works without it
@@ -409,8 +444,7 @@ bool MainMenuButtons::attach(UObject* overview)
         log_warn("menu", "Host co-op hosts your latest save instead of opening the co-op worlds screen");
     }
     m_keys_built = m_keys_menu.build(overview, added);
-    place_after(field_object(overview, STR("MainButtonsVerticalBox")), field_object(overview, STR("LoadGameButton")),
-                added);
+    place_after(box, templ, added);
     m_overview = FWeakObjectPtr(overview);
     for (UObject* widget : added)
     {
@@ -428,6 +462,7 @@ bool MainMenuButtons::attach(UObject* overview)
     }
     log_info("menu", m_keys_built ? "added Host co-op, Join co-op and Co-op keys to the main menu"
                                   : "added Host co-op and Join co-op to the main menu");
+    log_info("menu", "co-op screens: " + describe_menu_style(templ));
     return true;
 }
 

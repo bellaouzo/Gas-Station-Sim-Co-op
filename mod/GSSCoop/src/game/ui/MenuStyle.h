@@ -1,6 +1,7 @@
 #pragma once
 // Makes the widgets the mod adds to the main menu look like the menu's own MainButtons, by copying the
-// template button's font and colours through export text. Anything missing keeps the engine's default look.
+// template button's font and colours through export text, and keeps them readable over the bright menu map.
+// Anything missing keeps the engine's default look.
 #include "core/UiState.h"
 
 #include <string>
@@ -22,12 +23,36 @@ RC::Unreal::UObject* make_text_box(RC::Unreal::UObject* tree, RC::Unreal::UObjec
 
 enum class MenuText
 {
-    Title,  // the buttons' font in their highlight colour
-    Detail, // smaller, in the HUD's text colour, wrapping
+    Title,  // the buttons' font and casing in their highlight colour
+    Note,   // a status line under the title, smaller, in a pale tint of the highlight
+    Detail, // a help line under a row: smaller again, light grey, indented
 };
 
-// A TextBlock in tree for a page of the menu; null if it can't be made.
-RC::Unreal::UObject* make_menu_text(RC::Unreal::UObject* tree, RC::Unreal::UObject* template_button, MenuText kind);
+// A TextBlock in tree for a page of the menu, added at the end of box with the spacing for its kind and
+// collapsed; null if it can't be made. Every kind has a drop shadow so it reads on the bright menu map.
+RC::Unreal::UObject* add_menu_text(RC::Unreal::UObject* tree, RC::Unreal::UObject* box,
+                                   RC::Unreal::UObject* template_button, MenuText kind);
+// Gives one of our MainButtons the shadow of our texts and the casing of the menu's own buttons.
+void style_button_label(RC::Unreal::UObject* button, RC::Unreal::UObject* template_button);
+// True when the menu's own buttons show their labels in capitals (MenuSystemPro's OnlyUppercase setting).
+bool menu_uses_caps(RC::Unreal::UObject* template_button);
+// The text sizes and casing in use, for the log.
+std::string describe_menu_style(RC::Unreal::UObject* template_button);
+
+// A dark panel behind the menu's button column while a co-op screen is open. The column is wrapped once in
+// two Borders: a frame that takes over its slot and the panel inside it. Shown, the frame packs the panel to
+// the top left of the column's area so it is only as big as what is open; hidden, both are see-through and
+// fill the area, so the game's own menu lays out as before.
+struct Backdrop
+{
+    RC::Unreal::FWeakObjectPtr panel;
+    RC::Unreal::FWeakObjectPtr panel_in_frame; // the frame's content slot
+    RC::Unreal::FWeakObjectPtr column_in_panel;
+};
+
+// Wraps column (hidden); empty if it can't, and the column stays as it was.
+Backdrop make_backdrop(RC::Unreal::UObject* tree, RC::Unreal::UObject* column);
+void show_backdrop(const Backdrop& backdrop, bool shown);
 
 // The menu's status line, drawn like the HUD's toasts: a dark panel with an accent bar in the kind's colour.
 struct StatusLine

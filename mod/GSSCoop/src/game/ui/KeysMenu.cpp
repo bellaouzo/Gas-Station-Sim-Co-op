@@ -49,18 +49,12 @@ bool KeysMenu::build(UObject* overview, std::vector<UObject*>& added)
                                      what));
         return false;
     };
-    const auto add_text = [&](MenuText kind, bool tucked) -> UObject* {
-        UObject* text = make_menu_text(tree, templ, kind);
-        UObject* slot = text ? add_to_menu_box(box, text, templ) : nullptr;
-        if (!slot)
+    const auto add_text = [&](MenuText kind) -> UObject* {
+        UObject* text = add_menu_text(tree, box, templ, kind);
+        if (text)
         {
-            return nullptr;
+            added.push_back(text);
         }
-        if (tucked)
-        {
-            tuck_under(slot, templ);
-        }
-        added.push_back(text);
         return text;
     };
     const auto add_button = [&](const wchar_t* label) -> UObject* {
@@ -76,8 +70,8 @@ bool KeysMenu::build(UObject* overview, std::vector<UObject*>& added)
     {
         return fail("the menu has no button box");
     }
-    UObject* title = add_text(MenuText::Title, false);
-    UObject* note = add_text(MenuText::Detail, false);
+    UObject* title = add_text(MenuText::Title);
+    UObject* note = add_text(MenuText::Note);
     if (!title || !note)
     {
         return fail("text");
@@ -87,7 +81,7 @@ bool KeysMenu::build(UObject* overview, std::vector<UObject*>& added)
     for (std::size_t i = 0; i < m_rows.size(); ++i)
     {
         UObject* row = add_button(STR(""));
-        UObject* detail = row ? add_text(MenuText::Detail, true) : nullptr;
+        UObject* detail = row ? add_text(MenuText::Detail) : nullptr;
         if (!detail)
         {
             return fail("a row");

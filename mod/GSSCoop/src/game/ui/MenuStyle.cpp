@@ -9,11 +9,13 @@
 #include "hud/HudStyle.h"
 #include "MenuWidgets.h"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cwctype>
 #include <format>
 #include <optional>
 #include <string>
@@ -114,6 +116,82 @@ std::string slate_color(Linear c)
                        c.g, c.b, c.a);
 }
 
+// Our screens' text column. Titles keep it this wide, and notes and help lines wrap to it.
+constexpr float k_column_width = 600.f;
+constexpr float k_detail_indent = 24.f;
+constexpr float k_detail_gap = 12.f; // under a help line, before the next row
+constexpr float k_note_gap = 14.f;
+constexpr int k_note_percent = 65; // of the buttons' font size
+constexpr int k_detail_percent = 55;
+constexpr float k_note_whiten = 0.6f;
+constexpr Color k_menu_panel = hex(0x141417A6); // the HUD's panel colour at 65 percent
+constexpr std::array<float, 4> k_panel_padding{28.f, 20.f, 28.f, 24.f};
+constexpr Linear k_shadow{0.f, 0.f, 0.f, 0.8f};
+constexpr std::uint8_t k_self_hit_test_invisible = 4; // ESlateVisibility
+constexpr std::uint8_t k_to_upper = 2;                // ETextTransformPolicy
+constexpr std::uint8_t k_align_fill = 0;              // EHorizontalAlignment, EVerticalAlignment
+constexpr std::uint8_t k_align_start = 1;             // HAlign_Left, VAlign_Top
+
+int scaled(int size, int percent)
+{
+    return std::max(12, (size * percent + 50) / 100);
+}
+
+Linear highlight_of(UObject* template_button)
+{
+    const auto* c = template_button
+                        ? template_button->GetValuePtrByPropertyNameInChain<Linear>(STR("MainButtonHighlightColor"))
+                        : nullptr;
+    return c ? *c : linear(k_orange);
+}
+
+Linear toward_white(Linear c, float t)
+{
+    return {c.r + (1.f - c.r) * t, c.g + (1.f - c.g) * t, c.b + (1.f - c.b) * t, 1.f};
+}
+
+void set_shadow(UObject* text, float offset)
+{
+    call_with(text, STR("SetShadowOffset"), "InShadowOffset", std::array<float, 2>{offset, offset});
+    call_with(text, STR("SetShadowColorAndOpacity"), "InShadowColorAndOpacity", k_shadow);
+}
+
+UObject* make_menu_text(UObject* tree, UObject* template_button, MenuText kind)
+{
+    UObject* text = make_widget(tree, STR("/Script/UMG.TextBlock"));
+    UObject* label = template_button ? field_object(template_button, STR("ButtonText")) : nullptr;
+    if (!text || !label)
+    {
+        return nullptr;
+    }
+    if (const auto font = read_text(label, "Font"))
+    {
+        const int size = font_size(*font);
+        const int percent = kind == MenuText::Note ? k_note_percent : k_detail_percent;
+        write_text(text, "Font",
+                   kind == MenuText::Title || size <= 0 ? *font : with_font_size(*font, scaled(size, percent)));
+    }
+    const Linear highlight = highlight_of(template_button);
+    const Linear color = kind == MenuText::Title  ? highlight
+                         : kind == MenuText::Note ? toward_white(highlight, k_note_whiten)
+                                                  : linear(k_text_2);
+    write_text(text, "ColorAndOpacity", slate_color(color));
+    write_text(text, "AutoWrapText", "True");
+    const float wrap = kind == MenuText::Detail ? k_column_width - k_detail_indent : k_column_width;
+    write_text(text, "WrapTextAt", std::format("{:.6f}", wrap));
+    set_shadow(text, kind == MenuText::Title ? 2.f : 1.f);
+    if (kind == MenuText::Title)
+    {
+        call_with(text, STR("SetMinDesiredWidth"), "InMinDesiredWidth", k_column_width);
+        if (menu_uses_caps(template_button))
+        {
+            call_with(text, STR("SetTextTransformPolicy"), "InTransformPolicy", k_to_upper);
+        }
+    }
+    set_visible(text, false);
+    return text;
+}
+
 } // namespace
 
 std::string with_font_size(std::string_view font_text, int size)
@@ -178,34 +256,131 @@ UObject* make_text_box(UObject* tree, UObject* template_button, const wchar_t* h
     return text_box;
 }
 
-UObject* make_menu_text(UObject* tree, UObject* template_button, MenuText kind)
+UObject* add_menu_text(UObject* tree, UObject* box, UObject* template_button, MenuText kind)
 {
-    constexpr float k_wrap_at = 620.f;
-    UObject* text = make_widget(tree, STR("/Script/UMG.TextBlock"));
-    UObject* label = template_button ? field_object(template_button, STR("ButtonText")) : nullptr;
-    if (!text || !label)
+    UObject* text = box ? make_menu_text(tree, template_button, kind) : nullptr;
+    UObject* slot = text ? add_to_menu_box(box, text, nullptr) : nullptr;
+    if (!slot)
     {
         return nullptr;
     }
-    if (const auto font = read_text(label, "Font"))
+    const auto [left, top, right, bottom] = slot_padding(template_button);
+    switch (kind)
     {
-        const int size = font_size(*font);
-        write_text(text, "Font", kind == MenuText::Detail && size > 0 ? with_font_size(*font, size * 2 / 3) : *font);
+    case MenuText::Title:
+        set_slot_padding(slot, {left, top + 4.f, right, 2.f});
+        break;
+    case MenuText::Note:
+        set_slot_padding(slot, {left, 2.f, right, k_note_gap});
+        break;
+    case MenuText::Detail:
+        set_slot_padding(slot, {left + k_detail_indent, 0.f, right, bottom + k_detail_gap});
+        break;
     }
-    const auto highlight = read_text(template_button, "MainButtonHighlightColor");
-    if (kind == MenuText::Title && highlight)
-    {
-        write_text(text, "ColorAndOpacity",
-                   std::format("(SpecifiedColor={},ColorUseRule=UseColor_Specified)", *highlight));
-    }
-    else
-    {
-        write_text(text, "ColorAndOpacity", slate_color(linear(k_text)));
-    }
-    write_text(text, "AutoWrapText", "True");
-    write_text(text, "WrapTextAt", std::format("{:.6f}", k_wrap_at));
-    set_visible(text, false);
     return text;
+}
+
+void style_button_label(UObject* button, UObject* template_button)
+{
+    UObject* label = button ? field_object(button, STR("ButtonText")) : nullptr;
+    if (!label)
+    {
+        return;
+    }
+    set_shadow(label, 2.f);
+    // The game's buttons are upper-cased once, when they are built, so labels set later need the policy.
+    if (menu_uses_caps(template_button))
+    {
+        call_with(label, STR("SetTextTransformPolicy"), "InTransformPolicy", k_to_upper);
+    }
+}
+
+bool menu_uses_caps(UObject* template_button)
+{
+    static FWeakObjectPtr s_checked;
+    static bool s_caps{};
+    if (!template_button)
+    {
+        return false;
+    }
+    if (s_checked.Get() == template_button)
+    {
+        return s_caps;
+    }
+    // The label shows the setting once the button is built. The widget's own copy of the flag is the fallback.
+    UObject* label = field_object(template_button, STR("ButtonText"));
+    bool letters = false;
+    bool lower = false;
+    for (const wchar_t c : label ? text_box_text(label) : std::wstring())
+    {
+        letters = letters || std::iswalpha(c);
+        lower = lower || std::iswlower(c);
+    }
+    const bool* flag = template_button->GetValuePtrByPropertyNameInChain<bool>(STR("OnlyUppercase"));
+    s_caps = letters ? !lower : flag && *flag;
+    s_checked = FWeakObjectPtr(template_button);
+    return s_caps;
+}
+
+std::string describe_menu_style(UObject* template_button)
+{
+    UObject* label = template_button ? field_object(template_button, STR("ButtonText")) : nullptr;
+    const auto font = read_text(label, "Font");
+    const int size = font ? font_size(*font) : 0;
+    return std::format("labels in {}, text sizes {} (buttons, titles), {} (notes), {} (help)",
+                       menu_uses_caps(template_button) ? "capitals" : "mixed case", size, scaled(size, k_note_percent),
+                       scaled(size, k_detail_percent));
+}
+
+Backdrop make_backdrop(UObject* tree, UObject* column)
+{
+    UObject* frame = make_widget(tree, STR("/Script/UMG.Border"));
+    UObject* panel = make_widget(tree, STR("/Script/UMG.Border"));
+    if (!frame || !panel || !column)
+    {
+        return {};
+    }
+    write_text(frame, "Background", "(DrawAs=NoDrawType)");
+    write_text(panel, "Background", fill(1.f, 1.f, 1.f, 1.f));
+    write_text(panel, "BrushColor", "(R=0.000000,G=0.000000,B=0.000000,A=0.000000)");
+    for (UObject* border : {frame, panel})
+    {
+        // The border copies its padding to its content's slot, so this goes before SetContent.
+        write_text(border, "Padding", "(Left=0.000000,Top=0.000000,Right=0.000000,Bottom=0.000000)");
+        call_with(border, STR("SetVisibility"), "InVisibility", k_self_hit_test_invisible);
+    }
+    FunctionCall hold(frame, STR("SetContent"));
+    UObject* panel_slot =
+        hold.set("Content", panel) && hold.invoke() ? hold.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    if (!panel_slot || !wrap_in_place(column, panel, frame))
+    {
+        return {};
+    }
+    FunctionCall content(panel, STR("GetContentSlot"));
+    UObject* column_slot = content.invoke() ? content.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    FunctionCall parent(frame, STR("GetParent"));
+    UObject* area = parent.invoke() ? parent.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    log_info("menu", std::format("co-op screens: a dark panel behind the button column (which sits in a {})",
+                                 area ? narrow(area->GetClassPrivate()->GetName()) : std::string("?")));
+    return {FWeakObjectPtr(panel), FWeakObjectPtr(panel_slot), FWeakObjectPtr(column_slot)};
+}
+
+void show_backdrop(const Backdrop& backdrop, bool shown)
+{
+    if (UObject* slot = backdrop.panel_in_frame.Get())
+    {
+        const std::uint8_t align = shown ? k_align_start : k_align_fill;
+        call_with(slot, STR("SetHorizontalAlignment"), "InHorizontalAlignment", align);
+        call_with(slot, STR("SetVerticalAlignment"), "InVerticalAlignment", align);
+    }
+    if (UObject* slot = backdrop.column_in_panel.Get())
+    {
+        call_with(slot, STR("SetPadding"), "InPadding", shown ? k_panel_padding : std::array<float, 4>{});
+    }
+    if (UObject* panel = backdrop.panel.Get())
+    {
+        call_with(panel, STR("SetBrushColor"), "InBrushColor", shown ? linear(k_menu_panel) : Linear{});
+    }
 }
 
 StatusLine make_status_line(UObject* tree, UObject* template_button)
@@ -233,6 +408,7 @@ StatusLine make_status_line(UObject* tree, UObject* template_button)
     }
     write_text(text, "ColorAndOpacity", slate_color(linear(k_text)));
     write_text(text, "AutoWrapText", "True"); // a bitfield, which import text handles
+    set_shadow(text, 1.f);
 
     UObject* text_slot = nullptr;
     if (!call_with(panel, STR("SetContent"), "Content", row) || !add_to_row(row, accent) ||

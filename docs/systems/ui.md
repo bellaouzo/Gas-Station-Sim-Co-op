@@ -181,6 +181,7 @@ The buttons in `MainButtonsVerticalBox` are **`MainButton_C`** (`/MenuSystemPro/
 | `Text` | 0x698 | FText, the label. `SetupButtonText()` and `PreConstruct` presumably copy it into `ButtonText` |
 | `MainButtonBgColor`, `MainButtonHighlightColor` | 0x6B0, 0x6C0 | FLinearColor |
 
+- **Capitals:** the labels are upper-cased by MenuSystemPro's `OnlyUppercase` font setting (a field of `GlobalInteractableUserWidget_C` at 0x478, also an out parameter of `GetGlobalFonts`). `MainButton_C:SetGlobalSettings` passes `ButtonText` to `GlobalInteractableUserWidget_C:SetTextAppearence(TextObject, Font, Color)`, whose locals include `CallFunc_TextToUpper_ReturnValue`: it upper-cases the text that is there when the button is built, once. A label set later with `SetText` keeps its case. That is why our rows (labelled after they were built) showed mixed case while Reset to defaults and Back (labelled before) showed capitals.
 - **Click path:** the inner `UButton` click runs `MainButton_C:BndEvt__Button_0_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature`, which presumably broadcasts `OnClicked`. Enter and gamepad A go through `OnPressedSelect`.
 - **`UButton` delegates:** `OnClicked` 0x3C8, `OnPressed` 0x3D8, `OnReleased` 0x3E8, `OnHovered` 0x3F8, `OnUnhovered` 0x408. `IsPressed` `ReturnValue` bool 0x00.
 
@@ -252,7 +253,7 @@ The status line under the buttons follows a join (`core::UiState::menu_line`): l
   - A row's `Construct` calls `GameplayStatics:LoadGameFromSlot(GameMapName)` for its DLC check, which looks in `SaveGames` (the worlds live elsewhere).
   - Its button handlers call `InitLoadGame`, `DeleteSaveGame` and `SaveGame` straight away, so every one would need a blocking hook.
   - Each row needs a hand-built `FSavedSlotStruct` (an `FText` and a `TMap` inside), and the screen is a separate menu with its own back handling.
-- **How it is built** (`game/ui/WorldsMenu`, made once per menu with the other buttons): a title and a note (`TextBlock`s in the overview's `WidgetTree`, the button font from `ButtonText.Font`, the title in `MainButtonHighlightColor`, the note wrapped at 620), five row buttons (`MainButton_C` made like the Host button) each with a detail line under it, a name box (`EditableTextBox`, as the room code box) and the action buttons. While the screen is open every other child of `MainButtonsVerticalBox` is collapsed and put back as it was on close (`hide_others`, `unhide`).
+- **How it is built** (`game/ui/WorldsMenu`, made once per menu with the other buttons): a title and a note (`TextBlock`s in the overview's `WidgetTree`, styled as in "Readability" below), five row buttons (`MainButton_C` made like the Host button) each with a detail line under it, a name box (`EditableTextBox`, as the room code box) and the action buttons. While the screen is open every other child of `MainButtonsVerticalBox` is collapsed and put back as it was on close (`hide_others`, `unhide`).
 - **Paging, not scrolling:** five rows a page and a **More...** button. A `ScrollBox` would take the rows out of the box that `RebuildNavigation` walks, so the arrow keys and the gamepad would not reach them.
 - **Pages:**
   - **List:** title "Co-op worlds", one row per world, newest first (name, then "Base map, day 12, $4,310. Played by bellaouzo and Sam 2 hours ago.", or "Not saved yet." for a new game never saved), **New world**, **Back**.
@@ -263,7 +264,7 @@ The status line under the buttons follows a join (`core::UiState::menu_line`): l
 - **Back** goes up one page; on the list it closes the screen and brings the game's buttons back. The note shows what happened ("Renamed.", "Could not load it: ...").
 - **Clicks** are the same two post hooks as the other buttons; `MainMenuButtons` hands its world clicks to `CoopController::handle_world_choice` (`game/CoopWorldHost.cpp`).
 - If the screen cannot be built, Host co-op falls back to hosting the latest save as before.
-- *Unverified in game:* the look (font, colour, wrap), the focus after a page change, keyboard and gamepad paths through collapsed buttons, and the game's New Game map choice opening over the screen.
+- *Unverified in game:* the focus after a page change, keyboard and gamepad paths through collapsed buttons, and the game's New Game map choice opening over the screen.
 
 ### Co-op keys screen
 
@@ -279,6 +280,29 @@ The status line under the buttons follows a join (`core::UiState::menu_line`): l
 - **Co-op tab:** the ImGui tab has the same rebinding under **Keys** (a table with Change, Cancel and Reset keys to defaults). The tab only queues `cmd::CaptureKey`, `CancelCapture` and `ResetKeys`; the rebind itself runs on the game thread, and the keys reach the UE4SS window too since it belongs to the game's process.
 - If the page can't be built, the Co-op keys button stays hidden and the log says to use `GSSCoop.ini` or the Co-op tab.
 - *Unverified in game:* the look, the focus after a rebind, Esc on the main menu, and keys typed while the UE4SS window has focus.
+
+### Readability
+
+The co-op pages are drawn straight over the bright menu map, so `game/ui/MenuStyle` gives them a backing and gives every text the mod adds a shadow. All of it goes through reflection: UMG `Border`, `TextBlock` and their slots (`research/dumps/build-22000268-full/CXXHeaderDump/UMG.hpp`, enums in `Slate_enums.hpp`).
+
+- **Panel:** the first time a co-op page opens (Join co-op, Join with a room code, Co-op keys, Host co-op), `make_backdrop` wraps `MainButtonsVerticalBox` in two new `Border`s. The outer one takes over the box's slot in its parent, whatever panel that is: the slot's `Size`, `Padding`, alignments, `LayoutData`, `bAutoSize` and `ZOrder` are copied through their setters (`SetLayout` and the rest), and children after the box are taken out and put back to keep the order, since panels have no insert. The inner one is the panel. `show_backdrop` turns it on and off:
+  - **Open:** `#141417` at 65 % (the HUD's panel colour), padding 28 left and right, 20 top, 24 bottom, and the outer border packs it to the top left (`HAlign_Left`, `VAlign_Top`), so it is only as big as the page.
+  - **Closed** (the game's own menu, and the join progress): no colour, no padding, both borders fill, so the game's layout is what it was. Both are `SelfHitTestInvisible`.
+  - Wrapping takes the column out of Slate and back, which drops the keyboard focus. It is done on a page change, and every page sets the focus again on the next tick. `RebuildNavigation` is unaffected: it hands `MenuCanvasPanel` to `SetMenuAndChildReferences`, and `SetInteractableUserWidgetReferences` walks into any panel child (its locals cast to `PanelWidget`), so the Borders are walked through.
+  - The log says which panel class the column sits in ("co-op screens: a dark panel behind the button column (which sits in a ...)"). If the wrap fails, the pages work as before without the panel.
+- **Join pages:** Join co-op and Join with a room code now collapse the game's buttons like the other co-op pages and have a title.
+- **Text** (`add_menu_text`, sizes relative to the buttons' font size from `ButtonText.Font`):
+
+| Kind | Size | Colour | Spacing (on the template button's slot padding) |
+|---|---|---|---|
+| Title | the buttons' | `MainButtonHighlightColor`, in capitals when the buttons are | 4 more above, 2 below; at least 600 wide (`SetMinDesiredWidth`), so the panel is |
+| Note (status: "Host is now F6.", "Renamed.") | 65 % | the highlight colour 60 % of the way to white (pale amber) | its own line: 2 above, 14 below |
+| Help under a row | 55 % | light grey `#C4C4CC` | indented 24, 0 above, 12 more below |
+
+- Notes wrap at 600 and help lines at 576 (600 less the indent), with `AutoWrapText` on as well, so a narrow column still wraps.
+- **Shadows:** `SetShadowOffset` and `SetShadowColorAndOpacity`, black at 80 %, offset 2 for titles and button labels, 1 for notes, help and the status line. The room code and world name boxes keep their own dark fill (`FEditableTextBoxStyle` has no shadow).
+- **Casing:** our buttons follow the menu's. When the game's Load Game label reads in capitals (or, if it can't be read, `OnlyUppercase` is set on the template), `style_button_label` sets `TextTransformPolicy` to `ToUpper` on each of our `ButtonText`s, so labels set later (rows, "Host: F6") match. The log line "co-op screens: labels in capitals, text sizes ..." gives the choice and the sizes.
+- *Unverified in game:* all of the above.
 
 ## 4. Free keys
 

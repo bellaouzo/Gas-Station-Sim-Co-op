@@ -1,7 +1,8 @@
 #pragma once
 // Adds "Host co-op", "Join co-op" and "Co-op keys" to the game's main menu. Host co-op opens the co-op worlds
 // screen (WorldsMenu); Join co-op opens a choice in the same list: Steam friend or room code, and a text box for
-// the code. Co-op keys opens the keys screen (KeysMenu).
+// the code. Co-op keys opens the keys screen (KeysMenu). While any of these is open the game's own buttons are
+// collapsed and a dark panel sits behind the column.
 // Below them a status line shows a join in progress or the last problem, since the HUD isn't drawn here.
 // They are rebuilt every time the menu is, since they die with the menu map. Game thread only.
 #include "core/session/CoopWorld.h"
@@ -113,14 +114,17 @@ class MainMenuButtons
     void press(Item item);
     void take_worlds_choice();
     void show(Page page);
-    // While the worlds screen is open the game's own buttons are collapsed.
     void hide_game_buttons(bool hide);
+    void show_panel(bool shown);
     void focus_page();
     std::string typed_code();
 
     RC::Unreal::FWeakObjectPtr m_overview;
     std::array<RC::Unreal::FWeakObjectPtr, ItemCount> m_items;
     RC::Unreal::FWeakObjectPtr m_code_box;
+    RC::Unreal::FWeakObjectPtr m_join_title;
+    Backdrop m_backdrop;
+    bool m_backdrop_tried{}; // made the first time a co-op page opens, when we set the focus anyway
     WorldsMenu m_worlds;
     bool m_worlds_built{};
     CoopKeys& m_keys;
