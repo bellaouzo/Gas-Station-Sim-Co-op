@@ -133,6 +133,23 @@ TEST(unlocks_tool_presets)
     CHECK(has(all.ui, "UI.UnlockableWidgets.TabHolder"));
     CHECK(has(all.gameplay, "UnlockableGameplayStuff.Pickup.LockPick"));
     CHECK(has(all.gameplay, "UnlockableGameplayStuff.Upgrades.GasStation.5"));
+    CHECK(has(all.gameplay, "UnlockableGameplayStuff.CarWashTrashSpawning"));
+
+    const auto painting = services_unlocks("StationPainting");
+    CHECK(painting.gameplay.empty());
+    CHECK(has(painting.ui, "UI.UnlockableWidgets.Tabs.Services"));
+    CHECK(has(painting.ui, "UI.UnlockableWidgets.Tabs.StationPainting"));
+    CHECK(has(services_unlocks("Loan").ui, "UI.UnlockableWidgets.Tabs.Loan"));
+
+    const auto sewer = sewer_unlocks();
+    CHECK(has(sewer.gameplay, "UnlockableGameplayStuff.SewerDoor"));
+    CHECK(has(sewer.gameplay, "UnlockableGameplayStuff.SewerManhole"));
+    CHECK(has(sewer.gameplay, "UnlockableGameplayStuff.CarWashTrashSpawning"));
+    CHECK(has(digger_unlocks().gameplay, "UnlockableGameplayStuff.Digger"));
+    for (const auto& t : sewer.gameplay)
+    {
+        CHECK(has(all.gameplay, t));
+    }
     auto sorted = all.gameplay;
     std::sort(sorted.begin(), sorted.end());
     CHECK(std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end());

@@ -112,6 +112,29 @@ UnlockSet employee_unlocks()
     return building_unlocks("Caravan_Base_C", 1);
 }
 
+UnlockSet services_unlocks(std::string_view card)
+{
+    UnlockSet out;
+    out.ui.push_back(std::string(k_tabs) + "Services");
+    out.ui.push_back(std::string(k_tabs) + std::string(card));
+    return out;
+}
+
+UnlockSet sewer_unlocks()
+{
+    UnlockSet out;
+    for (std::string_view s : {"SewerDoor", "SewerManhole", "CarWashTrashSpawning", "Highlight.CarWashTrash"})
+    {
+        out.gameplay.push_back(std::string(k_stuff) + std::string(s));
+    }
+    return out;
+}
+
+UnlockSet digger_unlocks()
+{
+    return {{std::string(k_stuff) + "Digger"}, {}};
+}
+
 UnlockSet all_unlocks()
 {
     UnlockSet out;
@@ -120,8 +143,8 @@ UnlockSet all_unlocks()
         merge(out, building_unlocks(b.match, b.levels));
     }
     for (std::string_view s : {"CashRegister", "TrashCans", "WarehouseDoor", "VIP", "Digger", "Computer", "Electricity",
-                               "SewerDoor", "SewerManhole", "Pickup.JerryCan", "Pickup.LockPick", "Pickup.WarehouseKey",
-                               "ThrowOutProducts", "ThrowOutNonProducts"})
+                               "SewerDoor", "SewerManhole", "CarWashTrashSpawning", "Pickup.JerryCan",
+                               "Pickup.LockPick", "Pickup.WarehouseKey", "ThrowOutProducts", "ThrowOutNonProducts"})
     {
         add_unique(out.gameplay, std::string(k_stuff) + std::string(s));
     }

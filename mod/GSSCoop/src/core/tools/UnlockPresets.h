@@ -24,6 +24,13 @@ UnlockSet car_wash_unlocks();
 UnlockSet garage_unlocks();
 // The PC Employees tab and the employee caravan.
 UnlockSet employee_unlocks();
+// The PC Services tab with one of its cards: "StationPainting", "Garbage" or "Loan". The painting card also
+// needs the gas station at level 5, which no tag gives.
+UnlockSet services_unlocks(std::string_view card);
+// The sewer doors and manhole, and the car wash pump trash with its highlight (quests 69 to 72).
+UnlockSet sewer_unlocks();
+// Rudy, the digger (quest 5).
+UnlockSet digger_unlocks();
 // Every feature tag known from the saves: the buildings, tools, pickups and PC tabs.
 UnlockSet all_unlocks();
 

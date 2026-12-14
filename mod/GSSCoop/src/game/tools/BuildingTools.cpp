@@ -79,27 +79,6 @@ const UnlockRow k_unlock_rows[] = {
     {"unlock:all", "Unlock all features", "Every feature and PC tab tag", &core::all_unlocks},
 };
 
-// How many of the set's tags aren't unlocked here; nullopt if the tags can't be read.
-std::optional<std::size_t> still_locked(UObject* manager, const core::UnlockSet& set)
-{
-    const auto now = UnlockTags::read(manager);
-    if (!now)
-    {
-        return std::nullopt;
-    }
-    std::size_t locked = 0;
-    for (const auto& tag : set.gameplay)
-    {
-        locked += std::find(now->gameplay.begin(), now->gameplay.end(), core::UnlockTag{tag, core::k_stuff_unlocked}) ==
-                  now->gameplay.end();
-    }
-    for (const auto& tag : set.ui)
-    {
-        locked += std::find(now->ui.begin(), now->ui.end(), core::UnlockTag{tag, core::k_ui_unlocked}) == now->ui.end();
-    }
-    return locked;
-}
-
 std::string unlock_text(const UnlockTags::Applied& tags)
 {
     if (tags.changed == 0 && tags.failed == 0)
@@ -174,7 +153,7 @@ void BuildingTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out
     for (const UnlockRow& u : k_unlock_rows)
     {
         auto row = tool_row(u.id, core::ToolCategory::Unlocks, "UN", u.name, u.meta, "Unlock");
-        if (const auto locked = still_locked(manager, u.tags()))
+        if (const auto locked = UnlockTags::still_locked(manager, u.tags()))
         {
             row.have = *locked == 0 ? std::string("unlocked") : std::format("{} tags locked", *locked);
         }
@@ -314,7 +293,20 @@ std::vector<ToolResult> BuildingTools::later(const ToolContext& ctx)
     return out;
 }
 
-std::string BuildingTools::build_first_level(const ToolContext& ctx, const char* class_part, const char* title)
+std::optional<std::int32_t> BuildingTools::level_of(const ToolContext& ctx, const char* class_part)
+{
+    for (UObject* building : m_buildings.all(ctx.now))
+    {
+        if (class_name(building).find(class_part) != std::string::npos)
+        {
+            return Buildings::level(building);
+        }
+    }
+    return std::nullopt;
+}
+
+std::string BuildingTools::raise_to(const ToolContext& ctx, const char* class_part, const char* title,
+                                    std::int32_t level)
 {
     for (UObject* building : m_buildings.all(ctx.now))
     {
@@ -322,19 +314,20 @@ std::string BuildingTools::build_first_level(const ToolContext& ctx, const char*
         {
             continue;
         }
-        const auto level = Buildings::level(building);
+        const auto now = Buildings::level(building);
         const auto top = max_level(building);
-        if (!level || !top)
+        if (!now || !top)
         {
             return std::format("; the {} level isn't readable", title);
         }
-        if (*level > 0)
+        const std::int32_t target = std::min(level, *top);
+        if (*now >= target)
         {
             return {};
         }
-        const auto started = start_raise(ctx, building, 0, 1, *top);
-        return started.ok ? std::format("; building the {} (level 1)", title)
-                          : std::format("; the {} wasn't built: {}", title, started.text);
+        const auto started = start_raise(ctx, building, *now, target, *top);
+        return started.ok ? std::format("; raising the {} to level {}", title, target)
+                          : std::format("; the {} wasn't raised: {}", title, started.text);
     }
     return std::format("; no {} building found", title);
 }
@@ -361,11 +354,11 @@ ToolResult BuildingTools::unlock_tags(const ToolContext& ctx, std::string_view i
     }
     if (id == "unlock:carwash" || id == "unlock:all")
     {
-        text += build_first_level(ctx, "CarWash", "car wash");
+        text += raise_to(ctx, "CarWash", "car wash", 1);
     }
     if (id == "unlock:garage" || id == "unlock:all")
     {
-        text += build_first_level(ctx, "Garage", "garage");
+        text += raise_to(ctx, "Garage", "garage", 1);
     }
     return tags.failed == 0 ? done(text) : failed(text);
 }

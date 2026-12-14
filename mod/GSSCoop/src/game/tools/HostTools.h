@@ -11,6 +11,7 @@
 #include "CustomerTools.h"
 #include "EconomyTools.h"
 #include "EventTools.h"
+#include "FeatureTools.h"
 #include "game/mirror/MirrorTargets.h"
 #include "game/ui/HostToolsBridge.h"
 #include "GarageTools.h"
@@ -69,6 +70,7 @@ class HostTools
     EventTools m_events;
     MaintenanceTools m_maintenance;
     BuildingTools m_building;
+    FeatureTools m_features{m_building};
     WorldTools m_world;
     CarWashTools m_car_wash;
     GarageTools m_garage{m_products};
@@ -78,9 +80,9 @@ class HostTools
     CheatTools m_cheats;
     KeyItemTools m_key_items;
     SaveTools m_saves;
-    std::array<ToolSet*, 15> m_sets{&m_economy,    &m_products, &m_key_items,   &m_building, &m_lottery,
-                                    &m_customers,  &m_events,   &m_maintenance, &m_car_wash, &m_garage,
-                                    &m_challenges, &m_mail,     &m_cheats,      &m_world,    &m_saves};
+    std::array<ToolSet*, 16> m_sets{&m_economy,    &m_products, &m_key_items,   &m_building, &m_features, &m_lottery,
+                                    &m_customers,  &m_events,   &m_maintenance, &m_car_wash, &m_garage,   &m_challenges,
+                                    &m_mail,       &m_cheats,   &m_world,       &m_saves};
     SingletonCache m_singletons;
     core::ToolLog m_log;
     core::Every m_publish{1.0};

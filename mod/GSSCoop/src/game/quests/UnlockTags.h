@@ -4,6 +4,7 @@
 #include "core/protocol/UnlockMessages.h"
 #include "core/tools/UnlockPresets.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -35,6 +36,8 @@ class UnlockTags
     };
     // Unlocks every tag of the set that isn't unlocked yet.
     static Applied unlock(RC::Unreal::UObject* manager, const core::UnlockSet& set);
+    // How many tags of the set aren't unlocked here; nullopt if the tags can't be read.
+    static std::optional<std::size_t> still_locked(RC::Unreal::UObject* manager, const core::UnlockSet& set);
 };
 
 } // namespace gsscoop::game
