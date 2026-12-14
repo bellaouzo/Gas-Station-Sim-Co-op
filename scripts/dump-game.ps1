@@ -9,12 +9,14 @@
   settings are put back afterwards. Output goes to build-<id>-full.
 #>
 param(
-    [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
+    [string] $GameDir,
     [int] $TimeoutMinutes = 20,
     [switch] $CollectOnly,
     [switch] $Full
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\GamePaths.ps1')
+$GameDir = Get-GameDir $GameDir
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $win64 = Join-Path $GameDir 'GSS2\Binaries\Win64'
 $ue4ss = Join-Path $win64 'ue4ss'
@@ -37,7 +39,7 @@ function Set-LoadAll([string] $value) {
 }
 
 function Wait-ForDumps {
-    if (Get-Process -Name 'GSS2*' -ErrorAction SilentlyContinue) { throw 'Close the game first.' }
+    Assert-GameClosed 'dump'
     & (Join-Path $PSScriptRoot 'deploy.ps1') -Mod CoopProbe -GameDir $GameDir
     Remove-Item $done -ErrorAction SilentlyContinue
     Set-Content (Join-Path $probe 'dump-on-load.txt') 'armed by scripts/dump-game.ps1' -Encoding ascii

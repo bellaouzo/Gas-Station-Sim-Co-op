@@ -13,12 +13,15 @@
 #>
 param(
     [string] $Baseline,
-    [string] $Current = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator\GSS2\Binaries\Win64\ue4ss\Mods\CoopProbe\probe-solo.log',
+    [string] $Current,
     [string] $BaselineNames,
     [string] $CurrentNames,
+    [string] $GameDir,
     [string] $Root = (Join-Path $PSScriptRoot '..')
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\GamePaths.ps1')
+if (-not $Current) { $Current = Join-Path (Get-GameWin64 $GameDir) 'ue4ss\Mods\CoopProbe\probe-solo.log' }
 if (-not $Baseline) {
     $Baseline = Get-ChildItem (Join-Path $Root 'research\probe') -Filter '*reads_probe-*.log' -ErrorAction SilentlyContinue |
         Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty FullName

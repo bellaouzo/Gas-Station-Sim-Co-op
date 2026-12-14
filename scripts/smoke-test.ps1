@@ -15,12 +15,14 @@
   .\scripts\smoke-test.ps1 -KeepOpen -JoinWaitSeconds 300
 #>
 param(
-    [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
+    [string] $GameDir,
     [int] $HostWaitSeconds = 180,
     [int] $JoinWaitSeconds = 240,
     [switch] $KeepOpen
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\GamePaths.ps1')
+$GameDir = Get-GameDir $GameDir
 
 . (Join-Path $PSScriptRoot 'lib\CoopLogs.ps1')
 . (Join-Path $PSScriptRoot 'lib\LogChecks.ps1')

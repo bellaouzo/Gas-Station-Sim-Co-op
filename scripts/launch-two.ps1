@@ -23,7 +23,7 @@
   .\scripts\launch-two.ps1 -Watch        # keep running instances laid out until they close
 #>
 param(
-    [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
+    [string] $GameDir,
     [int] $Count = 2,
     [int] $WindowWaitSeconds = 90,
     [switch] $Auto,
@@ -34,6 +34,8 @@ param(
     [string] $ClientSaves = 'Client'
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\GamePaths.ps1')
+$GameDir = Get-GameDir $GameDir
 
 $win64 = Join-Path $GameDir 'GSS2\Binaries\Win64'
 $exe = Join-Path $win64 'GSS2-Win64-Shipping.exe'

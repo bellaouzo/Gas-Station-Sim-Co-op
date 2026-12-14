@@ -7,9 +7,9 @@
   -NoFormat skips clang-format (the slowest check). The installed game build is read from the
   appmanifest two folders above -GameDir; it is only a WARN when it isn't in the README table.
 #>
-param([switch] $Strict, [switch] $NoFormat, [string] $Root = (Join-Path $PSScriptRoot '..'),
-    [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator')
+param([switch] $Strict, [switch] $NoFormat, [string] $Root = (Join-Path $PSScriptRoot '..'), [string] $GameDir)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\GamePaths.ps1'); $GameDir = Get-GameDir $GameDir
 $Root = (Resolve-Path $Root).Path
 $script:warns = 0; $script:fails = 0
 
