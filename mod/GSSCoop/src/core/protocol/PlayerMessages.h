@@ -4,6 +4,7 @@
 #include "Checks.h"
 #include "core/Types.h"
 #include "MsgType.h"
+#include "TrunkMessages.h"
 
 #include <string>
 #include <tuple>
@@ -25,10 +26,11 @@ struct PlayerRestoreMsg
     std::string held_tool;          // the key item in its hands when it left; empty for none
     std::vector<std::string> tools; // key items the host saw it use
     std::vector<NetId> items;       // shared items it held, still lying where they fell
+    std::vector<TrunkItem> cards;   // collectible cards it looted from trunks
 
     static constexpr auto k_fields = std::tuple{
-        &PlayerRestoreMsg::rejoined,  &PlayerRestoreMsg::has_pose, &PlayerRestoreMsg::pos,  &PlayerRestoreMsg::rot,
-        &PlayerRestoreMsg::held_tool, &PlayerRestoreMsg::tools,    &PlayerRestoreMsg::items};
+        &PlayerRestoreMsg::rejoined,  &PlayerRestoreMsg::has_pose, &PlayerRestoreMsg::pos,   &PlayerRestoreMsg::rot,
+        &PlayerRestoreMsg::held_tool, &PlayerRestoreMsg::tools,    &PlayerRestoreMsg::items, &PlayerRestoreMsg::cards};
     bool valid() const { return !has_pose || (plausible_pos(pos) && finite_rot(rot)); }
 };
 

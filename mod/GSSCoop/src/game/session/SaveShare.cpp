@@ -55,6 +55,7 @@ void SaveShare::install(HookRegistry& hooks)
         if (call.get<bool>("SaveGameCompleted").value_or(false))
         {
             m_game_saved = true;
+            m_finished_save = true;
         }
     });
 }
@@ -64,6 +65,7 @@ void SaveShare::on_load_map()
     m_loaded_at = std::filesystem::file_time_type::clock::now();
     m_world_slot = std::exchange(m_slot_pending, false) ? m_loaded_slot : std::string();
     m_game_saved = false;
+    m_finished_save = false;
     if (m_follow_up.waiting())
     {
         log_warn("saves", "a map is loading before the save could be made again; the last save misses what "

@@ -1,6 +1,7 @@
 #include "PlayerRecords.h"
 
 #include "core/protocol/Protocol.h"
+#include "game/customers/TrunkShare.h"
 #include "game/engine/Log.h"
 #include "game/items/ItemShare.h"
 #include "game/items/ToolCarry.h"
@@ -35,10 +36,33 @@ void PlayerRecords::start(SyncContext& ctx)
     m_keys.clear();
     m_held.clear();
     m_restore.reset();
+    m_trunks.take_card_grants();
+    if (ctx.role == core::Role::Client)
+    {
+        // A file of the client's own that shares the host's save name is some other world's.
+        m_joined_world = true;
+        m_book.clear();
+        return;
+    }
+    if (!m_book.empty())
+    {
+        std::string names;
+        for (const auto& [key, r] : m_book.records())
+        {
+            names += (names.empty() ? "" : ", ") + r.name;
+        }
+        log_info(k_system, std::format("this world has records of {} player(s) ({}); they get them back when they "
+                                       "join",
+                                       m_book.records().size(), names));
+    }
 }
 
 void PlayerRecords::stop()
 {
+    if (m_running && m_role == core::Role::Host)
+    {
+        take_cards();
+    }
     SyncSystem::stop();
     m_book.end_session();
     m_keys.clear();
@@ -76,6 +100,19 @@ void PlayerRecords::refresh(SyncContext& ctx)
     }
 }
 
+void PlayerRecords::take_cards()
+{
+    for (const auto& [id, cards] : m_trunks.take_card_grants())
+    {
+        const auto key = m_keys.find(id);
+        core::PlayerRecord* record = key == m_keys.end() ? nullptr : m_book.find(key->second);
+        if (record)
+        {
+            record->add_cards(cards);
+        }
+    }
+}
+
 void PlayerRecords::tick(SyncContext& ctx)
 {
     if (!m_running)
@@ -90,6 +127,7 @@ void PlayerRecords::tick(SyncContext& ctx)
     if (m_refresh.due(ctx.now))
     {
         refresh(ctx);
+        take_cards();
     }
 }
 
@@ -150,6 +188,7 @@ void PlayerRecords::on_left(SyncContext& ctx, core::PlayerId id)
     {
         return;
     }
+    take_cards();
     const std::uint64_t key = it->second;
     m_keys.erase(it);
     core::PlayerRecord* record = m_book.find(key);
@@ -170,8 +209,9 @@ void PlayerRecords::on_left(SyncContext& ctx, core::PlayerId id)
         record->items.clear();
     }
     log_info(k_system,
-             std::format("kept player {} ({})'s {}, {} tool(s){} for when it comes back", id, record->name,
-                         record->pose ? "spot" : "name", record->tools.size(), held_text(record->items.size())));
+             std::format("kept player {} ({})'s {}, {} tool(s), {} kind(s) of trunk card{} for when it comes back", id,
+                         record->name, record->pose ? "spot" : "name", record->tools.size(), record->cards.size(),
+                         held_text(record->items.size())));
 }
 
 void PlayerRecords::on_slot_released(const core::ev::SlotReleased& e)
@@ -216,130 +256,6 @@ std::string PlayerRecords::dump() const
                             held_text(r.items.size()));
     }
     return line;
-}
-
-void PlayerRecords::on_restore(const core::PlayerRestoreMsg& msg, double now)
-{
-    if (!m_running)
-    {
-        return;
-    }
-    m_restore = msg;
-    m_restore_until = now + k_apply_timeout;
-    m_moved = !msg.has_pose;
-    m_next_tool = 0;
-    m_tools_given = 0;
-    m_picked.clear();
-    m_problems.clear();
-    log_info(k_system, std::format("the host kept this player's {}{} tool(s) and {} item(s) it held; giving them back",
-                                   msg.has_pose ? "spot, " : "", msg.tools.size(), msg.items.size()));
-}
-
-void PlayerRecords::apply(double now)
-{
-    if (!m_restore)
-    {
-        return;
-    }
-    if (now > m_restore_until)
-    {
-        m_problems.push_back("ran out of time");
-        finish();
-        return;
-    }
-    LocalPlayer& local = m_grants.local();
-    if (!local.pawn(now) || local.game_loading(now) == true)
-    {
-        return;
-    }
-    if (!m_moved)
-    {
-        m_moved = local.teleport(core::Pose{m_restore->pos, m_restore->rot, {}}, now);
-        if (!m_moved)
-        {
-            return;
-        }
-    }
-    if (give_tools(now) && give_items(now))
-    {
-        finish();
-    }
-}
-
-bool PlayerRecords::give_tools(double now)
-{
-    while (m_next_tool < m_restore->tools.size())
-    {
-        const std::string& tool = m_restore->tools[m_next_tool];
-        switch (m_grants.give(tool, now))
-        {
-        case KeyGrant::Wait:
-            return false;
-        case KeyGrant::Given:
-            ++m_tools_given;
-            break;
-        case KeyGrant::Failed:
-            m_problems.push_back("could not give " + core::short_class(tool));
-            break;
-        case KeyGrant::Had:
-            break;
-        }
-        ++m_next_tool;
-    }
-    return true;
-}
-
-bool PlayerRecords::give_items(double now)
-{
-    auto& items = m_restore->items;
-    while (!items.empty())
-    {
-        const auto picked = m_items.pick_up(items.front(), m_grants.local().pawn(now));
-        if (!picked)
-        {
-            return false; // the host's copy list hasn't reached this machine yet
-        }
-        if (*picked)
-        {
-            m_picked.push_back(std::format("item {}", items.front()));
-        }
-        else
-        {
-            m_problems.push_back(std::format("could not pick item {} up; it lies where it fell", items.front()));
-        }
-        items.erase(items.begin());
-    }
-    return true;
-}
-
-void PlayerRecords::finish()
-{
-    const core::PlayerRestoreMsg& r = *m_restore;
-    std::string text =
-        std::format("back in the host's world{}: {} of {} tool(s) were missing and given back",
-                    r.has_pose && m_moved ? " where this player was" : "", m_tools_given, r.tools.size());
-    if (!m_picked.empty())
-    {
-        text += std::format(", picked {} up again", m_picked.front());
-    }
-    if (!r.held_tool.empty())
-    {
-        text += std::format("; the {} it held is in its tools (take it out from the tool menu)",
-                            core::short_class(r.held_tool));
-    }
-    for (const auto& problem : m_problems)
-    {
-        text += "; " + problem;
-    }
-    if (m_problems.empty())
-    {
-        log_info(k_system, text);
-    }
-    else
-    {
-        log_warn(k_system, text);
-    }
-    m_restore.reset();
 }
 
 } // namespace gsscoop::game

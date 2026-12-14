@@ -34,6 +34,8 @@ bool open_trunk(RC::Unreal::UObject* trunk);
 
 // The trunk's cards, taken out so its open gives none.
 std::vector<core::TrunkItem> take_cards(RC::Unreal::UObject* trunk);
+// What a CollectiblesItemsInventory holds, one entry per card class.
+std::vector<core::TrunkItem> card_counts(RC::Unreal::UObject* collection);
 // Into a player's CollectiblesItemsInventory; returns how many card classes went in.
 std::size_t give_cards(RC::Unreal::UObject* collection, const std::vector<core::TrunkItem>& cards,
                        ReplicaSpawner& classes);

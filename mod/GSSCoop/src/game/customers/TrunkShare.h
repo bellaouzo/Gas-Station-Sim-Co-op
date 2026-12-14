@@ -44,6 +44,11 @@ class TrunkShare final : public SyncSystem
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     std::string dump() const override;
+    // Host: the cards each client was given by a loot since the last call.
+    std::vector<std::pair<core::PlayerId, std::vector<core::TrunkItem>>> take_card_grants()
+    {
+        return std::exchange(m_card_grants, {});
+    }
 
   private:
     static constexpr double k_poll_interval = 0.5;
@@ -85,6 +90,7 @@ class TrunkShare final : public SyncSystem
     bool m_show{};                                               // client: shows the host's cars
     core::Every m_poll{k_poll_interval};
     std::size_t m_loots{};
+    std::vector<std::pair<core::PlayerId, std::vector<core::TrunkItem>>> m_card_grants; // host
 };
 
 } // namespace gsscoop::game

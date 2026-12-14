@@ -106,6 +106,10 @@ void CoopController::tick()
     {
         m_sync.sweep_puppets(now);
     }
+    if (m_save_share.take_finished_save())
+    {
+        m_sync.on_game_saved();
+    }
     m_save_share.follow_up(
         m_session && m_session->role() == core::Role::Host, [this] { return m_sync.unsaved(); },
         [this, now]() -> RC::Unreal::UObject* {
@@ -299,7 +303,7 @@ void CoopController::on_load_map(std::wstring_view map)
     m_save_share.on_load_map();
     m_intro.on_load_map();
     m_host_new_game = false;
-    m_sync.on_load_map();
+    m_sync.on_load_map(m_save_share.world_slot());
     if (m_tools)
     {
         m_tools->on_load_map();

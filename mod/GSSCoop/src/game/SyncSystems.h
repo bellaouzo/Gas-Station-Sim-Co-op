@@ -136,11 +136,13 @@ class SyncSystems
     std::vector<Notice> take_notices() { return m_notices.take(); }
 
     // puppets a loaded save brought back; runs with or without a session
-    void on_load_map()
+    void on_load_map(const std::string& world_slot)
     {
         m_puppets.sweep_after_load();
-        m_records.on_load_map();
+        m_records.on_load_map(world_slot);
     }
+    // the game finished a save; runs with or without a session
+    void on_game_saved() { m_records.on_game_saved(); }
     bool puppet_sweep_due() const { return m_puppets.sweep_due(); }
     void sweep_puppets(double now) { m_puppets.sweep_leftovers(now); }
 
@@ -201,7 +203,7 @@ class SyncSystems
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
-    PlayerRecords m_records{m_puppets, m_items, m_tools};
+    PlayerRecords m_records{m_puppets, m_items, m_tools, m_trunks}; // only keeps m_trunks, made further down
     CustomerShare m_customers;
     VehicleStateShare m_vehicle_states{m_actions, m_customers};
     CustomerMoods m_moods{m_customers};

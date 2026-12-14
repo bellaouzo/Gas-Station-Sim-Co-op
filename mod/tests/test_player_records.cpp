@@ -186,3 +186,72 @@ TEST(player_held_slot_says_when_it_is_given_up_or_kicked)
     CHECK(released.size() == 1 && released[0].id == 3 && released[0].name == "B" &&
           released[0].why == ev::SlotEnd::Kicked);
 }
+
+TEST(player_record_adds_up_cards_by_class)
+{
+    PlayerRecord r;
+    r.add_cards({TrunkItem{"/Game/Cards/A.A_C", 1}, TrunkItem{"/Game/Cards/B.B_C", 2}});
+    r.add_cards({TrunkItem{"/Game/Cards/A.A_C", 3}});
+    CHECK_EQ(r.cards.size(), std::size_t{2});
+    CHECK_EQ(r.cards[0].amount, 4);
+    const PlayerRestoreMsg msg = restore_msg(r, false, {});
+    CHECK(msg.cards == r.cards && !restores_nothing(msg));
+    CHECK_EQ(describe_restore(2, "A", msg, {}),
+             std::string("player 2 'A' gets back 6 trunk cards from an earlier visit to this world"));
+    const auto back = decode(encode(msg));
+    const auto* got = back ? std::get_if<PlayerRestoreMsg>(&*back) : nullptr;
+    CHECK(got && got->cards == r.cards);
+}
+
+TEST(player_records_round_trip_through_the_save_file)
+{
+    PlayerBook book;
+    PlayerRecord& joel = book.at(76561198000000001ull, "Joel\r\nTwo lines");
+    joel = sample_record();
+    joel.name = "Joel\nTwo";
+    joel.items = {5};
+    joel.add_cards({TrunkItem{"/Game/Cards/A.A_C", 2}});
+    PlayerRecord& bob = book.at(player_key(0, "Bob"), "Bob");
+    bob.hold_tool(k_broom);
+    bob.hold_tool({});
+
+    const auto back = parse_records(format_records(book));
+    CHECK_EQ(back.size(), std::size_t{2});
+    const PlayerRecord& j = back[0].key == joel.key ? back[0] : back[1];
+    const PlayerRecord& b = back[0].key == joel.key ? back[1] : back[0];
+    CHECK_EQ(j.name, std::string("Joel Two"));
+    CHECK(j.pose && j.pose->pos.x == 100.f && j.pose->pos.y == -20.f && j.pose->rot.yaw == 45.f);
+    CHECK_EQ(j.held_tool, k_can);
+    CHECK(j.tools == joel.tools);
+    CHECK(j.items.empty());
+    CHECK(j.cards.size() == 1 && j.cards[0].amount == 2);
+    CHECK_EQ(b.key, player_key(0, "Bob"));
+    CHECK(!b.pose && b.held_tool.empty() && b.tools.size() == 1);
+
+    PlayerBook loaded;
+    loaded.at(9, "stale");
+    loaded.load(back);
+    CHECK(loaded.find(9) == nullptr && loaded.find(joel.key) != nullptr);
+}
+
+TEST(player_records_file_skips_what_it_cannot_read)
+{
+    const std::string text = "# comment\n"
+                             "name=before any player\n"
+                             "[player 0]\nname=no key\n"
+                             "[player abc]\nname=bad key\n"
+                             "[player 42]\r\n"
+                             "name=Ok\r\n"
+                             "pose=1 2 nope 0 0 0\n"
+                             "tool=/Game/T.T_C\n"
+                             "tool=/Game/T.T_C\n"
+                             "card=/Game/C.C_C -1\n"
+                             "card=/Game/C.C_C 2 extra\n"
+                             "something=else\n"
+                             "no equals sign\n";
+    const auto back = parse_records(text);
+    CHECK_EQ(back.size(), std::size_t{1});
+    CHECK(back[0].key == 42 && back[0].name == "Ok" && !back[0].pose);
+    CHECK(back[0].tools.size() == 1 && back[0].cards.empty());
+    CHECK(parse_records("").empty());
+}
