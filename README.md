@@ -223,6 +223,7 @@ Settings live in `ue4ss\Mods\GSSCoop\config\GSSCoop.ini`, created on the first s
 | `Host`, `Join`, `PlayerList`, `WriteState`, `Mark`, `Chat` | `[Keys]` | The co-op keys: F6, F8, LeftAlt (hold), Shift+F6, MiddleMouse and Y by default. A key name such as `K`, `Insert`, `Numpad5` or `Mouse4`, with `Ctrl+`, `Shift+` or `Alt+` in front for a combination. `None` turns a key off; a name that isn't understood gets the default. |
 | `Port` | `[Connection]` | The UDP port to host on and connect to. 7777 by default. |
 | `RoomCode` | `[Connection]` | Hosting: only players with this code can join. Joining: the host's code. |
+| `AutoUpdate` | `[Game]` | Look on GitHub for a newer GSSCoop when the game starts and offer it on the main menu. Nothing is downloaded until you press Update. |
 | `ProtectMySaves` | `[Game]` | Back up your saves when you join, and put them back when you leave. |
 | `ShowHud`, `ShowNameTags` | `[Screen]` | The status bar, messages and player list, and the names above players. |
 | `ShowChat` | `[Screen]` | Text chat: the chat lines on screen and the Chat key. Needs `ShowHud`. |
@@ -272,6 +273,12 @@ Up to four can connect. Only two-player sessions have been tested.
 Check [Not synced yet](#not-synced-yet).
 
 </details>
+
+### Updating
+
+When a newer GSSCoop is out, the main menu and the Co-op tab show an **Update** button. It downloads the release zip from GitHub, checks its size and SHA-256, and replaces only the GSSCoop mod files; your `GSSCoop.ini`, keys, `mods.txt`, worlds and logs are left alone. Restart the game to finish. The old files are kept in `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\updates\backup-<version>\` if you need to go back. If a release changes UE4SS itself, the game tells you to install that zip by hand. `AutoUpdate=off` turns the check off.
+
+When a join is refused because the versions differ, the message says which side has the older GSSCoop.
 
 ### Reporting a problem
 

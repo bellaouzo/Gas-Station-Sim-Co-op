@@ -100,6 +100,9 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - Maps the sender's clock onto the local clock with a running minimum offset.
   - Carries the last step on briefly when snapshots stop arriving, then blends back to the track when the next one lands. A large jump snaps.
 
+#### `core/update/`
+- **`SemVer`, `Json`, `ReleaseList`, `Inflate`, `ZipReader`, `UpdatePlan`, `VersionAdvice`, `UpdateStatus`:** the pure side of the updater. Picks the newest release (pre-releases count) from the GitHub releases list, checks the asset URLs and redirect hosts, reads the zip, decides which entries may be installed (only `Mods/GSSCoop`'s own files, never `.ini` or logs), and words the version refusals and status lines.
+
 ### `net/`: no UE4SS
 - **`SteamTransport`:** implements `core::Transport` over `ISteamNetworkingSockets` (P2P through Valve's relay). Game thread only: `poll()` runs the socket callbacks and reads messages. A client gives up after 15 s, and a connected peer that stops answering is dropped after 10 s (`TimeoutConnected`, set on every socket). A deliberate close flushes, lingers and carries end reason 1001 so the other side can tell it from a drop. Sends are left to Steam's batching and flushed once at the end of each tick (`Transport::flush`). A failed reliable send drops that peer at the next `poll()` with end reason 1002, and every socket gets a 2 MiB send buffer so a join's world transfer has room.
 - **`SteamLobby`:** a friends-only lobby that carries the host's Steam ID, protocol version and room code (or, when hosting by code, a public lobby tagged with the code's hash that `find` looks up), the invite overlay, rich presence, and the three ways a friend arrives (invite accepted in game, "Join game" in Steam, or `+connect_lobby` when Steam launches the game). A client stays in the lobby it joined while it plays, and `HostLeft` reports the host leaving it (`LobbyChatUpdate`), which is how a crashed or closed host is often noticed first.
@@ -118,6 +121,9 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`WorldFolders`:** the co-op world folders under `Saved/GSSCoop/worlds/<id>/` (`world.sav`, `players.txt`, `world.txt`) and the `active.txt` marker of the loaded world. Every file is written as `.tmp` and renamed.
 - **`LogFiles`:** the per-instance log file name and pruning (the newest 20 are kept). Unit-tested.
 - **`SaveGuard`:** backs up a client's world saves (`AutoSave*`, `GameSave_*`, `SaveSlots.sav`) to `Saved/GSSCoop/` on join and puts them back later. The save folder follows the engine's `-saveddirsuffix=<name>` flag (`Saved_<name>`) like the game does. It works on the files because the game saves from native code that no hook sees. The "armed" marker lives on disk, so a crash mid-session is recovered on the next start. Unit-tested.
+
+#### `platform/update/`
+- **`Https`, `Sha256`, `UpdateFiles`, `Updater`:** WinHTTP downloads (HTTPS to GitHub's hosts only, generic User-Agent), BCrypt SHA-256, and the file swap: each file is written as `.new`, the old one backed up and renamed to `.old` (a loaded DLL can be renamed), and leftovers are cleaned or rolled back on the next start. `Updater` runs on its own thread; `game/CoopUpdate` reads its status each tick. `package.ps1` writes `release.txt` so a release build can tell itself from a dev build.
 
 #### `platform/steam/`
 - **`SteamApi`, `SteamNetworking`, `SteamCallbacks`:** the Steamworks flat API resolved at run time from the `steam_api64.dll` the game already loaded (SDK v155), with our own minimal declarations in `SteamTypes.h`. Nothing works until the game has a Steam user, and then only from the game thread. Steam runs callbacks on the engine's thread; `SteamCallbacks` copies them into a queue that `drain()` dispatches on the game thread.
