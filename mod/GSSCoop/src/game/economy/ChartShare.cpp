@@ -21,6 +21,12 @@ void ChartShare::routes(SyncRouter& router)
     router.on<core::EconomyDayKeysMsg>(
         [this](SyncContext&, core::PlayerId, const core::EconomyDayKeysMsg& m) { on_keys(m); });
     router.on<core::EconomyDayMsg>([this](SyncContext&, core::PlayerId, const core::EconomyDayMsg& m) { on_part(m); });
+    router.on<core::EconomyAddMsg>([this](SyncContext& ctx, core::PlayerId from, const core::EconomyAddMsg& m) {
+        if (m_running && m_role == core::Role::Host)
+        {
+            m_adds.on_part(from, m, m_chart, m_chart.economy(ctx.now));
+        }
+    });
 }
 
 void ChartShare::start(SyncContext& ctx)
@@ -43,6 +49,7 @@ void ChartShare::stop()
     m_running = false;
     m_source.reset();
     m_replica.reset();
+    m_adds.reset();
     m_joiners.clear();
     m_poll.reset();
     m_join_pace.reset();
@@ -100,7 +107,7 @@ void ChartShare::tick(SyncContext& ctx)
     }
     else
     {
-        client_poll(economy);
+        client_poll(ctx, economy);
     }
 }
 
@@ -206,6 +213,27 @@ void ChartShare::on_join(SyncContext& ctx, core::PlayerId id)
 void ChartShare::on_left(SyncContext&, core::PlayerId id)
 {
     m_joiners.erase(id);
+    m_adds.drop(id);
+}
+
+// A quest catch-up's chart additions are the host's, which counted them already: what came before is sent,
+// and what the catch-up added becomes the base.
+void ChartShare::before_replay(SyncContext& ctx)
+{
+    RC::Unreal::UObject* economy = m_running && m_synced ? m_chart.economy(ctx.now) : nullptr;
+    if (const auto local = economy ? read(economy) : std::nullopt)
+    {
+        m_adds.forward(ctx, m_chart, economy, *local, m_replica);
+    }
+}
+
+void ChartShare::after_replay(SyncContext& ctx)
+{
+    RC::Unreal::UObject* economy = m_running && m_synced ? m_chart.economy(ctx.now) : nullptr;
+    if (const auto local = economy ? read(economy) : std::nullopt)
+    {
+        m_adds.rebase(m_chart, economy, *local);
+    }
 }
 
 void ChartShare::on_keys(const core::EconomyDayKeysMsg& m)
@@ -224,7 +252,9 @@ void ChartShare::on_part(const core::EconomyDayMsg& m)
     }
 }
 
-void ChartShare::client_poll(RC::Unreal::UObject* economy)
+// Own additions are sent before the host's entries are written over them. Until the host's whole history is
+// here, what the local game adds only becomes the base, since the chart may still hold the save's history.
+void ChartShare::client_poll(SyncContext& ctx, RC::Unreal::UObject* economy)
 {
     if (!m_replica.has_keys())
     {
@@ -235,31 +265,17 @@ void ChartShare::client_poll(RC::Unreal::UObject* economy)
     {
         return;
     }
+    if (m_synced)
+    {
+        m_adds.forward(ctx, m_chart, economy, *local, m_replica);
+    }
     core::ChartReplica::Plan plan = m_replica.plan(*local);
     if (plan.empty())
     {
+        m_adds.rebase(m_chart, economy, *local);
         return;
     }
-    std::size_t failed = 0;
-    if (plan.rebuild)
-    {
-        failed = m_chart.write_all(economy, m_replica.map_text()) ? 0 : 1;
-    }
-    for (const std::string& key : plan.entries)
-    {
-        const std::string* text = m_replica.text(key);
-        if (!text || !m_chart.write_entry(economy, key, *text))
-        {
-            ++failed;
-        }
-    }
-    const auto after = read(economy);
-    const bool keys_match = after && m_replica.applied(plan, *after);
-    m_written += plan.rebuild ? m_replica.entry_count() : plan.entries.size();
-    if ((failed > 0 || !keys_match) && !std::exchange(m_write_warned, true))
-    {
-        log_warn(k_system, "the host's PC economy chart didn't import here; waiting for its next change");
-    }
+    write_host_entries(economy, plan);
     if (m_replica.complete() && !std::exchange(m_synced, true))
     {
         log_info(k_system, std::format("using the host's PC economy charts ({} entries)", m_replica.entry_count()));
@@ -272,6 +288,53 @@ void ChartShare::client_poll(RC::Unreal::UObject* economy)
     }
 }
 
+void ChartShare::write_host_entries(RC::Unreal::UObject* economy, const core::ChartReplica::Plan& plan)
+{
+    std::vector<std::string> done;
+    std::size_t failed = 0;
+    if (plan.rebuild)
+    {
+        if (m_chart.write_all(economy, m_replica.map_text()))
+        {
+            done = m_replica.keys();
+        }
+        else
+        {
+            ++failed;
+        }
+    }
+    for (const std::string& key : plan.entries)
+    {
+        const std::string* text = m_replica.text(key);
+        if (text && m_chart.write_entry(economy, key, *text))
+        {
+            done.push_back(key);
+        }
+        else
+        {
+            ++failed;
+        }
+    }
+    const auto after = read(economy);
+    const bool keys_match = after && m_replica.applied(plan, *after);
+    if (after)
+    {
+        for (const std::string& key : done)
+        {
+            if (const std::string* text = m_replica.text(key))
+            {
+                m_adds.written(key, *text, *after);
+            }
+        }
+        m_adds.rebase(m_chart, economy, *after);
+    }
+    m_written += plan.rebuild ? m_replica.entry_count() : plan.entries.size();
+    if ((failed > 0 || !keys_match) && !std::exchange(m_write_warned, true))
+    {
+        log_warn(k_system, "the host's PC economy chart didn't import here; waiting for its next change");
+    }
+}
+
 std::string ChartShare::dump() const
 {
     if (!m_running)
@@ -280,10 +343,11 @@ std::string ChartShare::dump() const
     }
     if (m_role == core::Role::Host)
     {
-        return std::format("PC economy chart: {} entries sent, {} joiners still loading", m_sent, m_joiners.size());
+        return std::format("PC economy chart: {} entries sent, {} joiners still loading, {}", m_sent, m_joiners.size(),
+                           m_adds.dump(m_role));
     }
-    return std::format("PC economy chart: {} host entries{}, {} written", m_replica.entry_count(),
-                       m_replica.complete() ? "" : " (history still coming)", m_written);
+    return std::format("PC economy chart: {} host entries{}, {} written, {}", m_replica.entry_count(),
+                       m_replica.complete() ? "" : " (history still coming)", m_written, m_adds.dump(m_role));
 }
 
 } // namespace gsscoop::game

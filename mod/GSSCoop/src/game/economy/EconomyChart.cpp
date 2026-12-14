@@ -1,6 +1,7 @@
 #include "EconomyChart.h"
 
 #include "common/Platform.h"
+#include "core/sync/ChartAdds.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/PropertyText.h"
@@ -297,6 +298,17 @@ bool EconomyChart::write_entry(UObject* economy, std::string_view key, std::stri
     }
     m_value_prop->DestroyValue(temp.data());
     return ok;
+}
+
+bool EconomyChart::add_entry(UObject* economy, std::string_view key, std::string_view text) const
+{
+    RawMap* raw = map(economy);
+    if (!raw || find_value(economy, key))
+    {
+        return false;
+    }
+    const std::string all = export_text(m_map_prop, raw, economy);
+    return write_all(economy, core::chart_map_append(all, key, text)) && find_value(economy, key);
 }
 
 bool EconomyChart::write_all(UObject* economy, std::string_view map_text) const

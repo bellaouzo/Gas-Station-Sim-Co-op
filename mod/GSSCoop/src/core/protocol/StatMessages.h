@@ -152,4 +152,20 @@ struct EconomyDayKeysMsg
     }
 };
 
+// Client: what its own game added to one chart entry, as the entry's export text with each sum replaced by
+// how much it grew (core/sync/ChartAdds.h), in parts like EconomyDayMsg.
+struct EconomyAddMsg
+{
+    static constexpr MsgType k_type = MsgType::EconomyAdd;
+    static constexpr Direction k_dir = Direction::ToHost;
+    std::string key;
+    std::uint8_t part{};
+    bool last{};
+    Bytes text;
+
+    static constexpr auto k_fields =
+        std::tuple{&EconomyAddMsg::key, &EconomyAddMsg::part, &EconomyAddMsg::last, &EconomyAddMsg::text};
+    bool valid() const { return valid_chart_key(key) && part < k_max_chart_parts && text.size() <= k_chart_part_size; }
+};
+
 } // namespace gsscoop::core

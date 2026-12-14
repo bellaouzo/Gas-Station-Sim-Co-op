@@ -35,6 +35,8 @@ class EconomyChart
     bool write_entry(RC::Unreal::UObject* economy, std::string_view key, std::string_view text) const;
     // The whole map; left as it was if the text doesn't import.
     bool write_all(RC::Unreal::UObject* economy, std::string_view map_text) const;
+    // An entry the map doesn't have yet, added at the end.
+    bool add_entry(RC::Unreal::UObject* economy, std::string_view key, std::string_view text) const;
 
   private:
     struct RawMap;

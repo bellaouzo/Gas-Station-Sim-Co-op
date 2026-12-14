@@ -248,7 +248,7 @@ class SyncSystems
     RoofFloorShare m_roof_floors{m_actions};
     QueuePointShare m_queue_points{m_actions};
     RegisterStyleShare m_register_styles{m_actions};
-    QuestShare m_quests{{&m_money, &m_shelves}};
+    QuestShare m_quests{{&m_money, &m_shelves, &m_charts}};
     StoryShare m_story{m_customers};
     ChallengeShare m_challenges;
     UnlockShare m_unlocks;

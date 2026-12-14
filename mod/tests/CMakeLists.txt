@@ -118,6 +118,8 @@ add_executable(GSSCoopTests
     test_state_digest.cpp
     test_stats.cpp
     test_chart_sync.cpp
+    test_chart_adds.cpp
+    test_export_text.cpp
     test_stat_credit.cpp
     test_native_stat_watch.cpp
     test_garage_credits.cpp
@@ -141,6 +143,7 @@ add_executable(GSSCoopTests
     test_loan_biker.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
+    "${COOP_SRC}/core/ExportText.cpp"
     "${COOP_SRC}/core/Faults.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/TickProfile.cpp"
@@ -177,6 +180,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/CapsuleOverlap.cpp"
     "${COOP_SRC}/core/sync/CarJumps.cpp"
     "${COOP_SRC}/core/sync/CarWashSync.cpp"
+    "${COOP_SRC}/core/sync/ChartAdds.cpp"
     "${COOP_SRC}/core/sync/ChartSync.cpp"
     "${COOP_SRC}/core/sync/CheckoutFeed.cpp"
     "${COOP_SRC}/core/sync/CheckoutView.cpp"
