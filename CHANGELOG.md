@@ -32,6 +32,7 @@ Protocol 48: every player needs the same build.
 
 ### Fixed
 
+- **Garbage truck on a client's PC.** A client's PC garbage tab now shows the host's garbage truck as on its way while it is queued or emptying the container, and a second order is refused with the game's own message.
 - **Painters on a client's PC.** A client's PC Services tab now shows the host's painters as on their way while they are queued or painting, and a second order is refused with the game's own message.
 - **Layout warning on the HUD.** The HUD's red dot tags are read as a gameplay tag container, so the `CurrentRedDotTags is 32 bytes, expected 16` warning is gone and the leftover mail red dot check works again.
 - **Status bar overlap.** The host's status bar no longer draws "Hosting" over the player count in small windows: HUD text is measured again after the map loads and whenever the window size changes.
