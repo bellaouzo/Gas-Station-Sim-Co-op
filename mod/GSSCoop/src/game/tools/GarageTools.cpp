@@ -117,7 +117,9 @@ void GarageTools::forget()
 {
     m_stock_text.clear();
     m_lift_text.clear();
+    m_free_text.clear();
     m_next_count = 0;
+    m_lift_customer.forget();
 }
 
 void GarageTools::count(double now)
@@ -157,6 +159,8 @@ void GarageTools::count(double now)
         }
     }
     m_lift_text = std::format("{} car{}, {} broken part{}", cars, cars == 1 ? "" : "s", broken, broken == 1 ? "" : "s");
+    const int free = LiftCustomer::free_lifts();
+    m_free_text = std::format("{} free lift{}", free, free == 1 ? "" : "s");
 }
 
 void GarageTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
@@ -166,6 +170,10 @@ void GarageTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
     auto row = tool_row("garage:stock", ToolCategory::Maintenance, "GA", "Fill garage shelves",
                         "Every tire, mirror and part the workshop shelves take, to full", "Fill");
     row.have = m_stock_text;
+    out.push_back(std::move(row));
+    row = tool_row("garage:customer", ToolCategory::Customers, "GA", "Garage customer on a lift",
+                   "Repair car parked on a free lift, ready to raise and repair", "Spawn");
+    row.have = m_free_text;
     out.push_back(std::move(row));
     row = tool_row("garage:fix", ToolCategory::Maintenance, "GA", "Fix the cars on the lifts",
                    "Marks every broken part of a car on a lift as fixed, as a won minigame does", "Fix");
@@ -253,10 +261,24 @@ ToolResult GarageTools::fix_cars()
     return fixed > 0 ? done(text) : failed(text);
 }
 
+std::vector<ToolResult> GarageTools::later(const ToolContext& ctx)
+{
+    std::vector<ToolResult> out;
+    if (auto result = m_lift_customer.update(ctx))
+    {
+        m_next_count = 0;
+        out.push_back(std::move(*result));
+    }
+    return out;
+}
+
 std::optional<ToolResult> GarageTools::run(const ToolContext& ctx, std::string_view id, core::GiveAmount amount)
 {
-    (void)ctx;
     (void)amount;
+    if (id == "garage:customer")
+    {
+        return m_lift_customer.start(ctx);
+    }
     if (id == "garage:stock")
     {
         return fill_shelves();

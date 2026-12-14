@@ -86,6 +86,10 @@ void HostTools::tick(const Frame& frame)
         {
             record(later, "building");
         }
+        for (auto& later : m_garage.later(ctx))
+        {
+            record(later, "garage:customer");
+        }
     }
     for (const auto& command : commands)
     {
