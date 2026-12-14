@@ -9,6 +9,7 @@
 #include "core/TickProfile.h"
 #include "game/building/BuildingShare.h"
 #include "game/building/PlacementShare.h"
+#include "game/building/PlayerDecalShare.h"
 #include "game/building/QueuePointShare.h"
 #include "game/building/RegisterStyleShare.h"
 #include "game/building/RoofFloorShare.h"
@@ -242,6 +243,7 @@ class SyncSystems
     FuelPriceShare m_fuel_price{m_actions};
     ToggleShare m_toggles{m_actions};
     WallPaintShare m_walls;
+    PlayerDecalShare m_player_decals{m_actions};
     WallSwapShare m_wall_parts{m_actions};
     RoofFloorShare m_roof_floors{m_actions};
     QueuePointShare m_queue_points{m_actions};

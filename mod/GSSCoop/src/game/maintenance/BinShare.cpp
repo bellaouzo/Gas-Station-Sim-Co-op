@@ -28,6 +28,9 @@ constexpr const char* k_bin_overlap =
 constexpr const char* k_bin_box =
     "/Game/Blueprints/Buildings/A_Decoration/TrashBin_Base_BP.TrashBin_Base_BP_C:"
     "BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
+constexpr const char* k_vacuum_clean =
+    "/Game/DLC001_Customization/Blueprints/Tools/Vacuum/BP_VacuumProjectileBase.BP_VacuumProjectileBase_C:"
+    "CleanTrashBin";
 constexpr const char* k_empty_click =
     "/Game/Blueprints/Buildings/A_Decoration/TrashBinSmall_BP.TrashBinSmall_BP_C:SimpleInteraction";
 constexpr const char* k_redraws[] = {
@@ -75,6 +78,9 @@ void BinShare::install(HookRegistry& hooks)
         k_bag_click, k_system, [this](HookCall&) { m_bagging.enter(HookRegistry::frame()); },
         [this](HookCall&) { m_bagging.leave(HookRegistry::frame()); });
     hooks.on(
+        k_vacuum_clean, k_system, [this](HookCall&) { m_vacuuming.enter(HookRegistry::frame()); },
+        [this](HookCall&) { m_vacuuming.leave(HookRegistry::frame()); });
+    hooks.on(
         k_empty, k_system, [this](HookCall& call) { m_empty_before = bin_level(call.self()).capacity; },
         [this](HookCall& call) { on_local_empty(call.self()); });
     m_actions.handle(core::k_action_bin_empty,
@@ -110,6 +116,7 @@ void BinShare::stop()
     m_applying = false;
     m_passing = false;
     m_bagging.reset();
+    m_vacuuming.reset();
     m_empty_before = 0.f;
     m_fills.clear();
     m_ask.reset();

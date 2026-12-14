@@ -29,6 +29,7 @@ The sync cards on the Trello roadmap point at these files. A doc moves through d
 | Workers | `workers.md` | mapped (static, plus the load and midnight traces; wages, shift hours and the client's copies of host workers still to trace) | Customers & AI |
 | Quests, events and the tutorial | `quests.md` | mapped (static; quest lines syncing, events and challenges not yet) | Quests, Progression & Achievements |
 | Key items: the tutorial's jerry can, lockpick and warehouse key, and tools bought in PC Tools (trash bag, paint roller, broom, hammer, ...) | `key_pickup.md` | syncing | Quests, Progression & Achievements |
+| Tools: what each tool on the wheel changes, and what syncs it (airbrush stickers, vacuum gun, broom, jerry can, ...) | `tools.md` | syncing (airbrush stickers and a client's vacuum emptying a bin added, untested; broom nudge and jerry can into customer cars not yet) | Player Presence |
 | Product and tool unlocks: which supply categories, products and PC Tools cards are for sale | `unlocks.md` | syncing (building levels and unlock tags already shared; tool list mirrored, unchecked in game) | Shop, Stock & Checkout |
 | Random world events: sandstorm, graffiti, tourist bus | `events.md` | syncing (static: dumps and bytecode; not traced) | Quests, Progression & Achievements |
 | Maintenance: cleaning, trash, graffiti, repairs | `maintenance.md` | syncing (trash and dirt in the world and in hands, bins, graffiti, wall paint; sponge and car wash mapped) | Shop, Stock & Checkout / Station Building & Upgrades |

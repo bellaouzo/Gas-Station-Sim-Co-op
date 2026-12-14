@@ -105,8 +105,9 @@ bool BinShare::on_empty_click(HookCall& call)
     return true;
 }
 
-// The click wasn't caught, so this game emptied its bin and made the bag already. The host is asked to
-// empty its bin too, rather than this bin being put back to the host's level.
+// The click wasn't caught, or a vacuum gun shot emptied the bin (its projectile calls EmptyTrash straight
+// from Blueprint), so this game emptied its bin and made the bag already. The host is asked to empty its bin
+// too, rather than this bin being put back to the host's level.
 void BinShare::on_local_empty(UObject* bin)
 {
     const float before = std::exchange(m_empty_before, 0.f);
@@ -115,7 +116,9 @@ void BinShare::on_local_empty(UObject* bin)
         return;
     }
     const core::NetId id = bin_id(bin);
-    if (id == core::k_no_entity || (!m_bagging.inside(HookRegistry::frame()) && !holds_trash_bag(m_pawn.Get())))
+    const bool vacuum = m_vacuuming.inside(HookRegistry::frame());
+    if (id == core::k_no_entity ||
+        (!vacuum && !m_bagging.inside(HookRegistry::frame()) && !holds_trash_bag(m_pawn.Get())))
     {
         return;
     }
@@ -126,9 +129,8 @@ void BinShare::on_local_empty(UObject* bin)
         return;
     }
     m_ask = Ask{id, FWeakObjectPtr(bin), m_pawn, FWeakObjectPtr(), false, true};
-    log_info(k_system,
-             std::format("this player emptied bin {} ({:.0f}) into the bag here; asking the host to empty it too", id,
-                         before));
+    log_info(k_system, std::format("this player emptied bin {} ({:.0f}) {} here; asking the host to empty it too", id,
+                                   before, vacuum ? "with the vacuum gun" : "into the bag"));
 }
 
 void BinShare::on_state(const core::BinStateMsg& msg)

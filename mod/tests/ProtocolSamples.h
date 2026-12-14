@@ -20,6 +20,24 @@ inline core::PlayerTransform sample_transform()
     return t;
 }
 
+inline core::PlayerDecalLook sample_decal_look()
+{
+    core::PlayerDecalLook look;
+    look.decal_class = "/Game/DLC001_Customization/Shaders/DecalShader_Customization/TextToRenderShader/BP/"
+                       "TextDecal_BP.TextDecal_BP_C";
+    look.actor = core::DecalTransform{0.f, 0.f, 0.7071f, 0.7071f, {-1200.5f, 340.f, 150.25f}, {1.f, 2.f, 2.f}};
+    look.component = core::DecalTransform{0.5f, -0.5f, 0.5f, 0.5f, {0.f, 0.f, 3.f}, {0.25f, 1.f, 1.f}};
+    look.sort_order = 4;
+    look.text = "Open 24h";
+    look.colour1 = core::DecalColour{0.9f, 0.1f, 0.2f, 1.f};
+    look.colour2 = core::DecalColour{0.f, 0.5f, 1.f, 0.5f};
+    look.colour3 = core::DecalColour{0.25f, 0.25f, 0.25f, 0.f};
+    look.wall = {-1210.f, 340.f, 150.f};
+    look.loaded = true;
+    look.cleaned = true;
+    return look;
+}
+
 inline std::vector<core::Message> every_message()
 {
     using namespace core;
@@ -225,6 +243,13 @@ inline std::vector<core::Message> every_message()
                           {2.f, 2.f, 2.f}},
         LitterSyncedMsg{412},
         LitterSyncedMsg{0},
+        PlayerDecalSpawnMsg{130, 0x03000002u, sample_decal_look()},
+        PlayerDecalSpawnMsg{131, 0,
+                            PlayerDecalLook{"/Game/Decals/Free_DecalToPaint_BP_Child.Free_DecalToPaint_BP_Child_C"}},
+        PlayerDecalGoneMsg{130},
+        PlayerDecalAnnounceMsg{0x03000002u, sample_decal_look()},
+        PlayerDecalsSyncedMsg{25},
+        PlayerDecalsSyncedMsg{0},
         GameEventsMsg{{RunningEvent{"/Game/Events/Event_SandstormSpawn.Event_SandstormSpawn_C",
                                     EventClock{12, 14, 30, 0.6f}, EventClock{12, 16, 5, 0.7f}}}},
         GameEventsMsg{{}},
