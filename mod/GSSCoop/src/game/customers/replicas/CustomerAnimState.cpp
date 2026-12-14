@@ -42,6 +42,19 @@ const Prop<UObject*> k_anim_script_instance{STR("AnimScriptInstance"), Miss::Qui
 const Prop<std::uint8_t> k_movement_type{STR("MovementType"), Miss::Quiet};
 const Prop<UObject*> k_root_component{STR("RootComponent"), Miss::Quiet};
 const Prop<UObject*> k_attach_parent{STR("AttachParent"), Miss::Quiet};
+const Prop<UObject*> k_vehicle{STR("Vehicle"), Miss::Quiet};
+const Prop<core::Vec3> k_velocity{STR("Velocity")};
+// What a client writes on its replicas. The anim Blueprints load with the first customer, so a session
+// that starts before that checks them on the first write.
+const LayoutTable k_layout{
+    "customer animation",
+    {{L"/Script/GSS2.AICharacterBase", {&k_movement_type, &k_vehicle}},
+     {L"/Script/Engine.SkeletalMeshComponent", {&k_anim_script_instance}},
+     {L"/Script/Engine.MovementComponent", {&k_velocity}},
+     {L"/Game/Assets/Characters/NewBaseMesh/NPC_NBM_Male_AnimBp.NPC_NBM_Male_AnimBp_C",
+      {&k_anim_flag_props[0], &k_anim_flag_props[1], &k_anim_flag_props[2]}},
+     {L"/Game/Assets/Characters/NewBaseMesh/Female/NPC_NBM_Female_AnimBp.NPC_NBM_Female_AnimBp_C",
+      {&k_anim_flag_props[0], &k_anim_flag_props[1], &k_anim_flag_props[2]}}}};
 
 // What GetAnimInstance returns, read from the mesh when the property is there.
 UObject* body_anim_instance(UObject* pawn)
@@ -55,6 +68,11 @@ UObject* body_anim_instance(UObject* pawn)
 }
 
 } // namespace
+
+bool check_anim_layout(std::string_view system)
+{
+    return check_layout(system, k_layout);
+}
 
 UObject* anim_instance(UObject* mesh)
 {
@@ -86,9 +104,9 @@ UObject* AnimStateWriter::current_instance(UObject* pawn)
         UObject* mesh = field_object(pawn, STR("Mesh"));
         m_pawn = FWeakObjectPtr(pawn);
         m_mesh = FWeakObjectPtr(mesh);
-        m_instance_slot = mesh ? mesh->GetValuePtrByPropertyNameInChain<UObject*>(STR("AnimScriptInstance")) : nullptr;
+        m_instance_slot = k_anim_script_instance.ptr(mesh);
         m_instance = FWeakObjectPtr();
-        m_movement_type = pawn->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("MovementType"));
+        m_movement_type = k_movement_type.ptr(pawn);
     }
     UObject* mesh = m_mesh.Get();
     if (!mesh)
@@ -102,8 +120,7 @@ UObject* AnimStateWriter::current_instance(UObject* pawn)
         m_instance = FWeakObjectPtr(instance);
         for (std::size_t i = 0; i < std::size(k_anim_flags); ++i)
         {
-            m_flags[i] =
-                instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(k_anim_flags[i].property) : nullptr;
+            m_flags[i] = k_anim_flag_props[i].ptr(instance);
         }
     }
     return instance;
@@ -128,6 +145,11 @@ void AnimStateWriter::write(UObject* pawn, std::uint8_t flags, std::uint8_t move
     }
 }
 
+bool set_velocity(UObject* movement, const core::Vec3& velocity)
+{
+    return k_velocity.set(movement, velocity);
+}
+
 bool attached_to_car(UObject* pawn)
 {
     // GetAttachParentActor is the owner of the root component's attach parent; the two properties say
@@ -150,7 +172,7 @@ bool attached_to_car(UObject* pawn)
 void seat_in_car(UObject* pawn, UObject* car)
 {
     // The car-entry notifies read the customer's Vehicle, which a replica never got from the AI.
-    if (auto** vehicle = pawn->GetValuePtrByPropertyNameInChain<UObject*>(STR("Vehicle")))
+    if (UObject** vehicle = k_vehicle.ptr(pawn))
     {
         *vehicle = car;
     }
@@ -162,10 +184,7 @@ void seat_in_car(UObject* pawn, UObject* car)
     }
     // The replica's movement tick is off, so the last walking speed would keep its legs moving.
     UObject* movement = field_object(pawn, STR("CharacterMovement"));
-    if (auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr)
-    {
-        *velocity = {};
-    }
+    set_velocity(movement, {});
 }
 
 void leave_car(UObject* pawn)
