@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **The warehouse thief on every screen.** When Dennis robs the host's warehouse, clients get the same note listing what he took, with his laugh, once they are free to read it. Their own game never takes stock a second time. Hosts can send him from Host tools, Customers & events. Protocol 47, so every player needs this build.
+
 ## [0.5.0-beta] - 2026-12-13
 
 The first beta. Co-op worlds keep their own saves and have their own screen, a returning player gets back where they were with what they held, and the tutorial, intro and story moments work together. Other players now visibly do things, and stickers, register looks, roofs, floors, loans, Elvis and the loan biker are shared, along with the PC charts. The co-op keys can be changed in game. Protocol 46, so every player needs 0.5.0-beta.

@@ -118,7 +118,7 @@ Joining never loses your own saves. They are backed up when you join and put bac
 
 ## What syncs
 
-Current as of protocol 46. Everything is on by default; see [Switches](#switches) to turn parts off.
+Current as of protocol 47. Everything is on by default; see [Switches](#switches) to turn parts off.
 
 **The session**
 - **The station:** joining loads the host's save, so the building, stock, trash and quest progress start out as the host's.
@@ -135,7 +135,7 @@ Current as of protocol 46. Everything is on by default; see [Switches](#switches
 - **Loans:** take or pay one back on any PC. The deadline runs on the host, and the loan biker's visit plays for everyone.
 - **Stats:** the station's totals and PC charts are the host's, and every player's sales and orders count in them. Your own checkouts and fills count in your own stats and achievements, and toward the host's challenges.
 - **Trunks:** each trunk is looted once, by whoever gets there first. A failed lockpick sets off the alarm for everyone.
-- **Events:** sandstorms, tourist buses, Dennis the graffiti artist and Elvis's night walk come from the host's game.
+- **Events:** sandstorms, tourist buses, Dennis the graffiti artist, Elvis's night walk and the warehouse thief come from the host's game. When the thief robs the warehouse, every player sees the same note of what he took.
 - **Lottery machine:** one round at a time; anyone can press its buttons, and the stake and payout happen once.
 - **Workers:** the host's workers show on every machine, and any player can hire and manage them from the PC.
 
@@ -194,6 +194,7 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
+| main (unreleased) | 22000268 | v4.0.0 (`30afe5ff`) | 47 |
 | 0.5.0-beta | 22000268 | v4.0.0 (`30afe5ff`) | 46 |
 | 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 38 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
