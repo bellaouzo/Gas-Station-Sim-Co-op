@@ -190,6 +190,7 @@ void WorkerShare::scan(SyncContext& ctx)
                  std::format("worker {} announced: {} ({}), roster index {}, {} in all", spawn->id,
                              core::short_path(spawn->pawn_class), spawn->name, spawn->index, m_roster.size()));
     }
+    m_roster.settle();
 }
 
 void WorkerShare::drop_dead(SyncContext& ctx)

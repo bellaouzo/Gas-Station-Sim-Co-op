@@ -18,8 +18,10 @@ class WorkerRoster
 {
   public:
     // Host. The id comes from `allocate` so it shares the entity id space. Returns the message to
-    // broadcast, or nullopt for a pawn already known.
+    // broadcast, or nullopt for a pawn already known. Pawns added after settle() are fresh.
     std::optional<WorkerSpawnMsg> add(EntityHandle pawn, WorkerSpawnMsg spawn, const std::function<NetId()>& allocate);
+    // Host: the workers there at the session's start are all known.
+    void settle() { m_settled = true; }
     // Host: a pawn that no longer exists. Returns its id, or k_no_entity if it wasn't tracked.
     NetId remove(EntityHandle handle);
     NetId id_of(EntityHandle handle) const;
@@ -39,6 +41,7 @@ class WorkerRoster
   private:
     std::map<NetId, WorkerSpawnMsg> m_workers;
     std::unordered_map<EntityHandle, NetId> m_by_handle; // host only
+    bool m_settled{};
 };
 
 } // namespace gsscoop::core

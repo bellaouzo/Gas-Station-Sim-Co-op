@@ -42,6 +42,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Purchases made for a client count for quests:** sectors and outdoor decorations a client buys now fire the host's quest and challenge events, and the decorations-bought stat goes to the buyer.
 
 ### Fixed
+- **New workers took 15 s to show on clients:** a worker hired during the session now appears for clients right away; before, every new hire was taken for one already in the client's save and waited for it.
 - **Only the broom moved when another player swept:** their character now plays the sweep made for its own body, so the whole body sweeps.
 - **Shelf, warehouse and money counts flickering on a client:** a client now waits for the host's answer to its own change instead of taking any host value for it. Protocol 45 (change numbers in `MoneyState`, `ShelfStock`, `WarehouseStock` and their deltas).
 - **A fired worker reappearing on clients:** a destroyed worker, key pickup or other actor is no longer found again by the next scan before the game cleans it up, so it isn't announced over and over.

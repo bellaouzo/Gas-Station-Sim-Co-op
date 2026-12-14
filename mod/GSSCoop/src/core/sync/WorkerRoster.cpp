@@ -11,6 +11,7 @@ std::optional<WorkerSpawnMsg> WorkerRoster::add(EntityHandle pawn, WorkerSpawnMs
         return std::nullopt;
     }
     spawn.id = allocate();
+    spawn.fresh = m_settled;
     m_by_handle[pawn] = spawn.id;
     m_workers[spawn.id] = spawn;
     return spawn;
@@ -78,6 +79,7 @@ void WorkerRoster::clear()
 {
     m_workers.clear();
     m_by_handle.clear();
+    m_settled = false;
 }
 
 } // namespace gsscoop::core

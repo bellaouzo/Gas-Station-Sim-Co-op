@@ -100,10 +100,24 @@ TEST(workers_roster_remove_frees_the_handle)
     CHECK_EQ(again->id, NetId{71});
 }
 
+TEST(workers_hired_after_the_first_scan_are_fresh)
+{
+    WorkerRoster roster;
+    Ids ids;
+    const auto there = roster.add(1000, spawn(k_cashier), std::ref(ids));
+    CHECK(!there->fresh); // in the save a joiner loads
+    roster.settle();
+    const auto hired = roster.add(2000, spawn(k_cashier, 1), std::ref(ids));
+    CHECK(hired->fresh);
+    roster.clear();
+    CHECK(!roster.add(3000, spawn(k_cashier), std::ref(ids))->fresh); // a new session starts unsettled
+}
+
 TEST(workers_snapshot_is_not_fresh)
 {
     WorkerRoster roster;
     Ids ids;
+    roster.settle();
     const auto live = roster.add(1000, spawn(k_cashier), std::ref(ids));
     CHECK(live->fresh);
     const auto snap = roster.snapshot();
