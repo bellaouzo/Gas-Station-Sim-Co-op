@@ -9,6 +9,9 @@ Protocol 48: every player needs the same build.
 ### Added
 
 - **Achievements for purchases.** A client who buys a tech tree upgrade, a decoration or a camper through the host, or orders the garbage truck, now gets that achievement on their own PC, as in single player.
+- **Riding along.** Press interact on Rudy while another player drives it to stand on its tracks (two spots, one each side); press it again to get off. The host decides who gets a spot.
+- **Station painting.** A client's painting order on the PC (Services tab) is now made by the host: charged once, and the host's painters come for everyone. Before, the money was taken and no painters came.
+- **Dev tools.** `scripts/find-class.ps1` prints a class from the newest header dump, or finds functions and their parameters in the object dump. `scripts/trace-diff.ps1` compares two GSSTracer traces. GSSTracer re-reads its INI at each trace start, names traces `trace-<role>-<time>.log` with a header naming the build, role, start time and filters, and `[Debug] DumpScript` writes a Blueprint function's bytecode listing. `docs/UE4SS-UPGRADE.md` gives the steps for moving to a new UE4SS release.
 - **Card shop.** A client's collectible card purchase on the PC goes through the host: paid once from the shared wallet, kept in the player's record and back after a rejoin. Card purchases no longer clash with a host delivery truck on the road.
 - **Broom pushes.** Trash a broom pushes slides to the same spot for every player.
 - **Version on screen.** The GSSCoop version shows in the bottom left corner of the main menu (above the game's own version) and the pause menu, with "update available" when a newer release is out. The player list (Left Alt) shows it in its footer.
@@ -18,6 +21,7 @@ Protocol 48: every player needs the same build.
 
 ### Changed
 
+- **Deploy.** `deploy.ps1` refuses while the game runs, and the dev scripts take the game folder from `GSS_GAME_DIR` (or `-GameDir`).
 - **Release symbols.** `package.ps1` also writes `GSSCoop-<version>-symbols.zip` with the matching DLL and PDB, for reading crash dumps; the player zip is unchanged. The DLL no longer contains the folder it was built in.
 - **Car wash hook.** The car wash brush hook finds the game's code by a byte pattern instead of a fixed address, so it survives game updates that only move code. If the pattern doesn't match exactly once, the hook stays off with one log line.
 - **Layout checks.** Customers, puppets, buildings, doors and levers, events, vehicle wheels and the fuel tank check the game fields they use when a session starts, so a game update that changes one turns that part off with a log line instead of misbehaving.

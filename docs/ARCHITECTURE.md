@@ -281,10 +281,12 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`building/StationPower`:** the station generator (`Generator_BP_C.HasElectrocity`), toggle row 8. A client's click goes to the host; every machine powers up through `ElectrocityEvent_C:ActivateEvent`, as the generator does.
 - **`building/PurchaseEvents`:** for a map a client bought, the host fires what the decoration screen's own buy fires (`OnDecoractionCameraBought`, `OnBuildingUpgraded`), so quests that wait for a purchase count it.
 - **`maintenance/GarbageOrders`:** the garbage truck ordered on the office PC. A client's order is action 190; the host queues its truck, which empties the shared bins, and fires `OnTrashTruckOrdered` for its quests (`core/sync/GarbageOrder`).
+- **`maintenance/PaintingOrders`:** the station painting order on the PC Services tab. A client's order is action 202; the host charges it and queues the painters' truck, whose wall refresh reaches clients through wall paint and litter sync (`core/sync/PaintingOrder`).
 - **`quests/KeyBuyShare`, `KeyItemGrant`, `NewItemPopup`:** tools bought in the PC Tools tab (post hook on `PC_Tool_WBP_C:OnItemUnlocked`). A client's purchase goes to the host as `KeyItemBought`; the host keeps the list (`KeyItemsBought`), and each machine gives its player any tool it lacks with the game's add-item call and `WBP_NewItem` popup (`core/sync/KeyBuySync`). `KeyItemGrant` is shared with `KeyPickupShare`.
 - **`quests/KeyPickupShare`:** key items placed in the level (`PickUpItem_Base_C`: the jerry can, lockpick and warehouse key). Every machine notices its own player's pickup; the host keeps the list (`KeyPickups`), and each machine removes its copy and gives its player the item once, the way the pickup does (`core/sync/KeyPickupSync`).
 - **`customers/LevelTrunks`:** the host names trunks placed in the level (the tutorial's) as entities, so a client can loot one through action 80; the host opens its copy and sends the loot back.
 - **`vehicles/VehicleFuelShare`:** Rudy's fuel. Every machine polls each player vehicle's fuel; the host broadcasts its level as `VehicleFuel`, a client sends what its own game added or used as `VehicleFuelDelta`, and the host applies that with `AddFuel` so its quests count it (`core/sync/VehicleFuelSync`).
+- **`vehicles/RideShare`, `players/Riding`:** riding along on a vehicle another player drives. Interact on it asks the host (action 204); the host's `core/sync/RideSeats` table gives two spots per vehicle and is sent as `RideSeats`. The rider's own character and its puppet on other machines are attached to the vehicle at their spot; `VehicleShare::driver_of` says who drives.
 - **`building/ToggleShare`, `ToggleTable`:** doors, levers and switches (`docs/systems/world.md`). `ToggleTable` lists each kind with its state field and the function that flips it; `ToggleShare` forwards a client's click to the host (action 30), polls the host's states and sends changes as `WorldToggles`, and makes a client's actors match. `core/sync/ToggleSync` holds the change tracking and the retry timing.
 - **`TankerHose`:** the host records each tanker's `UsePistol` target and pour sound and sends their state (`TankerHose`); a client replays `UsePistol` and the pour sound on its replica tanker. `core/sync/TankerHoseSync` holds the change tracking and decides when a tanker waits for the valve. `TankerMarkers` puts the game's objective marker on the client's own valve wheel while the host's tanker waits there, as the driver's task does on the host, and removes it when the pour ends.
 - **`FuelOrderForward`:** sends a client's own gas station fuel order to the host's pending fuel, and on the host pours a held order into the tank after 90 s without a tanker.
@@ -327,7 +329,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 ### Other
 - **`dllmain.cpp`:** the UE4SS entry (`start_mod`/`uninstall_mod`), keybinds, the EngineTick hook registration, and the Co-op tab. It owns the `UiBridge`, which outlives the panel and the controller.
-- **`mod/tests/`:** one standalone test executable for every mod's pure code (GSSCoop core + net + ENet loopback, GSSTracer `TraceFilter` and `TraceText`), with no UE4SS. Run it with `scripts/build.ps1 -Tests`.
+- **`mod/tests/`:** one standalone test executable for every mod's pure code (GSSCoop core + net + ENet loopback, GSSTracer `TraceFilter`, `TraceText`, `TraceHeader` and `TracerConfig`), with no UE4SS. Run it with `scripts/build.ps1 -Tests`.
 
 ## Research tooling (not shipped)
 
@@ -338,8 +340,14 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - **E:** other native functions called through ProcessEvent.
 - **Filtering:** `TraceFilter` (pure, unit-tested) applies the include/exclude path filters, mutes functions above a calls-per-second limit, and mutes everything that fires during a baseline window except the `[Baseline] Keep` list.
 - **Arguments:** for functions in `[Params] Functions`, `ParamText` prints each input parameter with `FProperty::ExportTextItem`. It reads the function's own frame: `Locals` for Blueprint bodies (by-ref values come from `OutParms`), the ProcessEvent parms for natives. If a native hook sees the caller's frame instead (`Node()` is not the function), it logs `(?)` rather than guess. Natives called from Blueprint scripts have been readable in practice.
-- **Output:** an indented call tree plus a summary, written to `Mods/GSSTracer/traces/trace-<time>.log`.
-- **Blueprint call lists:** `BytecodeDump` (Insert, or armed by `scripts/dump-game.ps1 -Full`) writes `Mods/GSSTracer/bytecode/<Class>.txt` for every loaded `/Game/` class. It finds the functions and properties each function refers to by matching pointers in its bytecode against every loaded `UFunction` and `FProperty`, plus the names after virtual-call opcodes.
+- **Settings:** `TracerConfig` (pure, unit-tested) is read again at each F2 and F3; the hooks are reinstalled when the hook settings or path filters change.
+- **Output:** an indented call tree plus a summary, written to `Mods/GSSTracer/traces/trace-<role>-<time>.log` (role from `GSSCOOP_ROLE`, else the pid). `TraceHeader` (pure, unit-tested) writes the build, role, start time and settings at the top.
+- **Blueprint call lists:** `BytecodeDump` (Insert, or armed by `scripts/dump-game.ps1 -Full`) writes `Mods/GSSTracer/bytecode/<Class>.txt` for every loaded `/Game/` class. It finds the functions and properties each function refers to by matching pointers in its bytecode against every loaded `UFunction` and `FProperty`, plus the names after virtual-call opcodes. `[Debug] DumpScript` also writes one function's listing to `traces/script-<Class>-<Function>.txt` at each trace start.
+
+### Dump lookups
+- `find-class.ps1` prints a class from the newest header dump (parents, fields with offsets, functions); `-Fn` finds functions and their parameters in the object dump. `lib/Dumps.ps1` picks the newest build's dumps for it, `check-hooks.ps1` and `diff-dumps.ps1`; `lib/HeaderDump.ps1` reads the header dump.
+- `trace-diff.ps1` compares two traces' summaries (or call lines with `-Calls`) as sets with counts.
+- `lib/GamePaths.ps1` gives the game folder (`-GameDir`, then `GSS_GAME_DIR`, then the default) and the running-game check `deploy.ps1` refuses on.
 
 ### `scripts/launch-two.ps1` and `scripts/smoke-test.ps1`
 - `launch-two.ps1` starts two windowed instances with `GSSCOOP_ROLE` set, side by side. With `-Auto` it also sets `GSSCOOP_AUTO`, and starts the client once the host's log says it is hosting.

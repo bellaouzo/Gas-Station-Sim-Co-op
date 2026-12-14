@@ -86,6 +86,7 @@ The keys below are the defaults. Change them on the main menu's **Co-op keys** s
 | **F8** | Join `HostAddress` without Steam. Press again to end the session. |
 | **Ctrl+O** | The UE4SS window. Its **Co-op** tab hosts, joins, leaves, sets your name and room code, and lets the host kick players. |
 | **Y** | Chat: type a line, Enter sends it to everyone, Esc cancels. Recent lines show bottom left. |
+| **F** on a vehicle another player drives | Ride along on it; press again to get off. |
 | **Middle mouse** | Put a marker on what you look at, for every player. Press it looking at the sky to take it away. |
 | **Shift+F6** | Write the session's state to the log, for bug reports. |
 | Main menu: **Co-op look** | Pick your colour and character. Each click moves to the next choice; saved at once. |
@@ -157,13 +158,14 @@ Current as of protocol 48. Everything is on by default; see [Switches](#switches
 **Building and upkeep**
 - **Upgrades and purchases:** paid once from the shared wallet, and seen by everyone, players who join later too.
 - **The hammer:** placing and moving shelves and decorations, swapping walls, doors and windows, the roof, floors, queue points and register looks all change for everyone.
-- **Wall paint:** walls look the same for everyone.
+- **Wall paint:** walls look the same for everyone. A client's station painting order (PC Services tab) goes through the host: charged once, and the host's painters come for everyone.
 - **Doors, switches and power:** follow the host's game, whoever clicks them.
 - **Trash and dirt:** litter, footprints, bins and graffiti are the same for everyone, and cleaning one cleans it everywhere, including a bin emptied with the vacuum gun. Trash a broom pushes ends up in the same place for everyone.
 - **Airbrush stickers:** stickers sprayed with the airbrush show for everyone, and removing one removes it everywhere.
 - **Car wash:** the same water pressure, cars and dirt for everyone. Others see the pistol in your hands and its spray.
 - **Garage repairs:** the same broken parts and lifts for everyone. Others see the pieces you're fitting.
 - **Rudy the digger:** one driver at a time. Everyone sees it drive and dig, with its lights, sound, exhaust and overheat glow, and the dunes it digs. Its fuel is shared.
+- **Riding along:** press interact on Rudy while another player drives it to stand on its tracks (two spots, one each side); press it again to get off. The host decides who gets a spot.
 
 ### Switches
 
@@ -182,11 +184,13 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 | The station's fuel tank | `ShareFuelTank` |
 | Products, trash and tools in hand | `ShareItems` |
 | The host's customers, cars, events, trash, workers, car wash, garage and lottery (off: each player gets their own customers) | `ShareCustomers` |
+| Station painting order (PC Services) | `ShareCustomers` |
 | Serving the host's customers from a client | `ServeSharedCustomers` |
 | One player per register and pump | `OnePlayerPerStation` |
 | Upgrades, purchases, hammer edits and wall paint | `ShareBuilding` |
 | Doors, levers, switches and station power | `ShareDoors` |
 | Rudy the digger | `ShareVehicles` |
+| Riding along on Rudy | `ShareVehicles` |
 | Host values with no switch of their own: popularity, fuel prices, mail, tools for sale, worker tabs | `CopyHostValues` |
 | Host events with no switch of their own, such as customer reactions and price changes | `RepeatHostEvents` |
 
