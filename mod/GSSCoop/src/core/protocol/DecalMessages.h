@@ -1,14 +1,17 @@
 #pragma once
-// Stickers the airbrush (DecalSprayingTool) puts on the station (docs/systems/tools.md); part of the Message
-// variant.
+// Stickers the airbrush (DecalSprayingTool) puts on the station and the designs bought for it
+// (docs/systems/tools.md); part of the Message variant.
 #include "Checks.h"
 #include "core/Types.h"
 #include "MsgType.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <tuple>
+#include <vector>
 
 namespace gsscoop::core
 {
@@ -116,6 +119,48 @@ struct PlayerDecalsSyncedMsg
     std::uint32_t count{};
 
     static constexpr auto k_fields = std::tuple{&PlayerDecalsSyncedMsg::count};
+};
+
+// The airbrush picker's designs a player bought (FSavedFavouritePlayerDecals): the data table row name and
+// its EDecalUnlockType. Lists carry a u8 count.
+inline constexpr std::size_t k_max_design_name = 128;
+inline constexpr std::size_t k_max_decal_designs = 255;
+inline constexpr std::uint8_t k_decal_unlock_types = 31;
+
+struct DecalDesign
+{
+    std::string name;
+    std::uint8_t type{};
+
+    static constexpr auto k_fields = std::tuple{&DecalDesign::name, &DecalDesign::type};
+    bool valid() const { return !name.empty() && name.size() <= k_max_design_name && type < k_decal_unlock_types; }
+    bool operator==(const DecalDesign&) const = default;
+};
+
+// Client: its player bought a design in the picker. The price went through the wallet already.
+struct DecalDesignBoughtMsg
+{
+    static constexpr MsgType k_type = MsgType::DecalDesignBought;
+    static constexpr Direction k_dir = Direction::ToHost;
+    DecalDesign design;
+
+    static constexpr auto k_fields = std::tuple{&DecalDesignBoughtMsg::design};
+    bool valid() const { return design.valid(); }
+};
+
+// Host: every design bought this session, on change and to joiners. Each machine adds the ones it lacks.
+struct DecalDesignsMsg
+{
+    static constexpr MsgType k_type = MsgType::DecalDesigns;
+    static constexpr Direction k_dir = Direction::ToClient;
+    std::vector<DecalDesign> designs;
+
+    static constexpr auto k_fields = std::tuple{&DecalDesignsMsg::designs};
+    bool valid() const
+    {
+        return designs.size() <= k_max_decal_designs &&
+               std::all_of(designs.begin(), designs.end(), [](const DecalDesign& d) { return d.valid(); });
+    }
 };
 
 } // namespace gsscoop::core

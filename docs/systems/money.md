@@ -106,6 +106,7 @@ Looting (bytecode, `00_MaskBack_C:ExecuteUbergraph_00_MaskBack`): it reads `Inve
 | `BP_TechTreeManager_C:PayCost`, `P_PC_Warehouse_C:PayForWarehouse`, `P_PC_Workshop_C:PayForWorkshop`, `PC_DecorationBase_WBP_C` ubergraph | `AddMoney` (+ `AddContractPoints`) | Upgrades and sectors (`building.md`) |
 | `WBP_ScheduleEmployee_C` ubergraph, `PC_Employe_C` ubergraph | `HasEnoughMoney`, `AddMoney`, `AICharacterBase:AddMoney` | Paying wages by hand (`workers.md`) |
 | `Lottery_WBP_C` ubergraph | `HasEnoughMoney`, `SubtractMoney` | Lottery ticket |
+| `Decal_Slot_C` ubergraph (airbrush picker) | `HasEnoughMoney`, `AddMoney(-Price, bTrackEconomy=false)` | A sticker design, after the design is added to the station's list. A client's price reaches the host through the wallet watcher; the design itself through `DecalDesignShare` (`tools.md`) |
 | `ComputerRacing_C:SimpleInteraction`, `GSS_Minigolf_StartButton_BP_C:SimpleInteraction` | `GetMoney`, `AddMoney` | Minigame fee or prize |
 | `DarkPortal_BP_C:ContinueJourney`, `WBP_SaveSlot_C` ubergraph | `SubtractMoney` | Fare to another map (DLC; `save.md`) |
 | `WBP_CampersStatus_C` ubergraph | `HasEnoughMoney`, `AddMoney` | RV camp (DLC) |

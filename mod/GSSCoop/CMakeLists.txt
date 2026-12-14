@@ -68,6 +68,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CollectibleSync.cpp
     src/core/sync/CustomerRoster.cpp
     src/core/sync/CustomerTasks.cpp
+    src/core/sync/DecalDesignSync.cpp
     src/core/sync/DecorationSync.cpp
     src/core/sync/DennisSync.cpp
     src/core/sync/ElvisSync.cpp
@@ -209,6 +210,7 @@ add_library(${TARGET} SHARED
     src/game/building/Buildings.cpp
     src/game/building/BuildingShare.cpp
     src/game/building/CashDeskStyle.cpp
+    src/game/building/DecalDesignShare.cpp
     src/game/building/HammerEdits.cpp
     src/game/building/Decorations.cpp
     src/game/building/LevelStreams.cpp

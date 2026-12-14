@@ -188,6 +188,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_key_pickups, [](const Config&) { return true; }, false},
         // Tools bought in PC Tools, like the trash bag: one for every player too.
         {&m_key_buys, [](const Config&) { return true; }, false},
+        // Sticker designs bought in the airbrush picker: one list for the station, in the host's save.
+        {&m_decal_designs, [](const Config&) { return true; }, false},
         // Collectible cards placed in the level: the first to pick one up keeps it, and it goes for everyone.
         {&m_collectibles, [](const Config&) { return true; }, false},
         {&m_mail, [](const Config& c) { return c.mirror_host_values; }, false},

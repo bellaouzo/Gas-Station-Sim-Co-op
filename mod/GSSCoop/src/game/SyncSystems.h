@@ -9,6 +9,7 @@
 #include "core/session/Session.h"
 #include "core/TickProfile.h"
 #include "game/building/BuildingShare.h"
+#include "game/building/DecalDesignShare.h"
 #include "game/building/PlacementShare.h"
 #include "game/building/PlayerDecalShare.h"
 #include "game/building/QueuePointShare.h"
@@ -273,6 +274,7 @@ class SyncSystems
     UnlockShare m_unlocks;
     KeyPickupShare m_key_pickups{m_notices};
     KeyBuyShare m_key_buys{m_notices};
+    DecalDesignShare m_decal_designs;
     CollectibleShare m_collectibles{m_actions, m_notices};
     MailShare m_mail;
     EventShare m_events;
