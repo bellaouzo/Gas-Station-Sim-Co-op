@@ -99,6 +99,7 @@ add_executable(GSSCoopTests
     test_repair_feed.cpp
     test_register_wear.cpp
     test_litter.cpp
+    test_litter_pushes.cpp
     test_events.cpp
     test_every.cpp
     test_sweep.cpp
@@ -241,6 +242,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/ItemTable.cpp"
     "${COOP_SRC}/core/sync/KeyBuySync.cpp"
     "${COOP_SRC}/core/sync/KeyPickupSync.cpp"
+    "${COOP_SRC}/core/sync/LitterPushes.cpp"
     "${COOP_SRC}/core/sync/LitterSync.cpp"
     "${COOP_SRC}/core/sync/LoanBikerSync.cpp"
     "${COOP_SRC}/core/sync/LoanSync.cpp"

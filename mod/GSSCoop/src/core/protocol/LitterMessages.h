@@ -104,6 +104,25 @@ struct LitterAnnounceMsg
     }
 };
 
+// A named piece something knocked about (a broom), from the machine whose physics moves it, until it lies
+// still. A client sends to the host, which relays it with sender set. Unreliable while it moves; the resting
+// pose reliable, with rest set.
+struct LitterPushMsg
+{
+    static constexpr MsgType k_type = MsgType::LitterPush;
+    static constexpr Direction k_dir = Direction::Both;
+    PlayerId sender{k_no_player};
+    NetId id{k_no_entity};
+    Vec3 pos;
+    Rot3 rot;
+    std::uint32_t seq{};
+    bool rest{};
+
+    static constexpr auto k_fields = std::tuple{&LitterPushMsg::sender, &LitterPushMsg::id,  &LitterPushMsg::pos,
+                                                &LitterPushMsg::rot,    &LitterPushMsg::seq, &LitterPushMsg::rest};
+    bool valid() const { return id != k_no_entity && seq != 0 && plausible_pos(pos) && finite_rot(rot); }
+};
+
 // Host, to a joining player after its LitterSpawn snapshot: anything of its own still unmatched goes.
 struct LitterSyncedMsg
 {

@@ -171,6 +171,8 @@ const char* known_name(MsgType type)
         return "LitterGone";
     case MsgType::LitterAnnounce:
         return "LitterAnnounce";
+    case MsgType::LitterPush:
+        return "LitterPush";
     case MsgType::LitterSynced:
         return "LitterSynced";
     case MsgType::GameEvents:

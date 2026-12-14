@@ -62,6 +62,8 @@ class LitterSync
     // Both sides: which local actor is which piece.
     void put(NetId id, LitterRecord record);
     void bind(NetId id, EntityHandle handle);
+    // Where a known piece lies now, after something moved it.
+    void move(NetId id, const Vec3& pos, const Rot3& rot);
     // Drops the piece and its actor.
     void remove(NetId id);
     const LitterRecord* find(NetId id) const;

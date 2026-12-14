@@ -1,10 +1,11 @@
 #pragma once
 // Trash and dirt lying in the world (docs/systems/maintenance.md, "Implemented: trash and dirt"). The host
 // names every piece and tells everyone when one appears or goes; a client's cleanup goes to the host as an
-// action. Game thread only.
+// action. A piece a broom knocks about is streamed by the machine that moved it. Game thread only.
 #include "core/Every.h"
 #include "core/protocol/LitterMessages.h"
 #include "core/session/Actions.h"
+#include "core/sync/LitterPushes.h"
 #include "core/sync/LitterSync.h"
 #include "game/SyncSystem.h"
 #include "LitterActors.h"
@@ -33,6 +34,7 @@ class LitterShare final : public SyncSystem
     void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn, double now) override;
     void tick(SyncContext& ctx) override;
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
+    void on_left(SyncContext& ctx, core::PlayerId id) override;
     std::string dump() const override;
 
   private:
@@ -60,6 +62,13 @@ class LitterShare final : public SyncSystem
     void on_gone(core::NetId id);                                                                // client
     void on_synced(const core::LitterSyncedMsg& msg);                                            // client
 
+    // Pieces a broom knocks about (LitterPush.cpp).
+    void on_physics(RC::Unreal::UObject* actor);
+    void send_pushes(SyncContext& ctx);
+    void on_push(SyncContext& ctx, core::PlayerId from, core::LitterPushMsg msg);
+    void glide_copies();
+    void forget(core::NetId id);
+
     PlayerActions& m_actions;
     const ItemShare& m_items;
     core::LitterSync m_table;
@@ -68,11 +77,14 @@ class LitterShare final : public SyncSystem
     core::PlayerId m_local{core::k_no_player};
     double m_now{};
     core::Every m_scan{k_scan_interval};
+    core::LitterPushes m_pushes;
+    core::Every m_push_send{core::LitterPushes::k_interval};
     std::vector<core::NetId> m_cleaned; // host: removed by a client's action, still to announce
     bool m_synced{};                    // client: the host's snapshot has arrived
     bool m_purge_due{};                 // client: remove this game's own pieces the host doesn't have
     std::size_t m_spawned{};
     std::size_t m_removed{};
+    std::size_t m_pushed{};
 };
 
 } // namespace gsscoop::game
