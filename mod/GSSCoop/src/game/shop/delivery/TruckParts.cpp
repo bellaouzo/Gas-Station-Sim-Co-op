@@ -5,7 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
-#include "game/engine/RawTypes.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/shop/WarehouseShare.h"
 
@@ -20,6 +20,8 @@ namespace
 {
 
 using namespace RC::Unreal;
+
+const Prop<bool> k_door_open{L"bOpen"}; // TruckDoor_L_BP_C, TruckDoor_R_BP_C
 
 UObject* child_actor(UObject* truck, const wchar_t* component)
 {
@@ -68,8 +70,7 @@ TruckParts truck_parts(UObject* truck)
 
 std::optional<bool> door_open(UObject* door)
 {
-    const auto* open = door ? door->GetValuePtrByPropertyNameInChain<bool>(STR("bOpen")) : nullptr;
-    return open ? std::optional<bool>(*open) : std::nullopt;
+    return k_door_open.get(door);
 }
 
 std::uint8_t open_doors(const TruckParts& parts)

@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 
 #include <format>
 #include <Unreal/UClass.hpp>
@@ -16,6 +17,10 @@ namespace
 {
 
 using namespace RC::Unreal;
+
+// AGSSGameState
+const Prop<bool> k_spawn_blocked{L"bSpawnNewVehiclesIsBlocked"};
+const ArrayLayout k_vehicles{L"Vehicles", sizeof(UObject*)};
 
 bool any_live(const std::wstring& name)
 {
@@ -54,9 +59,8 @@ core::VehicleCall::Seen DeliveryQueue::seen(UObject* game_state)
     core::VehicleCall::Seen out;
     const RawArray* queue = coming_vehicles(field_object(game_state, STR("AIManager")));
     out.queued = queue && find_coming(*queue, m_name) >= 0;
-    const auto* blocked = game_state->GetValuePtrByPropertyNameInChain<bool>(STR("bSpawnNewVehiclesIsBlocked"));
-    m_spawn_blocked = blocked && *blocked;
-    const auto* vehicles = game_state->GetValuePtrByPropertyNameInChain<RawArray>(STR("Vehicles"));
+    m_spawn_blocked = k_spawn_blocked.get(game_state).value_or(false);
+    const RawArray* vehicles = k_vehicles.array(game_state);
     if (!sane_array(vehicles))
     {
         if (!m_told_road)
@@ -68,7 +72,7 @@ core::VehicleCall::Seen DeliveryQueue::seen(UObject* game_state)
     }
     for (std::int32_t i = 0; i < vehicles->num && !out.on_road; ++i)
     {
-        UObject* actor = reinterpret_cast<UObject**>(vehicles->data)[i];
+        UObject* actor = *reinterpret_cast<UObject**>(k_vehicles.entry(*vehicles, i));
         out.on_road = live_actor(actor) && is_a(actor, m_name.c_str());
     }
     return out;

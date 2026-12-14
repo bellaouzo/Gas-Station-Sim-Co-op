@@ -6,6 +6,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/maintenance/CarWashParts.h"
 #include "game/shop/checkout/StationUse.h"
 #include "game/vehicles/PlayerVehicles.h"
@@ -25,6 +26,7 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "locks";
 constexpr auto k_cat = core::LogCat::Locks;
+const Prop<bool> k_minigame_active{L"bMinigameActive"}; // ACashShop
 constexpr const char* k_interact_key =
     "/Game/Blueprints/PlayerCharacter_BP.PlayerCharacter_BP_C:InpActEvt_Interaction_F_K2Node_InputActionEvent_17";
 
@@ -121,8 +123,7 @@ bool StationLocks::in_use(UObject* obj, Kind kind)
 {
     if (kind == Kind::Register)
     {
-        const auto* active = obj->GetValuePtrByPropertyNameInChain<bool>(STR("bMinigameActive"));
-        return active && *active;
+        return k_minigame_active.get(obj).value_or(false);
     }
     if (kind == Kind::Wash)
     {

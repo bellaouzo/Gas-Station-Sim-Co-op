@@ -7,6 +7,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/ui/hud/SideNotifications.h"
 
@@ -26,7 +27,8 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "fuel";
-constexpr float k_max_distance = 1000.f; // cm between the client's target and the host's
+const Prop<float> k_tanker_level{L"CurrentFuelCapacity"}; // the tanker's UInventoryComponent
+constexpr float k_max_distance = 1000.f;                  // cm between the client's target and the host's
 constexpr const char* k_use_pistol =
     "/Game/Blueprints/Buildings/FuelStation/FuelPistolMagazine.FuelPistolMagazine_C:UsePistol";
 constexpr const char* k_spawn_sound = "/Game/Blueprints/Vehicles/OilTruck_BP.OilTruck_BP_C:SpawnPouringSound";
@@ -44,8 +46,7 @@ UObject* pistol_of(UObject* tanker)
 std::optional<float> tanker_fuel(UObject* tanker)
 {
     UObject* inv = field_object(tanker, STR("ItemInventory"));
-    const auto* level = inv ? inv->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuelCapacity")) : nullptr;
-    return level ? std::optional<float>(*level) : std::nullopt;
+    return k_tanker_level.get(inv);
 }
 
 UObject* attach_parent(UObject* actor)
