@@ -76,6 +76,7 @@ add_library(${TARGET} SHARED
     src/core/sync/KeyBuySync.cpp
     src/core/sync/KeyPickupSync.cpp
     src/core/sync/LitterSync.cpp
+    src/core/sync/LoanBikerSync.cpp
     src/core/sync/LoanSync.cpp
     src/core/sync/LockTable.cpp
     src/core/sync/MailListSync.cpp
@@ -215,6 +216,7 @@ add_library(${TARGET} SHARED
     src/game/economy/ClockShare.cpp
     src/game/economy/EconomyChart.cpp
     src/game/economy/LevelUpCutscene.cpp
+    src/game/economy/LoanBikerShare.cpp
     src/game/economy/LoanShare.cpp
     src/game/economy/MoneyPopups.cpp
     src/game/economy/MoneyShare.cpp

@@ -29,6 +29,7 @@
 #include "game/economy/BankLoanShare.h"
 #include "game/economy/ChartShare.h"
 #include "game/economy/ClockShare.h"
+#include "game/economy/LoanBikerShare.h"
 #include "game/economy/LoanShare.h"
 #include "game/economy/MoneyPopups.h"
 #include "game/economy/MoneyShare.h"
@@ -176,6 +177,7 @@ class SyncSystems
     MoneyShare m_money;
     LoanShare m_loan{m_actions, m_notices};
     BankLoanShare m_bank_loan{m_actions, m_notices};
+    LoanBikerShare m_loan_biker;
     StatsShare m_stats;
     ChartShare m_charts;
     ClockShare m_clock;
