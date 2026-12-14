@@ -168,6 +168,7 @@ add_executable(GSSCoopTests
     test_update_plan.cpp
     test_update_files.cpp
     test_update_status.cpp
+    test_decal_design.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/BytePattern.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
@@ -227,6 +228,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/CustomerHit.cpp"
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"
     "${COOP_SRC}/core/sync/CustomerTasks.cpp"
+    "${COOP_SRC}/core/sync/DecalDesignSync.cpp"
     "${COOP_SRC}/core/sync/DecorationSync.cpp"
     "${COOP_SRC}/core/sync/DennisSync.cpp"
     "${COOP_SRC}/core/sync/ElvisSync.cpp"

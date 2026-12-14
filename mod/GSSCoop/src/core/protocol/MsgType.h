@@ -42,6 +42,8 @@ enum class MsgType : std::uint8_t
     TimeSync = 40,
     LitterPush = 41,
     RideSeats = 42,
+    DecalDesignBought = 43,
+    DecalDesigns = 44,
     ShelfContents = 50,
     ShelfStock = 51,
     ShelfDelta = 52,
