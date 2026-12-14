@@ -91,6 +91,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_money, [](const Config& c) { return c.share_money; }, false},
         {&m_loan, [](const Config& c) { return c.share_money; }, false},
         {&m_bank_loan, [](const Config& c) { return c.share_money; }, false},
+        {&m_loan_biker, [](const Config& c) { return c.share_money; }, false},
         {&m_stats, [](const Config& c) { return c.share_stats; }, false},
         {&m_charts, [](const Config& c) { return c.share_stats; }, false},
         {&m_clock, [](const Config& c) { return c.sync_time; }, false},
