@@ -387,7 +387,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **Fail soft:** a missing class, function or mesh logs once and disables that one feature. Nothing asserts on game state.
 - **Pinned ABI:** `external/RE-UE4SS` is pinned to the UE4SS release that is installed (v4.0.0). Never ship our own `UE4SS.dll`.
 
-## Known limits (0.6.0-beta)
+## Known limits (0.7.0-beta)
 
 - No host migration. The world and every player's record live in the host's save, so a client can't take over when the host leaves; the session ends and clients restore their own saves. Progress since the host's last save is lost.
 - Both players must be on the same map (a save on `DemoMapka`); the client needs a save of its own for that map, which the host's save temporarily replaces.

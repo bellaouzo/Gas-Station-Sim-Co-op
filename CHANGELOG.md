@@ -4,7 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-Protocol 48: every player needs the same build.
+## [0.7.0-beta] - 2026-12-14
+
+A client can ride along on Rudy, order the station painters and the garbage truck from the PC, buy sticker designs and collectible cards through the host, and earns achievements for purchases. Broom pushes are shared, the desync check now compares loaded sublevels, the version shows on the main menu, and crash reports carry what is needed to read them. Protocol 48, so every player needs 0.7.0-beta; players on 0.6.0-beta get it from the Update button.
 
 ### Added
 
