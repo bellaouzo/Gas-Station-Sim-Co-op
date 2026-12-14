@@ -11,6 +11,7 @@
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "game/session/SaveSlotList.h"
 
 #include <format>
 #include <type_traits>
@@ -66,7 +67,17 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
             log_info("save", "skipped the quick load (F9): this is still the host's world; load your own save from "
                              "the main menu");
         }
-        return client || m_left_host_world;
+        if (client || m_left_host_world)
+        {
+            return true;
+        }
+        if (m_worlds.active() && m_worlds.quick_load_leaves_world(continue_slot()))
+        {
+            log_info("save", "skipped the quick load (F9): this co-op world has no save of its own in the game's "
+                             "list yet, so it would load a single-player save. Press F5 first");
+            return true;
+        }
+        return false;
     });
     if (m_config.no_pause_in_session)
     {
@@ -95,6 +106,7 @@ void CoopController::tick()
     handle_requests(now);
     handle_commands(now);
     handle_lobby(now);
+    tick_worlds(now);
     handle_menu(now);
     tick_rejoin(now);
     tick_world_join(now);
@@ -108,6 +120,7 @@ void CoopController::tick()
     }
     if (m_save_share.take_finished_save())
     {
+        m_worlds.on_game_saved();
         m_sync.on_game_saved();
     }
     m_save_share.follow_up(
@@ -302,14 +315,16 @@ void CoopController::on_load_map(std::wstring_view map)
     m_menu.forget();
     m_save_share.on_load_map();
     m_intro.on_load_map();
-    m_host_new_game = false;
-    m_sync.on_load_map(m_save_share.world_slot());
+    m_host_new_game = m_new_world = false;
+    map = map.substr(map.find_last_of(L'/') + 1);
+    const std::string map_name = narrow(map.substr(0, map.find(L'.')));
+    m_world_join.on_load_map(map_name);
+    m_worlds.on_load_map(m_save_share.world_slot(), map_name);
+    m_sync.on_load_map(m_save_share.world_slot(), m_worlds.records_file());
     if (m_tools)
     {
         m_tools->on_load_map();
     }
-    map = map.substr(map.find_last_of(L'/') + 1);
-    m_world_join.on_load_map(narrow(map.substr(0, map.find(L'.'))));
     if (m_session)
     {
         stop("loading a map", core::LeaveReason::LeftWorld);

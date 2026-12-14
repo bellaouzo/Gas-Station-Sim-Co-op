@@ -1,5 +1,6 @@
 #pragma once
-// Keeps a client's own saves out of co-op (platform::SaveGuard) and logs what it did. Game thread only.
+// Keeps a player's own saves out of co-op (platform::SaveGuard) and logs what it did: a client's while it
+// is in the host's world, a host's while it plays a co-op world (CoopWorlds). Game thread only.
 #include "platform/SaveGuard.h"
 
 #include <cstdint>
@@ -34,13 +35,22 @@ class ClientSaves
     // The host's world was written but won't be loaded after all.
     void cancel_host_world();
 
+    // The next map load keeps the saves set aside (it loads co-op state); why is logged then.
+    void keep_next_load(std::string why);
+    bool keeping_next_load() const { return !m_keep_reason.empty(); }
+    // Puts the saves back now, if a backup waits.
+    void put_back(std::string_view when) { restore(when); }
+    // Empty when the save folder is unknown.
+    platform::SaveGuard* guard() { return m_guard ? &*m_guard : nullptr; }
+    const platform::SaveGuard* guard() const { return m_guard ? &*m_guard : nullptr; }
+
   private:
     void restore(std::string_view when);
 
     bool arm(bool forced);
 
     bool m_enabled;
-    bool m_skip_next_restore{};
+    std::string m_keep_reason;                  // the next map load skips the restore, and logs this
     std::optional<platform::SaveGuard> m_guard; // empty when the save folder is unknown
 };
 

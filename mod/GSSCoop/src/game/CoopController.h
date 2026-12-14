@@ -11,6 +11,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/players/LocalPlayer.h"
 #include "game/session/ClientSaves.h"
+#include "game/session/CoopWorlds.h"
 #include "game/session/IntroWatch.h"
 #include "game/session/NetStack.h"
 #include "game/session/SaveShare.h"
@@ -111,6 +112,13 @@ class CoopController
     void return_to_menu(bool joined, double now);
     void update_ui(double now);
     void handle_menu(double now);
+    // CoopWorldHost.cpp: the co-op worlds screen's choices, and loading a world to host it
+    void handle_world_choice(const MainMenuButtons::Choice& choice, double now);
+    void tick_worlds(double now);
+    // A map was picked for a new game after New world; false if the world could not be made.
+    bool start_new_world();
+    // Everyone in the session, or just this player without one.
+    std::vector<std::string> player_names() const;
     // queues the lobby of a Steam friend who is hosting; false if none is
     bool find_hosting_friend(double now);
     // a save is loaded and the player exists: not the main menu and not mid-load
@@ -159,6 +167,7 @@ class CoopController
     std::unique_ptr<core::Session> m_session;
     LocalPlayer m_local;
     ClientSaves m_client_saves;
+    CoopWorlds m_worlds{m_client_saves}; // host's co-op worlds; after m_client_saves, whose guard it uses
     std::string m_session_map;
     std::string m_join_label;                     // shown while joining: the host's name or address
     std::string m_join_name;                      // the friend picked to join, until the join starts
@@ -176,7 +185,8 @@ class CoopController
     bool m_save_retried{};       // host: the save for the waiting clients was tried a second time
     bool m_pending_host{};       // Host co-op pressed in the menu; hosts once the save is loaded
     bool m_pending_host_code{};  // ... with a room code
-    bool m_host_new_game{};      // Host: new game pressed; hosts if a map is picked before the next map load
+    bool m_host_new_game{};      // New game pressed for hosting; hosts if a map is picked before the next map load
+    bool m_new_world{};          // ... and the new game becomes a new co-op world
     std::string m_host_code;     // the room code this host was found by, while hosting by code
     bool m_pending_join{};       // Join co-op pressed in the menu without an invite (ENet)
     bool m_invite_when_hosting{};

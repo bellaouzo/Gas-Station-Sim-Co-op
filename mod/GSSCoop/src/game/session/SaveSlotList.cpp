@@ -23,11 +23,14 @@ using namespace RC::Unreal;
 namespace
 {
 
-// FSavedSlotStruct (0xC8 bytes): IndexSlot at 0x10, GameMapName (FString) at 0x30, RealTime at 0x40.
+// FSavedSlotStruct (0xC8 bytes): IndexSlot at 0x10, GameMapName (FString) at 0x30, RealTime at 0x40,
+// GameTime (FTimeStruct, Days at +8) at 0x48, LevelName (FString) at 0x68.
 constexpr std::size_t k_row_size = 0xC8;
 constexpr std::size_t k_row_index = 0x10;
 constexpr std::size_t k_row_name = 0x30;
 constexpr std::size_t k_row_time = 0x40;
+constexpr std::size_t k_row_days = 0x48 + 0x8;
+constexpr std::size_t k_row_level = 0x68;
 
 struct RawString
 {
@@ -46,15 +49,20 @@ UObject* game_instance()
     return find_first_of(STR("GSSGameInstance"));
 }
 
-std::string row_name(const std::uint8_t* row)
+std::string row_string(const std::uint8_t* row, std::size_t offset)
 {
     RawString text;
-    std::memcpy(&text, row + k_row_name, sizeof(text));
+    std::memcpy(&text, row + offset, sizeof(text));
     if (!text.data || text.num <= 1 || text.num > 1024)
     {
         return {};
     }
     return narrow(std::wstring_view(text.data, static_cast<std::size_t>(text.num - 1)));
+}
+
+std::string row_name(const std::uint8_t* row)
+{
+    return row_string(row, k_row_name);
 }
 
 // Drops the rows of the game's copy. Their strings leak, since nothing here can destroy them.
@@ -141,6 +149,8 @@ std::vector<platform::SlotRow> read_slot_list()
         r.name = row_name(row);
         std::memcpy(&r.index, row + k_row_index, sizeof(r.index));
         std::memcpy(&r.real_time, row + k_row_time, sizeof(r.real_time));
+        std::memcpy(&r.days, row + k_row_days, sizeof(r.days));
+        r.level = row_string(row, k_row_level);
         out.push_back(std::move(r));
     }
     return out;

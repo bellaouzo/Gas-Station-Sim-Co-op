@@ -1,10 +1,13 @@
 #pragma once
-// Adds "Host co-op" and "Join co-op" to the game's main menu. Each opens a choice in the same list:
-// Steam invite, room code or a new game to host, Steam friend or room code to join, and a text box for the code.
+// Adds "Host co-op" and "Join co-op" to the game's main menu. Host co-op opens the co-op worlds screen
+// (WorldsMenu); Join co-op opens a choice in the same list: Steam friend or room code, and a text box for the code.
 // Below them a status line shows a join in progress or the last problem, since the HUD isn't drawn here.
 // They are rebuilt every time the menu is, since they die with the menu map. Game thread only.
+#include "core/session/CoopWorld.h"
 #include "core/UiState.h"
 #include "MenuStyle.h"
+#include "MenuWidgets.h"
+#include "WorldsMenu.h"
 
 #include <array>
 #include <optional>
@@ -12,6 +15,7 @@
 #include <string_view>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <utility>
+#include <vector>
 
 namespace RC::Unreal
 {
@@ -29,9 +33,15 @@ class MainMenuButtons
     enum class Click
     {
         None,
-        HostInvite,
-        HostCode,
-        HostNewGame,
+        OpenWorlds,    // Host co-op: the screen needs show_worlds
+        HostLatest,    // Host co-op without the worlds screen (it could not be built): the latest save
+        HostWorld,     // invite Steam friends to world
+        HostWorldCode, // host world with a room code
+        NewWorld,      // a new world from a new game
+        WantSaves,     // the screen needs show_saves
+        ImportSave,    // a new world from the save in text
+        RenameWorld,   // text is the typed name
+        DeleteWorld,
         JoinFriend,
         JoinCode,
         Cancel, // stop the join that is running
@@ -40,7 +50,9 @@ class MainMenuButtons
     struct Choice
     {
         Click click{Click::None};
-        std::string code; // JoinCode only
+        std::string code;  // JoinCode only
+        std::string world; // the world's id
+        std::string text;  // ImportSave: the slot; RenameWorld: the name
     };
 
     void install(HookRegistry& hooks);
@@ -49,6 +61,10 @@ class MainMenuButtons
     // every tick; while it is busy only the status and Cancel are shown
     void set_status(core::UiState::MenuLine line) { m_status = std::move(line); }
     void forget();
+    // Opens the co-op worlds screen on its list, or on the world select names, with a line of feedback.
+    void show_worlds(std::vector<core::MenuRow> worlds, const std::string& select = {}, const std::string& note = {});
+    // The saves a new world can start from, for the screen's import page.
+    void show_saves(std::vector<core::MenuRow> saves) { m_worlds.show_saves(std::move(saves)); }
     // Runs the menu's own Continue, which loads the latest save with its loading screen and DLC check.
     // False until the menu has a save to continue; callers try again on a later tick.
     bool continue_latest_save();
@@ -64,7 +80,7 @@ class MainMenuButtons
     enum class Page
     {
         Main,
-        Host,
+        Worlds,
         Join,
         Code,
         Busy,
@@ -74,9 +90,6 @@ class MainMenuButtons
     {
         HostMenu,
         JoinMenu,
-        HostInvite,
-        HostCode,
-        HostNewGame,
         JoinFriend,
         JoinCode,
         CodeOk,
@@ -86,19 +99,25 @@ class MainMenuButtons
     };
 
     bool attach(RC::Unreal::UObject* overview);
-    RC::Unreal::UObject* add_button(RC::Unreal::UObject* overview, const wchar_t* label);
     RC::Unreal::UObject* add_code_box(RC::Unreal::UObject* overview);
     RC::Unreal::UObject* add_status_line(RC::Unreal::UObject* overview);
     void apply_status();
     void on_button_event(RC::Unreal::UObject* button);
     void press(Item item);
+    void take_worlds_choice();
     void show(Page page);
+    // While the worlds screen is open the game's own buttons are collapsed.
+    void hide_game_buttons(bool hide);
     void focus_page();
     std::string typed_code();
 
     RC::Unreal::FWeakObjectPtr m_overview;
     std::array<RC::Unreal::FWeakObjectPtr, ItemCount> m_items;
     RC::Unreal::FWeakObjectPtr m_code_box;
+    WorldsMenu m_worlds;
+    bool m_worlds_built{};
+    std::vector<RC::Unreal::FWeakObjectPtr> m_ours; // every widget the mod added to the menu
+    std::vector<HiddenWidget> m_hidden;
     StatusLine m_status_line;
     core::UiState::MenuLine m_status;
     core::UiState::MenuLine m_shown; // what the status line shows now

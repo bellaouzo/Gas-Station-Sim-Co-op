@@ -86,6 +86,7 @@
 #include "SyncSystem.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
@@ -137,10 +138,11 @@ class SyncSystems
     std::vector<Notice> take_notices() { return m_notices.take(); }
 
     // puppets a loaded save brought back; runs with or without a session
-    void on_load_map(const std::string& world_slot)
+    // world_records: a co-op world's player records file, empty for a plain save
+    void on_load_map(const std::string& world_slot, const std::filesystem::path& world_records)
     {
         m_puppets.sweep_after_load();
-        m_records.on_load_map(world_slot);
+        m_records.on_load_map(world_slot, world_records);
     }
     // the game finished a save; runs with or without a session
     void on_game_saved() { m_records.on_game_saved(); }

@@ -10,6 +10,7 @@
 #include "game/SyncSystem.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <string>
@@ -42,9 +43,10 @@ class PlayerRecords final : public SyncSystem
     // Host: a slot held for a dropped player is free again; what it held stays with the host.
     void on_slot_released(const core::ev::SlotReleased& e);
     // PlayerRecordFiles.cpp. Records belong to the world in memory and outlive sessions. A map load reads
-    // the ones kept beside the save it loads (world_slot; empty for a new game).
-    void on_load_map(const std::string& world_slot);
-    // After every save of this world: a copy of the records beside the file it wrote.
+    // the ones kept beside the save it loads (world_slot; empty for a new game), or a co-op world's own file
+    // (world_file, empty for a plain save).
+    void on_load_map(const std::string& world_slot, const std::filesystem::path& world_file);
+    // After every save of this world: a copy of the records beside the file it wrote, or in the co-op world.
     void on_game_saved();
 
   private:
@@ -70,7 +72,8 @@ class PlayerRecords final : public SyncSystem
     std::map<core::PlayerId, std::uint64_t> m_keys; // host: players in the session
     std::map<core::PlayerId, std::uint64_t> m_held; // host: dropped players whose slot is held
     core::Every m_refresh{k_refresh_interval};
-    bool m_joined_world{}; // this machine joined the world in memory as a client; its records aren't kept
+    bool m_joined_world{};              // this machine joined the world in memory as a client; its records aren't kept
+    std::filesystem::path m_world_file; // the co-op world's records; empty for a plain save
     std::optional<core::PlayerRestoreMsg> m_restore; // client: being applied
     double m_restore_until{};
     bool m_moved{};

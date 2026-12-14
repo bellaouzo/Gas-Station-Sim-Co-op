@@ -47,19 +47,11 @@ constexpr const char* k_map_selected =
 constexpr const wchar_t* k_base_map_path = STR("/Game/DriveableCar_basic/Maps/DemoMapka");
 
 constexpr const wchar_t* k_labels[] = {
-    STR("Host co-op"),
-    STR("Join co-op"),
-    STR("Host: invite Steam friends"),
-    STR("Host: room code"),
-    STR("Host: new game"),
-    STR("Join a Steam friend"),
-    STR("Join with a room code"),
-    STR("Join"),
-    STR("Back"),
-    STR("Cancel"),
+    STR("Host co-op"), STR("Join co-op"), STR("Join a Steam friend"), STR("Join with a room code"), STR("Join"),
+    STR("Back"),       STR("Cancel"),
 };
 
-static_assert(std::size(k_labels) == 10, "one label per MainMenuButtons::Item");
+static_assert(std::size(k_labels) == 7, "one label per MainMenuButtons::Item");
 
 // The menu blueprint's own WidgetTree also holds a MainMenuOverviewWidgetBP, a template with no buttons.
 // Only the live menu has its button fields filled in.
@@ -77,25 +69,6 @@ UObject* find_overview()
         }
     }
     return nullptr;
-}
-
-UObject* add_to_box(UObject* box, UObject* widget, UObject* spacing_from)
-{
-    FunctionCall add(box, STR("AddChildToVerticalBox"));
-    add.set("Content", widget);
-    UObject* slot = add.invoke() ? add.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
-    // match the spacing of the game's own buttons
-    UObject* template_slot = spacing_from ? field_object(spacing_from, STR("Slot")) : nullptr;
-    if (template_slot && slot)
-    {
-        if (const auto* padding = template_slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")))
-        {
-            FunctionCall pad(slot, STR("SetPadding"));
-            pad.set("InPadding", *padding);
-            pad.invoke();
-        }
-    }
-    return slot;
 }
 
 } // namespace
@@ -124,6 +97,7 @@ void MainMenuButtons::on_button_event(UObject* button)
             return;
         }
     }
+    m_worlds.on_button_event(button);
 }
 
 MainMenuButtons::Choice MainMenuButtons::tick(double now)
@@ -150,8 +124,58 @@ MainMenuButtons::Choice MainMenuButtons::tick(double now)
     {
         press(*item);
     }
+    if (m_page == Page::Worlds)
+    {
+        take_worlds_choice();
+    }
     apply_status();
     return std::exchange(m_choice, Choice{});
+}
+
+void MainMenuButtons::take_worlds_choice()
+{
+    using Action = WorldsMenu::Action;
+    const auto choice = m_worlds.tick();
+    switch (choice.action)
+    {
+    case Action::None:
+        break;
+    case Action::Host:
+    case Action::HostCode:
+        m_choice = Choice{choice.action == Action::Host ? Click::HostWorld : Click::HostWorldCode, {}, choice.id, {}};
+        break;
+    case Action::NewGame:
+        m_choice.click = Click::NewWorld;
+        break;
+    case Action::WantSaves:
+        m_choice.click = Click::WantSaves;
+        break;
+    case Action::Import:
+        m_choice = Choice{Click::ImportSave, {}, {}, choice.id};
+        break;
+    case Action::Rename:
+        m_choice = Choice{Click::RenameWorld, {}, choice.id, choice.text};
+        break;
+    case Action::Delete:
+        m_choice = Choice{Click::DeleteWorld, {}, choice.id, {}};
+        break;
+    case Action::Close:
+        show(Page::Main);
+        break;
+    }
+}
+
+void MainMenuButtons::show_worlds(std::vector<core::MenuRow> worlds, const std::string& select, const std::string& note)
+{
+    if (m_page == Page::Busy || !m_overview.Get())
+    {
+        return;
+    }
+    if (m_page != Page::Worlds)
+    {
+        show(Page::Worlds);
+    }
+    m_worlds.open(std::move(worlds), select, note);
 }
 
 void MainMenuButtons::press(Item item)
@@ -163,19 +187,13 @@ void MainMenuButtons::press(Item item)
     switch (item)
     {
     case HostMenu:
-        show(Page::Host);
+        m_choice.click = m_worlds_built ? Click::OpenWorlds : Click::HostLatest;
         break;
     case JoinMenu:
         show(Page::Join);
         break;
-    case HostInvite:
-    case HostCode:
-    case HostNewGame:
     case JoinFriend:
-        m_choice.click = item == HostInvite    ? Click::HostInvite
-                         : item == HostCode    ? Click::HostCode
-                         : item == HostNewGame ? Click::HostNewGame
-                                               : Click::JoinFriend;
+        m_choice.click = Click::JoinFriend;
         show(Page::Main);
         break;
     case JoinCode:
@@ -213,15 +231,17 @@ void MainMenuButtons::show(Page page)
     const auto on = [&](Item item, bool visible) { set_visible(m_items[item].Get(), visible); };
     on(HostMenu, page == Page::Main);
     on(JoinMenu, page == Page::Main);
-    on(HostInvite, page == Page::Host);
-    on(HostCode, page == Page::Host);
-    on(HostNewGame, page == Page::Host);
     on(JoinFriend, page == Page::Join);
     on(JoinCode, page == Page::Join);
     on(CodeOk, page == Page::Code);
-    on(Back, page != Page::Main && page != Page::Busy);
+    on(Back, page == Page::Join || page == Page::Code);
     on(CancelJoin, page == Page::Busy && m_status.can_cancel);
     set_visible(m_code_box.Get(), page == Page::Code);
+    if (page != Page::Worlds && m_worlds.is_open())
+    {
+        m_worlds.close();
+    }
+    hide_game_buttons(page == Page::Worlds);
     if (UObject* overview = m_overview.Get())
     {
         FunctionCall nav(overview, STR("RebuildNavigation"));
@@ -238,9 +258,8 @@ void MainMenuButtons::focus_page()
     case Page::Main:
         set_keyboard_focus(m_items[HostMenu].Get());
         break;
-    case Page::Host:
-        set_keyboard_focus(m_items[HostInvite].Get());
-        break;
+    case Page::Worlds:
+        break; // WorldsMenu focuses its own page
     case Page::Join:
         set_keyboard_focus(m_items[JoinFriend].Get());
         break;
@@ -276,11 +295,36 @@ std::string MainMenuButtons::typed_code()
     return box ? text_box_string(box) : std::string{};
 }
 
+void MainMenuButtons::hide_game_buttons(bool hide)
+{
+    if (!hide)
+    {
+        unhide(m_hidden);
+        m_hidden.clear();
+        return;
+    }
+    UObject* overview = m_overview.Get();
+    if (!m_hidden.empty() || !overview)
+    {
+        return;
+    }
+    std::vector<UObject*> ours;
+    for (const auto& widget : m_ours)
+    {
+        ours.push_back(widget.Get());
+    }
+    m_hidden = hide_others(field_object(overview, STR("MainButtonsVerticalBox")), ours);
+}
+
 void MainMenuButtons::forget()
 {
     m_overview = FWeakObjectPtr();
     m_items.fill(FWeakObjectPtr());
     m_code_box = FWeakObjectPtr();
+    m_worlds.forget();
+    m_worlds_built = false;
+    m_ours.clear();
+    m_hidden.clear();
     m_status_line = {};
     m_shown = {};
     m_page = Page::Main;
@@ -296,6 +340,20 @@ bool MainMenuButtons::attach(UObject* overview)
 {
     std::vector<UObject*> added;
     std::array<UObject*, ItemCount> items{};
+    const auto give_up = [&] {
+        for (UObject* widget : added)
+        {
+            remove_from_parent(widget);
+        }
+        m_code_box = FWeakObjectPtr();
+        m_status_line = {};
+        if (++m_attempts >= k_max_attempts)
+        {
+            m_failed = true;
+            log_warn("menu", "could not add the co-op buttons to the main menu; use F6 and F8 in game");
+        }
+        return false;
+    };
     for (int i = 0; i < ItemCount; ++i)
     {
         if (i == CodeOk)
@@ -314,27 +372,25 @@ bool MainMenuButtons::attach(UObject* overview)
                 added.push_back(line);
             }
         }
-        items[i] = add_button(overview, k_labels[i]);
+        items[i] = make_menu_button(overview, k_labels[i]);
         if (!items[i])
         {
-            for (UObject* widget : added)
-            {
-                remove_from_parent(widget);
-            }
-            m_code_box = FWeakObjectPtr();
-            m_status_line = {};
-            if (++m_attempts >= k_max_attempts)
-            {
-                m_failed = true;
-                log_warn("menu", "could not add the co-op buttons to the main menu; use F6 and F8 in game");
-            }
-            return false;
+            return give_up();
         }
         added.push_back(items[i]);
+    }
+    m_worlds_built = m_worlds.build(overview, added);
+    if (!m_worlds_built)
+    {
+        log_warn("menu", "Host co-op hosts your latest save instead of opening the co-op worlds screen");
     }
     place_after(field_object(overview, STR("MainButtonsVerticalBox")), field_object(overview, STR("LoadGameButton")),
                 added);
     m_overview = FWeakObjectPtr(overview);
+    for (UObject* widget : added)
+    {
+        m_ours.emplace_back(widget);
+    }
     for (int i = 0; i < ItemCount; ++i)
     {
         m_items[i] = FWeakObjectPtr(items[i]);
@@ -349,66 +405,14 @@ bool MainMenuButtons::attach(UObject* overview)
     return true;
 }
 
-UObject* MainMenuButtons::add_button(UObject* overview, const wchar_t* label)
-{
-    UObject* templ = field_object(overview, STR("LoadGameButton"));
-    UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
-    auto* wbl = find_object_as<UObject>(STR("/Script/UMG.Default__WidgetBlueprintLibrary"));
-    if (!templ || !box || !wbl)
-    {
-        log_warn("menu", "main menu has no LoadGameButton or button box yet");
-        return nullptr;
-    }
-    FunctionCall owner(overview, STR("GetOwningPlayer"));
-    owner.invoke();
-
-    FunctionCall create(wbl, STR("Create"));
-    create.set("WorldContextObject", overview);
-    create.set("WidgetType", static_cast<UObject*>(templ->GetClassPrivate()));
-    create.set("OwningPlayer", owner.get<UObject*>("ReturnValue").value_or(nullptr));
-    UObject* button = create.invoke() ? create.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
-    if (!button)
-    {
-        log_warn("menu", "WidgetBlueprintLibrary.Create gave no MainButton");
-        return nullptr;
-    }
-    set_label(button, label);
-    if (!add_to_box(box, button, templ))
-    {
-        log_warn("menu", "could not add a button to MainButtonsVerticalBox");
-        remove_from_parent(button);
-        return nullptr;
-    }
-    return button;
-}
-
 UObject* MainMenuButtons::add_code_box(UObject* overview)
 {
-    UObject* tree = field_object(overview, STR("WidgetTree"));
     UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
-    auto* cls = find_object_as<UClass>(STR("/Script/UMG.EditableTextBox"));
-    if (!tree || !box || !cls)
-    {
-        return nullptr;
-    }
-    // Owned by the menu's WidgetTree like its own widgets; the box slot keeps it alive until the menu goes.
-    UObject* text_box = UObjectGlobals::NewObject<UObject>(tree, cls);
-    if (!text_box)
-    {
-        return nullptr;
-    }
-    if (auto* width = text_box->GetValuePtrByPropertyNameInChain<float>(STR("MinimumDesiredWidth")))
-    {
-        *width = k_code_box_width;
-    }
-    set_hint(text_box, STR("Room code"));
     UObject* templ = field_object(overview, STR("LoadGameButton"));
-    style_code_box(text_box, templ);
-    if (!add_to_box(box, text_box, templ))
-    {
-        return nullptr;
-    }
-    return text_box;
+    UObject* text_box =
+        box ? make_text_box(field_object(overview, STR("WidgetTree")), templ, STR("Room code"), k_code_box_width)
+            : nullptr;
+    return text_box && add_to_menu_box(box, text_box, templ) ? text_box : nullptr;
 }
 
 UObject* MainMenuButtons::add_status_line(UObject* overview)
@@ -417,7 +421,7 @@ UObject* MainMenuButtons::add_status_line(UObject* overview)
     UObject* templ = field_object(overview, STR("LoadGameButton"));
     StatusLine line = box ? make_status_line(field_object(overview, STR("WidgetTree")), templ) : StatusLine{};
     UObject* panel = line.panel.Get();
-    if (!panel || !add_to_box(box, panel, templ))
+    if (!panel || !add_to_menu_box(box, panel, templ))
     {
         log_warn("menu", "no status line on the main menu; join progress shows in the Co-op tab only");
         return nullptr;

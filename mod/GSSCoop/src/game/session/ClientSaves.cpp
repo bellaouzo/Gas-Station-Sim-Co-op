@@ -68,12 +68,17 @@ void ClientSaves::after_leave()
 
 void ClientSaves::before_map_load()
 {
-    if (std::exchange(m_skip_next_restore, false))
+    if (const std::string why = std::exchange(m_keep_reason, std::string()); !why.empty())
     {
-        log_info("saves", "loading the host's world; your own saves go back when you leave");
+        log_info("saves", why);
         return;
     }
     restore("before the map loads");
+}
+
+void ClientSaves::keep_next_load(std::string why)
+{
+    m_keep_reason = std::move(why);
 }
 
 bool ClientSaves::has_save_to_join() const
@@ -98,13 +103,13 @@ std::optional<std::string> ClientSaves::write_host_world(std::span<const std::ui
     log_info("saves", std::format("wrote the host's save ({} bytes) as slot {} and over {} other save files; "
                                   "all backed up",
                                   data.size(), written.slot, written.files - 1));
-    m_skip_next_restore = true;
+    keep_next_load("loading the host's world; your own saves go back when you leave");
     return written.slot;
 }
 
 void ClientSaves::cancel_host_world()
 {
-    m_skip_next_restore = false;
+    m_keep_reason.clear();
     restore("since the host's world was not loaded");
 }
 

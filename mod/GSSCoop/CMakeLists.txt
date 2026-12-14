@@ -24,6 +24,7 @@ add_library(${TARGET} SHARED
     src/core/protocol/SessionCodec.cpp
 
     src/core/session/Actions.cpp
+    src/core/session/CoopWorld.cpp
     src/core/session/IntroState.cpp
     src/core/session/NetStats.cpp
     src/core/session/Outbox.cpp
@@ -145,6 +146,7 @@ add_library(${TARGET} SHARED
     src/platform/PlayerFiles.cpp
     src/platform/SaveBackups.cpp
     src/platform/SaveGuard.cpp
+    src/platform/WorldFolders.cpp
     src/platform/WorldSave.cpp
 
     src/platform/steam/SteamApi.cpp
@@ -157,6 +159,7 @@ add_library(${TARGET} SHARED
     src/game/CoopRejoin.cpp
     src/game/CoopServe.cpp
     src/game/CoopTools.cpp
+    src/game/CoopWorldHost.cpp
     src/game/PlayerActions.cpp
     src/game/SyncSystems.cpp
 
@@ -319,6 +322,8 @@ add_library(${TARGET} SHARED
     src/game/quests/UnlockTags.cpp
 
     src/game/session/ClientSaves.cpp
+    src/game/session/CoopWorldList.cpp
+    src/game/session/CoopWorlds.cpp
     src/game/session/DesyncCheck.cpp
     src/game/session/IntroWatch.cpp
     src/game/session/NetStack.cpp
@@ -404,6 +409,7 @@ add_library(${TARGET} SHARED
     src/game/ui/MenuWidgets.cpp
     src/game/ui/PauseGuard.cpp
     src/game/ui/SessionUi.cpp
+    src/game/ui/WorldsMenu.cpp
 
     src/game/ui/hud/HudCanvas.cpp
     src/game/ui/hud/HudIcons.cpp

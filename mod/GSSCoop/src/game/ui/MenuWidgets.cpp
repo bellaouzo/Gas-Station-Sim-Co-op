@@ -1,6 +1,7 @@
 #include "MenuWidgets.h"
 
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -129,6 +130,55 @@ void remove_from_parent(UObject* widget)
     remove.invoke();
 }
 
+UObject* add_to_menu_box(UObject* box, UObject* widget, UObject* spacing_from)
+{
+    FunctionCall add(box, STR("AddChildToVerticalBox"));
+    add.set("Content", widget);
+    UObject* slot = add.invoke() ? add.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    UObject* template_slot = spacing_from ? field_object(spacing_from, STR("Slot")) : nullptr;
+    if (template_slot && slot)
+    {
+        if (const auto* padding = template_slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")))
+        {
+            call_setter(slot, STR("SetPadding"), "InPadding", *padding);
+        }
+    }
+    return slot;
+}
+
+UObject* make_menu_button(UObject* overview, const wchar_t* label)
+{
+    UObject* templ = field_object(overview, STR("LoadGameButton"));
+    UObject* box = field_object(overview, STR("MainButtonsVerticalBox"));
+    auto* wbl = find_object_as<UObject>(STR("/Script/UMG.Default__WidgetBlueprintLibrary"));
+    if (!templ || !box || !wbl)
+    {
+        log_warn("menu", "main menu has no LoadGameButton or button box yet");
+        return nullptr;
+    }
+    FunctionCall owner(overview, STR("GetOwningPlayer"));
+    owner.invoke();
+
+    FunctionCall create(wbl, STR("Create"));
+    create.set("WorldContextObject", overview);
+    create.set("WidgetType", static_cast<UObject*>(templ->GetClassPrivate()));
+    create.set("OwningPlayer", owner.get<UObject*>("ReturnValue").value_or(nullptr));
+    UObject* button = create.invoke() ? create.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+    if (!button)
+    {
+        log_warn("menu", "WidgetBlueprintLibrary.Create gave no MainButton");
+        return nullptr;
+    }
+    set_label(button, label);
+    if (!add_to_menu_box(box, button, templ))
+    {
+        log_warn("menu", "could not add a button to MainButtonsVerticalBox");
+        remove_from_parent(button);
+        return nullptr;
+    }
+    return button;
+}
+
 void place_after(UObject* box, UObject* anchor, const std::vector<UObject*>& ours)
 {
     if (!box || !anchor)
@@ -221,7 +271,7 @@ void set_keyboard_focus(UObject* widget)
     }
 }
 
-std::string text_box_string(UObject* text_box)
+std::wstring text_box_text(UObject* text_box)
 {
     FunctionCall get(text_box, STR("GetText"));
     const auto text = get.invoke() ? get.get<RawText>("ReturnValue") : std::nullopt;
@@ -235,14 +285,54 @@ std::string text_box_string(UObject* text_box)
     {
         return {};
     }
+    return std::wstring(raw->data, static_cast<std::size_t>(raw->num - 1));
+}
+
+std::string text_box_string(UObject* text_box)
+{
     // room codes are ASCII; anything else can't match one anyway
     std::string out;
-    for (std::int32_t i = 0; i + 1 < raw->num; ++i)
+    for (const wchar_t c : text_box_text(text_box))
     {
-        const wchar_t c = raw->data[i];
         out.push_back(c < 0x80 ? static_cast<char>(c) : '?');
     }
     return out;
+}
+
+std::vector<HiddenWidget> hide_others(UObject* box, const std::vector<UObject*>& keep)
+{
+    std::vector<HiddenWidget> hidden;
+    FunctionCall count(box, STR("GetChildrenCount"));
+    const int total = count.invoke() ? count.get<int>("ReturnValue").value_or(0) : 0;
+    for (int i = 0; i < total; ++i)
+    {
+        FunctionCall at(box, STR("GetChildAt"));
+        at.set("Index", i);
+        UObject* child = at.invoke() ? at.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
+        if (!child || std::find(keep.begin(), keep.end(), child) != keep.end())
+        {
+            continue;
+        }
+        FunctionCall get(child, STR("GetVisibility"));
+        const auto visibility = get.invoke() ? get.get<std::uint8_t>("ReturnValue") : std::nullopt;
+        if (visibility && *visibility != k_collapsed)
+        {
+            hidden.push_back({FWeakObjectPtr(child), *visibility});
+            set_visible(child, false);
+        }
+    }
+    return hidden;
+}
+
+void unhide(const std::vector<HiddenWidget>& hidden)
+{
+    for (const auto& h : hidden)
+    {
+        if (UObject* widget = h.widget.Get())
+        {
+            call_setter(widget, STR("SetVisibility"), "InVisibility", h.visibility);
+        }
+    }
 }
 
 } // namespace gsscoop::game

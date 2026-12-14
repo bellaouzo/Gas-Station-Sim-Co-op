@@ -161,6 +161,53 @@ void style_code_box(UObject* text_box, UObject* template_button)
     }
 }
 
+UObject* make_text_box(UObject* tree, UObject* template_button, const wchar_t* hint, float width)
+{
+    // Owned by the menu's WidgetTree like its own widgets; the box slot keeps it alive until the menu goes.
+    UObject* text_box = make_widget(tree, STR("/Script/UMG.EditableTextBox"));
+    if (!text_box)
+    {
+        return nullptr;
+    }
+    if (auto* min_width = text_box->GetValuePtrByPropertyNameInChain<float>(STR("MinimumDesiredWidth")))
+    {
+        *min_width = width;
+    }
+    set_hint(text_box, hint);
+    style_code_box(text_box, template_button);
+    return text_box;
+}
+
+UObject* make_menu_text(UObject* tree, UObject* template_button, MenuText kind)
+{
+    constexpr float k_wrap_at = 620.f;
+    UObject* text = make_widget(tree, STR("/Script/UMG.TextBlock"));
+    UObject* label = template_button ? field_object(template_button, STR("ButtonText")) : nullptr;
+    if (!text || !label)
+    {
+        return nullptr;
+    }
+    if (const auto font = read_text(label, "Font"))
+    {
+        const int size = font_size(*font);
+        write_text(text, "Font", kind == MenuText::Detail && size > 0 ? with_font_size(*font, size * 2 / 3) : *font);
+    }
+    const auto highlight = read_text(template_button, "MainButtonHighlightColor");
+    if (kind == MenuText::Title && highlight)
+    {
+        write_text(text, "ColorAndOpacity",
+                   std::format("(SpecifiedColor={},ColorUseRule=UseColor_Specified)", *highlight));
+    }
+    else
+    {
+        write_text(text, "ColorAndOpacity", slate_color(linear(k_text)));
+    }
+    write_text(text, "AutoWrapText", "True");
+    write_text(text, "WrapTextAt", std::format("{:.6f}", k_wrap_at));
+    set_visible(text, false);
+    return text;
+}
+
 StatusLine make_status_line(UObject* tree, UObject* template_button)
 {
     UObject* panel = make_widget(tree, STR("/Script/UMG.Border"));

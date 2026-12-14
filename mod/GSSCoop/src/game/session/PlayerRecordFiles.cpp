@@ -3,6 +3,7 @@
 #include "game/engine/Log.h"
 #include "platform/PlayerFiles.h"
 #include "platform/SaveGuard.h"
+#include "platform/WorldFolders.h"
 #include "PlayerRecords.h"
 
 #include <format>
@@ -16,7 +17,7 @@ constexpr const char* k_system = "saves";
 
 } // namespace
 
-void PlayerRecords::on_load_map(const std::string& world_slot)
+void PlayerRecords::on_load_map(const std::string& world_slot, const std::filesystem::path& world_file)
 {
     // A session still running ends right after this; nothing of it belongs to the next world.
     m_book.clear();
@@ -24,8 +25,11 @@ void PlayerRecords::on_load_map(const std::string& world_slot)
     m_held.clear();
     m_trunks.take_card_grants();
     m_joined_world = false;
+    m_world_file = world_file;
     const auto dir = platform::default_save_dir();
-    const auto text = dir.empty() ? std::nullopt : platform::read_player_file(dir, world_slot);
+    const auto text = !world_file.empty() ? platform::read_file(world_file)
+                      : dir.empty()       ? std::nullopt
+                                          : platform::read_player_file(dir, world_slot);
     if (text)
     {
         m_book.load(core::parse_records(*text));
@@ -38,6 +42,17 @@ void PlayerRecords::on_game_saved()
     {
         return;
     }
+    std::string error;
+    if (!m_world_file.empty())
+    {
+        if (!platform::write_file(m_world_file, core::format_records(m_book), error))
+        {
+            log_warn(k_system, "could not keep the player records in the co-op world: " + error);
+            return;
+        }
+        log_info(k_system, std::format("kept the records of {} player(s) in the co-op world", m_book.records().size()));
+        return;
+    }
     const auto dir = platform::default_save_dir();
     const auto slot = dir.empty() ? std::nullopt : platform::newest_world_slot(dir);
     if (!slot)
@@ -45,7 +60,6 @@ void PlayerRecords::on_game_saved()
         log_warn(k_system, "the game saved, but no save file was found to keep the player records beside");
         return;
     }
-    std::string error;
     if (!platform::write_player_file(dir, *slot, core::format_records(m_book), error))
     {
         log_warn(k_system, std::format("could not keep the player records beside {}: {}", *slot, error));

@@ -375,7 +375,7 @@ void CoopController::handle_menu(double now)
         handle_auto_start(now);
         return;
     }
-    if (map_picked && std::exchange(m_host_new_game, false))
+    if (map_picked && std::exchange(m_host_new_game, false) && start_new_world())
     {
         log_info("session", "a new game is starting; hosting it as soon as the world is up, intro and all");
         m_pending_host = true;
@@ -401,17 +401,19 @@ void CoopController::handle_menu(double now)
     }
     switch (choice.click)
     {
-    case MainMenuButtons::Click::HostInvite:
-    case MainMenuButtons::Click::HostCode:
+    case MainMenuButtons::Click::HostLatest:
         m_pending_host = m_menu.continue_latest_save();
-        m_pending_host_code = m_pending_host && choice.click == MainMenuButtons::Click::HostCode;
+        m_pending_host_code = false;
         break;
-    case MainMenuButtons::Click::HostNewGame:
-        m_host_new_game = m_menu.open_new_game();
-        if (m_host_new_game)
-        {
-            log_info("session", "hosting a new game: hosting starts once a map is picked and loaded");
-        }
+    case MainMenuButtons::Click::OpenWorlds:
+    case MainMenuButtons::Click::HostWorld:
+    case MainMenuButtons::Click::HostWorldCode:
+    case MainMenuButtons::Click::NewWorld:
+    case MainMenuButtons::Click::WantSaves:
+    case MainMenuButtons::Click::ImportSave:
+    case MainMenuButtons::Click::RenameWorld:
+    case MainMenuButtons::Click::DeleteWorld:
+        handle_world_choice(choice, now);
         break;
     case MainMenuButtons::Click::JoinFriend:
         handle_join_click(now);
