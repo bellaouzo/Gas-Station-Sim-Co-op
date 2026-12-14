@@ -108,6 +108,7 @@ Current as of protocol 45. Everything is on by default; see [Switches](#switches
 
 **The session**
 - **The station:** joining loads the host's save, so the building, stock, trash and quest progress start out as the host's.
+- **Your own place in it:** the host keeps where you were, your tools, your trunk cards and what you were holding. After a dropped connection or crash, or in a later session of the same save, you come back with them.
 - **Players:** you see each other walk around and use tools, and you bump into each other instead of walking through.
 - **Time:** everyone follows the host's clock, day and sun. The pause menu doesn't stop the shared world.
 - **Quests and the tutorial:** one shared quest line. Either player can do a step, and rewards are paid once. Cutscenes, phone calls and story scenes play for everyone.
@@ -172,7 +173,7 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 - **What tools do,** beyond trash, dirt and wall paint. Others see the tool in your hand, but its effect stays in your game.
 - **The airport fuel tank** and its orders.
 - **A client's spending in the PC charts.** It counts in the host's totals but not its charts.
-- **Clients' own progress in saves.** Only the host's world is saved. A client's position, tools, trunk cards, stats and achievements aren't kept. Things a client still holds when the host saves are missed.
+- **Clients' stats and achievements in saves.** Each player's spot, tools and trunk cards are kept with the host's save, but personal stats and achievements stay on each player's own PC. A tool comes back in the tool menu rather than in the hand, and a carried pallet or a jerry can's fuel isn't kept.
 - **Towy (DLC).** Only the seat and the pose sync, untested. DLC content in general isn't synced.
 
 ## Compatibility

@@ -8,6 +8,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 
 ### Added
 - **Hammer roofs, floors and queues for everyone:** a roof, shop or toilet floor, or register queue changed with the hammer changes on every machine, whoever did it, and players who join later get the current ones. Protocol 44 (`RoofLevel`, `FloorMaterial`, `QueuePoints`, actions 193 to 195).
+- **Come back where you left off:** a client that drops, crashes or joins a later session of the same save gets back its spot, its tools, its trunk cards and the products it was holding. The host keeps each player's record beside every save. Protocol 45 (`PlayerRestore`, `playerKey` in `Hello`).
 - **Elvis for everyone:** the ghost who walks the station at night comes from the host's game and walks the same route on every screen, and a client's game no longer sends its own. Protocol 45 (`ElvisSpawn`, `ElvisGone`).
 - **The loan biker for everyone:** when a bank loan runs out, every player sees the biker's visit and its note, while the money, debt and popularity change only once, on the host. Protocol 45 (`LoanBiker`).
 - **Pump tips on every screen:** the tip popup from a pump fill shows for every player, whoever earned it. Protocol 45 (`FuelTip`).
