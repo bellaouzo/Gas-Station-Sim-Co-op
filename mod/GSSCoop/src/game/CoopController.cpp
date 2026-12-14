@@ -44,6 +44,10 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
     {
         log_info("config", "GSSCoop.ini moved to the new layout with your settings; the old file is GSSCoop.old.ini");
     }
+    for (const auto& warning : m_config.key_warnings)
+    {
+        log_warn("config", warning);
+    }
     if (m_config.hook_probe)
     {
         add_hook_probe(m_hooks);
@@ -103,6 +107,7 @@ void CoopController::tick()
     m_hooks.tick(now);
     m_net.tick(now);
     tick_intro(now);
+    handle_keys(now);
     handle_requests(now);
     handle_commands(now);
     handle_lobby(now);
@@ -189,6 +194,29 @@ std::string CoopController::host_address() const
 void CoopController::request_action(core::ActionId action, core::NetId entity, core::Bytes args, core::ActionDone done)
 {
     m_sync.request_action(m_session.get(), action, entity, std::move(args), std::move(done), platform::now_seconds());
+}
+
+void CoopController::handle_keys(double now)
+{
+    using platform::KeyAction;
+    for (const auto action : m_keys.tick(now))
+    {
+        switch (action)
+        {
+        case KeyAction::Host:
+            m_host_requested = true;
+            break;
+        case KeyAction::Join:
+            m_join_requested = true;
+            break;
+        case KeyAction::WriteState:
+            m_dump_requested = true;
+            break;
+        case KeyAction::PlayerList:
+            break;
+        }
+    }
+    m_ui.set_list_key(m_keys.binds()[KeyAction::PlayerList]);
 }
 
 void CoopController::handle_requests(double now)
@@ -528,6 +556,21 @@ void CoopController::handle_commands(double now)
                 {
                     dump_state(now);
                 }
+                else if constexpr (std::is_same_v<T, cmd::CaptureKey>)
+                {
+                    if (c.action >= 0 && c.action < static_cast<int>(platform::k_key_action_count))
+                    {
+                        m_keys.start_capture(static_cast<platform::KeyAction>(c.action), now);
+                    }
+                }
+                else if constexpr (std::is_same_v<T, cmd::CancelCapture>)
+                {
+                    m_keys.cancel_capture();
+                }
+                else if constexpr (std::is_same_v<T, cmd::ResetKeys>)
+                {
+                    m_keys.reset_defaults();
+                }
             },
             command);
     }
@@ -586,6 +629,13 @@ void CoopController::update_ui(double now)
     settings.versions = std::format("mod {}, protocol {}, game build {}", id.mod_version, core::k_protocol_version,
                                     id.game_build ? std::to_string(id.game_build) : std::string("unknown"));
     fill_net_stats(settings);
+    for (const auto& info : platform::key_actions())
+    {
+        settings.keys.push_back({info.label, platform::key_name(m_keys.binds()[info.action]),
+                                 platform::key_clash(m_keys.binds(), info.action)});
+    }
+    settings.capturing_key = m_keys.capturing() ? static_cast<int>(*m_keys.capturing()) : -1;
+    settings.keys_note = m_keys.note();
     m_ui.publish(view, std::move(settings), now);
 }
 

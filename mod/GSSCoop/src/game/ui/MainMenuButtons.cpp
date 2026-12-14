@@ -1,5 +1,6 @@
 #include "MainMenuButtons.h"
 
+#include "CoopKeys.h"
 #include "core/ScopedSet.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
@@ -43,15 +44,18 @@ constexpr const wchar_t* k_new_game_handler =
 // Bound to every map button of the new-game map choice; loads the map after a 1 s loading screen.
 constexpr const char* k_map_selected =
     "/MenuSystemPro/Blueprints/UI/Menus/Main/MainMenuOverviewWidgetBP.MainMenuOverviewWidgetBP_C:OnMapSelected";
+// The menu's back action. Escape cancels a rebind, so the menu must not also go back then.
+constexpr const char* k_back_hook =
+    "/MenuSystemPro/Blueprints/UI/Menus/Main/MainMenuOverviewWidgetBP.MainMenuOverviewWidgetBP_C:OnPressedBack";
 // What the base game's map button passes.
 constexpr const wchar_t* k_base_map_path = STR("/Game/DriveableCar_basic/Maps/DemoMapka");
 
 constexpr const wchar_t* k_labels[] = {
-    STR("Host co-op"), STR("Join co-op"), STR("Join a Steam friend"), STR("Join with a room code"), STR("Join"),
-    STR("Back"),       STR("Cancel"),
+    STR("Host co-op"), STR("Join co-op"), STR("Co-op keys"), STR("Join a Steam friend"), STR("Join with a room code"),
+    STR("Join"),       STR("Back"),       STR("Cancel"),
 };
 
-static_assert(std::size(k_labels) == 7, "one label per MainMenuButtons::Item");
+static_assert(std::size(k_labels) == 8, "one label per MainMenuButtons::Item");
 
 // The menu blueprint's own WidgetTree also holds a MainMenuOverviewWidgetBP, a template with no buttons.
 // Only the live menu has its button fields filled in.
@@ -85,6 +89,7 @@ void MainMenuButtons::install(HookRegistry& hooks)
             m_map_picked = true;
         }
     });
+    hooks.block(k_back_hook, "menu", [this](HookCall&) { return m_keys.capturing().has_value(); });
 }
 
 void MainMenuButtons::on_button_event(UObject* button)
@@ -97,7 +102,10 @@ void MainMenuButtons::on_button_event(UObject* button)
             return;
         }
     }
-    m_worlds.on_button_event(button);
+    if (!m_worlds.on_button_event(button))
+    {
+        m_keys_menu.on_button_event(button);
+    }
 }
 
 MainMenuButtons::Choice MainMenuButtons::tick(double now)
@@ -127,6 +135,10 @@ MainMenuButtons::Choice MainMenuButtons::tick(double now)
     if (m_page == Page::Worlds)
     {
         take_worlds_choice();
+    }
+    if (m_page == Page::Keys && m_keys_menu.tick(now))
+    {
+        show(Page::Main);
     }
     apply_status();
     return std::exchange(m_choice, Choice{});
@@ -192,6 +204,10 @@ void MainMenuButtons::press(Item item)
     case JoinMenu:
         show(Page::Join);
         break;
+    case OpenKeys:
+        show(Page::Keys);
+        m_keys_menu.open();
+        break;
     case JoinFriend:
         m_choice.click = Click::JoinFriend;
         show(Page::Main);
@@ -231,6 +247,7 @@ void MainMenuButtons::show(Page page)
     const auto on = [&](Item item, bool visible) { set_visible(m_items[item].Get(), visible); };
     on(HostMenu, page == Page::Main);
     on(JoinMenu, page == Page::Main);
+    on(OpenKeys, page == Page::Main && m_keys_built);
     on(JoinFriend, page == Page::Join);
     on(JoinCode, page == Page::Join);
     on(CodeOk, page == Page::Code);
@@ -241,7 +258,11 @@ void MainMenuButtons::show(Page page)
     {
         m_worlds.close();
     }
-    hide_game_buttons(page == Page::Worlds);
+    if (page != Page::Keys && m_keys_menu.is_open())
+    {
+        m_keys_menu.close();
+    }
+    hide_game_buttons(page == Page::Worlds || page == Page::Keys);
     if (UObject* overview = m_overview.Get())
     {
         FunctionCall nav(overview, STR("RebuildNavigation"));
@@ -259,7 +280,8 @@ void MainMenuButtons::focus_page()
         set_keyboard_focus(m_items[HostMenu].Get());
         break;
     case Page::Worlds:
-        break; // WorldsMenu focuses its own page
+    case Page::Keys:
+        break; // WorldsMenu and KeysMenu focus their own pages
     case Page::Join:
         set_keyboard_focus(m_items[JoinFriend].Get());
         break;
@@ -323,6 +345,8 @@ void MainMenuButtons::forget()
     m_code_box = FWeakObjectPtr();
     m_worlds.forget();
     m_worlds_built = false;
+    m_keys_menu.forget();
+    m_keys_built = false;
     m_ours.clear();
     m_hidden.clear();
     m_status_line = {};
@@ -384,6 +408,7 @@ bool MainMenuButtons::attach(UObject* overview)
     {
         log_warn("menu", "Host co-op hosts your latest save instead of opening the co-op worlds screen");
     }
+    m_keys_built = m_keys_menu.build(overview, added);
     place_after(field_object(overview, STR("MainButtonsVerticalBox")), field_object(overview, STR("LoadGameButton")),
                 added);
     m_overview = FWeakObjectPtr(overview);
@@ -401,7 +426,8 @@ bool MainMenuButtons::attach(UObject* overview)
     {
         log_warn("menu", "no text box for room codes on the main menu; join by code from the Co-op tab");
     }
-    log_info("menu", "added Host co-op and Join co-op to the main menu");
+    log_info("menu", m_keys_built ? "added Host co-op, Join co-op and Co-op keys to the main menu"
+                                  : "added Host co-op and Join co-op to the main menu");
     return true;
 }
 

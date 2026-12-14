@@ -5,6 +5,7 @@
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "NameTags.h"
+#include "platform/KeyBinds.h"
 #include "StatusBar.h"
 
 #include <algorithm>
@@ -29,7 +30,6 @@ constexpr const char* k_hud_toggle_hook = "/Script/GSS2.GSS_NewHud:ToggleHudWidg
 constexpr std::uint8_t k_collapsed = 1; // ESlateVisibility
 constexpr std::uint8_t k_hidden = 2;
 constexpr const RC::CharType* k_font_path = STR("/Engine/EngineFonts/Roboto.Roboto");
-constexpr int k_list_key = 0xA4; // VK_LMENU
 constexpr double k_no_draw_warning = 15.0;
 
 } // namespace
@@ -57,7 +57,8 @@ void Overlay::set_frame(OverlayFrame frame)
 
 bool Overlay::list_key_held() const
 {
-    return platform::key_held(k_list_key) && platform::own_window_has_focus();
+    return platform::chord_held(m_list_key, [](int key) { return platform::key_held(key); }) &&
+           platform::own_window_has_focus();
 }
 
 void Overlay::set_enabled(bool show_overlay, bool show_name_tags)

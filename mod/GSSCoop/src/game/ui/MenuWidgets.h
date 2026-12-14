@@ -25,6 +25,10 @@ void place_after(RC::Unreal::UObject* box, RC::Unreal::UObject* anchor, const st
 void set_label(RC::Unreal::UObject* button, const wchar_t* label);
 // Sets a TextBlock's text.
 void set_text(RC::Unreal::UObject* text_block, const std::wstring& text);
+// Sets a TextBlock's text from UTF-8, and collapses it while the text is empty.
+void show_text(RC::Unreal::UObject* text_block, const std::string& text);
+// Pads a detail line's slot to sit close under the button above it and a little in from it.
+void tuck_under(RC::Unreal::UObject* slot, RC::Unreal::UObject* template_button);
 // Sets an EditableTextBox's hint, shown while it is empty.
 void set_hint(RC::Unreal::UObject* text_box, const wchar_t* hint);
 void set_visible(RC::Unreal::UObject* widget, bool visible);

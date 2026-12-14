@@ -145,6 +145,8 @@ add_library(${TARGET} SHARED
     src/net/SteamTransport.cpp
 
     src/platform/Config.cpp
+    src/platform/KeyBinds.cpp
+    src/platform/KeyNames.cpp
     src/platform/LogFiles.cpp
     src/platform/PlayerFiles.cpp
     src/platform/SaveBackups.cpp
@@ -409,10 +411,12 @@ add_library(${TARGET} SHARED
     src/game/tools/SaveTools.cpp
     src/game/tools/WorldTools.cpp
 
+    src/game/ui/CoopKeys.cpp
     src/game/ui/CoopPanel.cpp
     src/game/ui/HostToolsPanel.cpp
     src/game/ui/HostToolsSide.cpp
     src/game/ui/HostToolsStyle.cpp
+    src/game/ui/KeysMenu.cpp
     src/game/ui/MainMenuButtons.cpp
     src/game/ui/MenuStyle.cpp
     src/game/ui/MenuWidgets.cpp

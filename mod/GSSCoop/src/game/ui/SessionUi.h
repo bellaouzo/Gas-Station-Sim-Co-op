@@ -52,6 +52,7 @@ class SessionUi
     core::UiState::MenuLine menu_line(double now) const { return m_state.menu_line(now); }
 
     UiBridge& bridge() { return m_bridge; }
+    void set_list_key(const platform::KeyChord& key) { m_overlay.set_list_key(key); }
 
   private:
     std::string name_of(core::PlayerId id) const;

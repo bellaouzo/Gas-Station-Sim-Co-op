@@ -2,6 +2,7 @@
 
 #include "common/Ini.h"
 #include "core/session/NetStats.h"
+#include "platform/KeyBinds.h"
 
 #include <algorithm>
 #include <cstring>
@@ -59,6 +60,7 @@ void CoopPanel::render()
     render_players(snap);
     render_toasts(snap);
     ImGui::Separator();
+    render_keys(snap);
     render_network(snap);
     render_footer(snap);
 }
@@ -275,8 +277,65 @@ void CoopPanel::render_footer(const UiSnapshot& snap)
     {
         m_bridge.push(cmd::DumpState{});
     }
-    ImGui::TextDisabled("Extra logging: %s (ExtraLogging in GSSCoop.ini). Shift+F6 also writes the state.",
-                        snap.log_setting.c_str());
+    constexpr auto k_write_state = static_cast<std::size_t>(platform::KeyAction::WriteState);
+    const std::string key = k_write_state < snap.keys.size() ? snap.keys[k_write_state].key : std::string("None");
+    ImGui::TextDisabled("Extra logging: %s (ExtraLogging in GSSCoop.ini). %s also writes the state.",
+                        snap.log_setting.c_str(), key.c_str());
+}
+
+void CoopPanel::render_keys(const UiSnapshot& snap)
+{
+    if (!ImGui::CollapsingHeader("Keys"))
+    {
+        return;
+    }
+    const ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp;
+    if (ImGui::BeginTable("keys", 3, flags))
+    {
+        ImGui::TableSetupColumn("Action");
+        ImGui::TableSetupColumn("Key");
+        ImGui::TableSetupColumn("");
+        ImGui::TableHeadersRow();
+        for (int i = 0; i < static_cast<int>(snap.keys.size()); ++i)
+        {
+            const auto& row = snap.keys[i];
+            const bool waiting = snap.capturing_key == i;
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(row.label.c_str());
+            ImGui::TableNextColumn();
+            if (waiting)
+            {
+                ImGui::TextDisabled("Press a key (Esc cancels)");
+            }
+            else
+            {
+                ImGui::TextUnformatted(row.key.c_str());
+                if (!row.clash.empty())
+                {
+                    ImGui::SameLine();
+                    ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "also used by %s", row.clash.c_str());
+                }
+            }
+            ImGui::TableNextColumn();
+            ImGui::PushID(i);
+            if (waiting ? ImGui::SmallButton("Cancel") : ImGui::SmallButton("Change"))
+            {
+                m_bridge.push(waiting ? UiCommand{cmd::CancelCapture{}} : UiCommand{cmd::CaptureKey{i}});
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    if (ImGui::Button("Reset keys to defaults"))
+    {
+        m_bridge.push(cmd::ResetKeys{});
+    }
+    if (!snap.keys_note.empty())
+    {
+        ImGui::SameLine();
+        ImGui::TextWrapped("%s", snap.keys_note.c_str());
+    }
 }
 
 void CoopPanel::render_network(const UiSnapshot& snap)

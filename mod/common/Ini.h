@@ -19,6 +19,9 @@ bool ini_write(const std::filesystem::path& path, const wchar_t* section, const 
 
 int ini_int(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, int fallback);
 
+// The file has a [section] line, even with nothing under it.
+bool ini_has_section(const std::filesystem::path& path, const wchar_t* section);
+
 // on/off, yes/no, true/false or 1/0, any case; nothing for anything else
 std::optional<bool> parse_switch(std::string_view text);
 

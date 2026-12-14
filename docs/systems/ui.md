@@ -1,6 +1,6 @@
 # In-game UI
 
-> **Status:** done. All three features ship: the HUD overlay (`game/ui/hud/`), the pause guard (`game/ui/PauseGuard`) and the main menu buttons (`game/ui/MainMenuButtons`, `MenuWidgets`). Checked in game on 2026-12-02 with `uispike.lua` (one instance, solo and hosting); text on the menu map is deferred.
+> **Status:** done. All three features ship: the HUD overlay (`game/ui/hud/`), the pause guard (`game/ui/PauseGuard`) and the main menu buttons (`game/ui/MainMenuButtons`, `MenuWidgets`), with the co-op worlds and co-op keys screens. Checked in game on 2026-12-02 with `uispike.lua` (one instance, solo and hosting); text on the menu map is deferred.
 > **Sources:** dump build `research/dumps/build-22000268` (`CXXHeaderDump/GSS2.hpp`, `Engine.hpp`, `UMG.hpp`, `GSS_NewHUD_BP.hpp`, `MainMenuOverviewWidgetBP.hpp`, `MainMenuContainerWidgetBP.hpp`, `MainButton.hpp`, `InteractableUserWidget.hpp`, `InteractableMenuWidgetBP.hpp`, `IngameMenu*.hpp`, `WBP_SaveSlot.hpp`, `WBP_SaveScreen.hpp`, `BPC_PhotoMode.hpp`; parameter offsets from `UE4SS_ObjectDump.txt`), the player's `Input.ini`, `time.md`.
 
 ## Summary
@@ -265,6 +265,21 @@ The status line under the buttons follows a join (`core::UiState::menu_line`): l
 - If the screen cannot be built, Host co-op falls back to hosting the latest save as before.
 - *Unverified in game:* the look (font, colour, wrap), the focus after a page change, keyboard and gamepad paths through collapsed buttons, and the game's New Game map choice opening over the screen.
 
+### Co-op keys screen
+
+**Co-op keys** (under Join co-op) opens a page for the co-op keys (section 4), built the same way as the worlds screen (`game/ui/KeysMenu`): a title, a note, one `MainButton_C` row per key labelled "Host: F6" with a detail line under it, **Reset to defaults** and **Back**. The game's buttons are collapsed while it is open.
+
+- **Rebinding:** a row click (mouse, Enter or gamepad A) starts a rebind in `game/ui/CoopKeys`. The row reads "press a key..." and the note "Press the new key for Host. Esc cancels."
+  - The next key pressed becomes the key, with the Ctrl, Shift and Alt held at that moment. A modifier counts on its own when it is let go with nothing pressed in between, so Left Alt can be bound.
+  - Esc cancels, and so does any press of one of the screen's buttons while it waits. After 10 s with no key nothing changes.
+  - Keys already down when the rebind starts (the Enter that pressed the row) don't count until they are pressed again. A key that the rebind took is also a press of the focused button (Enter, Space); that press is dropped.
+  - While a rebind waits, a block hook on `MainMenuOverviewWidgetBP_C:OnPressedBack` skips the menu's own back action, so Esc only cancels. *(Unverified in game: whether Esc reaches `OnPressedBack` on the main menu at all.)*
+- **Saving:** a new key is written to `[Keys]` in `GSSCoop.ini` at once and works straight away (the keys are polled, see section 4). The note says "Host is now F7.", with "F7 is also used by ..." when it clashes.
+- **Clashes** are warned about, not refused: another co-op key, or a key in the table in section 4 (`platform::known_key_use`). The row's detail line starts with "Also used by the game's quick save." while it lasts.
+- **Co-op tab:** the ImGui tab has the same rebinding under **Keys** (a table with Change, Cancel and Reset keys to defaults). The tab only queues `cmd::CaptureKey`, `CancelCapture` and `ResetKeys`; the rebind itself runs on the game thread, and the keys reach the UE4SS window too since it belongs to the game's process.
+- If the page can't be built, the Co-op keys button stays hidden and the log says to use `GSSCoop.ini` or the Co-op tab.
+- *Unverified in game:* the look, the focus after a rebind, Esc on the main menu, and keys typed while the UE4SS window has focus.
+
 ## 4. Free keys
 
 The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists every action mapping (the axis mappings come from the pak's `DefaultInput.ini`, which hasn't been extracted).
@@ -277,8 +292,17 @@ The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists 
 **Pick: hold `Left Alt`** for the player list, which is the common "show more info" key and has no game binding. If Alt-Tab clashes are a problem, use `U` or `K` instead.
 
 - `RegisterKeyBind` only reports key-down, so holding needs polling.
-- **C++:** `GetAsyncKeyState` inside the existing focus check. Shipped: `hud/Overlay` reads Left Alt with `platform::key_held` and `own_window_has_focus`.
+- **C++:** `GetAsyncKeyState` inside the existing focus check. Shipped: `hud/Overlay` reads the PlayerList key with `platform::chord_held` and `own_window_has_focus`.
 - **Engine:** `APlayerController:IsInputKeyDown(FKey)`. `FKey` is `{FName KeyName; TSharedPtr<FKeyDetails>}` (0x18). Key equality only compares the name, so a block with only `KeyName` set and a null pointer works.
+
+### Configurable keys
+
+The co-op keys are read from `[Keys]` in `GSSCoop.ini`: `Host=F6`, `Join=F8`, `PlayerList=LeftAlt`, `WriteState=Shift+F6`.
+
+- **Names** (`platform/KeyNames`): letters, digits, F1 to F12, Numpad0 to Numpad9 and the numpad operators, Insert, Delete, Home, End, PageUp, PageDown, the arrows (Up, Down, Left, Right), Space, Tab, Enter, Backspace, CapsLock, Pause, ScrollLock, Left/Right Shift, Ctrl and Alt, the punctuation keys (Tilde, Minus, Equals, LeftBracket, ...), MiddleMouse, Mouse4 and Mouse5. `Ctrl+`, `Shift+` and `Alt+` go in front. Case and spaces don't matter; `None` turns a key off. Escape and the left and right mouse buttons can't be bound.
+- **Bad names** fall back to the default with one `[GSSCoop/config]` warning each. A file without `[Keys]` gets the commented section appended on start, with the defaults.
+- **Reading:** `CoopKeys` polls `GetAsyncKeyState` once a tick on the game thread, only while the game's window has focus (`platform::KeyPoller`). A press needs exactly the chord's modifiers, so Shift+F6 doesn't also fire F6. This replaced the UE4SS `register_keydown_event` binds, which are fixed once registered.
+- **Known uses** for the clash warning: the game's bound keys above (W, A, S, D, B, C, E, F, H, I, L, M, P, Q, R, T, V, X, Z, Tab, Enter, Space, Left Shift, F1, F5, F7, F9), F10 (Windows), F12 (Steam screenshots), Tilde (the UE4SS console), and UE4SS's Ctrl+O, Ctrl+J, Ctrl+H, Ctrl+R and Ctrl+Numpad 7/8/9. The game's keys count with any modifiers held (seen for F5 and F9, assumed for the rest); UE4SS's only with exactly Ctrl.
 
 ## Probe: uispike.lua
 

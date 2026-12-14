@@ -1,5 +1,6 @@
 #include "MenuWidgets.h"
 
+#include "common/Platform.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
@@ -35,6 +36,8 @@ static_assert(sizeof(RawString) == 16);
 
 constexpr std::uint8_t k_visible = 0;   // ESlateVisibility::Visible
 constexpr std::uint8_t k_collapsed = 1; // ESlateVisibility::Collapsed
+constexpr float k_detail_indent = 16.f;
+constexpr float k_detail_gap = 6.f;
 
 // A VerticalBoxSlot's layout. The slot object itself dies when its widget is removed.
 struct SlotLayout
@@ -235,6 +238,31 @@ void set_text(UObject* text_block, const std::wstring& text)
         set.set("InText", *value);
         set.invoke();
     }
+}
+
+void show_text(UObject* text_block, const std::string& text)
+{
+    if (text_block)
+    {
+        set_text(text_block, platform::utf8_to_wide(text));
+        set_visible(text_block, !text.empty());
+    }
+}
+
+void tuck_under(UObject* slot, UObject* template_button)
+{
+    UObject* template_slot = template_button ? field_object(template_button, STR("Slot")) : nullptr;
+    const auto* padding =
+        template_slot ? template_slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")) : nullptr;
+    if (!slot || !padding)
+    {
+        return;
+    }
+    const std::array<float, 4> tucked{(*padding)[0] + k_detail_indent, 0.f, (*padding)[2],
+                                      (*padding)[3] + k_detail_gap};
+    FunctionCall pad(slot, STR("SetPadding"));
+    pad.set("InPadding", tucked);
+    pad.invoke();
 }
 
 void set_hint(UObject* text_box, const wchar_t* hint)

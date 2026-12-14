@@ -48,6 +48,7 @@ add_executable(GSSCoopTests
     test_world.cpp
     test_intro.cpp
     test_config.cpp
+    test_keys.cpp
     test_mirror.cpp
     test_logfiles.cpp
     test_serve.cpp
@@ -272,6 +273,8 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/net/SteamLobby.cpp"
     "${COOP_SRC}/net/SteamTransport.cpp"
     "${COOP_SRC}/platform/Config.cpp"
+    "${COOP_SRC}/platform/KeyBinds.cpp"
+    "${COOP_SRC}/platform/KeyNames.cpp"
     "${COOP_SRC}/platform/LogFiles.cpp"
     "${COOP_SRC}/platform/PlayerFiles.cpp"
     "${COOP_SRC}/platform/SaveBackups.cpp"
