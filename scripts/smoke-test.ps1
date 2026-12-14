@@ -4,7 +4,9 @@
 .DESCRIPTION
   Runs launch-two.ps1 -Auto: the host loads its latest save and hosts, then the client joins
   127.0.0.1 from the main menu (with LoadHostStation on it loads the host's world first). Passes when
-  the client's log says it joined and the host's log says the client's player arrived.
+  the client's log says it joined, the host's log says the client's player arrived, and neither log
+  has a game build problem (layout errors, native hooks that never resolved, [carwash] or [steam]
+  warnings; see check-log.ps1, which runs the same checks on saved logs).
   Needs: the mod deployed, Steam running, a save to continue, Method Auto or Direct (the client joins
   over ENet) and SyncPlayers on. The client keeps its saves in Saved_Client (see launch-two.ps1).
   Closes both games at the end unless -KeepOpen. Exit code 0 on pass, 1 on fail.
@@ -21,6 +23,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 . (Join-Path $PSScriptRoot 'lib\CoopLogs.ps1')
+. (Join-Path $PSScriptRoot 'lib\LogChecks.ps1')
 $win64 = Join-Path $GameDir 'GSS2\Binaries\Win64'
 $logDir = Get-CoopLogDir $win64
 $fail = ' error \[(session|world|net)\]'
@@ -35,13 +38,15 @@ function Close-Games {
     $running | Where-Object { -not $_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
+# Prints the log's errors and build checks; returns the number of build check FAILs.
 function Show-Log([string] $Role, [string] $Path) {
-    if (-not $Path) { Write-Host "  ${Role}: no log found"; return }
+    if (-not $Path) { Write-Host "  ${Role}: no log found"; return 0 }
     $lines = @(Read-CoopLog $Path)
     $errors = @($lines | Where-Object { $_ -match ' error \[' })
     $warnings = @($lines | Where-Object { $_ -match ' warning \[' })
     Write-Host "  ${Role}: $Path ($($errors.Count) errors, $($warnings.Count) warnings)"
     $errors | Select-Object -First 10 | ForEach-Object { Write-Host "    $_" -ForegroundColor Red }
+    Show-CoopLogChecks $Role $lines -Quiet
 }
 
 $since = Get-Date
@@ -64,8 +69,9 @@ catch {
 
 Write-Host ''
 Write-Host 'Logs:'
-Show-Log 'host' (Find-CoopLog $logDir 'host' $since).FullName
-Show-Log 'client' (Find-CoopLog $logDir 'client' $since).FullName
+$buildFails = (Show-Log 'host' (Find-CoopLog $logDir 'host' $since).FullName) +
+    (Show-Log 'client' (Find-CoopLog $logDir 'client' $since).FullName)
+if (-not $result -and $buildFails -gt 0) { $result = "$buildFails game build problem(s) in the logs (see the FAIL lines above)" }
 if (-not $KeepOpen) { Close-Games }
 
 if ($result) {

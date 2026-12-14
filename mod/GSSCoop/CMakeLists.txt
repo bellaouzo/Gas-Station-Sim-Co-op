@@ -6,9 +6,11 @@ add_library(${TARGET} SHARED
     src/dllmain.cpp
 
     src/core/Bytes.cpp
+    src/core/BytePattern.cpp
     src/core/DumpText.cpp
     src/core/ExportText.cpp
     src/core/Faults.cpp
+    src/core/GameBuild.cpp
     src/core/HookTable.cpp
     src/core/TickProfile.cpp
     src/core/PerfWindow.cpp

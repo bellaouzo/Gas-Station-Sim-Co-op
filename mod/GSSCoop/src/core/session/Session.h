@@ -134,11 +134,19 @@ struct VersionRefused
 {
     std::optional<bool> joiner_newer;
 };
+// Host only: a joiner was refused for running another game build.
+struct BuildRefused
+{
+    std::string name;
+    std::uint32_t joiner_build{};
+    std::uint32_t host_build{};
+};
 } // namespace ev
 
-using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::SlotReleased,
-                                  ev::RemoteTransform, ev::Ended, ev::DlcMismatch, ev::WorldRequested,
-                                  ev::WorldReceived, ev::WorldWait, ev::Truncated, ev::Received, ev::VersionRefused>;
+using SessionEvent =
+    std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::SlotReleased, ev::RemoteTransform,
+                 ev::Ended, ev::DlcMismatch, ev::WorldRequested, ev::WorldReceived, ev::WorldWait, ev::Truncated,
+                 ev::Received, ev::VersionRefused, ev::BuildRefused>;
 
 class Session
 {

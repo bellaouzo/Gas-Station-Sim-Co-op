@@ -2,6 +2,7 @@
 
 #include "common/Ini.h"
 #include "common/Platform.h"
+#include "core/GameBuild.h"
 #include "core/Version.h"
 #include "game/engine/Log.h"
 #include "platform/steam/SteamApi.h"
@@ -126,6 +127,10 @@ void NetStack::try_steam(double now)
     m_identity.dlcs = core::normalize_dlcs(platform::steam::installed_dlcs());
     log_info("steam", std::format("Steam ready as {} ({}); game build {}, {} DLC(s)", platform::steam::persona_name(),
                                   platform::steam::local_steam_id(), m_identity.game_build, m_identity.dlcs.size()));
+    if (const std::string note = core::untested_build_note(m_identity.game_build); !note.empty())
+    {
+        log_warn("steam", note);
+    }
 }
 
 void NetStack::tick(double now)

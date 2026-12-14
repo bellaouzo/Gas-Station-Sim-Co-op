@@ -1,12 +1,14 @@
 <#
 .SYNOPSIS
-  Repo consistency checks beyond file size: versions, the protocol table, CMake source lists,
+  Repo consistency checks beyond file size: versions, the game build, the protocol table, CMake source lists,
   include layering, build-speed rules, banned characters, README settings, line endings and clang-format.
 .DESCRIPTION
   Exits 1 on any FAIL. Commit messages already on origin/main are WARN and only fail with -Strict.
-  -NoFormat skips clang-format (the slowest check).
+  -NoFormat skips clang-format (the slowest check). The installed game build is read from the
+  appmanifest two folders above -GameDir; it is only a WARN when it isn't in the README table.
 #>
-param([switch] $Strict, [switch] $NoFormat, [string] $Root = (Join-Path $PSScriptRoot '..'))
+param([switch] $Strict, [switch] $NoFormat, [string] $Root = (Join-Path $PSScriptRoot '..'),
+    [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator')
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path $Root).Path
 $script:warns = 0; $script:fails = 0
@@ -61,6 +63,8 @@ Test-Same 'mod version' @{
     'README compatibility' = $compatMod
     'GSSTracer' = Find-Value (Read-Text 'mod/GSSTracer/src/dllmain.cpp') 'ModVersion = STR\("([^"]+)"\)' 'the GSSTracer ModVersion'
 }
+. (Join-Path $PSScriptRoot 'lib\GameBuildChecks.ps1')
+Test-GameBuildRefs $Root $readme $GameDir
 
 # The message table in docs/protocol.md against enum MsgType.
 $enum = [ordered]@{}

@@ -108,6 +108,7 @@ bool Session::host_refuses(PeerId peer, const HelloMsg& hello, bool check_map)
         reject(peer, RejectReason::GameBuild,
                std::format("game build {} != host game build {}; update the game on both PCs", theirs.game_build,
                            ours.game_build));
+        m_events.emplace_back(ev::BuildRefused{hello.name, theirs.game_build, ours.game_build});
         return true;
     }
     if (theirs.mod_version != ours.mod_version)

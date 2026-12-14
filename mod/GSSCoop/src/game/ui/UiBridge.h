@@ -42,7 +42,8 @@ struct UiSnapshot
     std::string room_code;
     std::string transport; // Auto, Steam or Direct, as in the ini
     std::string versions;
-    std::string log_setting; // ExtraLogging, as parsed
+    std::string build_warning; // empty on the tested game build
+    std::string log_setting;   // ExtraLogging, as parsed
     core::NetCount net_in;
     core::NetCount net_out;
     std::vector<core::NetTypeStats> net_rows;

@@ -6,15 +6,15 @@
   or in a GSSTracer log under research/traces (Blueprints the dump never loaded show up there).
   Docs: `Class:Function` and full-path spans in docs/systems/*.md are looked up by short class name,
   also without a U/A/F/I prefix, with _C added, and up the class's parents.
-  Without -Dump it reads the *-full dump (else the newest) plus every other dump of the same build,
-  since each dump only holds the assets loaded at the time.
+  Without -Dump it reads every dump of the highest build ID in research\dumps, -full and plain, since each
+  only holds the assets loaded at the time. -NoTraces leaves out the traces, which may be from an older build.
   Exits 1 if a code path is missing. Doc misses are WARN (they include hypotheses and assets the dump
   didn't load) and only fail with -Strict. -Quiet prints failures only.
 #>
 param(
     [string] $Dump,
     [switch] $Strict,
-    [switch] $Quiet,
+    [switch] $Quiet, [switch] $NoTraces,
     [string] $Root = (Join-Path $PSScriptRoot '..')
 )
 $ErrorActionPreference = 'Stop'
@@ -24,7 +24,7 @@ $watch = [System.Diagnostics.Stopwatch]::StartNew()
 if ($Dump) { $dumpFiles = @((Resolve-Path $Dump).Path) }
 else {
     $all = Get-ChildItem (Join-Path $Root 'research\dumps\*\UE4SS_ObjectDump.txt') -ErrorAction SilentlyContinue |
-        Sort-Object @{ e = { $_.Directory.Name -like '*-full' } }, LastWriteTime -Descending
+        Sort-Object @{ e = { [long]('0' + ($_.Directory.Name -replace '\D')) } }, @{ e = { $_.Directory.Name -like '*-full' } }, LastWriteTime -Descending
     if (-not $all) { throw 'No research\dumps\*\UE4SS_ObjectDump.txt. Run scripts\dump-game.ps1 or pass -Dump.' }
     $build = $all[0].Directory.Name -replace '-full$'
     $dumpFiles = @($all | Where-Object { ($_.Directory.Name -replace '-full$') -eq $build } | ForEach-Object FullName)
@@ -74,7 +74,7 @@ for ($k = 0; $k -lt $dumpFiles.Count; $k++) {
 # GSSTracer logs list functions that really ran, including Blueprints the dump didn't load (events).
 # Line format: "  27.667 S   /Game/Pkg.Class_C:Func(args)  <instance>"
 $traced = 0
-foreach ($log in Get-ChildItem (Join-Path $Root 'research\traces') -Filter '*.log' -ErrorAction SilentlyContinue) {
+foreach ($log in $(if (-not $NoTraces) { Get-ChildItem (Join-Path $Root 'research\traces') -Filter '*.log' -ErrorAction SilentlyContinue })) {
     foreach ($line in [System.IO.File]::ReadLines($log.FullName)) {
         $at = $line.IndexOf(' /Game/')
         if ($at -lt 0) { $at = $line.IndexOf(' /Script/') }
@@ -208,7 +208,7 @@ foreach ($r in $results) {
 $failed = $codeMiss -gt 0 -or ($Strict -and $docMiss -gt 0)
 if (-not $Quiet -or $failed) {
     $shown = $dumpFiles | ForEach-Object { if ($_.StartsWith($Root + '\')) { $_.Substring($Root.Length + 1) } else { $_ } }
-    Write-Host ("dumps: {0}, plus {1} paths from traces ({2:N1} s)" -f ($shown -join ', '), $traced, $loadTime)
+    Write-Host ("dumps: {0}, {1} ({2:N1} s)" -f ($shown -join ', '), $(if ($NoTraces) { 'traces left out' } else { "plus $traced paths from traces" }), $loadTime)
     Write-Host ("checked {0} code paths ({1} missing) and {2} doc refs ({3} missing) in {4:N1} s" -f
         $codeChecked, $codeMiss, $docChecked, $docMiss, $watch.Elapsed.TotalSeconds)
 }

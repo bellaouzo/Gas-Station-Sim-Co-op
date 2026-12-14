@@ -343,6 +343,12 @@ void CoopPanel::render_footer(const UiSnapshot& snap)
     {
         ImGui::TextDisabled("%s", snap.versions.c_str());
     }
+    if (!snap.build_warning.empty())
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.75f, 0.3f, 1.0f));
+        ImGui::TextWrapped("%s", snap.build_warning.c_str());
+        ImGui::PopStyleColor();
+    }
     if (ImGui::Button("Open logs folder"))
     {
         m_bridge.push(cmd::OpenLogs{});

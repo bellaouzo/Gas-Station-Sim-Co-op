@@ -14,6 +14,8 @@ add_subdirectory("${REPO_ROOT}/external/enet" "${CMAKE_BINARY_DIR}/enet" EXCLUDE
 add_executable(GSSCoopTests
     TestMain.cpp
     test_bytes.cpp
+    test_byte_pattern.cpp
+    test_game_build.cpp
     test_protocol.cpp
     test_protocol_fuzz.cpp
     test_fields.cpp
@@ -157,9 +159,11 @@ add_executable(GSSCoopTests
     test_update_files.cpp
     test_update_status.cpp
     "${COOP_SRC}/core/Bytes.cpp"
+    "${COOP_SRC}/core/BytePattern.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/ExportText.cpp"
     "${COOP_SRC}/core/Faults.cpp"
+    "${COOP_SRC}/core/GameBuild.cpp"
     "${COOP_SRC}/core/HookTable.cpp"
     "${COOP_SRC}/core/TickProfile.cpp"
     "${COOP_SRC}/core/PerfWindow.cpp"

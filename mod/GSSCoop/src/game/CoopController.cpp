@@ -2,6 +2,7 @@
 
 #include "common/Ini.h"
 #include "common/Platform.h"
+#include "core/GameBuild.h"
 #include "core/session/PlayerRecord.h"
 #include "core/session/SessionPump.h"
 #include "core/sync/Authority.h"
@@ -420,6 +421,11 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             {
                 on_version_refused(e, now);
             }
+            else if constexpr (std::is_same_v<T, core::ev::BuildRefused>)
+            {
+                log_warn("session", std::format("refused {}: different game version (their game build {}, ours {})",
+                                                e.name, e.joiner_build, e.host_build));
+            }
             else if constexpr (std::is_same_v<T, core::ev::WorldRequested>)
             {
                 serve_world(e.peer, e.name, now);
@@ -667,6 +673,7 @@ void CoopController::update_ui(double now)
     settings.versions =
         std::format("mod {}, protocol {}, game build {}", core::version_label(m_update), core::k_protocol_version,
                     id.game_build ? std::to_string(id.game_build) : std::string("unknown"));
+    settings.build_warning = core::untested_build_note(id.game_build);
     fill_net_stats(settings);
     fill_update(settings);
     for (const auto& info : platform::key_actions())
