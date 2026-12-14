@@ -41,6 +41,7 @@
 #include "game/events/DennisShare.h"
 #include "game/events/ElvisShare.h"
 #include "game/events/EventShare.h"
+#include "game/items/CollectibleShare.h"
 #include "game/items/ItemShare.h"
 #include "game/items/ToolCarry.h"
 #include "game/maintenance/BinShare.h"
@@ -210,7 +211,8 @@ class SyncSystems
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
     GestureShare m_gestures{m_puppets, m_watch};
-    PlayerRecords m_records{m_actions, m_puppets, m_items, m_tools, m_trunks}; // only keeps m_trunks, made further down
+    // Only keeps m_trunks and m_collectibles, made further down.
+    PlayerRecords m_records{m_actions, m_puppets, m_items, m_tools, m_trunks, m_collectibles};
     CustomerShare m_customers;
     VehicleStateShare m_vehicle_states{m_actions, m_customers};
     CustomerMoods m_moods{m_customers};
@@ -255,6 +257,7 @@ class SyncSystems
     UnlockShare m_unlocks;
     KeyPickupShare m_key_pickups{m_notices};
     KeyBuyShare m_key_buys{m_notices};
+    CollectibleShare m_collectibles{m_actions, m_notices};
     MailShare m_mail;
     EventShare m_events;
     DennisShare m_dennis{m_actions, m_customers, m_puppets};

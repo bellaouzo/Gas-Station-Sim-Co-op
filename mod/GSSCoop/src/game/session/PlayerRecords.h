@@ -1,7 +1,7 @@
 #pragma once
-// Host: keeps a record of each client's own state (where it stands, the tools it used, the trunk cards it
-// looted, its jerry can's fuel, what it held when its connection dropped) and sends it back when that player
-// joins this world again, also in a later session of a save: every save gets a copy of the records beside it.
+// Host: keeps a record of each client's own state (where it stands, the tools it used, the collectible cards
+// it looted or picked up, its jerry can's fuel, what it held when its connection dropped) and sends it back when that
+// player joins this world again, also in a later session of a save: every save gets a copy of the records beside it.
 // Client: applies it. docs/systems/save.md, "Per-player records". Game thread only.
 #include "core/Every.h"
 #include "core/session/Actions.h"
@@ -22,6 +22,7 @@
 namespace gsscoop::game
 {
 
+class CollectibleShare;
 class ItemShare;
 class PlayerActions;
 class PuppetManager;
@@ -32,8 +33,9 @@ class PlayerRecords final : public SyncSystem
 {
   public:
     PlayerRecords(PlayerActions& actions, const PuppetManager& puppets, ItemShare& items, const ToolCarry& tools,
-                  TrunkShare& trunks)
-        : m_actions(actions), m_puppets(puppets), m_items(items), m_tools(tools), m_trunks(trunks)
+                  TrunkShare& trunks, CollectibleShare& collectibles)
+        : m_actions(actions), m_puppets(puppets), m_items(items), m_tools(tools), m_trunks(trunks),
+          m_collectibles(collectibles)
     {
     }
 
@@ -81,6 +83,7 @@ class PlayerRecords final : public SyncSystem
     ItemShare& m_items;
     const ToolCarry& m_tools;
     TrunkShare& m_trunks;
+    CollectibleShare& m_collectibles;
     core::PlayerBook m_book;                        // host
     std::map<core::PlayerId, std::uint64_t> m_keys; // host: players in the session
     std::map<core::PlayerId, std::uint64_t> m_held; // host: dropped players whose slot is held

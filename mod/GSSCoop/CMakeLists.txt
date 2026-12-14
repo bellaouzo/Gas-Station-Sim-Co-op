@@ -57,6 +57,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CheckoutView.cpp
     src/core/sync/ClockSync.cpp
     src/core/sync/CustomerHit.cpp
+    src/core/sync/CollectibleSync.cpp
     src/core/sync/CustomerRoster.cpp
     src/core/sync/CustomerTasks.cpp
     src/core/sync/DecorationSync.cpp
@@ -273,11 +274,13 @@ add_library(${TARGET} SHARED
     src/game/events/EventShare.cpp
     src/game/events/GameEvents.cpp
 
+    src/game/items/CollectibleShare.cpp
     src/game/items/HeldItems.cpp
     src/game/items/ItemActors.cpp
     src/game/items/ItemReceive.cpp
     src/game/items/ItemReplicas.cpp
     src/game/items/ItemShare.cpp
+    src/game/items/RemovedCards.cpp
     src/game/items/ToolBodyAnim.cpp
     src/game/items/ToolCarry.cpp
     src/game/items/ToolHand.cpp

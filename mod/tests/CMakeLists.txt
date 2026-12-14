@@ -143,6 +143,7 @@ add_executable(GSSCoopTests
     test_vehicle_fuel.cpp
     test_key_buy.cpp
     test_key_pickup.cpp
+    test_collectibles.cpp
     test_loan_biker.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
@@ -191,6 +192,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/CheckoutView.cpp"
     "${COOP_SRC}/core/sync/ClockSync.cpp"
     "${COOP_SRC}/core/sync/BinSync.cpp"
+    "${COOP_SRC}/core/sync/CollectibleSync.cpp"
     "${COOP_SRC}/core/sync/CustomerHit.cpp"
     "${COOP_SRC}/core/sync/CustomerRoster.cpp"
     "${COOP_SRC}/core/sync/CustomerTasks.cpp"
