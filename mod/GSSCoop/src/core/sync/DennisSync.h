@@ -4,17 +4,12 @@
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/EventMessages.h"
 #include "core/Types.h"
-#include "EntityTable.h"
+#include "PawnRoster.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
-#include <map>
 #include <optional>
-#include <set>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace gsscoop::core
@@ -23,37 +18,8 @@ namespace gsscoop::core
 // entity: Dennis's DennisSpawn id; args are the f32 damage, as for HitCustomer (encode_hit)
 inline constexpr ActionId k_action_hit_dennis = 162;
 
-class DennisRoster
-{
-  public:
-    // Host. Returns the message to broadcast, or nullopt for a pawn already known or one that left.
-    std::optional<DennisSpawnMsg> add(EntityHandle pawn, DennisSpawnMsg spawn, const std::function<NetId()>& allocate);
-    // Host: returns the pawn's id, or k_no_entity if it wasn't tracked. The pawn stays gone while a scan
-    // still finds it, as a destroyed actor does until garbage collection.
-    NetId remove(EntityHandle handle);
-    // Host: the pawns a scan found. A gone pawn it no longer finds is forgotten, so a new one at the same
-    // address is announced.
-    void seen(const std::vector<EntityHandle>& found);
-    NetId id_of(EntityHandle handle) const;
-    std::vector<EntityHandle> handles() const;
+using DennisRoster = PawnRoster<DennisSpawnMsg>;
 
-    // Client. False for one already known, one that left, or one never announced.
-    bool on_spawn(const DennisSpawnMsg& spawn);
-    bool on_gone(NetId id);
-
-    const DennisSpawnMsg* find(NetId id) const;
-    const std::map<NetId, DennisSpawnMsg>& all() const { return m_pawns; }
-    std::size_t size() const { return m_pawns.size(); }
-    void clear();
-
-  private:
-    std::map<NetId, DennisSpawnMsg> m_pawns;
-    std::unordered_map<EntityHandle, NetId> m_by_handle; // host only
-    std::unordered_set<EntityHandle> m_left;             // host only
-    std::set<NetId> m_gone;                              // client only
-};
-
-inline constexpr std::size_t k_dennis_gone_kept = 64;
 inline constexpr double k_dennis_laugh_wait = 2.5; // seconds
 inline constexpr double k_dennis_sound_hold = 3.0; // seconds
 inline constexpr std::size_t k_dennis_sounds_held = 4;

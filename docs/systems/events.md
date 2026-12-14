@@ -1,7 +1,7 @@
 # Random world events: sandstorm, graffiti, tourist bus
 
-> **Status:** syncing (sandstorm and its ruins implemented; graffiti decals go through the litter sync with the host's look and wall; Dennis himself shows on clients as a replica; nothing traced in game yet, see the open questions).
-> **Sources:** `research/dumps/build-22000268-full/` (`CXXHeaderDump/GSS2.hpp`, `Event_*.hpp`, `DenisDecal.hpp`, `P_Sandstorm_BP.hpp`, `SandstormSpawner_BP.hpp`, `RuinSpawner_BP.hpp`; `bytecode/Event_*_C.txt`, `DenisDecal_C.txt`, `CustomizationHousePart_BP_C.txt`, `CameraSnapPoint_C.txt`, `P_Sandstorm_BP_C.txt`, `SandstormSpawner_BP_C.txt`, `GoToBusStop_C.txt`; `UE4SS_ObjectDump.txt`), assets the dump never loaded, read from the pak with `kdis.py` (`Event_Denis`, `Customer_Denis`, `AI_Denis`, `BT_Denis`, `Denis_PaitingWall`, `Dennis_Animbp`, `DenisDetroyer`, `StinkBomb_bp`, `Prolog_DenninsSpraying_01_Montage`), `research/traces/2026-12-02_continue-from-menu.log` (events spawned at load), `2026-12-01_patience-unserved.log` (215.006, a save), `quests.md`, `maintenance.md`, `rng.md`, `world.md`, `vehicles.md`.
+> **Status:** syncing (sandstorm and its ruins implemented; graffiti decals go through the litter sync with the host's look and wall; Dennis himself shows on clients as a replica; the Halloween ghost Elvis comes only from the host and shows on clients as a replica; nothing traced in game yet, see the open questions).
+> **Sources:** `research/dumps/build-22000268-full/` (`CXXHeaderDump/GSS2.hpp`, `Event_*.hpp`, `DenisDecal.hpp`, `P_Sandstorm_BP.hpp`, `SandstormSpawner_BP.hpp`, `RuinSpawner_BP.hpp`; `bytecode/Event_*_C.txt`, `DenisDecal_C.txt`, `CustomizationHousePart_BP_C.txt`, `CameraSnapPoint_C.txt`, `P_Sandstorm_BP_C.txt`, `SandstormSpawner_BP_C.txt`, `GoToBusStop_C.txt`; `UE4SS_ObjectDump.txt`), assets the dump never loaded, read from the pak with `kdis.py` (`Event_Denis`, `Customer_Denis`, `AI_Denis`, `BT_Denis`, `Denis_PaitingWall`, `Dennis_Animbp`, `DenisDetroyer`, `StinkBomb_bp`, `Prolog_DenninsSpraying_01_Montage`), `Event_Elvis`, `ElvisNew` and `Elvis_AnimBp` exported with `tools/AssetExport` and `bp2txt.py`, `research/extracted/Game/DriveableCar_basic/Maps/DemoMapka.bp.txt`, `research/traces/2026-12-02_continue-from-menu.log` (events spawned at load), `2026-12-01_patience-unserved.log` (215.006, a save), `quests.md`, `maintenance.md`, `rng.md`, `world.md`, `vehicles.md`.
 > **Needed by:** the "Host-only random events" card; `rng.md` items 2, 3 and 8.
 
 ## Summary
@@ -11,6 +11,7 @@ The game's random events are `UGSSEvent` objects (outer: the player controller) 
 - **Sandstorm:** the roll spawns a second event, `Event_SandstormSpawn_C`, which drives the storm and ends it. A client runs the host's copy of that event, and the host's ruins.
 - **Graffiti:** the roll spawns the NPC Dennis, who sprays a `DenisDecal_C` on a wall. `DenisDecal_C` is an `ADirtyDecal`, so the litter sync (`game/maintenance/LitterShare`, `LitterSpawn` / `LitterGone`, clean action 40) carries the decals and their cleaning. `LitterSpawn` also carries the decal's look and its wall (`game/maintenance/Graffiti`, `maintenance.md` "Implemented: graffiti look"). Dennis himself only ran on the host; now a client shows a replica of him that walks, sprays and leaves like the host's (`game/events/DennisShare`, "Implemented: Dennis on clients").
 - **Tourist bus:** the roll queues the bus in `AIManager.ComingVehicles`. The bus, its driver and its tourists are host AI and already replicate as customers *(hypothesis, untested)*.
+- **Elvis:** rolls nothing, but every game sent its own ghost at 22:00 on its own shuffled route, and the host's never reached clients. A client now skips its `Event_Elvis_C` minute tick and shows a replica of the host's Elvis (`game/events/ElvisShare`, "Implemented: Elvis on clients").
 
 ## Classes
 
@@ -37,6 +38,10 @@ The game's random events are `UGSSEvent` objects (outer: the player controller) 
 | `CameraSnapPoint_C` | BP | The wall-painting view. Painting fades the decals in the wall's `InteractableDecals` through their material, then `K2_DestroyActor` and `GlobalEventSubsystem.OnDenisDecalPaintedOver(ParentWall)` |
 | `Event_Bus_C` | BP | `SpawnBus`: minute roll; adds `AmericanBUS_BP_C` to `AIManager.ComingVehicles` |
 | `GoToBusStop_C` | BP task | The bus driver's task: spawns tourists with `AIManager:SpawnAICharacter` and calls `StartAI` on them |
+| `UEventElvis` / `Event_Elvis_C` (`/Game/Halloween/Events/Event_Elvis`) | native / BP | `ElvisClass` (0xA0, soft class, `ElvisNew_C`). `InitializeEvent` binds `GSSGameState.OnGameTimeUpdated`. Each minute, only while `GSSGameState.bElvisCanActivate` (0x93F): `CurrentTime` minus one minute (`UpdateTime(-1, 0)`); when days, hours and minutes are all <= 0 and the clock's `Hours` == 22, `CurrentTime` is set to 1 day and `LoadAssetClass(ElvisClass)`; its callback (`OnLoaded_7A50...`) spawns the class with `BeginDeferredActorSpawnFromClass` at (6423, 8579, -748), `Rot(1, 1, 1)`. No dice. `SpawnElvis` is empty |
+| `ElvisNew_C` (`/Game/Blueprints/AICharacters/ElvisNew`) | BP | The ghost. A plain `ACharacter` (not `AIHumanBase_BP_C`), `AutoPossessAI` PlacedInWorldOrSpawned, so the default `AIController`, never `AI_Human_C` or `StartAI`; flying movement, 136.5 cm/s. `ReceiveBeginPlay`: opacity 0, `MakeElvisAppear(true)` (1 s fade in), `Array_Shuffle(Dests)` (13 points around the station), `DestsToGo` = the shuffled list plus `Home` (the spawn point), `MoveToLocation` to the first. `ReceiveTick`: within 200 cm of `CurrentDest`, the next one; at the last, `MakeElvisAppear(false)`, which fades him out over 1 s (`ElvisDissappear`) and calls `K2_DestroyActor`. `bElvisVisible` is the inverse of its name: false while fading in or shown, true while fading out |
+| `Elvis_AnimBp_C` | anim BP | `BWalk` = velocity above 0. Timers play the guitar montages (`Elvis_PlayingGuitar_00_Idle` / `_Walk`) and an attached loop sound (`SFX_Halloween_elvis_loop_Cue`); local, no dice |
+| `DemoMapka_C` | level BP | On every load, on every machine: `SpawnEvent(Event_Elvis_C)` with `bIsEventEnabled` false and both times zero. So the event runs everywhere, all year; the only gate is `bElvisCanActivate`, a game settings option (`GameSettingsWidgetBP` `ElvisPicker`, `MenuSystemLibrary:GetGameSettings`) of each player's own |
 
 ## State
 
@@ -53,6 +58,9 @@ The game's random events are `UGSSEvent` objects (outer: the player controller) 
 | `UAIManager.ComingVehicles` | `TArray<TSubclassOf<...>>` | The queued bus | `SpawnBus`, the spawn tick |
 | `Customer_Denis_C` actor | actor | Dennis: pose, montages, voice lines, `TaskList`, `TargetActor` (the wall), `CurrentHealth` (0x638) | `SpawnDenis`, his tasks, hits, `DestroySelf` at home |
 | `Event_Denis_C.GSSEventTime.CurrentTime` | `FTimeStruct` | When he comes next | each visit |
+| `Event_Elvis_C.GSSEventTime.CurrentTime` | `FTimeStruct` | Countdown to Elvis: one minute off each game minute; reset to 1 day when he comes | minute tick |
+| `AGSSGameState.bElvisCanActivate` | bool | The player's Elvis setting | game settings |
+| `ElvisNew_C` actor | actor | Elvis: pose, `DestsToGo`, `CurrentDest`, `bElvisVisible`, `ElvisVisibility` | spawned at 22:00, destroyed after his walk |
 
 ## Flow
 
@@ -64,6 +72,7 @@ Static unless a trace is named. No trace yet has a storm, Dennis or a bus; Joel'
 4. **Graffiti:** `Event_Denis_C`'s minute tick finds the visit due (`CalcTime`), sets the next one 2 to 3 days on and calls `SpawnDenis` (static, `Event_Denis` bytecode). Dennis appears at his house, and each `Denis_PaitingWall_C` walks him to a wall, plays the spray montage and spawns the decal from its montage callbacks (`Decalspawn`, a fake one first, then the real one). After three walls `GoToHome_C` walks him home, where he is destroyed. A save skips him: it calls `IsDennisClass_Helper` on every AI human (`2026-12-01_patience-unserved.log` 215.006), and his returns true *(hypothesis: the native save leaves out the pawns that answer true; no trace has him on the map during a save)*. `DenisDecal_C:ReceiveBeginPlay` reads `ArrayIndex` (`Greater_IntInt`): a save sets it, a new decal rolls `RandomIntegerInRange` over `MaterialToSpawn` (or the streamer list) *(hypothesis from the save layout)*, loads the material asynchronously and builds `DenisDecal` from it with the wall colour. The wall's `AddDecal` lists it.
 5. **Graffiti removed:** painting the wall (`CameraSnapPoint_C`) fades and destroys every decal the wall lists. Whether a broom or employee also cleans it is open (`maintenance.md`).
 6. **Bus:** `Event_Bus_C:SpawnBus` adds the bus class to `ComingVehicles`; the next `AIManager:TrySpawnVehicle` spawns it with its driver, whose `StartAI` the customer sync sees. `GoToBusStop_C` spawns the tourists and calls `StartAI` on each.
+7. **Elvis** (static, `Event_Elvis` and `ElvisNew` bytecode): `DemoMapka_C` spawns `Event_Elvis_C` at load with a zero countdown. With the Elvis setting on, the first minute at 22:xx with the countdown run out spawns `ElvisNew_C` at his home by the road, and the countdown restarts at 1 day, so he comes about every night at 22:00. He fades in, walks the 13 points in a shuffled order and back home, fades out and is destroyed. Nothing saves him. Before the mod: a client's own `Event_Elvis_C` ran too (only the bus, Dennis and sandstorm ticks were blocked), its clock follows the host's, so with its own setting on it sent its own Elvis at the same minute on a different route; the host's Elvis is no customer (no `StartAI`), so nothing showed it on clients. Two machines each saw a different ghost, never the other's.
 
 ## Hook points
 
@@ -84,6 +93,9 @@ Static unless a trace is named. No trace yet has a storm, Dennis or a bus; Joel'
 | `Customer_Denis_C:TryThrowBomb` | pre (client) | **Used:** blocked on the replica; the host's bomb montage arrives instead |
 | `Customer_Denis_C:ThrowBomb` | call (host) | **Used:** the throw at a client's player, with `TryThrowBomb`'s checks made against that player's puppet |
 | `Customer_Denis_C:ReceiveAnyDamage` | pre (client) | **Used:** blocked on the replica; the hit goes to the host (action 162) |
+| `Event_Elvis_C:OnGameTimeUpdated` | pre (client) | **Used:** blocked (`ClientAuthority`), so a client never counts down or sends its own Elvis |
+| `ElvisNew_C` pawns | poll (host, 1 s) | **Used:** `FindAllOf`, live; a new one gets an id and `ElvisSpawn`, a destroyed one `ElvisGone` |
+| `ElvisNew_C:MakeElvisAppear` | pre | **Used:** host, `bAppear` false: he starts fading out, `ElvisGone` at once. Client: blocked on a replica unless the host's left (`skip_elvis_appear`), since the replica's own shuffled walk would end elsewhere |
 | `CameraSnapPoint_C` (painting a wall) | none | Runs locally. The decals it destroys are reported like any cleaning (action 40), so they go everywhere; the wall colour goes through the wall paint sync (`maintenance.md`) |
 
 ## Authority plan
@@ -99,6 +111,7 @@ Static unless a trace is named. No trace yet has a storm, Dennis or a bus; Joel'
 | Dennis coming, his walls, his tasks and leaving | host | `SpawnDenis` / `ForceDenis` blocked; a replica with no AI follows the host's pose, montages and lines |
 | Stink bomb at a player | host: the game's check at player 0, the mod's at each client's puppet | `TryThrowBomb` blocked on the replica; the host's throw montage plays on it, and its notify drops a local bomb that slows the player standing in it |
 | A client's player hitting Dennis | host | The replica's `ReceiveAnyDamage` is skipped and action 162 applies the damage to the host's Dennis |
+| Whether and when Elvis comes, and his route | host (its Elvis setting and clock) | `Event_Elvis_C` minute tick blocked; a replica with no AI follows the host's pose and fades out when the host's does |
 
 Generic pieces: neither table fits. `SpawnEvent` is static, its controller argument is the host's, and the storm's ruins are spawned actors, so this is a module.
 
@@ -112,6 +125,8 @@ Generic pieces: neither table fits. `SpawnEvent` is static, its controller argum
 | DennisGone | 163 | H to C | u32 id |
 | DennisSound | 164 | H to C | u32 id, str sound path, bool interrupt, bool onPawn (`DenisSounds` on the pawn, else the anim BP's `PlaySound`) |
 | action 162 HitDennis | 162 | C to H | entity: his id; f32 damage, as HitCustomer |
+| ElvisSpawn | 165 | H to C | u32 id, str pawn class, vec3 pos, rot3 rot; when he appears and to joiners. Poses follow as `AiTransforms` under the id |
+| ElvisGone | 166 | H to C | u32 id; when he starts fading out (or is gone without a fade). The replica fades out |
 
 ### Implemented: sandstorm and ruins (`game/events/`)
 
@@ -129,6 +144,15 @@ Generic pieces: neither table fits. `SpawnEvent` is static, its controller argum
 - **Host tools:** Customers & events, "Send Dennis" calls `Event_Denis_C:ForceDenis`.
 - Log lines: host `Dennis N came (Customer_Denis_C), shown on clients`, `Dennis N left`, `player P hit Dennis N (D damage)`, `Dennis N threw a stink bomb at player P`; client `host's Dennis N (Customer_Denis_C) arrived, showing him`, `host's Dennis N left; replica removed`, `hit Dennis N (D damage); the host's Dennis reacts`, `removed this game's own Dennis; the host's is shown`, `this game's own Dennis was skipped; the host's is shown`.
 
+### Implemented: Elvis on clients (`game/events/ElvisShare`)
+
+- `core/sync/ElvisSync` (`ElvisRoster`, `ElvisFades`, `skip_elvis_appear`) and `core/sync/PawnRoster`, the id tracking `DennisRoster` uses too; tests in `mod/tests/test_elvis.cpp`.
+- **Client's own event:** `Event_Elvis_C:OnGameTimeUpdated` is in `ClientAuthority`'s rules, so the client's countdown never runs and its own Elvis never comes; the Elvis setting that counts is the host's. Every 5 s an `ElvisNew_C` with a controller that isn't a replica (one that came before the session) is destroyed.
+- **Host:** once a second `FindAllOf(ElvisNew_C)`, live only; a new pawn gets an entity id and `ElvisSpawn`. A `MakeElvisAppear(false)` on a tracked pawn sends `ElvisGone` at once and drops him; the scan keeps finding him for the second he fades and until garbage collection, and `PawnRoster::seen` keeps him from being announced again. A pawn destroyed without a fade sends `ElvisGone` on the next scan. Poses go out as `AiTransforms` (no flags).
+- **Client:** the replica is an `ElvisNew_C` spawned through `WalkerReplicas` with `AutoPossessAI` off, so no AI controller and no `MoveToLocation`; `WalkerReplicas` writes its velocity, which `Elvis_AnimBp_C` reads for `BWalk`. Its `ReceiveBeginPlay` fades it in and its anim BP plays the guitar and loop sound, as on the host. Its own tick still walks its own shuffled list of points, so its `MakeElvisAppear(false)` is blocked unless the mod calls it. On `ElvisGone` the mod calls `MakeElvisAppear(false)` on the replica and lets it go (`WalkerReplicas::release`, velocity zeroed), so it fades out and destroys itself; one still here 3 s later is destroyed.
+- **Host tools:** Customers & events, "Send Elvis" spawns `ElvisNew_C` at his spawn point with his AI, as the event does, without waiting for 22:00 or the setting. World, "Set time to night" (22:00) lets the game's own event send him, when the host's Elvis setting is on and the countdown has run out (after a load it starts at zero).
+- Log lines: host `Elvis N came (ElvisNew_C), shown on clients`, `Elvis N is fading out`, `Elvis N left` (gone without a fade); client `[GSSCoop/suppress] skipped Elvis event (/Game/Halloween/Events/Event_Elvis.Event_Elvis_C:OnGameTimeUpdated); later calls are skipped silently`, `host's Elvis N came; this game's own event is kept from spawning one`, `host's Elvis N left; the replica fades out`, `removed this game's own Elvis; the host's is shown`.
+
 ## Randomness
 
 - `Event_Sandstorm_C:ExecuteUbergraph_Event_Sandstorm`, `Event_Denis_C:ExecuteUbergraph_Event_Denis`, `Event_Bus_C:SpawnBus`: `RandomIntegerInRange`; blocked on clients.
@@ -137,6 +161,7 @@ Generic pieces: neither table fits. `SpawnEvent` is static, its controller argum
 - `Denis_PaitingWall_C:ExecuteUbergraph_Denis_PaitingWall`: the dialog anim (`RandomIntegerInRange(5, 6)`); host only, a replica runs no task. `UDenisTask:FindWallToPaint` (native) may pick the wall at random *(hypothesis)*; host only.
 - `DenisDecal_C:ExecuteUbergraph_DenisDecal`: material pick, kept in `ArrayIndex` (saved as `DecalArrayIndex`). A copy the litter sync spawns gets the host's `ArrayIndex` before BeginPlay, so it doesn't roll.
 - `GoToBusStop_C:ExecuteUbergraph_GoToBusStop`: tourist count; host AI only.
+- `ElvisNew_C:ExecuteUbergraph_ElvisNew`: `Array_Shuffle(Dests)`, his route. The host's only matters: a replica's own shuffle runs but never moves it.
 - `RuinSpawner:TrySpawnRuin` (native) may roll too *(hypothesis)*; the client logs when it spawns nothing.
 
 ## Open questions / next traces
@@ -153,13 +178,15 @@ Generic pieces: neither table fits. `SpawnEvent` is static, its controller argum
 - [ ] **Broom and employees on graffiti:** `maintenance.md` leaves open whether anything but painting removes it.
 - [ ] **Bus:** check that the bus, its driver and the tourists appear on a client (`host customer N (AmericanBUS...)` in the client log) and that no second bus comes.
 - [x] **Wall paint:** the colour and durability now follow the host (`maintenance.md`, "Implemented: wall paint"). `GlobalEventSubsystem.OnDenisDecalPaintedOver` still fires only on the painter's machine.
-- [ ] `Event_Elvis_C` (Halloween) still runs on every machine; it spawns at a set time, so a client may show its own Elvis next to the host's replica *(hypothesis)*.
+- [x] **Elvis:** settled from the bytecode (Flow 7): each game sent its own Elvis on its own route and the host's never showed on clients. Now only the host's comes. Still to check in game: host Send Elvis (or set the time to 22:00 with the Elvis setting on); the host logs `Elvis N came (ElvisNew_C), shown on clients`, the client `host's Elvis N came; this game's own event is kept from spawning one`; one ghost on each screen, fading in at the same spot by the road and walking the same route; at the end both fade out (`Elvis N is fading out`, `host's Elvis N left; the replica fades out`). If the replica slides without walking or playing the guitar, `Elvis_AnimBp_C` isn't reading the velocity `WalkerReplicas` writes.
+- [ ] **UpdateTime below zero:** the countdown starts at zero after a load and loses a minute each tick. If the native `UpdateTime` doesn't stop at zero, hours wrap to 23 and Elvis would not come on the first night after a load *(hypothesis: it stops at zero)*. A host trace at 22:00 with `[Params]` on `Event_Elvis_C:OnGameTimeUpdated` and `GSSFunctionLibrary:UpdateTime` settles it.
 
 ## Sources
 
 - Headers: `research/dumps/build-22000268-full/CXXHeaderDump/GSS2.hpp` (`UGSSEvent`, `FGSSEventTime`, `UGSSFunctionLibrary`, `ARuinSpawner`, `ADirtyDecal`, `AInteractableDecal`, `ACustomizationHousePart`, `UGlobalEventSubsystem`, `FSavedInteractableDecals`, `FSavedDefaultActor`), `Engine.hpp` (`UDecalComponent`), and the `Event_*`, `DenisDecal`, `P_Sandstorm_BP`, `SandstormSpawner_BP`, `RuinSpawner_BP` headers.
 - Pak assets the dump never loaded (`kdis.py`): `Event_Denis` (ubergraph), `Customer_Denis` (ubergraph, `TryThrowBomb`, `SetupForRV`, `IsDennisClass_Helper`), `AI_Denis`, `BT_Denis` (imports), `Denis_PaitingWall` (ubergraph, `Decalspawn`), `Dennis_Animbp` (ubergraph, `PlaySound`), `DenisDetroyer`, `StinkBomb_bp`, `Prolog_DenninsSpraying_01_Montage` (one section, no loop; notifies `SpawnSpray`, `DespawnSpray`, two `PlaySound`).
 - `tools/AssetExport` (CUE4Parse) with `bp2txt.py`: `Customer_Denis` (`TryThrowBomb`, `ThrowBomb`, `AlllowBombThrow`), `Dennis_Animbp` (`AnimNotify_BombSpawn`, `AnimNotify_bombThrow`), `StinkBomb_bp` (overlaps, `ResetPlayerSpeed`, the `SphereSize` curve), `StinkBomb_Fake`.
-- Bytecode: `Event_Bus_C`, `Event_Denis_C`, `Event_Sandstorm_C`, `Event_SandstormSpawn_C`, `Event_BP_C`, `SandstormSpawner_BP_C`, `P_Sandstorm_BP_C`, `RuinSpawner_BP_C`, `DenisDecal_C`, `BikerDecals_C`, `CustomizationHousePart_BP_C`, `CameraSnapPoint_C`, `GoToBusStop_C`, `Employee_Cleaning_C`.
+- `tools/AssetExport` with `bp2txt.py`: `Event_Elvis` (ubergraph, `ElvisClass` default `/Game/Blueprints/AICharacters/ElvisNew.ElvisNew_C`), `ElvisNew` (ubergraph, `Dests`, `Home`, `AutoPossessAI`, movement defaults), `Elvis_AnimBp`. `research/extracted/Game/DriveableCar_basic/Maps/DemoMapka.bp.txt` (4336: `SpawnEvent(Event_Elvis_C)` at every load).
+- Bytecode: `Event_Elvis_C`, `Event_Bus_C`, `Event_Denis_C`, `Event_Sandstorm_C`, `Event_SandstormSpawn_C`, `Event_BP_C`, `SandstormSpawner_BP_C`, `P_Sandstorm_BP_C`, `RuinSpawner_BP_C`, `DenisDecal_C`, `BikerDecals_C`, `CustomizationHousePart_BP_C`, `CameraSnapPoint_C`, `GoToBusStop_C`, `Employee_Cleaning_C`.
 - Object dump: the two `SandstormSpawner_BP_C` in `GSS_Sandstorm`, 14 `RuinSpawner_BP_C` in `Logic_Main`, events outered to `GSSPlayerController_BP_C`.
 - Trace: `research/traces/2026-12-02_continue-from-menu.log` (event spawns at load, Denis minute ticks).

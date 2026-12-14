@@ -132,13 +132,13 @@ TEST(dennis_client_keeps_the_latest_gone_ids)
 {
     DennisRoster roster;
     DennisSpawnMsg s = dennis();
-    for (NetId id = 1; id <= k_dennis_gone_kept + 10; ++id)
+    for (NetId id = 1; id <= k_pawn_gone_kept + 10; ++id)
     {
         s.id = id;
         CHECK(roster.on_spawn(s));
         CHECK(roster.on_gone(id));
     }
-    s.id = k_dennis_gone_kept + 10;
+    s.id = k_pawn_gone_kept + 10;
     CHECK(!roster.on_spawn(s));
     s.id = 11;
     CHECK(!roster.on_spawn(s));

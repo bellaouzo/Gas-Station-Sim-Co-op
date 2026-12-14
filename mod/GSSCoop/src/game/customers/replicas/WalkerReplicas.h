@@ -35,6 +35,8 @@ class WalkerReplicas
     bool adopt(core::NetId id, RC::Unreal::UObject* actor);
     // An adopted actor is hidden rather than destroyed, since the game's own lists still point at it.
     void remove(core::NetId id);
+    // Forgets a replica without destroying it, for one that removes itself. It is left standing.
+    RC::Unreal::UObject* release(core::NetId id);
     void push(const core::AiTransformsMsg& msg, double now);
     // Spawns at most spawn_budget missing replicas and takes what it used off it.
     void update(RC::Unreal::UWorld* world, double now, const CarReplicas& cars, int& spawn_budget);

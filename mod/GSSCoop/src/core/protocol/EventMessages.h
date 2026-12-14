@@ -1,5 +1,5 @@
 #pragma once
-// Random world events the host rolls: running GSSEvents, sandstorm ruins and Dennis
+// Random world events the host rolls: running GSSEvents, sandstorm ruins, Dennis and Elvis
 // (docs/systems/events.md); part of the Message variant.
 #include "Checks.h"
 #include "core/Types.h"
@@ -112,6 +112,33 @@ struct DennisSoundMsg
     static constexpr auto k_fields =
         std::tuple{&DennisSoundMsg::id, &DennisSoundMsg::sound, &DennisSoundMsg::interrupt, &DennisSoundMsg::on_pawn};
     bool valid() const { return id != k_no_entity && !sound.empty() && sound.size() <= k_max_sound_path; }
+};
+
+// Elvis (ElvisNew_C), the ghost Event_Elvis_C sends at 22:00, on the host. His poses follow as AiTransforms
+// under the same id. Sent when he appears and to joiners.
+struct ElvisSpawnMsg
+{
+    static constexpr MsgType k_type = MsgType::ElvisSpawn;
+    static constexpr Direction k_dir = Direction::ToClient;
+    NetId id{k_no_entity};
+    std::string pawn_class;
+    Vec3 pos;
+    Rot3 rot;
+
+    static constexpr auto k_fields =
+        std::tuple{&ElvisSpawnMsg::id, &ElvisSpawnMsg::pawn_class, &ElvisSpawnMsg::pos, &ElvisSpawnMsg::rot};
+    bool valid() const { return id != k_no_entity && !pawn_class.empty() && plausible_pos(pos) && finite_rot(rot); }
+};
+
+// The host's Elvis started fading out or is gone; the replica fades out too.
+struct ElvisGoneMsg
+{
+    static constexpr MsgType k_type = MsgType::ElvisGone;
+    static constexpr Direction k_dir = Direction::ToClient;
+    NetId id{k_no_entity};
+
+    static constexpr auto k_fields = std::tuple{&ElvisGoneMsg::id};
+    bool valid() const { return id != k_no_entity; }
 };
 
 } // namespace gsscoop::core

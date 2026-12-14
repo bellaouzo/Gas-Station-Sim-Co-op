@@ -105,6 +105,23 @@ void WalkerReplicas::remove(core::NetId id)
     m_walkers.erase(it);
 }
 
+UObject* WalkerReplicas::release(core::NetId id)
+{
+    const auto it = m_walkers.find(id);
+    if (it == m_walkers.end())
+    {
+        return nullptr;
+    }
+    Walker& w = it->second;
+    UObject* actor = w.actor.Get();
+    if (actor && w.movement.Get() && w.velocity)
+    {
+        *w.velocity = {};
+    }
+    m_walkers.erase(it);
+    return actor;
+}
+
 void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
 {
     for (const auto& p : msg.poses)
