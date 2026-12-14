@@ -49,6 +49,7 @@ void CollectibleShare::install(HookRegistry& hooks)
     hooks.block(k_click, k_system, [this](HookCall& call) { return on_click(call); });
     m_actions.handle(core::k_action_take_collectible,
                      [this](core::PlayerId from, core::NetId, auto args) { return on_take(from, args); });
+    m_shop.install(hooks);
 }
 
 void CollectibleShare::routes(SyncRouter& router)
@@ -62,11 +63,13 @@ void CollectibleShare::start(SyncContext& ctx)
     stop();
     SyncSystem::start(ctx);
     m_now = ctx.now;
+    m_shop.start(ctx.role, ctx.now);
 }
 
 void CollectibleShare::stop()
 {
     SyncSystem::stop();
+    m_shop.stop();
     m_sync.reset();
     m_cards.clear();
     m_clicks.clear();
@@ -90,6 +93,7 @@ void CollectibleShare::tick(SyncContext& ctx)
 {
     m_now = ctx.now;
     m_active = m_running && (m_role == core::Role::Host || ctx.session.active());
+    m_shop.tick(ctx, m_active);
     if (!m_active)
     {
         return;
@@ -405,6 +409,16 @@ core::ActionReply CollectibleShare::on_take(core::PlayerId from, std::span<const
     return {};
 }
 
+std::vector<std::pair<core::PlayerId, std::vector<core::TrunkItem>>> CollectibleShare::take_card_grants()
+{
+    auto out = std::exchange(m_card_grants, {});
+    for (auto& grant : m_shop.take_grants())
+    {
+        out.push_back(std::move(grant));
+    }
+    return out;
+}
+
 void CollectibleShare::on_join(SyncContext& ctx, core::PlayerId id)
 {
     if (m_running)
@@ -415,8 +429,10 @@ void CollectibleShare::on_join(SyncContext& ctx, core::PlayerId id)
 
 std::string CollectibleShare::dump() const
 {
-    return std::format("collectible cards: {} taken, {} lying here, {} asked, {} removed here, {} from clients",
-                       m_sync.taken().size(), m_cards.size(), m_clicks.size(), m_removed, m_from_clients);
+    const std::string shop = m_shop.dump();
+    return std::format("collectible cards: {} taken, {} lying here, {} asked, {} removed here, {} from clients{}{}",
+                       m_sync.taken().size(), m_cards.size(), m_clicks.size(), m_removed, m_from_clients,
+                       shop.empty() ? "" : "; ", shop);
 }
 
 } // namespace gsscoop::game

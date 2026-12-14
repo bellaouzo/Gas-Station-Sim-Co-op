@@ -50,6 +50,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ChallengeSync.cpp
     src/core/sync/ChartAdds.cpp
     src/core/sync/CapsuleOverlap.cpp
+    src/core/sync/CardShopSync.cpp
     src/core/sync/CarJumps.cpp
     src/core/sync/CarWashSync.cpp
     src/core/sync/ChatSync.cpp
@@ -294,6 +295,7 @@ add_library(${TARGET} SHARED
     src/game/events/GameEvents.cpp
     src/game/events/ThiefShare.cpp
 
+    src/game/items/CardShop.cpp
     src/game/items/CollectibleShare.cpp
     src/game/items/HeldItems.cpp
     src/game/items/ItemActors.cpp
