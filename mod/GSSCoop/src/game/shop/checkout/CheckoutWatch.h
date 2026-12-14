@@ -46,6 +46,8 @@ class CheckoutWatch final : public SyncSystem
 
     // The line under the player's name tag; empty while it isn't at a register or pump.
     std::string activity(core::PlayerId id) const { return m_running ? m_view.activity(id) : std::string{}; }
+    // Who is at a register or pump.
+    const core::CheckoutView& view() const { return m_view; }
 
   private:
     void on_event(SyncContext& ctx, core::PlayerId from, const core::CheckoutEventMsg& msg);

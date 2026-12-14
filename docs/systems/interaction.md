@@ -1,6 +1,6 @@
 # Interaction & held items
 
-> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools in hand show in the holder's puppet's right hand as plain meshes, skeletal ones animated, and move while the holder uses them (`game/items/ToolCarry`, message 200); the first two-player test showed them in hand, the broom upside down (now stood on the end its holder sees ahead and below) and no use shown (now added, untested). What a tool does is not synced. The pallet shows the same way (`orders.md`); bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
+> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools in hand show in the holder's puppet's right hand as plain meshes, skeletal ones animated, and move while the holder uses them (`game/items/ToolCarry`, message 200); the first two-player test showed them in hand, the broom upside down (now stood on the end its holder sees ahead and below) and no use shown (now added, untested). What a tool does is not synced. Other players' puppets now act out picking up, putting down, throwing, emptying a bin, bagging litter and using doors and machines once each, and loop scanning at a register and fuelling at a pump (`game/players/GestureShare`, message 35, untested). The pallet shows the same way (`orders.md`); bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log`, `research/traces/2026-12-01_probe-reads-shelf-trash-time.log`, `research/traces/2026-12-02_item-drop-throw-litter.log` (GSSTracer, with parameter values), dump builds `research/dumps/build-22000268` and `research/dumps/build-22000268-full` (bytecode).
 > **Needed by:** "Item pickup, drop and throw sync".
 
@@ -186,6 +186,7 @@ Every observed handle change fired `GSS_InteractionManager:OnHandleActorUpdated(
 | `00_TrashItem_C:ReceiveDestroyed` | post | Trash removed (`maintenance.md`) |
 | `InteractableActor:GetCurrentUser` | n/a | The customer at the head of the queue, polled every frame. Not a player lock |
 | `PlayerCharacter_BP:Action_RPM_Pressed` / `ThrowMiniGameOverlay:*` | n/a | Local UI only; never synced |
+| `AGSSPlayerCharacter.bLMBPressed` (0x0949), `DisplayedActor` (0x0A00) | poll | **Used** (`GestureShare`): a press and what the prompt shows give the click gestures |
 
 ## Authority plan
 
@@ -275,6 +276,33 @@ Hypotheses for the first test:
 - `bLMBPressed` is assumed to be set by the native input for every tool. A tool whose use is not the left button (or a minigame that takes it) won't show.
 - The NPC body may lack the employee montage's slot or use another skeleton; the log says which.
 
+### Implemented: interaction animations (`game/players/GestureShare`)
+
+**What the local player shows.** Nothing on the body for any of these. The player is first person: `Player_AnimBp_C` (on `Player_Modular_Base_01_Skeleton`) only blends locomotion, jumps and the head bob (bytecode), the only first-person montages in the dump are the prologue wake-up and the biker attack, and `PlayerCharacter_BP_C` plays a montage only through `PlayMontageCallbackProxy` for those cinematics. A product or tool just appears at `HandlePoint`. Puppets are NPC bodies, so they borrow the third-person animations the game's customers and employees use for the same actions, one per body skeleton, picked like the broom loop (`core::BodyAnimPick`, the first whose `Skeleton` is the anim instance's `CurrentSkeleton`).
+
+| Gesture | Seen as | Older NPC body / newer male / newer female (sequence; slot from its montage) |
+|---|---|---|
+| `PickUp`, `Use` | one-hand reach and grab | `BaseNpc_PickingProductsUp_OnePick_02` (NPCs/Interactions) / `BaseNpc_PickingProductsUp_OnePick_02` (NewBaseMesh/Animations/Actions, montage `Ma_Npc_PickingProductsUp_OnePick_02_Montage`) / `Fe_PickingProductsUp_OnePick_02` |
+| `PickUpLow`, `BagLitter` | bend to the floor | `NPC_Employee_PickingUpTrash` / `Ma_TrashPicking` / `Fe_TrashPicking` |
+| `PutHigh`, `PutMid`, `PutLow` | restock a shelf | `NPC_Employee_ShelvesRestock_High/Mid/Low` / `Ma_Employee_ShelvesRestock_*` / `Fe_Employee_ShelvesRestock_*` |
+| `Throw` (a drop too) | throw litter away | `GSS_NPCBase_ThrowingTrash` / `Ma_ThrowingTrash_00` / `Fe_ThrowingTrash_00` |
+| `EmptyBin` | reach into a bin | `NPC_Employee_TrashCanEmptyStart` / `Ma_EmployeeEmptyTrash_Start` / `Fe_EmployeeEmptyTrash_Start` |
+| `Scan` (loop) | cashier scanning | `NPC_Employee_ScannerLoop` / `Ma_Scanning_Loop` / `Fe_Scanning_Loop` |
+| `Fuel` (loop) | nozzle held in a car | `BaseNPC_Fueling_IdleLoop` / `Ma_Fueling_Loop` / `Fe_Fueling_Loop` |
+
+Each sequence plays alone through `PlaySlotAnimationAsDynamicMontage` in its montage's slot, never the montage itself, so montage notifies (which spawn the employees' broom, scanner or roller) don't run. Paths are in `core/sync/Gestures.cpp`; all of them are in the build 22000268 object dump.
+
+- **Sending.** Each machine reads its own pawn every frame. `HandleActor` changing to a shared product or trash is a pickup, and leaving it a put-down if the item is gone within 0.2 s (a shelf took it), else a throw (`core::HandWatch`). The view pitch when the hand changes picks the height: below -35 degrees the floor (`PickUpLow`, `PutLow`), above 12 a high shelf (`PutHigh`). A rising `bLMBPressed` with `DisplayedActor` (`AGSSPlayerCharacter` 0x0A00, what the prompt shows) gives the rest (`core::click_gesture`): with the bag tool a small bin is `EmptyBin` and litter `BagLitter`; with empty hands or an item, anything that isn't a product, litter, bin, shelf, register, pump, nozzle, tool or person is `Use`. At most one gesture every 0.35 s (`core::GestureGate`); the rest are dropped. It goes out as `PlayerGesture` (35, reliable, `u8 sender`, `u8 gesture`, 1 to 9): a client to the host, which passes it on with `sender` set. Logged as `this player <gesture> (<class>)`.
+- **Loops.** Scan and Fuel are never sent: `CheckoutWatch` already knows who is in a register minigame (`CheckoutEvent`) and who is fuelling (`FuelProgress`), so `station_gestures()` hands those players' puppets the loop. It stops with `Montage_Stop` when they leave, and a one-off plays out over it first.
+- **Playing.** `PuppetGestures` picks the animation per skeleton and gesture once (loaded in the background, at most 2 s late or the gesture is dropped), plays a one-off once and a loop 1000 times, restarting a dropped loop at most once a second. The first time per skeleton and gesture it logs `player N's puppet <gesture>: plays '<anim>' in slot '<slot>' (skeleton '<skeleton>')`; later ones are verbose. A body with no fitting animation warns once (`... has no animation for '<gesture>': <each animation's skeleton>`), and one that refuses it too (`... can't play ...`).
+- `game/players/BodyAnims` holds the skeleton read, the pick and the slot play that `ToolBodyAnim` and `PuppetGestures` share.
+
+Hypotheses for the first test:
+- `DisplayedActor` is the actor under the crosshair when the button goes down. If it is cleared on press, clicks give no `Use`, `EmptyBin` or `BagLitter`.
+- A product put on a shelf is destroyed within 0.2 s of the hand emptying, so it reads as a put-down and not a throw. Trash a bin destroys on release reads as a put-down too.
+- The sequences carry no notifies that spawn props on a puppet. Montage notifies are skipped, but a sequence's own (`ANS_NPCSpawnActorInHands_C`) would still run.
+- Full-body sequences slide the feet if the player walks during one; the one-offs are short.
+
 ## Tools
 
 **How they are held** (flow H.1 and H.3, bytecode of `PlayerCharacter_BP_C`). The tool wheel is `ECircularMenuChoice`: `HAND`, `BROOM`, `VACUUM_GUN`, `TRASH_BAG`, `INVENTORY`, `LOCKPICK`, `DECAL_SPRAYING_TOOL`, `JERRY_CAN`, `HAMMER`, `PAINTBRUSH`, `HANDHELD_PC`, `COMMUNICATION_DEVICE`, `CANNON`, `JUNKYARD_STORAGE`, `BASE_STORAGE`, `WRENCH`, `GUEST_BOOK`, `TRAY`, `RAG`, `PLUNGER`, `DIRTY_MONEY_BAG`. `PlayerCharacter_BP_C:SpawnTool(ToolChoice)` (body in `Spawn Tool Old`) calls `GSSPlayerCharacter:ClearHandleActor`, `GSSFunctionLibrary:LoadAssetIfNeeded`, `GSSPlayerCharacter:SpawnPlayerItem(ItemClass, AsPublic, SpawnTransform)`, `Actor:K2_AttachToComponent` and `SetHandleActor`. So:
@@ -331,6 +359,7 @@ Things held that are not `AKeyItem` and so not tools here: the fuel nozzle (`Noz
 - [x] **A released item until it rests.** There is no rest call (flow J): `HandleLanding`, `GetProductLanded` and `SetThrowStatus` never fire, and `DeactivatePhysicsOnTimer` repeats every few seconds while the item lies there. Trash adds `ReceiveHit` while it bounces. A dropped or thrown product stayed in the world for the 28 s to the end of the trace. Still open, needs a CoopProbe read: how long an item keeps moving, and whether `AItem.OwnerCharacter` clears on release.
 - [x] **Small litter into a small bin.** `Trash_Paper_2_C` into `Trashcan_BP2` is credited inside `Item:UseItem` at release, with `UpdateTrashBinCapacity(25)` twice like the bag (flow J.7). No destroy within 3 s; whether small litter is removed later is unconfirmed.
 - [ ] **Sweep on both bodies.** One player sweeps with the broom while the other watches, then the other way round (the two puppets usually have different bodies). Each viewer should log `player N's puppet plays '...' in slot '...' (skeleton '...')`, the loop matching the skeleton, and see the body sweep; no second broom should appear in the puppet's hand.
+- [ ] **Interaction animations.** One player picks up from a shelf and from the floor, puts back high, middle and low, throws, empties a bin and bags litter with the bag tool, opens a door, scans at the register and fuels a car while the other watches; then swap (the bodies differ). Each action logs `this player ...` on the actor and, the first time per gesture, `player N's puppet ...: plays ...` on the watcher.
 - [ ] **Two-player test of tools.** Each player takes the broom, the bag tool, the jerry can, the hammer and the vacuum gun from the wheel, walks and looks up and down, then puts it away. The other should see the tool in the puppet's right hand, the bag animated, and see it go. The `[GSSCoop/items]` lines name each tool, the hand bone and each copy's animation; tune the hold table from them.
 - [ ] **Can a tool be dropped or thrown?** RMB with each tool in a GSSTracer run with `Item:UseItem` under `[Params] Functions`; watch whether `HandleActor` clears while the tool actor lives.
 - [ ] **Dump the tool Blueprints.** `scripts/dump-game.ps1 -Full` while holding each tool, so their BP classes and bytecode (BeginPlay, input) are in the dump.

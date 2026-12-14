@@ -52,6 +52,7 @@
 #include "game/mirror/CallForward.h"
 #include "game/mirror/FieldMirror.h"
 #include "game/Notices.h"
+#include "game/players/GestureShare.h"
 #include "game/players/PuppetManager.h"
 #include "game/quests/ChallengeShare.h"
 #include "game/quests/KeyBuyShare.h"
@@ -206,6 +207,7 @@ class SyncSystems
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
+    GestureShare m_gestures{m_puppets, m_watch};
     PlayerRecords m_records{m_puppets, m_items, m_tools, m_trunks}; // only keeps m_trunks, made further down
     CustomerShare m_customers;
     VehicleStateShare m_vehicle_states{m_actions, m_customers};
