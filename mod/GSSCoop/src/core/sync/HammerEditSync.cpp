@@ -15,6 +15,7 @@ namespace
 
 constexpr float k_point_distance = 1.f; // cm
 constexpr float k_point_turn = 0.5f;    // degrees
+constexpr float k_color_step = 0.001f;
 
 struct QueueArgs
 {
@@ -83,6 +84,16 @@ std::optional<std::vector<QueuePoint>> decode_queue_arg(std::span<const std::uin
     return args ? std::optional<std::vector<QueuePoint>>(std::move(args->points)) : std::nullopt;
 }
 
+Bytes encode_style_arg(const RegisterStyle& style)
+{
+    return encode_fields(style);
+}
+
+std::optional<RegisterStyle> decode_style_arg(std::span<const std::uint8_t> data)
+{
+    return decode_fields<RegisterStyle>(data);
+}
+
 bool is_roof_level(std::string_view level)
 {
     if (const auto slash = level.rfind('/'); slash != std::string_view::npos)
@@ -108,6 +119,13 @@ bool same_value(const std::string& a, const std::string& b)
 bool same_value(const std::vector<QueuePoint>& a, const std::vector<QueuePoint>& b)
 {
     return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), same_point);
+}
+
+bool same_value(const RegisterStyle& a, const RegisterStyle& b)
+{
+    const auto same_channel = [](float x, float y) { return std::fabs(x - y) <= k_color_step; };
+    return a.mesh == b.mesh && same_channel(a.r, b.r) && same_channel(a.g, b.g) && same_channel(a.b, b.b) &&
+           same_channel(a.a, b.a);
 }
 
 } // namespace gsscoop::core

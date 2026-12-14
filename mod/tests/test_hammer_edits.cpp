@@ -3,6 +3,7 @@
 #include "core/protocol/Protocol.h"
 #include "core/sync/HammerEditSync.h"
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -176,4 +177,69 @@ TEST(hammer_edit_messages_reject_bad_values)
     const Bytes bytes = encode(QueuePointsMsg{NetId{3}, queue(0.f, 14)});
     const auto msg = decode(bytes);
     CHECK(msg.has_value() && std::holds_alternative<QueuePointsMsg>(*msg));
+}
+
+TEST(hammer_edit_register_styles_compare_within_a_tolerance)
+{
+    const RegisterStyle teal{1, 0.f, 0.602431f, 0.369977f, 1.f};
+    RegisterStyle read_back = teal;
+    read_back.g += 0.0004f;
+    CHECK(same_value(teal, read_back));
+    read_back.g += 0.01f;
+    CHECK(!same_value(teal, read_back));
+    RegisterStyle other_counter = teal;
+    other_counter.mesh = 2;
+    CHECK(!same_value(teal, other_counter));
+}
+
+TEST(hammer_edit_register_style_edits_keyed_by_register)
+{
+    HammerEditSync<NetId, RegisterStyle> s;
+    const RegisterStyle plain{0, 1.f, 1.f, 1.f, 1.f};
+    const RegisterStyle red{1, 1.f, 0.f, 0.071974f, 1.f};
+    s.seen(NetId{4}, plain, 0.0);
+    s.seen(NetId{5}, plain, 0.0);
+    // The menu was closed on register 5 a moment before the scan saw the new counter.
+    s.touched(NetId{5}, 0.8);
+    CHECK(!s.seen(NetId{4}, red, 1.0));
+    CHECK(s.seen(NetId{5}, red, 1.0));
+    // A client follows the host's style until it is made.
+    s.on_host(NetId{4}, plain);
+    CHECK(s.due(NetId{4}, red).has_value());
+    s.made(NetId{4});
+    CHECK(!s.due(NetId{4}, red).has_value());
+}
+
+TEST(hammer_edit_register_style_arg_round_trips)
+{
+    const RegisterStyle style{2, 0.638073f, 0.703125f, 0.204874f, 1.f};
+    const auto back = decode_style_arg(encode_style_arg(style));
+    CHECK(back.has_value() && back->mesh == 2 && same_value(*back, style));
+    RegisterStyle bad_mesh = style;
+    bad_mesh.mesh = k_register_meshes;
+    CHECK(!decode_style_arg(encode_style_arg(bad_mesh)).has_value());
+    RegisterStyle bad_colour = style;
+    bad_colour.r = -0.5f;
+    CHECK(!decode_style_arg(encode_style_arg(bad_colour)).has_value());
+    CHECK(!decode_style_arg({}).has_value());
+}
+
+TEST(hammer_edit_register_style_messages_reject_bad_values)
+{
+    const RegisterStyle good{1, 1.f, 0.729168f, 0.f, 1.f};
+    CHECK(good.valid());
+    CHECK((RegisterStyleMsg{NetId{3}, good}.valid()));
+    CHECK(!(RegisterStyleMsg{k_no_entity, good}.valid()));
+    RegisterStyle negative_mesh = good;
+    negative_mesh.mesh = -1;
+    CHECK(!negative_mesh.valid());
+    RegisterStyle not_a_number = good;
+    not_a_number.b = std::numeric_limits<float>::quiet_NaN();
+    CHECK(!not_a_number.valid());
+    RegisterStyle too_bright = good;
+    too_bright.a = k_max_register_color + 1.f;
+    CHECK(!too_bright.valid());
+    const Bytes bytes = encode(RegisterStyleMsg{NetId{3}, good});
+    const auto msg = decode(bytes);
+    CHECK(msg.has_value() && std::holds_alternative<RegisterStyleMsg>(*msg));
 }

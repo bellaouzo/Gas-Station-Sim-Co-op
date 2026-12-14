@@ -164,6 +164,7 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_wall_parts, [](const Config& c) { return c.share_building; }, false},
         {&m_roof_floors, [](const Config& c) { return c.share_building; }, false},
         {&m_queue_points, [](const Config& c) { return c.share_building; }, false},
+        {&m_register_styles, [](const Config& c) { return c.share_building; }, false},
         {&m_quests, [](const Config&) { return true; }, false},
         {&m_story, [](const Config&) { return true; }, false},
         {&m_challenges, [](const Config&) { return true; }, false},

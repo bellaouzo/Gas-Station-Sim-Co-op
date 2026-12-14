@@ -1,6 +1,6 @@
 # Building, expansion and the tech tree
 
-> **Status:** syncing (building levels, bought maps and their sublevels, placed shelves and decorations, walls, roofs, floors and register queue points changed with the hammer, hidden decorations, extra features, unlock tags; see "Implemented" below). Traced: a workshop restore through the tech tree and a save load from the menu. Decoration and camper buys go through the host (actions 70 and 71), from the bytecode only. Placement, the hammer's changes and extra features are still static (headers, bytecode and the exe), so their sync is a hypothesis until the tests below pass.
+> **Status:** syncing (building levels, bought maps and their sublevels, placed shelves and decorations, walls, roofs, floors, register queue points and register styles changed with the hammer, hidden decorations, extra features, unlock tags; see "Implemented" below). Traced: a workshop restore through the tech tree and a save load from the menu. Decoration and camper buys go through the host (actions 70 and 71), from the bytecode only. Placement, the hammer's changes and extra features are still static (headers, bytecode and the exe), so their sync is a hypothesis until the tests below pass.
 > **Sources:** `research/traces/2026-12-02_workshop-restore-upgrade.log` (14.282 tab open, 25.833-33.855 level up and cutscene), `research/traces/2026-12-02_continue-from-menu.log` (2.617-6.814), `2026-12-01_close-station-sign.log` (unlock-tag reads), dump build `research/dumps/build-22000268-full` (`GSS2.hpp`, `TechTree.hpp`, BP headers, `bytecode/`, `UE4SS_ObjectDump.txt`), and the game exe (`GSS2-Win64-Shipping.exe`, Steam build 22000268) for the hammer's natives, disassembled at the addresses given in "Wall changed with the hammer", and pak assets read for the hammer's requirements (`DT_KeyItemsUnlockingDemoMapka`, `GSS_RadialInventory_WBP`, `DA_Route66_Customization`, `DA_CustomizationCategory_DefaultWood`, `GSSGameState_BP`).
 > **Needed by:** "Expansion purchases and area unlocks" (Up Next), and later building upgrades, placement and decorations on the "Station Building & Upgrades" list.
 
@@ -175,6 +175,17 @@ All native, from the exe (Steam build 22000268) and the headers. `AHammer`: `Edi
 - **Queue points.** A register's queue is its `AInteractableActor.Waypoints` (0x340, `FWayPoint{AICharacterBase, ArrowComponent}`, 0x10 each). `CountQueuePoints` (0x14131ACF0) rebuilds `QueuePoints` from the arrows tagged `QueueArrow`. The hammer's `PlaceQueuePoint` (0x14140C690) moves the last arrow to the preview and adds one (`SpawnNewQueuePoint`, 0x1413417B0); at 14 points it stops. `StopEditCashRegisterQueue` (0x14141A3A0) needs 14 or more, then clears `EditedCashShop` and sets `EditingType = DEFAULT`. `DeleteAllQueuePoints` (0x1413F86D0) removes arrows live. The save keeps `FSavedWayPoint` (transform, AI path, position; 0x50) per waypoint. The load (around 0x1414A1A80) moves the arrows there are, calls `LoadQueuePoint` (0x14132ECE0) for each missing one and destroys the rest.
 - `CloseUI_WallInteraction` (0x1413F61B0) only sets `EditingType = DEFAULT`; `EditedWall` and `EditedFloor` keep their last value.
 
+### Register style with the hammer (bytecode and exe, untraced)
+
+A register's counter model and colour. Sources: `CashShop_BP`, `WBP_CashDesk_Widget`, `WBP_CashEditButton` and `Hammer_BP` (`/Game/DLC001_Customization/Blueprints/Tools/Hammer/`, in the base pak) exported with `tools/AssetExport`, the headers, and the exe (Steam build 22000268, preferred base).
+
+- **Opening.** It isn't an `EHammerEditType`. With the hammer held and `EditingType == DEFAULT`, E on a register runs `Hammer:E_EditCashDesk` (impl 0x1413F99B0): `GetActorToInteract`, a `CashShop` check, not on Chunchumanchu island, then the Blueprint event `EditCashDesk`. `Hammer_BP_C:EditCashDesk` warns while the station is open, else opens `WBP_CashDesk_Widget` through `GSS_NewHud:TryCreateGSSWidget`. `EditingType` and `EditedCashShop` are left alone, so the hammer doesn't say which register is open; the menu does. Its `Construct` takes `GSSPlayerCharacter.DisplayedActor` (the register looked at) as `CashShopRef` and calls `CashShop_BP:SetPreviousMesh`, which keeps the shown mesh and colour in `TemporaryStaticMesh` / `TemporaryColor`.
+- **Preview.** A counter button (`WBP_CashEditButton_C`) loads its mesh and calls `SetCashMeshPreview(mesh, RequiredLevel, selected colour)`: `SetMeshWithMaterialsCleanup` on the `SM_Counter` component, a new dynamic material and its colour parameter. The buttons are `SM_Counter` (index 0), `SM_cashdesk_L1` (1) and `SM_cashdesk_L2` (2, gas station level 5; `CheckLevel` reads `GetBuilding(0)`'s level). A colour slot (12, channels 0 to 1) calls `ChangeColor`, which only sets the material's colour. The colours are greyed out when the menu opens on a register at index 0, and again when the plain counter is clicked. No preview writes `CurrentCashMeshIndex` or `CurrentCashColor`.
+- **Confirm.** `WBP_Button_Cash_Edit` (or the gamepad accept) calls `ApplyNewCashMesh(MeshIndex)`: clears the temporaries, `SetCurrentMeshIndex(MeshIndex)`, `SetCurrentMeshColor(the material's colour)`, then closes the menu. Leaving without confirming runs `Destruct`, whose `BackToPreviousMesh` puts the kept mesh and colour back (after a confirm it does nothing, since the temporaries are cleared). The menu's `MeshIndex` starts at 0 and only a counter click sets it, so confirming just a colour on an L1 or L2 counter stores index 0 under the counter still shown; after a reload that register is the plain counter.
+- **Payment.** None. No `AddMoney` or price in the menu, the buttons, `CashShop_BP` or `E_EditCashDesk`.
+- **Save.** `FSavedCashShop.MeshIndex` (0x80) and `Color` (0x84) per register. The load (around 0x1414A1A8A) sets the transform, `SetCurrentMeshIndex` and `SetCurrentMeshColor` (plain stores to 0x70C and 0x710, impl 0x14133B620 and 0x14133B610), fires `LoadCashAndColor`, then loads the waypoints. `CashShop_BP:LoadCashAndColor` returns on Chunchumanchu island, otherwise picks the counter by `CurrentCashMeshIndex` (any other index does nothing), `SetStaticMesh` on `SM_Counter`, a new dynamic material and `CurrentCashColor`.
+- **Moving a register** is `InteractWithPlaceableActor` (impl 0x141403D50: `EditedActor`, `EditingType = PLACEABLE_ACTOR` (4), the `PickUpCashShop` sound for a `CashShop`), like any placeable. `CASH_DESK` (6) is never written or compared as a constant in the exe.
+
 ## Hook points
 
 | Function | Pre/Post | Use |
@@ -329,7 +340,25 @@ Not done or unverified:
 - All from the exe and headers; nothing traced or played.
 - A roof made by the mod skips the roof decoration handling (0x1413CC230) and the sound. That roof sublevels are `LevelStreamingDynamic` entries the world already has is assumed (the game's own `LoadStreamLevel` by name needs that too).
 - Floor: that closing the menu without confirming puts `OriginalFloorMaterial` back is assumed. If it didn't, a looked-at material would be sent as a change.
-- Queue points are world positions, as the save keeps them. Moving the register (`CASH_DESK`, edit type 6) isn't synced. Removing a point a customer is queued on is what `DeleteAllQueuePoints` does live too.
+- Queue points are world positions, as the save keeps them. Moving the register (`PLACEABLE_ACTOR`, see "Register style with the hammer") isn't synced here. Removing a point a customer is queued on is what `DeleteAllQueuePoints` does live too.
+
+### Implemented: register styles (`game/building/RegisterStyleShare`, `CashDeskStyle`, `core/sync/HammerEditSync`)
+
+Off with `ShareBuilding=off`. Logged under `hammer`. Same flow as queue points, keyed by the register's `CashShop` entity.
+
+- **Reading:** `CurrentCashMeshIndex` and `CurrentCashColor`, once a second while this player's cash desk menu doesn't have that register open. Previews never touch them, so only a confirmed change is seen. The open register is the menu's `CashShopRef`, taken by hooks on `WBP_CashDesk_Widget_C:Construct` and `Destruct`; a menu opened and closed between two scans still counts as this player's, from the moment it closed.
+- **The shown counter wins:** the mesh read is the counter `SM_Counter` shows when it is one of the three, so a colour-only confirm (index 0 under an L1 or L2 counter, above) sends what the player sees. That player's machine also writes the index back, so its save agrees.
+- **Making it:** what the save load does: both fields, then `LoadCashAndColor`. A change for a register this player has open waits until the menu closes, since leaving the menu would put the old look back. Colours are equal within 0.001 per channel.
+- **Joiners:** the save keeps both fields; the host's join messages send `RegisterStyle` for every register.
+
+| Message / action | Dir | Fields |
+|---|---|---|
+| 238 RegisterStyle | H to C | `u32 cash_desk` (entity), `i32 mesh` (0 to 2), `f32 r, g, b, a` (each finite, 0 to 16) |
+| action 196 SetRegisterStyle | C to H | entity the register; args `i32 mesh`, `f32 r, g, b, a` as in `RegisterStyle` |
+
+Not done or unverified:
+- From the bytecode and the exe; nothing traced or played. That the menu's `Construct` and `Destruct` hooks fire like other widget hooks is assumed.
+- On Chunchumanchu island `LoadCashAndColor` does nothing, so a change made there is logged as not made.
 
 ### Implemented: hidden decorations and extra features (protocol 37, `game/building/BuildingDecorations.cpp`, `Decorations`, `core/sync/DecorationSync`)
 
@@ -427,6 +456,13 @@ No `KismetMathLibrary:Random*` or `RandomStream` call in any building, tech tree
   - Host, then client, re-places a register's queue (14 points, then confirm). Host: `this player placed N queue points at register K; sent to everyone`. Client: `register K has the host's N queue points (had N)`. Customers queue on the new points on both.
   - Client leaves the queue menu open while the host changes the same register: the change lands once the client closes it.
   - Change all three on the host without saving, then a client joins. Host: `sent player N 3 roof and floor looks` and `the queue points of K registers`. The joiner shows the new roof, floors and queue.
+- [ ] **Two-player test of register styles** (`ShareBuilding=on`, logged under `hammer`; hammer for each player, station closed, no DLC needed).
+  - Host: E on a register with the hammer, pick `SM_cashdesk_L1` and a colour, confirm. Host: `this player changed register K to counter 1, colour ...; sent to everyone`. Client: `the host's register K has counter 1, ...`, then `register K has the host's counter 1, ... (had counter 0, ...)`. Same counter and colour on both.
+  - Client does the same on another register (or picks `SM_cashdesk_L2` at gas station level 5). Client: `... asking the host to make it too`. Host: `player N changed register K to ...; made here and sent to the others`. The wallet doesn't change.
+  - Browse counters and colours, then leave with Escape: the old look comes back and no line is logged.
+  - Reopen a register that has `SM_cashdesk_L1`, change only the colour, confirm: the other machine shows L1 with the new colour, not the plain counter.
+  - Client leaves the menu open on a register while the host changes it: the change lands once the client closes the menu.
+  - Change a register on the host without saving, then a client joins. Host: `sent player N the styles of K registers`. The joiner shows the new counter and colour.
 - [ ] **Trace: hammer roof, floor and queue** (only if the test above fails), file `research/traces/YYYY-MM-DD_hammer-roof-floor-queue.log`. GSSTracer `[Params] Functions`: `Hammer:LoadNextRoof`, `Hammer:ConfirmSwapWalls`, `Hammer:InteractWithFloor`, `Hammer:ConfirmFloorSwap`, `Hammer:CloseUI_WallInteraction`, `Hammer:PlaceQueuePoint`, `Hammer:StopEditCashRegisterQueue`, `Hammer:DeleteAllQueuePoints`, `CashShop:LoadQueuePoint`, `CashShop:CountQueuePoints`, `GameplayStatics:LoadStreamLevel`, `GameplayStatics:UnloadStreamLevel`. Steps, a few seconds apart with times noted: (1) open the roof menu, browse two roofs, confirm one; (2) open the gas station floor, browse two materials, close without confirming; (3) open it again and confirm one; (4) open a register's queue, delete all points, place 14 and confirm; (5) save with F5. Some of these are called natively and may not show; what does show answers whether the floor preview is put back on close and in what order the roof levels stream.
 - [ ] Ruins: do sectors need rubble cleared first (`AInteractableBuilding:CanBeUnblocked`), and does digging need sync (maintenance doc)?
 

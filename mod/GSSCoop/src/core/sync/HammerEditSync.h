@@ -1,6 +1,6 @@
 #pragma once
-// Roofs, floors and register queue points changed with the hammer (docs/systems/building.md, "Implemented:
-// roofs, floors and queue points"). Each machine reads its own state; the host's value wins.
+// Roofs, floors, register queue points and register styles changed with the hammer (docs/systems/building.md,
+// "Implemented: roofs, floors and queue points"). Each machine reads its own state; the host's value wins.
 #include "core/Bytes.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/HammerMessages.h"
@@ -24,6 +24,8 @@ inline constexpr ActionId k_action_set_roof = 193;
 inline constexpr ActionId k_action_set_floor = 194;
 // Entity: the register. Args: QueuePointsMsg with cash_desk left 0.
 inline constexpr ActionId k_action_set_queue = 195;
+// Entity: the register. Args: RegisterStyle.
+inline constexpr ActionId k_action_set_register_style = 196;
 
 Bytes encode_roof_arg(const RoofLevelMsg& roof);
 std::optional<RoofLevelMsg> decode_roof_arg(std::span<const std::uint8_t> data);
@@ -31,6 +33,8 @@ Bytes encode_floor_arg(const FloorMaterialMsg& floor);
 std::optional<FloorMaterialMsg> decode_floor_arg(std::span<const std::uint8_t> data);
 Bytes encode_queue_arg(const std::vector<QueuePoint>& points);
 std::optional<std::vector<QueuePoint>> decode_queue_arg(std::span<const std::uint8_t> data);
+Bytes encode_style_arg(const RegisterStyle& style);
+std::optional<RegisterStyle> decode_style_arg(std::span<const std::uint8_t> data);
 
 // A gas station roof sublevel by its short name (Roof_GableWood_Level_2). The hammer swaps them through
 // UnlockedMaps, so the map sync leaves them to the roof sync.
@@ -40,9 +44,11 @@ bool is_roof_level(std::string_view level);
 const char* floor_tag(std::uint8_t kind);
 
 // What a hammer edit changes compares as equal: names exactly, queue points within a centimetre and a
-// fraction of a degree, since a point read back from the game isn't bit for bit what was written.
+// fraction of a degree, since a point read back from the game isn't bit for bit what was written, and
+// register colours within a thousandth.
 bool same_value(const std::string& a, const std::string& b);
 bool same_value(const std::vector<QueuePoint>& a, const std::vector<QueuePoint>& b);
+bool same_value(const RegisterStyle& a, const RegisterStyle& b);
 
 // Per edited thing (the roof, a floor kind, a register): what this machine has, whether its player just
 // changed it with the hammer, and on a client the host's value to follow.
