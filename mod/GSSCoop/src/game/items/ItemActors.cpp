@@ -132,8 +132,7 @@ UObject* ItemActors::in_hand(UObject* pawn)
 
 bool item_exists(UObject* item)
 {
-    return item && !item->IsUnreachable() && !item->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) &&
-           live_actor(item) && !actor_hidden(item);
+    return live_actor(item) && !actor_hidden(item);
 }
 
 core::Pose item_pose(UObject* item)

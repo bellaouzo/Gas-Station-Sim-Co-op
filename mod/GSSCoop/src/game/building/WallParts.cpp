@@ -185,12 +185,6 @@ std::string wallpaper_of(const core::WallLook& look)
     return {};
 }
 
-// A destroyed wall stays findable until the next garbage collection.
-bool alive(UObject* obj)
-{
-    return live_actor(obj) && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill);
-}
-
 UObject* hammer_of(UObject* pawn)
 {
     UObject* held = pawn ? k_handle_actor.object(pawn) : nullptr;
@@ -213,7 +207,7 @@ UObject* wall_in(const std::string& slot)
     find_all_of(STR("CustomizationHousePart"), found);
     for (UObject* wall : found)
     {
-        if (alive(wall) && read_string(k_original_path.ptr(wall)) == slot)
+        if (live_actor(wall) && read_string(k_original_path.ptr(wall)) == slot)
         {
             return wall;
         }
@@ -237,7 +231,7 @@ void destroy_decals(UObject* wall)
     }
     for (FWeakObjectPtr& w : weak)
     {
-        if (alive(w.Get()))
+        if (live_actor(w.Get()))
         {
             destroy_actor(w);
         }
@@ -291,7 +285,7 @@ std::vector<core::WallSeen> WallParts::scan(UObject* pawn)
     std::vector<core::WallSeen> out;
     for (UObject* wall : found)
     {
-        if (!alive(wall) || wall == preview)
+        if (!live_actor(wall) || wall == preview)
         {
             continue;
         }
@@ -308,14 +302,14 @@ UObject* WallParts::actor(core::EntityHandle handle) const
 {
     auto it = m_actors.find(handle);
     UObject* obj = it == m_actors.end() ? nullptr : it->second.Get();
-    return alive(obj) ? obj : nullptr;
+    return live_actor(obj) ? obj : nullptr;
 }
 
 std::optional<std::string> WallParts::edited_slot(UObject* pawn)
 {
     UObject* hammer = hammer_of(pawn);
     UObject* wall = hammer ? k_edited_wall.object(hammer) : nullptr;
-    if (!wall || !alive(wall))
+    if (!wall || !live_actor(wall))
     {
         return std::nullopt;
     }

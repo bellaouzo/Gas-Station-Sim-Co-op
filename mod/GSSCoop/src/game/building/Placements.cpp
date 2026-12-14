@@ -28,11 +28,6 @@ constexpr const wchar_t* k_classes[] = {L"Shelf", L"DecorationBase", L"TrashBin"
 // Details for this many pieces in the scan report.
 constexpr std::size_t k_report_each = 8;
 
-bool exists(UObject* obj)
-{
-    return obj && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) && live_actor(obj);
-}
-
 bool flag_set(UObject* obj, const wchar_t* name)
 {
     return read_bool_property(obj, name).value_or(false);
@@ -153,7 +148,7 @@ std::vector<core::PieceSeen> Placements::scan(UWorld* world, UObject* pawn)
         for (UObject* obj : found)
         {
             const core::EntityHandle h = handle_of(obj);
-            if (!exists(obj) || m_actors.contains(h))
+            if (!live_actor(obj) || m_actors.contains(h))
             {
                 continue;
             }
@@ -225,12 +220,12 @@ UObject* Placements::actor(core::EntityHandle handle) const
 {
     auto it = m_actors.find(handle);
     UObject* obj = it == m_actors.end() ? nullptr : it->second.Get();
-    return exists(obj) ? obj : nullptr;
+    return live_actor(obj) ? obj : nullptr;
 }
 
 void Placements::remember(UObject* actor)
 {
-    if (exists(actor))
+    if (live_actor(actor))
     {
         m_actors.insert_or_assign(handle_of(actor), FWeakObjectPtr(actor));
     }
@@ -268,7 +263,7 @@ void Placements::destroy(core::EntityHandle handle)
     {
         return;
     }
-    if (exists(it->second.Get()))
+    if (live_actor(it->second.Get()))
     {
         destroy_actor(it->second);
     }

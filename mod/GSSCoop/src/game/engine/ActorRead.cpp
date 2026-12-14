@@ -53,7 +53,8 @@ std::string class_path(UObject* obj)
 
 bool live_actor(UObject* obj)
 {
-    return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) && obj->IsA<AActor>();
+    return obj && !obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) &&
+           !obj->HasAnyFlags(RF_ClassDefaultObject) && obj->IsA<AActor>();
 }
 
 bool pending_kill(UObject* obj)

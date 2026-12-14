@@ -24,7 +24,7 @@ constexpr const wchar_t* k_classes[] = {L"TrashItemBase", L"DirtyDecal"};
 
 bool exists(UObject* obj)
 {
-    return obj && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) && live_actor(obj) && !actor_hidden(obj);
+    return live_actor(obj) && !actor_hidden(obj);
 }
 
 bool attached(UObject* actor)

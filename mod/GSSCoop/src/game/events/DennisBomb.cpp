@@ -41,7 +41,7 @@ void DennisShare::aim_bombs(SyncContext& ctx)
     for (const auto& [handle, weak] : m_pawns)
     {
         UObject* pawn = weak.Get();
-        const auto state = live_actor(pawn) && !pending_kill(pawn) ? read_bomb_state(pawn) : std::nullopt;
+        const auto state = live_actor(pawn) ? read_bomb_state(pawn) : std::nullopt;
         const auto target = state ? core::dennis_bomb_target(*state, players) : std::nullopt;
         if (target && throw_bomb(pawn))
         {

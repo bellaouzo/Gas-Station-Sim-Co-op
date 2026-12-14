@@ -17,7 +17,7 @@ namespace gsscoop::game
 
 inline constexpr double k_object_search_interval = 2.0;
 
-// Neither unreachable, a class default object nor an archetype.
+// Not destroyed, unreachable, a class default object or an archetype.
 bool live_instance(RC::Unreal::UObject* obj);
 // The first live instance of a class by short name ("GSSGameState"), subclasses included.
 RC::Unreal::UObject* first_live_of(std::wstring_view class_name);

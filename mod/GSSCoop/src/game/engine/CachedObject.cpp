@@ -14,8 +14,8 @@ using namespace RC::Unreal;
 
 bool live_instance(UObject* obj)
 {
-    return obj && !obj->IsUnreachable() && !obj->HasAnyFlags(RF_ClassDefaultObject) &&
-           !obj->HasAnyFlags(RF_ArchetypeObject);
+    return obj && !obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill) &&
+           !obj->HasAnyFlags(RF_ClassDefaultObject) && !obj->HasAnyFlags(RF_ArchetypeObject);
 }
 
 UObject* first_live_of(std::wstring_view class_name)

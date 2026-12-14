@@ -19,9 +19,10 @@ namespace gsscoop::game
 core::EntityHandle handle_of(RC::Unreal::UObject* obj);
 // the full path of the object's class, e.g. "/Game/Blueprints/AI/Humans/AI_Human.AI_Human_C"
 std::string class_path(RC::Unreal::UObject* obj);
-// a placed or spawned actor that garbage collection hasn't reached (no class defaults)
+// A placed or spawned actor that hasn't been destroyed (no class defaults). FindAllOf still returns a
+// destroyed actor until garbage collection; this rejects it, as FWeakObjectPtr::Get() does.
 bool live_actor(RC::Unreal::UObject* obj);
-// Destroyed but not yet collected. live_actor() still accepts it; FWeakObjectPtr::Get() does not.
+// destroyed but not yet collected
 bool pending_kill(RC::Unreal::UObject* obj);
 // the object's class or one of its parents has this short name ("Employee_Base_C")
 bool is_a(RC::Unreal::UObject* obj, std::wstring_view class_name);

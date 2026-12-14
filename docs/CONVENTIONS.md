@@ -91,6 +91,7 @@ Count non-blank lines. **warn** means look at it in review. **fail** means split
 - **Threading rule:** UObjects are touched **only on the game thread** (inside UE4SS game-thread callbacks).
   - The network thread talks to the game thread only through the message queues in `core/`/`net/`.
   - Never hold a `UObject*` across frames without re-validating it.
+  - Filter what `FindAllOf` returns with `live_actor()` (or a check that also rejects pending kill). It still lists destroyed actors until garbage collection, after their weak pointers are already null.
 - **No exceptions across the DLL boundary.** Hook callbacks catch everything and log.
 - **Comments:** only where the code can't say it: a workaround, an engine quirk, a threading rule, a non-obvious why. Short and plain.
   - No comments that restate the code, no section banners (`// ---- Foo ----`), no usage examples or essays at the top of headers.
