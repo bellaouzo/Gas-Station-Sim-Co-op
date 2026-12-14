@@ -41,6 +41,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Story events on clients:** the station power event, the loan deadline and the first employee offers that quests start now exist on clients too.
 
 ### Changed
+- **Easier-to-read co-op menus:** the Host co-op, Join co-op, room code and Co-op keys screens sit on a dark see-through panel, with shadowed text, smaller grey help lines, status notes on their own line and the game's capitals on every button. The Join pages now replace the game's buttons like the other co-op screens.
 - **Lighter on the game and the network:** money and clock checks run 10 and 4 times a second instead of every frame, shelves are read a few per frame instead of all at once, and a few scans only look at the objects they need. A tool moving in someone's hand now sends only its pose, and a customer sitting in a car isn't sent separately from the car. A `[perf] net` log line every 30 s shows the traffic. Protocol 46 (`ToolPose`).
 - **Other players' tools appear without a hitch:** their held tools reuse hidden copies and load in the background, so taking a tool out no longer stalls the frame.
 - **Less network traffic:** customer, car and item positions take about half the bytes, and held tools, carried pallets, register dirt, car wash pressure and worker energy no longer wait behind other messages while they change. Both players need the new build. Protocol 42.
