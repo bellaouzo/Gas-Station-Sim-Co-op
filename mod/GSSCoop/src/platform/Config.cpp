@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <fstream>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -13,7 +14,7 @@ namespace gsscoop::platform
 namespace
 {
 
-constexpr const char* k_default_ini = R"(; GSSCoop settings. Delete this file to get the defaults back.
+constexpr const char* k_default_top = R"(; GSSCoop settings. Delete this file to get the defaults back.
 ; Settings that switch something take on or off.
 
 [Player]
@@ -23,8 +24,8 @@ Name=Player
 [Connection]
 ; How to connect: Auto (Steam and direct), Steam (Steam only), or Direct (IP address only, no Steam).
 Method=Auto
-; The host to join without Steam (F8 in game): an IP address, 127.0.0.1 for two copies of the game on
-; one PC, or steam: followed by the host's 64-bit Steam ID.
+; The host to join without Steam (the Join key in game, F8 by default): an IP address, 127.0.0.1 for
+; two copies of the game on one PC, or steam: followed by the host's 64-bit Steam ID.
 HostAddress=127.0.0.1
 ; The UDP port to host on and connect to. To host over the internet without Steam, allow it in your
 ; firewall and forward it on your router.
@@ -80,12 +81,30 @@ KeepPlayingWhenPaused=on
 ProtectMySaves=on
 
 [Screen]
-; The co-op status bar, messages and player list (hold Left Alt).
+; The co-op status bar, messages and player list (hold the PlayerList key, Left Alt by default).
 ShowHud=on
 ; Names above the other players.
 ShowNameTags=on
 
-[Debug]
+)";
+
+// Also added to files made before it existed.
+constexpr const char* k_keys_section = R"([Keys]
+; The co-op keys. The main menu's Co-op keys screen and the Co-op tab (Ctrl+O) change them too.
+; A key is a name such as F6, K, Insert, Numpad5, LeftAlt or Mouse4, with Ctrl+, Shift+ or Alt+ in
+; front for a combination. None turns a key off. A name that isn't understood gets the default.
+; Start hosting your game. Press again to end the session.
+Host=F6
+; Join HostAddress without Steam. Press again to end the session.
+Join=F8
+; Hold to show the player list with ping.
+PlayerList=LeftAlt
+; Write the session's state to the log, for bug reports.
+WriteState=Shift+F6
+
+)";
+
+constexpr const char* k_default_bottom = R"([Debug]
 ; More detail in the log: on, off, or only some parts, such as shelves,locks. The parts are net, entities,
 ; shelves, warehouse, locks, customers, checkout, fuel, items, building, money, mirror, delivery,
 ; maintenance, quests and general (everything else).
@@ -108,6 +127,11 @@ NetLossPercent=0
 ; Send this share of the unreliable packets twice.
 NetDuplicatePercent=0
 )";
+
+std::string default_ini()
+{
+    return std::string(k_default_top) + k_keys_section + k_default_bottom;
+}
 
 constexpr const char* k_missing = "\x01";
 
@@ -196,7 +220,7 @@ bool migrate(const std::filesystem::path& path)
     {
         return false;
     }
-    ensure_ini(path, k_default_ini);
+    ensure_ini(path, default_ini());
     for (const auto& [rename, value] : values)
     {
         ini_write(path, rename->section, rename->key, value);
@@ -217,6 +241,34 @@ bool env_is_one(const char* name)
     return one;
 }
 
+void read_keys(const std::filesystem::path& path, Config& c)
+{
+    if (!ini_has_section(path, L"Keys"))
+    {
+        std::ofstream(path, std::ios::app) << "\n" << k_keys_section;
+    }
+    for (const auto& info : key_actions())
+    {
+        const std::string text = read(path, L"Keys", info.ini_key);
+        if (text == k_missing)
+        {
+            continue;
+        }
+        if (const auto chord = parse_key(text))
+        {
+            c.keys[info.action] = *chord;
+            continue;
+        }
+        std::string name;
+        for (const wchar_t* ch = info.ini_key; *ch; ++ch)
+        {
+            name += static_cast<char>(*ch); // the names are ASCII
+        }
+        c.key_warnings.push_back("[Keys] " + name + "=" + text + " is not a key GSSCoop knows; using " +
+                                 key_name(info.default_key));
+    }
+}
+
 bool switch_on(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, bool fallback)
 {
     return parse_switch(ini_string(path, section, key, "")).value_or(fallback);
@@ -228,7 +280,7 @@ Config load_or_create_config(const std::filesystem::path& path)
 {
     Config c;
     c.migrated = migrate(path);
-    ensure_ini(path, k_default_ini);
+    ensure_ini(path, default_ini());
 
     c.path = path;
     c.player_name = ini_string(path, L"Player", L"Name", c.player_name);
@@ -259,6 +311,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.protect_client_saves = switch_on(path, L"Game", L"ProtectMySaves", c.protect_client_saves);
     c.show_overlay = switch_on(path, L"Screen", L"ShowHud", c.show_overlay);
     c.name_tags = switch_on(path, L"Screen", L"ShowNameTags", c.name_tags);
+    read_keys(path, c);
     c.extra_logging = ini_string(path, L"Debug", L"ExtraLogging", c.extra_logging);
     c.hook_probe = switch_on(path, L"Debug", L"LogMoney", c.hook_probe);
     c.always_hide_own_customers = switch_on(path, L"Debug", L"AlwaysHideOwnCustomers", c.always_hide_own_customers);
@@ -268,6 +321,11 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.net_loss_percent = std::clamp(ini_int(path, L"Debug", L"NetLossPercent", 0), 0, 100);
     c.net_duplicate_percent = std::clamp(ini_int(path, L"Debug", L"NetDuplicatePercent", 0), 0, 100);
     return c;
+}
+
+bool save_key(const std::filesystem::path& path, KeyAction action, const KeyChord& chord)
+{
+    return ini_write(path, L"Keys", key_action_info(action).ini_key, key_name(chord));
 }
 
 std::string shown_name(std::string_view configured, std::string_view steam_name)

@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <fstream>
 #include <initializer_list>
+#include <string_view>
 #include <system_error>
+#include <vector>
 #include <Windows.h>
 
 namespace gsscoop::platform
@@ -52,6 +54,24 @@ bool ini_write(const std::filesystem::path& path, const wchar_t* section, const 
 int ini_int(const std::filesystem::path& path, const wchar_t* section, const wchar_t* key, int fallback)
 {
     return static_cast<int>(GetPrivateProfileIntW(section, key, fallback, path.wstring().c_str()));
+}
+
+bool ini_has_section(const std::filesystem::path& path, const wchar_t* section)
+{
+    // A double-null-terminated list; the call truncates rather than fails when it is too small.
+    std::vector<wchar_t> names(4096);
+    const DWORD len =
+        GetPrivateProfileSectionNamesW(names.data(), static_cast<DWORD>(names.size()), path.wstring().c_str());
+    for (DWORD i = 0; i < len;)
+    {
+        const std::wstring_view name(names.data() + i);
+        if (_wcsicmp(name.data(), section) == 0)
+        {
+            return true;
+        }
+        i += static_cast<DWORD>(name.size()) + 1;
+    }
+    return false;
 }
 
 bool same_text(std::string_view a, std::string_view b)

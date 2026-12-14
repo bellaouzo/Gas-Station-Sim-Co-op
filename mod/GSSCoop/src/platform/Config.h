@@ -1,9 +1,12 @@
 #pragma once
 // GSSCoop.ini: one file, every key has a default and a comment, generated on first run.
+#include "KeyBinds.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace gsscoop::platform
 {
@@ -42,6 +45,9 @@ struct Config
     // [Screen]
     bool show_overlay{true};
     bool name_tags{true};
+    // [Keys]
+    KeyBinds keys{KeyBinds::defaults()};
+    std::vector<std::string> key_warnings; // a key name that was not understood, and the default used instead
     // [Debug]
     std::string extra_logging{"off"}; // ExtraLogging: on, off or a list of categories (core/LogCategories.h)
     bool hook_probe{false};
@@ -57,6 +63,9 @@ struct Config
 
 // Reads path; writes a commented default file first if it does not exist. Never throws.
 Config load_or_create_config(const std::filesystem::path& path);
+
+// Writes one [Keys] entry. False if the file could not be written.
+bool save_key(const std::filesystem::path& path, KeyAction action, const KeyChord& chord);
 
 // The name other players see: the configured one, or the Steam name while it is left blank or at the
 // default "Player".

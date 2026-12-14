@@ -1,8 +1,9 @@
 #pragma once
-// The co-op HUD, drawn on the game's HUD canvas. Game thread only, except list_key_held.
+// The co-op HUD, drawn on the game's HUD canvas. Game thread only.
 #include "HudCanvas.h"
 #include "HudFrame.h"
 #include "HudIcons.h"
+#include "platform/KeyNames.h"
 #include "PlayerList.h"
 #include "ToastStack.h"
 
@@ -25,8 +26,9 @@ class Overlay
   public:
     void install(HookRegistry& hooks, std::filesystem::path icon_dir);
     void set_frame(OverlayFrame frame);
-    // Left Alt, only while our window has focus. Safe from any thread.
+    // The PlayerList key, only while our window has focus.
     bool list_key_held() const;
+    void set_list_key(const platform::KeyChord& key) { m_list_key = key; }
     void set_enabled(bool show_overlay, bool show_name_tags);
 
   private:
@@ -38,6 +40,7 @@ class Overlay
     OverlayFrame m_frame;
     bool m_show{true};
     bool m_show_tags{true};
+    platform::KeyChord m_list_key{0xA4}; // Left Alt
     bool m_installed{};
     RC::Unreal::FWeakObjectPtr m_hidden_by; // the HUD whose widgets F1 or photo mode hid
     RC::Unreal::FWeakObjectPtr m_font;

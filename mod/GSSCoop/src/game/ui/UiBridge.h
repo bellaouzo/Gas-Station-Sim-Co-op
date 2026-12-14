@@ -17,6 +17,13 @@
 namespace gsscoop::game
 {
 
+struct KeyRow
+{
+    std::string label;
+    std::string key;   // as GSSCoop.ini spells it
+    std::string clash; // who else uses it; empty when free
+};
+
 struct UiSnapshot
 {
     std::string status_line;
@@ -37,6 +44,9 @@ struct UiSnapshot
     core::NetCount net_out;
     std::vector<core::NetTypeStats> net_rows;
     std::uint64_t send_failures{};
+    std::vector<KeyRow> keys; // in platform::KeyAction order
+    int capturing_key{-1};    // the row waiting for a key, or -1
+    std::string keys_note;
 };
 
 namespace cmd
@@ -84,10 +94,21 @@ struct OpenLogs
 struct DumpState
 {
 };
+struct CaptureKey
+{
+    int action{}; // a platform::KeyAction
+};
+struct CancelCapture
+{
+};
+struct ResetKeys
+{
+};
 } // namespace cmd
 
 using UiCommand = std::variant<cmd::Host, cmd::Join, cmd::JoinCode, cmd::Leave, cmd::Invite, cmd::Kick, cmd::SetName,
-                               cmd::SetJoinAddress, cmd::SetRoomCode, cmd::SetTransport, cmd::OpenLogs, cmd::DumpState>;
+                               cmd::SetJoinAddress, cmd::SetRoomCode, cmd::SetTransport, cmd::OpenLogs, cmd::DumpState,
+                               cmd::CaptureKey, cmd::CancelCapture, cmd::ResetKeys>;
 
 class UiBridge
 {

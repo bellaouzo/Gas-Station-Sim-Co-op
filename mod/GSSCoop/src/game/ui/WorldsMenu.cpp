@@ -20,8 +20,6 @@ namespace
 using namespace RC::Unreal;
 
 constexpr float k_name_box_width = 420.f;
-constexpr float k_detail_indent = 16.f;
-constexpr float k_detail_gap = 6.f;
 
 constexpr const wchar_t* k_labels[] = {
     STR("More..."),
@@ -39,35 +37,9 @@ constexpr const wchar_t* k_labels[] = {
 
 static_assert(std::size(k_labels) == 11, "one label per WorldsMenu::Button");
 
-void show_text(UObject* block, const std::string& text)
-{
-    if (block)
-    {
-        set_text(block, platform::utf8_to_wide(text));
-        set_visible(block, !text.empty());
-    }
-}
-
 std::string joined(const std::string& first, const std::string& second)
 {
     return first.empty() ? second : second.empty() ? first : first + " " + second;
-}
-
-// Detail lines sit close under their button and a little in from it.
-void tuck_under(UObject* slot, UObject* template_button)
-{
-    UObject* template_slot = template_button ? field_object(template_button, STR("Slot")) : nullptr;
-    const auto* padding =
-        template_slot ? template_slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")) : nullptr;
-    if (!slot || !padding)
-    {
-        return;
-    }
-    const std::array<float, 4> tucked{(*padding)[0] + k_detail_indent, 0.f, (*padding)[2],
-                                      (*padding)[3] + k_detail_gap};
-    FunctionCall pad(slot, STR("SetPadding"));
-    pad.set("InPadding", tucked);
-    pad.invoke();
 }
 
 } // namespace

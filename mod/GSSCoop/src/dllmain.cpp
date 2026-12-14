@@ -42,6 +42,7 @@ class GSSCoopMod final : public RC::CppUserModBase
         const auto config_path = mod_dir / "config" / "GSSCoop.ini";
         auto config = platform::load_or_create_config(config_path);
         const bool host_tools = config.host_tools;
+        m_keys_line = platform::key_summary(config.keys);
         m_controller = std::make_unique<game::CoopController>(std::move(config), m_bridge);
         register_tab(STR("Co-op"), &GSSCoopMod::render_coop_tab);
         if (host_tools)
@@ -50,27 +51,6 @@ class GSSCoopMod final : public RC::CppUserModBase
             m_controller->attach_host_tools(m_tools_bridge);
             register_tab(STR("Host tools"), &GSSCoopMod::render_tools_tab);
         }
-
-        // keybinds fire on the UE4SS update thread, so just set request flags.
-        // The game owns F1, F5 (quick save), F7 (bug report) and F9 (quick load), and Windows owns F10.
-        register_keydown_event(RC::Input::Key::F6, [this] {
-            if (platform::own_window_has_focus())
-            {
-                m_controller->request_host_toggle();
-            }
-        });
-        register_keydown_event(RC::Input::Key::F8, [this] {
-            if (platform::own_window_has_focus())
-            {
-                m_controller->request_join_toggle();
-            }
-        });
-        register_keydown_event(RC::Input::Key::F6, {RC::Input::ModifierKey::SHIFT}, [this] {
-            if (platform::own_window_has_focus())
-            {
-                m_controller->request_state_dump();
-            }
-        });
     }
 
     ~GSSCoopMod() override
@@ -108,8 +88,7 @@ class GSSCoopMod final : public RC::CppUserModBase
                 }
             },
             {false, false, STR("GSSCoop"), STR("GameQuit")});
-        game::log_info("mod", std::string("GSSCoop ") + core::k_mod_version +
-                                  " loaded: F6 host, F8 join (press again to leave)");
+        game::log_info("mod", std::string("GSSCoop ") + core::k_mod_version + " loaded; keys: " + m_keys_line);
     }
 
   private:
@@ -180,6 +159,7 @@ class GSSCoopMod final : public RC::CppUserModBase
     game::CoopPanel m_panel{m_bridge};
     game::HostToolsBridge m_tools_bridge;
     std::optional<game::HostToolsPanel> m_tools_panel;
+    std::string m_keys_line;
     bool m_panel_threw{};
     bool m_tools_threw{};
     core::FaultCounter m_tick_threw;

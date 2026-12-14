@@ -17,6 +17,7 @@
 #include "game/session/SaveShare.h"
 #include "game/session/WorldJoin.h"
 #include "game/tools/HostTools.h"
+#include "game/ui/CoopKeys.h"
 #include "game/ui/MainMenuButtons.h"
 #include "game/ui/PauseGuard.h"
 #include "game/ui/SessionUi.h"
@@ -46,11 +47,6 @@ class CoopController
     // Turns on the Host tools tab's game side. bridge must outlive the controller.
     void attach_host_tools(HostToolsBridge& bridge);
 
-    // safe from any thread, applied on the next tick
-    void request_host_toggle() { m_host_requested = true; }
-    void request_join_toggle() { m_join_requested = true; }
-    void request_state_dump() { m_dump_requested = true; }
-
     // game thread only
     void tick();
     // Before the engine loads any map (menu, load game, reload). The old world is about to go.
@@ -67,6 +63,8 @@ class CoopController
     void request_action(core::ActionId action, core::NetId entity, core::Bytes args, core::ActionDone done);
 
   private:
+    // the co-op keys: presses become requests, and the overlay follows the PlayerList key
+    void handle_keys(double now);
     void handle_requests(double now);
     void handle_commands(double now);
     void handle_lobby(double now);
@@ -158,7 +156,8 @@ class CoopController
     SyncSystems m_sync{m_config}; // before m_hooks, like the next four: hook callbacks must outlive the hooks
     PauseGuard m_pause;
     SessionUi m_ui; // for the overlay's draw hook
-    MainMenuButtons m_menu;
+    CoopKeys m_keys{m_config.path, m_config.keys};
+    MainMenuButtons m_menu{m_keys};
     SaveShare m_save_share; // host
     IntroWatch m_intro;
     HookRegistry m_hooks;
