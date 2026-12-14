@@ -37,7 +37,8 @@ struct DeliveryTruckMsg
 
 inline constexpr std::uint8_t k_coming_products = 1;
 inline constexpr std::uint8_t k_coming_fuel = 2;
-inline constexpr std::uint8_t k_coming_kinds = 3;
+inline constexpr std::uint8_t k_coming_painting = 4; // the painters' truck (PC Services, station painting)
+inline constexpr std::uint8_t k_coming_kinds = 7;
 
 // The delivery vehicles in the host's AIManager.ComingVehicles, queued but not spawned yet, as k_coming_*
 // bits. Sent on every change and to joiners, for the clients' PC delivery status.

@@ -9,6 +9,7 @@
 #include "game/Notices.h"
 #include "game/PlayerActions.h"
 #include "game/shop/delivery/ComingVehicles.h"
+#include "game/shop/delivery/DeliveryShare.h"
 
 #include <format>
 #include <Unreal/UClass.hpp>
@@ -140,6 +141,12 @@ bool PaintingOrders::on_click(HookCall& call)
     {
         return false;
     }
+    if (m_delivery.showing_coming(core::k_coming_painting))
+    {
+        log_info(k_system, "the host's painters are on their way, as this PC shows; the game refuses this order "
+                           "itself");
+        return false;
+    }
     const auto cost = k_cost.get(call.self());
     const auto money = m_wallet.read(m_now);
     if (cost && money && *money < *cost)
@@ -157,22 +164,24 @@ void PaintingOrders::on_local_order()
     {
         return;
     }
-    log_info(k_system, "this game ordered the painters itself (gamepad); watching for its own truck");
+    log_info(k_system, "this game ran its own painting order (gamepad, or one it refuses); watching for its own "
+                       "truck");
     m_watch_until = m_now + k_watch_window;
 }
 
-// The game's order charges the wallet and then queues the truck in the same call, so the truck in this
-// game's queue means it was paid here. No truck spawns on a client; the host's comes.
+// The game's order charges the wallet and then queues the truck in the same call, so a truck in this
+// game's queue means it was paid here. No truck spawns on a client; the host's comes. The entry that
+// shows the host's painters on this PC is not ours to take.
 bool PaintingOrders::take_local_truck()
 {
     UObject* gs = first_live_of(L"GSSGameState");
     RawArray* queue = gs ? queue_of(gs) : nullptr;
-    const std::int32_t at = queue ? find_coming(*queue, k_truck) : -1;
-    if (at < 0)
+    const std::int32_t shown = m_delivery.showing_coming(core::k_coming_painting) ? 1 : 0;
+    if (!queue || count_coming(*queue, k_truck) <= shown)
     {
         return false;
     }
-    remove_coming(*queue, at);
+    remove_coming(*queue, find_coming(*queue, k_truck));
     log_info(k_system, "took this game's own painters' truck out of ComingVehicles; its payment already went to "
                        "the host, which orders the real one");
     return true;

@@ -274,9 +274,7 @@ void DeliveryShare::report_queue(SyncContext& ctx)
         return;
     }
     m_queued = queued;
-    log_info(k_system, std::format("delivery queue: products truck {}, fuel tanker {}",
-                                   queued & core::k_coming_products ? "queued" : "not queued",
-                                   queued & core::k_coming_fuel ? "queued" : "not queued"));
+    log_info(k_system, std::format("delivery queue: {}", core::queue_text(queued)));
     ctx.out.broadcast(core::DeliveryComingMsg{queued});
 }
 

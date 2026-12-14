@@ -64,9 +64,7 @@ void DeliveryShare::on_coming(const core::DeliveryComingMsg& msg)
     if (m_running && msg.queued != m_queued)
     {
         m_queued = msg.queued;
-        log_info(k_system, std::format("host's delivery queue: products truck {}, fuel tanker {}",
-                                       m_queued & core::k_coming_products ? "queued" : "not queued",
-                                       m_queued & core::k_coming_fuel ? "queued" : "not queued"));
+        log_info(k_system, std::format("host's delivery queue: {}", core::queue_text(m_queued)));
     }
 }
 

@@ -11,6 +11,7 @@ namespace
 {
 
 const std::string k_tanker = "/Game/Blueprints/Vehicles/OilTruck_BP.OilTruck_BP_C";
+const std::string k_painters = "/Game/DLC001_Customization/Blueprints/RepaintService/RepaintTruck_BP.RepaintTruck_BP_C";
 
 CustomerSpawnMsg driver(NetId id, NetId car, const std::string& vehicle_class)
 {
@@ -36,6 +37,7 @@ TEST(delivery_vehicle_by_short_name_or_path)
 {
     CHECK(delivery_vehicle("ProductsTruck_BP_C")->bit == k_coming_products);
     CHECK(delivery_vehicle(k_tanker)->bit == k_coming_fuel);
+    CHECK(delivery_vehicle(k_painters)->bit == k_coming_painting);
     CHECK(delivery_vehicle("/Game/Blueprints/Vehicles/00_Vehicle.00_Vehicle_C") == nullptr);
     CHECK(delivery_vehicle("") == nullptr);
 }
@@ -82,6 +84,20 @@ TEST(coming_kinds_shows_a_tanker_while_its_driver_delivers)
     CHECK(coming_kinds(0, trucks, roster, tasks) == 0);
 }
 
+TEST(coming_kinds_shows_the_painters_until_they_have_painted)
+{
+    DeliveryClient trucks;
+    CustomerRoster roster;
+    CustomerTasks tasks;
+    roster.on_spawn(driver(60, 61, k_painters));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == k_coming_painting);
+    tasks.apply(task(60, "GoToRepaintSpot_C"));
+    CHECK(coming_kinds(k_coming_fuel, trucks, roster, tasks) == (k_coming_fuel | k_coming_painting));
+    tasks.apply(task(60, "GoToHome_C"));
+    CHECK(coming_kinds(0, trucks, roster, tasks) == 0);
+    CHECK(coming_kinds(k_coming_painting, trucks, roster, tasks) == k_coming_painting); // the host queued another
+}
+
 TEST(coming_kinds_ignores_customer_cars_and_products_drivers)
 {
     DeliveryClient trucks;
@@ -112,5 +128,14 @@ TEST(delivery_coming_round_trips)
     const auto r = decode(encode(Message{DeliveryComingMsg{k_coming_fuel}}));
     const auto* m = r ? std::get_if<DeliveryComingMsg>(&*r) : nullptr;
     CHECK(m && m->queued == k_coming_fuel);
-    CHECK(!decode(encode(Message{DeliveryComingMsg{4}})).has_value());
+    const auto all = decode(encode(Message{DeliveryComingMsg{k_coming_kinds}}));
+    CHECK(all && std::get_if<DeliveryComingMsg>(&*all)->queued == k_coming_kinds);
+    CHECK(!decode(encode(Message{DeliveryComingMsg{8}})).has_value());
+}
+
+TEST(queue_text_names_every_kind)
+{
+    CHECK(queue_text(0) == "products truck not queued, fuel tanker not queued, painters' truck not queued");
+    CHECK(queue_text(k_coming_fuel | k_coming_painting) ==
+          "products truck not queued, fuel tanker queued, painters' truck queued");
 }

@@ -20,12 +20,15 @@ constexpr const char* k_system = "delivery";
 struct KindDef
 {
     const char* path;
-    const char* what;
+    bool sweep;
 };
 
+// The client's own painting order leaves its truck in this queue; PaintingOrders takes that one out and
+// has the host order the real truck, so it isn't swept here.
 constexpr KindDef k_defs[] = {
-    {"/Game/Blueprints/Vehicles/ProductsTruck_BP.ProductsTruck_BP_C", "products truck"},
-    {"/Game/Blueprints/Vehicles/OilTruck_BP.OilTruck_BP_C", "fuel tanker"},
+    {"/Game/Blueprints/Vehicles/ProductsTruck_BP.ProductsTruck_BP_C", true},
+    {"/Game/Blueprints/Vehicles/OilTruck_BP.OilTruck_BP_C", true},
+    {"/Game/DLC001_Customization/Blueprints/RepaintService/RepaintTruck_BP.RepaintTruck_BP_C", false},
 };
 static_assert(std::size(k_defs) == core::k_delivery_vehicles.size());
 
@@ -38,8 +41,9 @@ DeliveryStatusShow::DeliveryStatusShow()
         Kind& k = m_kinds[i];
         k.bit = core::k_delivery_vehicles[i].bit;
         k.path = k_defs[i].path;
+        k.sweep = k_defs[i].sweep;
         k.name = widen(core::k_delivery_vehicles[i].vehicle_class);
-        k.what = k_defs[i].what;
+        k.what = core::k_delivery_vehicles[i].what;
     }
 }
 
@@ -123,6 +127,10 @@ void DeliveryStatusShow::apply_kind(Kind& k, RawArray& arr, bool want)
 // The replica truck's own graph and this game's own order may add the class too.
 void DeliveryStatusShow::remove_stale(Kind& k, RawArray& arr)
 {
+    if (!k.sweep)
+    {
+        return;
+    }
     const std::int32_t keep = k.shown ? 1 : 0;
     std::int32_t removed = 0;
     for (std::int32_t n = count_coming(arr, k.name); n > keep; --n)
@@ -158,6 +166,18 @@ void DeliveryStatusShow::clear(UObject* game_state)
         }
     }
     m_told_unreadable = false;
+}
+
+bool DeliveryStatusShow::showing(std::uint8_t bit) const
+{
+    for (const Kind& k : m_kinds)
+    {
+        if (k.bit == bit)
+        {
+            return k.shown;
+        }
+    }
+    return false;
 }
 
 std::uint8_t queued_kinds(UObject* game_state)

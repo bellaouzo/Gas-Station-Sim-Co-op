@@ -16,6 +16,7 @@
 namespace gsscoop::game
 {
 
+class DeliveryShare;
 class HookCall;
 class Notices;
 class PlayerActions;
@@ -23,7 +24,10 @@ class PlayerActions;
 class PaintingOrders final : public SyncSystem
 {
   public:
-    PaintingOrders(PlayerActions& actions, Notices& notices) : m_actions(actions), m_notices(notices) {}
+    PaintingOrders(PlayerActions& actions, Notices& notices, const DeliveryShare& delivery)
+        : m_actions(actions), m_notices(notices), m_delivery(delivery)
+    {
+    }
 
     void install(HookRegistry& hooks) override;
     void start(SyncContext& ctx) override;
@@ -33,7 +37,7 @@ class PaintingOrders final : public SyncSystem
 
   private:
     bool on_click(HookCall& call);          // client
-    void on_local_order();                  // client: the gamepad's order, which ran in this game
+    void on_local_order();                  // client: an order that ran in this game (gamepad, or refused)
     bool take_local_truck();                // client
     void send(SyncContext& ctx, bool paid); // client
     core::ActionReply on_request(core::PlayerId from, std::span<const std::uint8_t> args); // host
@@ -41,6 +45,7 @@ class PaintingOrders final : public SyncSystem
 
     PlayerActions& m_actions;
     Notices& m_notices;
+    const DeliveryShare& m_delivery;
     ReplicaSpawner m_loader;
     Wallet m_wallet;
     core::PaintingAsk m_ask;
