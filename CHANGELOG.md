@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - **Version on screen.** The GSSCoop version shows in the bottom left corner of the main menu (above the game's own version) and the pause menu, with "update available" when a newer release is out. The player list (Left Alt) shows it in its footer.
+- **Crash reports.** `collect-logs.ps1` now also takes the newest UE4SS crash dump and `mods.txt`, and writes `build.txt` naming the installed GSSCoop and UE4SS builds. It replaces your Windows account folder with `%USERPROFILE%` in text files and drops the machine and account IDs from the crash context. `docs/CRASHES.md` explains how crash reports are read.
+
+### Changed
+
+- **Release symbols.** `package.ps1` also writes `GSSCoop-<version>-symbols.zip` with the matching DLL and PDB, for reading crash dumps; the player zip is unchanged. The DLL no longer contains the folder it was built in.
 
 ## [0.6.0-beta] - 2026-12-14
 

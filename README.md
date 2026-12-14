@@ -282,7 +282,7 @@ When a join is refused because the versions differ, the message says which side 
 
 ### Reporting a problem
 
-Your GSSCoop version is in the bottom left of the main and pause menus, and in the player list footer (Left Alt). Put it in the report.
+Your GSSCoop version is in the bottom left of the main and pause menus, and in the player list footer (Left Alt). Put it in the report. If the game crashed, run `collect-logs.ps1` before starting the game again, so the zip includes the crash dump.
 
 1. If something is out of step (shelf stock, for example), press **Shift+F6** on every machine while it's wrong.
 2. Right-click `ue4ss\Mods\GSSCoop\collect-logs.ps1` and choose *Run with PowerShell*. It puts `gsscoop-logs-<date>.zip` on your Desktop.
@@ -307,6 +307,7 @@ GSSCoop is a C++ UE4SS mod with its own host-authoritative sync layer over ENet 
 | Doc | What's in it |
 |---|---|
 | [BUILDING.md](docs/BUILDING.md) | Tools, submodules, building, testing two instances, checks and packaging. |
+| [CRASHES.md](docs/CRASHES.md) | Reading crash reports and dumps from players. |
 | [RESEARCH-TOOLS.md](docs/RESEARCH-TOOLS.md) | UE4SS dumps, FModel, GSSTracer and CoopProbe for finding out how the game works. |
 | [GAME-UPDATE.md](docs/GAME-UPDATE.md) | What to check and update when Steam updates the game. |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the mod is put together. |

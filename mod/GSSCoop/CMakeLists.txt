@@ -497,6 +497,8 @@ foreach(_coop_target ${TARGET} ${TARGET}Fast)
         "${PROJECT_SOURCE_DIR}/external/enet/include"
     )
     target_link_libraries(${_coop_target} PUBLIC UE4SS PRIVATE GSSCommon enet winhttp bcrypt)
+    # Store only the PDB's file name in the DLL, not the folder it was built in.
+    target_link_options(${_coop_target} PRIVATE "/PDBALTPATH:%_PDB%")
 
     # UObject.hpp costs seconds per file, so precompile it with the headers nearly every file uses.
     # Protocol.h stays out: only the few files that need the whole Message variant include it.
