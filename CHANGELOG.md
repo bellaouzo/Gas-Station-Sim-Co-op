@@ -8,6 +8,7 @@ Protocol 48: every player needs the same build.
 
 ### Added
 
+- **Card shop.** A client's collectible card purchase on the PC goes through the host: paid once from the shared wallet, kept in the player's record and back after a rejoin. Card purchases no longer clash with a host delivery truck on the road.
 - **Broom pushes.** Trash a broom pushes slides to the same spot for every player.
 - **Version on screen.** The GSSCoop version shows in the bottom left corner of the main menu (above the game's own version) and the pause menu, with "update available" when a newer release is out. The player list (Left Alt) shows it in its footer.
 - **Untested game build warning.** The log and the Co-op tab say when the game build isn't the one this GSSCoop was tested on, and the host logs when it turns a player away for a different game build.
@@ -18,6 +19,7 @@ Protocol 48: every player needs the same build.
 
 - **Release symbols.** `package.ps1` also writes `GSSCoop-<version>-symbols.zip` with the matching DLL and PDB, for reading crash dumps; the player zip is unchanged. The DLL no longer contains the folder it was built in.
 - **Car wash hook.** The car wash brush hook finds the game's code by a byte pattern instead of a fixed address, so it survives game updates that only move code. If the pattern doesn't match exactly once, the hook stays off with one log line.
+- **Layout checks.** Customers, puppets, buildings, doors and levers, events, vehicle wheels and the fuel tank check the game fields they use when a session starts, so a game update that changes one turns that part off with a log line instead of misbehaving.
 - **Join timers.** The joining client's give-up timers (no answer, stalled download, host silent during its intro, intro too long) are now tested over a lagged link.
 
 ### Fixed

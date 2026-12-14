@@ -140,7 +140,7 @@ Current as of protocol 48. Everything is on by default; see [Switches](#switches
 - **Loans:** take or pay one back on any PC. The deadline runs on the host, and the loan biker's visit plays for everyone.
 - **Stats:** the station's totals and PC charts are the host's, and every player's sales and orders count in them. Your own checkouts and fills count in your own stats and achievements, and toward the host's challenges.
 - **Trunks:** each trunk is looted once, by whoever gets there first. A failed lockpick sets off the alarm for everyone.
-- **Collectible cards:** each of the five cards hidden around the map can be found once per world. Whoever picks it up keeps it in their own collection, and it disappears for everyone.
+- **Collectible cards:** each of the five cards hidden around the map can be found once per world. Whoever picks it up keeps it in their own collection, and it disappears for everyone. Cards a client buys in the PC card shop are paid once from the shared wallet and kept when they rejoin.
 - **Events:** sandstorms, tourist buses, Dennis the graffiti artist, Elvis's night walk and the warehouse thief come from the host's game. When the thief robs the warehouse, every player sees the same note of what he took.
 - **Lottery machine:** one round at a time; anyone can press its buttons, and the stake and payout happen once.
 - **Workers:** the host's workers show on every machine, and any player can hire and manage them from the PC.
@@ -193,7 +193,6 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 
 - **Sticker designs bought in a session:** a design a client buys is unlocked only on that client and isn't kept in the host's world.
 - **The airport fuel tank** and its orders.
-- **Buying and selling collectible cards** on the PC.
 - **Clients' stats and achievements in saves.** Each player's spot, tools and trunk cards are kept with the host's world, but personal stats and achievements stay on each player's own PC. A pallet you were carrying isn't given back; its goods go to the warehouse.
 - **Towy (DLC).** Only the seat and the pose sync, untested. DLC content in general isn't synced.
 
