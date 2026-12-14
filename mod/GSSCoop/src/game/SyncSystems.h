@@ -10,6 +10,7 @@
 #include "game/building/BuildingShare.h"
 #include "game/building/PlacementShare.h"
 #include "game/building/QueuePointShare.h"
+#include "game/building/RegisterStyleShare.h"
 #include "game/building/RoofFloorShare.h"
 #include "game/building/ToggleShare.h"
 #include "game/building/WallPaintShare.h"
@@ -227,6 +228,7 @@ class SyncSystems
     WallSwapShare m_wall_parts{m_actions};
     RoofFloorShare m_roof_floors{m_actions};
     QueuePointShare m_queue_points{m_actions};
+    RegisterStyleShare m_register_styles{m_actions};
     QuestShare m_quests{{&m_money, &m_shelves}};
     StoryShare m_story{m_customers};
     ChallengeShare m_challenges;

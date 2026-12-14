@@ -157,6 +157,7 @@ add_library(${TARGET} SHARED
     src/game/building/BuildingFollow.cpp
     src/game/building/Buildings.cpp
     src/game/building/BuildingShare.cpp
+    src/game/building/CashDeskStyle.cpp
     src/game/building/HammerEdits.cpp
     src/game/building/Decorations.cpp
     src/game/building/LevelStreams.cpp
@@ -168,6 +169,7 @@ add_library(${TARGET} SHARED
     src/game/building/PurchaseEvents.cpp
     src/game/building/QueueArrows.cpp
     src/game/building/QueuePointShare.cpp
+    src/game/building/RegisterStyleShare.cpp
     src/game/building/RoofFloorShare.cpp
     src/game/building/StationPower.cpp
     src/game/building/ToggleShare.cpp

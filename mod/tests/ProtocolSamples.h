@@ -338,6 +338,8 @@ inline std::vector<core::Message> every_message()
         RoofLevelMsg{"Roof_GableWood_Mat14_Level_3"},
         FloorMaterialMsg{1, "/DLC001_Customization/Materials/MI_Floor_Tiles_02.MI_Floor_Tiles_02"},
         QueuePointsMsg{7, {QueuePoint{pos, rot}, QueuePoint{{pos.x + 120.f, pos.y, pos.z}, rot}}},
+        RegisterStyleMsg{7, RegisterStyle{2, 0.f, 0.602431f, 0.369977f, 1.f}},
+        RegisterStyleMsg{8, RegisterStyle{}},
         UnlockTagsMsg{
             {{"UnlockableGameplayStuff.CarWash", k_stuff_unlocked}},
             {{"UI.UnlockableWidgets.Tabs.Employees", k_ui_unlocked}, {"UI.UnlockableWidgets.Tabs.VIP", k_ui_hidden}}},
