@@ -12,6 +12,12 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - **Release symbols.** `package.ps1` also writes `GSSCoop-<version>-symbols.zip` with the matching DLL and PDB, for reading crash dumps; the player zip is unchanged. The DLL no longer contains the folder it was built in.
+- **Join timers.** The joining client's give-up timers (no answer, stalled download, host silent during its intro, intro too long) are now tested over a lagged link.
+
+### Fixed
+
+- **Slow host saves.** A host that took a long time to save before sending its world could drop the joiner; the host's stall clock now starts when the save is sent.
+- **Long intros.** The 240 s limit on a host's new-game intro no longer cuts off a download that is already under way.
 
 ## [0.6.0-beta] - 2026-12-14
 
