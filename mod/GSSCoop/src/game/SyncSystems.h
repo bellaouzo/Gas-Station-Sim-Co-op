@@ -58,6 +58,7 @@
 #include "game/Notices.h"
 #include "game/players/GestureShare.h"
 #include "game/players/PuppetManager.h"
+#include "game/players/StyleShare.h"
 #include "game/quests/ChallengeShare.h"
 #include "game/quests/KeyBuyShare.h"
 #include "game/quests/KeyPickupShare.h"
@@ -212,6 +213,7 @@ class SyncSystems
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
     GestureShare m_gestures{m_puppets, m_watch};
+    StyleShare m_styles{m_config, m_puppets};
     // Only keeps m_trunks and m_collectibles, made further down.
     PlayerRecords m_records{m_actions, m_puppets, m_items, m_tools, m_trunks, m_collectibles};
     CustomerShare m_customers;

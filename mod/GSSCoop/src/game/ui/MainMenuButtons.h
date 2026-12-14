@@ -1,13 +1,14 @@
 #pragma once
-// Adds "Host co-op", "Join co-op" and "Co-op keys" to the game's main menu. Host co-op opens the co-op worlds
-// screen (WorldsMenu); Join co-op opens a choice in the same list: Steam friend or room code, and a text box for
-// the code. Co-op keys opens the keys screen (KeysMenu). While any of these is open the game's own buttons are
-// collapsed and a dark panel sits behind the column.
-// Below them a status line shows a join in progress or the last problem, since the HUD isn't drawn here.
-// They are rebuilt every time the menu is, since they die with the menu map. Game thread only.
+// Adds "Host co-op", "Join co-op", "Co-op keys" and "Co-op look" to the game's main menu. Host co-op opens the co-op
+// worlds screen (WorldsMenu); Join co-op opens a choice in the same list: Steam friend or room code, and a text box for
+// the code. Co-op keys opens the keys screen (KeysMenu), and Co-op look the colour and character (LookMenu). While any
+// of these is open the game's own buttons are collapsed and a dark panel sits behind the column. Below them a status
+// line shows a join in progress or the last problem, since the HUD isn't drawn here. They are rebuilt every time the
+// menu is, since they die with the menu map. Game thread only.
 #include "core/session/CoopWorld.h"
 #include "core/UiState.h"
 #include "KeysMenu.h"
+#include "LookMenu.h"
 #include "MenuStyle.h"
 #include "MenuWidgets.h"
 #include "WorldsMenu.h"
@@ -34,7 +35,7 @@ class HookRegistry;
 class MainMenuButtons
 {
   public:
-    explicit MainMenuButtons(CoopKeys& keys) : m_keys(keys), m_keys_menu(keys) {}
+    MainMenuButtons(CoopKeys& keys, platform::Config& config) : m_keys(keys), m_keys_menu(keys), m_look_menu(config) {}
 
     enum class Click
     {
@@ -90,6 +91,7 @@ class MainMenuButtons
         Join,
         Code,
         Keys,
+        Look,
         Busy,
     };
 
@@ -98,6 +100,7 @@ class MainMenuButtons
         HostMenu,
         JoinMenu,
         OpenKeys,
+        OpenLook,
         JoinFriend,
         JoinCode,
         CodeOk,
@@ -130,6 +133,8 @@ class MainMenuButtons
     CoopKeys& m_keys;
     KeysMenu m_keys_menu;
     bool m_keys_built{};
+    LookMenu m_look_menu;
+    bool m_look_built{};
     std::vector<RC::Unreal::FWeakObjectPtr> m_ours; // every widget the mod added to the menu
     std::vector<HiddenWidget> m_hidden;
     StatusLine m_status_line;

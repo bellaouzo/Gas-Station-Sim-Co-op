@@ -35,6 +35,8 @@ struct UiSnapshot
     std::vector<core::PlayerView> players;
     std::vector<std::string> toasts;
     std::string player_name;
+    std::string colour;    // Colour in GSSCoop.ini, as written
+    std::string character; // Character in GSSCoop.ini, as written
     std::string join_address;
     std::string room_code;
     std::string transport; // Auto, Steam or Direct, as in the ini
@@ -76,6 +78,14 @@ struct SetName
 {
     std::string name;
 };
+struct SetColour
+{
+    std::string name;
+};
+struct SetCharacter
+{
+    std::string name;
+};
 struct SetJoinAddress
 {
     std::string address;
@@ -106,9 +116,10 @@ struct ResetKeys
 };
 } // namespace cmd
 
-using UiCommand = std::variant<cmd::Host, cmd::Join, cmd::JoinCode, cmd::Leave, cmd::Invite, cmd::Kick, cmd::SetName,
-                               cmd::SetJoinAddress, cmd::SetRoomCode, cmd::SetTransport, cmd::OpenLogs, cmd::DumpState,
-                               cmd::CaptureKey, cmd::CancelCapture, cmd::ResetKeys>;
+using UiCommand =
+    std::variant<cmd::Host, cmd::Join, cmd::JoinCode, cmd::Leave, cmd::Invite, cmd::Kick, cmd::SetName, cmd::SetColour,
+                 cmd::SetCharacter, cmd::SetJoinAddress, cmd::SetRoomCode, cmd::SetTransport, cmd::OpenLogs,
+                 cmd::DumpState, cmd::CaptureKey, cmd::CancelCapture, cmd::ResetKeys>;
 
 class UiBridge
 {

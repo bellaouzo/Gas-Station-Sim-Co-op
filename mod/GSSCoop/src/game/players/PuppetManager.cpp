@@ -1,12 +1,14 @@
 #include "PuppetManager.h"
 
 #include "core/protocol/CustomerMessages.h"
+#include "core/sync/PlayerStyles.h"
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "PuppetTint.h"
 
 #include <algorithm>
 #include <cmath>
@@ -120,6 +122,33 @@ std::optional<core::Pose> PuppetManager::newest(core::PlayerId id) const
 {
     const auto it = m_puppets.find(id);
     return it == m_puppets.end() ? std::nullopt : it->second.interp.newest();
+}
+
+void PuppetManager::set_style(core::PlayerId id, std::uint8_t body, std::optional<std::uint32_t> tint)
+{
+    const auto it = m_puppets.find(id);
+    if (it == m_puppets.end())
+    {
+        return;
+    }
+    Puppet& p = it->second;
+    if (p.body != body)
+    {
+        p.body = body;
+        if (!p.look.empty())
+        {
+            log_info("game", std::format("player {} '{}' changed character to {}", id, p.name, core::body_name(body)));
+            stand(p);
+            destroy_actor(p.actor);
+            p.look.clear();
+            p.next_spawn_attempt = 0.0;
+        }
+    }
+    if (p.tint != tint)
+    {
+        p.tint = tint;
+        p.tinted = false;
+    }
 }
 
 void PuppetManager::face(core::PlayerId id, std::optional<core::Vec3> target)
@@ -347,6 +376,10 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
                 continue;
             }
         }
+        if (!p.tinted)
+        {
+            apply_tint(actor, id, p);
+        }
         if (update_seat(actor, id, p))
         {
             p.collision.off(actor);
@@ -385,7 +418,7 @@ UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Pupp
 {
     if (p.look.empty())
     {
-        p.look = m_looks.for_player(id, m_spawner, now);
+        p.look = pick_look(id, p, now);
         if (p.look.empty())
         {
             return nullptr; // the game's AI manager isn't there yet
@@ -409,9 +442,41 @@ UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Pupp
     p.sitting = false;
     p.seated = PuppetSeat{};
     p.seat_failed = RC::Unreal::FWeakObjectPtr();
+    p.tinted = false;
     log_info("game",
              std::format("spawned puppet for '{}' ({})", p.name, p.character ? short_class_name(p.look) : "cube"));
     return actor;
+}
+
+std::string PuppetManager::pick_look(core::PlayerId id, const Puppet& p, double now)
+{
+    if (std::string chosen = m_looks.chosen(p.body, m_spawner, now); !chosen.empty())
+    {
+        return chosen;
+    }
+    std::string look = m_looks.for_player(id, m_spawner, now);
+    if (p.body != core::k_style_auto && !look.empty())
+    {
+        log_warn("game", std::format("player {} chose {}, which isn't loaded or is an NPC's here; showing {}", id,
+                                     core::body_name(p.body), short_class_name(look)));
+    }
+    return look;
+}
+
+void PuppetManager::apply_tint(UObject* actor, core::PlayerId id, Puppet& p)
+{
+    p.tinted = true;
+    if (!p.tint || !p.character)
+    {
+        return;
+    }
+    const std::size_t slots = tint_puppet(actor, p.look, *p.tint);
+    if (slots == 0)
+    {
+        log_info("game", std::format("player {}'s character {} keeps its own colours", id, short_class_name(p.look)));
+        return;
+    }
+    log_info("game", std::format("player {}'s top is now {:06X} ({} material slots)", id, *p.tint, slots));
 }
 
 UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, Puppet& p, const core::Pose& pose)

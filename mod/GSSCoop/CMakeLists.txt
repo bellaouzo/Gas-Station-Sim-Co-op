@@ -95,6 +95,7 @@ add_library(${TARGET} SHARED
     src/core/sync/NozzleTable.cpp
     src/core/sync/PlacementSync.cpp
     src/core/sync/PlayerDecalSync.cpp
+    src/core/sync/PlayerStyles.cpp
     src/core/sync/PurchaseRefusal.cpp
     src/core/sync/PuppetLookPick.cpp
     src/core/sync/QuestSync.cpp
@@ -328,6 +329,8 @@ add_library(${TARGET} SHARED
     src/game/players/PuppetLooks.cpp
     src/game/players/PuppetManager.cpp
     src/game/players/PuppetSeat.cpp
+    src/game/players/PuppetTint.cpp
+    src/game/players/StyleShare.cpp
 
     src/game/quests/ChallengeShare.cpp
     src/game/quests/Challenges.cpp
@@ -428,6 +431,7 @@ add_library(${TARGET} SHARED
     src/game/ui/HostToolsSide.cpp
     src/game/ui/HostToolsStyle.cpp
     src/game/ui/KeysMenu.cpp
+    src/game/ui/LookMenu.cpp
     src/game/ui/MainMenuButtons.cpp
     src/game/ui/MenuStyle.cpp
     src/game/ui/MenuWidgets.cpp
@@ -437,6 +441,7 @@ add_library(${TARGET} SHARED
 
     src/game/ui/hud/HudCanvas.cpp
     src/game/ui/hud/HudIcons.cpp
+    src/game/ui/hud/HudStyle.cpp
     src/game/ui/hud/NameTags.cpp
     src/game/ui/hud/Overlay.cpp
     src/game/ui/hud/PlayerList.cpp

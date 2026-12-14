@@ -16,6 +16,8 @@ struct Config
     std::filesystem::path path; // where it was read from, for saving changes made in game
     // [Player]
     std::string player_name{"Player"};
+    std::string colour{"Auto"};    // Colour: Auto or a name from core::k_palette, kept as written
+    std::string character{"Auto"}; // Character: Auto or a name from core::k_bodies, kept as written
     // [Connection]
     std::string transport{"Auto"};         // Method: Auto, Steam or Direct
     std::string join_address{"127.0.0.1"}; // HostAddress

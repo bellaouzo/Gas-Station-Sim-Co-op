@@ -51,11 +51,18 @@ constexpr const char* k_back_hook =
 constexpr const wchar_t* k_base_map_path = STR("/Game/DriveableCar_basic/Maps/DemoMapka");
 
 constexpr const wchar_t* k_labels[] = {
-    STR("Host co-op"), STR("Join co-op"), STR("Co-op keys"), STR("Join a Steam friend"), STR("Join with a room code"),
-    STR("Join"),       STR("Back"),       STR("Cancel"),
+    STR("Host co-op"),
+    STR("Join co-op"),
+    STR("Co-op keys"),
+    STR("Co-op look"),
+    STR("Join a Steam friend"),
+    STR("Join with a room code"),
+    STR("Join"),
+    STR("Back"),
+    STR("Cancel"),
 };
 
-static_assert(std::size(k_labels) == 8, "one label per MainMenuButtons::Item");
+static_assert(std::size(k_labels) == 9, "one label per MainMenuButtons::Item");
 
 // The menu blueprint's own WidgetTree also holds a MainMenuOverviewWidgetBP, a template with no buttons.
 // Only the live menu has its button fields filled in.
@@ -102,9 +109,9 @@ void MainMenuButtons::on_button_event(UObject* button)
             return;
         }
     }
-    if (!m_worlds.on_button_event(button))
+    if (!m_worlds.on_button_event(button) && !m_keys_menu.on_button_event(button))
     {
-        m_keys_menu.on_button_event(button);
+        m_look_menu.on_button_event(button);
     }
 }
 
@@ -137,6 +144,10 @@ MainMenuButtons::Choice MainMenuButtons::tick(double now)
         take_worlds_choice();
     }
     if (m_page == Page::Keys && m_keys_menu.tick(now))
+    {
+        show(Page::Main);
+    }
+    if (m_page == Page::Look && m_look_menu.tick())
     {
         show(Page::Main);
     }
@@ -208,6 +219,10 @@ void MainMenuButtons::press(Item item)
         show(Page::Keys);
         m_keys_menu.open();
         break;
+    case OpenLook:
+        show(Page::Look);
+        m_look_menu.open();
+        break;
     case JoinFriend:
         m_choice.click = Click::JoinFriend;
         show(Page::Main);
@@ -244,11 +259,13 @@ void MainMenuButtons::press(Item item)
 void MainMenuButtons::show(Page page)
 {
     m_page = page;
-    const bool co_op_page = page == Page::Worlds || page == Page::Keys || page == Page::Join || page == Page::Code;
+    const bool co_op_page =
+        page == Page::Worlds || page == Page::Keys || page == Page::Look || page == Page::Join || page == Page::Code;
     const auto on = [&](Item item, bool visible) { set_visible(m_items[item].Get(), visible); };
     on(HostMenu, page == Page::Main);
     on(JoinMenu, page == Page::Main);
     on(OpenKeys, page == Page::Main && m_keys_built);
+    on(OpenLook, page == Page::Main && m_look_built);
     on(JoinFriend, page == Page::Join);
     on(JoinCode, page == Page::Join);
     on(CodeOk, page == Page::Code);
@@ -265,6 +282,10 @@ void MainMenuButtons::show(Page page)
     if (page != Page::Keys && m_keys_menu.is_open())
     {
         m_keys_menu.close();
+    }
+    if (page != Page::Look && m_look_menu.is_open())
+    {
+        m_look_menu.close();
     }
     hide_game_buttons(co_op_page);
     show_panel(co_op_page);
@@ -286,7 +307,8 @@ void MainMenuButtons::focus_page()
         break;
     case Page::Worlds:
     case Page::Keys:
-        break; // WorldsMenu and KeysMenu focus their own pages
+    case Page::Look:
+        break; // WorldsMenu, KeysMenu and LookMenu focus their own pages
     case Page::Join:
         set_keyboard_focus(m_items[JoinFriend].Get());
         break;
@@ -372,6 +394,8 @@ void MainMenuButtons::forget()
     m_worlds_built = false;
     m_keys_menu.forget();
     m_keys_built = false;
+    m_look_menu.forget();
+    m_look_built = false;
     m_ours.clear();
     m_hidden.clear();
     m_status_line = {};
@@ -444,6 +468,7 @@ bool MainMenuButtons::attach(UObject* overview)
         log_warn("menu", "Host co-op hosts your latest save instead of opening the co-op worlds screen");
     }
     m_keys_built = m_keys_menu.build(overview, added);
+    m_look_built = m_look_menu.build(overview, added);
     place_after(box, templ, added);
     m_overview = FWeakObjectPtr(overview);
     for (UObject* widget : added)
@@ -460,8 +485,8 @@ bool MainMenuButtons::attach(UObject* overview)
     {
         log_warn("menu", "no text box for room codes on the main menu; join by code from the Co-op tab");
     }
-    log_info("menu", m_keys_built ? "added Host co-op, Join co-op and Co-op keys to the main menu"
-                                  : "added Host co-op and Join co-op to the main menu");
+    log_info("menu", std::string("added Host co-op, Join co-op") + (m_keys_built ? ", Co-op keys" : "") +
+                         (m_look_built ? ", Co-op look" : "") + " to the main menu");
     log_info("menu", "co-op screens: " + describe_menu_style(templ));
     return true;
 }
