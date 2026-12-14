@@ -104,6 +104,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_fuel_valve, [](const Config& c) { return c.share_fuel_tank && c.share_customers; }, false},
         // A client's own tanker is skipped with shared customers, so its fuel orders go to the host's.
         {&m_fuel_orders, [](const Config& c) { return c.share_fuel_tank && c.share_customers; }, false},
+        // Before the locks: both skip the interact key, and the first that does decides.
+        {&m_rides, [](const Config& c) { return c.share_vehicles; }, false},
         {&m_locks, [](const Config& c) { return c.lock_stations; }, false},
         {&m_nozzles, [](const Config& c) { return c.sync_players; }, false},
         {&m_wash_pistols, [](const Config& c) { return c.sync_players; }, false},

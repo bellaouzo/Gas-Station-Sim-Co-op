@@ -126,6 +126,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ToggleSync.cpp
     src/core/sync/LotterySync.cpp
     src/core/sync/PopularitySync.cpp
+    src/core/sync/RideSeats.cpp
     src/core/sync/BodyAnimPick.cpp
     src/core/sync/Gestures.cpp
     src/core/sync/Markers.cpp
@@ -358,6 +359,7 @@ add_library(${TARGET} SHARED
     src/game/players/PuppetManager.cpp
     src/game/players/PuppetSeat.cpp
     src/game/players/PuppetTint.cpp
+    src/game/players/Riding.cpp
     src/game/players/StyleShare.cpp
 
     src/game/quests/ChallengeShare.cpp
@@ -487,6 +489,7 @@ add_library(${TARGET} SHARED
     src/game/vehicles/DuneShare.cpp
     src/game/vehicles/EngineLooks.cpp
     src/game/vehicles/PlayerVehicles.cpp
+    src/game/vehicles/RideShare.cpp
     src/game/vehicles/VehicleEffects.cpp
     src/game/vehicles/VehicleFuelShare.cpp
     src/game/vehicles/VehicleShare.cpp

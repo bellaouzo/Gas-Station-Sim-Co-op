@@ -192,6 +192,15 @@ void PuppetManager::seat(core::PlayerId id, UObject* vehicle)
     }
 }
 
+void PuppetManager::ride(core::PlayerId id, UObject* vehicle, const core::Vec3& spot)
+{
+    if (auto it = m_puppets.find(id); it != m_puppets.end())
+    {
+        it->second.ride_wanted = vehicle ? RC::Unreal::FWeakObjectPtr(vehicle) : RC::Unreal::FWeakObjectPtr();
+        it->second.ride_spot = spot;
+    }
+}
+
 void PuppetManager::update_collision(UObject* actor, core::PlayerId id, Puppet& p, const core::Vec3& at,
                                      const std::optional<core::Capsule>& player)
 {
@@ -214,6 +223,27 @@ void PuppetManager::stand(Puppet& p)
         stand_up(p.actor.Get(), p.seated);
         p.sitting = false;
     }
+}
+
+bool PuppetManager::update_ride(UObject* actor, core::PlayerId id, Puppet& p)
+{
+    UObject* want = p.character && !p.seat_wanted.Get() ? p.ride_wanted.Get() : nullptr;
+    const core::Vec3& spot = p.ride_spot;
+    const bool moved = p.riding.spot.x != spot.x || p.riding.spot.y != spot.y || p.riding.spot.z != spot.z;
+    if (p.riding.on() && (!want || p.riding.vehicle.Get() != want || moved))
+    {
+        get_off(p.riding, std::nullopt);
+        p.last_time = -1.0;
+        log_info("game", std::format("player {} got off; their character walks again", id));
+    }
+    if (want && !p.riding.on() && p.ride_failed.Get() != want)
+    {
+        const bool on = get_on(actor, want, spot, true, p.riding);
+        p.ride_failed = on ? RC::Unreal::FWeakObjectPtr() : RC::Unreal::FWeakObjectPtr(want);
+        log_info("game", std::format("player {} rides along on {}{}", id, narrow(want->GetName()),
+                                     on ? "" : "; could not put their character on it"));
+    }
+    return p.riding.on();
 }
 
 bool PuppetManager::update_seat(UObject* actor, core::PlayerId id, Puppet& p)
@@ -388,6 +418,11 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
         {
             apply_tint(actor, id, p);
         }
+        if (update_ride(actor, id, p))
+        {
+            p.collision.off(actor);
+            continue;
+        }
         if (update_seat(actor, id, p))
         {
             p.collision.off(actor);
@@ -450,6 +485,8 @@ UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Pupp
     p.sitting = false;
     p.seated = PuppetSeat{};
     p.seat_failed = RC::Unreal::FWeakObjectPtr();
+    p.riding = Riding{};
+    p.ride_failed = RC::Unreal::FWeakObjectPtr();
     p.tinted = false;
     log_info("game",
              std::format("spawned puppet for '{}' ({})", p.name, p.character ? short_class_name(p.look) : "cube"));

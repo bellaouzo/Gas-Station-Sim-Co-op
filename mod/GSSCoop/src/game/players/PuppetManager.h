@@ -10,6 +10,7 @@
 #include "game/players/PuppetCollision.h"
 #include "game/players/PuppetLooks.h"
 #include "game/players/PuppetSeat.h"
+#include "game/players/Riding.h"
 #include "game/ui/hud/HudFrame.h"
 
 #include <cstdint>
@@ -50,6 +51,9 @@ class PuppetManager
     // While the player drives vehicle, hides the puppet in its seat and shows the vehicle's own driver; null
     // stands it up again where the player's transform says.
     void seat(core::PlayerId id, RC::Unreal::UObject* vehicle);
+    // While the player rides along on a vehicle someone else drives, carries the puppet on it with its feet at
+    // spot (the vehicle's frame); null lets it walk again. A seat in the vehicle comes first.
+    void ride(core::PlayerId id, RC::Unreal::UObject* vehicle, const core::Vec3& spot);
 
     // The character the player chose (core::k_bodies, 0 for the one picked by id) and the colour for its top
     // (0xRRGGBB, none for the model's own). A new character respawns the puppet. Players not added are skipped.
@@ -108,6 +112,10 @@ class PuppetManager
         RC::Unreal::FWeakObjectPtr seat_failed; // not tried again until the seat changes
         PuppetSeat seated;
         bool sitting{};
+        RC::Unreal::FWeakObjectPtr ride_wanted;
+        RC::Unreal::FWeakObjectPtr ride_failed; // not tried again until the ride changes
+        core::Vec3 ride_spot;
+        Riding riding;
         PuppetCollision collision;
     };
 
@@ -121,6 +129,8 @@ class PuppetManager
     void animate(RC::Unreal::UObject* actor, Puppet& p, const core::Pose& pose, double now);
     // True while the puppet sits in a vehicle, which then carries it.
     bool update_seat(RC::Unreal::UObject* actor, core::PlayerId id, Puppet& p);
+    // True while the puppet rides along on a vehicle, which then carries it.
+    bool update_ride(RC::Unreal::UObject* actor, core::PlayerId id, Puppet& p);
     void update_collision(RC::Unreal::UObject* actor, core::PlayerId id, Puppet& p, const core::Vec3& at,
                           const std::optional<core::Capsule>& player);
     static void stand(Puppet& p);

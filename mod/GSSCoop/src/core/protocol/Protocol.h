@@ -83,7 +83,7 @@ using MessageVariant = std::variant<
     FuelTipMsg, LoanBikerMsg, ElvisSpawnMsg, ElvisGoneMsg, PlayerRestoreMsg, PlayerGestureMsg, PlayerDecalSpawnMsg,
     PlayerDecalGoneMsg, PlayerDecalAnnounceMsg, PlayerDecalsSyncedMsg, ToolPoseMsg, ThiefLootMsg, CollectiblesTakenMsg,
     PlayerMarkerMsg, MarkerClearMsg, StyleChoiceMsg, PlayerStylesMsg, ChatSayMsg, ChatLineMsg, ChatRefusedMsg,
-    LitterPushMsg>;
+    LitterPushMsg, RideSeatsMsg>;
 
 // Copying, moving and destroying a variant this wide is slow to compile, so those are defined once in
 // Message.cpp instead of in every file that holds a Message.

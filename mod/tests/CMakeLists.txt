@@ -151,6 +151,7 @@ add_executable(GSSCoopTests
     test_loan.cpp
     test_bank_loan.cpp
     test_vehicle_fuel.cpp
+    test_rides.cpp
     test_key_buy.cpp
     test_key_pickup.cpp
     test_collectibles.cpp
@@ -290,6 +291,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/UnlockSync.cpp"
     "${COOP_SRC}/core/sync/VehicleCall.cpp"
     "${COOP_SRC}/core/sync/VehicleFuelSync.cpp"
+    "${COOP_SRC}/core/sync/RideSeats.cpp"
     "${COOP_SRC}/core/sync/VehicleStates.cpp"
     "${COOP_SRC}/core/sync/WallPaintSync.cpp"
     "${COOP_SRC}/core/sync/WallSwapSync.cpp"
