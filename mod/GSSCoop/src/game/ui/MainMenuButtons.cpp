@@ -98,6 +98,7 @@ void MainMenuButtons::install(HookRegistry& hooks)
         }
     });
     hooks.block(k_back_hook, "menu", [this](HookCall&) { return m_keys.capturing().has_value(); });
+    m_version.install(hooks);
 }
 
 void MainMenuButtons::on_button_event(UObject* button)
@@ -441,6 +442,7 @@ void MainMenuButtons::forget()
 
 bool MainMenuButtons::attach(UObject* overview)
 {
+    m_version.attach_main_menu(overview);
     std::vector<UObject*> added;
     std::array<UObject*, ItemCount> items{};
     const auto give_up = [&] {

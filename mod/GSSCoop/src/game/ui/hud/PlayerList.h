@@ -1,5 +1,5 @@
 #pragma once
-// The player list with ping, shown while Left Alt is held.
+// The player list with ping and the GSSCoop version in its footer, shown while Left Alt is held.
 #include "HudFrame.h"
 #include "HudStyle.h"
 

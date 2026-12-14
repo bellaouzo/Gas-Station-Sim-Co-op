@@ -135,6 +135,7 @@ void SessionUi::update(const SessionView& view, double now)
     frame.markers = view.markers;
     frame.chat = view.chat;
     frame.chat_open = view.chat_open;
+    frame.version = view.version;
     m_overlay.set_frame(std::move(frame));
 }
 

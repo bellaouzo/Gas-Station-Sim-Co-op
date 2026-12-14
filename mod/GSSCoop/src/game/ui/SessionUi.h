@@ -28,6 +28,7 @@ struct SessionView
     bool chat_open{};
     bool steam_available{};
     bool can_invite{};
+    std::string version; // for the player list's footer
 };
 
 class SessionUi

@@ -4,7 +4,8 @@
 // the code. Co-op keys opens the keys screen (KeysMenu), and Co-op look the colour and character (LookMenu). While any
 // of these is open the game's own buttons are collapsed and a dark panel sits behind the column. Below them a status
 // line shows a join in progress or the last problem, since the HUD isn't drawn here, and under it an update button
-// while a newer GSSCoop can be installed. They are rebuilt every time the menu is, since they die with the menu map.
+// while a newer GSSCoop can be installed, and the GSSCoop version sits in the corner (VersionLabel). They are rebuilt
+// every time the menu is, since they die with the menu map.
 // Game thread only.
 #include "core/session/CoopWorld.h"
 #include "core/UiState.h"
@@ -12,6 +13,7 @@
 #include "LookMenu.h"
 #include "MenuStyle.h"
 #include "MenuWidgets.h"
+#include "VersionLabel.h"
 #include "WorldsMenu.h"
 
 #include <array>
@@ -71,6 +73,8 @@ class MainMenuButtons
     void set_status(core::UiState::MenuLine line) { m_status = std::move(line); }
     // The update button's label below the status line; empty hides it.
     void set_update(std::string label);
+    // The version label on the main and pause menus (core::version_line).
+    void set_version(std::string text) { m_version.set_text(std::move(text)); }
     void forget();
     // Opens the co-op worlds screen on its list, or on the world select names, with a line of feedback.
     void show_worlds(std::vector<core::MenuRow> worlds, const std::string& select = {}, const std::string& note = {});
@@ -147,6 +151,7 @@ class MainMenuButtons
     core::UiState::MenuLine m_status;
     core::UiState::MenuLine m_shown; // what the status line shows now
     std::string m_update_label;
+    VersionLabel m_version;
     Page m_page{Page::Main};
     std::optional<Item> m_pressed;
     bool m_focus_pending{};

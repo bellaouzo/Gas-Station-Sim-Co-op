@@ -21,6 +21,7 @@ constexpr float k_header_h = 44.f;
 constexpr float k_row_h = 40.f;
 constexpr float k_footer_h = 28.f;
 constexpr float k_right = 404.f; // right edge of the right-aligned column, from the left edge
+constexpr float k_footer_gap = 12.f;
 constexpr double k_show_seconds = 0.12;
 constexpr double k_hide_seconds = 0.08;
 
@@ -150,14 +151,27 @@ void PlayerList::draw_row(HudCanvas& canvas, const HudIcons& icons, const core::
 void PlayerList::draw_footer(HudCanvas& canvas, const OverlayFrame& frame, float x, float y)
 {
     canvas.rect(x, y, k_width, k_footer_h, faded(k_panel_head, m_alpha));
+    float left = x + 16;
+    float right = x + k_right;
     if (!frame.status.tertiary.empty() && frame.status.mode != core::UiState::Mode::Joining)
     {
-        canvas.text_in_row(frame.status.tertiary, x + 16, y, k_footer_h, faded(k_text_4, m_alpha), 12);
+        canvas.text_in_row(frame.status.tertiary, left, y, k_footer_h, faded(k_text_4, m_alpha), 12);
+        left += canvas.measure(frame.status.tertiary, 12).w;
     }
     if (!frame.status.room_code.empty())
     {
         const std::string room = "Room " + frame.status.room_code;
-        canvas.text_in_row(room, x + k_right - canvas.measure(room, 12).w, y, k_footer_h, faded(k_text_3, m_alpha), 12);
+        right -= canvas.measure(room, 12).w;
+        canvas.text_in_row(room, right, y, k_footer_h, faded(k_text_3, m_alpha), 12);
+    }
+    if (!frame.version.empty())
+    {
+        const float w = canvas.measure(frame.version, 12).w;
+        const float at = std::round(x + (k_width - w) / 2);
+        if (at >= left + k_footer_gap && at + w <= right - k_footer_gap)
+        {
+            canvas.text_in_row(frame.version, at, y, k_footer_h, faded(k_text_off, m_alpha), 12);
+        }
     }
 }
 

@@ -42,6 +42,9 @@ std::string update_button_text(const UpdateStatus& s);
 std::string update_panel_text(const UpdateStatus& s);
 // The running version as the Co-op tab shows it: "0.5.0-beta" or "0.5.0-beta (dev build)".
 std::string version_label(const UpdateStatus& s);
+// The menus' corner label and the player list's footer: "GSSCoop 0.5.0-beta (dev build)", and with with_update a
+// note while an update is on offer or waits for a restart. Before the updater has reported, k_mod_version alone.
+std::string version_line(const UpdateStatus& s, bool with_update);
 // Problems are shown as warnings, the rest as plain information.
 bool update_text_is_warning(const UpdateStatus& s);
 

@@ -25,6 +25,7 @@ void CoopController::start_updater()
     platform::Updater::Paths paths{mod_dir, updates, mod_dir.parent_path().parent_path() / "UE4SS.dll"};
     m_updater = std::make_unique<platform::Updater>(std::move(paths), core::k_mod_version);
     m_updater->start(m_config.auto_update);
+    m_menu.set_version(core::version_line(m_update, true));
     if (!m_config.auto_update)
     {
         log_info("update", "AutoUpdate is off, so not looking for a newer GSSCoop");
@@ -45,6 +46,7 @@ void CoopController::tick_updater(double now)
     m_update_revision = revision;
     m_update = m_updater->status();
     m_menu.set_update(core::update_button_text(m_update));
+    m_menu.set_version(core::version_line(m_update, true));
     if (m_update.phase == core::UpdateStatus::Phase::Available && !std::exchange(m_update_announced, true))
     {
         m_ui.toast(std::format("GSSCoop {} is out; update it from the main menu", m_update.latest), now);

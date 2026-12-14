@@ -37,6 +37,7 @@ struct OverlayFrame
     std::vector<MarkerTag> markers;       // oldest first
     std::vector<core::ChatLineView> chat; // oldest first
     bool chat_open{};                     // the chat box is open, so the panel shows its history
+    std::string version;                  // GSSCoop's, in the player list's footer
 };
 
 } // namespace gsscoop::game

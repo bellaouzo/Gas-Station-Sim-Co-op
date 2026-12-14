@@ -649,6 +649,7 @@ void CoopController::update_ui(double now)
     }
     view.steam_available = m_net.steam_available();
     view.can_invite = m_net.can_invite();
+    view.version = core::version_line(m_update, false);
     m_ui.update(view, now);
     m_menu.set_status(with_update_line(m_ui.menu_line(now)));
     if (!m_ui.panel_due(now))

@@ -456,6 +456,7 @@ add_library(${TARGET} SHARED
     src/game/ui/MenuWidgets.cpp
     src/game/ui/PauseGuard.cpp
     src/game/ui/SessionUi.cpp
+    src/game/ui/VersionLabel.cpp
     src/game/ui/WorldsMenu.cpp
 
     src/game/ui/chat/ChatBox.cpp

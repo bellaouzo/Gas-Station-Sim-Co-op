@@ -304,6 +304,17 @@ The co-op pages are drawn straight over the bright menu map, so `game/ui/MenuSty
 - **Casing:** our buttons follow the menu's. When the game's Load Game label reads in capitals (or, if it can't be read, `OnlyUppercase` is set on the template), `style_button_label` sets `TextTransformPolicy` to `ToUpper` on each of our `ButtonText`s, so labels set later (rows, "Host: F6") match. The log line "co-op screens: labels in capitals, text sizes ..." gives the choice and the sizes.
 - *Unverified in game:* all of the above.
 
+### Version label
+
+`game/ui/VersionLabel` shows the GSSCoop version (`core::version_line`) on the menus, so a bug report can say which build it came from.
+
+- **Main menu:** the game prints its own build in `MainMenuContainerWidgetBP.VersionID`, a `TextBlock` on the container's `MenuCanvasPanel` set in `Construct` from `GSSFunctionLibrary:GetGameVersion` (with a `D` after it in unpackaged builds). Its slot is anchored to the bottom left, offset (5, -5), 500 x 12, alignment (0, 1), and its font is Roboto Light 8 (`extracted/.../MainMenuContainerWidgetBP.json`). Our `TextBlock` goes on the overview's own `MenuCanvasPanel` (which fills the container's), so it only shows on the menu's main page and its co-op pages, not on Options, Load or the map choice. It copies `VersionID`'s `Font`, `ColorAndOpacity`, `ShadowOffset` and `ShadowColorAndOpacity`, takes its slot layout through `SetLayout` and moves up one line (12 plus 2), so it sits right above the game's version. The button column is 80 in from the left with 60 padding below it, so nothing of the game's or ours is in that corner.
+- **Text:** "GSSCoop 0.6.0-beta", " (dev build)" when the updater did not find a release install, then ", update available", ", updating" or ", restart to update" from the updater's phase. Until the updater reports, `k_mod_version` alone.
+- **Pause menu:** a post hook on `GSSPlayerCharacter:SetPauseMenu` (the menu is made again on every Escape) puts the same label on `IngameMenuContainerWidgetBP.IngameMenuOverviewWidgetBP.MenuCanvasPanel`, at the spot of the main menu's `VersionID`, with the look copied there. The pause menu has no version text of its own.
+- **In game:** nothing stays on screen. The player list (Left Alt) shows "GSSCoop 0.6.0-beta" without the update note in the middle of its footer, size 12 in `k_text_off`, between the transport and the room code, and leaves it out if it would touch either. It is part of the overlay, so `ShowHud=off` hides it.
+- Both labels are `HitTestInvisible`. The log says "GSSCoop version shown in the main menu's bottom left corner" and the same for the pause menu, once each.
+- *Unverified in game:* all of it, and whether the pause menu has anything of its own in that corner (its layout was not extracted).
+
 ## 4. Free keys
 
 The player's `%LOCALAPPDATA%\GSS2\Saved\Config\WindowsNoEditor\Input.ini` lists every action mapping (the axis mappings come from the pak's `DefaultInput.ini`, which hasn't been extracted).

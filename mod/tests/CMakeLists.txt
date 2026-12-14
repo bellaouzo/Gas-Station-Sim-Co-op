@@ -155,6 +155,7 @@ add_executable(GSSCoopTests
     test_inflate.cpp
     test_update_plan.cpp
     test_update_files.cpp
+    test_update_status.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/ExportText.cpp"

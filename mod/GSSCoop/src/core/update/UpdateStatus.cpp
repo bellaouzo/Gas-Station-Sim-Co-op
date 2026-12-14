@@ -1,5 +1,7 @@
 #include "UpdateStatus.h"
 
+#include "core/Version.h"
+
 #include <cmath>
 #include <format>
 
@@ -71,6 +73,29 @@ std::string update_panel_text(const UpdateStatus& s)
 std::string version_label(const UpdateStatus& s)
 {
     return s.release_build ? s.current : s.current + " (dev build)";
+}
+
+std::string version_line(const UpdateStatus& s, bool with_update)
+{
+    using Phase = UpdateStatus::Phase;
+    std::string line = "GSSCoop " + (s.current.empty() ? std::string(k_mod_version) : version_label(s));
+    if (!with_update)
+    {
+        return line;
+    }
+    switch (s.phase)
+    {
+    case Phase::Available:
+    case Phase::Failed:
+        return line + ", update available";
+    case Phase::Downloading:
+    case Phase::Installing:
+        return line + ", updating";
+    case Phase::Installed:
+        return line + ", restart to update";
+    default:
+        return line;
+    }
 }
 
 bool update_text_is_warning(const UpdateStatus& s)
