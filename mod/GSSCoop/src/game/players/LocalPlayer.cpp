@@ -3,6 +3,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/vehicles/PlayerVehicles.h"
 
 #include <Unreal/AActor.hpp>
@@ -19,7 +20,10 @@ namespace
 using RC::Unreal::AActor;
 using RC::Unreal::UObject;
 
-constexpr double k_search_interval = 1.0;
+const Prop<UObject*> k_player{L"Player"};
+const Prop<UObject*> k_pawn{L"Pawn"};
+const Prop<UObject*> k_owning_game_instance{L"OwningGameInstance"};
+const Prop<bool> k_game_loading{L"bIsGameLoading"};
 
 bool is_local_controller(UObject* pc)
 {
@@ -28,7 +32,7 @@ bool is_local_controller(UObject* pc)
         return false;
     }
     // Only a local controller owns a Player (ULocalPlayer); remote ones on a server do not.
-    auto** player = pc->GetValuePtrByPropertyNameInChain<UObject*>(STR("Player"));
+    UObject** player = k_player.ptr(pc);
     return player && *player;
 }
 
@@ -50,26 +54,19 @@ UObject* find_local_controller()
 
 UObject* LocalPlayer::controller(double now)
 {
-    if (UObject* cached = m_controller.Get(); cached && is_local_controller(cached))
+    if (UObject* cached = m_controller.cached(); cached && !is_local_controller(cached))
     {
-        return cached;
+        m_controller.drop();
     }
-    if (now < m_next_search)
-    {
-        return nullptr;
-    }
-    m_next_search = now + k_search_interval;
-    m_has_prev = false;
-
-    UObject* pc = find_local_controller();
-    if (!pc)
-    {
-        m_controller = RC::Unreal::FWeakObjectPtr();
-        return nullptr;
-    }
-    m_controller = RC::Unreal::FWeakObjectPtr(pc);
-    log_verbose("game", "local controller: " + narrow(pc->GetFullName()));
-    return pc;
+    return m_controller.get(now, [this] {
+        m_has_prev = false;
+        UObject* pc = find_local_controller();
+        if (pc)
+        {
+            log_verbose("game", "local controller: " + narrow(pc->GetFullName()));
+        }
+        return pc;
+    });
 }
 
 RC::Unreal::UWorld* LocalPlayer::world(double now)
@@ -86,9 +83,7 @@ std::string LocalPlayer::map_name(double now)
 
 UObject* LocalPlayer::pawn(double now)
 {
-    UObject* pc = controller(now);
-    auto** pawn_ptr = pc ? pc->GetValuePtrByPropertyNameInChain<UObject*>(STR("Pawn")) : nullptr;
-    return pawn_ptr && *pawn_ptr && !(*pawn_ptr)->IsUnreachable() ? *pawn_ptr : nullptr;
+    return k_pawn.object(controller(now));
 }
 
 UObject* LocalPlayer::character(double now)
@@ -105,14 +100,8 @@ UObject* LocalPlayer::character(double now)
 std::optional<bool> LocalPlayer::game_loading(double now)
 {
     RC::Unreal::UWorld* w = world(now);
-    auto** instance = w ? w->GetValuePtrByPropertyNameInChain<UObject*>(STR("OwningGameInstance")) : nullptr;
-    auto* loading =
-        instance && *instance ? (*instance)->GetValuePtrByPropertyNameInChain<bool>(STR("bIsGameLoading")) : nullptr;
-    if (!loading)
-    {
-        return std::nullopt;
-    }
-    return *loading;
+    UObject** instance = k_owning_game_instance.ptr(w);
+    return k_game_loading.get(instance ? *instance : nullptr);
 }
 
 std::optional<core::Pose> LocalPlayer::sample(double now)
