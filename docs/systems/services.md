@@ -25,6 +25,18 @@ Services are things the station offers or buys beyond fuel, the shop and the gar
 
 ## Station painting
 
+### What opens it
+
+The Services tab is `PC_Services_C`, a `PC_Selectable_Base_Tab_C` that builds one `WBP_PC_Card_C` per `CardsToCreate` entry (pak export, 2026-12-14). Each card checks its `GameplayTagUnlock` with `ActionManagerSubsystem:GetUnlockableUIState` and its building with `GetActorLevel() >= RequiredLevel`, once, when the tab is built:
+
+| Card | Tag | Building level |
+|---|---|---|
+| Garbage collection | `UI.UnlockableWidgets.Tabs.Garbage` (quest 20) | none |
+| Loan | `UI.UnlockableWidgets.Tabs.Loan` (quest 31) | none |
+| Wall repaint (station painting) | none | gas station (`MAIN_STATION`) level 5 |
+
+The Services button itself needs `UI.UnlockableWidgets.Tabs.Services` (`DA_PC_Services.UnlockingTag`). Quest 77 ("upgrade the gas station to level 5") unlocks `Tabs.StationPainting`, but the card reads only the level. Host tools: Unlocks, "Unlock station painting (PC Services)" sets both tags and raises the gas station to 5 (`docs/HOST-TOOLS.md`).
+
 ### Classes
 
 | Class | Kind | Role |

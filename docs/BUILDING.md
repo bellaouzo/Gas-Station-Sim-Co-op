@@ -2,6 +2,8 @@
 
 How to build GSSCoop from source, run the tests and package a release. Players don't need any of this; the [README](../README.md#install) covers installing a release.
 
+Testing a feature in game without playing up to it: the Host tools tab, [HOST-TOOLS.md](HOST-TOOLS.md).
+
 ## Requirements
 
 - **Visual Studio 2026** with the *Desktop development with C++* workload. It includes CMake.
