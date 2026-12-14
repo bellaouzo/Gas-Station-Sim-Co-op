@@ -52,10 +52,10 @@ constexpr const wchar_t* k_base_map_path = STR("/Game/DriveableCar_basic/Maps/De
 
 constexpr const wchar_t* k_labels[] = {
     STR("Host co-op"), STR("Join co-op"), STR("Co-op keys"), STR("Join a Steam friend"), STR("Join with a room code"),
-    STR("Join"),       STR("Back"),       STR("Cancel"),
+    STR("Join"),       STR("Back"),       STR("Cancel"),     STR("Update GSSCoop"),
 };
 
-static_assert(std::size(k_labels) == 8, "one label per MainMenuButtons::Item");
+static_assert(std::size(k_labels) == 9, "one label per MainMenuButtons::Item");
 
 // The menu blueprint's own WidgetTree also holds a MainMenuOverviewWidgetBP, a template with no buttons.
 // Only the live menu has its button fields filled in.
@@ -236,6 +236,9 @@ void MainMenuButtons::press(Item item)
     case CancelJoin:
         m_choice.click = Click::Cancel;
         break;
+    case UpdateMod:
+        m_choice.click = Click::Update;
+        break;
     case ItemCount:
         break;
     }
@@ -254,6 +257,7 @@ void MainMenuButtons::show(Page page)
     on(CodeOk, page == Page::Code);
     on(Back, page == Page::Join || page == Page::Code);
     on(CancelJoin, page == Page::Busy && m_status.can_cancel);
+    on(UpdateMod, page == Page::Main && !m_update_label.empty());
     set_visible(m_code_box.Get(), page == Page::Code);
     show_text(m_join_title.Get(), page == Page::Join   ? "Join co-op"
                                   : page == Page::Code ? "Join with a room code"
@@ -268,13 +272,38 @@ void MainMenuButtons::show(Page page)
     }
     hide_game_buttons(co_op_page);
     show_panel(co_op_page);
+    rebuild_navigation();
+    m_focus_pending = true;
+}
+
+void MainMenuButtons::rebuild_navigation()
+{
     if (UObject* overview = m_overview.Get())
     {
         FunctionCall nav(overview, STR("RebuildNavigation"));
         nav.set("IsEnabled", true);
         nav.invoke();
     }
-    m_focus_pending = true;
+}
+
+void MainMenuButtons::set_update(std::string label)
+{
+    if (label == m_update_label)
+    {
+        return;
+    }
+    m_update_label = std::move(label);
+    UObject* button = m_items[UpdateMod].Get();
+    if (!button)
+    {
+        return; // attach() picks the label up
+    }
+    if (!m_update_label.empty())
+    {
+        set_label(button, widen(m_update_label).c_str());
+    }
+    set_visible(button, m_page == Page::Main && !m_update_label.empty());
+    rebuild_navigation();
 }
 
 void MainMenuButtons::focus_page()
@@ -453,6 +482,10 @@ bool MainMenuButtons::attach(UObject* overview)
     for (int i = 0; i < ItemCount; ++i)
     {
         m_items[i] = FWeakObjectPtr(items[i]);
+    }
+    if (!m_update_label.empty())
+    {
+        set_label(items[UpdateMod], widen(m_update_label).c_str());
     }
     show(Page::Main);
     m_focus_pending = false; // leave the menu's own focus alone when it first opens

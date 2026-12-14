@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -47,6 +48,10 @@ struct UiSnapshot
     std::vector<KeyRow> keys; // in platform::KeyAction order
     int capturing_key{-1};    // the row waiting for a key, or -1
     std::string keys_note;
+    std::string update_text;
+    bool update_warning{};
+    std::string update_button; // empty: nothing to install
+    std::optional<float> update_progress;
 };
 
 namespace cmd
@@ -104,11 +109,14 @@ struct CancelCapture
 struct ResetKeys
 {
 };
+struct InstallUpdate
+{
+};
 } // namespace cmd
 
 using UiCommand = std::variant<cmd::Host, cmd::Join, cmd::JoinCode, cmd::Leave, cmd::Invite, cmd::Kick, cmd::SetName,
                                cmd::SetJoinAddress, cmd::SetRoomCode, cmd::SetTransport, cmd::OpenLogs, cmd::DumpState,
-                               cmd::CaptureKey, cmd::CancelCapture, cmd::ResetKeys>;
+                               cmd::CaptureKey, cmd::CancelCapture, cmd::ResetKeys, cmd::InstallUpdate>;
 
 class UiBridge
 {

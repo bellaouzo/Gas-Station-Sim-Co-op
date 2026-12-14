@@ -79,6 +79,9 @@ RepeatHostEvents=on
 KeepPlayingWhenPaused=on
 ; Your own saves are backed up when you join someone and put back when you leave.
 ProtectMySaves=on
+; Look on GitHub for a newer GSSCoop when the game starts and offer it on the main menu. Nothing is
+; downloaded until you press Update there.
+AutoUpdate=on
 
 [Screen]
 ; The co-op status bar, messages and player list (hold the PlayerList key, Left Alt by default).
@@ -309,6 +312,7 @@ Config load_or_create_config(const std::filesystem::path& path)
     c.replay_host_calls = switch_on(path, L"Sharing", L"RepeatHostEvents", c.replay_host_calls);
     c.no_pause_in_session = switch_on(path, L"Game", L"KeepPlayingWhenPaused", c.no_pause_in_session);
     c.protect_client_saves = switch_on(path, L"Game", L"ProtectMySaves", c.protect_client_saves);
+    c.auto_update = switch_on(path, L"Game", L"AutoUpdate", c.auto_update);
     c.show_overlay = switch_on(path, L"Screen", L"ShowHud", c.show_overlay);
     c.name_tags = switch_on(path, L"Screen", L"ShowNameTags", c.name_tags);
     read_keys(path, c);

@@ -63,6 +63,12 @@ TEST(lobby_judge_join)
     CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, "", "1", 1, "")));
     CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, "1", "1", 1, "")));
     CHECK(std::holds_alternative<lobby_ev::JoinFailed>(SteamLobby::judge_join(5, 1, k_proto, "", 0, "")));
+
+    const auto newer_host = std::to_string(core::k_protocol_version + 1);
+    auto old_us = SteamLobby::judge_join(5, k_chat_room_enter_success, newer_host, "1", 1, "", "0.9.0");
+    const auto* o2 = std::get_if<lobby_ev::JoinFailed>(&old_us);
+    CHECK(o2 != nullptr && o2->reason.find("newer GSSCoop") != std::string::npos &&
+          o2->reason.find("0.9.0") != std::string::npos);
 }
 
 TEST(lobby_host_left_judgement)

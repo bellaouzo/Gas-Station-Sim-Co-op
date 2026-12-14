@@ -18,6 +18,7 @@ class CoopPanel
 
   private:
     void sync_fields(const UiSnapshot& snap);
+    void render_update(const UiSnapshot& snap);
     void render_settings(const UiSnapshot& snap);
     void render_actions(const UiSnapshot& snap);
     void render_players(const UiSnapshot& snap);

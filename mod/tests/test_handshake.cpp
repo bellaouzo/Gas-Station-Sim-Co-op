@@ -67,6 +67,44 @@ TEST(handshake_old_shaped_hello_still_gets_version_reject)
     }
 }
 
+TEST(handshake_version_reject_says_who_is_older)
+{
+    for (const std::uint16_t version : {std::uint16_t{k_protocol_version - 1}, std::uint16_t{k_protocol_version + 1}})
+    {
+        const bool newer = version > k_protocol_version;
+        Node host(Role::Host, "Host", "Station", identity(100, {}, "0.6.0-beta"));
+        host.session.handle({Kind::Connected, 50, {}});
+        host.session.handle({Kind::Received, 50, encode(HelloMsg{version, "Joiner", "Station"})});
+        const RejectMsg reject = only_reject(host.transport);
+        CHECK(reject.message.find(newer ? "host's GSSCoop is older" : "your GSSCoop is older") != std::string::npos);
+        CHECK(reject.message.find("0.6.0-beta") != std::string::npos);
+        host.collect();
+        const auto refused = events_of<ev::VersionRefused>(host.events);
+        CHECK(refused.size() == 1 && refused[0].joiner_newer == std::optional<bool>(newer));
+    }
+}
+
+TEST(handshake_mod_version_reject_says_who_is_older)
+{
+    Node host(Role::Host, "Host", "Station", identity(100, {}, "0.5.0-beta"));
+    host.session.handle({Kind::Connected, 50, {}});
+    host.session.handle(
+        {Kind::Received, 50, encode(HelloMsg{k_protocol_version, "J", "Station", identity(100, {}, "0.6.0")})});
+    CHECK(only_reject(host.transport).message.find("the host needs to update") != std::string::npos);
+    host.collect();
+    const auto refused = events_of<ev::VersionRefused>(host.events);
+    CHECK(refused.size() == 1 && refused[0].joiner_newer == std::optional<bool>(true));
+
+    Node host2(Role::Host, "Host", "Station", identity(100, {}, "0.5.0-beta"));
+    host2.session.handle({Kind::Connected, 50, {}});
+    host2.session.handle(
+        {Kind::Received, 50, encode(HelloMsg{k_protocol_version, "J", "Station", identity(100, {}, "dev")})});
+    CHECK(only_reject(host2.transport).message.find("install the same version") != std::string::npos);
+    host2.collect();
+    const auto unknown = events_of<ev::VersionRefused>(host2.events);
+    CHECK(unknown.size() == 1 && !unknown[0].joiner_newer.has_value());
+}
+
 TEST(handshake_room_code)
 {
     Loopback lb("Station", SessionConfig{}.identity, "Pumps42");

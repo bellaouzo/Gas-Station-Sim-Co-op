@@ -129,11 +129,16 @@ struct Truncated
 {
     MsgType type;
 };
+// Host only: a joiner was refused for its GSSCoop version. nullopt when the versions can't be ordered.
+struct VersionRefused
+{
+    std::optional<bool> joiner_newer;
+};
 } // namespace ev
 
 using SessionEvent = std::variant<ev::Welcomed, ev::Rejected, ev::RemoteJoined, ev::RemoteLeft, ev::SlotReleased,
                                   ev::RemoteTransform, ev::Ended, ev::DlcMismatch, ev::WorldRequested,
-                                  ev::WorldReceived, ev::WorldWait, ev::Truncated, ev::Received>;
+                                  ev::WorldReceived, ev::WorldWait, ev::Truncated, ev::Received, ev::VersionRefused>;
 
 class Session
 {

@@ -1,6 +1,7 @@
 #include "SteamLobby.h"
 
 #include "core/session/RoomCode.h"
+#include "core/update/VersionAdvice.h"
 #include "core/Version.h"
 #include "platform/steam/SteamApi.h"
 #include "platform/steam/SteamCallbacks.h"
@@ -261,7 +262,8 @@ std::optional<std::uint64_t> SteamLobby::lobby_from_connect_string(std::string_v
 }
 
 LobbyEvent SteamLobby::judge_join(std::uint64_t lobby_id, std::uint32_t response, std::string_view proto,
-                                  std::string_view host, std::uint64_t owner, std::string_view room)
+                                  std::string_view host, std::uint64_t owner, std::string_view room,
+                                  std::string_view host_mod)
 {
     if (response != steam::k_chat_room_enter_success)
     {
@@ -273,8 +275,7 @@ LobbyEvent SteamLobby::judge_join(std::uint64_t lobby_id, std::uint32_t response
     }
     if (proto != std::to_string(core::k_protocol_version))
     {
-        return lobby_ev::JoinFailed{std::format("the host runs co-op protocol {} and you have {}, update the mod",
-                                                proto, core::k_protocol_version)};
+        return lobby_ev::JoinFailed{core::lobby_version_text(proto, core::k_protocol_version, host_mod)};
     }
     const std::uint64_t host_id = parse_id(host).value_or(owner);
     if (host_id == 0)
@@ -355,7 +356,8 @@ void SteamLobby::on_lobby_entered(const steam::LobbyEnter& enter, bool io_failur
     const std::string typed = std::exchange(m_join_room, {});
     LobbyEvent event = judge_join(lobby_id, enter.response, steam::lobby_data(lobby_id, k_proto_key),
                                   steam::lobby_data(lobby_id, k_host_key), steam::lobby_owner(lobby_id),
-                                  typed.empty() ? steam::lobby_data(lobby_id, k_room_key) : typed);
+                                  typed.empty() ? steam::lobby_data(lobby_id, k_room_key) : typed,
+                                  steam::lobby_data(lobby_id, k_mod_key));
     if (const auto* ready = std::get_if<lobby_ev::JoinReady>(&event))
     {
         m_lobby = lobby_id;

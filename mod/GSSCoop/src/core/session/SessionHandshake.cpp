@@ -1,5 +1,7 @@
 // Session: the handshake. The host checks a Hello and welcomes or refuses it; the client takes the Welcome.
 #include "core/protocol/SessionMessages.h"
+#include "core/update/SemVer.h"
+#include "core/update/VersionAdvice.h"
 #include "core/Version.h"
 #include "RoomCode.h"
 #include "Session.h"
@@ -97,8 +99,8 @@ bool Session::host_refuses(PeerId peer, const HelloMsg& hello, bool check_map)
     if (hello.protocol_version != k_protocol_version)
     {
         reject(peer, RejectReason::Version,
-               std::format("protocol {} != host protocol {}; install the same GSSCoop version", hello.protocol_version,
-                           k_protocol_version));
+               protocol_refusal(hello.protocol_version, k_protocol_version, ours.mod_version));
+        m_events.emplace_back(ev::VersionRefused{hello.protocol_version > k_protocol_version});
         return true;
     }
     if (ours.game_build != 0 && theirs.game_build != 0 && ours.game_build != theirs.game_build)
@@ -110,9 +112,14 @@ bool Session::host_refuses(PeerId peer, const HelloMsg& hello, bool check_map)
     }
     if (theirs.mod_version != ours.mod_version)
     {
-        reject(peer, RejectReason::ModVersion,
-               std::format("GSSCoop {} != host GSSCoop {}; install the same version", theirs.mod_version,
-                           ours.mod_version));
+        reject(peer, RejectReason::ModVersion, mod_version_refusal(theirs.mod_version, ours.mod_version));
+        std::optional<bool> newer;
+        if (is_newer_version(theirs.mod_version, ours.mod_version) ||
+            is_newer_version(ours.mod_version, theirs.mod_version))
+        {
+            newer = is_newer_version(theirs.mod_version, ours.mod_version);
+        }
+        m_events.emplace_back(ev::VersionRefused{newer});
         return true;
     }
     if (!room_matches(m_config.room, hello.room))

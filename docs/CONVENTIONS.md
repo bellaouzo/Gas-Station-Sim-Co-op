@@ -19,9 +19,11 @@ mod/GSSCoop/         UE4SS C++ mod (shipped)
     protocol/        wire format: messages, encode/decode
     session/         handshake, relay, actions, world transfer
     sync/            per-system bookkeeping (money, stock, locks, customers, entities)
+    update/          the updater's pure parts: versions, the releases list, zip reading, which files to replace
   src/net/           ENet and Steam transports, the network thread. No UE4SS includes.
   src/platform/      config (GSSCoop.ini), save files. No UE4SS includes.
     steam/           the Steamworks flat API, resolved at run time
+    update/          the updater: WinHTTP, SHA-256, swapping the mod's files in, its worker thread
   src/game/          everything that touches UObjects. CoopController and SyncSystems sit at the top.
     engine/          UE4SS helpers every system uses: hooks, ProcessEvent calls, logging, entities, spawning
     session/         network stack, joining, save transfer

@@ -144,6 +144,15 @@ add_library(${TARGET} SHARED
     src/core/tools/ToolRows.cpp
     src/core/tools/UnlockPresets.cpp
 
+    src/core/update/Inflate.cpp
+    src/core/update/Json.cpp
+    src/core/update/ReleaseList.cpp
+    src/core/update/SemVer.cpp
+    src/core/update/UpdatePlan.cpp
+    src/core/update/UpdateStatus.cpp
+    src/core/update/VersionAdvice.cpp
+    src/core/update/ZipReader.cpp
+
     src/net/EnetThread.cpp
     src/net/EnetTransport.cpp
     src/net/LossyTransport.cpp
@@ -165,12 +174,18 @@ add_library(${TARGET} SHARED
     src/platform/steam/SteamCallbacks.cpp
     src/platform/steam/SteamNetworking.cpp
 
+    src/platform/update/Https.cpp
+    src/platform/update/Sha256.cpp
+    src/platform/update/UpdateFiles.cpp
+    src/platform/update/Updater.cpp
+
     src/game/CoopController.cpp
     src/game/CoopDebug.cpp
     src/game/CoopJoin.cpp
     src/game/CoopRejoin.cpp
     src/game/CoopServe.cpp
     src/game/CoopTools.cpp
+    src/game/CoopUpdate.cpp
     src/game/CoopWorldHost.cpp
     src/game/PlayerActions.cpp
     src/game/SyncSystems.cpp
@@ -465,7 +480,7 @@ foreach(_coop_target ${TARGET} ${TARGET}Fast)
         src
         "${PROJECT_SOURCE_DIR}/external/enet/include"
     )
-    target_link_libraries(${_coop_target} PUBLIC UE4SS PRIVATE GSSCommon enet)
+    target_link_libraries(${_coop_target} PUBLIC UE4SS PRIVATE GSSCommon enet winhttp bcrypt)
 
     # UObject.hpp costs seconds per file, so precompile it with the headers nearly every file uses.
     # Protocol.h stays out: only the few files that need the whole Message variant include it.

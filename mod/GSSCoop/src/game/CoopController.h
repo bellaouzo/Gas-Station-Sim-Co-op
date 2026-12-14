@@ -8,6 +8,7 @@
 #include "core/session/RejoinTicket.h"
 #include "core/session/Session.h"
 #include "core/sync/Authority.h"
+#include "core/update/UpdateStatus.h"
 #include "game/engine/HookRegistry.h"
 #include "game/players/LocalPlayer.h"
 #include "game/session/ClientSaves.h"
@@ -23,6 +24,7 @@
 #include "game/ui/SessionUi.h"
 #include "game/ui/UiBridge.h"
 #include "platform/Config.h"
+#include "platform/update/Updater.h"
 #include "SyncSystems.h"
 
 #include <atomic>
@@ -150,6 +152,16 @@ class CoopController
     void dump_state(double now);
     void warn_send_failures(double now);
     void fill_net_stats(UiSnapshot& snap) const;
+    // CoopUpdate.cpp: the updater behind the main menu's update button and the Co-op tab
+    void start_updater();
+    void tick_updater(double now);
+    void install_update();
+    // The menu line, or the update's news while the menu has nothing else to say.
+    core::UiState::MenuLine with_update_line(core::UiState::MenuLine line) const;
+    void fill_update(UiSnapshot& snap) const;
+    static std::string refusal_text(const core::ev::Rejected& e);
+    void note_version_reject(core::RejectReason reason, double now);
+    void on_version_refused(const core::ev::VersionRefused& e, double now);
 
     platform::Config m_config;
     core::SuppressMode m_suppress_mode{core::SuppressMode::Off};
@@ -235,6 +247,10 @@ class CoopController
     core::RejoinRetry m_rejoin;
     std::uint64_t m_sent_token{}; // the rejoin token in this session's Hello
     double m_next_ticket_write{};
+    std::unique_ptr<platform::Updater> m_updater;
+    core::UpdateStatus m_update; // the updater's status as of this tick
+    std::uint64_t m_update_revision{};
+    bool m_update_announced{};
 };
 
 } // namespace gsscoop::game

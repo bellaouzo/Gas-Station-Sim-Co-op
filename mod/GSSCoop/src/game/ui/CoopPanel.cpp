@@ -53,6 +53,7 @@ void CoopPanel::render()
     const UiSnapshot snap = m_bridge.snapshot();
     sync_fields(snap);
     ImGui::TextWrapped("%s", snap.status_line.empty() ? "Not in a session" : snap.status_line.c_str());
+    render_update(snap);
     ImGui::Separator();
     render_settings(snap);
     render_actions(snap);
@@ -259,6 +260,31 @@ void CoopPanel::render_toasts(const UiSnapshot& snap)
     for (const auto& toast : snap.toasts)
     {
         ImGui::BulletText("%s", toast.c_str());
+    }
+}
+
+void CoopPanel::render_update(const UiSnapshot& snap)
+{
+    if (snap.update_text.empty())
+    {
+        return;
+    }
+    if (snap.update_warning)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.75f, 0.3f, 1.0f));
+    }
+    ImGui::TextWrapped("%s", snap.update_text.c_str());
+    if (snap.update_warning)
+    {
+        ImGui::PopStyleColor();
+    }
+    if (snap.update_progress)
+    {
+        ImGui::ProgressBar(*snap.update_progress);
+    }
+    if (!snap.update_button.empty() && ImGui::Button(snap.update_button.c_str()))
+    {
+        m_bridge.push(cmd::InstallUpdate{});
     }
 }
 

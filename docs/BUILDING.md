@@ -106,7 +106,19 @@ Rules that keep it fast:
 .\scripts\package.ps1
 ```
 
-It writes `Desktop\GSSCoop.zip`: a `Win64` folder with UE4SS, `steam_api64.dll` and this build, to extract into `GSS2\Binaries`.
+It writes `Desktop\GSSCoop-<version>.zip`: a `Win64` folder with UE4SS, `steam_api64.dll` and this build, to extract into `GSS2\Binaries`. The version comes from `k_mod_version` in `core/Version.h`.
+
+The zip's `GSSCoop\release.txt` holds the version and the SHA-256 of `main.dll`. That is how the mod tells a release build from a dev build: when `deploy.ps1` copies another `main.dll` in later, the hash no longer matches and the Co-op tab says "dev build".
+
+To publish it:
+
+1. Bump `k_mod_version` (and `CHANGELOG.md`), then run `package.ps1`.
+2. Make a GitHub release tagged `v<version>` (for example `v0.6.0-beta`) and upload the zip under the name `package.ps1` gave it. A pre-release is fine: the updater reads the whole releases list, not `/releases/latest`.
+3. GitHub computes the asset's SHA-256 (the `digest` field) by itself. The updater refuses an asset without one.
+
+Players with `AutoUpdate=on` then see the new version on the main menu. The Update button downloads the zip into `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\updates`, checks its size and SHA-256 against the API, and copies only the `Mods\GSSCoop` program files (`dlls\`, `ui\` and loose files such as `collect-logs.ps1`). The old files go to `updates\backup-<old version>\GSSCoop`, and the update takes effect after a restart. A release whose `UE4SS.dll` differs from the player's is not installed from the game; they get it by hand.
+
+To try the updater without a newer release, build with a lower `k_mod_version` (for example `0.4.9`), deploy it and start the game: the latest real release is offered.
 
 ## Other scripts
 

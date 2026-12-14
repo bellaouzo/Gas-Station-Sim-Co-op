@@ -92,7 +92,8 @@ class SteamLobby
     static std::optional<std::uint64_t> lobby_from_connect_string(std::string_view connect);
     // JoinReady or JoinFailed for a lobby Steam answered with response, given its lobby data
     static LobbyEvent judge_join(std::uint64_t lobby_id, std::uint32_t response, std::string_view proto,
-                                 std::string_view host, std::uint64_t owner, std::string_view room);
+                                 std::string_view host, std::uint64_t owner, std::string_view room,
+                                 std::string_view host_mod = {});
     // whether a member change in joined_lobby means its host is gone
     static bool host_left(const platform::steam::LobbyChatUpdate& update, std::uint64_t joined_lobby,
                           std::uint64_t host);

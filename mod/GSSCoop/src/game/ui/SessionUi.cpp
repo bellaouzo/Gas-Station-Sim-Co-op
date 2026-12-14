@@ -65,8 +65,11 @@ void SessionUi::on_event(const core::SessionEvent& event, bool is_host, double n
             }
             else if constexpr (std::is_same_v<T, core::ev::Rejected>)
             {
-                toast(std::format("Host refused the join: {}", core::reject_reason_text(e.reason)), now,
-                      core::ToastKind::Error);
+                const bool version =
+                    e.reason == core::RejectReason::Version || e.reason == core::RejectReason::ModVersion;
+                toast(std::format("Host refused the join: {}",
+                                  version && !e.message.empty() ? e.message : core::reject_reason_text(e.reason)),
+                      now, core::ToastKind::Error);
             }
             else if constexpr (std::is_same_v<T, core::ev::RemoteJoined>)
             {

@@ -147,6 +147,11 @@ add_executable(GSSCoopTests
     test_key_pickup.cpp
     test_collectibles.cpp
     test_loan_biker.cpp
+    test_semver.cpp
+    test_release_list.cpp
+    test_inflate.cpp
+    test_update_plan.cpp
+    test_update_files.cpp
     "${COOP_SRC}/core/Bytes.cpp"
     "${COOP_SRC}/core/DumpText.cpp"
     "${COOP_SRC}/core/ExportText.cpp"
@@ -281,6 +286,14 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/tools/ToolPresets.cpp"
     "${COOP_SRC}/core/tools/ToolRows.cpp"
     "${COOP_SRC}/core/tools/UnlockPresets.cpp"
+    "${COOP_SRC}/core/update/Inflate.cpp"
+    "${COOP_SRC}/core/update/Json.cpp"
+    "${COOP_SRC}/core/update/ReleaseList.cpp"
+    "${COOP_SRC}/core/update/SemVer.cpp"
+    "${COOP_SRC}/core/update/UpdatePlan.cpp"
+    "${COOP_SRC}/core/update/UpdateStatus.cpp"
+    "${COOP_SRC}/core/update/VersionAdvice.cpp"
+    "${COOP_SRC}/core/update/ZipReader.cpp"
     "${COOP_SRC}/net/EnetThread.cpp"
     "${COOP_SRC}/net/EnetTransport.cpp"
     "${COOP_SRC}/net/LossyTransport.cpp"
@@ -299,12 +312,16 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/platform/steam/SteamApi.cpp"
     "${COOP_SRC}/platform/steam/SteamCallbacks.cpp"
     "${COOP_SRC}/platform/steam/SteamNetworking.cpp"
+    "${COOP_SRC}/platform/update/Https.cpp"
+    "${COOP_SRC}/platform/update/Sha256.cpp"
+    "${COOP_SRC}/platform/update/UpdateFiles.cpp"
+    "${COOP_SRC}/platform/update/Updater.cpp"
     "${TRACER_SRC}/TraceFilter.cpp"
     "${TRACER_SRC}/TraceText.cpp"
     "${REPO_ROOT}/mod/common/Ini.cpp"
 )
 target_include_directories(GSSCoopTests PRIVATE "${COOP_SRC}" "${REPO_ROOT}/mod" "${TRACER_SRC}" "${REPO_ROOT}/external/enet/include")
-target_link_libraries(GSSCoopTests PRIVATE enet)
+target_link_libraries(GSSCoopTests PRIVATE enet winhttp bcrypt)
 if(MSVC)
     target_compile_options(GSSCoopTests PRIVATE /W4 /permissive- /utf-8 /MP /bigobj)
 endif()

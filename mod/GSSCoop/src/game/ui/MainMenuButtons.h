@@ -3,7 +3,8 @@
 // screen (WorldsMenu); Join co-op opens a choice in the same list: Steam friend or room code, and a text box for
 // the code. Co-op keys opens the keys screen (KeysMenu). While any of these is open the game's own buttons are
 // collapsed and a dark panel sits behind the column.
-// Below them a status line shows a join in progress or the last problem, since the HUD isn't drawn here.
+// Below them a status line shows a join in progress or the last problem, since the HUD isn't drawn here, and
+// under it an update button while a newer GSSCoop can be installed.
 // They are rebuilt every time the menu is, since they die with the menu map. Game thread only.
 #include "core/session/CoopWorld.h"
 #include "core/UiState.h"
@@ -51,6 +52,7 @@ class MainMenuButtons
         JoinFriend,
         JoinCode,
         Cancel, // stop the join that is running
+        Update, // install the GSSCoop release on offer
     };
 
     struct Choice
@@ -66,6 +68,8 @@ class MainMenuButtons
     Choice tick(double now);
     // every tick; while it is busy only the status and Cancel are shown
     void set_status(core::UiState::MenuLine line) { m_status = std::move(line); }
+    // The update button's label below the status line; empty hides it.
+    void set_update(std::string label);
     void forget();
     // Opens the co-op worlds screen on its list, or on the world select names, with a line of feedback.
     void show_worlds(std::vector<core::MenuRow> worlds, const std::string& select = {}, const std::string& note = {});
@@ -103,6 +107,7 @@ class MainMenuButtons
         CodeOk,
         Back,
         CancelJoin,
+        UpdateMod,
         ItemCount,
     };
 
@@ -114,6 +119,7 @@ class MainMenuButtons
     void press(Item item);
     void take_worlds_choice();
     void show(Page page);
+    void rebuild_navigation();
     void hide_game_buttons(bool hide);
     void show_panel(bool shown);
     void focus_page();
@@ -135,6 +141,7 @@ class MainMenuButtons
     StatusLine m_status_line;
     core::UiState::MenuLine m_status;
     core::UiState::MenuLine m_shown; // what the status line shows now
+    std::string m_update_label;
     Page m_page{Page::Main};
     std::optional<Item> m_pressed;
     bool m_focus_pending{};

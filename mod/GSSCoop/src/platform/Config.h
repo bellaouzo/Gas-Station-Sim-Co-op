@@ -42,6 +42,7 @@ struct Config
     // [Game]
     bool no_pause_in_session{true};
     bool protect_client_saves{true};
+    bool auto_update{true}; // look for a newer release at start; installs only when the player asks
     // [Screen]
     bool show_overlay{true};
     bool name_tags{true};

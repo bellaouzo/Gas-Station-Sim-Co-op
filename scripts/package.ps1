@@ -1,12 +1,15 @@
 <#
 .SYNOPSIS
-  Build GSSCoop and zip a ready-to-install Win64 folder to the Desktop as GSSCoop.zip.
+  Build GSSCoop and zip a ready-to-install Win64 folder to the Desktop as GSSCoop-<version>.zip.
 .DESCRIPTION
   The zip holds Win64\ with UE4SS (dwmapi.dll, ue4ss\ and its stock mods, taken from your install),
   the game's steam_api64.dll with a steam_appid.txt, the new GSSCoop build and a mods.txt that
   enables it. Other game files, dumps, logs, dev mods and your
   GSSCoop.ini are left out. To install or update, extract it into
   ...\Gas Station Simulator\GSS2\Binaries\ and replace the files. An existing zip is replaced.
+  GSSCoop\release.txt names the version and main.dll's SHA-256, so the mod knows it is a release
+  build; a main.dll copied in later by deploy.ps1 doesn't match it and counts as a dev build.
+  Upload the zip to the GitHub release under this name: the in-game updater looks for it.
 .EXAMPLE
   .\scripts\package.ps1             # build, then zip
   .\scripts\package.ps1 -NoBuild    # zip the last build
@@ -15,7 +18,7 @@ param(
     [switch] $NoBuild,
     [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
     [string] $Config = 'Game__Shipping__Win64',
-    [string] $OutFile = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'GSSCoop.zip')
+    [string] $OutFile = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -36,6 +39,7 @@ if (-not (Test-Path $steamDll)) { throw "steam_api64.dll not found at $steamDll"
 
 $version = (Select-String -Path (Join-Path $root 'mod\GSSCoop\src\core\Version.h') -Pattern 'k_mod_version\s*=\s*"([^"]+)"' |
     Select-Object -First 1).Matches.Groups[1].Value
+if (-not $OutFile) { $OutFile = Join-Path ([Environment]::GetFolderPath('Desktop')) "GSSCoop-$version.zip" }
 
 $stage = Join-Path ([IO.Path]::GetTempPath()) "gsscoop-package-$PID"
 $win64 = Join-Path $stage 'Win64'
@@ -79,6 +83,8 @@ try {
     $coop = Join-Path $mods 'GSSCoop'
     New-Item -ItemType Directory -Force (Join-Path $coop 'dlls'), (Join-Path $coop 'ui') | Out-Null
     Copy-Item $dll.FullName (Join-Path $coop 'dlls\main.dll')
+    $hash = (Get-FileHash (Join-Path $coop 'dlls\main.dll') -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -Path (Join-Path $coop 'release.txt') -Value "version=$version", "main.dll=sha256:$hash" -Encoding ascii
     Copy-Item (Join-Path $root 'mod\GSSCoop\ui\*') (Join-Path $coop 'ui')
     Copy-Item (Join-Path $PSScriptRoot 'collect-logs.ps1') $coop
 

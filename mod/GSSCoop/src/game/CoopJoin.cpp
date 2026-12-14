@@ -421,6 +421,9 @@ void CoopController::handle_menu(double now)
     case MainMenuButtons::Click::JoinCode:
         join_by_code(choice.code, now);
         break;
+    case MainMenuButtons::Click::Update:
+        install_update();
+        break;
     case MainMenuButtons::Click::None:
     case MainMenuButtons::Click::Cancel:
         break;

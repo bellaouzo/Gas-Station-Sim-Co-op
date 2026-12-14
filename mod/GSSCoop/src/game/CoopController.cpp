@@ -88,6 +88,7 @@ CoopController::CoopController(platform::Config config, UiBridge& bridge)
         m_pause.install(m_hooks);
     }
     read_auto_start();
+    start_updater();
 }
 
 CoopController::~CoopController()
@@ -115,6 +116,7 @@ void CoopController::tick()
     handle_menu(now);
     tick_rejoin(now);
     tick_world_join(now);
+    tick_updater(now);
     m_sync.set_suppressing(core::suppression_active(m_suppress_mode, m_session != nullptr,
                                                     m_session ? m_session->role() : core::Role::Host));
     update_ui(now);
@@ -318,6 +320,7 @@ void CoopController::on_game_quit()
         return;
     }
     m_quitting = true;
+    m_updater->stop();
     restore_at_quit();
     if (m_rejoin.active() || (m_session && m_session->role() == core::Role::Client))
     {
@@ -399,8 +402,12 @@ void CoopController::apply(const core::SessionEvent& event, double now)
             {
                 log_error("session",
                           std::format("host refused: {} ({})", core::reject_reason_text(e.reason), e.message));
-                leave_host(std::format("refused by the host: {}", core::reject_reason_text(e.reason)),
-                           m_session->active(), now);
+                leave_host(std::format("refused by the host: {}", refusal_text(e)), m_session->active(), now);
+                note_version_reject(e.reason, now);
+            }
+            else if constexpr (std::is_same_v<T, core::ev::VersionRefused>)
+            {
+                on_version_refused(e, now);
             }
             else if constexpr (std::is_same_v<T, core::ev::WorldRequested>)
             {
@@ -571,6 +578,10 @@ void CoopController::handle_commands(double now)
                 {
                     m_keys.reset_defaults();
                 }
+                else if constexpr (std::is_same_v<T, cmd::InstallUpdate>)
+                {
+                    install_update();
+                }
             },
             command);
     }
@@ -615,7 +626,7 @@ void CoopController::update_ui(double now)
     view.steam_available = m_net.steam_available();
     view.can_invite = m_net.can_invite();
     m_ui.update(view, now);
-    m_menu.set_status(m_ui.menu_line(now));
+    m_menu.set_status(with_update_line(m_ui.menu_line(now)));
     if (!m_ui.panel_due(now))
     {
         return;
@@ -626,9 +637,11 @@ void CoopController::update_ui(double now)
     settings.room_code = m_config.room_code;
     settings.transport = m_config.transport;
     const auto& id = m_net.identity();
-    settings.versions = std::format("mod {}, protocol {}, game build {}", id.mod_version, core::k_protocol_version,
-                                    id.game_build ? std::to_string(id.game_build) : std::string("unknown"));
+    settings.versions =
+        std::format("mod {}, protocol {}, game build {}", core::version_label(m_update), core::k_protocol_version,
+                    id.game_build ? std::to_string(id.game_build) : std::string("unknown"));
     fill_net_stats(settings);
+    fill_update(settings);
     for (const auto& info : platform::key_actions())
     {
         settings.keys.push_back({info.label, platform::key_name(m_keys.binds()[info.action]),
