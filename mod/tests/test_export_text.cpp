@@ -59,7 +59,8 @@ TEST(export_text_rejects_broken_text)
 
 TEST(export_text_survives_every_cut_and_stray_byte)
 {
-    const std::string text = "(Day=3,Info=((PRODUCTS, (Value=1.500000,Name=NSLOCTEXT(\"Ns\", \"K\", \"a, \\\"b\\\"\")))))";
+    const std::string text =
+        "(Day=3,Info=((PRODUCTS, (Value=1.500000,Name=NSLOCTEXT(\"Ns\", \"K\", \"a, \\\"b\\\"\")))))";
     CHECK(parse_export_text(text).has_value());
     int read = 0;
     for (std::size_t n = 0; n < text.size(); ++n)
