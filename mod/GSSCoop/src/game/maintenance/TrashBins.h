@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace RC::Unreal
 {
@@ -14,6 +15,8 @@ class UObject;
 namespace gsscoop::game
 {
 
+// The bin fields read here; false and one error line if the game's differ.
+bool check_bin_layout(std::string_view system);
 bool is_bin(RC::Unreal::UObject* actor);
 // live trash bins in the world, named or not
 std::size_t count_bins();

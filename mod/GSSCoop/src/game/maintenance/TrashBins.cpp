@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 
 #include <algorithm>
 #include <format>
@@ -21,7 +22,25 @@ using namespace RC::Unreal;
 
 constexpr float k_step = 0.01f;
 
+const Prop<float> k_current_capacity{L"CurrentCapacity"};
+const Prop<float> k_single_max{L"SingleTrashMax"};
+const Prop<float> k_max_capacity{L"MaxCapacity"};
+const Prop<bool> k_full{L"bIsFullTrashBin"};
+// only the small bin has it
+const Prop<UObject*> k_open_mesh{L"SM_Trashbin_open", Miss::Quiet};
+const Prop<UObject*> k_static_mesh{L"StaticMesh"};
+const LayoutTable k_layout{
+    "trash bins",
+    {{L"/Script/GSS2.TrashBin", {&k_current_capacity, &k_single_max, &k_max_capacity, &k_full}},
+     {L"/Script/Engine.StaticMeshComponent", {&k_static_mesh}},
+     {L"/Game/Blueprints/Buildings/A_Decoration/TrashBinSmall_BP.TrashBinSmall_BP_C", {&k_open_mesh}}}};
+
 } // namespace
+
+bool check_bin_layout(std::string_view system)
+{
+    return check_layout(system, k_layout);
+}
 
 bool is_bin(UObject* actor)
 {
@@ -44,21 +63,15 @@ std::string bin_level_text(const core::BinLevel& level)
 core::BinLevel bin_level(UObject* bin)
 {
     core::BinLevel level;
-    if (const auto* capacity = bin ? bin->GetValuePtrByPropertyNameInChain<float>(STR("CurrentCapacity")) : nullptr)
-    {
-        level.capacity = *capacity;
-    }
-    level.full = read_bool_property(bin, STR("bIsFullTrashBin")).value_or(false);
+    level.capacity = k_current_capacity.get(bin).value_or(level.capacity);
+    level.full = k_full.get(bin).value_or(false);
     return level;
 }
 
 void write_bin_level(UObject* bin, const core::BinLevel& level)
 {
-    if (auto* capacity = bin ? bin->GetValuePtrByPropertyNameInChain<float>(STR("CurrentCapacity")) : nullptr)
-    {
-        *capacity = level.capacity;
-    }
-    write_bool_property(bin, STR("bIsFullTrashBin"), level.full);
+    k_current_capacity.set(bin, level.capacity);
+    k_full.set(bin, level.full);
 }
 
 std::optional<float> set_bin_level(UObject* bin, const core::BinLevel& level)
@@ -90,8 +103,8 @@ std::optional<float> set_bin_level(UObject* bin, const core::BinLevel& level)
         // Like a throw (IgnoreLimit off) when one throw could add this much. The native turns down more than
         // SingleTrashMax at once, or a level past MaxCapacity, and then neither fills nor redraws.
         const float amount = level.capacity - from;
-        const auto* max = bin->GetValuePtrByPropertyNameInChain<float>(STR("MaxCapacity"));
-        const auto* single = bin->GetValuePtrByPropertyNameInChain<float>(STR("SingleTrashMax"));
+        const auto max = k_max_capacity.get(bin);
+        const auto single = k_single_max.get(bin);
         const bool over = (max && level.capacity > *max) || (single && amount > *single);
         for (const bool ignore_limit : {over, true})
         {
@@ -121,19 +134,15 @@ bool redraw_bin(UObject* bin, float capacity, float percent)
 
 float bin_percent(UObject* bin, float capacity)
 {
-    const auto* max = bin ? bin->GetValuePtrByPropertyNameInChain<float>(STR("MaxCapacity")) : nullptr;
+    const auto max = k_max_capacity.get(bin);
     return max && *max > 0.f ? std::clamp(capacity / *max * 100.f, 0.f, 100.f) : 0.f;
 }
 
 std::string bin_look(UObject* bin)
 {
-    UObject* component = nullptr;
-    if (auto** p = bin ? bin->GetValuePtrByPropertyNameInChain<UObject*>(STR("SM_Trashbin_open")) : nullptr)
-    {
-        component = *p;
-    }
-    auto** mesh = component ? component->GetValuePtrByPropertyNameInChain<UObject*>(STR("StaticMesh")) : nullptr;
-    return mesh && *mesh ? narrow((*mesh)->GetName()) : std::string{};
+    UObject* component = k_open_mesh.get(bin).value_or(nullptr);
+    UObject* mesh = k_static_mesh.get(component).value_or(nullptr);
+    return mesh ? narrow(mesh->GetName()) : std::string{};
 }
 
 bool empty_bin(UObject* bin)
