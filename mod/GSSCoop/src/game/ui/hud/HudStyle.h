@@ -1,5 +1,6 @@
 #pragma once
 // Colours and sizes of the co-op HUD. Sizes are pixels at 1080p; HudCanvas scales them.
+#include "core/ScreenLayout.h"
 #include "core/Types.h"
 #include "core/UiState.h"
 
@@ -102,19 +103,8 @@ constexpr PingQuality ping_quality(int ms)
     return {1, k_bad};
 }
 
-struct Point
-{
-    float x{}, y{};
-};
-
-struct Rect
-{
-    float x{}, y{}, w{}, h{};
-
-    float right() const { return x + w; }
-    float bottom() const { return y + h; }
-    bool overlaps(const Rect& o) const { return x < o.right() && o.x < right() && y < o.bottom() && o.y < bottom(); }
-};
+using core::Point;
+using core::Rect;
 
 inline float ease_out_cubic(float t)
 {

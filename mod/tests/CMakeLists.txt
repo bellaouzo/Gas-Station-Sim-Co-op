@@ -29,6 +29,8 @@ add_executable(GSSCoopTests
     test_goodbye.cpp
     test_handshake.cpp
     test_uistate.cpp
+    test_screen_layout.cpp
+    test_text_size_cache.cpp
     test_enet.cpp
     test_tracefilter.cpp
     test_tracetext.cpp
@@ -168,7 +170,9 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/LogCategories.cpp"
     "${COOP_SRC}/core/LossModel.cpp"
     "${COOP_SRC}/core/Rotation.cpp"
+    "${COOP_SRC}/core/ScreenLayout.cpp"
     "${COOP_SRC}/core/Sweep.cpp"
+    "${COOP_SRC}/core/TextSizeCache.cpp"
     "${COOP_SRC}/core/UiState.cpp"
     "${COOP_SRC}/core/protocol/Decode.cpp"
     "${COOP_SRC}/core/protocol/Message.cpp"

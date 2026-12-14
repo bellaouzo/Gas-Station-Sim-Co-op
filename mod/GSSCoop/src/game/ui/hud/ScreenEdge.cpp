@@ -82,6 +82,11 @@ bool inside(const Rect& r, Point p)
     return p.x >= r.x && p.x <= r.right() && p.y >= r.y && p.y <= r.bottom();
 }
 
+Rect clear_of_hud(const Rect& box, std::span<const Rect> hud, Point screen)
+{
+    return core::clear_of(box, hud, Rect{0, 0, screen.x, screen.y}, core::Slide::Horizontal);
+}
+
 std::optional<Point> edge_direction(std::optional<Point> projected, const std::optional<ViewAxes>& view, Vec3 at,
                                     Point screen)
 {
@@ -99,7 +104,7 @@ std::optional<Point> edge_direction(std::optional<Point> projected, const std::o
     return unit(dir);
 }
 
-EdgeChip edge_chip(Point dir, float w, float h, const Rect& safe)
+EdgeChip edge_chip(Point dir, float w, float h, const Rect& safe, std::span<const Rect> hud)
 {
     const Point c{safe.x + safe.w / 2, safe.y + safe.h / 2};
     constexpr float none = std::numeric_limits<float>::max();
@@ -116,7 +121,14 @@ EdgeChip edge_chip(Point dir, float w, float h, const Rect& safe)
     inner.h -= edge == Edge::Top || edge == Edge::Bottom ? k_chevron_room : 0;
     const Rect chip{std::max(inner.x, std::min(hit.x - w / 2, inner.right() - w)),
                     std::max(inner.y, std::min(hit.y - h / 2, inner.bottom() - h)), w, h};
-    return {chip, edge};
+
+    // The chevron is part of what has to stay clear.
+    const float room_x = edge == Edge::Left ? k_chevron_room : 0, room_y = edge == Edge::Top ? k_chevron_room : 0;
+    const bool side = edge == Edge::Left || edge == Edge::Right;
+    const Rect with_chevron{chip.x - room_x, chip.y - room_y, w + (side ? k_chevron_room : 0),
+                            h + (side ? 0 : k_chevron_room)};
+    const Rect moved = core::clear_of(with_chevron, hud, safe, side ? core::Slide::Vertical : core::Slide::Horizontal);
+    return {Rect{moved.x + room_x, moved.y + room_y, w, h}, edge};
 }
 
 void draw_chevron(HudCanvas& canvas, const EdgeChip& at, Color c)

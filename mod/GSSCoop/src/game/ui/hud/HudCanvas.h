@@ -1,13 +1,11 @@
 #pragma once
+#include "core/TextSizeCache.h"
 #include "core/Types.h"
 #include "game/engine/FunctionCall.h"
 #include "HudStyle.h"
 
-#include <map>
 #include <optional>
-#include <string>
 #include <string_view>
-#include <utility>
 
 namespace RC::Unreal
 {
@@ -17,24 +15,21 @@ class UObject;
 namespace gsscoop::game
 {
 
-struct TextSize
-{
-    float w{}, h{};
-};
+using core::TextSize;
 
-// Text sizes kept across frames; most strings repeat every frame.
 class TextMetrics
 {
   public:
-    void begin_frame(float ui);
+    void begin_frame(float ui, int view_w, int view_h, double now);
 
   private:
     friend class HudCanvas;
 
-    float m_ui{};
-    float m_em{}; // the font's pixel size at Scale 1, measured on the first draw
+    float m_em{};        // the font's pixel size at Scale 1, measured again with the sizes
+    float m_logged_em{}; // the last one logged
     double m_next_slow_log{};
-    std::map<std::pair<std::string, float>, TextSize, std::less<>> m_sizes;
+    double m_next_change_log{};
+    core::TextSizeCache m_sizes;
 };
 
 // Draw calls on the HUD canvas, which only exists while ReceiveDrawHUD runs. Positions and sizes are in
