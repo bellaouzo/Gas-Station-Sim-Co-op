@@ -115,11 +115,11 @@ Joining never loses your own saves. They are backed up when you join and put bac
 
 ## What syncs
 
-Current as of protocol 45. Everything is on by default; see [Switches](#switches) to turn parts off.
+Current as of protocol 46. Everything is on by default; see [Switches](#switches) to turn parts off.
 
 **The session**
 - **The station:** joining loads the host's save, so the building, stock, trash and quest progress start out as the host's.
-- **Your own place in it:** the host keeps where you were, your tools, your trunk cards and what you were holding. After a dropped connection or crash, or in a later session of the same world, you come back with them.
+- **Your own place in it:** the host keeps where you were, your tools (and the one in your hand), your trunk cards, your jerry can's fuel and what you were holding. After a dropped connection or crash, or in a later session of the same world, you come back with them.
 - **Players:** you see each other walk around and use tools, and you bump into each other instead of walking through.
 - **Time:** everyone follows the host's clock, day and sun. The pause menu doesn't stop the shared world.
 - **Quests and the tutorial:** one shared quest line. Either player can do a step, and rewards are paid once. Cutscenes, phone calls and story scenes play for everyone.
@@ -184,14 +184,14 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 - **What tools do,** beyond trash, dirt and wall paint. Others see the tool in your hand, but its effect stays in your game.
 - **The airport fuel tank** and its orders.
 - **A client's spending in the PC charts.** It counts in the host's totals but not its charts.
-- **Clients' stats and achievements in saves.** Each player's spot, tools and trunk cards are kept with the host's world, but personal stats and achievements stay on each player's own PC. A tool comes back in the tool menu rather than in the hand, and a carried pallet or a jerry can's fuel isn't kept.
+- **Clients' stats and achievements in saves.** Each player's spot, tools and trunk cards are kept with the host's world, but personal stats and achievements stay on each player's own PC. A pallet you were carrying isn't given back; its goods go to the warehouse.
 - **Towy (DLC).** Only the seat and the pose sync, untested. DLC content in general isn't synced.
 
 ## Compatibility
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 45 |
+| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 46 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |

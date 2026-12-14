@@ -9,7 +9,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 ### Added
 - **Co-op worlds:** **Host co-op** now opens a list of co-op worlds in the main menu, each with its map, day, money and last players. Make a new one from a new game or from a copy of a single-player save, host it, rename it or delete it. A world keeps its own saves and player records in its own folder, and the single-player saves are never touched while it's loaded.
 - **Hammer roofs, floors and queues for everyone:** a roof, shop or toilet floor, or register queue changed with the hammer changes on every machine, whoever did it, and players who join later get the current ones. Protocol 44 (`RoofLevel`, `FloorMaterial`, `QueuePoints`, actions 193 to 195).
-- **Come back where you left off:** a client that drops, crashes or joins a later session of the same save gets back its spot, its tools, its trunk cards and the products it was holding. The host keeps each player's record beside every save. Protocol 45 (`PlayerRestore`, `playerKey` in `Hello`).
+- **Come back where you left off:** a client that drops, crashes or joins a later session of the same save gets back its spot, its tools (the one it held back in its hand), its trunk cards, its jerry can's fuel and the products it was holding. The host keeps each player's record beside every save. Protocol 45 (`PlayerRestore`, `playerKey` in `Hello`); the held tool and jerry can fuel in protocol 46 (action 197).
 - **Elvis for everyone:** the ghost who walks the station at night comes from the host's game and walks the same route on every screen, and a client's game no longer sends its own. Protocol 45 (`ElvisSpawn`, `ElvisGone`).
 - **The loan biker for everyone:** when a bank loan runs out, every player sees the biker's visit and its note, while the money, debt and popularity change only once, on the host. Protocol 45 (`LoanBiker`).
 - **Pump tips on every screen:** the tip popup from a pump fill shows for every player, whoever earned it. Protocol 45 (`FuelTip`).
@@ -45,6 +45,7 @@ The whole tutorial and intro now work in co-op: start a new game together, both 
 - **Purchases made for a client count for quests:** sectors and outdoor decorations a client buys now fire the host's quest and challenge events, and the decorations-bought stat goes to the buyer.
 
 ### Fixed
+- **Old save backups pile up:** only the newest 10 folders of saves set aside after co-op are kept.
 - **New workers took 15 s to show on clients:** a worker hired during the session now appears for clients right away; before, every new hire was taken for one already in the client's save and waited for it.
 - **Only the broom moved when another player swept:** their character now plays the sweep made for its own body, so the whole body sweeps.
 - **Shelf, warehouse and money counts flickering on a client:** a client now waits for the host's answer to its own change instead of taking any host value for it. Protocol 45 (change numbers in `MoneyState`, `ShelfStock`, `WarehouseStock` and their deltas).

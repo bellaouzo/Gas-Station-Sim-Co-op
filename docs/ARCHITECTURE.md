@@ -70,6 +70,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 #### `core/sync/`
 - **`Authority`:** whether client suppression is on for a given mode, session and role.
 - **`EntityTable`:** net ids to opaque local handles and back, host id allocation, and `match_placed` (nearest candidate within a tolerance).
+- **`ToolMenu`:** which tool menu slot (`ECircularMenuChoice`) spawns which tool class, so a returning player's held tool can be taken out with `SpawnTool`.
 - **`ClockSync`:** game-clock arithmetic: once-per-minute detection for the host, the 2-minute snap rule for clients, and repeated-snap detection.
 - **`MoneySync`:** spots wallet changes by comparing readings with the last known balance; `plausible_money_delta` rejects garbage deltas.
 - **`StockReplica`:** what shelves and the warehouse share: the host counts waiting to be applied, when a reading is due, applying them while reporting local changes first, and the clamped target for a delta.
