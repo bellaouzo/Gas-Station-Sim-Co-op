@@ -70,6 +70,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 #### `core/sync/`
 - **`Authority`:** whether client suppression is on for a given mode, session and role.
 - **`EntityTable`:** net ids to opaque local handles and back, host id allocation, and `match_placed` (nearest candidate within a tolerance).
+- **`Gestures`:** a player's hand gestures: which gesture a hand change or click is (pitch for the shelf height, whether the item still exists for a throw), the send rate limit, and which loop (scan, fuel) a player is in. Unit-tested.
 - **`ToolMenu`:** which tool menu slot (`ECircularMenuChoice`) spawns which tool class, so a returning player's held tool can be taken out with `SpawnTool`.
 - **`ClockSync`:** game-clock arithmetic: once-per-minute detection for the host, the 2-minute snap rule for clients, and repeated-snap detection.
 - **`MoneySync`:** spots wallet changes by comparing readings with the last known balance; `plausible_money_delta` rejects garbage deltas.
@@ -182,6 +183,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 #### `game/players/`
 - **`LocalPlayer`:** finds the local `PlayerController` (the one that owns a `Player`) and reads its pawn's transform.
+- **`GestureShare`, `PuppetGestures`, `BodyAnims`:** each machine watches its own pawn's hand and use button and sends `PlayerGesture`; the others play the matching customer or worker animation sequence on that player's puppet, picked by skeleton. The register and pump loops come from `CheckoutWatch`. `BodyAnims` holds the sequence loading and slot play shared with `ToolBodyAnim`.
 - **`PuppetManager`:** spawns a character per remote player through `ReplicaSpawner`. `PuppetLooks` picks its class by player id from a short list of `Customer_NBM_*` classes, skipping any in the AI manager's NPC lists (`NBM_NormalCharactersToSpawn` and the rest) or that don't load, so a player never looks like a customer (`core::pick_puppet_look`). The puppet has no AI controller. Its feet are matched to the player capsule, it turns with yaw only, and its walk animation follows the horizontal velocity written on its movement component, like customer replicas. Above 1.2 times the player's default `MaxWalkSpeed` it switches to the Run ground type (back below 1.1); while walking, the walk cycle's rate is scaled to the speed so the feet don't slide. It falls back to a scaled cube if the class can't be loaded. `PuppetCollision` turns off every primitive but the body and makes the body a query-only `Pawn` that blocks only `Pawn`, so the local player can't walk through it while traces, items and vehicles pass. The body is the mesh's physics asset when it has one, else a narrow capsule; it is off while the remote player drives, and while lag leaves it inside the local player (`core/sync/CapsuleOverlap`).
 
 #### `game/building/`

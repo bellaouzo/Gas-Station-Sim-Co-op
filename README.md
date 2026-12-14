@@ -120,7 +120,7 @@ Current as of protocol 46. Everything is on by default; see [Switches](#switches
 **The session**
 - **The station:** joining loads the host's save, so the building, stock, trash and quest progress start out as the host's.
 - **Your own place in it:** the host keeps where you were, your tools (and the one in your hand), your trunk cards, your jerry can's fuel and what you were holding. After a dropped connection or crash, or in a later session of the same world, you come back with them.
-- **Players:** you see each other walk around and use tools, and you bump into each other instead of walking through.
+- **Players:** you see each other walk around and use tools, and you bump into each other instead of walking through. Picking up, stocking shelves, throwing, emptying bins, bagging litter, using doors and switches, scanning at the register and fuelling play an animation on that player.
 - **Time:** everyone follows the host's clock, day and sun. The pause menu doesn't stop the shared world.
 - **Quests and the tutorial:** one shared quest line. Either player can do a step, and rewards are paid once. Cutscenes, phone calls and story scenes play for everyone.
 - **Challenges, mail, popularity and unlocks:** follow the host, with the same timers, read mail and level for everyone.
