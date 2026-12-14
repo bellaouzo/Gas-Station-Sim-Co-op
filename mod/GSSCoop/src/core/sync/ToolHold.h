@@ -2,11 +2,12 @@
 // Where a tool copy sits in a puppet's hand (docs/systems/interaction.md, "Tools in hand"), and the rotator
 // maths behind it. Rotators follow Unreal: x forward, y right, z up, degrees.
 #include "core/protocol/ItemMessages.h"
+#include "core/sync/BodyAnimPick.h"
 #include "core/Types.h"
 
 #include <cstdint>
+#include <span>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace gsscoop::core
@@ -54,8 +55,7 @@ struct ToolHold
     float grip_height{1.f}; // Upright only
     bool far_end_down{};    // Upright only: the end ahead of and below the holder's view goes down
     UseMotion use{UseMotion::None};
-    std::string_view body_anim;    // looped on the puppet's body while in use
-    std::string_view body_montage; // the game's montage whose slot body_anim plays in
+    std::span<const BodyAnim> body_anims; // looped on the puppet's body while in use, one per body skeleton
 };
 
 // The hold for the first table entry naming one of the tool's classes (Blueprint or native, no path).

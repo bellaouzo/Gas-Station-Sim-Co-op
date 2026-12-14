@@ -104,6 +104,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ToggleSync.cpp
     src/core/sync/LotterySync.cpp
     src/core/sync/PopularitySync.cpp
+    src/core/sync/BodyAnimPick.cpp
     src/core/sync/ToolHold.cpp
     src/core/sync/ToolSync.cpp
     src/core/sync/TrunkSync.cpp
