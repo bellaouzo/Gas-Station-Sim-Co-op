@@ -24,11 +24,13 @@ struct KindDef
 };
 
 // The client's own painting order leaves its truck in this queue; PaintingOrders takes that one out and
-// has the host order the real truck, so it isn't swept here.
+// has the host order the real truck, so it isn't swept here. A garbage order is free and asks the host
+// either way, so the client's own garbage truck is swept like the others.
 constexpr KindDef k_defs[] = {
     {"/Game/Blueprints/Vehicles/ProductsTruck_BP.ProductsTruck_BP_C", true},
     {"/Game/Blueprints/Vehicles/OilTruck_BP.OilTruck_BP_C", true},
     {"/Game/DLC001_Customization/Blueprints/RepaintService/RepaintTruck_BP.RepaintTruck_BP_C", false},
+    {"/Game/Blueprints/Vehicles/TrashTruck_BP.TrashTruck_BP_C", true},
 };
 static_assert(std::size(k_defs) == core::k_delivery_vehicles.size());
 

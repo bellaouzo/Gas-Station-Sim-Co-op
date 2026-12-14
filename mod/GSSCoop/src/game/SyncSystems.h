@@ -247,7 +247,7 @@ class SyncSystems
     PalletCarry m_pallets{m_puppets};
     LitterShare m_litter{m_actions, m_items};
     BinShare m_bins{m_actions, m_notices};
-    GarbageOrders m_garbage_orders{m_actions, m_notices};
+    GarbageOrders m_garbage_orders{m_actions, m_notices, m_delivery};
     PaintingOrders m_painting_orders{m_actions, m_notices, m_delivery};
     RegisterWearShare m_register_wear;
     RegisterTotalsShare m_register_totals;
