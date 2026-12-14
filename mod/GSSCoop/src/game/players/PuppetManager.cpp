@@ -8,6 +8,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "PuppetTint.h"
 
 #include <algorithm>
@@ -59,11 +60,20 @@ constexpr const RC::CharType* k_cube_meshes[] = {
     STR("/Engine/EngineMeshes/Sphere.Sphere"),
 };
 
-float float_field(UObject* obj, const wchar_t* name)
-{
-    const auto* value = obj ? obj->GetValuePtrByPropertyNameInChain<float>(name) : nullptr;
-    return value ? *value : 0.f;
-}
+// AAICharacterBase
+const Prop<float> k_walk_speed_multiplier{L"AnimationWalkSpeedMultiplier"};
+const Prop<float> k_base_walk_speed{L"BaseWalkAnimationMovementSpeed"};
+// The new body animation Blueprints; the older models' one has none.
+const Prop<float> k_anim_walk_speed_multiplier{L"Animation Walk Speed Multiplier", Miss::Quiet};
+const Prop<float> k_max_walk_speed{L"MaxWalkSpeed"};
+const LayoutTable k_layout{
+    "player puppets",
+    {{L"/Script/GSS2.AICharacterBase", {&k_walk_speed_multiplier, &k_base_walk_speed}},
+     {L"/Script/Engine.CharacterMovementComponent", {&k_max_walk_speed}},
+     {L"/Game/Assets/Characters/NewBaseMesh/NPC_NBM_Male_AnimBp.NPC_NBM_Male_AnimBp_C",
+      {&k_anim_walk_speed_multiplier}},
+     {L"/Game/Assets/Characters/NewBaseMesh/Female/NPC_NBM_Female_AnimBp.NPC_NBM_Female_AnimBp_C",
+      {&k_anim_walk_speed_multiplier}}}};
 
 void set_ground_type(UObject* actor, std::uint8_t type)
 {
@@ -77,20 +87,18 @@ void set_ground_type(UObject* actor, std::uint8_t type)
 // The character keeps it and its body animation copies it; set both so the walk cycle matches at once.
 void set_walk_rate(UObject* actor, float rate)
 {
-    if (auto* field = actor->GetValuePtrByPropertyNameInChain<float>(STR("AnimationWalkSpeedMultiplier")))
-    {
-        *field = rate;
-    }
-    UObject* instance = anim_instance(field_object(actor, STR("Mesh")));
-    if (auto* field = instance
-                          ? instance->GetValuePtrByPropertyNameInChain<float>(STR("Animation Walk Speed Multiplier"))
-                          : nullptr)
-    {
-        *field = rate;
-    }
+    k_walk_speed_multiplier.set(actor, rate);
+    k_anim_walk_speed_multiplier.set(anim_instance(field_object(actor, STR("Mesh"))), rate);
 }
 
 } // namespace
+
+bool PuppetManager::check_layout(std::string_view system)
+{
+    const bool own = game::check_layout(system, k_layout);
+    const bool collision = PuppetCollision::check_layout(system);
+    return check_anim_layout(system) && own && collision;
+}
 
 void PuppetManager::add(const core::PlayerInfo& player)
 {
@@ -503,7 +511,7 @@ UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, Puppet& p, co
     p.character = true;
     const auto capsule = pawn_capsule(actor);
     p.half_height = capsule ? capsule->half_height : 0.f;
-    p.anim_base_speed = float_field(actor, STR("BaseWalkAnimationMovementSpeed"));
+    p.anim_base_speed = k_base_walk_speed.get(actor).value_or(0.f);
     p.speed = 0.f;
     p.running = false;
     p.walk_rate = -1.f;
@@ -518,7 +526,7 @@ float PuppetManager::player_walk_speed()
     {
         UObject* cdo =
             find_object_as<UObject>(STR("/Game/Blueprints/PlayerCharacter_BP.Default__PlayerCharacter_BP_C"));
-        m_walk_speed = float_field(field_object(cdo, STR("CharacterMovement")), STR("MaxWalkSpeed"));
+        m_walk_speed = k_max_walk_speed.get(field_object(cdo, STR("CharacterMovement"))).value_or(0.f);
         if (m_walk_speed <= 0.f)
         {
             log_warn("game", "can't read the player's walk speed; puppets won't run");
@@ -543,10 +551,7 @@ void PuppetManager::animate(UObject* actor, Puppet& p, const core::Pose& pose, d
     const auto inv = static_cast<float>(1.0 / dt);
     const core::Vec3 vel{(pose.pos.x - last.x) * inv, (pose.pos.y - last.y) * inv, 0.f};
     UObject* movement = field_object(actor, STR("CharacterMovement"));
-    if (auto* velocity = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr)
-    {
-        *velocity = vel;
-    }
+    set_velocity(movement, vel);
 
     const float alpha = std::min(1.f, static_cast<float>(dt) / k_speed_smoothing);
     p.speed += (std::sqrt(vel.x * vel.x + vel.y * vel.y) - p.speed) * alpha;

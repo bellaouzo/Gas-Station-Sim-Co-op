@@ -6,6 +6,7 @@
 #include "core/sync/CapsuleOverlap.h"
 
 #include <optional>
+#include <string_view>
 
 namespace RC::Unreal
 {
@@ -18,6 +19,8 @@ namespace gsscoop::game
 class PuppetCollision
 {
   public:
+    // The fields the body writes; false and one error line if the game's differ.
+    static bool check_layout(std::string_view system);
     // Once after spawning; the body starts off. False, with nothing on the puppet colliding, if it has neither a
     // mesh with a physics asset nor a capsule, or a call fails.
     bool setup(RC::Unreal::UObject* puppet);

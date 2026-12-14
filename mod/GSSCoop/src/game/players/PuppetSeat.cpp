@@ -1,6 +1,7 @@
 #include "PuppetSeat.h"
 
 #include "core/Types.h"
+#include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/ReplicaSpawn.h"
@@ -71,10 +72,7 @@ bool sit_in(UObject* puppet, UObject* vehicle, PuppetSeat& state)
     if (movement)
     {
         set_component_tick(movement, false);
-        if (auto* velocity = movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")))
-        {
-            *velocity = {};
-        }
+        set_velocity(movement, {});
     }
     set_hidden(puppet, true);
     // The game shows the driver body only on the driving machine; everyone else shows it here.

@@ -16,6 +16,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
@@ -35,6 +36,9 @@ class PuppetManager
   public:
     // Keeps puppets out of the game's saves.
     void install(HookRegistry& hooks);
+    // The fields puppets write; false and one error line if the game's differ.
+    static bool check_layout(std::string_view system);
+
     void add(const core::PlayerInfo& player);
     void remove(core::PlayerId id);
     void push(const core::PlayerTransform& transform, double now);
