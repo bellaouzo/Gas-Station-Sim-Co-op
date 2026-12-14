@@ -209,12 +209,13 @@ void VehicleShare::read_mine(double now)
         const std::uint8_t state = (r.full ? core::k_drive_full : 0) | (driving ? core::k_drive_seated : 0) |
                                    (r.pouring ? core::k_drive_pouring : 0) | (r.boost ? core::k_drive_boost : 0) |
                                    (r.crashed ? core::k_drive_crashed : 0);
-        const float heat = r.overheat_limit > 0.f ? r.overheat / r.overheat_limit : 0.f;
-        if (const int band = static_cast<int>(heat * 5.f); driving && band != m_heat_band[id])
+        const float heat = r.glow;
+        if (const int band = static_cast<int>(heat * 10.f); driving && band != m_heat_band[id])
         {
             m_heat_band[id] = band;
-            log_info(k_system, std::format("{} is at {:.0f}% heat here (overheat {:.2f} of {:.2f}), sent to the others",
-                                           name_of(vehicle), heat * 100.f, r.overheat, r.overheat_limit));
+            log_info(k_system,
+                     std::format("{} exhaust glow {:.2f} here (overheat {:.2f} of {:.2f}), sent to the others",
+                                 name_of(vehicle), r.glow, r.overheat, r.overheat_limit));
         }
         const core::DriveSample sample{r.pos, r.rot, r.hold, r.target_hold, state, r.right, heat};
         if (m_reset_pending && !driving)
@@ -231,7 +232,7 @@ void VehicleShare::read_mine(double now)
         const std::uint8_t flags = state | (last ? 0 : core::k_drive_moving);
         m_outgoing.emplace_back(core::VehiclePoseMsg{core::k_no_player, id, ++m_seq, now, flags, r.pos, r.rot, r.hold,
                                                      r.target_hold, r.forward, r.right, r.fuel, r.overheat,
-                                                     read_engine_rpm(vehicle), read_wheels(vehicle)},
+                                                     read_engine_rpm(vehicle), r.glow, read_wheels(vehicle)},
                                 send != core::DriveSend::Stream);
         if (last)
         {

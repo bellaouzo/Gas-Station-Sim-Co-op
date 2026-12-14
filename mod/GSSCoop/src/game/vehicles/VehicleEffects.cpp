@@ -67,21 +67,18 @@ void VehicleEffects::heard(core::NetId id, UObject* vehicle, const core::Vehicle
     {
         engine_sound_rpm(vehicle, msg.rpm);
     }
-    if (std::fabs(msg.overheat - s.overheat) > 0.001f)
+    if (std::fabs(msg.overheat - s.overheat) > 0.001f || std::fabs(msg.glow - s.glow) > 0.001f)
     {
         s.overheat = msg.overheat;
-        const float heat = heat_look(vehicle, msg.overheat);
-        const int band = heat < 0.f ? -2 : static_cast<int>(heat * 5.f);
-        if (band != s.heat_band)
+        s.glow = msg.glow;
+        heat_look(vehicle, msg.glow);
+        if (const int band = static_cast<int>(msg.glow * 10.f); band != s.heat_band)
         {
             s.heat_band = band;
-            log_info(k_system, heat < 0.f ? std::format("{}: overheat {:.2f} from the driver, but its limit can't be "
-                                                        "read here",
-                                                        name_of(vehicle), msg.overheat)
-                                          : std::format("{}: {:.0f}% heat from the driver (overheat {:.2f}); exhaust "
-                                                        "glow material {}",
-                                                        name_of(vehicle), heat * 100.f, msg.overheat,
-                                                        has_exhaust_glow(vehicle) ? "found" : "missing"));
+            log_info(k_system, std::format("{}: exhaust glow {:.2f} from the driver (overheat {:.2f}), {:.2f} here; "
+                                           "glow material {}",
+                                           name_of(vehicle), msg.glow, msg.overheat, read_exhaust_glow(vehicle),
+                                           has_exhaust_glow(vehicle) ? "found" : "missing"));
         }
     }
     if (!msg.wheels.empty())

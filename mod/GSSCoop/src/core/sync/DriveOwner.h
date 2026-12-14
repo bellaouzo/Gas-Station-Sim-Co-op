@@ -18,7 +18,7 @@ struct DriveSample
     float target_hold{};
     std::uint8_t flags{};
     float steer{}; // the steering axis, which turns the wheels without moving the vehicle
-    float heat{};  // overheat over its limit, 0 to 1; the boost heats the exhaust while standing still too
+    float heat{};  // the exhaust glow; the boost heats it while standing still too
 };
 
 // Sends at most every interval, when the pose moved, the arm, steering or heat moved or the flags changed, and

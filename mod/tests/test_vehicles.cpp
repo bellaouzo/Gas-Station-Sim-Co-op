@@ -183,12 +183,14 @@ TEST(vehicle_pose_carries_engine_and_wheels)
     VehiclePoseMsg m = pose();
     m.flags |= k_drive_boost;
     m.rpm = 2400.f;
+    m.glow = 0.75f;
     m.wheels = {WheelAngle{-1795.f, 31.5f}, WheelAngle{12.f, -28.f}, WheelAngle{3.f, 0.f}, WheelAngle{4.f, 0.f}};
     const auto back = decode(encode(m));
     CHECK(back.has_value());
     const auto& got = std::get<VehiclePoseMsg>(*back);
     CHECK(got.flags == m.flags);
     CHECK(got.rpm == 2400.f);
+    CHECK(got.glow == 0.75f);
     CHECK(got.wheels.size() == 4);
     CHECK(got.wheels[0].spin == -1795.f && got.wheels[0].steer == 31.5f);
     CHECK(got.wheels[1].steer == -28.f);

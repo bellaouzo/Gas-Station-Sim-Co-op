@@ -38,6 +38,7 @@ struct VehicleRead
     float fuel{};
     float overheat{};
     float overheat_limit{};
+    float glow{};
     bool full{};
     bool pouring{};
     bool boost{};

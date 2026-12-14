@@ -1,5 +1,6 @@
 #include "PlayerVehicles.h"
 
+#include "EngineLooks.h"
 #include "game/customers/replicas/CarReplicas.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/FunctionCall.h"
@@ -109,6 +110,7 @@ VehicleRead read_vehicle(UObject* vehicle)
     r.fuel = read_float(inventory(vehicle), STR("CurrentFuelCapacity"));
     r.overheat = read_float(vehicle, STR("CurrentOverheat"));
     r.overheat_limit = read_float(vehicle, STR("OverheatLimit"));
+    r.glow = read_exhaust_glow(vehicle);
     r.full = bucket_full(vehicle).value_or(false);
     r.pouring = read_bool_property(vehicle, STR("bPlayingEmptyingMontage")).value_or(false);
     r.boost = read_bool_property(vehicle, STR("bIsBoostActive")).value_or(false);

@@ -160,21 +160,24 @@ void fix_engine(UObject* vehicle)
     call(vehicle, STR("EngineFix"));
 }
 
-float heat_look(UObject* vehicle, float overheat)
+float read_exhaust_glow(UObject* vehicle)
 {
-    call(vehicle, STR("EngineColor"));
-    // The exhaust glow and heat haze EngineColor sets (ubergraph 27997-28829), written here as well so they show
-    // even if that event does nothing on a vehicle nobody possesses.
-    const float limit = read_float(vehicle, STR("OverheatLimit"));
-    if (limit <= 0.f)
+    FunctionCall c(part(vehicle, STR("ExhaustGlowMaterial")), STR("K2_GetScalarParameterValue"));
+    if (!c.set<FName>("ParameterName", FName(STR("Exhaust Temperature"), RC::Unreal::FNAME_Add)) || !c.invoke())
     {
-        return -1.f;
+        return 0.f;
     }
-    const float heat = overheat / limit;
-    material_scalar(part(vehicle, STR("ExhaustGlowMaterial")), STR("Exhaust Temperature"), heat);
-    set_active(part(vehicle, STR("Heat1")), heat * 10.f > 4.f);
-    set_active(part(vehicle, STR("Heat2")), heat * 10.f > 4.f);
-    return heat;
+    return c.get<float>("ReturnValue").value_or(0.f);
+}
+
+void heat_look(UObject* vehicle, float glow)
+{
+    // EngineColor (ubergraph 27997-28829) sets the smoke from the overheat; the glow and haze are the driver's own
+    // values, so they match whatever the driver's game drew.
+    call(vehicle, STR("EngineColor"));
+    material_scalar(part(vehicle, STR("ExhaustGlowMaterial")), STR("Exhaust Temperature"), glow);
+    set_active(part(vehicle, STR("Heat1")), glow * 10.f > 4.f);
+    set_active(part(vehicle, STR("Heat2")), glow * 10.f > 4.f);
 }
 
 bool has_exhaust_glow(UObject* vehicle)

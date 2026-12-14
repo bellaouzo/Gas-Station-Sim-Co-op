@@ -60,20 +60,21 @@ struct VehiclePoseMsg
     float fuel{};                   // the vehicle inventory's CurrentFuelCapacity
     float overheat{};               // APlayerVehicle.CurrentOverheat
     float rpm{};                    // VehicleMovement GetEngineRotationSpeed, the engine sound's RPM
+    float glow{};                   // ExhaustGlowMaterial's Exhaust Temperature, the exhaust pipes' heat glow
     std::vector<WheelAngle> wheels; // in the movement component's Wheels order
 
     static constexpr auto k_fields = std::tuple{
         &VehiclePoseMsg::sender,      &VehiclePoseMsg::vehicle, &VehiclePoseMsg::seq,   &VehiclePoseMsg::time,
         &VehiclePoseMsg::flags,       &VehiclePoseMsg::pos,     &VehiclePoseMsg::rot,   &VehiclePoseMsg::hold,
         &VehiclePoseMsg::target_hold, &VehiclePoseMsg::forward, &VehiclePoseMsg::right, &VehiclePoseMsg::fuel,
-        &VehiclePoseMsg::overheat,    &VehiclePoseMsg::rpm,     &VehiclePoseMsg::wheels};
+        &VehiclePoseMsg::overheat,    &VehiclePoseMsg::rpm,     &VehiclePoseMsg::glow,  &VehiclePoseMsg::wheels};
     bool valid() const
     {
         return vehicle != k_no_entity && seq != 0 && (flags & ~k_drive_flags) == 0 && plausible_time(time) &&
                plausible_pos(pos) && finite_rot(rot) && plausible_vehicle_value(hold) &&
                plausible_vehicle_value(target_hold) && plausible_vehicle_value(forward) &&
                plausible_vehicle_value(right) && plausible_vehicle_value(fuel) && plausible_vehicle_value(overheat) &&
-               plausible_vehicle_value(rpm) && wheels.size() <= k_max_vehicle_wheels;
+               plausible_vehicle_value(rpm) && plausible_vehicle_value(glow) && wheels.size() <= k_max_vehicle_wheels;
     }
 };
 
