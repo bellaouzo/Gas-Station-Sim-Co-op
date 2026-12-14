@@ -298,7 +298,7 @@ Shop products a player carries, drops or throws (`AGasStationProduct`; trash, to
 ## Entities
 
 Later messages name world objects by `u32 netId`. The host assigns the ids, and the `EntityBind` message tells clients which local actor each id means.
-- **Kind 1, path:** an actor loaded with the level (`RF_WasLoaded`). `key` is its object path, for example `/Game/DriveableCar_basic/Maps/DemoMapka.DemoMapka:PersistentLevel.FuelStation_Bp_2`. The client looks it up with `StaticFindObject`.
+- **Kind 1, path:** an actor loaded with the level (`RF_WasLoaded`). `key` is its object path, for example `/Game/Maps/Sublevels/Logic/Logic_Main.Logic_Main:PersistentLevel.FuelStation_Bp_2`. The client looks it up with `StaticFindObject`.
 - **Kind 2, placed:** an actor spawned at runtime on every machine, for example a shelf the save recreates. Its object name differs per machine. `key` is its class path. The client picks the nearest unbound actor of exactly that class within 10 cm of `pos`.
 - **Snapshot:** right after `Welcome`, the host sends one `EntityBind` per known entity to the new client. Later additions are broadcast.
 - **Later additions:** every 2 s the host rescans the shared classes, so actors that a sublevel brings in mid-session (a building upgrade) are added and broadcast.
