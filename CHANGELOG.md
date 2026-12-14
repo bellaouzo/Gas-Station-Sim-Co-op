@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Version on screen.** The GSSCoop version shows in the bottom left corner of the main menu (above the game's own version) and the pause menu, with "update available" when a newer release is out. The player list (Left Alt) shows it in its footer.
+
 ## [0.6.0-beta] - 2026-12-14
 
 Players can now talk and point things out: text chat, markers on what you look at, and a colour and character of your own that everyone sees. The mod can update itself from the main menu, the warehouse thief and the collectible cards are shared, and a refused join says which side is out of date. Protocol 47, so every player needs 0.6.0-beta; from here on the Update button takes care of that.

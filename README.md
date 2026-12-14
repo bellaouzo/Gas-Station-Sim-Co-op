@@ -282,6 +282,8 @@ When a join is refused because the versions differ, the message says which side 
 
 ### Reporting a problem
 
+Your GSSCoop version is in the bottom left of the main and pause menus, and in the player list footer (Left Alt). Put it in the report.
+
 1. If something is out of step (shelf stock, for example), press **Shift+F6** on every machine while it's wrong.
 2. Right-click `ue4ss\Mods\GSSCoop\collect-logs.ps1` and choose *Run with PowerShell*. It puts `gsscoop-logs-<date>.zip` on your Desktop.
 3. Attach the zip to a new [issue](https://github.com/bellaouzo/Gas-Station-Sim-Co-op/issues) with the steps that led to the problem.
