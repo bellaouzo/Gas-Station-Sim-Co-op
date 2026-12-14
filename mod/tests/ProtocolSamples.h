@@ -235,6 +235,8 @@ inline std::vector<core::Message> every_message()
         DennisSoundMsg{88, "/Game/Audio/VoiceOver/Dennis/Laughter/DennisLaughter_Cue.DennisLaughter_Cue", false, true},
         ElvisSpawnMsg{89, "/Game/Blueprints/AICharacters/ElvisNew.ElvisNew_C", pos, rot},
         ElvisGoneMsg{89},
+        PlayerGestureMsg{},
+        PlayerGestureMsg{4, Gesture::Use},
         TrunkLootMsg{14,
                      2,
                      3,

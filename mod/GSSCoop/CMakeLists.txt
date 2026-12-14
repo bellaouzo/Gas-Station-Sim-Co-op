@@ -110,6 +110,7 @@ add_library(${TARGET} SHARED
     src/core/sync/LotterySync.cpp
     src/core/sync/PopularitySync.cpp
     src/core/sync/BodyAnimPick.cpp
+    src/core/sync/Gestures.cpp
     src/core/sync/ToolHold.cpp
     src/core/sync/ToolMenu.cpp
     src/core/sync/ToolSync.cpp
@@ -302,8 +303,11 @@ add_library(${TARGET} SHARED
     src/game/mirror/MirrorTables.cpp
     src/game/mirror/MirrorTargets.cpp
 
+    src/game/players/BodyAnims.cpp
+    src/game/players/GestureShare.cpp
     src/game/players/LocalPlayer.cpp
     src/game/players/PuppetCollision.cpp
+    src/game/players/PuppetGestures.cpp
     src/game/players/PuppetLooks.cpp
     src/game/players/PuppetManager.cpp
     src/game/players/PuppetSeat.cpp

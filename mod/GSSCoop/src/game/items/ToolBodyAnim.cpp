@@ -1,14 +1,11 @@
 #include "ToolBodyAnim.h"
 
 #include "game/customers/replicas/CustomerAnimState.h"
-#include "game/engine/AssetLoads.h"
-#include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
-#include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
+#include "game/players/BodyAnims.h"
 
 #include <format>
-#include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
@@ -21,49 +18,6 @@ using namespace RC::Unreal;
 constexpr float k_blend_in = 0.2f;
 constexpr float k_blend_out = 0.25f;
 constexpr std::int32_t k_loops = 1000;
-
-// The slot the game's own montage plays in: its first FSlotAnimationTrack, which starts with SlotName.
-FName slot_of(std::string_view montage_path)
-{
-    UObject* montage = montage_path.empty() ? nullptr : find_or_load_object(std::string(montage_path));
-    const auto* tracks = montage ? montage->GetValuePtrByPropertyNameInChain<RawArray>(STR("SlotAnimTracks")) : nullptr;
-    if (tracks && tracks->data && tracks->num > 0)
-    {
-        return *reinterpret_cast<const FName*>(tracks->data);
-    }
-    return FName(STR("DefaultSlot"), FNAME_Add);
-}
-
-std::string path_of(UObject* object)
-{
-    return object ? narrow(object->GetPathName()) : std::string{};
-}
-
-// What the body plays on: the anim instance's skeleton, or its mesh's before the instance has one.
-std::string skeleton_of(UObject* instance, UObject* mesh)
-{
-    UObject* skeleton = field_object(instance, STR("CurrentSkeleton"));
-    return path_of(skeleton ? skeleton : field_object(field_object(mesh, STR("SkeletalMesh")), STR("Skeleton")));
-}
-
-bool playing(UObject* instance, UObject* montage)
-{
-    FunctionCall call(instance, STR("Montage_IsPlaying"));
-    return call.set<UObject*>("Montage", montage) && call.invoke() && call.get<bool>("ReturnValue").value_or(false);
-}
-
-void stop_montage(UObject* instance, UObject* montage)
-{
-    if (!instance || !montage)
-    {
-        return;
-    }
-    FunctionCall call(instance, STR("Montage_Stop"));
-    if (call.set<float>("InBlendOutTime", k_blend_out) && call.set<UObject*>("Montage", montage))
-    {
-        call.invoke();
-    }
-}
 
 } // namespace
 
@@ -83,12 +37,13 @@ void ToolBodyAnim::set(core::PlayerId id, UObject* character, const core::ToolHo
     UObject* mesh = field_object(character, STR("Mesh"));
     UObject* instance = anim_instance(mesh);
     UObject* montage = p.montage.Get();
-    if (!instance || now < p.next_try || (montage && p.instance.Get() == instance && playing(instance, montage)))
+    if (!instance || now < p.next_try ||
+        (montage && p.instance.Get() == instance && montage_playing(instance, montage)))
     {
         return;
     }
     // A puppet given another look has another skeleton, so the choice is made again.
-    if (const std::string skeleton = skeleton_of(instance, mesh); !p.picking || skeleton != p.pick.skeleton())
+    if (const std::string skeleton = body_skeleton(instance, mesh); !p.picking || skeleton != p.pick.skeleton())
     {
         p.pick = core::BodyAnimPick(hold.body_anims, skeleton);
         p.picking = true;
@@ -106,19 +61,11 @@ void ToolBodyAnim::set(core::PlayerId id, UObject* character, const core::ToolHo
 
 bool ToolBodyAnim::pick(core::PlayerId id, UWorld* world, double now, Playing& p)
 {
-    // Each loads in the background, in order, until one is made for this skeleton.
-    while (const core::BodyAnim* next = p.pick.next())
+    if (!pick_body_anim(world, p.pick, now))
     {
-        const std::string path(next->anim);
-        if (!asset_ready_waiting(world, path, now, false))
-        {
-            return false;
-        }
-        UObject* asset = find_or_load_object(path);
-        p.pick.checked(asset ? path_of(field_object(asset, STR("Skeleton"))) : std::string{});
+        return false;
     }
-    const core::BodyAnim* chosen = p.pick.chosen();
-    if (!chosen)
+    if (!p.pick.chosen())
     {
         p.failed = true;
         log_warn("items", std::format("player {}'s puppet (skeleton '{}') has no use animation made for it: {}; only "
@@ -126,38 +73,29 @@ bool ToolBodyAnim::pick(core::PlayerId id, UWorld* world, double now, Playing& p
                                       id, core::short_asset_name(p.pick.skeleton()), p.pick.why_none()));
         return false;
     }
-    return chosen->montage.empty() || asset_ready_waiting(world, std::string(chosen->montage), now, false);
+    return true;
 }
 
 void ToolBodyAnim::start(core::PlayerId id, UObject* instance, Playing& p)
 {
     const core::BodyAnim& chosen = *p.pick.chosen();
-    const std::string anim(chosen.anim);
-    UObject* asset = find_or_load_object(anim);
-    const FName slot = slot_of(chosen.montage);
-    FunctionCall play(instance, STR("PlaySlotAnimationAsDynamicMontage"));
-    const bool ok = asset && play.set<UObject*>("Asset", asset) && play.set<FName>("SlotNodeName", slot) &&
-                    play.set<float>("BlendInTime", k_blend_in) && play.set<float>("BlendOutTime", k_blend_out) &&
-                    play.set<float>("InPlayRate", 1.f) && play.set<std::int32_t>("LoopCount", k_loops) &&
-                    play.set<float>("BlendOutTriggerTime", -1.f) && play.invoke();
-    UObject* montage = ok ? play.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
-    if (!montage)
+    const SlotPlay play = play_in_slot(instance, chosen, k_loops, k_blend_in, k_blend_out);
+    if (!play.montage)
     {
         p.failed = true;
-        const std::string why = !asset ? "it didn't load" : !ok ? "the call failed" : "the body refused it";
         log_warn("items", std::format("player {}'s puppet can't play '{}' in slot '{}' on skeleton '{}' ({}); only the "
                                       "tool moves",
-                                      id, core::short_asset_name(anim), narrow(slot.ToString()),
-                                      core::short_asset_name(p.pick.skeleton()), why));
+                                      id, core::short_asset_name(chosen.anim), play.slot,
+                                      core::short_asset_name(p.pick.skeleton()), play.why));
         return;
     }
     p.instance = FWeakObjectPtr(instance);
-    p.montage = FWeakObjectPtr(montage);
+    p.montage = FWeakObjectPtr(play.montage);
     if (!p.logged)
     {
         p.logged = true;
         log_info("items", std::format("player {}'s puppet plays '{}' in slot '{}' (skeleton '{}')", id,
-                                      core::short_asset_name(anim), narrow(slot.ToString()),
+                                      core::short_asset_name(chosen.anim), play.slot,
                                       core::short_asset_name(p.pick.skeleton())));
     }
 }
@@ -169,7 +107,7 @@ void ToolBodyAnim::stop(core::PlayerId id)
     {
         return;
     }
-    stop_montage(it->second.instance.Get(), it->second.montage.Get());
+    stop_montage(it->second.instance.Get(), it->second.montage.Get(), k_blend_out);
     it->second.montage = FWeakObjectPtr();
     it->second.next_try = 0.0;
 }
@@ -184,7 +122,7 @@ void ToolBodyAnim::clear()
 {
     for (auto& [id, p] : m_playing)
     {
-        stop_montage(p.instance.Get(), p.montage.Get());
+        stop_montage(p.instance.Get(), p.montage.Get(), k_blend_out);
     }
     m_playing.clear();
 }
