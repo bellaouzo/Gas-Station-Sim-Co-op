@@ -40,7 +40,7 @@ class HostToolsPanel
     std::filesystem::path m_pins_file;
     core::Pins m_pins;
     std::array<char, 128> m_query{};
-    core::GiveAmount m_amount{core::GiveAmount::Ten};
+    core::GiveAmount m_amount{core::GiveAmount::One};
     std::optional<core::ToolCategory> m_category; // none: Everything
     std::string m_confirm;                        // a restore row waiting for its confirm
     bool m_open_confirm{};
