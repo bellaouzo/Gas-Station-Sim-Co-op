@@ -61,17 +61,19 @@ void WorldReceiver::begin(const WorldBeginMsg& begin)
     m_info = begin;
     m_data.clear();
     m_data.reserve(begin.size);
+    m_received = 0;
     m_started = true;
 }
 
 WorldReceiver::Step WorldReceiver::on_chunk(const WorldChunkMsg& chunk)
 {
-    if (!m_started || chunk.offset != m_data.size() || chunk.data.size() > m_info.size - m_data.size())
+    if (!m_started || chunk.offset != m_received || chunk.data.size() > m_info.size - m_received)
     {
         return Step::Bad;
     }
     m_data.insert(m_data.end(), chunk.data.begin(), chunk.data.end());
-    if (m_data.size() < m_info.size)
+    m_received += static_cast<std::uint32_t>(chunk.data.size());
+    if (m_received < m_info.size)
     {
         return Step::More;
     }

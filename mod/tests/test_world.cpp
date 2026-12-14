@@ -167,6 +167,7 @@ TEST(world_receiver_checks_order_size_and_crc)
     CHECK(r.on_chunk(WorldChunkMsg{0, Bytes(data.begin(), data.begin() + 60)}) == WorldReceiver::Step::More);
     CHECK(r.on_chunk(WorldChunkMsg{60, Bytes(data.begin() + 60, data.end())}) == WorldReceiver::Step::Done);
     CHECK(r.take() == data);
+    CHECK_EQ(r.received(), std::uint32_t{100});
 
     WorldReceiver bad;
     bad.begin(WorldBeginMsg{3, 12345, "A_DM.sav", "DemoMapka"});
@@ -268,6 +269,23 @@ TEST(world_stalled_fetch_is_dropped)
     f.host.session.tick(10.0 + k_world_stall_timeout + 1.0);
     CHECK_EQ(f.host.transport.disconnects.size(), std::size_t{1});
     CHECK_EQ(f.host.session.remote_count(), std::size_t{0});
+}
+
+TEST(world_stall_clock_starts_at_the_serve)
+{
+    Fetch f;
+    const auto requests = take_of<ev::WorldRequested>(f.host);
+    f.host.session.tick(10.0);
+    // the host spends most of the timeout saving before it serves
+    f.host.session.tick(10.0 + k_world_stall_timeout - 1.0);
+    f.host.session.serve_world(requests.at(0).peer, std::make_shared<const Bytes>(Bytes(300000, 7)), "a.sav");
+    f.host.transport.sent.clear();
+    const double served = 10.0 + k_world_stall_timeout;
+    f.host.session.tick(served);
+    f.host.session.tick(served + k_world_stall_timeout - 1.0);
+    CHECK(f.host.transport.disconnects.empty());
+    f.host.session.tick(served + k_world_stall_timeout + 1.0);
+    CHECK_EQ(f.host.transport.disconnects.size(), std::size_t{1});
 }
 
 TEST(world_refused_when_the_host_has_no_save)

@@ -34,6 +34,7 @@ void Session::serve_world(PeerId peer, std::shared_ptr<const Bytes> data, std::s
     const WorldBeginMsg begin{static_cast<std::uint32_t>(data->size()), crc32(*data), std::move(file), m_map};
     transmit(peer, encode(begin), Channel::Reliable);
     client->sender.emplace(std::move(data));
+    client->waiting_since.reset(); // the host's own save time doesn't count against the transfer
     for (const auto& chunk : client->sender->start())
     {
         transmit(peer, encode(chunk), Channel::Reliable);
