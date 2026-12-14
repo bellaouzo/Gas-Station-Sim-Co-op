@@ -93,6 +93,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ItemTable.cpp
     src/core/sync/KeyBuySync.cpp
     src/core/sync/KeyPickupSync.cpp
+    src/core/sync/LevelSet.cpp
     src/core/sync/LitterPushes.cpp
     src/core/sync/LitterSync.cpp
     src/core/sync/LoanBikerSync.cpp

@@ -11,6 +11,7 @@
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
+#include <utility>
 #include <vector>
 
 namespace gsscoop::game
@@ -80,10 +81,11 @@ void LevelStreams::rescan(double now)
         {
             continue;
         }
-        const std::string key = key_of(narrow(package->ToString()));
+        std::string path = narrow(package->ToString());
+        const std::string key = key_of(path);
         if (!key.empty() && key != "none" && !m_levels.contains(key))
         {
-            m_levels[key] = FWeakObjectPtr(obj);
+            m_levels[key] = Known{FWeakObjectPtr(obj), std::move(path)};
             ++added;
         }
     }
@@ -99,7 +101,7 @@ UObject* LevelStreams::find(const std::string& level, double now)
     auto it = m_levels.find(key);
     if (it != m_levels.end())
     {
-        if (UObject* obj = it->second.Get(); usable(obj))
+        if (UObject* obj = it->second.obj.Get(); usable(obj))
         {
             return obj;
         }
@@ -111,12 +113,36 @@ UObject* LevelStreams::find(const std::string& level, double now)
     }
     rescan(now);
     it = m_levels.find(key);
-    return it != m_levels.end() ? it->second.Get() : nullptr;
+    return it != m_levels.end() ? it->second.obj.Get() : nullptr;
 }
 
 std::optional<core::StreamState> LevelStreams::state(const std::string& level, double now)
 {
-    UObject* obj = find(level, now);
+    return read_state(find(level, now));
+}
+
+std::vector<core::LevelReading> LevelStreams::readings(double now)
+{
+    // Streaming entries come with the map and don't change, and FindAllOf walks every object, so only the
+    // first reading scans; find() rescans for a name it doesn't know.
+    if (m_levels.empty() && !m_scan.waiting(now))
+    {
+        rescan(now);
+    }
+    std::vector<core::LevelReading> out;
+    for (const auto& [key, known] : m_levels)
+    {
+        UObject* obj = known.obj.Get();
+        if (const auto state = usable(obj) ? read_state(obj) : std::nullopt)
+        {
+            out.push_back(core::LevelReading{known.package, *state});
+        }
+    }
+    return out;
+}
+
+std::optional<core::StreamState> LevelStreams::read_state(UObject* obj)
+{
     if (!obj)
     {
         return std::nullopt;

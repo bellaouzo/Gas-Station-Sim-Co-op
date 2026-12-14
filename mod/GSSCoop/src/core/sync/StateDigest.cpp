@@ -16,7 +16,7 @@ namespace
 // The host's level goes out at most twice a second, and a pump moves a few litres in that time.
 constexpr float k_tank_slack = 2.f;
 
-constexpr const char* k_part_names[] = {"money", "time", "entities", "shelves", "warehouse", "fuel tank"};
+constexpr const char* k_part_names[] = {"money", "time", "entities", "shelves", "warehouse", "fuel tank", "sublevels"};
 
 std::int64_t cents(float money)
 {
@@ -89,6 +89,10 @@ std::uint8_t compare(const StateDigest& host, const StateDigest& local)
     if ((both & part::k_tank) && std::fabs(host.tank - local.tank) > k_tank_slack)
     {
         out |= part::k_tank;
+    }
+    if ((both & part::k_levels) && (host.levels != local.levels || host.level_hash != local.level_hash))
+    {
+        out |= part::k_levels;
     }
     return out;
 }

@@ -62,6 +62,13 @@ class BuildingShare final : public SyncSystem
     std::string unlock_for_host_tools(const std::string& map, double now);
     bool can_unlock_now(const std::string& map, double now);
 
+    // The desync check's sublevel set (core/sync/LevelSet.h). nullopt while not running, before any
+    // streaming level was found, or while the PC screen is open: its decoration and camper screens load
+    // previews for this player only.
+    std::optional<std::vector<core::LevelShown>> level_set(double now);
+    // client: the host's state for these sublevels
+    void follow_levels(const std::vector<core::LevelStateMsg>& states, double now);
+
   private:
     // client, from the host
     void on_level(const core::BuildingLevelMsg& msg, double now);

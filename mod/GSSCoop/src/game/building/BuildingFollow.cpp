@@ -255,6 +255,33 @@ void BuildingShare::on_level_state(const core::LevelStateMsg& msg, double now)
     apply_level_states(now);
 }
 
+std::optional<std::vector<core::LevelShown>> BuildingShare::level_set(double now)
+{
+    if (!m_running || Buildings::open_pc_screen())
+    {
+        return std::nullopt;
+    }
+    const auto readings = m_streams.readings(now);
+    if (readings.empty())
+    {
+        return std::nullopt;
+    }
+    return core::level_set(readings);
+}
+
+void BuildingShare::follow_levels(const std::vector<core::LevelStateMsg>& states, double now)
+{
+    if (!m_running || m_role != core::Role::Client)
+    {
+        return;
+    }
+    for (const auto& s : states)
+    {
+        m_waiting_states[s.level] = core::StreamState{s.loaded, s.visible};
+    }
+    apply_level_states(now);
+}
+
 void BuildingShare::apply_level_states(double now)
 {
     for (auto it = m_waiting_states.begin(); it != m_waiting_states.end();)
