@@ -1,6 +1,7 @@
 #include "WorldTools.h"
 
 #include "game/engine/ActorRead.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/players/PuppetManager.h"
 
@@ -39,29 +40,24 @@ constexpr SetTime k_set_times[] = {{"time:noon", "Set time to noon", 12},
                                    {"time:evening", "Set time to evening", 18},
                                    {"time:night", "Set time to night", 22}};
 
-float* sky_field(UObject* sky, const wchar_t* name)
-{
-    return sky ? sky->GetValuePtrByPropertyNameInChain<float>(name) : nullptr;
-}
+const Prop<RawTime> k_time{L"TimeStruct",
+                           {{L"Minutes", 0x0, 4}, {L"Hours", 0x4, 4}, {L"Days", 0x8, 4}, {L"TimeOfDay", 0xC, 4}}};
+// Ultra_Dynamic_Sky_BP_C
+const Prop<float> k_sky_time{L"Time of Day"};
+const Prop<float> k_sky_internal_time{L"Internal Time of Day"};
 
 } // namespace
 
 std::optional<core::GameTime> read_clock(UObject* game_state, UObject* sky)
 {
-    const auto* time = game_state ? game_state->GetValuePtrByPropertyNameInChain<RawTime>(STR("TimeStruct")) : nullptr;
+    const RawTime* time = k_time.ptr(game_state);
     if (!time || time->days < 0 || time->hours < 0 || time->hours > 23 || time->minutes < 0 || time->minutes > 59)
     {
         return std::nullopt;
     }
     core::GameTime out{time->days, time->hours, time->minutes, time->time_of_day, 0.f, 0.f};
-    if (const float* p = sky_field(sky, STR("Time of Day")))
-    {
-        out.sky = *p;
-    }
-    if (const float* p = sky_field(sky, STR("Internal Time of Day")))
-    {
-        out.sky_internal = *p;
-    }
+    out.sky = k_sky_time.get(sky).value_or(out.sky);
+    out.sky_internal = k_sky_internal_time.get(sky).value_or(out.sky_internal);
     return out;
 }
 
@@ -109,7 +105,7 @@ ToolResult WorldTools::move_clock(const ToolContext& ctx, std::int64_t minutes)
 {
     UObject* sky = m_singletons.find(L"Ultra_Dynamic_Sky_BP_C", ctx.now);
     const auto now = read_clock(ctx.game_state, sky);
-    auto* time = now ? ctx.game_state->GetValuePtrByPropertyNameInChain<RawTime>(STR("TimeStruct")) : nullptr;
+    RawTime* time = now ? k_time.ptr(ctx.game_state) : nullptr;
     if (!time)
     {
         return failed("GSSGameState.TimeStruct isn't readable");
@@ -117,14 +113,8 @@ ToolResult WorldTools::move_clock(const ToolContext& ctx, std::int64_t minutes)
     const auto next = core::shifted(*now, minutes);
     *time = RawTime{next.minutes, next.hours, next.days, next.time_of_day};
     // The sky keeps its own clock; without this the sun stays where it was.
-    if (float* p = sky_field(sky, STR("Time of Day")))
-    {
-        *p = next.sky;
-    }
-    if (float* p = sky_field(sky, STR("Internal Time of Day")))
-    {
-        *p = next.sky_internal;
-    }
+    k_sky_time.set(sky, next.sky);
+    k_sky_internal_time.set(sky, next.sky_internal);
     return done(std::format("Moved the clock from {} to {}", core::clock_text(*now), core::clock_text(next)));
 }
 

@@ -13,8 +13,6 @@ namespace gsscoop::game
 namespace
 {
 
-constexpr double k_publish_interval = 1.0;
-
 std::string clock_now()
 {
     const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
@@ -38,13 +36,13 @@ void HostTools::on_load_map()
         set->forget();
     }
     m_singletons.clear();
-    m_next_publish = 0;
+    m_publish.reset();
 }
 
 void HostTools::note(const std::string& text)
 {
     m_log.add(clock_now(), text);
-    m_next_publish = 0;
+    m_publish.reset();
 }
 
 ToolContext HostTools::context(const Frame& frame)
@@ -106,12 +104,11 @@ void HostTools::tick(const Frame& frame)
                 }
             },
             command);
-        m_next_publish = 0;
+        m_publish.reset();
     }
     // Building the rows reads a lot of the world (every piece of litter, every shelf), so only for the tab.
-    if (frame.now >= m_next_publish && m_bridge.watched())
+    if (m_bridge.watched() && m_publish.due(frame.now))
     {
-        m_next_publish = frame.now + k_publish_interval;
         publish(ctx, frame);
     }
 }

@@ -1,6 +1,7 @@
 #pragma once
 // Customers & events rows (the sandstorm, Elvis, the thief, cleaning, quests) and the delivery calls: the
 // products truck, the tanker and fuel orders.
+#include "core/Every.h"
 #include "game/maintenance/LitterActors.h"
 #include "game/shop/delivery/DeliveryQueue.h"
 #include "ToolSet.h"
@@ -35,8 +36,8 @@ class EventTools final : public ToolSet
     DeliveryQueue m_truck{"tools", "/Game/Blueprints/Vehicles/ProductsTruck_BP.ProductsTruck_BP_C", "products truck"};
     DeliveryQueue m_tanker{"tools", "/Game/Blueprints/Vehicles/OilTruck_BP.OilTruck_BP_C", "tanker"};
     std::size_t m_litter_count{};
-    double m_next_litter{};
-    double m_next_queue{};
+    core::Every m_litter_scan{3.0};
+    core::Every m_queue{0.5};
 };
 
 } // namespace gsscoop::game

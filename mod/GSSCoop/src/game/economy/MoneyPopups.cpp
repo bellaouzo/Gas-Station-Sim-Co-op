@@ -5,6 +5,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/players/LocalPlayer.h"
 
 #include <format>
@@ -22,6 +23,11 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "economy";
 constexpr const char* k_widget_class = "/Game/UI/NPC_MONEY_WIDGET.NPC_MONEY_WIDGET_C";
 constexpr const char* k_construct = "/Game/UI/NPC_MONEY_WIDGET.NPC_MONEY_WIDGET_C:Construct";
+
+// NPC_MONEY_WIDGET_C, which loads with the first sale
+const Prop<float> k_money{L"SetMoney"};
+const Prop<UObject*> k_task{L"TaskClass"};
+const Prop<std::uint8_t> k_economy{L"EconomyDetailed"};
 
 UObject* create_widget(UClass* cls, UObject* controller)
 {
@@ -87,15 +93,14 @@ void MoneyPopups::on_shown(HookCall& call)
         return;
     }
     UObject* widget = call.self();
-    const auto* money = widget->GetValuePtrByPropertyNameInChain<float>(STR("SetMoney"));
-    const auto* task = widget->GetValuePtrByPropertyNameInChain<UObject*>(STR("TaskClass"));
-    const auto* economy = widget->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("EconomyDetailed"));
+    const auto money = k_money.get(widget);
     if (!money)
     {
         return;
     }
-    core::MoneyPopupMsg popup{*money, task && *task ? narrow((*task)->GetPathName()) : std::string{},
-                              economy ? *economy : std::uint8_t{}};
+    UObject* task = k_task.get(widget).value_or(nullptr);
+    core::MoneyPopupMsg popup{*money, task ? narrow(task->GetPathName()) : std::string{},
+                              k_economy.get(widget).value_or(std::uint8_t{})};
     if (!popup.valid())
     {
         popup.task.clear();
@@ -122,18 +127,12 @@ bool MoneyPopups::show(const core::MoneyPopupMsg& popup)
         return false;
     }
     // Set before AddToViewport, which runs the widget's Construct, as the game's own Create node does.
-    if (auto* money = widget->GetValuePtrByPropertyNameInChain<float>(STR("SetMoney")))
-    {
-        *money = popup.money;
-    }
-    if (auto* task = widget->GetValuePtrByPropertyNameInChain<UObject*>(STR("TaskClass")))
+    k_money.set(widget, popup.money);
+    if (UObject** task = k_task.ptr(widget))
     {
         *task = popup.task.empty() ? nullptr : static_cast<UObject*>(m_classes.load_class(popup.task));
     }
-    if (auto* economy = widget->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("EconomyDetailed")))
-    {
-        *economy = popup.economy;
-    }
+    k_economy.set(widget, popup.economy);
     FunctionCall add(widget, STR("AddToViewport"));
     return add.set<std::int32_t>("ZOrder", 0) && add.invoke();
 }

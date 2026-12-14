@@ -122,7 +122,7 @@ std::optional<bool> ItemShare::pick_up(core::NetId id, UObject* pawn)
     {
         return std::nullopt;
     }
-    auto** hand = pawn->GetValuePtrByPropertyNameInChain<UObject*>(STR("HandleActor"));
+    const auto hand = held_actor(pawn);
     if (!hand || *hand || m_table.held_by_other(id, m_local))
     {
         return false;

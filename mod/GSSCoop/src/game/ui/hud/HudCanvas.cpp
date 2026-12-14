@@ -20,8 +20,6 @@ constexpr float k_default_em = 13.33f;
 constexpr float k_line_em = 1.17f;              // GetTextSize height of one line, in ems
 constexpr std::uint8_t k_blend_translucent = 2; // EBlendMode
 constexpr double k_slow_text = 0.005;
-constexpr double k_slow_text_log_interval = 10.0;
-constexpr double k_size_change_log_interval = 10.0;
 
 struct LinearColor
 {
@@ -102,9 +100,8 @@ TextSize HudCanvas::measure(std::string_view text, float size)
                           m_size.get<float>("OutHeight").value_or(0.f) / m_ui};
     const auto before = m_metrics.m_sizes.store(text, size, result);
     const double now = platform::now_seconds();
-    if (before && now >= m_metrics.m_next_change_log)
+    if (before && m_metrics.m_change_log.due(now))
     {
-        m_metrics.m_next_change_log = now + k_size_change_log_interval;
         log_info("ui", std::format("HUD: '{}' at {:.0f} px measured {:.0f}x{:.0f}, was {:.0f}x{:.0f}", text,
                                    size * m_ui, result.w * m_ui, result.h * m_ui, before->w * m_ui, before->h * m_ui));
     }
@@ -131,9 +128,8 @@ void HudCanvas::invoke_text(FunctionCall& call, const char* what, std::string_vi
     const double start = platform::now_seconds();
     track(ready && call.invoke());
     const double took = platform::now_seconds() - start;
-    if (took >= k_slow_text && start >= m_metrics.m_next_slow_log)
+    if (took >= k_slow_text && m_metrics.m_slow_log.due(start))
     {
-        m_metrics.m_next_slow_log = start + k_slow_text_log_interval;
         log_info("perf", std::format("HUD: {} '{}' at {:.0f} px took {:.1f} ms", what, text, size * m_ui, took * 1000));
     }
 }

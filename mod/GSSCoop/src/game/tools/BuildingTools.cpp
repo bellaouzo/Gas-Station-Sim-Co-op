@@ -31,7 +31,6 @@ const ArrayLayout k_campers{L"Campers", 0x40, {{L"EmployeeHomeLevelName", k_camp
 const Prop<UObject*> k_cameras_table{L"DT_Cameras"};
 const Prop<UObject*> k_campers_data{L"CampersData"};
 const Prop<std::int32_t> k_max_level{L"MaxActorLevel"};
-constexpr double k_load_retry = 5.0;
 // Between levels, long enough for the last one's maps to start streaming; and for the last maps to arrive.
 constexpr double k_step_gap = 3.0;
 constexpr double k_settle = 2.5;
@@ -119,16 +118,15 @@ void BuildingTools::forget()
     m_raises.clear();
     m_maps.clear();
     m_maps_loaded = false;
-    m_next_load = 0;
+    m_load.reset();
 }
 
 void BuildingTools::load_maps(const ToolContext& ctx)
 {
-    if (m_maps_loaded || ctx.now < m_next_load)
+    if (m_maps_loaded || !m_load.due(ctx.now))
     {
         return;
     }
-    m_next_load = ctx.now + k_load_retry;
     UObject* settings = m_buildings.singleton(L"GSSWorldSettings", ctx.now);
     UObject* table = k_cameras_table.object(settings);
     if (!table)

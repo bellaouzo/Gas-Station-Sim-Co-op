@@ -3,6 +3,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <algorithm>
@@ -28,11 +29,16 @@ constexpr double k_hold_time = 90.0;
 constexpr double k_retry_time = 5.0;
 constexpr float k_epsilon = 0.01f;
 
+const Prop<float> k_pending_level{L"CurrentFuelCapacity"};
+const Prop<std::uint8_t> k_magazine{L"MagazineType"};
+const Prop<float> k_amount{L"AmountToOrder"};
+const LayoutTable k_layout{"fuel orders",
+                           {{L"/Script/GSS2.InventoryComponent", {&k_pending_level}},
+                            {L"/Script/GSS2.PC_FuelOrder", {&k_magazine, &k_amount}}}};
+
 std::optional<float> read_pending(UObject* pending)
 {
-    const auto* level =
-        pending ? pending->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuelCapacity")) : nullptr;
-    return level ? std::optional<float>(*level) : std::nullopt;
+    return k_pending_level.get(pending);
 }
 
 // Through AddFuel, so the PC's fuel line updates. AddFuel may keep the pending fuel under a capacity
@@ -50,7 +56,7 @@ std::optional<float> change_pending(UObject* pending, float delta)
     {
         call.invoke();
     }
-    auto* field = pending->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuelCapacity"));
+    float* field = k_pending_level.ptr(pending);
     if (std::fabs(*field - target) >= k_epsilon)
     {
         log_warn(k_system,
@@ -59,12 +65,6 @@ std::optional<float> change_pending(UObject* pending, float delta)
         *field = target;
     }
     return *field;
-}
-
-template <class T> std::optional<T> widget_field(UObject* widget, const wchar_t* name)
-{
-    const auto* p = widget ? widget->GetValuePtrByPropertyNameInChain<T>(name) : nullptr;
-    return p ? std::optional<T>(*p) : std::nullopt;
 }
 
 } // namespace
@@ -106,7 +106,7 @@ void FuelOrderForward::start(SyncContext& ctx)
     m_role = ctx.role;
     m_suppressed = ctx.suppressed;
     m_now = ctx.now;
-    m_running = true;
+    m_running = check_layout(k_system, k_layout);
 }
 
 void FuelOrderForward::stop()
@@ -160,8 +160,8 @@ void FuelOrderForward::tick(SyncContext& ctx)
 
 void FuelOrderForward::on_order(UObject* widget)
 {
-    const auto magazine = widget_field<std::uint8_t>(widget, STR("MagazineType"));
-    const float amount = widget_field<float>(widget, STR("AmountToOrder")).value_or(0.f);
+    const auto magazine = k_magazine.get(widget);
+    const float amount = k_amount.get(widget).value_or(0.f);
     if (magazine && *magazine != k_gas_station)
     {
         log_info(k_system, std::format("client fuel order: {:.0f} L for the airport, left to this game", amount));

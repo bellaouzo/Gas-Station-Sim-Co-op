@@ -1,6 +1,7 @@
 #pragma once
 // Host: reads the save that holds the world being hosted, for clients that load it before joining.
 // Game thread only.
+#include "core/Every.h"
 #include "core/session/SaveFollowUp.h"
 #include "core/Types.h"
 
@@ -65,7 +66,7 @@ class SaveShare
     std::filesystem::file_time_type m_loaded_at{};
     std::filesystem::file_time_type m_save_started{};
     std::optional<double> m_save_deadline;
-    double m_next_check{};
+    core::Every m_check{0.2}; // the disk, for the save the joiner waits for
     bool m_game_saved{};
     bool m_finished_save{};
     core::SaveFollowUp m_follow_up;

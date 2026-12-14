@@ -6,6 +6,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/events/GameEvents.h"
 #include "WorldTools.h"
 
@@ -32,8 +33,9 @@ constexpr std::uint8_t k_auto_ai = 3; // EAutoPossessAI::PlacedInWorldOrSpawned,
 constexpr const char* k_thief_note = "/Game/UI/UI_Brushes/Notification_Widget/WBP_MagazineThief.WBP_MagazineThief_C";
 constexpr float k_fuel_order_step = 1000.f;
 constexpr float k_fuel_order_most = 10000.f;
-constexpr double k_litter_interval = 3.0;
-constexpr double k_queue_interval = 0.5;
+
+const Prop<float> k_fuel_level{L"CurrentFuelCapacity"}; // the pending fuel inventory
+const Prop<std::uint8_t> k_auto_possess{L"AutoPossessAI"};
 
 core::EventClock event_clock(const core::GameTime& t)
 {
@@ -47,9 +49,7 @@ UObject* pending_fuel(UObject* game_state)
 
 std::optional<float> pending_litres(UObject* pending)
 {
-    const auto* field =
-        pending ? pending->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuelCapacity")) : nullptr;
-    return field ? std::optional<float>(*field) : std::nullopt;
+    return k_fuel_level.get(pending);
 }
 
 } // namespace
@@ -60,16 +60,15 @@ void EventTools::forget()
     m_truck.clear();
     m_tanker.clear();
     m_litter_count = 0;
-    m_next_litter = 0;
+    m_litter_scan.reset();
 }
 
 void EventTools::tick(const ToolContext& ctx)
 {
-    if (ctx.now < m_next_queue || !ctx.game_state)
+    if (!ctx.game_state || !m_queue.due(ctx.now))
     {
         return;
     }
-    m_next_queue = ctx.now + k_queue_interval;
     m_truck.tick(ctx.game_state, ctx.now);
     m_tanker.tick(ctx.game_state, ctx.now);
 }
@@ -105,9 +104,8 @@ void EventTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
                            "The Halloween ghost walks the station now", "Send"));
     out.push_back(tool_row("event:thief", ToolCategory::Customers, "EV", "Send thief",
                            "Robs the warehouse now, as the hourly event does", "Send"));
-    if (ctx.now >= m_next_litter)
+    if (m_litter_scan.due(ctx.now))
     {
-        m_next_litter = ctx.now + k_litter_interval;
         const auto seen = m_litter.scan();
         m_litter_count =
             static_cast<std::size_t>(std::count_if(seen.begin(), seen.end(), [](const auto& l) { return l.loose; }));
@@ -170,12 +168,8 @@ ToolResult EventTools::end_sandstorm(const ToolContext& ctx)
 ToolResult EventTools::send_elvis(const ToolContext& ctx)
 {
     // The replica spawner turns AI off; the game's Elvis walks with his own AI controller.
-    UObject* elvis = m_classes.spawn(ctx.world, k_elvis_class, k_elvis_home, [](UObject* actor) {
-        if (auto* auto_ai = actor->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AutoPossessAI")))
-        {
-            *auto_ai = k_auto_ai;
-        }
-    });
+    UObject* elvis = m_classes.spawn(ctx.world, k_elvis_class, k_elvis_home,
+                                     [](UObject* actor) { k_auto_possess.set(actor, k_auto_ai); });
     return elvis ? done("Sent Elvis from his spawn point") : failed("couldn't spawn ElvisNew_C");
 }
 
@@ -232,10 +226,9 @@ ToolResult EventTools::order_fuel(const ToolContext& ctx, core::GiveAmount amoun
         call.invoke();
     }
     // AddFuel may cap the pending fuel like a tank; the order screen's total is just this field.
-    auto* field = pending->GetValuePtrByPropertyNameInChain<float>(STR("CurrentFuelCapacity"));
-    if (*field < *before + litres - 0.5f)
+    if (k_fuel_level.get(pending).value_or(0.f) < *before + litres - 0.5f)
     {
-        *field = *before + litres;
+        k_fuel_level.set(pending, *before + litres);
     }
     m_tanker.want();
     return done(std::format("Ordered {} L of fuel for free; a tanker is called", core::grouped(litres)));

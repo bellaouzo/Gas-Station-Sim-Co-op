@@ -4,7 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
-#include "game/engine/RawTypes.h"
+#include "game/engine/Prop.h"
 #include "game/events/GameEvents.h"
 #include "game/maintenance/CashWear.h"
 #include "game/maintenance/TrashBins.h"
@@ -22,7 +22,6 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_count_interval = 2.0;
 constexpr int k_most_litter = 30;
 constexpr int k_most_dirt = 20;
 constexpr int k_most_car_wash_trash = 10;
@@ -58,11 +57,9 @@ std::vector<UObject*> live_of(const wchar_t* class_name)
     return found;
 }
 
-float float_field(UObject* obj, const wchar_t* name)
-{
-    const auto* p = obj ? obj->GetValuePtrByPropertyNameInChain<float>(name) : nullptr;
-    return p ? *p : 0.f;
-}
+const Prop<float> k_block_durability{L"BlockCashWhenReachThisDurability"}; // ACashShop
+const Prop<float> k_bin_max{L"MaxCapacity"};                               // ATrashBin
+const ArrayLayout k_trash_classes{L"ValidCustomerTrashClass", sizeof(UClass*)};
 
 std::uint32_t seed()
 {
@@ -73,11 +70,10 @@ std::uint32_t seed()
 std::vector<std::string> trash_classes(UObject* game_state)
 {
     std::vector<std::string> out;
-    const auto* list =
-        game_state ? game_state->GetValuePtrByPropertyNameInChain<RawArray>(STR("ValidCustomerTrashClass")) : nullptr;
+    const RawArray* list = k_trash_classes.array(game_state);
     for (std::int32_t i = 0; list && list->data && i < list->num && i < 64; ++i)
     {
-        auto* cls = reinterpret_cast<UClass**>(list->data)[i];
+        auto* cls = *reinterpret_cast<UClass**>(k_trash_classes.entry(*list, i));
         if (cls)
         {
             out.push_back(narrow(cls->GetPathName()));
@@ -92,16 +88,15 @@ void MaintenanceTools::forget()
 {
     m_register_text.clear();
     m_bins = 0;
-    m_next_count = 0;
+    m_count.reset();
 }
 
 void MaintenanceTools::count(double now)
 {
-    if (now < m_next_count)
+    if (!m_count.due(now))
     {
         return;
     }
-    m_next_count = now + k_count_interval;
     const auto stations = live_of(STR("CashShop"));
     const auto first = stations.empty() ? std::nullopt : read_wear(stations.front());
     m_register_text =
@@ -155,8 +150,7 @@ ToolResult MaintenanceTools::registers(core::RegisterDirt dirt)
         {
             continue;
         }
-        const auto wear =
-            core::register_dirt(dirt, now->max, float_field(station, STR("BlockCashWhenReachThisDurability")));
+        const auto wear = core::register_dirt(dirt, now->max, k_block_durability.get(station).value_or(0.f));
         const auto applied = apply_wear(station, wear);
         if (applied.written)
         {
@@ -164,7 +158,7 @@ ToolResult MaintenanceTools::registers(core::RegisterDirt dirt)
             sample = std::format("{:.0f} of {:.0f}{}", wear.current, wear.max, wear.critical ? ", critical" : "");
         }
     }
-    m_next_count = 0;
+    m_count.reset();
     if (set == 0)
     {
         return failed("the registers' durability isn't writable");
@@ -178,7 +172,7 @@ ToolResult MaintenanceTools::fill_bins()
     int filled = 0;
     for (UObject* bin : live_of(STR("TrashBin")))
     {
-        const float max = float_field(bin, STR("MaxCapacity"));
+        const float max = k_bin_max.get(bin).value_or(0.f);
         if (max > 0.f && bin_level(bin).capacity < max)
         {
             set_bin_level(bin, core::BinLevel{max, true});

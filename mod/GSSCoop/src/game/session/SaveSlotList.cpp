@@ -3,7 +3,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
-#include "game/engine/RawTypes.h"
+#include "game/engine/Prop.h"
 #include "platform/SaveGuard.h"
 
 #include <cstddef>
@@ -11,7 +11,6 @@
 #include <cstring>
 #include <filesystem>
 #include <system_error>
-#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 
@@ -44,6 +43,17 @@ struct RawRow
     std::uint8_t bytes[k_row_size];
 };
 
+const Prop<UObject*> k_save_slots{L"SaveSlots"}; // UGSSGameInstance
+// USaveSlot
+const ArrayLayout k_rows{L"SavedSlotStruct",
+                         k_row_size,
+                         {{L"IndexSlot", k_row_index, 4},
+                          {L"GameMapName", k_row_name, 0x10},
+                          {L"RealTime", k_row_time, 8},
+                          {L"GameTime", 0x48, 0x10},
+                          {L"LevelName", k_row_level, 0x10}}};
+const ArrayLayout k_ids{L"IDSlots", sizeof(std::int32_t)};
+
 UObject* game_instance()
 {
     return find_first_of(STR("GSSGameInstance"));
@@ -69,11 +79,9 @@ std::string row_name(const std::uint8_t* row)
 bool empty_slot_list(UObject* list)
 {
     bool emptied = false;
-    for (const auto* name : {STR("SavedSlotStruct"), STR("IDSlots")})
+    for (const ArrayLayout* array : {&k_rows, &k_ids})
     {
-        FProperty* prop = list ? list->GetPropertyByNameInChain(name) : nullptr;
-        auto* rows = prop && prop->IsA<FArrayProperty>() ? prop->ContainerPtrToValuePtr<RawArray>(list) : nullptr;
-        if (rows)
+        if (RawArray* rows = array->array(list))
         {
             rows->num = 0;
             emptied = true;
@@ -88,7 +96,7 @@ bool reload_slot_list()
 {
     auto* instance = game_instance();
     auto* statics = find_object_as<UObject>(STR("/Script/Engine.Default__GameplayStatics"));
-    auto** slots = instance ? instance->GetValuePtrByPropertyNameInChain<UObject*>(STR("SaveSlots")) : nullptr;
+    UObject** slots = k_save_slots.ptr(instance);
     if (!slots || !statics)
     {
         return false;
@@ -124,27 +132,15 @@ std::vector<platform::SlotRow> read_slot_list()
 {
     std::vector<platform::SlotRow> out;
     auto* instance = game_instance();
-    auto** slots = instance ? instance->GetValuePtrByPropertyNameInChain<UObject*>(STR("SaveSlots")) : nullptr;
-    UObject* list = slots ? *slots : nullptr;
-    FProperty* prop = list ? list->GetPropertyByNameInChain(STR("SavedSlotStruct")) : nullptr;
-    if (!prop || !prop->IsA<FArrayProperty>())
-    {
-        return out;
-    }
-    FProperty* inner = static_cast<FArrayProperty*>(prop)->GetInner();
-    if (!inner || static_cast<std::size_t>(inner->GetSize()) != k_row_size)
-    {
-        log_warn("saves", "the save list is not laid out as expected");
-        return out;
-    }
-    const auto* rows = prop->ContainerPtrToValuePtr<RawArray>(list);
+    UObject* list = k_save_slots.get(instance).value_or(nullptr);
+    const RawArray* rows = k_rows.array(list);
     if (!rows || !rows->data || rows->num <= 0 || rows->num > 10000)
     {
         return out;
     }
     for (std::int32_t i = 0; i < rows->num; ++i)
     {
-        const std::uint8_t* row = rows->data + static_cast<std::size_t>(i) * k_row_size;
+        const std::uint8_t* row = k_rows.entry(*rows, i);
         platform::SlotRow r;
         r.name = row_name(row);
         std::memcpy(&r.index, row + k_row_index, sizeof(r.index));

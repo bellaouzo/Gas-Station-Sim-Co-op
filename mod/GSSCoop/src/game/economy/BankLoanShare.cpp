@@ -7,7 +7,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
-#include "game/engine/RawTypes.h"
+#include "game/engine/Prop.h"
 #include "game/events/GameEvents.h"
 #include "game/Notices.h"
 #include "game/PlayerActions.h"
@@ -49,6 +49,20 @@ struct RawLoan
 };
 static_assert(sizeof(RawLoan) == 0x1C);
 
+constexpr std::initializer_list<EntryField> k_loan_fields{{L"LoanAmount", 0x0, 4},
+                                                          {L"PayOffAmount", 0x4, 4},
+                                                          {L"TimeToPayBack", 0x8, 0x10},
+                                                          {L"VolcanoAngerIncrease", 0x18, 4}};
+// UPC_BankTab
+const Prop<RawLoan> k_selected{L"SelectedLoan", k_loan_fields};
+const Prop<UObject*> k_loans_asset{L"Loans"};
+const Prop<UObject*> k_debt_text{L"DebtAmmount"};
+// ULoansDataAsset
+const ArrayLayout k_loans{L"Loans", sizeof(RawLoan), k_loan_fields};
+const LayoutTable k_layout{"bank loans",
+                           {{L"/Script/GSS2.PC_BankTab", {&k_selected, &k_loans_asset, &k_debt_text}},
+                            {L"/Script/GSS2.LoansDataAsset", {&k_loans}}}};
+
 std::optional<float> read_credits(UObject* state)
 {
     FunctionCall call(state, STR("GetCredits"));
@@ -61,14 +75,13 @@ std::optional<float> read_credits(UObject* state)
 
 RawLoan* selected_loan(UObject* tab)
 {
-    return tab ? tab->GetValuePtrByPropertyNameInChain<RawLoan>(STR("SelectedLoan")) : nullptr;
+    return k_selected.ptr(tab);
 }
 
 // Loans_DA, the list the bank tab shows
 std::vector<RawLoan> loan_list(UObject* tab)
 {
-    auto** asset = tab ? tab->GetValuePtrByPropertyNameInChain<UObject*>(STR("Loans")) : nullptr;
-    const auto* arr = asset && *asset ? (*asset)->GetValuePtrByPropertyNameInChain<RawArray>(STR("Loans")) : nullptr;
+    const RawArray* arr = k_loans.array(k_loans_asset.get(tab).value_or(nullptr));
     if (!arr || arr->num < 0 || arr->num > k_max_loans || arr->num > arr->max || (arr->num > 0 && !arr->data))
     {
         return {};
@@ -98,8 +111,7 @@ UObject* make_bank_tab(ReplicaSpawner& classes)
 bool request_loan(UObject* tab, const RawLoan& loan)
 {
     RawLoan* selected = selected_loan(tab);
-    auto** debt = tab->GetValuePtrByPropertyNameInChain<UObject*>(STR("DebtAmmount"));
-    if (!selected || !debt || !*debt)
+    if (!selected || !k_debt_text.get(tab).value_or(nullptr))
     {
         return false;
     }
@@ -126,6 +138,7 @@ void BankLoanShare::start(SyncContext& ctx)
 {
     stop();
     SyncSystem::start(ctx);
+    m_running = check_layout(k_system, k_layout);
     m_now = ctx.now;
 }
 

@@ -11,7 +11,6 @@ namespace
 {
 
 constexpr std::string_view k_prefix = "save:restore:";
-constexpr double k_list_interval = 5.0;
 
 std::string date_text(const std::string& date)
 {
@@ -30,9 +29,8 @@ std::string SaveTools::test_save_id() const
 
 void SaveTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
 {
-    if (ctx.now >= m_next_list)
+    if (m_list.due(ctx.now))
     {
-        m_next_list = ctx.now + k_list_interval;
         m_backups = platform::list_backups(platform::default_save_dir());
     }
     for (const auto& backup : m_backups)

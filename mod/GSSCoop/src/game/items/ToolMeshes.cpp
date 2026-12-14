@@ -5,6 +5,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 
@@ -27,6 +28,20 @@ using namespace RC::Unreal;
 
 constexpr std::uint8_t k_keep_world = 1; // EAttachmentRule::KeepWorld
 constexpr std::uint8_t k_movable = 2;    // EComponentMobility::Movable
+
+// FSingleAnimationPlayData
+struct SingleAnimData
+{
+    UObject* anim_to_play;
+    std::uint8_t rest[0x10];
+};
+
+const Prop<bool> k_hidden_in_game{L"bHiddenInGame"};
+const Prop<std::uint8_t> k_animation_mode{L"AnimationMode"};
+const Prop<SingleAnimData> k_animation_data{L"AnimationData", {{L"AnimToPlay", 0x0, 0x8}}};
+const LayoutTable k_layout{"tool copies",
+                           {{L"/Script/Engine.SceneComponent", {&k_hidden_in_game}},
+                            {L"/Script/Engine.SkeletalMeshComponent", {&k_animation_mode, &k_animation_data}}}};
 
 UClass* find_class(const wchar_t* path)
 {
@@ -52,8 +67,7 @@ UObject* mesh_of(UObject* component)
 
 bool shown(UObject* component)
 {
-    auto* hidden = static_cast<FBoolProperty*>(component->GetPropertyByNameInChain(STR("bHiddenInGame")));
-    if (hidden && hidden->GetPropertyValueInContainer(component))
+    if (k_hidden_in_game.get(component).value_or(false))
     {
         return false;
     }
@@ -76,7 +90,7 @@ std::string path_of(UObject* obj)
 std::string anim_of(UObject* component)
 {
     constexpr std::uint8_t k_single_node = 1; // EAnimationMode::AnimationSingleNode
-    const auto* mode = component->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AnimationMode"));
+    const auto mode = k_animation_mode.get(component);
     if (!mode || *mode != k_single_node)
     {
         return path_of(field_object(component, STR("AnimClass")));
@@ -91,9 +105,8 @@ std::string anim_of(UObject* component)
             return path_of(playing);
         }
     }
-    // FSingleAnimationPlayData starts with AnimToPlay.
-    auto* const* data = component->GetValuePtrByPropertyNameInChain<UObject*>(STR("AnimationData"));
-    return path_of(data ? *data : nullptr);
+    const SingleAnimData* data = k_animation_data.ptr(component);
+    return path_of(data ? data->anim_to_play : nullptr);
 }
 
 UObject* actor_mesh(UObject* actor, bool skeletal)
@@ -111,6 +124,11 @@ void set_mobility(UObject* component)
 }
 
 } // namespace
+
+bool check_tool_mesh_layout(std::string_view system)
+{
+    return check_layout(system, k_layout);
+}
 
 bool is_tool(UObject* actor)
 {

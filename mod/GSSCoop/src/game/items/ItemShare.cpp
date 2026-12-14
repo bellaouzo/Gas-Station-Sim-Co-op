@@ -63,7 +63,7 @@ void ItemShare::start(SyncContext& ctx)
     stop();
     m_role = ctx.role;
     m_entities = &ctx.entities;
-    m_running = true;
+    m_running = check_item_layout(k_system);
     m_held.start();
 }
 

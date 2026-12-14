@@ -2,6 +2,7 @@
 
 #include "core/tools/ToolPresets.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <algorithm>
@@ -28,11 +29,11 @@ std::string dollars(double amount)
     return "$" + core::grouped(amount);
 }
 
-std::optional<std::int32_t> int_field(UObject* obj, const wchar_t* name)
-{
-    const auto* p = obj ? obj->GetValuePtrByPropertyNameInChain<std::int32_t>(name) : nullptr;
-    return p ? std::optional<std::int32_t>(*p) : std::nullopt;
-}
+// URenownLevelingType and its URenownType
+const Prop<std::int32_t> k_renown_level{L"RenownLevel"};
+const Prop<std::int32_t> k_renown_cap{L"RenownLevelCap"};
+const Prop<std::int32_t> k_progress_upper{L"RenownProgressUpperCap"};
+const Prop<std::int32_t> k_progress_lower{L"RenownProgressLowerCap"};
 
 } // namespace
 
@@ -45,10 +46,10 @@ void EconomyTools::forget()
 std::optional<EconomyTools::Popularity> EconomyTools::popularity(double now)
 {
     UObject* renown = field_object(m_singletons.find(L"RenownSubsystem", now), L"RenownPopularity");
-    const auto level = int_field(renown, L"RenownLevel");
-    const auto cap = int_field(renown, L"RenownLevelCap");
-    const auto upper = int_field(renown, L"RenownProgressUpperCap");
-    const auto lower = int_field(renown, L"RenownProgressLowerCap");
+    const auto level = k_renown_level.get(renown);
+    const auto cap = k_renown_cap.get(renown);
+    const auto upper = k_progress_upper.get(renown);
+    const auto lower = k_progress_lower.get(renown);
     if (!level || !cap)
     {
         return std::nullopt;

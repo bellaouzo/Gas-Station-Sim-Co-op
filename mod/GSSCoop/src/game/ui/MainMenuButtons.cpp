@@ -6,6 +6,7 @@
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "MenuStyle.h"
 #include "MenuWidgets.h"
@@ -28,7 +29,6 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_search_interval = 1.0;
 constexpr int k_max_attempts = 3;
 constexpr float k_code_box_width = 320.0f;
 // A mouse click runs the inner button's handler; Enter and gamepad A run OnPressedSelect instead.
@@ -37,6 +37,7 @@ constexpr const char* k_click_hooks[] = {
     "BndEvt__Button_0_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature",
     "/MenuSystemPro/Blueprints/UI/Widgets/MainButton.MainButton_C:OnPressedSelect",
 };
+const Prop<bool> k_widget_enabled{L"bIsWidgetEnabled"}; // InteractableUserWidget_C
 constexpr const wchar_t* k_continue_handler =
     STR("BndEvt__ContinueButton_K2Node_ComponentBoundEvent_1_OnClicked__DelegateSignature");
 constexpr const wchar_t* k_new_game_handler =
@@ -122,11 +123,10 @@ MainMenuButtons::Choice MainMenuButtons::tick(double now)
     UObject* overview = m_overview.Get();
     if (!overview || overview->IsUnreachable())
     {
-        if (m_failed || now < m_next_search)
+        if (m_failed || !m_search.due(now))
         {
             return {};
         }
-        m_next_search = now + k_search_interval;
         overview = find_overview();
         if (!overview || !attach(overview))
         {
@@ -562,8 +562,7 @@ bool MainMenuButtons::continue_latest_save()
     // The menu fills in the Continue target about 2 s after it opens (UpdateContinueButton), and only then
     // enables the button. Running the handler before that does nothing.
     UObject* button = field_object(overview, STR("ContinueButton"));
-    const auto* enabled = button ? button->GetValuePtrByPropertyNameInChain<bool>(STR("bIsWidgetEnabled")) : nullptr;
-    if (!enabled || !*enabled)
+    if (!k_widget_enabled.get(button).value_or(false))
     {
         return false;
     }

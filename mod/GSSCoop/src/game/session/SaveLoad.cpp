@@ -3,6 +3,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 
 #include <string>
 #include <Unreal/NameTypes.hpp>
@@ -16,6 +17,8 @@ using namespace RC::Unreal;
 
 namespace
 {
+
+const Prop<bool> k_game_loading{L"bIsGameLoading"}; // UGSSGameInstance
 
 UObject* game_instance()
 {
@@ -66,8 +69,7 @@ bool open_level(UObject* context, std::string_view level)
 std::optional<bool> game_instance_loading()
 {
     UObject* instance = game_instance();
-    const auto* loading = instance ? instance->GetValuePtrByPropertyNameInChain<bool>(STR("bIsGameLoading")) : nullptr;
-    return loading ? std::optional<bool>(*loading) : std::nullopt;
+    return k_game_loading.get(instance);
 }
 
 } // namespace gsscoop::game

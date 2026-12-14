@@ -49,6 +49,10 @@ const ArrayLayout k_cards{
     L"OrderCards", k_card_size, {{L"CollectibleStruct", 0x0, 0x90}, {L"CollectibleCardsValuesStruct", 0x90, 0x4}}};
 const Prop<std::int32_t> k_fee{L"DeliveryCost"};
 const Prop<std::int32_t> k_fee_threshold{L"DeliveryTreshold"};
+const Prop<CardBytes> k_card_struct{L"CollectibleCardStruct", {{L"CollectibleStruct", 0x0, 0x90}}};
+const LayoutTable k_layout{"card shop",
+                           {{L"/Script/GSS2.PC_OrderList", {&k_products, &k_cards, &k_fee, &k_fee_threshold}},
+                            {L"/Script/CollectibleItems.CollectibleCard", {&k_card_struct}}}};
 
 struct Basket
 {
@@ -120,7 +124,7 @@ void CardShop::start(core::Role role, double now)
 {
     stop();
     m_role = role;
-    m_running = true;
+    m_running = check_layout(k_system, k_layout);
     m_now = now;
 }
 
@@ -384,9 +388,7 @@ std::optional<float> CardShop::price_of(const std::string& card_class)
     {
         const std::string cdo_path = card_class.substr(0, dot + 1) + "Default__" + card_class.substr(dot + 1);
         UObject* cdo = find_object_as<UObject>(widen(cdo_path));
-        const auto* card = cdo && is_a(cdo, k_card_class)
-                               ? cdo->GetValuePtrByPropertyNameInChain<CardBytes>(STR("CollectibleCardStruct"))
-                               : nullptr;
+        const CardBytes* card = cdo && is_a(cdo, k_card_class) ? k_card_struct.ptr(cdo) : nullptr;
         if (card)
         {
             float value{};

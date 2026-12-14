@@ -99,7 +99,7 @@ void BinShare::start(SyncContext& ctx)
     stop();
     m_role = ctx.role;
     m_entities = &ctx.entities;
-    m_running = true;
+    m_running = check_bin_layout(k_system);
 }
 
 void BinShare::stop()

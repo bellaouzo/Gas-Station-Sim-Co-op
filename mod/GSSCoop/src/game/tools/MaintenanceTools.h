@@ -2,6 +2,7 @@
 // Dirt & wear rows: register dirt, trash bins, litter and dirt around the player, the car wash pump and
 // the graffiti event. Each changes the host's game only; register wear, bin and litter sync carry it
 // to the clients.
+#include "core/Every.h"
 #include "core/tools/ToolPresets.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "ToolSet.h"
@@ -32,7 +33,7 @@ class MaintenanceTools final : public ToolSet
     ReplicaSpawner m_spawner;
     std::string m_register_text;
     std::size_t m_bins{};
-    double m_next_count{};
+    core::Every m_count{2.0};
 };
 
 } // namespace gsscoop::game

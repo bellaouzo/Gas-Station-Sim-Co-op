@@ -1,5 +1,6 @@
 #pragma once
 // Items rows: every orderable product from DT_All_Items given into the warehouse, and the hand tools.
+#include "core/Every.h"
 #include "game/engine/CachedObject.h"
 #include "game/mirror/MirrorTargets.h"
 #include "ToolSet.h"
@@ -50,8 +51,8 @@ class ProductTools final : public ToolSet
     std::vector<Product> m_products;
     bool m_loaded{};
     bool m_load_logged{};
-    double m_next_load{};
-    double m_next_locks{};
+    core::Every m_load{5.0}; // retried while the table is not there
+    core::Every m_locks{10.0};
     SingletonCache m_singletons;
     CachedObject m_inventory;
 };

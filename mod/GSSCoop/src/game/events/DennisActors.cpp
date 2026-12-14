@@ -6,6 +6,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <cmath>
@@ -19,6 +20,14 @@ namespace
 {
 
 using namespace RC::Unreal;
+
+const Prop<core::Vec3> k_velocity{L"Velocity"}; // the pawn's CharacterMovement
+// Customer_Denis_C, which loads with him
+const Prop<bool> k_bomb_cooldown{L"bIsBoombCooldown"};
+const Prop<bool> k_hit_react{L"isHitReact"};
+// Dennis_Animbp_C
+const Prop<float> k_anim_speed{L"Speed"};
+const Prop<std::uint8_t> k_anim_state{L"AiMovementState"};
 
 // An RV customer's Dennis, which Event_Denis_C leaves alone too.
 bool rv_dennis(UObject* pawn)
@@ -59,17 +68,15 @@ bool has_controller(UObject* pawn)
 
 float ground_speed(UObject* pawn)
 {
-    UObject* movement = field_object(pawn, STR("CharacterMovement"));
-    const auto* v = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
+    const auto v = k_velocity.get(field_object(pawn, STR("CharacterMovement")));
     return v ? std::sqrt(v->x * v->x + v->y * v->y) : 0.f;
 }
 
 bool write_gait(UObject* pawn, float speed, std::uint8_t movement_state)
 {
     UObject* instance = anim_instance(field_object(pawn, STR("Mesh")));
-    auto* speed_field = instance ? instance->GetValuePtrByPropertyNameInChain<float>(STR("Speed")) : nullptr;
-    auto* state_field =
-        instance ? instance->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AiMovementState")) : nullptr;
+    float* speed_field = k_anim_speed.ptr(instance);
+    std::uint8_t* state_field = k_anim_state.ptr(instance);
     if (!speed_field || !state_field)
     {
         return false;
@@ -90,10 +97,9 @@ bool play_dennis_sound(UObject* pawn, const std::string& sound, bool interrupt, 
 
 std::optional<core::DennisBombState> read_bomb_state(UObject* pawn)
 {
-    UObject* movement = field_object(pawn, STR("CharacterMovement"));
-    const auto* v = movement ? movement->GetValuePtrByPropertyNameInChain<core::Vec3>(STR("Velocity")) : nullptr;
-    const auto cooldown = read_bool_property(pawn, STR("bIsBoombCooldown"));
-    const auto hit_react = read_bool_property(pawn, STR("isHitReact"));
+    const auto v = k_velocity.get(field_object(pawn, STR("CharacterMovement")));
+    const auto cooldown = k_bomb_cooldown.get(pawn);
+    const auto hit_react = k_hit_react.get(pawn);
     if (!v || !cooldown || !hit_react)
     {
         return std::nullopt;
@@ -105,8 +111,7 @@ std::optional<core::DennisBombState> read_bomb_state(UObject* pawn)
 bool throw_bomb(UObject* pawn)
 {
     // ThrowBomb sets the cooldown only when the throw montage started.
-    return FunctionCall(pawn, STR("ThrowBomb")).invoke() &&
-           read_bool_property(pawn, STR("bIsBoombCooldown")).value_or(false);
+    return FunctionCall(pawn, STR("ThrowBomb")).invoke() && k_bomb_cooldown.get(pawn).value_or(false);
 }
 
 } // namespace gsscoop::game

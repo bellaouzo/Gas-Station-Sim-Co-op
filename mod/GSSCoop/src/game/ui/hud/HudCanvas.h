@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Every.h"
 #include "core/TextSizeCache.h"
 #include "core/Types.h"
 #include "game/engine/FunctionCall.h"
@@ -27,8 +28,8 @@ class TextMetrics
 
     float m_em{};        // the font's pixel size at Scale 1, measured again with the sizes
     float m_logged_em{}; // the last one logged
-    double m_next_slow_log{};
-    double m_next_change_log{};
+    core::Every m_slow_log{10.0};
+    core::Every m_change_log{10.0};
     core::TextSizeCache m_sizes;
 };
 

@@ -6,6 +6,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "StationLocks.h"
 
@@ -27,6 +28,14 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "nozzle";
 // The hose keeps simulating this long after the nozzle is back, so it can hang down again.
 constexpr double k_settle_for = 2.0;
+
+// FComponentReference, which starts with OtherActor
+struct ComponentRef
+{
+    UObject* other_actor;
+    std::uint8_t rest[0x20];
+};
+const Prop<ComponentRef> k_attach_end{L"AttachEndTo", {{L"OtherActor", 0x0, 0x8}}}; // UCableComponent
 
 UObject* pistol_of(UObject* pump)
 {
@@ -58,9 +67,8 @@ std::string name_of(UObject* obj)
 // If it is not tied to the nozzle here, a moved nozzle would leave its hose behind.
 void tie_hose(UObject* cable, UObject* pistol, UObject* pump)
 {
-    // AttachEndTo is an FComponentReference, whose first member is OtherActor.
-    auto** other = cable->GetValuePtrByPropertyNameInChain<UObject*>(STR("AttachEndTo"));
-    UObject* tied_to = other ? *other : nullptr;
+    const ComponentRef* end = k_attach_end.ptr(cable);
+    UObject* tied_to = end ? end->other_actor : nullptr;
     if (tied_to == pistol)
     {
         return;

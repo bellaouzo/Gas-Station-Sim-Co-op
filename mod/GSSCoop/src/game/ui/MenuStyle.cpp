@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/PropertyText.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "hud/HudStyle.h"
@@ -36,6 +37,10 @@ struct Linear
 {
     float r, g, b, a;
 };
+
+const Prop<Linear> k_highlight{L"MainButtonHighlightColor"}; // MainButton_C
+const Prop<bool> k_only_uppercase{L"OnlyUppercase"};         // GlobalInteractableUserWidget_C
+const Prop<float> k_min_width{L"MinimumDesiredWidth"};       // UEditableTextBox
 
 float to_linear(float c)
 {
@@ -133,10 +138,7 @@ int scaled(int size, int percent)
 
 Linear highlight_of(UObject* template_button)
 {
-    const auto* c = template_button
-                        ? template_button->GetValuePtrByPropertyNameInChain<Linear>(STR("MainButtonHighlightColor"))
-                        : nullptr;
-    return c ? *c : linear(k_orange);
+    return k_highlight.get(template_button).value_or(linear(k_orange));
 }
 
 Linear toward_white(Linear c, float t)
@@ -247,10 +249,7 @@ UObject* make_text_box(UObject* tree, UObject* template_button, const wchar_t* h
     {
         return nullptr;
     }
-    if (auto* min_width = text_box->GetValuePtrByPropertyNameInChain<float>(STR("MinimumDesiredWidth")))
-    {
-        *min_width = width;
-    }
+    k_min_width.set(text_box, width);
     set_hint(text_box, hint);
     style_code_box(text_box, template_button);
     return text_box;
@@ -339,8 +338,7 @@ bool menu_uses_caps(UObject* template_button)
         letters = letters || std::iswalpha(c);
         lower = lower || std::iswlower(c);
     }
-    const bool* flag = template_button->GetValuePtrByPropertyNameInChain<bool>(STR("OnlyUppercase"));
-    s_caps = letters ? !lower : flag && *flag;
+    s_caps = letters ? !lower : k_only_uppercase.get(template_button).value_or(false);
     s_checked = FWeakObjectPtr(template_button);
     return s_caps;
 }
