@@ -11,9 +11,9 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 ## Data flow
 
 ```
- keybind (UE4SS update thread)      EngineTick pre-hook (GAME THREAD)                 ENet thread
+ input                              EngineTick pre-hook (GAME THREAD)                 ENet thread
  ─────────────────────────────      ──────────────────────────────────                ───────────
- F6/F8 + own-window focus  ──flag──▶ CoopController::tick()
+ [Keys] keys (CoopKeys polls) ─────▶ CoopController::tick()
  Co-op tab (UE4SS GUI thread) ─cmd─▶  ├─ handle_requests / commands / lobby / menu: start/stop session
                                       ├─ NetStack::tick: Steam callbacks drained here
                                       ├─ pump_network:  Transport::poll() ◀──queue── enet_host_service
@@ -108,6 +108,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **Shutdown:** UE4SS skips mod cleanup when the process exits, so `dllmain` watches for actors ending play with `Quit` and calls `CoopController::on_game_quit()`. That sends `Goodbye`, closes the network (the ENet thread is joined, Steam gets 250 ms to send) and leaves the world, which is being torn down, alone.
 
 ### `platform/`: no UE4SS
+- **`KeyNames`, `KeyBinds`:** key names (a virtual-key code plus Ctrl, Shift and Alt) and their parsing, the known keys the game, Windows, Steam and UE4SS already use, the co-op key actions with defaults and labels, clash checks, the press poller and the rebind capture. Unit-tested.
 - **`Config`:** `GSSCoop.ini`, generated with commented defaults (uses `common/Ini`). Switches read `on`/`off` (`1`/`0` too). A file in the 0.1.0-alpha layout (`[Network]`, `[Features]`) is rewritten in the current one with its values, keeping the old file as `GSSCoop.old.ini`.
 - **`WorldSave`:** save file helpers for joining: picking the host's save (newest world save since its world loaded, else the slot it loaded, never an older file), the "has a save Continue can load" check, the slot name a joining client writes the host's save as, and writing the host's save over a client's saves for the same level.
 - **`WorldFolders`:** the co-op world folders under `Saved/GSSCoop/worlds/<id>/` (`world.sav`, `players.txt`, `world.txt`) and the `active.txt` marker of the loaded world. Every file is written as `.tmp` and renamed.
@@ -295,6 +296,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`HudIcons`:** the icon PNGs in `Mods/GSSCoop/ui/`, imported once with `KismetRenderingLibrary:ImportFileAsTexture2D` and kept in the root set. Missing icons fall back to text or nothing.
 - **`StatusBar`, `ToastStack`, `PlayerList`, `NameTags`:** one element each. Name tags fade with distance and switch to a smaller size past about 20 m (two fixed sizes, since every new text size makes the engine draw its glyphs again), and players out of view get a marker at the screen edge. The camera axes for that come from deprojecting the screen centre and two edges, as the HUD has no camera accessor.
 - **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a per-tick check). The menu stays the game's own.
+- **`CoopKeys`, `KeysMenu`:** the co-op keys from `[Keys]` (`platform/KeyBinds`), polled once a tick on the game thread while the game window has focus. `KeysMenu` is the main menu's Co-op keys screen, built like `WorldsMenu`: pick a row, press the new key (Esc cancels), saved to the ini at once. The Co-op tab's Keys table queues the same rebind through `UiBridge`.
 - **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu under Load, each opening a choice in the same list (Steam or room code) plus an `EditableTextBox` for typing a code. It detects clicks with post hooks on the button's click and `OnPressedSelect` (mouse, Enter and gamepad), and runs the menu's own Continue to load the latest save. `MenuWidgets` holds the UMG helpers it calls through reflection.
 - **`WorldsMenu`:** the co-op worlds screen that Host co-op opens, built in the main menu's button box from the game's own `MainButton_C` widgets while the game's buttons are collapsed. Pages: the world list (5 per page), a world's choices, new world, rename and delete. If it can't be built, Host co-op hosts the latest save as before.
 - **`UiBridge`, `CoopPanel`:** the "Co-op" tab in the UE4SS window. The panel renders on the UE4SS GUI thread, so it only reads `UiBridge` snapshots and queues commands that the game thread applies.

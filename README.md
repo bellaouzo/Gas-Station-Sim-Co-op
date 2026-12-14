@@ -75,6 +75,8 @@ The buttons are in the game's main menu. The **Co-op** tab of the UE4SS window (
 
 ### Keys and screen
 
+The keys below are the defaults. Change them on the main menu's **Co-op keys** screen, under **Keys** in the Co-op tab, or under `[Keys]` in `GSSCoop.ini`.
+
 | Key or place | What it does |
 |---|---|
 | Top centre | Status bar (with the room code when hosting by code), and messages for joins, leaves and errors. |
@@ -84,6 +86,7 @@ The buttons are in the game's main menu. The **Co-op** tab of the UE4SS window (
 | **F8** | Join `HostAddress` without Steam. Press again to end the session. |
 | **Ctrl+O** | The UE4SS window. Its **Co-op** tab hosts, joins, leaves, sets your name and room code, and lets the host kick players. |
 | **Shift+F6** | Write the session's state to the log, for bug reports. |
+| Main menu: **Co-op keys** | Change the co-op keys: pick one, press the new key (Esc cancels). Saved at once, no restart. A key already used by another co-op key or by the game gets a warning. |
 
 ### Without Steam
 
@@ -208,6 +211,7 @@ Settings live in `ue4ss\Mods\GSSCoop\config\GSSCoop.ini`, created on the first s
 | `Name` | `[Player]` | Your name for the other players. `Player` uses your Steam name. |
 | `Method` | `[Connection]` | `Auto` (Steam and direct), `Steam`, or `Direct` (IP address only). |
 | `HostAddress` | `[Connection]` | The host to join with F8, without Steam. |
+| `Host`, `Join`, `PlayerList`, `WriteState` | `[Keys]` | The co-op keys: F6, F8, LeftAlt (hold) and Shift+F6 by default. A key name such as `K`, `Insert`, `Numpad5` or `Mouse4`, with `Ctrl+`, `Shift+` or `Alt+` in front for a combination. `None` turns a key off; a name that isn't understood gets the default. |
 | `Port` | `[Connection]` | The UDP port to host on and connect to. 7777 by default. |
 | `RoomCode` | `[Connection]` | Hosting: only players with this code can join. Joining: the host's code. |
 | `ProtectMySaves` | `[Game]` | Back up your saves when you join, and put them back when you leave. |

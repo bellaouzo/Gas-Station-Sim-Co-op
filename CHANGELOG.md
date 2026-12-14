@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 The whole tutorial and intro now work in co-op: start a new game together, both watch the intro, and either player can do each tutorial step. Protocol 42.
 
 ### Added
+- **Change the co-op keys:** the host, join, player list and state dump keys are read from `[Keys]` in `GSSCoop.ini` and can be changed on the new **Co-op keys** screen in the main menu or in the Co-op tab, with a warning for keys the game or another co-op key already uses. Shift+F6 no longer also counts as F6.
 - **Airbrush stickers for everyone:** a sticker sprayed with the airbrush shows on every screen, removing one removes it everywhere, and players who join later see them. Protocol 46 (`PlayerDecalSpawn`, `PlayerDecalGone`, `PlayerDecalAnnounce`, `PlayerDecalsSynced`, action 200).
 - **See what other players do:** picking up, putting things on shelves (high, middle or low), throwing, emptying bins, bagging litter, using doors and switches, scanning at the register and fuelling now play an animation on that player's body for everyone else. Protocol 46 (`PlayerGesture`).
 - **Co-op worlds:** **Host co-op** now opens a list of co-op worlds in the main menu, each with its map, day, money and last players. Make a new one from a new game or from a copy of a single-player save, host it, rename it or delete it. A world keeps its own saves and player records in its own folder, and the single-player saves are never touched while it's loaded.
