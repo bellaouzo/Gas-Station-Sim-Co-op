@@ -1,7 +1,7 @@
 # Station services
 
-> **Status:** syncing. Station painting (PC Services tab) is host-owned (action 202, untested in game). The toilet already works through customer sync. Air, water, EV charging and vending machines are not in this build.
-> **Sources:** dump build 22000268 (`GSS2.hpp`, bytecode lists), the shipping exe (`GSS2-Win64-Shipping.exe`, build 22000268, addresses below are image addresses at base 0x140000000), pak exports of `PC_StationPainting_WBP`, `RepaintTruck_BP`, `Delivery_Painter` and `GoToRepaintSpot`, trace `host-station-open.log`.
+> **Status:** syncing. Station painting (PC Services tab) is host-owned (action 202, works in game). The client's tab shows the host's painters (`DeliveryComing` bit 4, untested in game). The toilet already works through customer sync. Air, water, EV charging and vending machines are not in this build.
+> **Sources:** dump build 22000268 (`GSS2.hpp`, bytecode lists), the shipping exe (`GSS2-Win64-Shipping.exe`, build 22000268, addresses below are image addresses at base 0x140000000), pak exports (`tools/AssetExport`) of `PC_StationPainting_WBP`, `WBP_ShopOrder_Animation`, `RepaintTruck_BP`, `Delivery_Painter`, `Delivery_Base`, `GoToRepaintSpot` and `00_Vehicle`, trace `host-station-open.log`.
 > **Needed by:** the "Other station services" card.
 
 ## Summary
@@ -61,9 +61,29 @@ Action 202 `OrderPainting`, client to host. Args `u8 paid` (0: the host charges,
 - **Host's own order:** unchanged, the game runs it.
 - Toasts on the client: "The painters are on their way", or the refusal reason.
 
+### The tab's state on a client
+
+What the tab shows (pak export of `PC_StationPainting_WBP` and `WBP_ShopOrder_Animation`): the row holds `WBP_ShopOrder_Animation`, a `UPC_DeliveryStatus` set up with the `Painting` row (`InitializeDeliveryStatus('Painting')`, also called again after a gamepad order). Its `CheckForDeliveryStatus` asks `GSSGameState_BP_C:DeliveryStatus`, the same check `OrderPainting` refuses on, and shows "On the way to the gas station.", "Returning from the gas station." or "Waiting for an order." (`StartDeliveryAnimation`). `Delivery Status Old` counts a delivery when the class is in the local `AIManager.ComingVehicles` or a live vehicle's driver runs the row's task. A client's replica painter has no task, and the truck is only in the host's queue, so before this the client's tab said "Waiting for an order" while the host's painters were queued or out.
+
+Now it works like the products truck and the tanker (`orders.md`, "The PC delivery status on a client"):
+
+- **Host:** `queued_kinds` reports a `RepaintTruck_BP_C` in its `ComingVehicles` as bit 4 (`k_coming_painting`) of `DeliveryComing` (135), on change and to joiners. Log `delivery queue: products truck not queued, fuel tanker not queued, painters' truck queued`.
+- **Client:** the painters count as coming while the host has them queued, and while the host's painter (a `CustomerSpawn` with `vehicle_class` `RepaintTruck_BP_C`) runs `GoToRepaintSpot_C` or has no task yet; held 3 s like the other kinds. While coming, `DeliveryStatusShow` keeps one `RepaintTruck_BP_C` in the client's own `ComingVehicles` (log `PC delivery status: showing the host's painters' truck`, then `... the host's painters' truck is no longer coming`), so the tab shows the host's state and the client's own `OrderPainting` refuses with the game's message.
+- **Mouse click while shown:** the block hook lets the game's call run (log `the host's painters are on their way, as this PC shows; the game refuses this order itself`); the game refuses with its own message and charges nothing.
+- **The client's own entries:** unlike the trucks, other `RepaintTruck_BP_C` entries aren't swept by `DeliveryStatusShow`, because a gamepad order's entry is how `PaintingOrders` knows the client's game paid. `PaintingOrders` only takes an entry beyond the one shown, so it never takes the status entry and never sends a paid order for money the client didn't spend.
+- **Difference to the host:** the host refuses a client's order until the painters' truck has left the map (`truck_out`), while both tabs say "Waiting for an order" as soon as the painter has finished. A click then gets "The painters are already on their way".
+
+### The painter and the truck on a client (static, 2026-12-14)
+
+- `Delivery_Painter_C` and `Delivery_NBM_Painter_C` derive from `Delivery_Base_C`, an `AIHumanBase_BP_C`, like the products and fuel drivers. `AIManager_BP_C:SetupDeliveryCars` branches on `IsRepaintTruck` and gives the driver its task (`LoadTaskIfNeeded`, `TaskList` add). So the painter passes `AI_Human_C:StartAI` and `CustomerShare` announces it with its car: clients get a replica `RepaintTruck_BP_C` and painter, posed by `AiTransforms`, with its `CustomerTask`.
+- `GoToRepaintSpot_C` plays the paint montage with the "Play Montage" node (`PlayMontageCallbackProxy:CreateProxyObjectForPlayMontage`, montage from `GetMontageToPlayBasedOnSkeleton` with tag `Animations.NPCs.Services.Repaint`), which `CustomerShare` hooks on the host and sends as `CustomerMontage`; clients load and play it on the replica.
+- `RepaintTruck_BP_C` has no event graph of its own, and `00_Vehicle_C` only uses `IsRepaintTruck` in its "special vehicle" test (the objective marker branch), so the replica truck adds nothing to the client's `ComingVehicles`.
+- The walls repaint through `WallPaint`, the graffiti go through `LitterGone`. Nothing else in the task changes state.
+- So no extra sync is needed. *Unverified in game:* the replica painter's walk to `RepaintServiceSpot_BP_2` and the montage on a client.
+
 ### Open questions
 
 - [ ] Does a client's `ComingVehicles` ever spawn a truck? Assumed not (AI spawning is the host's), which is why the client removes its own entry.
-- [ ] The client's PC tab may still show the order as available while the host's truck is out, since its delivery status reads the client's own queue. The host refuses the second order.
-- [ ] The painter's montage on the client is whatever vehicle and NPC sync show; not checked.
+- [x] The client's PC tab showed the order as available while the host's truck was out. Fixed with `DeliveryComing` bit 4 and `DeliveryStatusShow` (above); untested in game.
+- [ ] The painter's walk and montage on a client: statically mirrored as a host customer (above); not seen in game.
 - [ ] The refund of a refused paid order uses the host's cost. It equals the client's only while the station levels agree (they are synced).

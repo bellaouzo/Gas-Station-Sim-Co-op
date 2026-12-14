@@ -58,6 +58,10 @@ class DeliveryShare final : public SyncSystem
     std::string dump() const override;
     std::string unsaved() const override;
 
+    // Client: this game's ComingVehicles holds an entry for the host's vehicle of that core::k_coming_*
+    // bit, so the PC shows it on its way.
+    bool showing_coming(std::uint8_t bit) const { return m_running && m_show && m_status.showing(bit); }
+
   private:
     struct Applied
     {

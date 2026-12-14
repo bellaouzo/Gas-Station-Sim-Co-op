@@ -35,7 +35,7 @@ std::uint8_t coming_kinds(std::uint8_t queued, const DeliveryClient& trucks, con
     for (const auto& [id, spawn] : roster.all())
     {
         const DeliveryVehicle* v = delivery_vehicle(spawn.vehicle_class);
-        if (!v || v->bit != k_coming_fuel)
+        if (!v || v->bit == k_coming_products)
         {
             continue; // products trucks go by their cargo above
         }
@@ -44,6 +44,18 @@ std::uint8_t coming_kinds(std::uint8_t queued, const DeliveryClient& trucks, con
         {
             out |= v->bit;
         }
+    }
+    return out;
+}
+
+std::string queue_text(std::uint8_t queued)
+{
+    std::string out;
+    for (const auto& v : k_delivery_vehicles)
+    {
+        out += out.empty() ? "" : ", ";
+        out += v.what;
+        out += queued & v.bit ? " queued" : " not queued";
     }
     return out;
 }

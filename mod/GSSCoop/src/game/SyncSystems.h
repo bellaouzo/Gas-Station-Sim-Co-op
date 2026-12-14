@@ -248,7 +248,7 @@ class SyncSystems
     LitterShare m_litter{m_actions, m_items};
     BinShare m_bins{m_actions, m_notices};
     GarbageOrders m_garbage_orders{m_actions, m_notices};
-    PaintingOrders m_painting_orders{m_actions, m_notices};
+    PaintingOrders m_painting_orders{m_actions, m_notices, m_delivery};
     RegisterWearShare m_register_wear;
     RegisterTotalsShare m_register_totals;
     CarWashShare m_car_wash{m_actions, m_customers};
