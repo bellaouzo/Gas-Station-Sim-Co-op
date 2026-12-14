@@ -97,6 +97,7 @@ void ToolCarry::start(SyncContext& ctx)
 {
     stop();
     SyncSystem::start(ctx);
+    check_tool_mesh_layout(k_system); // on a mismatch hidden parts show, and single-node animations are lost
 }
 
 void ToolCarry::stop()

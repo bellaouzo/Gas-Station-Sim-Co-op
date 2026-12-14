@@ -3,7 +3,9 @@
 #include "core/Types.h"
 
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 
 namespace RC::Unreal
 {
@@ -28,6 +30,11 @@ class ItemActors
     RC::Unreal::UClass* m_trash{};
     bool m_looked_up{};
 };
+
+// The fields this file reads; false and one error line if the game's differ.
+bool check_item_layout(std::string_view system);
+// The pawn's HandleActor, whatever it holds; none if the pawn has no such field.
+std::optional<RC::Unreal::UObject*> held_actor(RC::Unreal::UObject* pawn);
 
 // Where the copy is and what it shows, for the log: position, root, mesh, visibility, physics.
 std::string describe_item(RC::Unreal::UObject* item);

@@ -5,6 +5,7 @@
 #include "core/Types.h"
 
 #include <string>
+#include <string_view>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
@@ -16,6 +17,9 @@ class UWorld;
 
 namespace gsscoop::game
 {
+
+// The component fields read here; false and one error line if the game's differ.
+bool check_tool_mesh_layout(std::string_view system);
 
 // A tool the player can hold: an AKeyItem (broom, bag tool, jerry can, lock pick...).
 bool is_tool(RC::Unreal::UObject* actor);

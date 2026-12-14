@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 
 #include <cmath>
@@ -26,6 +27,17 @@ using namespace RC::Unreal;
 constexpr std::uint8_t k_keep_world = 1; // EDetachmentRule::KeepWorld
 constexpr std::uint8_t k_movable = 2;    // EComponentMobility::Movable
 
+const Prop<UObject*> k_main_mesh{L"MainMesh"};
+const Prop<UObject*> k_handle_actor{L"HandleActor"};
+const LayoutTable k_layout{
+    "items in hand", {{L"/Script/GSS2.Item", {&k_main_mesh}}, {L"/Script/GSS2.GSSCharacterBase", {&k_handle_actor}}}};
+// for describe_item's log line only
+const Prop<UObject*> k_root_component{L"RootComponent"};
+const Prop<UObject*> k_static_mesh{L"StaticMesh"};
+const Prop<std::uint8_t> k_mobility{L"Mobility"};
+const Prop<bool> k_visible{L"bVisible"};
+const Prop<bool> k_hidden_in_game{L"bHiddenInGame"};
+
 void set_physics(UObject* item, bool on)
 {
     FunctionCall call(item, STR("SetItemPhysic"));
@@ -37,8 +49,7 @@ void set_physics(UObject* item, bool on)
 
 void make_movable(UObject* item)
 {
-    auto** mesh = item->GetValuePtrByPropertyNameInChain<UObject*>(STR("MainMesh"));
-    FunctionCall call(mesh ? *mesh : nullptr, STR("SetMobility"));
+    FunctionCall call(k_main_mesh.get(item).value_or(nullptr), STR("SetMobility"));
     if (call.set<std::uint8_t>("NewMobility", k_movable))
     {
         call.invoke();
@@ -69,12 +80,6 @@ float distance(const core::Vec3& a, const core::Vec3& b)
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-bool bool_field(UObject* obj, const wchar_t* name)
-{
-    auto* prop = obj ? static_cast<FBoolProperty*>(obj->GetPropertyByNameInChain(name)) : nullptr;
-    return prop && prop->GetPropertyValueInContainer(obj);
-}
-
 bool simulating(UObject* comp)
 {
     FunctionCall call(comp, STR("IsSimulatingPhysics"));
@@ -91,17 +96,15 @@ std::string name_of(UObject* obj)
 std::string describe_item(UObject* item)
 {
     const core::Pose pose = item_pose(item);
-    auto** root = item->GetValuePtrByPropertyNameInChain<UObject*>(STR("RootComponent"));
-    auto** mesh = item->GetValuePtrByPropertyNameInChain<UObject*>(STR("MainMesh"));
-    UObject* comp = mesh ? *mesh : nullptr;
-    auto** shown = comp ? comp->GetValuePtrByPropertyNameInChain<UObject*>(STR("StaticMesh")) : nullptr;
-    auto* mobility = comp ? comp->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("Mobility")) : nullptr;
+    UObject* comp = k_main_mesh.get(item).value_or(nullptr);
+    const auto mobility = k_mobility.get(comp);
     return std::format("at ({:.0f}, {:.0f}, {:.0f}), root {}, MainMesh {} showing {}, visible {}, hidden in game {}, "
                        "actor hidden {}, attached {}, mobility {}, simulating {}",
-                       pose.pos.x, pose.pos.y, pose.pos.z, name_of(root ? *root : nullptr), name_of(comp),
-                       name_of(shown ? *shown : nullptr), bool_field(comp, STR("bVisible")),
-                       bool_field(comp, STR("bHiddenInGame")), actor_hidden(item), attached(item),
-                       mobility ? static_cast<int>(*mobility) : -1, simulating(comp));
+                       pose.pos.x, pose.pos.y, pose.pos.z, name_of(k_root_component.get(item).value_or(nullptr)),
+                       name_of(comp), name_of(k_static_mesh.get(comp).value_or(nullptr)),
+                       k_visible.get(comp).value_or(false), k_hidden_in_game.get(comp).value_or(false),
+                       actor_hidden(item), attached(item), mobility ? static_cast<int>(*mobility) : -1,
+                       simulating(comp));
 }
 
 bool ItemActors::is_shared(UObject* obj)
@@ -125,9 +128,18 @@ bool ItemActors::is_shared(UObject* obj)
 
 UObject* ItemActors::in_hand(UObject* pawn)
 {
-    auto** field = pawn ? pawn->GetValuePtrByPropertyNameInChain<UObject*>(STR("HandleActor")) : nullptr;
-    UObject* actor = field ? *field : nullptr;
+    UObject* actor = k_handle_actor.get(pawn).value_or(nullptr);
     return item_exists(actor) && is_shared(actor) ? actor : nullptr;
+}
+
+bool check_item_layout(std::string_view system)
+{
+    return check_layout(system, k_layout);
+}
+
+std::optional<UObject*> held_actor(UObject* pawn)
+{
+    return k_handle_actor.get(pawn);
 }
 
 bool item_exists(UObject* item)
