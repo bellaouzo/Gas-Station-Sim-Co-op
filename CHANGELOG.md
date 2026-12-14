@@ -8,6 +8,7 @@ Protocol 48: every player needs the same build.
 
 ### Added
 
+- **Achievements for purchases.** A client who buys a tech tree upgrade, a decoration or a camper through the host, or orders the garbage truck, now gets that achievement on their own PC, as in single player.
 - **Card shop.** A client's collectible card purchase on the PC goes through the host: paid once from the shared wallet, kept in the player's record and back after a rejoin. Card purchases no longer clash with a host delivery truck on the road.
 - **Broom pushes.** Trash a broom pushes slides to the same spot for every player.
 - **Version on screen.** The GSSCoop version shows in the bottom left corner of the main menu (above the game's own version) and the pause menu, with "update available" when a newer release is out. The player list (Left Alt) shows it in its footer.
