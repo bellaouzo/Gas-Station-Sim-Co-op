@@ -55,6 +55,7 @@ add_library(${TARGET} SHARED
     src/core/sync/CustomerTasks.cpp
     src/core/sync/DecorationSync.cpp
     src/core/sync/DennisSync.cpp
+    src/core/sync/ElvisSync.cpp
     src/core/sync/DeliveryStatus.cpp
     src/core/sync/DriveOwner.cpp
     src/core/sync/EngineState.cpp
@@ -249,6 +250,7 @@ add_library(${TARGET} SHARED
     src/game/events/DennisBomb.cpp
     src/game/events/DennisClient.cpp
     src/game/events/DennisShare.cpp
+    src/game/events/ElvisShare.cpp
     src/game/events/EventShare.cpp
     src/game/events/GameEvents.cpp
 

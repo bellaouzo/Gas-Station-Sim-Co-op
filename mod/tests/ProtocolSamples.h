@@ -217,6 +217,8 @@ inline std::vector<core::Message> every_message()
         DennisSpawnMsg{88, "/Game/Blueprints/AICharacters/CrazyChilds/Customer_Denis.Customer_Denis_C", pos, rot},
         DennisGoneMsg{88},
         DennisSoundMsg{88, "/Game/Audio/VoiceOver/Dennis/Laughter/DennisLaughter_Cue.DennisLaughter_Cue", false, true},
+        ElvisSpawnMsg{89, "/Game/Blueprints/AICharacters/ElvisNew.ElvisNew_C", pos, rot},
+        ElvisGoneMsg{89},
         TrunkLootMsg{14,
                      2,
                      3,

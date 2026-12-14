@@ -44,6 +44,8 @@ constexpr RuleDef k_rules[] = {
     {"/Game/Blueprints/Events/Events/Event_Bus.Event_Bus_C:OnGameTimeUpdated", "tourist bus event"},
     {"/Game/Blueprints/Events/Events/Event_Denis.Event_Denis_C:OnGameTimeUpdated", "graffiti event"},
     {"/Game/Blueprints/Events/Events/Event_Sandstorm.Event_Sandstorm_C:OnGameTimeUpdated", "sandstorm event"},
+    // Elvis rolls nothing, but each game would send its own on its own shuffled route; ElvisShare shows the host's
+    {"/Game/Halloween/Events/Event_Elvis.Event_Elvis_C:OnGameTimeUpdated", "Elvis event"},
     // the host's sandstorm runs here too (EventShare), but its ruins come from the host's spawners
     {"/Game/VFX/Sandstorm/P_Sandstorm_BP.P_Sandstorm_BP_C:SelectSandPiles", "sandstorm ruin pick"},
     // Every AI car here is a replica of a host car: its trunk must not roll loot the host's car never had,

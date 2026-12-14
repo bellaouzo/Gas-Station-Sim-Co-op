@@ -89,6 +89,8 @@ enum class MsgType : std::uint8_t
     DennisSpawn = 162,
     DennisGone = 163,
     DennisSound = 164,
+    ElvisSpawn = 165,
+    ElvisGone = 166,
     QuestState = 170,
     QuestReport = 171,
     ChallengeState = 172,

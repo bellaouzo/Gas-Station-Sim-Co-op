@@ -23,6 +23,10 @@ using namespace RC::Unreal;
 
 constexpr const char* k_storm_class = "/Game/Blueprints/Events/Events/Event_SandstormSpawn.Event_SandstormSpawn_C";
 constexpr std::int64_t k_storm_minutes = 60;
+// Where and how Event_Elvis_C spawns him at 22:00.
+constexpr const char* k_elvis_class = "/Game/Blueprints/AICharacters/ElvisNew.ElvisNew_C";
+constexpr core::Pose k_elvis_home{{6423.f, 8579.f, -748.f}, {1.f, 1.f, 1.f}, {}};
+constexpr std::uint8_t k_auto_ai = 3; // EAutoPossessAI::PlacedInWorldOrSpawned, the class default
 constexpr float k_fuel_order_step = 1000.f;
 constexpr float k_fuel_order_most = 10000.f;
 constexpr double k_litter_interval = 3.0;
@@ -94,6 +98,8 @@ void EventTools::rows(const ToolContext& ctx, std::vector<core::ToolRow>& out)
     }
     out.push_back(tool_row("event:ruins", ToolCategory::Customers, "EV", "Remove sandstorm ruins",
                            "Every ruin the storms left", "Remove"));
+    out.push_back(tool_row("event:elvis", ToolCategory::Customers, "EV", "Send Elvis",
+                           "The Halloween ghost walks the station now", "Send"));
     if (ctx.now >= m_next_litter)
     {
         m_next_litter = ctx.now + k_litter_interval;
@@ -154,6 +160,18 @@ ToolResult EventTools::end_sandstorm(const ToolContext& ctx)
 {
     UObject* event = storm(ctx);
     return event && end_event(event) ? done("Ended the sandstorm") : failed("no sandstorm to end");
+}
+
+ToolResult EventTools::send_elvis(const ToolContext& ctx)
+{
+    // The replica spawner turns AI off; the game's Elvis walks with his own AI controller.
+    UObject* elvis = m_classes.spawn(ctx.world, k_elvis_class, k_elvis_home, [](UObject* actor) {
+        if (auto* auto_ai = actor->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AutoPossessAI")))
+        {
+            *auto_ai = k_auto_ai;
+        }
+    });
+    return elvis ? done("Sent Elvis from his spawn point") : failed("couldn't spawn ElvisNew_C");
 }
 
 ToolResult EventTools::clean(const ToolContext& ctx)
@@ -227,6 +245,10 @@ std::optional<ToolResult> EventTools::run(const ToolContext& ctx, std::string_vi
     if (id == "event:ruins")
     {
         return controller_cheat(ctx, STR("Cheat_RemoveAllRuins"), "Removed the sandstorm ruins");
+    }
+    if (id == "event:elvis")
+    {
+        return send_elvis(ctx);
     }
     if (id == "event:clean")
     {

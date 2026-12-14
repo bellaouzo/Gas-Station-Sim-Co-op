@@ -181,6 +181,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_events, [](const Config& c) { return c.share_customers; }, false},
         // Dennis comes from the host's event rolls, like the storm.
         {&m_dennis, [](const Config& c) { return c.share_customers; }, false},
+        // Elvis too, while ClientAuthority skips the client's Event_Elvis_C.
+        {&m_elvis, [](const Config& c) { return c.share_customers; }, false},
         {&m_actions, [](const Config&) { return true; }, false},
         // Compares what the systems above hold, so it goes last.
         {&m_desync, [](const Config&) { return true; }, false},

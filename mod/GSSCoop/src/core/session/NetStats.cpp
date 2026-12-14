@@ -177,6 +177,10 @@ const char* known_name(MsgType type)
         return "DennisGone";
     case MsgType::DennisSound:
         return "DennisSound";
+    case MsgType::ElvisSpawn:
+        return "ElvisSpawn";
+    case MsgType::ElvisGone:
+        return "ElvisGone";
     case MsgType::QuestState:
         return "QuestState";
     case MsgType::QuestReport:

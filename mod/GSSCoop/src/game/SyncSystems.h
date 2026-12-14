@@ -37,6 +37,7 @@
 #include "game/economy/StatsShare.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/events/DennisShare.h"
+#include "game/events/ElvisShare.h"
 #include "game/events/EventShare.h"
 #include "game/items/ItemShare.h"
 #include "game/items/ToolCarry.h"
@@ -242,6 +243,7 @@ class SyncSystems
     MailShare m_mail;
     EventShare m_events;
     DennisShare m_dennis{m_actions, m_customers, m_puppets};
+    ElvisShare m_elvis;
     DesyncCheck m_desync{m_money, m_clock, m_shelves, m_warehouse, m_fuel_tank};
     // In tick order; stopped in reverse.
     std::vector<Entry> m_list;

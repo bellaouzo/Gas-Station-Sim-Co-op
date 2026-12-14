@@ -190,7 +190,7 @@ Ranked by impact:
 7. **Employee work delays and moods** (`Employee_*_C`, `FEmployeeStatByLevelStruct`). A joined client runs a copy of every host worker, because it loads the host's save. This is part of worker sync (freezing the client's copies), not a one-line block. The offer roll at load (`RandomEmployees`) is a one-line block (`workers.md`).
 8. **Tourist bus** (blocked at `Event_Bus_C:OnGameTimeUpdated` since 2026-12-03) (`Event_Bus_C:SpawnBus`). No bus appears, but the client's `ComingVehicles` diverges (hypothesis).
 
-`Event_Elvis_C` and `Event_PromotionActivateParent_C` also tick each minute but roll nothing: Elvis spawns at a set time and the promotion loads a stream level after a set number of days, so both match once the clock does. They are left running.
+`Event_PromotionActivateParent_C` also ticks each minute but rolls nothing: the promotion loads a stream level after a set number of days, so it matches once the clock does. It is left running. `Event_Elvis_C` rolls nothing either, but the Elvis it sends shuffles his route (`Array_Shuffle`) and the setting is each player's own, so a client's tick is blocked and the host's Elvis is shown (`events.md`).
 
 DLC schedulers (cinema events, airstrip, junkyard contracts, RV bookings, rental) are (c) until their maps are traced. They probably run on clients too.
 
