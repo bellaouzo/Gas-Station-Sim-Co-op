@@ -92,6 +92,7 @@ add_library(${TARGET} SHARED
     src/core/sync/ServeClaims.cpp
     src/core/sync/SettleBlend.cpp
     src/core/sync/StateDigest.cpp
+    src/core/sync/NativeStatWatch.cpp
     src/core/sync/StatCreditBook.cpp
     src/core/sync/StatsSync.cpp
     src/core/sync/StockReplica.cpp

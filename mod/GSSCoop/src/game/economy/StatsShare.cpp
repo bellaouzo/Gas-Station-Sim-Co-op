@@ -19,6 +19,9 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "stats";
 constexpr const char* k_add_value = "/Script/GSS2.StatKeeper:AddValue";
+// Calls UStatKeeper::AddValue directly, so the hook above never sees it: TIP_TIMES +1 for the local
+// player when a fill ends within 0.25 L of the target.
+constexpr const char* k_fuel_finish = "/Script/GSS2.FuelStation:FinishFuelMiniGame";
 
 // Callers of AddValue that run for customers and employees. The host runs these for its own actors, so a
 // client's copy must not count again.
@@ -69,9 +72,16 @@ void StatsShare::install(HookRegistry& hooks)
             const auto amount = call.get<float>("AddedValue");
             if (stat && amount)
             {
+                if (call.self() == m_watched_keeper)
+                {
+                    m_native.on_hooked(*stat, *amount);
+                }
                 on_add_value(*stat, *amount);
             }
         });
+    hooks.on(
+        k_fuel_finish, k_system, [this](HookCall&) { before_native_adds(); },
+        [this](HookCall&) { after_native_adds(); });
     for (const char* path : k_host_logic)
     {
         hooks.on(
@@ -127,6 +137,8 @@ void StatsShare::stop()
     }
     m_book.close({});
     m_credit_keeper = nullptr;
+    m_native.reset();
+    m_watched_keeper = nullptr;
     m_sync.reset();
     m_poll.reset();
     m_added.clear();
@@ -147,6 +159,45 @@ void StatsShare::on_add_value(std::uint8_t stat, float amount)
     }
 }
 
+void StatsShare::before_native_adds()
+{
+    if (!m_running || m_role != core::Role::Client)
+    {
+        return;
+    }
+    if (!m_native.active())
+    {
+        m_watched_keeper = keeper(m_now);
+    }
+    m_native.begin(player_stats::read(m_watched_keeper));
+}
+
+// The client's own copy of the native already counted it in its profile; the host repeats it held, as
+// for any StatAdded, so its challenges count it once.
+void StatsShare::after_native_adds()
+{
+    if (!m_native.active())
+    {
+        return;
+    }
+    const auto adds = m_native.end(player_stats::read(m_watched_keeper));
+    if (m_native.active())
+    {
+        return;
+    }
+    m_watched_keeper = nullptr;
+    for (const auto& msg : adds)
+    {
+        if (m_host_logic_depth > 0 || replaying())
+        {
+            continue;
+        }
+        m_added.push_back(msg);
+        log_info(k_system, std::format("this player's fill added {} natively; sending it to the host",
+                                       stat_text(msg.stat, msg.amount)));
+    }
+}
+
 void StatsShare::tick(SyncContext& ctx)
 {
     if (!m_running)
@@ -156,6 +207,8 @@ void StatsShare::tick(SyncContext& ctx)
     m_now = ctx.now;
     // Calls nest inside one frame; a depth left over means a post hook didn't run.
     m_host_logic_depth = 0;
+    m_native.reset();
+    m_watched_keeper = nullptr;
     const bool active = ctx.session.active();
     for (const auto& [player, msg] : std::exchange(m_credits, {}))
     {

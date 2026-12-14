@@ -304,7 +304,7 @@ Join-in-progress needs `MoneyState` (shipped) and the field mirror snapshot.
 
 - What feeds the economy charts (`AddCashMoney`, `StatKeeper:AddValue` or native) and the exact amount `AddCashMoney` gets on a cancelled checkout. The host's charts are correct as is.
 - Economy charts on a client's PC: show the client's own (local) charts for now; mirror the daily data later if players ask.
-- VIP bonus: applied inside `Task Result` on the host. Tips are not: the register and pump minigames compute them natively and pass them to `CashShop_BP_C:UI_EndOfMinigameNotification(TipMoney)` and `FuelStation_Bp_C:OnExtraMoney(ExtraMoney)`, which only show a popup. Whether `TotalMoney` includes the tip, and whether `TIPS` / `TIP_TIMES` are ever credited, is open (`satisfaction.md`).
+- VIP bonus: applied inside `Task Result` on the host. Tips are not: the register and pump minigames compute them natively and pass them to `CashShop_BP_C:UI_EndOfMinigameNotification(TipMoney)` and `FuelStation_Bp_C:OnExtraMoney(ExtraMoney)`, which only show a popup. The pump's tip is inside `TotalMoney` and `FinishFuelMiniGame` adds `TIP_TIMES` and the TIPS chart entry natively (exe, `satisfaction.md`); for the register it is still open.
 - Lottery, minigames, DLC fares, RV camp, money transfer events: low traffic; the wallet watcher already shares their money.
 
 ## Sources

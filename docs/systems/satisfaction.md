@@ -1,7 +1,7 @@
 # Customer satisfaction, tips and complaints
 
-> **Status:** syncing. Station popularity, the mood face over each customer, the complaint bubble and voice and the missing-product icon sync (protocol 33); a client's own popularity changes are put back and its dirt overlaps and level-up rewards skipped. Client-caused popularity, the "+$" popup on clients and the HUD animation sign (protocol 36). Not yet: tip stats (after trace A). Trace-pending: tip sizes and whether `TotalMoney` includes them, the angry `Count`, dirt and trash moods, what a client changes locally.
-> **Sources:** `research/traces/2026-12-01_register-checkout-params.log`, `2026-12-01_register-checkout.log`, `2026-12-01_customer-visit-angry.log`, `2026-12-01_fuel-up-with-payment.log`, `2026-12-03_host-station-open.log`, `2026-12-02_fuel-price-board-apply-reset.log`; dump build `research/dumps/build-22000268-full` (`CXXHeaderDump`, `UHTHeaderDump`, `bytecode/`). Builds on `money.md`, `customers.md`, `shop.md`, `fuel.md`, `maintenance.md`, `stats.md`, `quests.md`.
+> **Status:** syncing. Station popularity, the mood face over each customer, the complaint bubble and voice and the missing-product icon sync (protocol 33); a client's own popularity changes are put back and its dirt overlaps and level-up rewards skipped. Client-caused popularity, the "+$" popup on clients and the HUD animation sign (protocol 36). A client's pump tip now reaches the host's challenges as `StatAdded` (no wire change; the pump's tip rule was read from the exe). Trace-pending: register tip sizes and whether the register's `TotalMoney` includes them, the angry `Count`, dirt and trash moods, what a client changes locally.
+> **Sources:** `research/traces/2026-12-01_register-checkout-params.log`, `2026-12-01_register-checkout.log`, `2026-12-01_customer-visit-angry.log`, `2026-12-01_fuel-up-with-payment.log`, `2026-12-03_host-station-open.log`, `2026-12-02_fuel-price-board-apply-reset.log`; dump build `research/dumps/build-22000268-full` (`CXXHeaderDump`, `UHTHeaderDump`, `bytecode/`); the shipping exe (Steam build 22000268) for `AFuelStation::FinishFuelMiniGame`. Builds on `money.md`, `customers.md`, `shop.md`, `fuel.md`, `maintenance.md`, `stats.md`, `quests.md`.
 > **Needed by:** "Satisfaction, tips and complaints".
 
 ## Summary
@@ -14,7 +14,8 @@ Key findings:
 - **Popularity lives on `URenownPopularity`** and syncs through the field mirror (`mod/GSSCoop/src/game/mirror/MirrorTables.cpp:13-17`), refreshed on the client with `UpdateHappyAngry(Count=0)`.
 - **Tips are not computed in `Task Result`.** The register passes `TipMoney` to `CashShop_BP_C:UI_EndOfMinigameNotification`, the pump fires `FuelStation_Bp_C:OnExtraMoney(ExtraMoney)`; both are called from native code (`ACashShop`, `AFuelStation:FinishFuelMiniGame`) and only show `MAIN_NOTIFICATION_C`.
 - **`FuelMiniGame_C.Tip` is not money.** It is a `UMiniGames_Tutorial_C*` (`FuelMiniGame.hpp:31`), the minigame's hint widget. **`GSSPlayerCharacter:TipAction_Pressed` and the `OnTipAction` delegate are the hint key** too (see Classes).
-- **Neither `EEconomyDetailedYieldType::TIPS` nor `EGSS_Stat::TIP_TIMES` shows up in any trace.** No `AddMoney(TIPS)` appears, on the host or a client; one traced sale moved the wallet by exactly the `Task Result` amount (`money.md`, probe). Whether a tip is folded into `TotalMoney` or was 0 in every traced sale is open.
+- **Neither `EEconomyDetailedYieldType::TIPS` nor `EGSS_Stat::TIP_TIMES` shows up in any trace as a UFunction call.** No `AddMoney(TIPS)` appears, on the host or a client; one traced sale moved the wallet by exactly the `Task Result` amount (`money.md`, probe). For the register, whether a tip is folded into `TotalMoney` is still open.
+- **The pump tip is fixed, not rolled, and it is inside `TotalMoney`** (exe, "Pump tip" below). A player's fill that ends within 0.25 L of the target tips 10% of the fuel money (20% for a VIP customer). `FinishFuelMiniGame` adds the tip to the money it passes to `OnFinishedTask`, adds `TIP_TIMES` +1 to the local player's StatKeeper and the tip to the TIPS chart bucket, all by direct C++ calls that no UFunction hook sees.
 - **No Blueprint calls `CalculateHappyAngry` or `CheckIsDirty`**, and nothing in any trace does either. `CalculateHappyAngry` returns `ETaskResult` (`UHTHeaderDump/GSS2/Public/AICharacterBase.h:508`), so it is the native happy/angry roll for a visit *(hypothesis: employee-served, with `HappyPercentChance` / `AngryPercentChance`)*.
 
 ## Classes
@@ -72,6 +73,19 @@ Tips have no state: the amount lives only in the call arguments.
 
 `FuelMiniGame_C:StopFuel`, `FuelStation:FinishFuelMiniGame` (N), which calls **`FuelStation_Bp_C:OnExtraMoney`** (S, creates `MAIN_NOTIFICATION_C`), then `QuestChallengeManager:StatUpdated` with no `StatKeeper:AddValue` UFunction above it (the native called `AddValue` directly, *hypothesis*), then `OnFinishedTask`, `Task Result`, `AddMoney`, `AddFuelMoney`, `AddValue`, `UpdateHappyAngry`, `Happy_Widget_C`, `PlayPlusAnimation`.
 
+### Pump tip (exe, `AFuelStation::FinishFuelMiniGame` 0x141324880)
+
+Read from the shipping exe (Steam build 22000268, preferred base 0x140000000). Arguments: `SpentFuel` (xmm1), `TargetFuel` (xmm2).
+
+1. `GetCurrentUser` (0x1413ff550: `Waypoints[0]`, the customer at the pump) and the employee slot (0x1413ff540: `EmployeeeWayPoint` at 0x3C0). The fuel money is `SpentFuel * price`, the price from the game state for `FuelType` (0x578) (call 0x1413ac810).
+2. **Employee at the pump:** the task result comes from the employee (0x141357330) and the money is the fuel money. No tip, no `TIP_TIMES`.
+3. **Player fill** (the first player controller's pawn, checked to be an `AGSSPlayerCharacter`): the result is `TaskSuccess` when `SpentFuel` is within `TargetFuel * (1 +- SuccessTolerance)` (0x57C), which also adds 1 to `GSSGameState.FuelStrike` (0xA28); otherwise `TaskFalse` and the strike goes to 0.
+4. **The tip** (0x141324a87 to 0x141324b69), only when `|TargetFuel - SpentFuel| < 0.25` (constant at 0x14401ce64), whatever the result: `NumberOfFuelRecords` (0xA30) += 1; `tip = 0.1 * fuel money` (constant at 0x14401ce60), doubled when the customer's `AICharacterInfoStruct.SpecialCharacterType` (0x6A8) is `VIP`; `OnExtraMoney(tip)` (the popup); `EconomyTrackingSubsystem:AddNewDailyEconomyInfo(tip, 1, TIPS)` (0x141529790); **money += tip**; `StatKeeper:AddValue(TIP_TIMES, 1)` on the player character's `StatKeeper` (0x8E8), a direct call to 0x1414e8ae0. No random number is drawn anywhere in the function.
+5. `FuelLast` (0xA2C) = `|TargetFuel - SpentFuel|`, and the player's `EconomyTracker` (0x8F0) adds the litres and the price.
+6. With a customer: its `OnCharacterMiniGameFinished` (0x5B8, which runs `OnFinishedTask`) is broadcast with the task class, the task's renown reason, the result, **the money including the tip** and the player as `Instaginator`; then the task is finished (0x1416e2f10) and `AddNewDailyEconomyInfo(fuel money, litres, GAS)`.
+
+So the traced `OnExtraMoney` at 6.901 (`fuel-up-with-payment.log`) is this tip, and the lone `QuestChallengeManager:StatUpdated` after it is the `TIP_TIMES` add's delegate.
+
 ### Other popularity sources
 
 | Source | How | Seen |
@@ -109,8 +123,9 @@ Tips have no state: the amount lives only in the call arguments.
 |---|---|---|
 | Popularity value and level | **host** | Mirror (shipped). Planned: put back the host's value right after any local change, and never run level-up rewards |
 | Visit outcome (happy or angry) and its popularity point | **host** for host customers; a client serving one decides the minigame result and sends `CheckoutResult`, the host applies it (shipped) | Skip `Task Result` on replicas (shipped) |
-| Tip amount | **the serving machine's native minigame**; the host only caps the total (`k_max_checkout_money`, `fuel_pay_limit`, `core/sync/FuelTankSync.cpp:13-15`) | Nothing new. If a tip is paid outside `TotalMoney`, the wallet watcher catches it as `MoneyDelta`, so it is still paid once |
-| Tip stats (`TIP_TIMES`) and the TIPS chart bucket | **host** | A register tip's `AddValue` runs in `CashShop_BP_C`'s ubergraph and reaches the host as `StatAdded`. A pump tip's stat is added natively, which the `AddValue` hook can't see *(hypothesis)*, so the host never counts it |
+| Tip amount | **the serving machine's native minigame**; the host only caps the total (`k_max_checkout_money`, `fuel_pay_limit`, `core/sync/FuelTankSync.cpp:13-15`) | Nothing new. The pump's tip is a fixed rule on the fill (no roll, so nothing for `rng.md`) and is inside the money `CheckoutResult` carries; at most 20% over the fuel money, well under the cap (2 x litres x price + 25). If a register tip is paid outside `TotalMoney`, the wallet watcher catches it as `MoneyDelta`, so it is still paid once |
+| Tip stats (`TIP_TIMES`) | the serving player's own StatKeeper; **host** for challenges | A register tip's `AddValue` runs in `CashShop_BP_C`'s ubergraph and reaches the host as `StatAdded`. A pump tip's is a direct C++ call in the client's own `FinishFuelMiniGame`; the client reads its counts around that call and sends the rise as `StatAdded` (shipped) |
+| The TIPS chart bucket (and the GAS entry) of a client's fill | **host** | Not synced: the client's `FinishFuelMiniGame` adds both to its own chart, which `ChartShare` overwrites with the host's, and the host's settle (`OnFinishedTask`) adds neither |
 | Mood face over a customer | **host** (it ran `UpdateHappyAngry`) | Planned: show it on the replica from a host message |
 | Complaint line and bubble | **host** (the task's `OnTaskFailure`) | Head animation shipped (`CustomerAnim`); bubble and voice through `WBP_3D_Dialog_C` being added |
 | Dirt and trash anger on customers | **host** | Planned: skip the overlaps on replicas |
@@ -123,6 +138,7 @@ Tips have no state: the amount lives only in the call arguments.
 - Visit outcome, money (tip included if it is in `TotalMoney`) and the popularity point for client-served customers: `CheckoutResult` (`core/protocol/CustomerMessages.h:197-214`), settled by `CheckoutHost` with `OnFinishedTask` (`game/shop/checkout/CheckoutHost.cpp:192-198`).
 - The tip popup for the player who served: their own minigame shows it.
 - Stats from `CashShop_BP_C`'s `AddValue`: `StatsShare` (`stats.md`).
+- A client's pump tip `TIP_TIMES` on the host's challenges: `StatsShare` (below).
 - The angry head animation on replicas: `CustomerAnim`. The bubble and voice (`WalkerReplicas::show_dialog`) and the missing-product icon (`CustomerProductNotFound` call row on `Target::Customers`), protocol 33.
 - Worker `TotalHappy` / `TotalAngry`.
 
@@ -139,6 +155,15 @@ Tips have no state: the amount lives only in the call arguments.
 - **Level-up cutscene (`game/economy/LevelUpCutscene`, `core/sync/PopularitySync` `LevelUpWatch`):** the mirror writes the host's level without firing `OnHappyAngryPopularityLevelUp`, so clients play it themselves (`quests.md`, "Popularity level-up").
 - **"+$" popup (`game/economy/MoneyPopups`):** the host post-hooks `NPC_MONEY_WIDGET_C:Construct` and sends `SetMoney`, the `TaskClass` path and `EconomyDetailed` as `MoneyPopup`. A client makes the widget (`WidgetBlueprintLibrary:Create` with its own controller), sets the three fields and calls `AddToViewport`, which runs `Construct` as the game's own Create node does. Every payment the host's game pops up shows on every client, not only the one who served.
 
+### Implemented: pump tip stats (no wire change)
+
+- **Client (`game/economy/StatsShare`, `core/sync/NativeStatWatch`):** pre and post hooks on `/Script/GSS2.FuelStation:FinishFuelMiniGame` (a native called from `FuelMiniGame_C:StopFuel`'s bytecode; UE4SS swaps its `Func`, as for `CarLift:FinishCarLiftGame`). Before it the local player's `StatKeeper.Stats` are read, after it read again; every personal stat that rose by more than the `AddValue` hook saw on that StatKeeper meanwhile is sent as `StatAdded` (252) on the next tick. Station stats (`MONEY_EARNED`, `HAPPY_EARNED`, `POPULARITY_LEVEL`, the `DAYS_SINCE_*` two) are left out. In practice that is `TIP_TIMES` +1 for a fill within 0.25 L. Log (info): `[GSSCoop/stats] this player's fill added TIP_TIMES +1.00 natively; sending it to the host`.
+- **Host:** unchanged. `StatAdded` is applied held (`player_stats::add_held`), so `QuestChallengeManager:StatUpdated` counts the tip and the host's own `TIP_TIMES` stays where it was. Log (verbose): `[GSSCoop/stats] player 2 TIP_TIMES +1.00; the host's own count is kept`.
+- **Counted once:** the client's profile has it from its own native call, the host's challenges from `StatAdded`. The host never runs `FinishFuelMiniGame` for a client's fill (`CheckoutHost` calls `OnFinishedTask` directly), so the host's game adds no `TIP_TIMES` of its own, and `StatCredit` for that fill carries only `FUEL_CUSTOMER_SERVED`.
+- **Money:** nothing new. The tip is in the `money` of `CheckoutResult` (from `Task Result`'s `money`), which the host pays.
+- **Not covered:** the TIPS and GAS chart entries of a client's fill (Authority plan). A fill the mod ends itself (`stop_fill` in `StationUse`, when the host settles the customer first) still sends its tip stat if it landed within 0.25 L, as the client's game counted it.
+- **Unverified in game:** that the hook fires for the widget's bytecode call; that a VIP replica keeps `SpecialCharacterType` (only the tip size depends on it).
+
 ### Double-popularity risk (before protocol 33)
 
 Replicas are full `AIHumanBase_BP_C` pawns with collision on (`WalkerReplicas.cpp:33`), and `AIHumanBase_BP_C:ReceiveTick` is not blocked. So on a client, trash, small bins, manholes and maybe stains can reach `UpdateCharacterDirtyStatus` on a replica, and a client player can hurt one. Any popularity change these make is local: nothing reports popularity to the host. The mirror only writes when the host's value changes, so the client's bar stays off by those points until the host's next change, and a client can count the same dirt event the host already counted. If a local change crosses a level, the client may run `OnHappyAngryPopularityLevelUp` (stream levels, rewards) on its own. The value the host keeps is never doubled; the client's view and its level-up handler are.
@@ -153,14 +178,15 @@ For "Satisfaction, tips and complaints":
 4. **Skip dirt overlaps on replicas (P1).** Block, on clients and only when the other actor is a replica: `00_TrashItem_C:OnAiCharacterOverlap`, `TrashBinSmall_BP_C:BndEvt__Box_0_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature`, `SewerManhole_01_BP_C:BndEvt__Box_0_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature`. Then drop the `UpdateCharacterDirtyStatus` / `CheckIsDirty` block from `maintenance.md`'s plan (natives, not blockable that way). Coordinate with the litter card.
 5. **Block the level-up rewards on clients (P1).** Add `GSSGameState_BP_C:OnHappyAngryPopularityLevelUp_Event_0` to `ClientAuthority` (`quests.md` plan), once trace E shows whether the mirror's refresh can trigger it.
 6. **Client-caused popularity (P2, done in protocol 36; check with trace C).** For changes on a client whose cause exists only there (`PLAYER_LITTERING`, `CUSTOMER_DIED` from a client hit), send a "popularity change" action `{count, reason}`; the host calls `UpdateHappyAngry` with a null instigator. Needs trace C to list which sources happen.
-7. **Tip stats (P2, after trace A).** If tips are inside `TotalMoney`: nothing for money. If the pump's tip stat is added natively: have `CheckoutResult` carry `tip` and the host add `TIP_TIMES` itself when settling a client fill, and log the TIPS chart bucket gap as known.
+7. **Tip stats (P2, pump part done).** The pump's tip is inside `TotalMoney` and its `TIP_TIMES` is a native add on the filling machine (exe), so the client now forwards it as `StatAdded` ("Implemented: pump tip stats"); `CheckoutResult` needed no tip field. Left: the TIPS and GAS chart entries of a client's fill (known gap), and the register side once trace A shows whether its tip is in `TotalMoney`.
 8. **"+$" on clients (P2, done in protocol 36: it is a screen popup, not one over the customer).** The client who served sees its own `MAIN_NOTIFICATION_C` but not `NPC_MONEY_WIDGET_C`, which only the host creates (inside `Task Result`). Cosmetic; could ride on `CustomerMood`.
 9. **HUD animation sign on clients (P2, done in protocol 36 by setting `bIsHappy` from the values).** Check whether the Count 0 refresh plays the plus or minus animation; if it is always one, send the sign with the mirror refresh.
 
 ## Open questions / next traces
 
-- [ ] Is the tip inside `OnFinishedTask.TotalMoney`, and how big is it? (trace A)
-- [ ] Which stat does `CashShop_BP_C`'s `AddValue` add, and does the pump add `TIP_TIMES` natively? (trace A)
+- [ ] Is the register's tip inside `OnFinishedTask.TotalMoney`, and how big is it? (trace A)
+- [x] Pump: the tip is inside `TotalMoney`, 10% of the fuel money (20% for a VIP) for a fill within 0.25 L, and `FinishFuelMiniGame` adds `TIP_TIMES` +1 natively (exe, "Pump tip"); trace A step 5 would confirm it in game.
+- [x] Which stat does `CashShop_BP_C`'s `AddValue` add? `TIP_TIMES` +1 on a strike under 3 s per product (`stats.md`, bytecode).
 - [ ] `Count` for an angry visit, and `HappyReason` values. (trace A)
 - [ ] Do dirt, trash and stains change popularity, through which call, and does the face show `IMG_Dirty`? (trace B)
 - [ ] What changes popularity on a client in a session, and does the HUD refresh play the right animation? (trace C)
@@ -180,7 +206,7 @@ GSSTracer reads its INI once at start, so edit `[Params] Functions` before launc
 2. Register: serve one customer as fast and cleanly as you can (aim for a strike). Note the popup's tip and the wallet.
 3. Serve a second one slowly, with a few failed scans. Note the popup and the wallet.
 4. Start a third checkout and walk away from the register so the customer leaves angry.
-5. Pump: fill one car exactly to its target, then fill another and overshoot with turbo. Note each popup and the wallet.
+5. Pump: fill one car exactly to its target, then fill another and overshoot with turbo. Note each popup and the wallet. Expected from the exe: the exact fill shows a tip of 10% of the fuel money (20% for a VIP), `OnFinishedTask.TotalMoney` is fuel money plus tip, and one `StatUpdated(TIP_TIMES)` has no `AddValue` above it; the overshoot has no `OnExtraMoney`.
 6. F2 to stop.
 - `[Params] Functions`: `:UI_EndOfMinigameNotification;:OnExtraMoney;:FinishFuelMiniGame;:OnFinishedTask;Task Result;:AddMoney;:AddValue;:StatUpdated;:UpdateHappyAngry;:OnHappyAngryUpdated;:UpdateHappy;:AddCashMoney;:AddFuelMoney;:OnCharacterDialogStart`
 - Answers: tip sizes, whether `TotalMoney` includes them, which stats are added (`TIP_TIMES`?), the angry `Count`, and which face widget reacts.

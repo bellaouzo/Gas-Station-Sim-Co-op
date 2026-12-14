@@ -97,7 +97,7 @@ From `fuel-up-with-payment.log` (level-2 save). `Customer_NBM_FE_14_C` (task `Ta
 4. (3.667-5.517) Turbo, four bursts: `FuelMiniGame_C:SPACE`, `TurboSpeed(true)`, `FUEL_AIR_CLOCK_C:StartEffectUI`; release `StopTurbo`, `TurboSpeed(false)`, `EffectToNormal`. All widget BP; the widget sets `FuelStation.bIsHoldingSpace`, which the native drain reads *(hypothesis)*.
    - `FuelMiniGame_C:CustomEvent_1` fires at 4.700, then every frame from 4.917. It is the widget's own timer (`K2_SetTimerDelegate`, `FuelMiniGame_C.Timer`) and calls nothing native.
 5. (6.901, one frame) **Finish and payment.** `FuelMiniGame_C:StopFuelingLPM` (S), `StopFuel` (S), **`FuelStation:FinishFuelMiniGame(SpentFuel, TargetFuel)` (N)**, which calls:
-   - `FuelStation_Bp_C:OnExtraMoney(ExtraMoney)` (S, BP event fired from native), `MAIN_NOTIFICATION_C:Construct`. The BP only shows the amount; it calls no money function, so the bonus is presumably inside `TotalMoney` *(hypothesis)*.
+   - `FuelStation_Bp_C:OnExtraMoney(ExtraMoney)` (S, BP event fired from native), `MAIN_NOTIFICATION_C:Construct`. The BP only shows the amount. The exe shows the bonus is the pump tip, inside `TotalMoney`: 10% of `SpentFuel` times the price (20% for a VIP) when the fill ends within 0.25 L of the target, with `TIP_TIMES` +1 added natively (`satisfaction.md`, "Pump tip").
    - `QuestChallengeManager:StatUpdated` (N).
    - **`AIHumanBase_BP_C:OnFinishedTask(TaskClass, RenownReason, TaskResult, TotalMoney, Instigator)` (S, on the customer), then `Task Result` (S)**, which pays out:
      - `GSSFunctionLibrary:GetGSSPlayerState`, **`GSSPlayerState:AddMoney` (N)**, `Money_Widget_WBP_C:MoneyUpdate`, `QuestChallengeManager:StatUpdated`.

@@ -1,6 +1,7 @@
 #pragma once
 #include "core/Every.h"
 #include "core/protocol/StatMessages.h"
+#include "core/sync/NativeStatWatch.h"
 #include "core/sync/StatCreditBook.h"
 #include "core/sync/StatsSync.h"
 #include "game/players/LocalPlayer.h"
@@ -45,17 +46,21 @@ class StatsShare final : public SyncSystem, public StatCreditSink
     void report_local(SyncContext& ctx, const core::CounterReading& local);                   // client
     void on_add_value(std::uint8_t stat, float amount);                                       // client hook
     void before_add_value(HookCall& call);                                                    // host hook
+    void before_native_adds();                                                                // client hook
+    void after_native_adds();                                                                 // client hook
     RC::Unreal::UObject* keeper(double now);
     void warn_no_keeper();
 
     StationCounters m_counters;
     core::StatsSync m_sync;
     core::StatCreditBook m_book;
+    core::NativeStatWatch m_native;
     LocalPlayer m_local;
     core::Every m_poll{0.5};
     std::vector<core::StatAddedMsg> m_added;                               // client: sent on the next tick
     std::vector<std::pair<core::PlayerId, core::StatCreditMsg>> m_credits; // host: sent on the next tick
-    RC::Unreal::UObject* m_credit_keeper{}; // host: its own StatKeeper, only while a credit is open
+    RC::Unreal::UObject* m_credit_keeper{};  // host: its own StatKeeper, only while a credit is open
+    RC::Unreal::UObject* m_watched_keeper{}; // client: its own StatKeeper, only inside a watched native
     double m_now{};
     int m_host_logic_depth{}; // client: inside a caller whose stat the host counts itself
     bool m_first_totals{true};
