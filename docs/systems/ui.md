@@ -231,7 +231,7 @@ Game instance side (`/Script/GSS2.GSSGameInstance`, all native):
 5. **Navigation:** mouse clicks work without it. For keyboard and gamepad, call `RebuildNavigation(true)` on the overview, which rebuilds `InteractableUserWidgets` (checked: the arrow keys reach the new buttons).
 6. **Clicks:** add a post observer on `MainButton_C:BndEvt__Button_0_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature` and on `OnPressedSelect`, and compare `self` with our two widgets. Both are needed (see the runtime checks). Polling `IsPressed` on `button.MainButton` only sees the mouse.
 
-Shipped in `game/ui/MainMenuButtons` (buttons, placement, clicks, Continue, New Game) and `game/ui/MenuWidgets` (widget creation and labels). The Host list is **Host: invite Steam friends**, **Host: room code** and **Host: new game**.
+Shipped in `game/ui/MainMenuButtons` (buttons, placement, clicks, Continue, New Game) and `game/ui/MenuWidgets` (widget creation and labels). **Host co-op** opens the co-op worlds screen (below); its hosting choices are **Host: invite Steam friends** and **Host: room code**, and a new game starts from **New world**.
 
 The status line under the buttons follows a join (`core::UiState::menu_line`): looking for the game, connecting, waiting for the world, downloading with a percentage, loading, "The host is watching the intro. Their world follows in about N s..." while the host holds the request for its intro, and "Starting a new game: you watch the intro too, then load the host's world..." when the joiner starts its own. In game the status bar shows "Host is watching the intro" or "After your intro" as the join's step.
 
@@ -243,6 +243,27 @@ The status line under the buttons follows a join (`core::UiState::menu_line`): l
 - [x] A mouse click runs only the inner `BndEvt__Button_0_..._OnButtonClickedEvent` (self is the `MainButton_C`); Enter and gamepad A run only `OnPressedSelect`. Neither runs for the other input, so `MainMenuButtons` hooks both and compares `self`. Polling the inner button's `IsPressed` missed Enter.
 - The game's box order is Continue, New Game, Load, `SeparatorBorder` (a hidden spacer), Options, DLC, Quit, then `Border_45` (the social links row). `MainMenuButtons` puts ours after Load by taking out everything after it and adding it back with the same slot size, padding and alignment.
 - `FindFirstOf("MainMenuOverviewWidgetBP_C")` can return the menu blueprint's template (`MainMenuContainerWidgetBP_C:WidgetTree.MainMenuOverviewWidgetBP`), which has no buttons. Pick the instance whose `LoadGameButton` is set.
+
+### Co-op worlds screen
+
+**Host co-op** opens a screen for the host's co-op worlds (`save.md`, "Co-op worlds"). It is drawn in the menu's own button box with the game's own widgets, so it looks and navigates like the rest of the menu.
+
+- **Why not the game's save screen:** `WBP_SaveScreen_C` and its rows (`WBP_SaveSlot_C`) were the first choice and were dropped.
+  - A row's `Construct` calls `GameplayStatics:LoadGameFromSlot(GameMapName)` for its DLC check, which looks in `SaveGames` (the worlds live elsewhere).
+  - Its button handlers call `InitLoadGame`, `DeleteSaveGame` and `SaveGame` straight away, so every one would need a blocking hook.
+  - Each row needs a hand-built `FSavedSlotStruct` (an `FText` and a `TMap` inside), and the screen is a separate menu with its own back handling.
+- **How it is built** (`game/ui/WorldsMenu`, made once per menu with the other buttons): a title and a note (`TextBlock`s in the overview's `WidgetTree`, the button font from `ButtonText.Font`, the title in `MainButtonHighlightColor`, the note wrapped at 620), five row buttons (`MainButton_C` made like the Host button) each with a detail line under it, a name box (`EditableTextBox`, as the room code box) and the action buttons. While the screen is open every other child of `MainButtonsVerticalBox` is collapsed and put back as it was on close (`hide_others`, `unhide`).
+- **Paging, not scrolling:** five rows a page and a **More...** button. A `ScrollBox` would take the rows out of the box that `RebuildNavigation` walks, so the arrow keys and the gamepad would not reach them.
+- **Pages:**
+  - **List:** title "Co-op worlds", one row per world, newest first (name, then "Base map, day 12, $4,310. Played by bellaouzo and Sam 2 hours ago.", or "Not saved yet." for a new game never saved), **New world**, **Back**.
+  - **World** (a row clicked): **Host: invite Steam friends** and **Host: room code** (only when the world has a save), **Rename**, **Delete**, **Back**.
+  - **New:** **Start a new game** (the game's own map choice, then hosting as before) and **Start from a save** (the list of saves, "Day 12, saved 13 Dec 19:53", with "with its co-op players' records" when it has some; a click copies it into a new world and shows it).
+  - **Rename:** the name box filled with the name, **Save name**. Names are cut to 40 characters; an empty one is refused.
+  - **Delete:** "Delete 'NAME'?" with **Delete for good** and **Back**, which has the focus.
+- **Back** goes up one page; on the list it closes the screen and brings the game's buttons back. The note shows what happened ("Renamed.", "Could not load it: ...").
+- **Clicks** are the same two post hooks as the other buttons; `MainMenuButtons` hands its world clicks to `CoopController::handle_world_choice` (`game/CoopWorldHost.cpp`).
+- If the screen cannot be built, Host co-op falls back to hosting the latest save as before.
+- *Unverified in game:* the look (font, colour, wrap), the focus after a page change, keyboard and gamepad paths through collapsed buttons, and the game's New Game map choice opening over the screen.
 
 ## 4. Free keys
 
