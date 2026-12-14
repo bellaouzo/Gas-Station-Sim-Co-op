@@ -121,6 +121,23 @@ void* HookCall::param_ptr(std::string_view name, std::size_t size) const
     return it->second.offset < 0 ? nullptr : m_locals + it->second.offset;
 }
 
+void* HookCall::out_ptr(std::string_view name, std::size_t size) const
+{
+    void* local = param_ptr(name, size);
+    if (!local || !m_frame)
+    {
+        return local;
+    }
+    const std::wstring wide = widen(name);
+    FProperty* prop = m_entry.function->FindProperty(FName(wide.c_str(), FNAME_Find));
+    if (!prop || !prop->HasAnyPropertyFlags(CPF_OutParm))
+    {
+        return local;
+    }
+    // Null when the caller passed no variable for it: then nothing the caller reads can be set.
+    return FindOutParamValueAddress(*m_frame, prop);
+}
+
 namespace
 {
 
@@ -148,7 +165,7 @@ void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_
     }
 }
 
-bool run_block(HookEntry& entry, UObject* self, std::uint8_t* locals)
+bool run_block(HookEntry& entry, UObject* self, std::uint8_t* locals, FFrame* frame)
 {
     if (!entry.block)
     {
@@ -157,7 +174,7 @@ bool run_block(HookEntry& entry, UObject* self, std::uint8_t* locals)
     Timed timed(entry);
     try
     {
-        HookCall call(entry, self, locals, false);
+        HookCall call(entry, self, locals, false, nullptr, frame);
         return entry.block(call);
     }
     catch (...)
@@ -187,11 +204,12 @@ struct Dispatch
     int& m_depth;
 };
 
-bool any_blocks(const std::vector<HookEntry*>& entries, UFunction* fn, UObject* self, std::uint8_t* locals)
+bool any_blocks(const std::vector<HookEntry*>& entries, UFunction* fn, UObject* self, std::uint8_t* locals,
+                FFrame* frame = nullptr)
 {
     for (HookEntry* entry : entries)
     {
-        if (live(*entry, fn) && run_block(*entry, self, locals))
+        if (live(*entry, fn) && run_block(*entry, self, locals, frame))
         {
             return true;
         }
@@ -639,7 +657,7 @@ bool HookRegistry::script_pre(UObject* self, FFrame& stack)
         return false;
     }
     Dispatch dispatch(m_dispatching);
-    if (any_blocks(it->second, fn, self, stack.Locals()))
+    if (any_blocks(it->second, fn, self, stack.Locals(), &stack))
     {
         return true;
     }

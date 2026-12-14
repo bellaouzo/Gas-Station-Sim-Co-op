@@ -222,7 +222,7 @@ Not covered: quitting the minigame with Escape empties a replica trunk's items o
 - [x] **Skip mechanism:** `HookRegistry::block` works for `AIManager_BP_C:TrySpawnVehicle` (ADR 0002). `00_MaskBack_C:RandomAwards` still runs on replicas.
 - [x] **Appearance:** `SetupCarColors` is random (`RandomFloatInRange`, `RandomIntegerInRange`) and its result ships (`CarPaint`). Customer meshes are class defaults; the construction script only sets the master pose.
 - [x] **Save/load:** the host's save holds `UGSSSaveGame.SavedAICharacters` (`save.md`); a joiner loads it and removes those customers. `bSaveByAISubsystem` belongs to the NopeAISystem NPCs, not customers.
-- [x] **Hour-tick events** (`quests.md`): `ShiftsManager:NextShiftStartsCheck`, `Event_Thief_C:CustomEvent` and `Event_NewEmployee_C:CustomEvent_0` are skipped on clients (`ClientAuthority`). The other events are in `quests.md`.
+- [x] **Hour-tick events** (`quests.md`): `ShiftsManager:NextShiftStartsCheck`, `Event_Thief_C:CustomEvent` and `Event_NewEmployee_C:CustomEvent_0` are skipped on clients (`ClientAuthority`). The thief spawns no pawn; its note reaches clients as `ThiefLoot` (`quests.md`, "Implemented: the thief's note"). The other events are in `quests.md`.
 
 ### Deferred
 

@@ -112,6 +112,7 @@ add_library(${TARGET} SHARED
     src/core/sync/StorySync.cpp
     src/core/sync/StreamSettle.cpp
     src/core/sync/TankerHoseSync.cpp
+    src/core/sync/ThiefSync.cpp
     src/core/sync/ToggleSync.cpp
     src/core/sync/LotterySync.cpp
     src/core/sync/PopularitySync.cpp
@@ -272,6 +273,7 @@ add_library(${TARGET} SHARED
     src/game/events/ElvisShare.cpp
     src/game/events/EventShare.cpp
     src/game/events/GameEvents.cpp
+    src/game/events/ThiefShare.cpp
 
     src/game/items/HeldItems.cpp
     src/game/items/ItemActors.cpp

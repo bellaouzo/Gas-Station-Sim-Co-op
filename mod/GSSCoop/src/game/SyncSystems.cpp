@@ -188,6 +188,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_dennis, [](const Config& c) { return c.share_customers; }, false},
         // Elvis too, while ClientAuthority skips the client's Event_Elvis_C.
         {&m_elvis, [](const Config& c) { return c.share_customers; }, false},
+        // The thief event is skipped on clients with shared customers too; they show the host's note.
+        {&m_thief, [](const Config& c) { return c.share_customers; }, false},
         {&m_actions, [](const Config&) { return true; }, false},
         // Compares what the systems above hold, so it goes last.
         {&m_desync, [](const Config&) { return true; }, false},
