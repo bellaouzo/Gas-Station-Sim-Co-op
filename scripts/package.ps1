@@ -19,11 +19,13 @@
 #>
 param(
     [switch] $NoBuild,
-    [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
+    [string] $GameDir,
     [string] $Config = 'Game__Shipping__Win64',
     [string] $OutFile = ''
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\GamePaths.ps1')
+$GameDir = Get-GameDir $GameDir
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $devMods = @('CoopProbe', 'GSSTracer')
 

@@ -11,6 +11,22 @@ Dumps and extracted files are game IP. They go in git-ignored folders and are ne
 - Dumpers only see loaded classes, so always dump with a save loaded.
 - In game, **F11** re-runs the dump. Collect afterwards with `-CollectOnly`.
 
+### Looking things up
+
+`.\scripts\find-class.ps1` reads the dumps of the newest build (the `-full` dump first) without opening them by hand:
+
+```powershell
+.\scripts\find-class.ps1 WashableCarMesh          # the class block: fields with offsets and sizes, functions, parents
+.\scripts\find-class.ps1 00_Mask -Parents         # the same, plus every parent's block
+.\scripts\find-class.ps1 -Fn AddMoney             # every function whose path contains AddMoney, with its parameters
+.\scripts\find-class.ps1 TaskBase -Fn Finish      # only TaskBase's functions
+```
+
+- **Names:** the name may be the dump's own (`AWashableCarMesh`), the name without its `U`/`A`/`F`/`I` prefix or `_C`, or an object path (`/Game/X/Y.Y_C:Func`). Enums work too (`ETaskResult`).
+- **Misses:** a name that isn't there lists up to 20 names containing it, and exits 1.
+- **Other builds:** `-Dump` takes a dump folder or a build ID.
+- **Shared code:** `scripts/lib/Dumps.ps1` picks the dumps, the same way for `check-hooks.ps1` and `diff-dumps.ps1`.
+
 ## FModel
 
 FModel (`tools\FModel\FModel.exe`, git-ignored; download it from [fmodel.app](https://fmodel.app)) browses the game's pak.
@@ -32,10 +48,33 @@ Then in game:
 
 1. Load a save and stand still. Press **F3** to record a 5 s baseline, which mutes the idle noise.
 2. Press **F2**, do the action (sell an item, pump fuel, ...), then press **F2** again.
-3. Read `ue4ss\Mods\GSSTracer\traces\trace-<time>.log`. It has an indented call tree and a summary of every function that fired.
+3. Read `ue4ss\Mods\GSSTracer\traces\trace-<role>-<time>.log`. It has an indented call tree and a summary of every function that fired.
 4. **F4** clears the mutes.
 
-Filters live in `Mods\GSSTracer\config\GSSTracer.ini`. To see argument values, add the function to `[Params] Functions`. Functions in `[Baseline] Keep` survive F3. Delete an old INI to get the new sections with comments.
+The role comes from `GSSCOOP_ROLE` (`launch-two.ps1` sets `host` and `client`). Without one, the file is named after the process ID, so two instances never write the same file. The header names the GSSTracer version, the game build (from Steam's appmanifest), the role, the process ID, the wall-clock start and every filter setting the trace ran with.
+
+### Settings
+
+Filters live in `Mods\GSSTracer\config\GSSTracer.ini`. The file is read again at every F2 and F3, so an edit applies to the next trace without restarting the game. A change to `[Hooks]` or the include and exclude filters installs the hooks again; the baseline mutes are kept.
+
+- To see argument values, add the function to `[Params] Functions`.
+- Functions in `[Baseline] Keep` survive F3.
+- To see what a Blueprint function reads (casts and field reads aren't calls, so no trace shows them), put its full path in `[Debug] DumpScript`, for example `/Game/Blueprints/AI/Humans/Task/GoToCash.GoToCash_C:StartTask`. Several paths are `;`-separated. At the next F2, GSSTracer writes `traces\script-<Class>-<Function>.txt`: the bytecode in hex, then each function call (`call`, `vcall`) and property (`prop`) it refers to, with its offset. A path no loaded function has is logged as an error in `UE4SS.log`.
+- An older INI has no `[Debug]` section. Add `[Debug]` and `DumpScript=` by hand, or delete the INI to get every section with its comments.
+
+### Comparing traces
+
+```powershell
+.\scripts\trace-diff.ps1 a.log b.log              # functions only in one trace, and ones that ran a different number of times
+.\scripts\trace-diff.ps1 a.log b.log -Loose       # K2Node_..._8 and _14, or OnCompleted_<guid>, count as one function
+.\scripts\trace-diff.ps1 a.log b.log -Calls -Match ':AddMoney'   # the call lines, with their arguments
+```
+
+- **Default:** compares the summary blocks as sets with counts.
+- **`-Calls`:** compares the call lines instead, without times, indents and instance numbers, so the host's and the client's traces of one action can be lined up.
+- **Filters:** `-Match` keeps paths matching a regex, and `-Counts` lists only the count changes.
+- **Cut traces:** a trace without a summary (the game closed while recording) is counted from its call lines.
+- **Exit code:** 0 when they match, 1 when they differ.
 
 ## CoopProbe
 

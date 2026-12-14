@@ -21,13 +21,11 @@ $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path $Root).Path
 $watch = [System.Diagnostics.Stopwatch]::StartNew()
 
+. (Join-Path $PSScriptRoot 'lib\Dumps.ps1')
 if ($Dump) { $dumpFiles = @((Resolve-Path $Dump).Path) }
 else {
-    $all = Get-ChildItem (Join-Path $Root 'research\dumps\*\UE4SS_ObjectDump.txt') -ErrorAction SilentlyContinue |
-        Sort-Object @{ e = { [long]('0' + ($_.Directory.Name -replace '\D')) } }, @{ e = { $_.Directory.Name -like '*-full' } }, LastWriteTime -Descending
-    if (-not $all) { throw 'No research\dumps\*\UE4SS_ObjectDump.txt. Run scripts\dump-game.ps1 or pass -Dump.' }
-    $build = $all[0].Directory.Name -replace '-full$'
-    $dumpFiles = @($all | Where-Object { ($_.Directory.Name -replace '-full$') -eq $build } | ForEach-Object FullName)
+    $dumpFiles = @(Get-NewestDumpFiles $Root 'UE4SS_ObjectDump.txt')
+    if (-not $dumpFiles) { throw 'No research\dumps\*\UE4SS_ObjectDump.txt. Run scripts\dump-game.ps1 or pass -Dump.' }
 }
 
 $ic = [System.StringComparer]::OrdinalIgnoreCase

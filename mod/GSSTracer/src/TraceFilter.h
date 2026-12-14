@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace gsstracer
@@ -34,6 +35,9 @@ class TraceFilter
     };
 
     explicit TraceFilter(FilterSettings settings) : m_settings(std::move(settings)) {}
+
+    // Mutes and call counts are kept.
+    void set_settings(FilterSettings settings) { m_settings = std::move(settings); }
 
     // path looks like "/Game/Blueprints/X.X_C:DoThing"
     bool matches(std::string_view path) const;

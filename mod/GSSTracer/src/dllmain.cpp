@@ -4,14 +4,18 @@
 #include "Tracer.h"
 #include "TracerConfig.h"
 #include "TracerLog.h"
+#include "TraceText.h"
 
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <Mod/CppUserModBase.hpp>
+#include <process.h>
 #include <UE4SSProgram.hpp>
 #include <Unreal/Hooks/Hooks.hpp>
+#include <utility>
 
 namespace
 {
@@ -32,8 +36,12 @@ class GSSTracerMod final : public RC::CppUserModBase
         const auto dir = mods / "GSSTracer";
         m_dir = dir;
         m_probe_done = mods / "CoopProbe" / "dumps-done.txt";
-        m_tracer =
-            std::make_unique<Tracer>(dir / "traces", load_or_create_tracer_config(dir / "config" / "GSSTracer.ini"));
+        TraceRun run;
+        run.tracer_version = narrow(ModVersion);
+        run.game_build = read_game_build(mods);
+        run.role = clean_role(gsscoop::platform::env_var("GSSCOOP_ROLE"));
+        run.pid = static_cast<std::uint32_t>(_getpid());
+        m_tracer = std::make_unique<Tracer>(dir / "traces", dir / "config" / "GSSTracer.ini", std::move(run));
 
         // These run on the keybind thread, so they only set request flags.
         register_keydown_event(RC::Input::Key::F2, [this] {

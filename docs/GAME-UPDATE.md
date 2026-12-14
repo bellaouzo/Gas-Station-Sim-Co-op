@@ -14,7 +14,7 @@ Steam doesn't keep the old build for us, and players can't easily stay on it, so
 | The build the mod was tested on | `k_tested_game_build` in `core/GameBuild.h` and the README's compatibility table | `check-repo.ps1`, and a `[steam]` warning at run time |
 | Exe addresses and "read from the exe" notes | `docs/systems/shop.md`, `garage.md`, `quests.md`, `vehicles.md`, `maintenance.md` | nothing; they are per build |
 | Steamworks SDK v155 | `platform/steam/SteamTypes.h`, the `Steamv155` path in `scripts/package.ps1` | the `[steam]` log line, `package.ps1` |
-| UE4SS v4.0.0 | `external/RE-UE4SS` (pinned) | UE4SS starting at all |
+| UE4SS v4.0.0 | `external/RE-UE4SS` (pinned) | UE4SS starting at all; see [UE4SS-UPGRADE.md](UE4SS-UPGRADE.md) |
 
 The mod reads the build from Steam. On a build other than `k_tested_game_build` it logs one warning and shows it on the Co-op tab, then runs as usual. The handshake refuses a client whose build differs from the host's.
 
@@ -67,7 +67,7 @@ The mod reads the build from Steam. On a build other than `k_tested_game_build` 
    ```
    This loads every asset (slow, several GB of RAM) and adds `UHTHeaderDump\` and the Blueprint call lists in `bytecode\`.
 3. Check the folder names: `research\dumps\build-<new id>\` and `build-<new id>-full\`. A folder named `build-unknown` means the script didn't find `appmanifest_1149620.acf`; pass `-GameDir`.
-4. Check the engine version in the `.usmap` file name. For build 22000268 it is `GSS2-4.27.2-0+++UE4+Release-4.27-30afe5ff.usmap`. If the engine part changed, the update is bigger than usual: check UE4SS (step 8) before anything else.
+4. Check the engine version in the `.usmap` file name. For build 22000268 it is `GSS2-4.27.2-0+++UE4+Release-4.27-30afe5ff.usmap`; the last part is the UE4SS commit, not the game's. If the engine part changed, the update is bigger than usual: check UE4SS (step 8) before anything else.
 5. See what changed in the classes and structs the mod uses:
    ```powershell
    .\scripts\diff-dumps.ps1
@@ -172,7 +172,7 @@ Then a short manual pass in two games, aimed at what the checks can't see: check
    - Run `check-exe.ps1` until it says `matches once` at the address you found, then update the build and address in the comment above `k_pattern`.
 4. **Exe addresses in the docs:** the `0x14...` addresses in `docs/systems/shop.md`, `garage.md`, `quests.md` and `vehicles.md`, and the notes marked "read from the exe (build 22000268)" in `maintenance.md` and `garage.md`, belong to the old build. Don't use them on the new one. Find them again before relying on one, and change the build number next to it when you do.
 5. **Steamworks:** if `Engine\Binaries\ThirdParty\Steamworks\Steamv155\` is gone or `package.ps1` can't find `steam_api64.dll`, follow `docs/adr/0003-steam-transport.md`: check the exports and the size checks in `SteamTypes.h`, and the path in `package.ps1`.
-6. **UE4SS:** if UE4SS no longer starts or finds the engine, a newer UE4SS release may be needed. Bump `external/RE-UE4SS` to the tag matching the new `UE4SS.dll` in its own commit, and update the UE4SS column and badge in the README (CONVENTIONS §6).
+6. **UE4SS:** if UE4SS no longer starts or finds the engine, a newer UE4SS release may be needed. Follow [UE4SS-UPGRADE.md](UE4SS-UPGRADE.md): the submodule, your install and every player's install move together.
 7. After the fixes, build, run the unit tests, deploy, and repeat steps 4 to 7.
 
 ## 9. Record it

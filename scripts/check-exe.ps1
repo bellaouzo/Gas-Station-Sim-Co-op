@@ -9,10 +9,12 @@
   .\scripts\check-exe.ps1
 #>
 param(
-    [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
+    [string] $GameDir,
     [string] $Root = (Join-Path $PSScriptRoot '..')
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\GamePaths.ps1')
+$GameDir = Get-GameDir $GameDir
 $Root = (Resolve-Path $Root).Path
 $exe = Join-Path $GameDir 'GSS2\Binaries\Win64\GSS2-Win64-Shipping.exe'
 $patterns = [ordered]@{ 'AWashableCarMesh::ApplyBrushWashes' = 'mod/GSSCoop/src/game/maintenance/BrushWashHook.cpp' }

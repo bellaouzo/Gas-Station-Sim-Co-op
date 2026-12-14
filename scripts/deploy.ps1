@@ -8,14 +8,19 @@
   .\scripts\deploy.ps1 -Mod CoopProbe
   .\scripts\deploy.ps1 -Mod GSSCoop
   .\scripts\deploy.ps1 -Mod GSSCoop -Fast    # the unoptimized build from build.ps1 -Fast
+  The game folder comes from -GameDir, else GSS_GAME_DIR, else the default Steam library (lib\GamePaths.ps1).
+  Refuses while the game runs.
 #>
 param(
     [Parameter(Mandatory)] [string] $Mod,
-    [string] $GameDir = 'D:\SteamLibrary\steamapps\common\Gas Station Simulator',
+    [string] $GameDir,
     [string] $Config = 'Game__Shipping__Win64',
     [switch] $Fast
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\GamePaths.ps1')
+$GameDir = Get-GameDir $GameDir
+Assert-GameClosed 'deploy'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 
 $src = Join-Path $root "mod\$Mod"

@@ -311,6 +311,7 @@ GSSCoop is a C++ UE4SS mod with its own host-authoritative sync layer over ENet 
 | [CRASHES.md](docs/CRASHES.md) | Reading crash reports and dumps from players. |
 | [RESEARCH-TOOLS.md](docs/RESEARCH-TOOLS.md) | UE4SS dumps, FModel, GSSTracer and CoopProbe for finding out how the game works. |
 | [GAME-UPDATE.md](docs/GAME-UPDATE.md) | What to check and update when Steam updates the game. |
+| [UE4SS-UPGRADE.md](docs/UE4SS-UPGRADE.md) | Moving the mod to a new UE4SS release. |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the mod is put together. |
 | [CONVENTIONS.md](docs/CONVENTIONS.md) | Repo layout, size limits, C++ style and mod practices. |
 | [protocol.md](docs/protocol.md) | The wire format and protocol version. |
