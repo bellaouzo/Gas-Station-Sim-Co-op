@@ -44,6 +44,11 @@ struct Node
         session.set_map(std::move(map));
     }
 
+    Node(SessionConfig config, std::string map) : session(transport, std::move(config))
+    {
+        session.set_map(std::move(map));
+    }
+
     void collect()
     {
         for (auto& e : session.take_events())
@@ -88,13 +93,16 @@ class Loopback
     std::size_t open(std::string name, std::string map = {}, GameIdentity identity = SessionConfig{}.identity,
                      std::string room = {}, std::uint64_t rejoin_token = 0)
     {
-        m_clients.push_back(std::make_unique<Node>(Role::Client, std::move(name), map.empty() ? m_map : map,
-                                                   std::move(identity), std::move(room), rejoin_token));
-        m_open.push_back(true);
-        const std::size_t i = m_clients.size() - 1;
-        m_host.session.handle({Kind::Connected, peer_of(i), {}});
-        client(i).session.handle({Kind::Connected, k_host_peer, {}});
-        return i;
+        return add(std::make_unique<Node>(Role::Client, std::move(name), map.empty() ? m_map : map, std::move(identity),
+                                          std::move(room), rejoin_token));
+    }
+
+    // a client that only downloads the host's save, connected without delivering anything yet
+    std::size_t open_fetch(std::string name, std::string map = "Menu_Map4")
+    {
+        SessionConfig config{Role::Client, std::move(name)};
+        config.fetch_world = true;
+        return add(std::make_unique<Node>(std::move(config), std::move(map)));
     }
 
     void drop(std::size_t i)
@@ -161,6 +169,16 @@ class Loopback
     }
 
   private:
+    std::size_t add(std::unique_ptr<Node> node)
+    {
+        m_clients.push_back(std::move(node));
+        m_open.push_back(true);
+        const std::size_t i = m_clients.size() - 1;
+        m_host.session.handle({Kind::Connected, peer_of(i), {}});
+        client(i).session.handle({Kind::Connected, k_host_peer, {}});
+        return i;
+    }
+
     std::vector<std::size_t> take_drops()
     {
         std::vector<std::size_t> drops;

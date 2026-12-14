@@ -47,6 +47,7 @@ add_executable(GSSCoopTests
     test_steam_lobby.cpp
     test_multitransport.cpp
     test_world.cpp
+    test_world_lag.cpp
     test_intro.cpp
     test_config.cpp
     test_keys.cpp

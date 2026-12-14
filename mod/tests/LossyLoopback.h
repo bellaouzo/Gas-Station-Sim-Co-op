@@ -23,6 +23,11 @@ class LossyLoopback final : public Loopback
 
     // one round, so a test can send between rounds while packets are still in flight
     void step() { deliver_round(); }
+    // rounds so far
+    double now() const { return m_now; }
+    // Everything the node sends from now on is lost, as when its game stops answering. Node 0 is the host,
+    // node i + 1 is client i.
+    void silence(std::size_t node) { m_silent.insert(node); }
 
   protected:
     std::vector<Sent> outgoing(std::size_t node, FakeTransport& from) override
@@ -34,7 +39,10 @@ class LossyLoopback final : public Loopback
         LossModel& m = model(node);
         for (auto& s : std::exchange(from.sent, {}))
         {
-            m.push(s.peer, std::move(s.data), s.channel, m_now);
+            if (!m_silent.contains(node))
+            {
+                m.push(s.peer, std::move(s.data), s.channel, m_now);
+            }
         }
         return to_sent(m.take_due(m_now));
     }
@@ -71,6 +79,7 @@ class LossyLoopback final : public Loopback
 
     LossPolicy m_policy;
     std::vector<LossModel> m_models;
+    std::set<std::size_t> m_silent;
     double m_now{};
 };
 
