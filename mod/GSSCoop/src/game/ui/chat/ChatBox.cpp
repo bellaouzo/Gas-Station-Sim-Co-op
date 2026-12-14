@@ -14,7 +14,10 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
+#include <string>
 #include <Unreal/UObject.hpp>
+#include <vector>
 
 namespace gsscoop::game
 {
@@ -86,6 +89,52 @@ UObject* overlay_of(UObject* controller)
     return hud ? k_overlay_ref.object(hud) : nullptr;
 }
 
+std::string class_of(UObject* obj)
+{
+    const std::string path = obj ? class_path(obj) : std::string("none");
+    const std::size_t dot = path.find_last_of('.');
+    return dot == std::string::npos ? path : path.substr(dot + 1);
+}
+
+// The overlay's canvas is CanvasPanel_16, but the root of the live tree isn't always it, so look it up by
+// name first and then walk the panels below the root.
+UObject* find_canvas(UObject* tree, UObject* root)
+{
+    if (root && is_a(root, L"CanvasPanel"))
+    {
+        return root;
+    }
+    UObject* named = find_child(tree, L"CanvasPanel_16");
+    if (named && is_a(named, L"CanvasPanel"))
+    {
+        return named;
+    }
+    std::vector<UObject*> queue{root};
+    for (std::size_t i = 0; i < queue.size() && i < 256; ++i)
+    {
+        UObject* widget = queue[i];
+        if (!widget || !is_a(widget, L"PanelWidget"))
+        {
+            continue;
+        }
+        if (is_a(widget, L"CanvasPanel"))
+        {
+            return widget;
+        }
+        FunctionCall count(widget, STR("GetChildrenCount"));
+        const int n = count.invoke() ? count.get<std::int32_t>("ReturnValue").value_or(0) : 0;
+        for (int c = 0; c < n; ++c)
+        {
+            FunctionCall child(widget, STR("GetChildAt"));
+            if (child.set<std::int32_t>("Index", c) && child.invoke())
+            {
+                queue.push_back(child.get<UObject*>("ReturnValue").value_or(nullptr));
+            }
+        }
+    }
+    return nullptr;
+}
+
 template <class T> bool call_slot(UObject* slot, const wchar_t* function, std::string_view param, T value)
 {
     FunctionCall call(slot, function);
@@ -142,11 +191,20 @@ UObject* ChatBox::make_box(UObject* overlay)
 {
     UObject* tree = k_widget_tree.object(overlay);
     UObject* root = tree ? k_root_widget.object(tree) : nullptr;
-    if (!root || !is_a(root, L"CanvasPanel"))
+    UObject* canvas = tree ? find_canvas(tree, root) : nullptr;
+    if (!canvas)
     {
-        fail("the HUD overlay has no canvas panel to put the chat box on");
+        // Not sticky: the overlay may still be building its tree, so the next press tries again.
+        if (!m_warned_canvas)
+        {
+            log_warn("chat", std::format("no canvas panel in the HUD overlay yet (widget tree {}, root {}); the "
+                                         "chat box tries again on the next press",
+                                         tree ? "found" : "missing", class_of(root)));
+        }
+        m_warned_canvas = true;
         return nullptr;
     }
+    root = canvas;
     UObject* box = make_widget(tree, STR("/Script/UMG.EditableTextBox"));
     if (!box)
     {
@@ -170,7 +228,7 @@ UObject* ChatBox::make_box(UObject* overlay)
     m_overlay = FWeakObjectPtr(overlay);
     m_box = FWeakObjectPtr(box);
     m_slot = FWeakObjectPtr(slot);
-    log_info("chat", "chat box added to the HUD overlay");
+    log_info("chat", std::format("chat box added to the HUD overlay ({})", class_of(root)));
     return box;
 }
 

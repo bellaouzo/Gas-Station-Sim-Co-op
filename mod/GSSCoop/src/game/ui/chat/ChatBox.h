@@ -67,6 +67,7 @@ class ChatBox
     bool m_enter_down{};
     bool m_escape_down{};
     bool m_broken{};
+    bool m_warned_canvas{};
 };
 
 } // namespace gsscoop::game
