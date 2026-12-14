@@ -165,6 +165,8 @@ SyncSystems::SyncSystems(const platform::Config& config) : m_config(config)
         {&m_fuel_price, [](const Config& c) { return c.replay_host_calls; }, true},
         {&m_toggles, [](const Config& c) { return c.share_doors; }, false},
         {&m_walls, [](const Config& c) { return c.share_building; }, false},
+        // Airbrush stickers are part of the station's look, like the wall paint.
+        {&m_player_decals, [](const Config& c) { return c.share_building; }, false},
         {&m_wall_parts, [](const Config& c) { return c.share_building; }, false},
         {&m_roof_floors, [](const Config& c) { return c.share_building; }, false},
         {&m_queue_points, [](const Config& c) { return c.share_building; }, false},

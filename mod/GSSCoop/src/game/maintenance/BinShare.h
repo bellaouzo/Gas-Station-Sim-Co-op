@@ -85,8 +85,9 @@ class BinShare final : public SyncSystem
     std::map<RC::Unreal::UObject*, double> m_released; // compared by address only, never dereferenced
     bool m_redrawn{};
     bool m_applying{};
-    bool m_passing{};          // the bin click this mod runs itself
-    core::CallDepth m_bagging; // inside the trash bag tool's click, which empties the bin it points at
+    bool m_passing{};            // the bin click this mod runs itself
+    core::CallDepth m_bagging;   // inside the trash bag tool's click, which empties the bin it points at
+    core::CallDepth m_vacuuming; // inside a vacuum gun shot's CleanTrashBin, which empties the bins it passes
     float m_empty_before{};
     std::vector<core::BinFillMsg> m_fills;
     std::optional<Ask> m_ask;

@@ -89,6 +89,7 @@ add_library(${TARGET} SHARED
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
     src/core/sync/PlacementSync.cpp
+    src/core/sync/PlayerDecalSync.cpp
     src/core/sync/PurchaseRefusal.cpp
     src/core/sync/PuppetLookPick.cpp
     src/core/sync/QuestSync.cpp
@@ -177,6 +178,9 @@ add_library(${TARGET} SHARED
     src/game/building/PlacementReceive.cpp
     src/game/building/Placements.cpp
     src/game/building/PlacementShare.cpp
+    src/game/building/PlayerDecalReceive.cpp
+    src/game/building/PlayerDecals.cpp
+    src/game/building/PlayerDecalShare.cpp
     src/game/building/PurchaseEvents.cpp
     src/game/building/QueueArrows.cpp
     src/game/building/QueuePointShare.cpp
