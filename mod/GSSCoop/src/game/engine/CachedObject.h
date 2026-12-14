@@ -49,6 +49,8 @@ class CachedObject
         m_weak = RC::Unreal::FWeakObjectPtr();
         m_search.reset();
     }
+    // Forgets an object that is alive but no longer the one wanted; the next search waits its turn.
+    void drop() { m_weak = RC::Unreal::FWeakObjectPtr(); }
 
   private:
     RC::Unreal::FWeakObjectPtr m_weak;

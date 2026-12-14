@@ -8,11 +8,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_map>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
@@ -55,13 +58,14 @@ class PropBase
     void* address(RC::Unreal::UObject* obj) const;
     // What doesn't match on this class, into the report.
     void report(RC::Unreal::UStruct* owner, core::LayoutReport& out) const;
+    // The property itself on obj's class, for calls that take one (export_text); null as for address.
+    RC::Unreal::FProperty* property(RC::Unreal::UObject* obj) const;
 
   protected:
     // Empty when the property is what the code expects.
     virtual std::string problem(RC::Unreal::UStruct* owner, RC::Unreal::FProperty* prop) const;
     std::string size_problem(RC::Unreal::UStruct* owner, RC::Unreal::FProperty* prop) const;
     std::string fields_problem(RC::Unreal::UStruct* owner, RC::Unreal::FProperty* value) const;
-    RC::Unreal::FProperty* property(RC::Unreal::UObject* obj) const;
     // FBoolProperty may be a bitfield, so bools go through it
     std::optional<bool> read_bool(RC::Unreal::UObject* obj) const;
     bool write_bool(RC::Unreal::UObject* obj, bool value) const;
@@ -134,6 +138,27 @@ template <class T> class Prop : public PropBase
         return live_value(ptr(obj));
     }
 };
+
+struct WideNameHash
+{
+    using is_transparent = void;
+    std::size_t operator()(std::wstring_view text) const { return std::hash<std::wstring_view>{}(text); }
+};
+
+// The Prop for a name a shared helper is given by its caller, made on first use and kept for the life of
+// the mod. A miss isn't logged; the helper's caller decides what a missing property means.
+template <class T> const Prop<T>& prop_named(const wchar_t* name)
+{
+    static std::unordered_map<std::wstring, std::unique_ptr<Prop<T>>, WideNameHash, std::equal_to<>> props;
+    auto it = props.find(std::wstring_view(name));
+    if (it == props.end())
+    {
+        it = props.emplace(std::wstring(name), nullptr).first;
+        // The Prop keeps the name's pointer; a map key doesn't move.
+        it->second = std::make_unique<Prop<T>>(it->first.c_str(), Miss::Quiet);
+    }
+    return *it->second;
+}
 
 // A TArray read or written at a hand-written stride. The stride is checked against the engine's entry size,
 // and each listed field against the entry struct, before any entry is touched.
