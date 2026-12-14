@@ -27,6 +27,7 @@ add_library(${TARGET} SHARED
 
     src/core/session/Actions.cpp
     src/core/session/CoopWorld.cpp
+    src/core/session/FetchTimers.cpp
     src/core/session/IntroState.cpp
     src/core/session/NetStats.cpp
     src/core/session/NetWindow.cpp

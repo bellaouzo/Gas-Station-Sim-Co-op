@@ -48,6 +48,7 @@ add_executable(GSSCoopTests
     test_multitransport.cpp
     test_world.cpp
     test_world_lag.cpp
+    test_fetch_timers.cpp
     test_intro.cpp
     test_config.cpp
     test_keys.cpp
@@ -176,6 +177,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/protocol/SessionCodec.cpp"
     "${COOP_SRC}/core/session/Actions.cpp"
     "${COOP_SRC}/core/session/CoopWorld.cpp"
+    "${COOP_SRC}/core/session/FetchTimers.cpp"
     "${COOP_SRC}/core/session/IntroState.cpp"
     "${COOP_SRC}/core/session/NetStats.cpp"
     "${COOP_SRC}/core/session/NetWindow.cpp"

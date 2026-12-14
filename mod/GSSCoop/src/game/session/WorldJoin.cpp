@@ -10,8 +10,6 @@
 #include "IntroWatch.h"
 #include "NetStack.h"
 
-#include <algorithm>
-#include <cmath>
 #include <format>
 #include <type_traits>
 #include <Unreal/NameTypes.hpp>
@@ -27,12 +25,6 @@ namespace
 
 using namespace RC::Unreal;
 
-constexpr double k_answer_grace = 10.0;  // added to the connect timeout: the host reads its save first
-constexpr double k_stall_timeout = 20.0; // no new bytes for this long
-// The host repeats its wait notice every 5 s, so this much silence means it is gone.
-constexpr double k_wait_timeout = 15.0;
-// A host's intro takes about 66 s from its map load; a wait longer than this is not an intro.
-constexpr double k_max_host_wait = 240.0;
 constexpr double k_new_game_timeout = 60.0; // from starting the player's own new game to being in it
 constexpr const wchar_t* k_menu_map = STR("/Game/Maps/MenuMap/MainMenu4/Menu_Map4");
 
@@ -92,9 +84,7 @@ void WorldJoin::start_fetch(double now, std::string_view map)
     m_session = std::make_unique<core::Session>(*m_transport, m_config);
     m_session->set_map(std::string(map));
     m_stage = Stage::Fetching;
-    m_deadline = now + m_net.connect_timeout_seconds() + k_answer_grace;
-    m_received = 0;
-    m_wait.reset();
+    m_fetch_timers.start(now, m_net.connect_timeout_seconds());
     log_info("world", "asking the host for its save");
     m_ui.toast("Downloading the host's world...", now);
 }
@@ -166,21 +156,10 @@ void WorldJoin::tick_fetch(double now, std::string_view map)
             return;
         }
     }
-    if (m_session->world_received() != m_received)
+    const auto why = m_fetch_timers.tick(now, m_session->world_received(), m_session->world_size());
+    if (why != core::FetchTimers::GiveUp::No)
     {
-        m_received = m_session->world_received();
-        m_deadline = now + k_stall_timeout;
-    }
-    if (m_wait && now - m_wait_since > k_max_host_wait)
-    {
-        fail("the host's intro never ended", now);
-    }
-    else if (now > m_deadline)
-    {
-        fail(m_session->world_size() ? "the download stalled"
-             : m_wait                ? "the host stopped answering during its intro"
-                                     : "no answer from the host",
-             now);
+        fail(core::give_up_text(why), now);
     }
 }
 
@@ -215,15 +194,12 @@ void WorldJoin::on_wait(const core::ev::WorldWait& wait, double now, bool on_men
     {
         return;
     }
-    if (!m_wait)
+    if (!m_fetch_timers.waiting())
     {
-        m_wait_since = now;
         log_info("world",
                  std::format("the host is watching the new-game intro; its world follows in about {} s", wait.seconds));
     }
-    m_wait = wait;
-    m_wait_until = now + wait.seconds;
-    m_deadline = now + k_wait_timeout;
+    m_fetch_timers.on_intro_wait(wait.seconds, now);
 }
 
 void WorldJoin::tick_own_intro(double now, std::string_view map, bool in_world)
@@ -282,7 +258,6 @@ void WorldJoin::reset()
     m_net.stop(); // and the host's lobby, since this join is over
     m_stage = Stage::Idle;
     m_data = core::Bytes();
-    m_wait.reset();
     m_written = m_new_game_started = false;
 }
 
@@ -311,10 +286,9 @@ WorldJoin::Progress WorldJoin::progress(double now) const
             const auto fraction = static_cast<double>(received) / total;
             return {UiState::JoinStage::Downloading, static_cast<float>(fraction), received, total};
         }
-        if (m_wait)
+        if (m_fetch_timers.waiting())
         {
-            const int left = static_cast<int>(std::ceil(std::max(0.0, m_wait_until - now)));
-            return {UiState::JoinStage::HostIntro, std::nullopt, 0, 0, left};
+            return {UiState::JoinStage::HostIntro, std::nullopt, 0, 0, m_fetch_timers.wait_seconds_left(now)};
         }
         return {m_session && m_session->connected() ? UiState::JoinStage::AskingWorld : UiState::JoinStage::Connecting};
     case Stage::DirectLoad:

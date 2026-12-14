@@ -4,6 +4,7 @@
 // intro is never cut off: the client waits for its own, and watches one too when the host is in its intro.
 // Game thread only.
 #include "core/protocol/WorldMessages.h"
+#include "core/session/FetchTimers.h"
 #include "core/session/Session.h"
 #include "core/UiState.h"
 
@@ -107,12 +108,9 @@ class WorldJoin
     std::string m_file;
     std::string m_level; // the host's map, opened by the direct load
     std::string m_slot;  // the slot the host's save was written as
-    double m_deadline{};
+    core::FetchTimers m_fetch_timers;
+    double m_deadline{}; // the stages after the fetch
     double m_continue_at{};
-    std::uint32_t m_received{};
-    std::optional<core::ev::WorldWait> m_wait; // the host's last wait notice
-    double m_wait_since{};
-    double m_wait_until{};     // the notice's estimate of when the save comes
     bool m_new_game_started{}; // this join started the player's own new game
     bool m_load_called{};      // InitLoadGame ran
     bool m_opened{};           // OpenLevel ran

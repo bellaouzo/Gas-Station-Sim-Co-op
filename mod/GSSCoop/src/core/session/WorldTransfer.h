@@ -54,7 +54,8 @@ class WorldReceiver
     Step on_chunk(const WorldChunkMsg& chunk);
 
     bool started() const { return m_started; }
-    std::uint32_t received() const { return static_cast<std::uint32_t>(m_data.size()); }
+    // still the count after take()
+    std::uint32_t received() const { return m_received; }
     std::uint32_t size() const { return m_info.size; }
     const WorldBeginMsg& info() const { return m_info; }
     Bytes take() { return std::move(m_data); }
@@ -62,6 +63,7 @@ class WorldReceiver
   private:
     WorldBeginMsg m_info;
     Bytes m_data;
+    std::uint32_t m_received{};
     bool m_started{};
 };
 
