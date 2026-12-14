@@ -76,6 +76,11 @@ std::string OrderForward::dump() const
 
 bool OrderForward::on_order(UObject* order_list, bool truck_on_road, double now)
 {
+    // No products: the button buys the basket's collectible cards instead (game/items/CardShop).
+    if (const RawArray* basket = k_basket.array(order_list); basket && basket->num == 0)
+    {
+        return false;
+    }
     if (truck_on_road)
     {
         log_info(k_system, "client order refused: the host's delivery truck is still on the road");

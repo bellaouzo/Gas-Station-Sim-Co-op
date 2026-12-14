@@ -154,6 +154,7 @@ add_executable(GSSCoopTests
     test_key_buy.cpp
     test_key_pickup.cpp
     test_collectibles.cpp
+    test_card_shop.cpp
     test_chat.cpp
     test_loan_biker.cpp
     test_semver.cpp
@@ -206,6 +207,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/BeltStall.cpp"
     "${COOP_SRC}/core/sync/BuildingSync.cpp"
     "${COOP_SRC}/core/sync/CapsuleOverlap.cpp"
+    "${COOP_SRC}/core/sync/CardShopSync.cpp"
     "${COOP_SRC}/core/sync/CarJumps.cpp"
     "${COOP_SRC}/core/sync/CarWashSync.cpp"
     "${COOP_SRC}/core/sync/ChatSync.cpp"

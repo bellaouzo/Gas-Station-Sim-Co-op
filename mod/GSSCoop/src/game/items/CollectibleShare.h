@@ -1,8 +1,10 @@
 #pragma once
 // Collectible cards placed in the level (docs/systems/collectibles.md). A card is one object in the shared
 // world: whoever picks it up first keeps it, and it goes on every machine. The host's world keeps the list
-// (CollectibleItemsManager.RemovedCards, saved with its game); a client's click asks the host first.
+// (CollectibleItemsManager.RemovedCards, saved with its game); a client's click asks the host first. The PC
+// card shop (CardShop) runs alongside, since its cards go into the same player records.
 // Game thread only.
+#include "CardShop.h"
 #include "core/Every.h"
 #include "core/protocol/TrunkMessages.h"
 #include "core/session/Actions.h"
@@ -30,7 +32,10 @@ class PlayerActions;
 class CollectibleShare final : public SyncSystem
 {
   public:
-    CollectibleShare(PlayerActions& actions, Notices& notices) : m_actions(actions), m_notices(notices) {}
+    CollectibleShare(PlayerActions& actions, Notices& notices)
+        : m_actions(actions), m_notices(notices), m_shop(actions, notices)
+    {
+    }
 
     void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
@@ -40,11 +45,8 @@ class CollectibleShare final : public SyncSystem
     void on_join(SyncContext& ctx, core::PlayerId id) override; // host
     std::string dump() const override;
 
-    // Host: the cards clients picked up since the last call, for their player records.
-    std::vector<std::pair<core::PlayerId, std::vector<core::TrunkItem>>> take_card_grants()
-    {
-        return std::exchange(m_card_grants, {});
-    }
+    // Host: the cards clients picked up or bought since the last call, for their player records.
+    std::vector<std::pair<core::PlayerId, std::vector<core::TrunkItem>>> take_card_grants();
 
   private:
     struct Click
@@ -73,6 +75,7 @@ class CollectibleShare final : public SyncSystem
 
     PlayerActions& m_actions;
     Notices& m_notices;
+    CardShop m_shop;
     core::CollectibleSync m_sync;
     std::map<std::string, std::string> m_cards;                                         // lying here: path, class
     std::vector<Click> m_clicks;                                                        // client: to send

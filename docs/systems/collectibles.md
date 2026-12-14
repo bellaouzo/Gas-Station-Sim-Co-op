@@ -1,6 +1,6 @@
 # Collectible cards (the CollectibleItems plugin)
 
-> **Status:** syncing (placed cards: shared in the world, kept by the picker; untested in game).
+> **Status:** syncing (placed cards: shared in the world, kept by the picker; PC card shop: a client's buy goes through the host; untested in game).
 > **Sources:** headers `CollectibleItems.hpp`, `Collectibles.hpp`, `Base_CollectibleCard_BP.hpp`, `GSS2.hpp` (build 22000268, `research/dumps/build-22000268-full/CXXHeaderDump/`); bytecode of `Base_CollectibleCard_BP` and the `Collectibles` level (plugin pak, exported with AssetExport to `research/extracted/CollectibleItems/`), `GSSGameState_BP` defaults and `PlayerCharacter_BP` (`research/extracted/Game/Blueprints/`); object dump and actor CSV (`UE4SS_ObjectDump.txt`, `1796267164-ue4ss_actor_data.csv`). No trace yet.
 > **Needed by:** the "Collectibles" card. Trunk cards are a separate path (`customers.md`, "trunk loot").
 
@@ -66,17 +66,47 @@ No money (`AddMoney`), `StatKeeper`, achievement or quest call appears in the ca
 - **Fallback:** if a client's own `RemovedCards` gains a card it never asked about (the click hook missed), it reports it with the same action afterwards.
 - Always on. Logs (`[GSSCoop/items]`): client `this player clicked the collectible card CollectibleCard_BP_Child007_2; asking the host`, `the host gave this player the collectible card ...`, `the host says the collectible card ... was already taken`, `removed the collectible card ... here`; host `N collectible card(s) were picked up in this world before`, `the host picked up the collectible card ...`, `player N picked up the collectible card ...; it is gone for everyone`, `player N picked up the collectible card ...; refused: someone picked it up first`. Toasts: "Another player found a collectible card", "Another player picked up that card first".
 
+## Card shop (the PC)
+
+Sources: `PC_Supply_Cards_WBP`, `VIP_ITEM_COLLECTIBLES`, `PC_OrderList_Card_WBP` and `PC_OrderList_CardPosition_WBP` bytecode (exported with AssetExport); exe disassembly of build 22000268 (addresses are exe VAs). No trace covers it yet.
+
+1. `PC_Supply_Cards_WBP_C` (a `PC_Supply_Base_WBP_C` tab) lists `GSSGameState.CollectibleItemsManager.AllCollectibleCards` entries with `bIsUnlocked`, each as a `VIP_ITEM_COLLECTIBLES_C` showing "$ {Price}" from the class default. A card the local character already owns (`CollectiblesItemsInventory.IsCardOwned`) can't be clicked.
+2. A click (`OnClickedCardToBuyCollectible`) copies the class default's `CollectibleCardStruct` and calls `PC_OrderList:AddCardToShopingBasket(struct, class)` on the basket widget `PC_OrderList_Card_WBP_C`. Its rows (`PC_OrderList_CardPosition_WBP_C`) have a remove button that calls `RemoveCard` (0x1414BB400: removes the matching `OrderCards` entry, then `UpdateCardScroll` rebuilds the list).
+3. The Buy button is bound to `UPC_OrderList::TryOrderProducts` (`AddDynamic` in 0x1414B0F50 and 0x1414B1DC0; nothing binds `BuyCards`). `TryOrderProducts` (0x1414D7110) orders products when `OrderBasket` (0x290) has entries, otherwise tail-jumps to `BuyCards` when `OrderCards` (0x2A0) has entries, otherwise says the list is empty. So a card buy is a ProcessEvent call to `PC_OrderList:TryOrderProducts`.
+4. `BuyCards` (0x1414846E0) reads the owning pawn's `GSSPlayerState.GetMoney`, totals the basket with `GetBasketCost` (0x141495BE0: per card `total = trunc(total + Price)`; if `0 < total < DeliveryTreshold` it adds `DeliveryCost`), and if money is strictly above the total:
+   - `AGSSPlayerState::AddMoney(DetailedYieldType 11 CARDS, Quantity = card count, money = -total, bTrackEconomy 1, MoneyType 0, ForcedYieldType 2)`;
+   - for each `OrderCards` entry (0x98 each: `FCollectibleCardStruct` 0x90 then a 4-byte values struct) `Character.CollectiblesItemsInventory.AddCollectibleCard(struct, 1)`, plus an analytics event `collection_card_bought`;
+   - empties the basket, broadcasts `OnBuyButton` (the shop tab's `RefreshCards`) and plays `BuyDeco_Cue`.
+   Otherwise it shows "Insufficient funds to order the delivery." and plays `PC_OFF_SOUND`.
+5. Nothing is spawned or delivered: the card goes straight into the buyer's collection, which saves with the character.
+
+**Selling:** there is no card selling in this build. `RemoveCollectibleCard` (0x140F8D8B0) is only reached from its exec thunk and no Blueprint calls it; the inventory's Cards tab (`Collectible_Inventory_Widget`, `CardsViewer_WBP`) only views cards, and its Sell button is `InventoryComponent:SellItem` for ordinary items. Of the 38 `AddMoney` call sites in the exe, only `BuyCards` passes `CARDS`.
+
+**CardFound** (`ACollectibleCard:CardFound`, a BlueprintNativeEvent): `Base_CollectibleCard_BP_C` implements it as the "You found a card!" popup and pickup sound only. It changes no state, so it needs no sync.
+
+**Before co-op handled it:** a client's buy ran in its own game. It paid the shared wallet once (through `MoneyDelta`), but the host never recorded the card, so it was lost on rejoin. The products delivery hook on the same button also refused a client's card buy while a host truck was on the road.
+
+### Implemented (action 205 `BuyCards`, `game/items/CardShop`, `core/sync/CardShopSync`)
+
+- **Client Buy:** a block on `PC_OrderList:TryOrderProducts` acts only when `OrderBasket` is empty and `OrderCards` isn't (the products path is left to `game/shop/delivery`, which now ignores a card-only basket). It reads the card class paths, totals them like `GetBasketCost` (with that widget's `DeliveryCost` / `DeliveryTreshold`) and, if the wallet covers it, skips the game's `BuyCards` and asks the host (action 205: `list8<str cardClass>`, `i32 cost`). One order waits at a time (15 s). If the wallet doesn't cover it, the game's own refusal runs and nothing is charged. If the basket can't be read, the game buys locally (logged as a warning).
+- **Host decides:** prices each class from its default object (`CollectibleCardStruct.Price`), refuses a class that isn't a `CollectibleCard` (`NotACard`), a cost below the card prices or more than $1000 above them (`WrongPrice`), or a wallet not above the cost (`NoMoney`). Otherwise it charges the shared wallet with the same `AddMoney` call as `BuyCards` (CARDS, so the economy screen counts it), records the cards for that player (player records, so they come back on rejoin), toasts and accepts. `ActionApplied` carries the order to every client.
+- **Client after the answer:** accepted adds each card to its collection (`AddCollectibleCard(struct, 1)`, as `BuyCards` does), removes them from the basket with `RemoveCard` and calls `RefreshCards` on the open shop tab. Refused or unanswered orders leave the basket as it was, with a toast.
+- **Host buying:** unchanged; the game charges the shared wallet itself.
+- Always on. Logs (`[GSSCoop/items]`): client `this player ordered 2 collectible cards for $65 on the PC: ...; asking the host`, `the host sold this player ...`, `the host refused the order for ...: ...`, `the host didn't answer the order for ...`; host `player N bought ... on the PC for $X from the shared wallet: ...`, `player N ordered ...; refused: ...`. Toasts: "Bought a collectible card", "Another player bought 2 collectible cards", "Not enough money for those cards", "The host refused the card order", "The host didn't answer: the cards weren't bought".
+
 ## Not yet
 
 - `OnColllectibleCardRemoved` isn't broadcast on the host for a client's pickup (no listener found in the dumps; a native one would miss it).
-- The card shop (`UPC_OrderList.OrderCards`, `BuyCards`) and selling cards (`EEconomyDetailedYieldType.CARDS`) aren't mapped.
-- `CardFound` (native `ACollectibleCard:CardFound`, the beacon) isn't mapped; it only shows a notification.
 
 ## Open questions / next traces
 
 - [ ] *(hypothesis)* `LoadCollectibleCards` destroys the cards listed in `SavedCollectibleCards`, also for a sublevel that streams in later. The client removes listed cards itself either way.
 - [ ] *(hypothesis)* `SaveCollectibleCards` copies `RemovedCards` as it is, so the entries the mod adds (null weak pointer) save the same as the game's. Check: a client picks up a card, the host saves and loads, the card stays gone.
 - [ ] *(hypothesis)* The click reaches `SimpleInteraction` through a path the block covers (bytecode or ProcessEvent). If not, the fallback report still keeps the world in step, but both players could take the same card.
+- [ ] *(hypothesis)* The Buy button reaches `PC_OrderList:TryOrderProducts` through ProcessEvent for cards as it does for products (the products traces show it as a top-level call). If not, a client's buy runs locally as before: paid once, but the card isn't in the host's record.
+- [ ] *(hypothesis)* `PC_OrderList_Card_WBP` keeps the C++ defaults for `DeliveryCost` / `DeliveryTreshold` (its CDO doesn't set them; the products list uses 25 and 150). The client reads the live values, and the host allows up to $1000 above the card prices, so this only matters if the fee is larger.
+- [ ] *(hypothesis)* `RemoveCard` with a byte copy of the basket entry finds and removes it, and `RefreshCards` greys out the newly owned cards.
+- [ ] **Trace: card shop buy.** Solo or as host, open the PC card shop, put two cards in the basket, take one out, add another, press Buy. Put `PC_OrderList:TryOrderProducts`, `PC_OrderList:AddCardToShopingBasket`, `PC_OrderList:RemoveCard`, `CollectiblesInventoryComponent:AddCollectibleCard` and `GSSPlayerState:AddMoney` under `[Params] Functions`; save it as `research/traces/YYYY-MM-DD_card-shop-buy.log`. Answers the three questions above and confirms the `AddMoney` arguments.
 - [ ] **Trace: placed card pickup.** Pick up the Slingshot on the host, then a card on a client. Put `Base_CollectibleCard_BP_C:SimpleInteraction`, `CollectiblesInventoryComponent:AddCollectibleCard` and `GSSGameInstance:SaveCollectibleCards` under `[Params] Functions`; save and load once. Answers the three questions above.
 
 ## Sources
