@@ -269,6 +269,7 @@ void SyncSystems::start(core::Session& session, bool suppressed, double now)
     m_out.clear();
     m_profile.reset();
     m_window.reset();
+    m_net_window.reset();
     m_last_tick = 0.0;
     if (m_hooks)
     {
@@ -411,6 +412,10 @@ void SyncSystems::tick(core::Session& session, double now)
     m_out.flush(session);
     m_profile.add(m_part_sending, lap.take());
     end_frame(now);
+    if (const auto net = m_net_window.report(session.stats(), now))
+    {
+        log_info("perf", *net);
+    }
 }
 
 // The hooks' time is the game's calls since the last frame, so it is taken here rather than lapped.

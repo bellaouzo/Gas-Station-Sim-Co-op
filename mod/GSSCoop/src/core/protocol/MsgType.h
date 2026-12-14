@@ -23,6 +23,7 @@ enum class MsgType : std::uint8_t
     EntityGone = 21,
     EntitiesSynced = 22,
     EconomyAdd = 23,
+    ToolPose = 25,
     MoneyState = 30,
     MoneyDelta = 31,
     MoneyPopup = 32,

@@ -135,7 +135,7 @@ void VehicleFuelShare::on_join(SyncContext& ctx, core::PlayerId player)
     {
         return;
     }
-    for (const core::NetId id : ctx.entities.ids())
+    for (const core::NetId id : ctx.entities.ids_of_class(L"PlayerVehicle"))
     {
         UObject* actor = vehicle(ctx, id);
         const auto fuel = actor ? read_fuel(actor) : std::nullopt;

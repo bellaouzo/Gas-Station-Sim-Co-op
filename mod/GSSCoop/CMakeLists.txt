@@ -16,6 +16,7 @@ add_library(${TARGET} SHARED
     src/core/LogCategories.cpp
     src/core/LossModel.cpp
     src/core/Rotation.cpp
+    src/core/Sweep.cpp
     src/core/UiState.cpp
 
     src/core/protocol/Decode.cpp
@@ -28,6 +29,7 @@ add_library(${TARGET} SHARED
     src/core/session/CoopWorld.cpp
     src/core/session/IntroState.cpp
     src/core/session/NetStats.cpp
+    src/core/session/NetWindow.cpp
     src/core/session/Outbox.cpp
     src/core/session/PlayerRecord.cpp
     src/core/session/RejoinRetry.cpp
@@ -98,6 +100,7 @@ add_library(${TARGET} SHARED
     src/core/sync/RegisterTotalsSync.cpp
     src/core/sync/RepairFeed.cpp
     src/core/sync/RegisterWearSync.cpp
+    src/core/sync/SeatedPoses.cpp
     src/core/sync/ServeClaims.cpp
     src/core/sync/SettleBlend.cpp
     src/core/sync/StateDigest.cpp

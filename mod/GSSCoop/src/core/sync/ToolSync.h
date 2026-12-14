@@ -33,6 +33,8 @@ class ToolReporter
     std::optional<ToolCarryMsg> next(const ToolCarryMsg& state, double now);
     // The channel for the message next() just returned.
     Channel channel() const { return m_channel; }
+    // The message next() just returned only moved the tool the others already have: pose_of() is enough.
+    bool pose_only() const { return m_pose_only; }
     void reset();
 
   private:
@@ -42,11 +44,19 @@ class ToolReporter
     double m_next{};
     StreamSettle m_stream;
     Channel m_channel{Channel::Reliable};
+    bool m_pose_only{};
     std::uint32_t m_seq{}; // never reset: the other machines keep the last number they saw
 };
 
 // True when b differs from a in more than where the tool and its parts sit.
 bool tool_event(const ToolCarryMsg& a, const ToolCarryMsg& b);
+
+// The tool and what its meshes are and play, as a number: what same_meshes compares.
+std::uint32_t tool_shape(const ToolCarryMsg& msg);
+// The moving part of msg: its grip and where each part sits, with sender and seq.
+ToolPoseMsg pose_of(const ToolCarryMsg& msg);
+// Moves state to pose. False, and state unchanged, when pose belongs to another tool or other meshes.
+bool apply_pose(ToolCarryMsg& state, const ToolPoseMsg& pose);
 
 // The viewer's side of a tool's use: when its copy moves and how strongly, easing in and out. A press
 // shorter than one send still plays a short round.
@@ -87,6 +97,8 @@ class ToolBoard
     void remove(PlayerId player) { m_holding.erase(player); }
     // Null when the player holds no tool.
     const ToolCarryMsg* find(PlayerId player) const;
+    // apply_pose to the player's entry; false without one it fits.
+    bool move(PlayerId player, const ToolPoseMsg& pose);
     // Each with sender set.
     std::vector<ToolCarryMsg> snapshot() const;
     void clear() { m_holding.clear(); }

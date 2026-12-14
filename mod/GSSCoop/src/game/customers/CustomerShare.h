@@ -9,6 +9,7 @@
 #include "core/sync/CustomerRoster.h"
 #include "core/sync/CustomerTasks.h"
 #include "core/sync/ItemMotion.h"
+#include "core/sync/SeatedPoses.h"
 #include "game/customers/CustomerTaskRead.h"
 #include "game/customers/replicas/CustomerReplicas.h"
 #include "game/mirror/CustomerLookup.h"
@@ -89,6 +90,7 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     void send_transforms(SyncContext& ctx, double now);
     void poll_tasks(SyncContext& ctx);
     core::NetId animated_id(RC::Unreal::UObject* pawn) const;
+    core::NetId car_id_of(core::NetId customer) const;
     void on_montage_started(RC::Unreal::UObject* mesh, RC::Unreal::UObject* montage, float rate, float start);
 
     struct SentPose
@@ -103,6 +105,8 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors; // host only
     std::map<core::NetId, SentPose> m_sent; // host: the pose and flags clients last got
     core::CarJumps m_jumps;                 // host
+    core::SeatSkip m_seat_skip;             // host
+    core::SeatFollow m_seat_follow;         // client
     core::MessageList m_outgoing;
     std::function<core::NetId(core::EntityHandle)> m_other_id;
     std::set<std::string> m_montages_seen; // host, for the first-time log line

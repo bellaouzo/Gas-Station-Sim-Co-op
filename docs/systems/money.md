@@ -119,7 +119,7 @@ Native only (no Blueprint caller): `TryOrderProducts`, `UPC_FuelOrder:TryOrderFu
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| **Wallet watcher**: `GSSPlayerState:GetMoney` once per game-thread tick | poll | **Both (shipped, `MoneyShare`):** the change detector. It catches native writers (`TryOrderProducts`, wages, loans) that bypass the UFunction hooks |
+| **Wallet watcher**: `GSSPlayerState:GetMoney` ten times a second | poll | **Both (shipped, `MoneyShare`):** the change detector. It catches native writers (`TryOrderProducts`, wages, loans) that bypass the UFunction hooks |
 | `GSSPlayerState:AddMoney` / `SubtractMoney` (N) | post | **Debug (shipped, `[Debug] LogMoney`, `HookProbe`):** logs each call with the object it ran on. Later: label `MoneyState` with the yield type for a feed |
 | `AIHumanBase_BP_C:Task Result` (S) | pre | **Client (shipped, `RemoteCheckout`):** blocked on replicas; the result goes to the host as `CheckoutResult`. **Host:** leave it alone |
 | `GSSGameState:AddCashMoney` / `AddFuelMoney` / `AddGarageMoney`, `UpdateHappyAngry` (N) | none | Called from `Task Result`, which only the host runs for host customers. Host-side values go out through the field mirror (Sync design); no hook needed |
@@ -155,7 +155,7 @@ Native only (no Blueprint caller): `TryOrderProducts`, `UPC_FuelOrder:TryOrderFu
 ### Implemented: shared wallet (protocol 3, `game/economy/MoneyShare`)
 
 Customers used to run on every machine, so the first version shares the **wallet** by watching it rather than by blocking clients:
-- Every tick, each side reads `GSSPlayerState:GetMoney` on the local `PlayerController.PlayerState` (`game/economy/Wallet`). `core::MoneySync` compares it with the last known balance, so native purchases with no UFunction call are caught too.
+- Ten times a second, each side reads `GSSPlayerState:GetMoney` on the local `PlayerController.PlayerState` (`game/economy/Wallet`). `core::MoneySync` compares it with the last known balance, so native purchases with no UFunction call are caught too.
 - **Client:** any change it didn't make itself goes to the host as `MoneyDelta` (type 31, `f32 delta`, `u32 seq`), numbered by `core::ChangeSeq`. It starts watching only after `Welcome`; the host's first `MoneyState` sets its balance anyway.
 - **Host:** adds each delta to its own wallet, then broadcasts the real balance as `MoneyState` (type 30, `f32 balance`, `u8 by`, `u32 seq`), where `by` and `seq` name the delta it answers. It does the same whenever its own wallet changes, and sends it to each player that joins, with `by` 0 and `seq` 0.
 - **Client:** on `MoneyState`, it first reports any change since the last tick, then moves its wallet to the host balance. If the wallet can't be read yet, it keeps the latest host balance and applies it once it can.

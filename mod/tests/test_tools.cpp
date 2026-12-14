@@ -444,3 +444,96 @@ TEST(tools_carry_goes_both_ways)
 {
     CHECK(direction_of<ToolCarryMsg>() == Direction::Both);
 }
+
+TEST(tools_reporter_marks_moves_pose_only)
+{
+    ToolReporter r;
+    ToolCarryMsg bag = holding(k_bag, {part("/Game/Bag.Bag")});
+    CHECK(r.next(bag, 1.0).has_value());
+    CHECK(!r.pose_only()); // the others need the paths first
+    bag.grip.pitch = 20.f;
+    CHECK(r.next(bag, 2.0).has_value());
+    CHECK(r.pose_only());
+    bag.in_use = true;
+    CHECK(r.next(bag, 2.01).has_value());
+    CHECK(!r.pose_only());
+    bag.grip.pitch = 40.f;
+    CHECK(r.next(bag, 3.0).has_value());
+    CHECK(r.pose_only());
+    const auto rest = r.next(bag, 3.6);
+    CHECK(rest.has_value());
+    CHECK(r.channel() == Channel::Reliable);
+    CHECK(!r.pose_only()); // the resting pose goes out whole
+}
+
+TEST(tools_shape_names_the_tool_and_its_meshes_only)
+{
+    ToolCarryMsg bag = holding(k_bag, {part("/Game/Bag.Bag")});
+    ToolCarryMsg moved = bag;
+    moved.grip.yaw = 90.f;
+    moved.parts[0].offset = {1.f, 2.f, 3.f};
+    moved.in_use = true;
+    CHECK_EQ(tool_shape(bag), tool_shape(moved));
+    ToolCarryMsg animated = bag;
+    animated.parts[0].anim = "/Game/Anim.Anim_C";
+    CHECK(tool_shape(bag) != tool_shape(animated));
+    CHECK(tool_shape(bag) != tool_shape(holding(k_broom, {part("/Game/Bag.Bag")})));
+    CHECK(tool_shape(holding(k_bag, {part("/Game/ab.c")})) != tool_shape(holding(k_bag + "/Game/a", {part("b.c")})));
+}
+
+TEST(tools_pose_moves_only_the_tool_it_belongs_to)
+{
+    ToolCarryMsg bag = holding(k_bag, {part("/Game/Bag.Bag")});
+    bag.seq = 4;
+    ToolCarryMsg moved = bag;
+    moved.grip = {10.f, 20.f, 30.f};
+    moved.parts[0].offset = {5.f, 6.f, 7.f};
+    moved.parts[0].rot = {0.f, 45.f, 0.f};
+    moved.seq = 5;
+    const ToolPoseMsg pose = pose_of(moved);
+    CHECK_EQ(pose.sender, std::uint8_t{7});
+    CHECK_EQ(pose.seq, std::uint32_t{5});
+    ToolCarryMsg shown = bag;
+    CHECK(apply_pose(shown, pose));
+    CHECK_EQ(shown.grip.yaw, 20.f);
+    CHECK(near(shown.parts[0].offset, {5.f, 6.f, 7.f}));
+    CHECK_EQ(shown.parts[0].rot.yaw, 45.f);
+    CHECK_EQ(shown.parts[0].mesh, std::string("/Game/Bag.Bag"));
+    CHECK_EQ(shown.seq, std::uint32_t{5});
+    ToolCarryMsg broom = holding(k_broom, {part("/Game/Bag.Bag")});
+    CHECK(!apply_pose(broom, pose));
+    CHECK_EQ(broom.grip.yaw, 0.f);
+    ToolCarryMsg nothing;
+    CHECK(!apply_pose(nothing, pose));
+}
+
+TEST(tools_board_takes_poses_for_the_tool_it_has)
+{
+    ToolBoard board;
+    ToolCarryMsg bag = holding(k_bag, {part("/Game/Bag.Bag")});
+    ToolCarryMsg moved = bag;
+    moved.grip.pitch = 30.f;
+    moved.seq = 9;
+    CHECK(!board.move(2, pose_of(moved)));
+    board.set(2, bag);
+    CHECK(board.move(2, pose_of(moved)));
+    CHECK_EQ(board.find(2)->grip.pitch, 30.f);
+    CHECK_EQ(board.find(2)->seq, std::uint32_t{9}); // a resend of the board is newer than the pose
+    CHECK(!board.move(2, pose_of(holding(k_broom, {part("/Game/Bag.Bag")}))));
+}
+
+TEST(tools_pose_is_much_smaller_than_the_carry)
+{
+    ToolCarryMsg bag = holding(k_bag, {part("/Game/Meshes/TrashBag/SM_TrashBag_Big.SM_TrashBag_Big"),
+                                       part("/Game/Meshes/TrashBag/SM_TrashBag_Handle.SM_TrashBag_Handle")});
+    bag.seq = 3;
+    const ToolPoseMsg pose = pose_of(bag);
+    CHECK(encode(pose).size() * 4 < encode(bag).size());
+    const auto back = decode(encode(pose));
+    CHECK(back.has_value());
+    const auto& p = std::get<ToolPoseMsg>(*back);
+    CHECK_EQ(p.shape, tool_shape(bag));
+    CHECK_EQ(p.parts.size(), std::size_t{2});
+    CHECK_NEAR(p.parts[1].offset.x, 40.f, 0.25f);
+    CHECK(direction_of<ToolPoseMsg>() == Direction::Both);
+}

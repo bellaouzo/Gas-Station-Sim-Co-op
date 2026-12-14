@@ -28,6 +28,7 @@ void MoneyShare::start(SyncContext& ctx)
     m_first_state = true;
     m_mismatch_warned = false;
     m_watching = false;
+    m_poll.reset();
 }
 
 void MoneyShare::stop()
@@ -39,7 +40,7 @@ void MoneyShare::stop()
 void MoneyShare::tick(SyncContext& ctx)
 {
     const double now = ctx.now;
-    if (!m_running || !core::watch_wallet(m_role == core::Role::Host, ctx.session.active()))
+    if (!m_running || !core::watch_wallet(m_role == core::Role::Host, ctx.session.active()) || !m_poll.due(now))
     {
         return;
     }

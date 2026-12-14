@@ -71,6 +71,7 @@ void ShelfShare::start(SyncContext& ctx)
     m_role = ctx.role;
     m_running = check_layout("shelves", k_layout);
     m_poll.reset();
+    m_sweep.reset();
     m_stock.reset();
     m_paths.clear();
     m_unknown_logged.clear();
@@ -79,6 +80,7 @@ void ShelfShare::start(SyncContext& ctx)
 void ShelfShare::stop()
 {
     m_running = false;
+    m_sweep.reset();
     m_stock.reset();
     m_paths.clear();
     m_unknown_logged.clear();
@@ -99,18 +101,23 @@ void ShelfShare::dump_state(std::vector<std::string>& out, double) const
     }
 }
 
-std::vector<std::pair<core::NetId, UObject*>> ShelfShare::shelves(EntityRegistry& entities)
+std::vector<core::NetId> ShelfShare::shelf_ids(EntityRegistry& entities)
 {
     if (!m_shelf_class)
     {
         m_shelf_class = find_object_as<UClass>(STR("/Script/GSS2.Shelf"));
     }
-    std::vector<std::pair<core::NetId, UObject*>> out;
     if (!m_shelf_class)
     {
-        return out;
+        return {};
     }
-    for (const core::NetId id : entities.ids_where("shelves", [this](UObject* obj) { return obj->IsA(m_shelf_class); }))
+    return entities.ids_where("shelves", [this](UObject* obj) { return obj->IsA(m_shelf_class); });
+}
+
+std::vector<std::pair<core::NetId, UObject*>> ShelfShare::shelves(EntityRegistry& entities)
+{
+    std::vector<std::pair<core::NetId, UObject*>> out;
+    for (const core::NetId id : shelf_ids(entities))
     {
         if (UObject* obj = entities.actor(id))
         {
@@ -245,11 +252,7 @@ void ShelfShare::tick(SyncContext& ctx)
     {
         applied = apply_pending(ctx, entities, poll);
     }
-    if (!poll)
-    {
-        return;
-    }
-    poll_shelves(ctx, applied);
+    sweep_shelves(ctx, applied);
 }
 
 // A shelf that was stored or whose level unloaded leaves the entity table on every machine. Its counts go
@@ -263,42 +266,59 @@ void ShelfShare::forget_removed(SyncContext& ctx)
     }
 }
 
-void ShelfShare::poll_shelves(SyncContext& ctx, const std::set<core::NetId>& skip)
+void ShelfShare::poll_shelves(SyncContext& ctx)
 {
     forget_removed(ctx);
     for (const auto& [id, shelf] : shelves(ctx.entities))
     {
+        poll_shelf(ctx, id, shelf);
+    }
+}
+
+void ShelfShare::sweep_shelves(SyncContext& ctx, const std::set<core::NetId>& skip)
+{
+    if (m_sweep.due(ctx.now))
+    {
+        forget_removed(ctx);
+        m_sweep.begin(shelf_ids(ctx.entities), ctx.now);
+    }
+    for (const core::NetId id : m_sweep.take(ctx.now))
+    {
         // apply() has just read it and reported what changed
-        if (skip.contains(id))
+        if (UObject* shelf = skip.contains(id) ? nullptr : ctx.entities.actor(id))
         {
-            continue;
+            poll_shelf(ctx, id, shelf);
         }
-        const bool first = !m_stock.has_baseline(id);
-        const core::StockCounts counts = read(id, shelf);
-        // A shelf that streamed in mid-session: players already here never got its contents.
-        if (first && m_role == core::Role::Host)
+    }
+}
+
+void ShelfShare::poll_shelf(SyncContext& ctx, core::NetId id, UObject* shelf)
+{
+    const bool first = !m_stock.has_baseline(id);
+    const core::StockCounts counts = read(id, shelf);
+    // A shelf that streamed in mid-session: players already here never got its contents.
+    if (first && m_role == core::Role::Host)
+    {
+        if (log_on(k_cat))
         {
-            if (log_on(k_cat))
-            {
-                trace(k_cat, k_system, "sent shelf {} as it streamed in: {}", id, core::counts_text(counts));
-            }
-            ctx.out.broadcast(contents_msg(id, counts));
+            trace(k_cat, k_system, "sent shelf {} as it streamed in: {}", id, core::counts_text(counts));
         }
-        for (const auto& change : m_stock.observe(id, counts))
+        ctx.out.broadcast(contents_msg(id, counts));
+    }
+    for (const auto& change : m_stock.observe(id, counts))
+    {
+        if (m_role == core::Role::Host)
         {
-            if (m_role == core::Role::Host)
-            {
-                trace(k_cat, k_system, "shelf {} {} changed here by {:+}; sent {}", id, core::short_path(change.item),
-                      change.delta, change.amount);
-                ctx.out.broadcast(core::ShelfStockMsg{id, change.item, change.amount, core::k_no_player, 0});
-            }
-            else
-            {
-                const std::uint32_t seq = m_stock.sent(id, change.item, ctx.now);
-                trace(k_cat, k_system, "shelf {} {} changed here by {:+} to {}; sent to the host as change {}", id,
-                      core::short_path(change.item), change.delta, change.amount, seq);
-                ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta, seq});
-            }
+            trace(k_cat, k_system, "shelf {} {} changed here by {:+}; sent {}", id, core::short_path(change.item),
+                  change.delta, change.amount);
+            ctx.out.broadcast(core::ShelfStockMsg{id, change.item, change.amount, core::k_no_player, 0});
+        }
+        else
+        {
+            const std::uint32_t seq = m_stock.sent(id, change.item, ctx.now);
+            trace(k_cat, k_system, "shelf {} {} changed here by {:+} to {}; sent to the host as change {}", id,
+                  core::short_path(change.item), change.delta, change.amount, seq);
+            ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta, seq});
         }
     }
 }
@@ -307,7 +327,7 @@ void ShelfShare::before_replay(SyncContext& ctx)
 {
     if (m_running && m_role == core::Role::Client)
     {
-        poll_shelves(ctx, {});
+        poll_shelves(ctx);
     }
 }
 

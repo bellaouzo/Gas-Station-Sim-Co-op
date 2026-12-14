@@ -223,6 +223,8 @@ const char* known_name(MsgType type)
         return "TrunkLoot";
     case MsgType::ToolCarry:
         return "ToolCarry";
+    case MsgType::ToolPose:
+        return "ToolPose";
     case MsgType::BinState:
         return "BinState";
     case MsgType::BinFill:

@@ -150,6 +150,23 @@ bool AiPose::unpack(ByteReader& r)
     return pitch != 0 || roll != 0;
 }
 
+void ToolPartPose::pack(ByteWriter& w) const
+{
+    write_packed_pos(w, offset);
+    w.u16(pack_angle(rot.pitch));
+    w.u16(pack_angle(rot.yaw));
+    w.u16(pack_angle(rot.roll));
+}
+
+bool ToolPartPose::unpack(ByteReader& r)
+{
+    offset = read_packed_pos(r);
+    rot.pitch = unpack_angle(r.u16());
+    rot.yaw = unpack_angle(r.u16());
+    rot.roll = unpack_angle(r.u16());
+    return true;
+}
+
 void ItemPose::pack(ByteWriter& w) const
 {
     write_varint(w, id);

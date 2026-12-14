@@ -111,7 +111,7 @@ So the day number in `TimeSync` covers the day change. The HUD day counter updat
 
 | Function | Pre/Post | Use |
 |---|---|---|
-| Read `AGSSGameState.TimeStruct` and the sky's two time fields each game-thread tick | poll (host) | **Shipped (`ClockShare`):** when the minute changes, send `TimeSync`. No hook on the native driver is needed |
+| Read `AGSSGameState.TimeStruct` and the sky's two time fields four times a second | poll (host) | **Shipped (`ClockShare`):** when the minute changes, send `TimeSync`. No hook on the native driver is needed |
 | Write `AGSSGameState.TimeStruct` (all four fields) + `Ultra_Dynamic_Sky_BP_C.Time of Day` / `Internal Time of Day` | apply (client) | **Shipped:** only when the local clock is 2 or more game minutes off. An hour change on write runs the hour handlers, so the client rules below must be on |
 | `ShiftsManager:NextShiftStartsCheck` (N), `Event_NewEmployee_C:CustomEvent_0`, `Event_Thief_C:CustomEvent` | pre (client) | **Shipped (`ClientAuthority` rules):** block. Shifts, employee offers and thieves are host-only |
 | `ShiftsManager:CheckSetCurrentShift` (N) | pre (client) | Block once shifts sync (`workers.md`); mirror `UShiftsManager.CurrentShift` with the field mirror |

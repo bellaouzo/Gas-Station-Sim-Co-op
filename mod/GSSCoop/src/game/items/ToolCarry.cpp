@@ -89,6 +89,8 @@ void ToolCarry::routes(SyncRouter& router)
 {
     router.on<core::ToolCarryMsg>(
         [this](SyncContext& ctx, core::PlayerId from, const core::ToolCarryMsg& m) { on_carry(ctx, from, m); });
+    router.on<core::ToolPoseMsg>(
+        [this](SyncContext& ctx, core::PlayerId from, const core::ToolPoseMsg& m) { on_pose(ctx, from, m); });
 }
 
 void ToolCarry::start(SyncContext& ctx)
@@ -108,6 +110,7 @@ void ToolCarry::stop()
     m_board.clear();
     m_relay.clear();
     m_newest.clear();
+    m_newest_full.clear();
     m_reporter.reset();
     m_local = {};
     m_local_tool = FWeakObjectPtr();
@@ -229,14 +232,56 @@ void ToolCarry::send_local(SyncContext& ctx)
         log_info(k_system, msg->holding() ? std::format("this player holds the tool {}", tool_text(*msg))
                                           : std::string("this player put the tool away"));
     }
-    if (ctx.role != core::Role::Host)
+    if (ctx.role == core::Role::Host)
     {
-        ctx.out.to_host(std::move(*msg), m_reporter.channel());
+        msg->sender = ctx.session.local_id();
+        m_board.set(msg->sender, *msg);
+    }
+    // The others already have the class and mesh paths from the ToolCarry that started this tool.
+    const core::ToolPoseMsg pose = m_reporter.pose_only() ? core::pose_of(*msg) : core::ToolPoseMsg{};
+    const core::MessageRef ref = m_reporter.pose_only() ? core::MessageRef(pose) : core::MessageRef(*msg);
+    if (ctx.role == core::Role::Host)
+    {
+        ctx.out.broadcast(ref, m_reporter.channel());
+    }
+    else
+    {
+        ctx.out.to_host(ref, m_reporter.channel());
+    }
+}
+
+core::PlayerId ToolCarry::holder_of(SyncContext& ctx, core::PlayerId from, core::PlayerId sender) const
+{
+    const core::PlayerId who = ctx.role == core::Role::Host ? from : sender;
+    // A move sent just before its player left can land after the leave, and must not bring the copy back.
+    if (who == core::k_no_player || who == ctx.session.local_id() || !ctx.session.has_player(who))
+    {
+        return core::k_no_player;
+    }
+    return who;
+}
+
+void ToolCarry::on_pose(SyncContext& ctx, core::PlayerId from, const core::ToolPoseMsg& msg)
+{
+    const core::PlayerId who = m_running ? holder_of(ctx, from, msg.sender) : core::k_no_player;
+    if (who == core::k_no_player || !m_newest.newer(who, msg.seq))
+    {
         return;
     }
-    msg->sender = ctx.session.local_id();
-    m_board.set(msg->sender, *msg);
-    ctx.out.broadcast(std::move(*msg), m_reporter.channel());
+    if (ctx.role == core::Role::Host)
+    {
+        core::ToolPoseMsg relay = msg;
+        relay.sender = from;
+        // Without the tool on the board the others can't place the pose either.
+        if (m_board.move(from, relay))
+        {
+            ctx.out.broadcast_except(from, relay, m_relay.moving(from, ctx.now));
+        }
+    }
+    if (const auto it = m_copies.find(who); it != m_copies.end())
+    {
+        core::apply_pose(it->second.state, msg);
+    }
 }
 
 void ToolCarry::on_carry(SyncContext& ctx, core::PlayerId from, const core::ToolCarryMsg& msg)
@@ -245,13 +290,12 @@ void ToolCarry::on_carry(SyncContext& ctx, core::PlayerId from, const core::Tool
     {
         return;
     }
-    const core::PlayerId who = ctx.role == core::Role::Host ? from : msg.sender;
-    // A move sent just before its player left can land after the leave, and must not bring the copy back.
-    if (who == core::k_no_player || who == ctx.session.local_id() || !ctx.session.has_player(who) ||
-        !m_newest.newer(who, msg.seq))
+    const core::PlayerId who = holder_of(ctx, from, msg.sender);
+    if (who == core::k_no_player || !m_newest_full.newer(who, msg.seq))
     {
         return;
     }
+    m_newest.newer(who, msg.seq);
     if (ctx.role == core::Role::Host)
     {
         core::ToolCarryMsg relay = msg;
@@ -457,6 +501,7 @@ void ToolCarry::on_left(SyncContext&, core::PlayerId id)
     m_board.remove(id);
     m_relay.forget(id);
     m_newest.forget(id);
+    m_newest_full.forget(id);
     remove(id);
     m_hands.forget(id);
     m_body.forget(id);

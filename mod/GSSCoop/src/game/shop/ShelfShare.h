@@ -1,6 +1,7 @@
 #pragma once
 #include "core/Every.h"
 #include "core/protocol/StockMessages.h"
+#include "core/Sweep.h"
 #include "core/sync/StockReplica.h"
 #include "game/SyncSystem.h"
 
@@ -50,6 +51,7 @@ class ShelfShare final : public SyncSystem
         std::string path;
     };
 
+    std::vector<core::NetId> shelf_ids(EntityRegistry& entities);
     std::vector<std::pair<core::NetId, RC::Unreal::UObject*>> shelves(EntityRegistry& entities);
     core::StockCounts read(core::NetId id, RC::Unreal::UObject* shelf);
     const std::string& path_of(RC::Unreal::UClass* cls);
@@ -57,14 +59,18 @@ class ShelfShare final : public SyncSystem
     std::optional<std::int32_t> set_amount(RC::Unreal::UObject* shelf, const std::string& item, std::int32_t target);
     RC::Unreal::UClass* item_class(const std::string& path);
     void correct(SyncContext& ctx, const core::ShelfDeltaMsg& d, core::PlayerId to, RC::Unreal::UObject* shelf);
-    void poll_shelves(SyncContext& ctx, const std::set<core::NetId>& skip);
+    void poll_shelves(SyncContext& ctx);
+    void sweep_shelves(SyncContext& ctx, const std::set<core::NetId>& skip);
+    void poll_shelf(SyncContext& ctx, core::NetId id, RC::Unreal::UObject* shelf);
     void forget_removed(SyncContext& ctx);
     // returns the shelves it read, so the poll in the same tick can skip them
     std::set<core::NetId> apply_pending(SyncContext& ctx, EntityRegistry& entities, bool all);
 
     // Host counts wait in it for the client's shelf to resolve, or for a product class to load.
     core::StockReplica m_stock;
-    core::Every m_poll{0.5};
+    core::Every m_poll{0.5}; // retries host counts that wait
+    // Every shelf is read twice a second, a few in each frame: a read is a GetItemAmount call per product.
+    core::Sweep m_sweep{0.5, 0.4};
     RC::Unreal::UClass* m_shelf_class{};
     std::unordered_map<std::string, RC::Unreal::FWeakObjectPtr> m_classes;
     std::unordered_map<RC::Unreal::UClass*, ClassPath> m_paths;

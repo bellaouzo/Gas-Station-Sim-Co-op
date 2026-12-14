@@ -181,10 +181,10 @@ void DuneShare::on_join(SyncContext& ctx, core::PlayerId id)
 {
     // A save keeps which dunes are gone, not how far one was dug, so the joiner gets every stage.
     int sent = 0;
-    for (const core::NetId dune : ctx.entities.ids())
+    for (const core::NetId dune : ctx.entities.ids_of_class(STR("Ruins")))
     {
         UObject* actor = ctx.entities.actor(dune);
-        if (!actor || !is_a(actor, STR("Ruins")))
+        if (!actor)
         {
             continue;
         }

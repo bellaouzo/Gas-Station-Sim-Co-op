@@ -5,6 +5,7 @@
 #include "core/PerfWindow.h"
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/SessionMessages.h"
+#include "core/session/NetWindow.h"
 #include "core/session/Session.h"
 #include "core/TickProfile.h"
 #include "game/building/BuildingShare.h"
@@ -274,6 +275,7 @@ class SyncSystems
     core::TickProfile::Part m_part_sending{};
     core::TickProfile::Part m_part_hooks{};
     core::PerfWindow m_window;
+    core::NetWindow m_net_window;
     HookRegistry* m_hooks{};
     double m_last_tick{};
     bool m_suppressed{};
