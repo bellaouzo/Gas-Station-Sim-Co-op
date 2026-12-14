@@ -104,6 +104,8 @@ Rules that keep it fast:
 .\scripts\check-exe.ps1             # after a game update: do the byte patterns still match the exe
 ```
 
+Optional: `.\scripts\install-hooks.ps1` points `core.hooksPath` at `scripts/hooks`, whose pre-commit hook runs `check-size.ps1` on the staged files and blocks the commit on a FAIL (a WARN passes). `-Remove` turns it off, and `git commit --no-verify` skips it once.
+
 ## Package a release
 
 ```powershell
