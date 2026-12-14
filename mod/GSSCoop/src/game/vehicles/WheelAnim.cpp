@@ -1,6 +1,7 @@
 #include "WheelAnim.h"
 
 #include "game/engine/FunctionCall.h"
+#include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "PlayerVehicles.h"
@@ -23,7 +24,6 @@ using RC::Unreal::UObject;
 // then the FVehicleAnimInstanceProxy it poses from (0xE0 in all, as the dump says).
 constexpr std::size_t k_node_proxy = 0xD8;
 // FWheelSetup: WheelClass, then the FName BoneName.
-constexpr std::size_t k_setup_size = 0x20;
 constexpr std::size_t k_setup_bone = 0x8;
 // FWheelAnimData: FName BoneName, FRotator RotOffset (pitch is the spin, yaw the steering), FVector LocOffset.
 constexpr std::size_t k_wheel_size = 0x20;
@@ -32,6 +32,24 @@ constexpr std::size_t k_wheel_yaw = 0xC;
 // The proxy's wheel array is its last member; FAnimInstanceProxy is well under this.
 constexpr std::size_t k_scan_end = 0x2000;
 constexpr std::int32_t k_max_capacity = 64;
+
+struct RawWheelHandler
+{
+    std::uint8_t node[k_node_proxy];
+    const void* proxy;
+};
+static_assert(sizeof(RawWheelHandler) == 0xE0);
+
+// UWheeledVehicleMovementComponent
+const ArrayLayout k_wheels{L"Wheels", sizeof(UObject*)};
+const ArrayLayout k_wheel_setups{L"WheelSetups", 0x20, {{L"BoneName", k_setup_bone, 8}}};
+// UVehicleAnimInstance, and the wheel node of the vehicle's anim Blueprint. Not every anim instance a
+// vehicle has is one, so a miss isn't logged.
+const Prop<UObject*> k_movement_link{L"WheeledVehicleMovementComponent", Miss::Quiet};
+const Prop<RawWheelHandler> k_wheel_handler{L"AnimGraphNode_WheelHandler", Miss::Quiet};
+const LayoutTable k_layout{"vehicle wheels",
+                           {{L"/Script/PhysXVehicles.WheeledVehicleMovementComponent", {&k_wheels, &k_wheel_setups}},
+                            {L"/Script/PhysXVehicles.VehicleAnimInstance", {&k_movement_link}}}};
 
 // The end of the committed region holding p, or 0 when p can't be read and written.
 std::uintptr_t writable_until(const void* p)
@@ -59,20 +77,13 @@ UObject* movement_of(UObject* vehicle)
 
 UObject** movement_link(UObject* anim)
 {
-    return anim ? anim->GetValuePtrByPropertyNameInChain<UObject*>(STR("WheeledVehicleMovementComponent")) : nullptr;
+    return k_movement_link.ptr(anim);
 }
 
 const void* node_proxy(UObject* anim)
 {
-    auto* node =
-        anim ? anim->GetValuePtrByPropertyNameInChain<std::uint8_t>(STR("AnimGraphNode_WheelHandler")) : nullptr;
-    if (!node)
-    {
-        return nullptr;
-    }
-    const void* proxy{};
-    std::memcpy(&proxy, node + k_node_proxy, sizeof(proxy));
-    return proxy;
+    const RawWheelHandler* node = k_wheel_handler.ptr(anim);
+    return node ? node->proxy : nullptr;
 }
 
 float call_float(UObject* obj, const wchar_t* function)
@@ -83,20 +94,25 @@ float call_float(UObject* obj, const wchar_t* function)
 
 } // namespace
 
+bool check_wheel_layout(std::string_view system)
+{
+    return check_layout(system, k_layout);
+}
+
 std::vector<core::WheelAngle> read_wheels(UObject* vehicle)
 {
     std::vector<core::WheelAngle> out;
     UObject* movement = movement_of(vehicle);
-    const auto* wheels = movement ? movement->GetValuePtrByPropertyNameInChain<RawArray>(STR("Wheels")) : nullptr;
+    const RawArray* wheels = k_wheels.array(movement);
     if (!wheels || wheels->num <= 0 || static_cast<std::size_t>(wheels->num) > core::k_max_vehicle_wheels)
     {
         return out;
     }
-    auto* const* items = reinterpret_cast<UObject* const*>(wheels->data);
     for (std::int32_t i = 0; i < wheels->num; ++i)
     {
-        out.push_back(core::WheelAngle{call_float(items[i], STR("GetRotationAngle")),
-                                       call_float(items[i], STR("GetSteerAngle"))});
+        UObject* wheel = *reinterpret_cast<UObject* const*>(k_wheels.entry(*wheels, i));
+        out.push_back(
+            core::WheelAngle{call_float(wheel, STR("GetRotationAngle")), call_float(wheel, STR("GetSteerAngle"))});
     }
     return out;
 }
@@ -105,7 +121,7 @@ bool WheelAnim::bind(UObject* vehicle, UObject* anim)
 {
     unbind();
     UObject* movement = movement_of(vehicle);
-    const auto* setups = movement ? movement->GetValuePtrByPropertyNameInChain<RawArray>(STR("WheelSetups")) : nullptr;
+    const RawArray* setups = k_wheel_setups.array(movement);
     const void* proxy = node_proxy(anim);
     if (!setups || setups->num <= 0 || setups->num > k_max_capacity || !proxy)
     {
@@ -114,7 +130,8 @@ bool WheelAnim::bind(UObject* vehicle, UObject* anim)
     std::vector<std::uint64_t> bones(static_cast<std::size_t>(setups->num));
     for (std::size_t i = 0; i < bones.size(); ++i)
     {
-        std::memcpy(&bones[i], setups->data + i * k_setup_size + k_setup_bone, sizeof(std::uint64_t));
+        std::memcpy(&bones[i], k_wheel_setups.entry(*setups, static_cast<std::int32_t>(i)) + k_setup_bone,
+                    sizeof(std::uint64_t));
     }
     // The array whose elements name the same bones, in the same order, is the proxy's WheelInstances.
     const auto base = reinterpret_cast<std::uintptr_t>(proxy);
