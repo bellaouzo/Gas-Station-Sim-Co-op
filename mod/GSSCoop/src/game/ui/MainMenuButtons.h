@@ -7,6 +7,7 @@
 // while a newer GSSCoop can be installed, and the GSSCoop version sits in the corner (VersionLabel). They are rebuilt
 // every time the menu is, since they die with the menu map.
 // Game thread only.
+#include "core/Every.h"
 #include "core/session/CoopWorld.h"
 #include "core/UiState.h"
 #include "KeysMenu.h"
@@ -161,7 +162,7 @@ class MainMenuButtons
     bool m_continue_missing_logged{};
     bool m_map_picked{};
     bool m_starting_new_game{}; // start_new_game is calling OnMapSelected
-    double m_next_search{};
+    core::Every m_search{1.0};  // for the main menu while it isn't found
 };
 
 } // namespace gsscoop::game

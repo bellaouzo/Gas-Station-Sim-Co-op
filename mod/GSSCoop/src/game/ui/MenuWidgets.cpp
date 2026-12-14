@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "MenuStyle.h"
 
@@ -45,13 +46,18 @@ constexpr std::uint8_t k_collapsed = 1; // ESlateVisibility::Collapsed
 // only takes effect when the panel is rebuilt.
 struct SlotField
 {
-    const wchar_t* name;
+    SlotField(const wchar_t* name, const wchar_t* setter, const char* param, std::size_t size)
+        : prop(name, size, {}, true), setter(setter), param(param), size(size)
+    {
+    }
+
+    PropBase prop; // each kind of slot has only some of these
     const wchar_t* setter;
     const char* param;
     std::size_t size;
 };
 
-constexpr SlotField k_slot_fields[] = {
+const SlotField k_slot_fields[] = {
     {STR("Size"), STR("SetSize"), "InSize", 8},           // FSlateChildSize: box slots
     {STR("Padding"), STR("SetPadding"), "InPadding", 16}, // FMargin
     {STR("HorizontalAlignment"), STR("SetHorizontalAlignment"), "InHorizontalAlignment", 1},
@@ -61,6 +67,9 @@ constexpr SlotField k_slot_fields[] = {
     {STR("ZOrder"), STR("SetZOrder"), "InZOrder", 4},
 };
 constexpr std::size_t k_largest_slot_field = 40;
+
+const Prop<std::array<float, 4>> k_padding{L"Padding", Miss::Quiet};
+const Prop<RawText> k_button_text{L"Text"}; // MainButton_C
 
 // The layout of a slot of any panel. The slot object itself dies when its widget is removed.
 struct SlotLayout
@@ -111,7 +120,7 @@ std::optional<SlotLayout> read_layout(UObject* widget)
     SlotLayout layout;
     for (std::size_t i = 0; i < std::size(k_slot_fields); ++i)
     {
-        if (const auto* p = slot->GetValuePtrByPropertyNameInChain<std::uint8_t>(k_slot_fields[i].name))
+        if (const void* p = k_slot_fields[i].prop.address(slot))
         {
             layout.values[i].emplace();
             std::memcpy(layout.values[i]->data(), p, k_slot_fields[i].size);
@@ -195,7 +204,7 @@ UObject* add_to_menu_box(UObject* box, UObject* widget, UObject* spacing_from)
     UObject* template_slot = spacing_from ? field_object(spacing_from, STR("Slot")) : nullptr;
     if (template_slot && slot)
     {
-        if (const auto* padding = template_slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")))
+        if (const auto padding = k_padding.get(template_slot))
         {
             call_setter(slot, STR("SetPadding"), "InPadding", *padding);
         }
@@ -311,8 +320,7 @@ bool wrap_in_place(UObject* content, UObject* holder, UObject* top)
 std::array<float, 4> slot_padding(UObject* widget)
 {
     UObject* slot = widget ? field_object(widget, STR("Slot")) : nullptr;
-    const auto* padding = slot ? slot->GetValuePtrByPropertyNameInChain<std::array<float, 4>>(STR("Padding")) : nullptr;
-    return padding ? *padding : std::array<float, 4>{};
+    return k_padding.get(slot).value_or(std::array<float, 4>{});
 }
 
 void set_slot_padding(UObject* slot, const std::array<float, 4>& padding)
@@ -331,10 +339,7 @@ void set_label(UObject* button, const wchar_t* label)
         return;
     }
     // PreConstruct copies Text into the inner TextBlock whenever the button is added to a panel.
-    if (auto* field = button->GetValuePtrByPropertyNameInChain<RawText>(STR("Text")))
-    {
-        *field = *text;
-    }
+    k_button_text.set(button, *text);
     if (UObject* block = field_object(button, STR("ButtonText")))
     {
         FunctionCall set(block, STR("SetText"));

@@ -4,6 +4,7 @@
 #include "game/engine/FunctionCall.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
+#include "game/engine/Prop.h"
 #include "game/engine/PropertyText.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "MenuStyle.h"
@@ -32,6 +33,9 @@ struct AnchorData
     std::array<float, 2> alignment;
 };
 static_assert(sizeof(AnchorData) == 40);
+
+// on a canvas slot only
+const Prop<AnchorData> k_layout_data{L"LayoutData", Miss::Quiet};
 
 // Where MainMenuContainerWidgetBP puts the game's version (VersionID): 5 px in from the bottom left corner.
 constexpr AnchorData k_version_spot{{5.f, -5.f, 500.f, 12.f}, {0.f, 1.f, 0.f, 1.f}, {0.f, 1.f}};
@@ -136,7 +140,7 @@ void VersionLabel::attach_main_menu(UObject* overview)
             }
         }
         UObject* slot = field_object(game_version, STR("Slot"));
-        const auto* layout = slot ? slot->GetValuePtrByPropertyNameInChain<AnchorData>(STR("LayoutData")) : nullptr;
+        const AnchorData* layout = k_layout_data.ptr(slot);
         if (layout && layout->anchors[1] == layout->anchors[3])
         {
             spot = *layout;
