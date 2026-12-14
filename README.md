@@ -10,7 +10,7 @@ Play **Gas Station Simulator** together: one station, one wallet, the same custo
 <!-- Screenshot idea: two players at the same register, or the host and a client side by side,
      with the co-op status bar and a name tag in view. Save it under docs/images/ and link it here. -->
 
-**Status: alpha (0.4.0-alpha).** Hosting and joining work over Steam or a direct address, and most of the game is shared (see [What syncs](#what-syncs)). Tested with two players; up to four can connect.
+**Status: beta (0.5.0-beta).** Hosting and joining work over Steam or a direct address, co-op worlds keep their own saves, and nearly all of the base game is shared (see [What syncs](#what-syncs)). DLC content isn't synced yet. Tested with two players; up to four can connect.
 
 > [!WARNING]
 > This is an early alpha. Back up your saves and expect bugs.
@@ -194,7 +194,8 @@ Each switch goes under `[Sharing]` in `GSSCoop.ini` (except `KeepPlayingWhenPaus
 
 | GSSCoop | Game build (Steam) | UE4SS | Protocol |
 |---|---|---|---|
-| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 46 |
+| 0.5.0-beta | 22000268 | v4.0.0 (`30afe5ff`) | 46 |
+| 0.4.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 38 |
 | 0.3.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 37 |
 | 0.2.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 30 |
 | 0.1.0-alpha | 22000268 | v4.0.0 (`30afe5ff`) | 23 |
