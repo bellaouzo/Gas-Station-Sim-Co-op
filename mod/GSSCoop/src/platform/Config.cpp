@@ -20,6 +20,11 @@ constexpr const char* k_default_top = R"(; GSSCoop settings. Delete this file to
 [Player]
 ; Your name, shown to the other players. Leave it as Player to use your Steam name.
 Name=Player
+; Your colour, on your name tag, in the player list and on your character's top for the other players:
+; Auto, Orange, Blue, Pink, Lime, Purple, Teal, Yellow or Red. Auto gets one nobody else has.
+Colour=Auto
+; The character the other players see you as: Auto, Hoodie, Tshirt, Party or Top. Auto picks one for you.
+Character=Auto
 
 [Connection]
 ; How to connect: Auto (Steam and direct), Steam (Steam only), or Direct (IP address only, no Steam).
@@ -286,6 +291,8 @@ Config load_or_create_config(const std::filesystem::path& path)
 
     c.path = path;
     c.player_name = ini_string(path, L"Player", L"Name", c.player_name);
+    c.colour = ini_string(path, L"Player", L"Colour", c.colour);
+    c.character = ini_string(path, L"Player", L"Character", c.character);
     c.transport = ini_string(path, L"Connection", L"Method", c.transport);
     c.join_address = ini_string(path, L"Connection", L"HostAddress", c.join_address);
     const int port = ini_int(path, L"Connection", L"Port", c.port);

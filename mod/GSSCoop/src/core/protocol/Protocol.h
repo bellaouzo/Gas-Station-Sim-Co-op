@@ -35,6 +35,7 @@
 #include "StatMessages.h"
 #include "StockMessages.h"
 #include "StoryMessages.h"
+#include "StyleMessages.h"
 #include "ToggleMessages.h"
 #include "TrunkMessages.h"
 #include "UnlockMessages.h"
@@ -80,7 +81,7 @@ using MessageVariant = std::variant<
     KeyItemsBoughtMsg, WashPistolMsg, RoofLevelMsg, FloorMaterialMsg, QueuePointsMsg, RegisterStyleMsg, AiSnapMsg,
     FuelTipMsg, LoanBikerMsg, ElvisSpawnMsg, ElvisGoneMsg, PlayerRestoreMsg, PlayerGestureMsg, PlayerDecalSpawnMsg,
     PlayerDecalGoneMsg, PlayerDecalAnnounceMsg, PlayerDecalsSyncedMsg, ToolPoseMsg, ThiefLootMsg, CollectiblesTakenMsg,
-    PlayerMarkerMsg, MarkerClearMsg>;
+    PlayerMarkerMsg, MarkerClearMsg, StyleChoiceMsg, PlayerStylesMsg>;
 
 // Copying, moving and destroying a variant this wide is slow to compile, so those are defined once in
 // Message.cpp instead of in every file that holds a Message.

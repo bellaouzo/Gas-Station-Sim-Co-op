@@ -71,6 +71,7 @@ add_executable(GSSCoopTests
     test_fuel_order.cpp
     test_fuel_tip.cpp
     test_puppet_looks.cpp
+    test_player_styles.cpp
     test_capsule_overlap.cpp
     test_router.cpp
     test_stock_replica.cpp
@@ -233,6 +234,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/NozzleTable.cpp"
     "${COOP_SRC}/core/sync/PlacementSync.cpp"
     "${COOP_SRC}/core/sync/PlayerDecalSync.cpp"
+    "${COOP_SRC}/core/sync/PlayerStyles.cpp"
     "${COOP_SRC}/core/sync/PurchaseRefusal.cpp"
     "${COOP_SRC}/core/sync/PuppetLookPick.cpp"
     "${COOP_SRC}/core/sync/ChallengeSync.cpp"

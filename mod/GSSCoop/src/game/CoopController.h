@@ -157,7 +157,7 @@ class CoopController
     PauseGuard m_pause;
     SessionUi m_ui; // for the overlay's draw hook
     CoopKeys m_keys{m_config.path, m_config.keys};
-    MainMenuButtons m_menu{m_keys};
+    MainMenuButtons m_menu{m_keys, m_config};
     SaveShare m_save_share; // host
     IntroWatch m_intro;
     HookRegistry m_hooks;

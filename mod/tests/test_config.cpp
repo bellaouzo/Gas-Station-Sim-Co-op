@@ -87,6 +87,20 @@ TEST(config_old_file_is_moved_to_the_new_layout)
     CHECK(!again.migrated && !again.share_money);
 }
 
+TEST(config_reads_colour_and_character)
+{
+    const auto path = fresh_dir("look") / "GSSCoop.ini";
+    const Config fresh = load_or_create_config(path);
+    CHECK_EQ(fresh.colour, std::string("Auto"));
+    CHECK_EQ(fresh.character, std::string("Auto"));
+    CHECK_EQ(ini_string(path, L"Player", L"Colour", ""), std::string("Auto"));
+    ini_write(path, L"Player", L"Colour", "Teal");
+    ini_write(path, L"Player", L"Character", "Top");
+    const Config c = load_or_create_config(path);
+    CHECK_EQ(c.colour, std::string("Teal"));
+    CHECK_EQ(c.character, std::string("Top"));
+}
+
 TEST(config_shown_name_falls_back_to_steam)
 {
     CHECK(shown_name("Joel", "SteamJoel") == "Joel");

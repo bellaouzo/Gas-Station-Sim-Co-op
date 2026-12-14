@@ -535,6 +535,16 @@ void CoopController::handle_commands(double now)
                     m_config.player_name = c.name;
                     save(L"Player", L"Name", c.name);
                 }
+                else if constexpr (std::is_same_v<T, cmd::SetColour>)
+                {
+                    m_config.colour = c.name;
+                    save(L"Player", L"Colour", c.name);
+                }
+                else if constexpr (std::is_same_v<T, cmd::SetCharacter>)
+                {
+                    m_config.character = c.name;
+                    save(L"Player", L"Character", c.name);
+                }
                 else if constexpr (std::is_same_v<T, cmd::SetJoinAddress>)
                 {
                     m_config.join_address = c.address;
@@ -626,6 +636,8 @@ void CoopController::update_ui(double now)
     }
     UiSnapshot settings;
     settings.player_name = m_config.player_name;
+    settings.colour = m_config.colour;
+    settings.character = m_config.character;
     settings.join_address = m_config.join_address;
     settings.room_code = m_config.room_code;
     settings.transport = m_config.transport;

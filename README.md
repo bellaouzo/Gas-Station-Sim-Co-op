@@ -87,6 +87,7 @@ The keys below are the defaults. Change them on the main menu's **Co-op keys** s
 | **Ctrl+O** | The UE4SS window. Its **Co-op** tab hosts, joins, leaves, sets your name and room code, and lets the host kick players. |
 | **Middle mouse** | Put a marker on what you look at, for every player. Press it looking at the sky to take it away. |
 | **Shift+F6** | Write the session's state to the log, for bug reports. |
+| Main menu: **Co-op look** | Pick your colour and character. Each click moves to the next choice; saved at once. |
 | Main menu: **Co-op keys** | Change the co-op keys: pick one, press the new key (Esc cancels). Saved at once, no restart. A key already used by another co-op key or by the game gets a warning. |
 
 ### Without Steam
@@ -125,6 +126,7 @@ Current as of protocol 47. Everything is on by default; see [Switches](#switches
 - **The station:** joining loads the host's save, so the building, stock, trash and quest progress start out as the host's.
 - **Your own place in it:** the host keeps where you were, your tools (and the one in your hand), your trunk cards, your jerry can's fuel and what you were holding. After a dropped connection or crash, or in a later session of the same world, you come back with them.
 - **Players:** you see each other walk around and use tools, and you bump into each other instead of walking through. Picking up, stocking shelves, throwing, emptying bins, bagging litter, using doors and switches, scanning at the register and fuelling play an animation on that player. Press the marker key (middle mouse) to mark what you look at: everyone sees it for a few seconds with your name and what it is (a shelf and its goods, a pump, a car, a customer, trash).
+- **How players look:** each player picks a colour and a character (**Co-op look** on the main menu, the Co-op tab, or `GSSCoop.ini`). The colour marks them on name tags, in the player list, on their markers and on their character's top, and players left on Auto never share a colour. Changes show for everyone at once, joiners included.
 - **Time:** everyone follows the host's clock, day and sun. The pause menu doesn't stop the shared world.
 - **Quests and the tutorial:** one shared quest line. Either player can do a step, and rewards are paid once. Cutscenes, phone calls and story scenes play for everyone.
 - **Challenges, mail, popularity and unlocks:** follow the host, with the same timers, read mail and level for everyone.
@@ -213,6 +215,7 @@ Settings live in `ue4ss\Mods\GSSCoop\config\GSSCoop.ini`, created on the first s
 | Setting | Section | What it does |
 |---|---|---|
 | `Name` | `[Player]` | Your name for the other players. `Player` uses your Steam name. |
+| `Colour`, `Character` | `[Player]` | How the other players see you. `Colour`: `Auto`, `Orange`, `Blue`, `Pink`, `Lime`, `Purple`, `Teal`, `Yellow` or `Red` (Auto gets one nobody else has). `Character`: `Auto`, `Hoodie`, `Tshirt`, `Party` or `Top`. Also on the main menu's **Co-op look** screen and in the Co-op tab. |
 | `Method` | `[Connection]` | `Auto` (Steam and direct), `Steam`, or `Direct` (IP address only). |
 | `HostAddress` | `[Connection]` | The host to join with F8, without Steam. |
 | `Host`, `Join`, `PlayerList`, `WriteState`, `Mark` | `[Keys]` | The co-op keys: F6, F8, LeftAlt (hold), Shift+F6 and MiddleMouse by default. A key name such as `K`, `Insert`, `Numpad5` or `Mouse4`, with `Ctrl+`, `Shift+` or `Alt+` in front for a combination. `None` turns a key off; a name that isn't understood gets the default. |
@@ -221,7 +224,7 @@ Settings live in `ue4ss\Mods\GSSCoop\config\GSSCoop.ini`, created on the first s
 | `ProtectMySaves` | `[Game]` | Back up your saves when you join, and put them back when you leave. |
 | `ShowHud`, `ShowNameTags` | `[Screen]` | The status bar, messages and player list, and the names above players. |
 
-The sharing switches are in [Switches](#switches). Your name, room code and connection method can also be set in the **Co-op** tab (Ctrl+O).
+The sharing switches are in [Switches](#switches). Your name, colour, character, room code and connection method can also be set in the **Co-op** tab (Ctrl+O).
 
 ## Troubleshooting and FAQ
 

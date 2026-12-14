@@ -37,6 +37,10 @@ const char* known_name(MsgType type)
         return "EntitiesSynced";
     case MsgType::EconomyAdd:
         return "EconomyAdd";
+    case MsgType::StyleChoice:
+        return "StyleChoice";
+    case MsgType::PlayerStyles:
+        return "PlayerStyles";
     case MsgType::MoneyState:
         return "MoneyState";
     case MsgType::MoneyDelta:
