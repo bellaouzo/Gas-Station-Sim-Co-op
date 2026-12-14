@@ -1,6 +1,6 @@
 # Interaction & held items
 
-> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools in hand show in the holder's puppet's right hand as plain meshes, skeletal ones animated, and move while the holder uses them (`game/items/ToolCarry`, message 200); the first two-player test showed them in hand, the broom upside down (now stood on the end its holder sees ahead and below) and no use shown (now added, untested). What a tool does is not synced. The pallet shows the same way (`orders.md`); bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
+> **Status:** syncing. Station locks for the register and the pump ship (`game/shop/StationLocks`, protocol 6). Shop products in hand, dropped and thrown ship (`game/items`, protocol 27), untested with two players; trash and full bags in hand use it too (`maintenance.md`). Tools in hand show in the holder's puppet's right hand as plain meshes, skeletal ones animated, and move while the holder uses them (`game/items/ToolCarry`, message 200); the first two-player test showed them in hand, the broom upside down (now stood on the end its holder sees ahead and below) and no use shown (now added, untested). What each tool does, and what syncs it, is in `tools.md`. The pallet shows the same way (`orders.md`); bins are mapped but not synced yet. Still open: a long-arc throw into the container, and a CoopProbe read of `AItem.OwnerCharacter` and the item's velocity after release.
 > **Sources:** `research/traces/2026-12-01_trash-pickup-throw_fuel-pump.log`, `research/traces/2026-12-01_trash-throw-into-container.log`, `research/traces/2026-12-01_trash-bag-empty-bin-throw-container.log`, `research/traces/2026-12-01_probe-reads-shelf-trash-time.log`, `research/traces/2026-12-02_item-drop-throw-litter.log` (GSSTracer, with parameter values), dump builds `research/dumps/build-22000268` and `research/dumps/build-22000268-full` (bytecode).
 > **Needed by:** "Item pickup, drop and throw sync".
 
@@ -293,12 +293,13 @@ A real copy would put markers and widgets on the other player's screen and could
 | Tool (native class) | What using it changes | Needs its own handling in |
 |---|---|---|
 | Trash bag (`ABigTrashBag`, `BigTrashBag_BP_C`) | Empties a small bin (`TrashBin:EmptyTrash`, a new `Trash_FinalProduct_C`), bags loose litter (`AddNewTrash`, `FlyToBag`) | `maintenance.md`: the new bag goes through litter sync; bin capacity is not synced |
-| Broom (`ABroom`) | Sweeps dirt decals | `maintenance.md` (broom trace still open) |
-| Vacuum gun (`AVacuumGun`) | `PullTrash`, cleans decals, can empty bins | `maintenance.md` |
-| Jerry can (`AJerryCan`) | Fuels a car (`SnapToFuelEnterAndFueling`, `SetFuel`) | `fuel.md` |
+| Broom (`ABroom`) | Sweeps dirt decals, nudges loose trash | `maintenance.md`, `tools.md` |
+| Vacuum gun (`AVacuumGun`) | `PullTrash`, cleans decals, empties bins | `maintenance.md`, `tools.md` |
+| Jerry can (`AJerryCan`) | Fuels a car (`SnapToFuelEnterAndFueling`, `SetFuel`) | `fuel.md`, `vehicles.md`, `tools.md` |
 | Hammer (`AHammer`) | Build mode: moves placeables, walls, floors and queue points | building (`building.md`) |
-| Paint brush (`APaintBrush`, `PaintBrush_BP_C`), decal spraying tool (`ADecalSprayingTool`) | Wall paint and painted decals | `maintenance.md` (wall paint, graffiti) |
-| Lock pick (`APicklockBase`, `Picklock_C`) | Lock picking; `Picklock_C:CalcChanceToOpenMask` and `RandomFloatInRange` roll the chance | not mapped; the roll belongs in `rng.md` |
+| Paint brush (`APaintBrush`, `PaintBrush_BP_C`) | Wall paint | `maintenance.md` (wall paint, graffiti) |
+| Airbrush (`ADecalSprayingTool`, `DecalSprayingTool_BP_C`) | Stickers (`ADecalToPaint`) | `tools.md` (airbrush stickers) |
+| Lock pick (`APicklockBase`, `Picklock_C`) | Lock picking; `Picklock_C:CalcChanceToOpenMask` and `RandomFloatInRange` roll the chance | `customers.md` (trunks) |
 | Handheld PC (`AHandheldComputer`), laptop (`ALaptop`) | Open the PC screens | `orders.md` |
 | Communication device, cannon, wrench (`AJunkyardWrench`), guest book (`ARVGuestBook`), tray, rag, plunger (`ASD_Tool_*`), shovel (`AShovel`) | DLC maps and side activities *(hypothesis)* | not mapped |
 
