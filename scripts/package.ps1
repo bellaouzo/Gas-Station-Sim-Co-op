@@ -10,6 +10,9 @@
   GSSCoop\release.txt names the version and main.dll's SHA-256, so the mod knows it is a release
   build; a main.dll copied in later by deploy.ps1 doesn't match it and counts as a dev build.
   Upload the zip to the GitHub release under this name: the in-game updater looks for it.
+  Next to it goes GSSCoop-<version>-symbols.zip: the same GSSCoop.dll with its GSSCoop.pdb and
+  release.txt, for reading crash dumps (docs/CRASHES.md). Keep it, and attach it to the release
+  as its own asset; it never goes in the player zip.
 .EXAMPLE
   .\scripts\package.ps1             # build, then zip
   .\scripts\package.ps1 -NoBuild    # zip the last build
@@ -30,6 +33,8 @@ $dll = Get-ChildItem (Join-Path $root 'build\mod') -Recurse -Filter 'GSSCoop.dll
     Where-Object { $_.DirectoryName -like "*$Config*" } |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $dll) { throw "No built GSSCoop.dll for $Config. Run .\scripts\build.ps1 first." }
+$pdb = Join-Path $dll.DirectoryName 'GSSCoop.pdb'
+if (-not (Test-Path $pdb)) { throw "No GSSCoop.pdb next to $($dll.FullName). Crash dumps can't be read without it." }
 
 $gameWin64 = Join-Path $GameDir 'GSS2\Binaries\Win64'
 $gameUe4ss = Join-Path $gameWin64 'ue4ss'
@@ -40,6 +45,20 @@ if (-not (Test-Path $steamDll)) { throw "steam_api64.dll not found at $steamDll"
 $version = (Select-String -Path (Join-Path $root 'mod\GSSCoop\src\core\Version.h') -Pattern 'k_mod_version\s*=\s*"([^"]+)"' |
     Select-Object -First 1).Matches.Groups[1].Value
 if (-not $OutFile) { $OutFile = Join-Path ([Environment]::GetFolderPath('Desktop')) "GSSCoop-$version.zip" }
+$OutFile = [IO.Path]::GetFullPath($OutFile)
+$symbolsFile = [IO.Path]::ChangeExtension($OutFile, $null).TrimEnd('.') + '-symbols.zip'
+
+function Write-Zip([string] $Path, [object[]] $Entries) {
+    if (Test-Path $Path) { Remove-Item $Path -Force }
+    $zip = [IO.Compression.ZipFile]::Open($Path, 'Create')
+    try {
+        foreach ($entry in $Entries) {
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $entry.Path, $entry.Name) | Out-Null
+        }
+    } finally {
+        $zip.Dispose()
+    }
+}
 
 $stage = Join-Path ([IO.Path]::GetTempPath()) "gsscoop-package-$PID"
 $win64 = Join-Path $stage 'Win64'
@@ -88,22 +107,26 @@ try {
     Copy-Item (Join-Path $root 'mod\GSSCoop\ui\*') (Join-Path $coop 'ui')
     Copy-Item (Join-Path $PSScriptRoot 'collect-logs.ps1') $coop
 
-    if (Test-Path $OutFile) { Remove-Item $OutFile -Force }
     # Compress-Archive on PowerShell 5.1 writes backslashes into entry names, which some tools mishandle
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-    $zip = [IO.Compression.ZipFile]::Open($OutFile, 'Create')
-    try {
-        foreach ($file in Get-ChildItem $win64 -Recurse -File) {
-            $name = $file.FullName.Substring($stage.Length + 1).Replace('\', '/')
-            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $name) | Out-Null
-        }
-    } finally {
-        $zip.Dispose()
+    $files = Get-ChildItem $win64 -Recurse -File | ForEach-Object {
+        @{ Path = $_.FullName; Name = $_.FullName.Substring($stage.Length + 1).Replace('\', '/') }
     }
+    Write-Zip $OutFile $files
+
+    # The PDB matches only this exact build, so it is kept with the DLL it was linked with.
+    $symbols = @(
+        @{ Path = $dll.FullName; Name = 'GSSCoop.dll' },
+        @{ Path = $pdb; Name = 'GSSCoop.pdb' },
+        @{ Path = (Join-Path $coop 'release.txt'); Name = 'release.txt' }
+    )
+    Write-Zip $symbolsFile $symbols
 } finally {
     Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 $size = '{0:N1} MB' -f ((Get-Item $OutFile).Length / 1MB)
+$symbolsSize = '{0:N1} MB' -f ((Get-Item $symbolsFile).Length / 1MB)
 Write-Host "GSSCoop $version ($($dll.LastWriteTime)) with UE4SS zipped to $OutFile ($size)"
+Write-Host "Its GSSCoop.dll and GSSCoop.pdb are in $symbolsFile ($symbolsSize). Keep it and attach it to the release."
 Write-Host 'To install or update: extract it into ...\Gas Station Simulator\GSS2\Binaries\ and replace the files.'

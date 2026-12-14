@@ -108,6 +108,8 @@ Rules that keep it fast:
 
 It writes `Desktop\GSSCoop-<version>.zip`: a `Win64` folder with UE4SS, `steam_api64.dll` and this build, to extract into `GSS2\Binaries`. The version comes from `k_mod_version` in `core/Version.h`.
 
+Next to it, it writes `GSSCoop-<version>-symbols.zip` with the same `GSSCoop.dll`, its `GSSCoop.pdb` and `release.txt`. Crash dumps can only be read with the PDB of the exact build ([CRASHES.md](CRASHES.md)), so keep it. It never goes in the player zip.
+
 The zip's `GSSCoop\release.txt` holds the version and the SHA-256 of `main.dll`. That is how the mod tells a release build from a dev build: when `deploy.ps1` copies another `main.dll` in later, the hash no longer matches and the Co-op tab says "dev build".
 
 To publish it:
@@ -115,6 +117,7 @@ To publish it:
 1. Bump `k_mod_version` (and `CHANGELOG.md`), then run `package.ps1`.
 2. Make a GitHub release tagged `v<version>` (for example `v0.6.0-beta`) and upload the zip under the name `package.ps1` gave it. A pre-release is fine: the updater reads the whole releases list, not `/releases/latest`.
 3. GitHub computes the asset's SHA-256 (the `digest` field) by itself. The updater refuses an asset without one.
+4. Upload `GSSCoop-<version>-symbols.zip` to the same release as a second asset. The updater takes the asset named exactly `GSSCoop-<version>.zip`, so the symbols zip is never downloaded by players.
 
 Players with `AutoUpdate=on` then see the new version on the main menu. The Update button downloads the zip into `%LOCALAPPDATA%\GSS2\Saved\GSSCoop\updates`, checks its size and SHA-256 against the API, and copies only the `Mods\GSSCoop` program files (`dlls\`, `ui\` and loose files such as `collect-logs.ps1`). The old files go to `updates\backup-<old version>\GSSCoop`, and the update takes effect after a restart. A release whose `UE4SS.dll` differs from the player's is not installed from the game; they get it by hand.
 
@@ -124,7 +127,7 @@ To try the updater without a newer release, build with a lower `k_mod_version` (
 
 | Script | What it does |
 |---|---|
-| `collect-logs.ps1` | Zips the UE4SS, GSSCoop and game logs and the newest crash report onto the Desktop. Ships with the mod. |
+| `collect-logs.ps1` | Zips the UE4SS, GSSCoop and game logs, the newest game and UE4SS crash dumps and a `build.txt` naming the installed builds onto the Desktop. Ships with the mod. See [CRASHES.md](CRASHES.md). |
 | `net-override.ps1` | Makes the game's network driver use plain IP instead of EOS P2P, for direct-IP tests. `-Remove` undoes it. Close the game first. |
 | `dump-game.ps1` | Runs the UE4SS dumpers. See [RESEARCH-TOOLS.md](RESEARCH-TOOLS.md). |
 | `new-system.ps1` | Scaffolds the files for a new synced system. See [systems/ADDING.md](systems/ADDING.md). |
@@ -134,4 +137,5 @@ To try the updater without a newer release, build with a lower `k_mod_version` (
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the mod is put together.
 - [CONVENTIONS.md](CONVENTIONS.md): layout, size limits, C++ style and mod practices.
 - [protocol.md](protocol.md): the wire format.
+- [CRASHES.md](CRASHES.md): reading crash reports from players.
 - [systems/ADDING.md](systems/ADDING.md): how to sync a new game system.
