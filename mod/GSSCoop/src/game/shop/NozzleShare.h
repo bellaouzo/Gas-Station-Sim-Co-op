@@ -56,10 +56,13 @@ class NozzleShare final : public SyncSystem
         bool cable_ticked{};
     };
 
+    // A hose kept simulating after its nozzle went back, then left as it was before.
     struct Settling
     {
         RC::Unreal::FWeakObjectPtr cable;
+        RC::Unreal::FWeakObjectPtr pistol;
         double until{};
+        bool ticked{};
     };
 
     void find_pumps(double now);

@@ -27,7 +27,7 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "nozzle";
 // The hose keeps simulating this long after the nozzle is back, so it can hang down again.
-constexpr double k_settle_for = 2.0;
+constexpr double k_settle_for = 3.0;
 
 // FComponentReference, which starts with OtherActor
 struct ComponentRef
@@ -51,6 +51,16 @@ bool ask_bool(UObject* obj, const wchar_t* function, bool fallback)
 {
     FunctionCall call(obj, function);
     return obj && call.invoke() ? call.get<bool>("ReturnValue").value_or(fallback) : fallback;
+}
+
+// The pump's own DisableCableTick timer, left from a local use, can stop the hose while another
+// player holds the nozzle. A stopped hose stays drawn stretched out to where it was last.
+void keep_ticking(UObject* cable)
+{
+    if (cable && !ask_bool(cable, STR("IsComponentTickEnabled"), true))
+    {
+        set_component_tick(cable, true);
+    }
 }
 
 void set_collision(UObject* actor, bool on)
@@ -326,9 +336,9 @@ void NozzleShare::put_back(core::NetId station, double now)
         }
         set_collision(pistol, shown.collision);
     }
-    if (shown.cable.Get() && !shown.cable_ticked)
+    if (shown.cable.Get())
     {
-        m_settling.push_back(Settling{shown.cable, now + k_settle_for});
+        m_settling.push_back(Settling{shown.cable, shown.pistol, now + k_settle_for, shown.cable_ticked});
     }
     log_info(k_system, std::format("the nozzle of {} is back on its pump", name_of(m_entities->actor(station))));
     m_shown.erase(it);
@@ -356,6 +366,7 @@ void NozzleShare::place_shown(double now)
         {
             place_actor(pistol, *pose);
         }
+        keep_ticking(shown.cable.Get());
         ++it;
     }
 }
@@ -363,11 +374,19 @@ void NozzleShare::place_shown(double now)
 void NozzleShare::settle(double now)
 {
     std::erase_if(m_settling, [&](const Settling& s) {
+        UObject* cable = s.cable.Get();
+        if (!cable)
+        {
+            return true;
+        }
         if (now < s.until)
         {
+            keep_ticking(cable);
             return false;
         }
-        if (UObject* cable = s.cable.Get())
+        // A nozzle the local player took meanwhile is the pump's to handle.
+        UObject* pistol = s.pistol.Get();
+        if (!s.ticked && !(live_actor(pistol) && user_of(pistol)))
         {
             set_component_tick(cable, false);
         }
