@@ -368,6 +368,10 @@ void HookRegistry::tick(double now)
     {
         resolve(id, now);
     }
+    if (const std::size_t count = std::exchange(m_hooked_now, 0); count > 0)
+    {
+        log_info("hooks", std::format("hooked {} function(s), {} of {} active", count, active_count(), m_table.size()));
+    }
     if (m_validate.due(now))
     {
         validate(now);
@@ -382,6 +386,7 @@ void HookRegistry::resolve(core::HookId id, double now)
     {
         if (m_table.missing(id, now))
         {
+            entry.reported_missing = true;
             log_warn("hooks", std::format("{}: '{}' not found yet; retrying every 2 s (Blueprint functions appear "
                                           "once their map loads)",
                                           entry.system, entry.path));
@@ -419,7 +424,15 @@ void HookRegistry::resolve(core::HookId id, double now)
                            : entry.overrides ? "native, blockable through ProcessEvent and in Blueprint overrides"
                            : entry.block     ? "native, blockable only through ProcessEvent"
                                              : "native";
-        log_info("hooks", std::format("{}: hooked '{}' ({})", entry.system, entry.path, kind));
+        ++m_hooked_now;
+        // A hook that was reported missing gets its own line, so the log shows it turned up. The rest are
+        // counted in one line a tick.
+        const bool was_missing = std::exchange(entry.reported_missing, false);
+        if (was_missing || log_on(core::LogCat::General))
+        {
+            log(was_missing ? LogLevel::Info : LogLevel::Verbose, "hooks",
+                std::format("{}: hooked '{}' ({})", entry.system, entry.path, kind));
+        }
     }
     else
     {

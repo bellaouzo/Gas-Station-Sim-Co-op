@@ -32,6 +32,10 @@ bool log_on(core::LogCat cat) noexcept;
 // Two instances on one PC share UE4SS.log, and it starts over on every launch, so each instance also
 // writes its own <dir>/gsscoop-<GSSCOOP_ROLE or pid>-<start time>.log. The newest 20 are kept.
 void open_log_file(const std::filesystem::path& dir);
+// The file is written through at once for a warning or an error, and otherwise at most twice a second,
+// when a line is written or this runs. Call it once a frame so the last lines don't wait for the next one.
+void flush_log_if_due() noexcept;
+void flush_log() noexcept;
 
 inline void log_info(std::string_view sub, std::string_view msg)
 {

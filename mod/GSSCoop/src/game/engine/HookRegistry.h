@@ -151,6 +151,7 @@ struct HookEntry
     RC::Unreal::FWeakObjectPtr weak;
     bool native{};
     bool overrides{}; // the block also covers the native's Blueprint overrides
+    bool reported_missing{};
     std::pair<int, int> native_ids{};
     std::map<std::string, ParamSlot, std::less<>> params;
     core::FaultCounter faults;
@@ -250,6 +251,7 @@ class HookRegistry
     double m_now{};
     int m_dispatching{}; // callbacks running; the maps must not change under them
     bool m_detach_pending{};
+    std::size_t m_hooked_now{}; // resolved during this tick
 };
 
 } // namespace gsscoop::game

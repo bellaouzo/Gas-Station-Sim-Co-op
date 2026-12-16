@@ -19,7 +19,8 @@ using core::TransportEvent;
 std::mutex g_init_mutex;
 int g_init_count = 0;
 
-constexpr enet_uint32 k_service_timeout_ms = 5;
+constexpr enet_uint32 k_service_timeout_ms = 1;
+constexpr auto k_error_backoff = std::chrono::milliseconds(5);
 constexpr auto k_shutdown_budget = std::chrono::milliseconds(300);
 // A pulled cable or crashed game is noticed after 5 to 10 s instead of ENet's 30.
 constexpr enet_uint32 k_peer_timeout_min_ms = 5000;
@@ -123,7 +124,7 @@ void EnetTransport::Impl::run()
         if (result < 0)
         {
             // Don't spin on a socket error. A closed port on the target answers with one.
-            std::this_thread::sleep_for(std::chrono::milliseconds(k_service_timeout_ms));
+            std::this_thread::sleep_for(k_error_backoff);
         }
         while (result > 0)
         {

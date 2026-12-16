@@ -314,7 +314,18 @@ std::vector<core::NetId> EntityRegistry::ids_where(std::string_view key,
 
 std::vector<core::NetId> EntityRegistry::ids_of_class(std::wstring_view class_name) const
 {
-    return ids_where("class " + narrow(class_name), [&](UObject* obj) { return is_a(obj, class_name); });
+    // The index key, built without an allocation: this runs several times a second per system.
+    char key[96] = "class ";
+    std::size_t length = 6;
+    if (class_name.size() >= sizeof key - length)
+    {
+        return ids_where("class " + narrow(class_name), [&](UObject* obj) { return is_a(obj, class_name); });
+    }
+    for (const wchar_t ch : class_name)
+    {
+        key[length++] = ch < 128 ? static_cast<char>(ch) : '?';
+    }
+    return ids_where(std::string_view(key, length), [&](UObject* obj) { return is_a(obj, class_name); });
 }
 
 core::NetId EntityRegistry::id_of(UObject* actor) const
@@ -333,7 +344,10 @@ void EntityRegistry::attach(core::NetId id, UObject* actor)
     m_table.bind(id, handle_of(actor));
     m_actors[id] = FWeakObjectPtr(actor);
     m_index.changed();
-    log_verbose("entities", std::format("{} = {}", id, narrow(actor->GetName())));
+    if (log_on(core::LogCat::Entities))
+    {
+        log_verbose("entities", std::format("{} = {}", id, narrow(actor->GetName())));
+    }
 }
 
 void EntityRegistry::tick(double now)

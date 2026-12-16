@@ -1,6 +1,8 @@
 #include "Check.h"
 #include "core/Bytes.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 using namespace gsscoop::core;
@@ -111,5 +113,39 @@ TEST(bytes_string_exactly_255_is_kept)
     const Bytes buf = w.take();
     ByteReader r(buf);
     CHECK_EQ(r.str(), name);
+    CHECK(r.at_end());
+}
+
+TEST(bytes_writer_reserves_up_front)
+{
+    ByteWriter w;
+    for (int i = 0; i < 8; ++i)
+    {
+        w.u64(static_cast<std::uint64_t>(i));
+    }
+    const Bytes small = w.take();
+    CHECK_EQ(small.size(), std::size_t{64});
+    CHECK(small.capacity() >= 64);
+
+    ByteWriter hinted(4096);
+    hinted.u8(1);
+    CHECK(hinted.take().capacity() >= 4096);
+}
+
+TEST(bytes_writer_grows_past_its_hint)
+{
+    ByteWriter w(4);
+    for (std::uint32_t i = 0; i < 100; ++i)
+    {
+        w.u32(i);
+    }
+    const Bytes buf = w.take();
+    CHECK_EQ(buf.size(), std::size_t{400});
+    ByteReader r(buf);
+    for (std::uint32_t i = 0; i < 100; ++i)
+    {
+        CHECK_EQ(r.u32(), i);
+    }
+    CHECK(r.ok());
     CHECK(r.at_end());
 }

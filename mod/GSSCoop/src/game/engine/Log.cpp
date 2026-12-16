@@ -25,6 +25,26 @@ constexpr std::size_t k_logs_kept = 20; // both instances of about ten test runs
 std::atomic<core::LogMask> g_log_mask{core::k_log_none};
 std::mutex g_file_mutex;
 std::ofstream g_file;
+// Both under g_file_mutex.
+bool g_unflushed = false;
+std::chrono::steady_clock::time_point g_flushed_at;
+
+constexpr auto k_flush_every = std::chrono::milliseconds(500);
+
+void flush_locked()
+{
+    g_file.flush();
+    g_unflushed = false;
+    g_flushed_at = std::chrono::steady_clock::now();
+}
+
+void flush_if_due_locked()
+{
+    if (g_unflushed && std::chrono::steady_clock::now() - g_flushed_at >= k_flush_every)
+    {
+        flush_locked();
+    }
+}
 
 const char* level_tag(LogLevel level)
 {
@@ -68,7 +88,15 @@ void write_file(LogLevel level, std::string_view subsystem, std::string_view mes
         return;
     }
     g_file << clock_text() << ' ' << level_tag(level) << '[' << subsystem << "] " << message << '\n';
-    g_file.flush();
+    g_unflushed = true;
+    if (level == LogLevel::Warning || level == LogLevel::Error)
+    {
+        flush_locked();
+    }
+    else
+    {
+        flush_if_due_locked();
+    }
 }
 
 } // namespace
@@ -95,10 +123,37 @@ void open_log_file(const std::filesystem::path& dir)
         g_file << "GSSCoop " << core::k_mod_version << ", protocol " << core::k_protocol_version << ", role "
                << (role.empty() ? "none" : role) << ", pid " << pid << ", started " << date
                << "; the game build follows once Steam is up\n";
-        g_file.flush();
+        flush_locked();
     }
     platform::prune_logs(dir, k_logs_kept);
     log_info("log", "this instance logs to " + path.string());
+}
+
+void flush_log_if_due() noexcept
+{
+    try
+    {
+        std::lock_guard lock(g_file_mutex);
+        flush_if_due_locked();
+    }
+    catch (...)
+    {
+    }
+}
+
+void flush_log() noexcept
+{
+    try
+    {
+        std::lock_guard lock(g_file_mutex);
+        if (g_unflushed)
+        {
+            flush_locked();
+        }
+    }
+    catch (...)
+    {
+    }
 }
 
 std::wstring widen(std::string_view s)
