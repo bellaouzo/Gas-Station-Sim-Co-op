@@ -16,10 +16,12 @@ class TickProfile
 
     static constexpr double k_slow_frame = 0.004;
     static constexpr double k_report_interval = 30.0;
+    // how many parts of the worst frame the slow frame line names
+    static constexpr std::size_t k_parts_shown = 3;
 
     Part add_part(std::string name);
     void add(Part part, double seconds);
-    // What inside the part took the time this frame, shown when the part is the slow frame's worst.
+    // What inside the part took the time this frame, shown when the part is among the slow frame's worst.
     void note(Part part, std::string detail);
     // Ends the frame. When frames were slow, a line about them, at most once per k_report_interval.
     std::optional<std::string> end_frame(double now);
@@ -37,6 +39,9 @@ class TickProfile
         std::string detail;
     };
 
+    // the costliest parts of the frame being ended, as "X in Name (detail), ..."
+    std::string top_parts() const;
+
     std::vector<Row> m_rows;
     std::uint64_t m_frames{};
     std::uint64_t m_slow{};
@@ -44,8 +49,7 @@ class TickProfile
     double m_worst{};
     std::uint64_t m_slow_unreported{};
     double m_worst_unreported{};
-    std::string m_worst_part;
-    double m_worst_part_time{};
+    std::string m_worst_parts;
     double m_next_report{};
 };
 

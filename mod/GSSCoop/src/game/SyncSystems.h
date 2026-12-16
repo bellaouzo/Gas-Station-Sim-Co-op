@@ -294,6 +294,9 @@ class SyncSystems
     core::TickProfile::Part m_part_puppets{};
     core::TickProfile::Part m_part_entities{};
     core::TickProfile::Part m_part_received{};
+    // the received message that took longest to handle this frame, for the slow frame line
+    core::MsgType m_slowest_message{};
+    double m_slowest_message_time{};
     core::TickProfile::Part m_part_sending{};
     core::TickProfile::Part m_part_hooks{};
     core::PerfWindow m_window;

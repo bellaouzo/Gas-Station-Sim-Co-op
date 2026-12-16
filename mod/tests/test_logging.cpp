@@ -102,6 +102,8 @@ TEST(netstats_names_and_sizes)
     CHECK_EQ(msg_type_name(static_cast<std::uint8_t>(MsgType::PiecesSynced)), std::string("PiecesSynced"));
     CHECK_EQ(msg_type_name(static_cast<std::uint8_t>(MsgType::StatAdded)), std::string("StatAdded"));
     CHECK_EQ(msg_type_name(255), std::string("type 255"));
+    CHECK_EQ(msg_type_name(static_cast<std::uint8_t>(MsgType::WashPistol)), std::string("WashPistol"));
+    CHECK_EQ(msg_type_name(static_cast<std::uint8_t>(MsgType::LoanState)), std::string("LoanState"));
     CHECK_EQ(msg_type_name(static_cast<std::uint8_t>(MsgType::FuelProgress)), std::string("FuelProgress"));
     CHECK_EQ(byte_text(512), std::string("512 B"));
     CHECK_EQ(byte_text(1536), std::string("1.5 KB"));

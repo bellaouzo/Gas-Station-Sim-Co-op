@@ -73,3 +73,34 @@ TEST(tick_profile_slow_line_shows_the_worst_part_note)
     CHECK(later->find("in hook callbacks") != std::string::npos);
     CHECK(later->find("Hud:Draw") == std::string::npos);
 }
+
+TEST(tick_profile_slow_line_names_the_three_costliest_parts)
+{
+    TickProfile p;
+    const auto a = p.add_part("a");
+    const auto b = p.add_part("b");
+    const auto c = p.add_part("c");
+    const auto d = p.add_part("d");
+    p.add(a, 0.002);
+    p.add(b, 0.010);
+    p.add(c, 0.001);
+    p.add(d, 0.005);
+    p.note(d, "4.0 ms in WorldChunk");
+    const auto line = p.end_frame(0.0);
+    CHECK(line.has_value());
+    CHECK(line->find("the worst 18.0 ms, 10.0 in b, 5.0 in d (4.0 ms in WorldChunk), 2.0 in a") != std::string::npos);
+    CHECK(line->find("in c") == std::string::npos);
+}
+
+TEST(tick_profile_slow_line_leaves_out_parts_that_took_no_time)
+{
+    TickProfile p;
+    const auto a = p.add_part("a");
+    const auto b = p.add_part("b");
+    p.add(a, 0.006);
+    p.add(b, 0.00001);
+    const auto line = p.end_frame(0.0);
+    CHECK(line.has_value());
+    CHECK(line->find("6.0 in a") != std::string::npos);
+    CHECK(line->find("in b") == std::string::npos);
+}

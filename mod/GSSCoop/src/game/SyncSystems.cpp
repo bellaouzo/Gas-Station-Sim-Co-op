@@ -2,6 +2,7 @@
 
 #include "common/Platform.h"
 #include "core/DumpText.h"
+#include "core/protocol/Protocol.h"
 #include "core/session/NetStats.h"
 #include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
@@ -441,6 +442,12 @@ void SyncSystems::end_frame(double now)
     {
         m_profile.note(m_part_hooks, std::format("{:.1f} ms in {}", hooks.top_seconds * 1000.0, hooks.top));
     }
+    if (m_slowest_message_time >= 0.001)
+    {
+        m_profile.note(m_part_received, std::format("{:.1f} ms in {}", m_slowest_message_time * 1000.0,
+                                                    core::msg_type_name(static_cast<std::uint8_t>(m_slowest_message))));
+    }
+    m_slowest_message_time = 0.0;
     if (const auto slow = m_profile.end_frame(now))
     {
         log_info("perf", *slow);
@@ -465,7 +472,13 @@ bool SyncSystems::apply(core::Session& session, const core::SessionEvent& event,
     bool taken = true;
     if (const auto* r = std::get_if<core::ev::Received>(&event))
     {
+        const double before = platform::now_seconds();
         m_router.route(ctx, ctx.role, r->from, *r->msg);
+        if (const double took = platform::now_seconds() - before; took > m_slowest_message_time)
+        {
+            m_slowest_message_time = took;
+            m_slowest_message = core::type_of(*r->msg);
+        }
     }
     else if (const auto* j = std::get_if<core::ev::RemoteJoined>(&event))
     {

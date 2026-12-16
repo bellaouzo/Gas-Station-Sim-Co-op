@@ -196,6 +196,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/CoopWorld.cpp"
     "${COOP_SRC}/core/session/FetchTimers.cpp"
     "${COOP_SRC}/core/session/IntroState.cpp"
+    "${COOP_SRC}/core/session/MsgNames.cpp"
     "${COOP_SRC}/core/session/NetStats.cpp"
     "${COOP_SRC}/core/session/NetWindow.cpp"
     "${COOP_SRC}/core/session/Outbox.cpp"

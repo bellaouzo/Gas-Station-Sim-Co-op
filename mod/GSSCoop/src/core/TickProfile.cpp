@@ -37,19 +37,44 @@ void TickProfile::note(Part part, std::string detail)
     }
 }
 
+std::string TickProfile::top_parts() const
+{
+    std::vector<const Row*> rows;
+    for (const Row& row : m_rows)
+    {
+        if (row.frame > 0.0)
+        {
+            rows.push_back(&row);
+        }
+    }
+    const std::size_t shown = std::min(rows.size(), k_parts_shown);
+    std::partial_sort(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(shown), rows.end(),
+                      [](const Row* a, const Row* b) { return a->frame > b->frame; });
+    std::string out;
+    for (std::size_t i = 0; i < shown; ++i)
+    {
+        // A part under a tenth of a millisecond says nothing about a slow frame.
+        if (i > 0 && rows[i]->frame < 0.0001)
+        {
+            break;
+        }
+        out += std::format("{}{:.1f} in {}", i == 0 ? "" : ", ", ms(rows[i]->frame), rows[i]->name);
+        if (!rows[i]->detail.empty())
+        {
+            out += " (" + rows[i]->detail + ")";
+        }
+    }
+    return out;
+}
+
 std::optional<std::string> TickProfile::end_frame(double now)
 {
     double frame = 0.0;
-    const Row* top = nullptr;
     for (Row& row : m_rows)
     {
         frame += row.frame;
         row.total += row.frame;
         row.worst = std::max(row.worst, row.frame);
-        if (!top || row.frame > top->frame)
-        {
-            top = &row;
-        }
     }
     ++m_frames;
     m_total += frame;
@@ -61,12 +86,7 @@ std::optional<std::string> TickProfile::end_frame(double now)
         if (frame > m_worst_unreported)
         {
             m_worst_unreported = frame;
-            m_worst_part = top ? top->name : std::string{};
-            if (top && !top->detail.empty())
-            {
-                m_worst_part += " (" + top->detail + ")";
-            }
-            m_worst_part_time = top ? top->frame : 0.0;
+            m_worst_parts = top_parts();
         }
     }
     for (Row& row : m_rows)
@@ -78,10 +98,8 @@ std::optional<std::string> TickProfile::end_frame(double now)
     {
         return std::nullopt;
     }
-    std::string line =
-        std::format("{} frame(s) spent {:.0f} ms or more in the mod; the worst {:.1f} ms, {:.1f} of it "
-                    "in {}",
-                    m_slow_unreported, ms(k_slow_frame), ms(m_worst_unreported), ms(m_worst_part_time), m_worst_part);
+    std::string line = std::format("{} frame(s) spent {:.0f} ms or more in the mod; the worst {:.1f} ms, {}",
+                                   m_slow_unreported, ms(k_slow_frame), ms(m_worst_unreported), m_worst_parts);
     m_slow_unreported = 0;
     m_worst_unreported = 0.0;
     m_next_report = now + k_report_interval;
@@ -124,8 +142,8 @@ void TickProfile::reset()
         row.detail.clear();
     }
     m_frames = m_slow = m_slow_unreported = 0;
-    m_total = m_worst = m_worst_unreported = m_worst_part_time = m_next_report = 0.0;
-    m_worst_part.clear();
+    m_total = m_worst = m_worst_unreported = m_next_report = 0.0;
+    m_worst_parts.clear();
 }
 
 } // namespace gsscoop::core
