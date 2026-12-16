@@ -2,6 +2,7 @@
 // Little-endian binary writer/reader for the wire protocol (docs/protocol.md).
 #include "Types.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -13,6 +14,9 @@ namespace gsscoop::core
 class ByteWriter
 {
   public:
+    // Most messages are under 64 bytes; a caller that knows better passes its own size.
+    explicit ByteWriter(std::size_t size_hint = 64) { m_buf.reserve(size_hint); }
+
     void u8(std::uint8_t v);
     void u16(std::uint16_t v);
     void u32(std::uint32_t v);

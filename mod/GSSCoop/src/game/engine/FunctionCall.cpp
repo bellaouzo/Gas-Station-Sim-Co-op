@@ -2,12 +2,15 @@
 
 #include "Log.h"
 
+#include <functional>
+#include <unordered_map>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -46,21 +49,28 @@ struct CacheKeyView
     std::wstring_view name;
 };
 
-struct CacheKeyLess
+struct CacheKeyHash
+{
+    using is_transparent = void;
+
+    template <class K> std::size_t operator()(const K& key) const
+    {
+        const std::size_t owner = std::hash<const UStruct*>{}(key.owner);
+        return owner ^ (std::hash<std::wstring_view>{}(key.name) + 0x9e3779b97f4a7c15ull + (owner << 6) + (owner >> 2));
+    }
+};
+
+struct CacheKeyEqual
 {
     using is_transparent = void;
 
     template <class A, class B> bool operator()(const A& a, const B& b) const
     {
-        if (a.owner != b.owner)
-        {
-            return std::less<const UStruct*>{}(a.owner, b.owner);
-        }
-        return std::wstring_view(a.name) < std::wstring_view(b.name);
+        return a.owner == b.owner && std::wstring_view(a.name) == std::wstring_view(b.name);
     }
 };
 
-std::map<CacheKey, std::shared_ptr<ResolvedFunction>, CacheKeyLess> g_cache;
+std::unordered_map<CacheKey, std::shared_ptr<ResolvedFunction>, CacheKeyHash, CacheKeyEqual> g_cache;
 
 // Where GetFunctionByNameInChain searches: the object itself when it is a struct, else its class.
 UStruct* function_owner(UObject* self)
@@ -136,8 +146,39 @@ FunctionCall::FunctionCall(UObject* self, const wchar_t* function_name) : m_self
     m_function = m_resolved->function;
     if (m_function)
     {
-        m_parms.assign(m_resolved->parms_size, 0);
+        m_parms_size = m_resolved->parms_size;
+        if (m_parms_size > k_inline_parms)
+        {
+            m_heap = std::make_unique<std::uint8_t[]>(m_parms_size);
+        }
+        else
+        {
+            std::memset(m_inline.data(), 0, m_parms_size);
+        }
     }
+}
+
+FunctionCall::FunctionCall(FunctionCall&& other) noexcept
+{
+    *this = std::move(other);
+}
+
+FunctionCall& FunctionCall::operator=(FunctionCall&& other) noexcept
+{
+    if (this != &other)
+    {
+        m_self = other.m_self;
+        m_resolved = std::move(other.m_resolved);
+        m_function = std::exchange(other.m_function, nullptr);
+        m_parms_size = std::exchange(other.m_parms_size, 0);
+        m_heap = std::move(other.m_heap);
+        if (!m_heap)
+        {
+            std::memcpy(m_inline.data(), other.m_inline.data(), m_parms_size);
+        }
+        m_strings = std::move(other.m_strings);
+    }
+    return *this;
 }
 
 void FunctionCall::clear_cache()
@@ -159,11 +200,11 @@ void* FunctionCall::slot(std::string_view param, std::size_t size) const
     }
     const ResolvedFunction::ParamSlot& found = it->second;
     if (found.offset < 0 || static_cast<std::size_t>(found.size) != size ||
-        static_cast<std::size_t>(found.offset) + size > m_parms.size())
+        static_cast<std::size_t>(found.offset) + size > m_parms_size)
     {
         return nullptr;
     }
-    return m_parms.data() + found.offset;
+    return parms() + found.offset;
 }
 
 bool FunctionCall::set_string(std::string_view param, std::wstring_view text)
@@ -198,7 +239,7 @@ bool FunctionCall::invoke()
     {
         return false;
     }
-    m_self->ProcessEvent(m_function, m_parms.empty() ? nullptr : m_parms.data());
+    m_self->ProcessEvent(m_function, m_parms_size == 0 ? nullptr : parms());
     return true;
 }
 

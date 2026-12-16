@@ -2,7 +2,10 @@
 
 #include "common/Platform.h"
 #include "Log.h"
+#include "Prop.h"
 
+#include <algorithm>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
@@ -33,7 +36,7 @@ struct Roots
     double until{};
 };
 
-std::unordered_map<std::wstring, Roots> g_roots;
+std::unordered_map<std::wstring, Roots, WideNameHash, std::equal_to<>> g_roots;
 
 bool hash_tables()
 {
@@ -41,8 +44,8 @@ bool hash_tables()
 }
 
 // The objects of a class and its subclasses, read under the table lock and checked after it, the way
-// UE4SS's own hash searcher does.
-template <class Fn> void for_each_of_class(UClass* cls, Fn&& fn)
+// UE4SS's own hash searcher does. fn returns true to stop; so does this.
+template <class Fn> bool for_each_of_class(UClass* cls, Fn&& fn)
 {
     std::vector<FUObjectItem*> items;
     {
@@ -58,11 +61,12 @@ template <class Fn> void for_each_of_class(UClass* cls, Fn&& fn)
     for (FUObjectItem* item : items)
     {
         UObject* obj = item ? item->GetUObject() : nullptr;
-        if (obj && !item->IsUnreachable())
+        if (obj && !item->IsUnreachable() && fn(obj))
         {
-            fn(obj);
+            return true;
         }
     }
+    return false;
 }
 
 // Classes with this short name, minus any that another one already covers as its parent. The name hash
@@ -108,7 +112,12 @@ std::vector<FWeakObjectPtr> root_classes(const FName& name)
 const std::vector<FWeakObjectPtr>& cached_roots(std::wstring_view class_name)
 {
     const double now = platform::now_seconds();
-    Roots& entry = g_roots[std::wstring(class_name)];
+    auto it = g_roots.find(class_name);
+    if (it == g_roots.end())
+    {
+        it = g_roots.emplace(std::wstring(class_name), Roots{}).first;
+    }
+    Roots& entry = it->second;
     bool stale = now >= entry.until;
     for (const auto& weak : entry.classes)
     {
@@ -121,6 +130,12 @@ const std::vector<FWeakObjectPtr>& cached_roots(std::wstring_view class_name)
         entry.until = now + (entry.classes.empty() ? k_keep_missing : k_keep_found);
     }
     return entry.classes;
+}
+
+// right after a map change the old world's object can still be listed first
+bool usable_first(UObject* obj)
+{
+    return !obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill);
 }
 
 } // namespace
@@ -175,6 +190,7 @@ void find_all_of(std::wstring_view class_name, std::vector<UObject*>& out)
                 {
                     out.push_back(obj);
                 }
+                return false;
             });
         }
     }
@@ -182,17 +198,29 @@ void find_all_of(std::wstring_view class_name, std::vector<UObject*>& out)
 
 UObject* find_first_of(std::wstring_view class_name)
 {
-    std::vector<UObject*> found;
-    find_all_of(class_name, found);
-    for (UObject* obj : found)
+    if (!hash_tables())
     {
-        // right after a map change the old world's object can still be listed first
-        if (!obj->IsUnreachable() && !obj->HasAnyInternalFlags(EInternalObjectFlags::PendingKill))
+        std::vector<UObject*> found;
+        find_all_of(class_name, found);
+        const auto it = std::find_if(found.begin(), found.end(), usable_first);
+        return it == found.end() ? nullptr : *it;
+    }
+    UObject* first = nullptr;
+    for (const auto& weak : cached_roots(class_name))
+    {
+        auto* cls = static_cast<UClass*>(weak.Get());
+        if (cls && for_each_of_class(cls, [&](UObject* obj) {
+                if (UObjectGlobals::IsValidObjectForFindXOf(obj) && usable_first(obj))
+                {
+                    first = obj;
+                }
+                return first != nullptr;
+            }))
         {
-            return obj;
+            break;
         }
     }
-    return nullptr;
+    return first;
 }
 
 void clear_lookup_cache()
