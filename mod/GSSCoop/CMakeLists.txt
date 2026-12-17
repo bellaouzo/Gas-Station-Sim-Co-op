@@ -582,7 +582,7 @@ foreach(_coop_target ${TARGET} ${TARGET}Fast)
         <Unreal/UObject.hpp>
         <Unreal/UObjectGlobals.hpp>
         <Unreal/FWeakObjectPtr.hpp>
-        <Unreal/UClass.hpp>
+        <Unreal/CoreUObject/UObject/Class.hpp>
         <Unreal/NameTypes.hpp>
         <algorithm>
         <cstdint>

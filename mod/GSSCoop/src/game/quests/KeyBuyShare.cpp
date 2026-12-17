@@ -8,7 +8,7 @@
 #include "game/Notices.h"
 
 #include <format>
-#include <Unreal/UClass.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UObject.hpp>
 #include <utility>
 

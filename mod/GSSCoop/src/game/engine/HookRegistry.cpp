@@ -13,7 +13,6 @@
 #include <Unreal/FFrame.hpp>
 #include <Unreal/Hooks/Hooks.hpp>
 #include <Unreal/NameTypes.hpp>
-#include <Unreal/UFunction.hpp>
 #include <Unreal/UFunctionStructs.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>

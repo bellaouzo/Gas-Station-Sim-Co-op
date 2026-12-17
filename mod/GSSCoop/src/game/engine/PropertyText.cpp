@@ -8,8 +8,6 @@
 #include <Unreal/FFrame.hpp>
 #include <Unreal/FOutputDevice.hpp>
 #include <Unreal/NameTypes.hpp>
-#include <Unreal/UClass.hpp>
-#include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game

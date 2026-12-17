@@ -1,0 +1,108 @@
+#pragma once
+// Samples of the messages for customers, vehicles, workers and visitors.
+#include "core/protocol/Protocol.h"
+
+#include <vector>
+
+namespace gsscoop::test
+{
+
+inline std::vector<core::Message> customer_samples()
+{
+    using namespace core;
+    const Vec3 pos{-1500.5f, 20.25f, 98.f};
+    const Rot3 rot{-5.f, 271.5f, 0.125f};
+    return {
+        CustomerSpawnMsg{5,
+                         6,
+                         "/Game/C.C_C",
+                         "/Game/V.V_C",
+                         {1, 2, 3},
+                         {0, 90, 0},
+                         {4, 5, 6},
+                         {0, 180, 0},
+                         {PaintColor{"Color", 1, 0.5f, 0.25f, 0.75f}},
+                         {PaintScalar{"Dirt", 0.25f}},
+                         2},
+        CustomerSpawnMsg{7, k_no_entity, "/Game/C.C_C", "", {}, {}, {}, {}},
+        CustomerGoneMsg{6},
+        VehicleStateMsg{8, k_vehicle_parked | k_vehicle_hood_open},
+        VehicleStateMsg{9, 0},
+        AiTransformsMsg{9, 12.5, {AiPose{5, {1, 2, 3}, {0, 90, 0}}, AiPose{6, {4, 5, 6}, {0, 180, 0}}}},
+        AiTransformsMsg{10, 13.0, {}},
+        AiTransformsMsg{11, 13.5, {AiPose{7, {1, 2, 3}, {0, 0, 0}, k_pose_hidden | k_pose_movement_mask}}},
+        AiSnapMsg{12, 14.0, {AiPose{5, {-4000, 2, 3}, {0, 90, 0}}, AiPose{6, {4, 5, 6}, {2, 180, -1}, k_pose_hidden}}},
+        CustomerAnimMsg{7, CustomerAnimKind::Action, 3},
+        CustomerAnimMsg{7, CustomerAnimKind::Dialog, -1},
+        CustomerMoodMsg{7, 1, -5, 5, true, 3, "SHOP_CUSTOMER_SERVED"},
+        CustomerMoodMsg{8, -1, 0, 0, false, 0, ""},
+        CustomerMontageMsg{7, "CharacterMesh0", "/Game/Anims/Enter.Enter", 1.5f, 0.25f},
+        CustomerTaskMsg{7, "GoToCash_C", 40, 3, 2, 45.5f, true},
+        CustomerTaskMsg{8, "Wander_C", k_no_entity, k_no_player, 0, 0.f},
+        CheckoutBasketMsg{40, 7, {BasketItem{"/Game/Items/Soda.Soda_C", 2}, BasketItem{"/Game/Items/Oil.Oil_C", 1}}},
+        CheckoutResultMsg{40, 7, 1, 23.75f, 8.5f},
+        GameEventsMsg{{RunningEvent{"/Game/Events/Event_SandstormSpawn.Event_SandstormSpawn_C",
+                                    EventClock{12, 14, 30, 0.6f}, EventClock{12, 16, 5, 0.7f}}}},
+        GameEventsMsg{{}},
+        RuinStateMsg{{12, 13, 40}},
+        RuinStateMsg{{}},
+        DennisSpawnMsg{88, "/Game/Blueprints/AICharacters/CrazyChilds/Customer_Denis.Customer_Denis_C", pos, rot},
+        DennisGoneMsg{88},
+        DennisSoundMsg{88, "/Game/Audio/VoiceOver/Dennis/Laughter/DennisLaughter_Cue.DennisLaughter_Cue", false, true},
+        ElvisSpawnMsg{89, "/Game/Blueprints/AICharacters/ElvisNew.ElvisNew_C", pos, rot},
+        ElvisGoneMsg{89},
+        ThiefLootMsg{{ThiefItem{"Cola", "/Game/UI/Icons/Cola.Cola", 12}, ThiefItem{"Chips", "", 3}}},
+        TrunkLootMsg{14,
+                     2,
+                     3,
+                     1,
+                     4,
+                     true,
+                     false,
+                     8.09f,
+                     {TrunkItem{"/Game/Blueprints/Items/Food/Chips.Chips_C", 2}},
+                     {TrunkItem{"/Game/Blueprints/Collectibles/Cards/Card_07.Card_07_C", 1}}},
+        TrunkLootMsg{15, -1, 0, 0, 0, false, true, 0.f, {}, {}},
+        GarageCarMsg{61, 9, k_garage_on_lift | k_garage_lifted, {0, 3, 7, 0}},
+        GarageCarMsg{62, k_no_entity, k_garage_fixed, {}},
+        GarageCarGoneMsg{61},
+        VehiclePoseMsg{3, 12, 40, 7.25, k_drive_moving | k_drive_full, Vec3{1200.f, -300.f, 45.f},
+                       Rot3{2.f, 95.f, -1.f}, 80.f, 120.f, 1.f, -0.5f, 37.5f, 12.f},
+        VehiclePoseMsg{1, 12, 41, 8.0, 0, Vec3{1250.f, -300.f, 45.f}, Rot3{}, 0.f, 0.f, 0.f, 0.f, 37.f, 0.f},
+        DuneStageMsg{63, 2},
+        DuneStageMsg{64, 0},
+        VehicleFuelMsg{12, 37.5f, 100.f},
+        VehicleFuelMsg{12, 0.f, 0.f},
+        VehicleFuelDeltaMsg{12, -0.25f},
+        VehicleFuelDeltaMsg{12, 20.f},
+        RideSeatsMsg{{RideSeat{12, 0, 2}, RideSeat{12, 1, 3}}},
+        RideSeatsMsg{},
+        CarWashStateMsg{42.5f, 100.f, 9},
+        CarWashUsedMsg{1.25f, 0.5f},
+        CarWashCarMsg{pos, 12, k_wash_automatic, 35, 0.2f, 0.4f, 0.6f, 1.f, 0.35f},
+        CarWashCarMsg{pos, k_no_entity, 0, 0},
+        CarWashProgressMsg{12, 45},
+        CarWashStrokesMsg{12, 1.5f, {WashStroke{{{0.25f, 0.75f}, {0.5f, 0.5f}}}}},
+        WashPistolMsg{2, 7, 41, 3.75, k_pistol_held | k_pistol_firing, 3, pos, rot},
+        WashPistolMsg{1, 7, 42, 4.0, 0, 0, {}, {}},
+        WorkerSpawnMsg{31, "/Game/Blueprints/AICharacters/Employers/Employee_Test.Employee_Test_C", "Employee_Test_C_4",
+                       2, true, pos, rot},
+        WorkerSpawnMsg{32, "/Game/Blueprints/AICharacters/Employers/Employee_Other.Employee_Other_C", "",
+                       k_no_roster_index, false, pos, rot},
+        WorkerGoneMsg{31},
+        WorkerEnergyMsg{31, 640, 12},
+        WorkerEnergyMsg{32, 0},
+        WorkerRosterMsg{
+            {WorkerPlan{31,
+                        1,
+                        true,
+                        0,
+                        42.5f,
+                        {WorkerJob{1, true, "/Game/Blueprints/AI/Humans/Employees/Employee_Cash.Employee_Cash_C"},
+                         WorkerJob{k_job_none, false, ""}}},
+             WorkerPlan{32, 0, false, 1, 0.f, {}}}},
+        WorkerRosterMsg{},
+    };
+}
+
+} // namespace gsscoop::test

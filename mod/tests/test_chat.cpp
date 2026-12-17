@@ -152,13 +152,13 @@ TEST(chat_roster_reports_joins_and_leaves)
 {
     ChatRoster roster;
     CHECK(roster.update({}).empty());
-    CHECK(roster.update(Players{{1, "Host"}, {2, "Joel"}}).empty());
-    auto changes = roster.update(Players{{1, "Host"}, {2, "Joel"}, {3, "Sam"}});
+    CHECK(roster.update(Players{{PlayerId{1}, "Host"}, {PlayerId{2}, "Joel"}}).empty());
+    auto changes = roster.update(Players{{PlayerId{1}, "Host"}, {PlayerId{2}, "Joel"}, {PlayerId{3}, "Sam"}});
     CHECK(changes.size() == 1 && changes[0].id == 3 && changes[0].joined && changes[0].name == "Sam");
-    changes = roster.update(Players{{1, "Host"}, {3, "Sam"}});
+    changes = roster.update(Players{{PlayerId{1}, "Host"}, {PlayerId{3}, "Sam"}});
     CHECK(changes.size() == 1 && changes[0].id == 2 && !changes[0].joined && changes[0].name == "Joel");
     roster.clear();
-    CHECK(roster.update(Players{{1, "Host"}}).empty());
+    CHECK(roster.update(Players{{PlayerId{1}, "Host"}}).empty());
 }
 
 TEST(chat_messages_check_their_text)

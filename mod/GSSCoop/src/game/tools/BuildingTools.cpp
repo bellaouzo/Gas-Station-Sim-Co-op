@@ -13,9 +13,9 @@
 #include <format>
 #include <iterator>
 #include <optional>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/Engine/UDataTable.hpp>
 #include <Unreal/NameTypes.hpp>
-#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game

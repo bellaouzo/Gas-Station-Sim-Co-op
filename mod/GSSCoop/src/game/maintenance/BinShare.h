@@ -97,6 +97,7 @@ class BinShare final : public SyncSystem
     std::size_t m_emptied{};
     std::size_t m_named{static_cast<std::size_t>(-1)};
     bool m_warned_unnamed{};
+    std::optional<double> m_unnamed_since;
 };
 
 } // namespace gsscoop::game

@@ -7,8 +7,8 @@
 #include "game/maintenance/Graffiti.h"
 
 #include <format>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FWeakObjectPtr.hpp>
-#include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
 #include <utility>
 

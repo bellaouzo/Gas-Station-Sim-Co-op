@@ -6,7 +6,6 @@
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/FFrame.hpp>
-#include <Unreal/UFunction.hpp>
 
 namespace gsstracer
 {

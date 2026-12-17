@@ -8,8 +8,7 @@
 #include <map>
 #include <string>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
-#include <Unreal/FProperty.hpp>
-#include <Unreal/UFunction.hpp>
+#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 
 namespace gsscoop::game
 {

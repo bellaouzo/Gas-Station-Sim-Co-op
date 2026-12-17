@@ -11,9 +11,9 @@
 #include "MapUnlocks.h"
 
 #include <format>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FMemory.hpp>
 #include <Unreal/NameTypes.hpp>
-#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 

@@ -16,7 +16,7 @@ function Test-CoopLogLines([string[]] $Lines) {
         if ($line -match " error \[\w+\] .* the game's layout changed: " -or $line -match ' warning \[layout\] ') {
             Add-Result 'FAIL' "layout: $line"
         }
-        elseif ($line -match " warning \[hooks\] [\w-]+: '([^']+)' not found yet") { $pending[$Matches[1]] = $i }
+        elseif ($line -match " \[hooks\] [\w-]+: '([^']+)' not found yet") { $pending[$Matches[1]] = $i }
         elseif ($line -match " \[hooks\] [\w-]+: hooked '([^']+)'") { $pending.Remove($Matches[1]) }
         elseif ($line -match ' error \[hooks\] ') { Add-Result 'FAIL' "hooks: $line" }
         elseif ($line -match ' hook pending \[[\w-]+\] (/Script/\S+)') {

@@ -2,7 +2,7 @@
 // Host and client Sessions over a fake transport, delivered in memory.
 #include "Check.h"
 #include "core/session/Session.h"
-#include "StubTransport.h"
+#include "SessionNode.h"
 
 #include <algorithm>
 #include <memory>
@@ -12,55 +12,6 @@
 
 namespace gsscoop::test
 {
-
-using namespace gsscoop::core;
-
-using Kind = TransportEvent::Kind;
-
-struct Sent
-{
-    PeerId peer;
-    Bytes data;
-    Channel channel;
-};
-
-class FakeTransport final : public StubTransport
-{
-  public:
-    void send(PeerId peer, Bytes data, Channel channel) override { sent.push_back({peer, std::move(data), channel}); }
-    void disconnect(PeerId peer) override { disconnects.push_back(peer); }
-
-    std::vector<Sent> sent;
-    std::vector<PeerId> disconnects;
-};
-
-struct Node
-{
-    Node(Role role, std::string name, std::string map, GameIdentity identity = SessionConfig{}.identity,
-         std::string room = {}, std::uint64_t rejoin_token = 0)
-        : session(transport,
-                  SessionConfig{role, std::move(name), std::move(identity), false, std::move(room), rejoin_token})
-    {
-        session.set_map(std::move(map));
-    }
-
-    Node(SessionConfig config, std::string map) : session(transport, std::move(config))
-    {
-        session.set_map(std::move(map));
-    }
-
-    void collect()
-    {
-        for (auto& e : session.take_events())
-        {
-            events.push_back(std::move(e));
-        }
-    }
-
-    FakeTransport transport;
-    Session session;
-    std::vector<SessionEvent> events;
-};
 
 inline constexpr PeerId k_host_peer = 1;    // how every client's transport names the host
 inline constexpr PeerId k_first_peer = 100; // clients are 100, 101, ... on the host side
@@ -234,19 +185,6 @@ class Loopback
     std::vector<std::unique_ptr<Node>> m_clients;
     std::vector<bool> m_open;
 };
-
-template <class T> std::vector<T> events_of(const std::vector<SessionEvent>& events)
-{
-    std::vector<T> out;
-    for (const auto& e : events)
-    {
-        if (const auto* t = std::get_if<T>(&e))
-        {
-            out.push_back(*t);
-        }
-    }
-    return out;
-}
 
 template <class M> struct Got
 {

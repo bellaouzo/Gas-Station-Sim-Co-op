@@ -12,7 +12,7 @@
 
 #include <format>
 #include <string_view>
-#include <Unreal/UFunction.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UObject.hpp>
 #include <utility>
 

@@ -261,13 +261,11 @@ TEST(player_records_file_skips_what_it_cannot_read)
 
 TEST(player_tool_menu_slot_matches_the_spawn_tool_switch)
 {
-    CHECK(tool_menu_slot(k_can) == std::optional<std::uint8_t>(7));
-    CHECK(tool_menu_slot("Broom_BP_C") == std::optional<std::uint8_t>(1));
-    CHECK(tool_menu_slot("/Game/Blueprints/KeyItems/BigTrashBag_BP.BigTrashBag_BP_C") ==
-          std::optional<std::uint8_t>(3));
-    CHECK(tool_menu_slot("/Game/Blueprints/KeyItems/Picklock.Picklock_C") == std::optional<std::uint8_t>(5));
-    CHECK(tool_menu_slot("/DLC006_CarJunkyard/Blueprints/Wrench/BP_Wrench.BP_Wrench_C") ==
-          std::optional<std::uint8_t>(15));
+    CHECK(tool_menu_slot(k_can) == 7);
+    CHECK(tool_menu_slot("Broom_BP_C") == 1);
+    CHECK(tool_menu_slot("/Game/Blueprints/KeyItems/BigTrashBag_BP.BigTrashBag_BP_C") == 3);
+    CHECK(tool_menu_slot("/Game/Blueprints/KeyItems/Picklock.Picklock_C") == 5);
+    CHECK(tool_menu_slot("/DLC006_CarJunkyard/Blueprints/Wrench/BP_Wrench.BP_Wrench_C") == 15);
     CHECK(!tool_menu_slot("/Game/Items/Cola.Cola_C"));
     CHECK(!tool_menu_slot(""));
 }

@@ -149,7 +149,7 @@ It fails on layout errors and `[layout]` warnings, `[hooks]` errors, native (`/S
 | `error [<system>] <feature> is off, the game's layout changed: <problems>` | A `LayoutTable` doesn't match. That feature is off for the session. |
 | problems: `<Class> has no <Prop>`, `<Class>.<Prop> is <n> bytes, expected <m>`, `<Class>.<Prop> entries are 0x<n> bytes, expected 0x<m>`, `<Struct>.<Field> is at 0x<a> with <n> bytes, expected 0x<b> with <m>`, `<Class>.<Prop> is not an array`, `class /Script/GSS2.<Class> is gone` | What changed, one per property. |
 | `warning [layout] <problem>; reads of it are skipped` | A property read outside the tables doesn't match. The reads return nothing. |
-| `warning [hooks] <system>: '<path>' not found yet; retrying every 2 s ...` | Normal in the menu for Blueprint functions. Still there after a save has loaded means the function is gone. |
+| `[hooks] <system>: '<path>' not found yet; retrying every 2 s ...` | Normal in the menu for Blueprint functions. Still there after a save has loaded means the function is gone. A native (`/Script/`) function is a `warning`: those are always loaded. |
 | `hooks: N active, M pending, K unsupported`, then `hook pending [<system>] <path>` (Shift+F6) | Any `pending` with a save loaded is a hook that no longer resolves. |
 | `error [hooks] <system>: '<path>' has no parameter '<name>'` or `parameter '<name>' is N bytes, read as M` | A hooked function's parameters changed. |
 | `[carwash] found ApplyBrushWashes by its bytes at base + 0x<rva>; watching it` | The car wash hook is in. |

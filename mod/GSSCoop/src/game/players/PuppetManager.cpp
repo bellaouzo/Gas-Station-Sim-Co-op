@@ -16,9 +16,8 @@
 #include <format>
 #include <iterator>
 #include <Unreal/AActor.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FHitResult.hpp>
-#include <Unreal/UClass.hpp>
-#include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <Unreal/World.hpp>

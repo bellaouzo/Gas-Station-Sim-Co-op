@@ -10,9 +10,9 @@
 #include "GarageParts.h"
 
 #include <algorithm>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FMemory.hpp>
 #include <Unreal/FWeakObjectPtr.hpp>
-#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 

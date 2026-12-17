@@ -7,7 +7,7 @@
 
 #include <algorithm>
 #include <format>
-#include <Unreal/UFunction.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <utility>
 
 namespace gsscoop::game

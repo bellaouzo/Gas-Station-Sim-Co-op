@@ -12,8 +12,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
-#include <Unreal/FProperty.hpp>
-#include <Unreal/UFunction.hpp>
+#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 #include <vector>
