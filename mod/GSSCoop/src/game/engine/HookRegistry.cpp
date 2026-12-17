@@ -12,7 +12,6 @@
 #include <Unreal/FFrame.hpp>
 #include <Unreal/Hooks/Hooks.hpp>
 #include <Unreal/NameTypes.hpp>
-#include <Unreal/UFunction.hpp>
 #include <Unreal/UFunctionStructs.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -387,9 +386,11 @@ void HookRegistry::resolve(core::HookId id, double now)
         if (m_table.missing(id, now))
         {
             entry.reported_missing = true;
-            log_warn("hooks", std::format("{}: '{}' not found yet; retrying every 2 s (Blueprint functions appear "
-                                          "once their map loads)",
-                                          entry.system, entry.path));
+            // Native classes are always loaded, so only a missing native function is a problem.
+            log(entry.path.starts_with("/Script/") ? LogLevel::Warning : LogLevel::Info, "hooks",
+                std::format("{}: '{}' not found yet; retrying every 2 s (Blueprint functions appear once their map "
+                            "loads)",
+                            entry.system, entry.path));
         }
         return;
     }

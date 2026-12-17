@@ -141,7 +141,8 @@ void HostTools::record(ToolResult& result, const std::string& id)
     }
     else
     {
-        log_warn("tools", std::format("{} failed: {}", id, result.text));
+        // The row says why in the tab, and most of these are a target that isn't on this map.
+        log_info("tools", std::format("{} failed: {}", id, result.text));
         m_log.add(clock_now(), "Could not do that: " + result.text);
     }
 }
