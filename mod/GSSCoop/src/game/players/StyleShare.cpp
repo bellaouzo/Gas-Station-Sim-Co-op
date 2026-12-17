@@ -59,6 +59,12 @@ void StyleShare::stop()
 
 core::StyleChoiceMsg StyleShare::own_choice()
 {
+    if (m_choice && m_choice_colour == m_config.colour && m_choice_body == m_config.character)
+    {
+        return *m_choice;
+    }
+    m_choice_colour = m_config.colour;
+    m_choice_body = m_config.character;
     const auto colour = core::colour_from_name(m_config.colour);
     if (!colour && m_warned_colour != m_config.colour)
     {
@@ -73,7 +79,8 @@ core::StyleChoiceMsg StyleShare::own_choice()
         log_warn(k_system,
                  std::format("[Player] Character={} is not a character GSSCoop knows; using Auto", m_config.character));
     }
-    return {colour.value_or(core::k_style_auto), body.value_or(core::k_style_auto)};
+    m_choice = core::StyleChoiceMsg{colour.value_or(core::k_style_auto), body.value_or(core::k_style_auto)};
+    return *m_choice;
 }
 
 void StyleShare::update(RC::Unreal::UWorld*, RC::Unreal::UObject*, double)

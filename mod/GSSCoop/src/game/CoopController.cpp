@@ -2,7 +2,6 @@
 
 #include "common/Ini.h"
 #include "common/Platform.h"
-#include "core/GameBuild.h"
 #include "core/session/PlayerRecord.h"
 #include "core/session/SessionPump.h"
 #include "core/sync/Authority.h"
@@ -162,7 +161,7 @@ void CoopController::tick()
     {
         send_local_pose(now);
         m_pause.set_active(m_config.no_pause_in_session);
-        m_pause.tick(m_local.world(now), m_local.pawn(now));
+        m_pause.tick(m_local.world(now), m_local.pawn(now), now);
         m_sync.update(m_local.world(now), m_local.character(now), now);
         m_sync.tick(*m_session, now);
         for (auto& notice : m_sync.take_notices())
@@ -175,6 +174,16 @@ void CoopController::tick()
         m_transport->flush();
     }
     warn_send_failures(now);
+}
+
+void CoopController::after_tick()
+{
+    if (m_quitting || !m_session || !m_transport)
+    {
+        return;
+    }
+    m_sync.flush_queued(*m_session);
+    m_transport->flush();
 }
 
 void CoopController::check_join_deadline(double now)
@@ -274,6 +283,7 @@ bool CoopController::begin_session(core::Role role, core::Transport* transport, 
     m_session->set_map(map);
     m_session_map = map;
     m_send.reset();
+    m_pose_stream.reset();
     m_join_deadline = now + m_net.connect_timeout_seconds() + k_handshake_grace;
     if (role == core::Role::Host)
     {
@@ -383,6 +393,10 @@ void CoopController::pump_network(double now)
         try
         {
             m_ui.on_event(event, m_session->role() == core::Role::Host, now);
+            if (std::holds_alternative<core::ev::RemoteJoined>(event))
+            {
+                m_pose_stream.reset(); // a new player has no pose of ours yet
+            }
             if (!m_sync.apply(*m_session, event, now))
             {
                 apply(event, now);
@@ -614,78 +628,6 @@ void CoopController::handle_commands(double now)
     }
 }
 
-void CoopController::update_ui(double now)
-{
-    using Mode = core::UiState::Mode;
-    SessionView view;
-    auto& status = view.status;
-    status.kind = m_net.using_steam() ? core::UiState::TransportKind::Steam : core::UiState::TransportKind::Enet;
-    status.target = m_join_label;
-    if (m_session)
-    {
-        const bool host = m_session->role() == core::Role::Host;
-        status.mode = host ? Mode::Hosting : (m_session->active() ? Mode::Connected : Mode::Joining);
-        status.room_code = host ? m_host_code : std::string{};
-        view.players = m_session->players();
-        view.name_tags = m_sync.name_tags();
-        view.markers = m_sync.markers(now);
-        view.chat = m_sync.chat().lines(now);
-        view.chat_open = m_sync.chat().box_open();
-    }
-    else if (now < m_end_notice_until)
-    {
-        status.mode = Mode::Ended;
-        status.reason = m_end_notice;
-    }
-    if (m_world_join.busy())
-    {
-        const auto progress = m_world_join.progress(now);
-        status.mode = Mode::Joining;
-        status.stage = progress.stage;
-        status.progress = progress.fraction;
-        status.received = progress.received;
-        status.total = progress.total;
-        status.wait_seconds = progress.wait_seconds;
-    }
-    else if (m_lobby_wait && !m_session)
-    {
-        status.mode = Mode::Joining;
-        status.stage = core::UiState::JoinStage::FindingRoom;
-        status.target = m_lobby_wait->target;
-    }
-    view.steam_available = m_net.steam_available();
-    view.can_invite = m_net.can_invite();
-    view.version = core::version_line(m_update, false);
-    m_ui.update(view, now);
-    m_menu.set_status(with_update_line(m_ui.menu_line(now)));
-    if (!m_ui.panel_due(now))
-    {
-        return;
-    }
-    UiSnapshot settings;
-    settings.player_name = m_config.player_name;
-    settings.colour = m_config.colour;
-    settings.character = m_config.character;
-    settings.join_address = m_config.join_address;
-    settings.room_code = m_config.room_code;
-    settings.transport = m_config.transport;
-    const auto& id = m_net.identity();
-    settings.versions =
-        std::format("mod {}, protocol {}, game build {}", core::version_label(m_update), core::k_protocol_version,
-                    id.game_build ? std::to_string(id.game_build) : std::string("unknown"));
-    settings.build_warning = core::untested_build_note(id.game_build);
-    fill_net_stats(settings);
-    fill_update(settings);
-    for (const auto& info : platform::key_actions())
-    {
-        settings.keys.push_back({info.label, platform::key_name(m_keys.binds()[info.action]),
-                                 platform::key_clash(m_keys.binds(), info.action)});
-    }
-    settings.capturing_key = m_keys.capturing() ? static_cast<int>(*m_keys.capturing()) : -1;
-    settings.keys_note = m_keys.note();
-    m_ui.publish(view, std::move(settings), now);
-}
-
 void CoopController::send_local_pose(double now)
 {
     if (!m_config.sync_players || m_send.waiting(now) || !m_session->active())
@@ -693,9 +635,15 @@ void CoopController::send_local_pose(double now)
         return;
     }
     m_send.wait(now);
-    if (const auto pose = m_local.sample(now))
+    const auto pose = m_local.sample(now);
+    if (!pose)
     {
-        m_session->send_local_pose(*pose, now);
+        return;
+    }
+    const auto sends = m_pose_stream.offer(*pose, now);
+    for (std::size_t i = 0; i < sends.count; ++i)
+    {
+        m_session->send_local_pose(sends.items[i].pose, sends.items[i].time);
     }
 }
 

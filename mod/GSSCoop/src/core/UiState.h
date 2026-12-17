@@ -71,6 +71,8 @@ class UiState
         int wait_seconds{};                // HostIntro: about how long, 0 if unknown
         std::string reason;                // ended
         std::string room_code;             // hosting with a code
+
+        bool operator==(const Status&) const = default;
     };
 
     // The status bar's pieces. Empty strings are left out.
@@ -103,6 +105,7 @@ class UiState
     StatusView status_view() const;
     MenuLine menu_line(double now) const;
     Mode mode() const { return m_status.mode; }
+    const Status& status() const { return m_status; }
 
     void toast(std::string text, double now, ToastKind kind = ToastKind::Info);
     std::vector<ToastView> visible_toasts(double now) const;

@@ -32,19 +32,22 @@ bool pause_menu_open(UObject* pawn)
 void PauseGuard::install(HookRegistry& hooks)
 {
     hooks.post("/Script/GSS2.GSSPlayerCharacter:SetPauseMenu", "pause", [this](HookCall& call) {
+        m_menu_open = call.get<UObject*>("NewPauseMenu").value_or(nullptr) != nullptr;
         if (m_active)
         {
-            unpause(call.self(), call.get<UObject*>("NewPauseMenu").value_or(nullptr) != nullptr);
+            unpause(call.self(), m_menu_open);
         }
     });
 }
 
-void PauseGuard::tick(UWorld* world, UObject* pawn)
+void PauseGuard::tick(UWorld* world, UObject* pawn, double now)
 {
-    if (m_active && world && pawn)
+    if (!m_active || !world || !pawn || (!m_menu_open && !m_poll.due(now)))
     {
-        unpause(pawn, pause_menu_open(pawn));
+        return;
     }
+    m_menu_open = pause_menu_open(pawn);
+    unpause(pawn, m_menu_open);
 }
 
 void PauseGuard::unpause(UObject* context, bool menu_open)

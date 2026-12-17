@@ -57,6 +57,10 @@ class StyleShare final : public SyncSystem
     bool m_dirty{};                             // host: the book changed since it was last settled
     std::string m_warned_colour;
     std::string m_warned_body;
+    // The choice parsed from these [Player] values, so the names are only read again when they change.
+    std::optional<core::StyleChoiceMsg> m_choice;
+    std::string m_choice_colour;
+    std::string m_choice_body;
 };
 
 } // namespace gsscoop::game

@@ -29,6 +29,7 @@ enum class Role
 
 inline constexpr double k_hello_timeout = 5.0;
 inline constexpr double k_world_stall_timeout = 20.0;
+inline constexpr double k_ping_interval = 0.5; // seconds between ping readings for players()
 
 struct SessionConfig
 {
@@ -172,8 +173,10 @@ class Session
     void send_to_host_unreliable(MessageRef msg);
     std::vector<SessionEvent> take_events();
 
-    // sorted by id, ourselves included; empty on a client before Welcome
-    std::vector<PlayerView> players() const;
+    // Sorted by id, ourselves included; empty on a client before Welcome. Kept until the players change
+    // or tick() says the pings are due, since a ping asks the transport. Copy it to keep it past the
+    // next call that changes the session.
+    const std::vector<PlayerView>& players() const;
     // True for this player and for every other one in the session now.
     bool has_player(PlayerId id) const;
     // host only: Reject{Kicked}, drop the peer and tell everyone it left. Also clears a held slot.
@@ -263,6 +266,9 @@ class Session
     std::uint64_t m_failures_before{};
     RejoinTable m_rejoin; // host only
     double m_now{};       // host: from the last tick
+    double m_next_ping{};
+    mutable std::vector<PlayerView> m_players;
+    mutable bool m_players_stale{true};
     std::mt19937_64 m_rng{std::random_device{}()};
 };
 

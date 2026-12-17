@@ -2,7 +2,9 @@
 
 #include "core/protocol/SessionMessages.h"
 
+#include <algorithm>
 #include <format>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -26,6 +28,13 @@ std::string dlc_text(const core::ev::DlcMismatch& e, bool is_host)
         return std::format("{} has {} DLC you don't; its content won't sync", who, theirs.size());
     }
     return std::format("{} is missing {} of your DLC; its content won't sync", who, mine.size());
+}
+
+bool same_players(std::span<const core::PlayerView> a, const std::vector<core::PlayerView>& b)
+{
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const core::PlayerView& x, const core::PlayerView& y) {
+        return x.id == y.id && x.ping_ms == y.ping_ms && x.is_local == y.is_local && x.name == y.name;
+    });
 }
 
 } // namespace
@@ -112,31 +121,36 @@ void SessionUi::on_event(const core::SessionEvent& event, bool is_host, double n
         event);
 }
 
-void SessionUi::update(const SessionView& view, double now)
+void SessionUi::update(SessionView&& view, double now)
 {
+    // The frame is kept and only the parts that changed are written; positions and fades change every tick.
+    OverlayFrame& frame = m_overlay.frame();
     const bool active = view.status.mode != core::UiState::Mode::Off;
-    core::UiState::Status status = view.status;
-    status.players = active ? static_cast<int>(view.players.size()) : 0;
-    m_state.set_status(std::move(status));
-    m_state.set_players(view.players);
-    for (const auto& p : view.players)
+    view.status.players = active ? static_cast<int>(view.players.size()) : 0;
+    if (!(view.status == m_state.status()))
     {
-        m_names[p.id] = p.name;
+        m_state.set_status(std::move(view.status));
+        frame.status = active ? m_state.status_view() : core::UiState::StatusView{};
     }
-
-    OverlayFrame frame;
-    if (active)
+    if (!same_players(view.players, m_state.players()))
     {
-        frame.status = m_state.status_view();
+        frame.players.assign(view.players.begin(), view.players.end());
+        m_state.set_players(frame.players);
+        for (const auto& p : frame.players)
+        {
+            m_names[p.id] = p.name;
+        }
     }
     frame.toasts = m_state.visible_toasts(now);
-    frame.players = view.players;
-    frame.name_tags = view.name_tags;
-    frame.markers = view.markers;
-    frame.chat = view.chat;
+    frame.name_tags = std::move(view.name_tags);
+    frame.markers = std::move(view.markers);
+    frame.chat = std::move(view.chat);
     frame.chat_open = view.chat_open;
-    frame.version = view.version;
-    m_overlay.set_frame(std::move(frame));
+    if (frame.version != view.version)
+    {
+        frame.version = view.version;
+    }
+    m_overlay.frame_set();
 }
 
 bool SessionUi::panel_due(double now)
@@ -151,17 +165,15 @@ bool SessionUi::panel_due(double now)
     return m_panel.due(now);
 }
 
-void SessionUi::publish(const SessionView& view, UiSnapshot settings, double now)
+void SessionUi::publish(UiSnapshot settings, double now)
 {
-    const bool active = view.status.mode != core::UiState::Mode::Off;
+    using Mode = core::UiState::Mode;
     UiSnapshot snap = std::move(settings);
     snap.status_line = m_state.status_line();
-    snap.mode = view.status.mode;
-    snap.in_session = active && view.status.mode != core::UiState::Mode::Ended;
-    snap.is_host = view.status.mode == core::UiState::Mode::Hosting;
-    snap.steam_available = view.steam_available;
-    snap.can_invite = view.can_invite;
-    snap.players = view.players;
+    snap.mode = m_state.mode();
+    snap.in_session = snap.mode != Mode::Off && snap.mode != Mode::Ended;
+    snap.is_host = snap.mode == Mode::Hosting;
+    snap.players = m_state.players();
     snap.toasts = m_state.toast_texts(now);
     m_bridge.publish(std::move(snap));
 }

@@ -35,7 +35,19 @@ class TextSizeCache
 
   private:
     using Key = std::pair<std::string, float>;
-    using Map = std::map<Key, TextSize, std::less<>>;
+    using KeyView = std::pair<std::string_view, float>;
+    // Lets find() look a text up without copying it into a key.
+    struct KeyLess
+    {
+        using is_transparent = void;
+
+        template <class A, class B> bool operator()(const A& a, const B& b) const
+        {
+            const std::string_view x = a.first, y = b.first;
+            return x != y ? x < y : a.second < b.second;
+        }
+    };
+    using Map = std::map<Key, TextSize, KeyLess>;
 
     void drop(double now, bool restart);
 
