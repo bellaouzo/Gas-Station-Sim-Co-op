@@ -21,7 +21,9 @@ class UClass;
 namespace gsscoop::game
 {
 
+class ArrayLayout;
 class EntityRegistry;
+struct LayoutTable;
 
 // Shelf contents owned by the host (docs/systems/shop.md). Customers still run on every machine, so
 // clients report every change on their shelves as a delta; the host applies it and broadcasts the count.
@@ -81,6 +83,10 @@ class ShelfShare final : public SyncSystem
     void forget_removed(SyncContext& ctx);
     // returns the shelves it read, so the poll in the same tick can skip them
     std::set<core::NetId> apply_pending(SyncContext& ctx, EntityRegistry& entities, bool all);
+
+    // AShelf.Products, and the table start() checks before anything is read through it.
+    static const ArrayLayout k_products;
+    static const LayoutTable k_layout;
 
     // Host counts wait in it for the client's shelf to resolve, or for a product class to load.
     core::StockReplica m_stock;

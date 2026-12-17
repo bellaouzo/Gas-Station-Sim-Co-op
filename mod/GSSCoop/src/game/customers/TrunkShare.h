@@ -80,6 +80,8 @@ class TrunkShare final : public SyncSystem
     // Host: something just changed this trunk, or is about to; it is read on the next tick.
     void touch(core::NetId vehicle);
     bool read_due(core::NetId vehicle);
+    // One trunk's contents as a line for the log.
+    static std::string describe(const core::TrunkLootMsg& t);
 
     core::ActionReply on_loot(core::PlayerId from, core::NetId vehicle);     // host
     core::ActionReply on_level_loot(core::PlayerId from, core::NetId trunk); // host

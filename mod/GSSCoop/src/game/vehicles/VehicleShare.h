@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <map>
 #include <set>
+#include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
@@ -68,6 +69,8 @@ class VehicleShare final : public SyncSystem
     void hold(RC::Unreal::UObject* vehicle, core::NetId id);
     void release(core::NetId id);
     void seat_drivers();
+    // The vehicle's name for the log.
+    static std::string name_of(RC::Unreal::UObject* vehicle);
 
     const StationLocks& m_lock_table;
     PuppetManager& m_puppets;

@@ -98,6 +98,8 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     RC::Unreal::UObject* host_actor(core::NetId id, bool customer) const;
     // Host: everything kept for a customer or car that is gone.
     void forget(core::NetId id);
+    // The text after the last dot of a class path, for the log.
+    static std::string short_name(const std::string& path);
 
     core::CustomerRoster m_roster;
     core::CustomerTasks m_tasks;

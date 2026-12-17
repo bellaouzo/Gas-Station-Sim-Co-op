@@ -247,11 +247,13 @@ add_library(${TARGET} SHARED
     src/game/customers/CustomerHits.cpp
     src/game/customers/CustomerMoods.cpp
     src/game/customers/CustomerShare.cpp
+    src/game/customers/CustomerShareHost.cpp
     src/game/customers/CustomerTaskRead.cpp
     src/game/customers/LevelTrunks.cpp
     src/game/customers/QueueNotifications.cpp
     src/game/customers/TrunkContents.cpp
     src/game/customers/TrunkShare.cpp
+    src/game/customers/TrunkShareHost.cpp
     src/game/customers/VehicleStateShare.cpp
     src/game/customers/WorkerFreeze.cpp
     src/game/customers/WorkerPlanApply.cpp
@@ -260,6 +262,7 @@ add_library(${TARGET} SHARED
     src/game/customers/WorkerPlans.cpp
     src/game/customers/WorkerRead.cpp
     src/game/customers/WorkerShare.cpp
+    src/game/customers/WorkerShareClient.cpp
     src/game/customers/WorkerStats.cpp
     src/game/customers/WorkerWidgets.cpp
 
@@ -421,9 +424,11 @@ add_library(${TARGET} SHARED
     src/game/shop/LotteryMachine.cpp
     src/game/shop/LotteryShare.cpp
     src/game/shop/NozzleShare.cpp
+    src/game/shop/ShelfReads.cpp
     src/game/shop/ShelfShare.cpp
     src/game/shop/StationLocks.cpp
     src/game/shop/TankerHose.cpp
+    src/game/shop/TankerHoseClient.cpp
     src/game/shop/TankerMarkers.cpp
     src/game/shop/WarehouseShare.cpp
 
@@ -437,6 +442,7 @@ add_library(${TARGET} SHARED
     src/game/shop/checkout/CheckoutHost.cpp
     src/game/shop/checkout/CheckoutWatch.cpp
     src/game/shop/checkout/FuelClient.cpp
+    src/game/shop/checkout/FuelClientHooks.cpp
     src/game/shop/checkout/RegisterTotalsShare.cpp
     src/game/shop/checkout/RemoteCheckout.cpp
     src/game/shop/checkout/StagedCustomer.cpp
@@ -525,6 +531,7 @@ add_library(${TARGET} SHARED
     src/game/vehicles/VehicleEffects.cpp
     src/game/vehicles/VehicleFuelShare.cpp
     src/game/vehicles/VehicleShare.cpp
+    src/game/vehicles/VehicleShown.cpp
     src/game/vehicles/WheelAnim.cpp
 )
 
