@@ -482,18 +482,25 @@ add_library(${TARGET} SHARED
 
     src/game/ui/CoopKeys.cpp
     src/game/ui/CoopPanel.cpp
+    src/game/ui/CoopPanelDetails.cpp
     src/game/ui/HostToolsPanel.cpp
     src/game/ui/HostToolsSide.cpp
     src/game/ui/HostToolsStyle.cpp
     src/game/ui/KeysMenu.cpp
     src/game/ui/LookMenu.cpp
+    src/game/ui/MainMenuBuild.cpp
     src/game/ui/MainMenuButtons.cpp
+    src/game/ui/MainMenuGameStart.cpp
+    src/game/ui/MenuPanels.cpp
     src/game/ui/MenuStyle.cpp
+    src/game/ui/MenuStyleParts.cpp
+    src/game/ui/MenuWidgetText.cpp
     src/game/ui/MenuWidgets.cpp
     src/game/ui/PauseGuard.cpp
     src/game/ui/SessionUi.cpp
     src/game/ui/VersionLabel.cpp
     src/game/ui/WorldsMenu.cpp
+    src/game/ui/WorldsMenuBuild.cpp
 
     src/game/ui/chat/ChatBox.cpp
     src/game/ui/chat/ChatShare.cpp
