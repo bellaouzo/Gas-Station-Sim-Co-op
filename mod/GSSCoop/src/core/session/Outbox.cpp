@@ -60,10 +60,7 @@ void Outbox::flush(Session& session)
     struct Emptied
     {
         std::vector<Entry>& batch;
-        ~Emptied()
-        {
-            batch.clear();
-        }
+        ~Emptied() { batch.clear(); }
     } emptied{m_sending};
     for (const auto& e : m_sending)
     {
