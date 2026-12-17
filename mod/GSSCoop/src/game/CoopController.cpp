@@ -1,9 +1,7 @@
 #include "CoopController.h"
 
-#include "common/Ini.h"
 #include "common/Platform.h"
 #include "core/session/PlayerRecord.h"
-#include "core/session/SessionPump.h"
 #include "core/sync/Authority.h"
 #include "core/Version.h"
 #include "game/engine/FunctionCall.h"
@@ -209,60 +207,6 @@ void CoopController::request_action(core::ActionId action, core::NetId entity, c
     m_sync.request_action(m_session.get(), action, entity, std::move(args), std::move(done), platform::now_seconds());
 }
 
-void CoopController::handle_keys(double now)
-{
-    using platform::KeyAction;
-    auto actions = m_keys.tick(now);
-    if (m_sync.chat().box_open())
-    {
-        actions.clear(); // the keys are being typed into the chat box
-    }
-    for (const auto action : actions)
-    {
-        switch (action)
-        {
-        case KeyAction::Host:
-            m_host_requested = true;
-            break;
-        case KeyAction::Join:
-            m_join_requested = true;
-            break;
-        case KeyAction::WriteState:
-            m_dump_requested = true;
-            break;
-        case KeyAction::PlayerList:
-            break;
-        case KeyAction::Mark:
-            m_sync.request_marker();
-            break;
-        case KeyAction::Chat:
-            m_sync.chat().request_open(m_keys.binds()[KeyAction::Chat]);
-            break;
-        }
-    }
-    m_ui.set_list_key(m_keys.binds()[KeyAction::PlayerList]);
-}
-
-void CoopController::handle_requests(double now)
-{
-    if (m_dump_requested.exchange(false))
-    {
-        dump_state(now);
-    }
-    const bool host = m_host_requested.exchange(false);
-    const bool join = m_join_requested.exchange(false);
-    if (!host && !join)
-    {
-        return;
-    }
-    if (m_world_join.busy() || m_session)
-    {
-        leave("left by key press", now);
-        return;
-    }
-    start(host ? core::Role::Host : core::Role::Client, now);
-}
-
 bool CoopController::begin_session(core::Role role, core::Transport* transport, const std::string& error,
                                    const std::string& room, double now)
 {
@@ -387,93 +331,6 @@ void CoopController::on_load_map(std::wstring_view map)
     m_left_host_world = false;
 }
 
-void CoopController::pump_network(double now)
-{
-    core::pump_session(*m_session, m_transport->poll(), [&](const core::SessionEvent& event) {
-        // A throw here would drop every event polled after this one, reliable messages included.
-        try
-        {
-            m_ui.on_event(event, m_session->role() == core::Role::Host, now);
-            if (std::holds_alternative<core::ev::RemoteJoined>(event))
-            {
-                m_pose_stream.reset(); // a new player has no pose of ours yet
-            }
-            if (!m_sync.apply(*m_session, event, now))
-            {
-                apply(event, now);
-            }
-        }
-        catch (...)
-        {
-            if (const auto report = m_event_faults.failed(now); report.log)
-            {
-                log_error("session", std::format("a network event failed and was skipped: {}",
-                                                 core::fault_text(core::current_error(), report)));
-            }
-        }
-        return m_session != nullptr; // apply() may have ended the session
-    });
-}
-
-void CoopController::apply(const core::SessionEvent& event, double now)
-{
-    std::visit(
-        [&](const auto& e) {
-            using T = std::decay_t<decltype(e)>;
-            if constexpr (std::is_same_v<T, core::ev::Welcomed>)
-            {
-                log_info("session", std::format("joined {} as player {}", host_address(), e.your_id));
-                on_welcomed(e, now);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::Rejected>)
-            {
-                log_error("session",
-                          std::format("host refused: {} ({})", core::reject_reason_text(e.reason), e.message));
-                leave_host(std::format("refused by the host: {}", refusal_text(e)), m_session->active(), now);
-                note_version_reject(e.reason, now);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::VersionRefused>)
-            {
-                on_version_refused(e, now);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::BuildRefused>)
-            {
-                log_warn("session", std::format("refused {}: different game version (their game build {}, ours {})",
-                                                e.name, e.joiner_build, e.host_build));
-            }
-            else if constexpr (std::is_same_v<T, core::ev::WorldRequested>)
-            {
-                serve_world(e.peer, e.name, now);
-            }
-            else if constexpr (std::is_same_v<T, core::ev::DlcMismatch>)
-            {
-                log_warn("session",
-                         std::format("{} has a different DLC set ({} only on the host, {} only on the client)", e.name,
-                                     e.only_host.size(), e.only_client.size()));
-            }
-            else if constexpr (std::is_same_v<T, core::ev::Truncated>)
-            {
-                log_warn("net", std::format("message type {} had a name or list too long to send and was cut short; "
-                                            "the other side gets an incomplete copy",
-                                            static_cast<int>(e.type)));
-            }
-            else if constexpr (std::is_same_v<T, core::ev::Ended>)
-            {
-                if (!e.reached_host)
-                {
-                    log_error("session",
-                              m_net.using_steam()
-                                  ? std::string("could not reach the host over Steam (is the host still in game?)")
-                                  : std::format("could not reach the host at {} (wrong IP? host not hosting yet? "
-                                                "firewall blocking UDP {}?)",
-                                                host_address(), m_config.port));
-                }
-                on_session_ended(e, now);
-            }
-        },
-        event);
-}
-
 void CoopController::leave_host(const std::string& reason, bool joined, double now, bool keep_rejoin)
 {
     stop(reason, core::LeaveReason::Stopped, keep_rejoin);
@@ -518,115 +375,6 @@ void CoopController::return_to_menu(bool joined, double now)
     }
     log_error("session", "could not open the main menu; leave to it yourself, nothing here will be saved");
     m_ui.toast("Return to the main menu: this world is the host's and won't be saved", now, core::ToastKind::Error);
-}
-
-void CoopController::handle_commands(double now)
-{
-    const auto save = [&](const wchar_t* section, const wchar_t* key, const std::string& value) {
-        if (!platform::ini_write(m_config.path, section, key, value))
-        {
-            log_warn("config", "could not save " + narrow(key) + " to GSSCoop.ini");
-        }
-    };
-    for (auto& command : m_ui.bridge().take_commands())
-    {
-        std::visit(
-            [&](auto& c) {
-                using T = std::decay_t<decltype(c)>;
-                if constexpr (std::is_same_v<T, cmd::Host>)
-                {
-                    if (!m_session)
-                    {
-                        start(core::Role::Host, now, c.by_code);
-                    }
-                }
-                else if constexpr (std::is_same_v<T, cmd::JoinCode>)
-                {
-                    join_by_code(c.code, now);
-                }
-                else if constexpr (std::is_same_v<T, cmd::Join>)
-                {
-                    if (!m_session && !find_hosting_friend(now))
-                    {
-                        start(core::Role::Client, now);
-                    }
-                }
-                else if constexpr (std::is_same_v<T, cmd::Leave>)
-                {
-                    leave("left from the co-op tab", now);
-                }
-                else if constexpr (std::is_same_v<T, cmd::Invite>)
-                {
-                    m_net.invite();
-                }
-                else if constexpr (std::is_same_v<T, cmd::Kick>)
-                {
-                    if (m_session && m_session->kick(c.id))
-                    {
-                        log_info("session", std::format("kicked player {}", c.id));
-                    }
-                }
-                else if constexpr (std::is_same_v<T, cmd::SetName>)
-                {
-                    m_config.player_name = c.name;
-                    save(L"Player", L"Name", c.name);
-                }
-                else if constexpr (std::is_same_v<T, cmd::SetColour>)
-                {
-                    m_config.colour = c.name;
-                    save(L"Player", L"Colour", c.name);
-                }
-                else if constexpr (std::is_same_v<T, cmd::SetCharacter>)
-                {
-                    m_config.character = c.name;
-                    save(L"Player", L"Character", c.name);
-                }
-                else if constexpr (std::is_same_v<T, cmd::SetJoinAddress>)
-                {
-                    m_config.join_address = c.address;
-                    save(L"Connection", L"HostAddress", c.address);
-                }
-                else if constexpr (std::is_same_v<T, cmd::SetRoomCode>)
-                {
-                    m_config.room_code = c.code;
-                    save(L"Connection", L"RoomCode", c.code);
-                }
-                else if constexpr (std::is_same_v<T, cmd::SetTransport>)
-                {
-                    m_config.transport = c.kind;
-                    m_net.set_pref(transport_pref(c.kind));
-                    save(L"Connection", L"Method", c.kind);
-                }
-                else if constexpr (std::is_same_v<T, cmd::OpenLogs>)
-                {
-                    platform::open_folder(m_config.path.parent_path().parent_path());
-                }
-                else if constexpr (std::is_same_v<T, cmd::DumpState>)
-                {
-                    dump_state(now);
-                }
-                else if constexpr (std::is_same_v<T, cmd::CaptureKey>)
-                {
-                    if (c.action >= 0 && c.action < static_cast<int>(platform::k_key_action_count))
-                    {
-                        m_keys.start_capture(static_cast<platform::KeyAction>(c.action), now);
-                    }
-                }
-                else if constexpr (std::is_same_v<T, cmd::CancelCapture>)
-                {
-                    m_keys.cancel_capture();
-                }
-                else if constexpr (std::is_same_v<T, cmd::ResetKeys>)
-                {
-                    m_keys.reset_defaults();
-                }
-                else if constexpr (std::is_same_v<T, cmd::InstallUpdate>)
-                {
-                    install_update();
-                }
-            },
-            command);
-    }
 }
 
 void CoopController::send_local_pose(double now)

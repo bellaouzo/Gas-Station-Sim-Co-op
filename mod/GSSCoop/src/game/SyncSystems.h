@@ -8,16 +8,10 @@
 #include "core/session/NetWindow.h"
 #include "core/session/Session.h"
 #include "core/TickProfile.h"
+#include "game/building/BuildingParts.h"
 #include "game/building/BuildingShare.h"
 #include "game/building/DecalDesignShare.h"
 #include "game/building/PlacementShare.h"
-#include "game/building/PlayerDecalShare.h"
-#include "game/building/QueuePointShare.h"
-#include "game/building/RegisterStyleShare.h"
-#include "game/building/RoofFloorShare.h"
-#include "game/building/ToggleShare.h"
-#include "game/building/WallPaintShare.h"
-#include "game/building/WallSwapShare.h"
 #include "game/customers/ClientAuthority.h"
 #include "game/customers/CustomerHits.h"
 #include "game/customers/CustomerMoods.h"
@@ -25,24 +19,12 @@
 #include "game/customers/QueueNotifications.h"
 #include "game/customers/TrunkShare.h"
 #include "game/customers/VehicleStateShare.h"
-#include "game/customers/WorkerFreeze.h"
-#include "game/customers/WorkerPlans.h"
-#include "game/customers/WorkerShare.h"
-#include "game/customers/WorkerStats.h"
-#include "game/economy/BankLoanShare.h"
-#include "game/economy/ChartShare.h"
-#include "game/economy/ClockShare.h"
-#include "game/economy/LoanBikerShare.h"
-#include "game/economy/LoanShare.h"
+#include "game/customers/WorkerSystems.h"
+#include "game/economy/EconomySystems.h"
 #include "game/economy/MoneyPopups.h"
-#include "game/economy/MoneyShare.h"
 #include "game/economy/PopularityShare.h"
-#include "game/economy/StatsShare.h"
 #include "game/engine/EntityRegistry.h"
-#include "game/events/DennisShare.h"
-#include "game/events/ElvisShare.h"
-#include "game/events/EventShare.h"
-#include "game/events/ThiefShare.h"
+#include "game/events/EventSystems.h"
 #include "game/items/CollectibleShare.h"
 #include "game/items/ItemShare.h"
 #include "game/items/ToolCarry.h"
@@ -62,12 +44,8 @@
 #include "game/players/MarkerShare.h"
 #include "game/players/PuppetManager.h"
 #include "game/players/StyleShare.h"
-#include "game/quests/ChallengeShare.h"
-#include "game/quests/KeyBuyShare.h"
-#include "game/quests/KeyPickupShare.h"
 #include "game/quests/MailShare.h"
-#include "game/quests/QuestShare.h"
-#include "game/quests/UnlockShare.h"
+#include "game/quests/QuestSystems.h"
 #include "game/session/DesyncCheck.h"
 #include "game/session/PlayerRecords.h"
 #include "game/shop/checkout/CheckoutWatch.h"
@@ -86,14 +64,11 @@
 #include "game/shop/StationLocks.h"
 #include "game/shop/TankerHose.h"
 #include "game/shop/WarehouseShare.h"
-#include "game/story/StoryShare.h"
 #include "game/ui/chat/ChatShare.h"
-#include "game/vehicles/DuneShare.h"
-#include "game/vehicles/RideShare.h"
-#include "game/vehicles/VehicleFuelShare.h"
-#include "game/vehicles/VehicleShare.h"
+#include "game/vehicles/VehicleSystems.h"
 #include "platform/Config.h"
 #include "PlayerActions.h"
+#include "SyncEntry.h"
 #include "SyncSystem.h"
 
 #include <cstdint>
@@ -177,23 +152,10 @@ class SyncSystems
     void dump_state(const core::Session* session, double now) const;
 
   private:
-    using Gate = bool (*)(const platform::Config&);
+    using Entry = SyncEntry;
 
-    // A system that throws this many frames in a row is left out for the rest of the session.
-    static constexpr std::uint32_t k_fault_limit = 300;
-
-    struct Entry
-    {
-        SyncSystem* system;
-        Gate on;               // started only while this is true
-        bool always_installed; // hooks installed even while switched off
-        core::TickProfile::Part part{};
-        std::string name;
-        core::FaultCounter update_faults{k_fault_limit};
-        core::FaultCounter tick_faults{k_fault_limit};
-        bool off{}; // no update or tick until the next session; its hooks and messages still run
-    };
-
+    // "class gsscoop::game::ShelfShare" as "ShelfShare"
+    static std::string system_name(const SyncSystem& system);
     SyncContext context(const core::Session& session, double now);
     void switch_off(Entry& e, const std::string& why);
     void route_fault(core::MsgType type, const std::string& owner);
@@ -209,13 +171,7 @@ class SyncSystems
     EntityRegistry m_entities;
     PuppetManager m_puppets;
     PlayerActions m_actions;
-    MoneyShare m_money;
-    LoanShare m_loan{m_actions, m_notices};
-    BankLoanShare m_bank_loan{m_actions, m_notices};
-    LoanBikerShare m_loan_biker;
-    StatsShare m_stats;
-    ChartShare m_charts;
-    ClockShare m_clock;
+    EconomySystems m_economy{m_actions, m_notices};
     ShelfShare m_shelves;
     WarehouseShare m_warehouse;
     FuelTankShare m_fuel_tank;
@@ -224,10 +180,7 @@ class SyncSystems
     StationLocks m_locks;
     NozzleShare m_nozzles{m_locks};
     WashPistolShare m_wash_pistols{m_locks};
-    VehicleShare m_vehicles{m_locks, m_puppets};
-    DuneShare m_dunes;
-    VehicleFuelShare m_vehicle_fuel;
-    RideShare m_rides{m_actions, m_vehicles, m_puppets, m_notices};
+    VehicleSystems m_driving{m_locks, m_puppets, m_actions, m_notices};
     CheckoutWatch m_watch{m_puppets};
     ItemShare m_items;
     ToolCarry m_tools{m_puppets};
@@ -244,10 +197,7 @@ class SyncSystems
     MoneyPopups m_money_popups;
     FuelTips m_fuel_tips;
     PopularityShare m_popularity{m_actions};
-    WorkerFreeze m_workers;
-    WorkerShare m_worker_share;
-    WorkerStats m_worker_stats{m_worker_share};
-    WorkerPlans m_worker_plans{m_actions, m_worker_share, m_notices};
+    WorkerSystems m_staff{m_actions, m_notices};
     QueueNotifications m_notifications{m_config, m_customers};
     TrunkShare m_trunks{m_actions, m_customers, m_notices};
     RemoteCheckout m_checkout{m_actions, m_customers, m_puppets, m_items};
@@ -264,32 +214,18 @@ class SyncSystems
     GarageShare m_garage{m_actions, m_customers};
     RepairWatch m_repair_watch{m_puppets, m_garage};
     LotteryShare m_lottery{m_actions};
-    FieldMirror m_field_mirror{m_config, m_worker_share};
+    FieldMirror m_field_mirror{m_config, m_staff.share};
     CallForward m_call_forward{m_config, m_customers};
     BuildingShare m_building{m_actions, m_notices};
     PlacementShare m_placing{m_actions};
     FuelPriceShare m_fuel_price{m_actions};
-    ToggleShare m_toggles{m_actions};
-    WallPaintShare m_walls;
-    PlayerDecalShare m_player_decals{m_actions};
-    WallSwapShare m_wall_parts{m_actions};
-    RoofFloorShare m_roof_floors{m_actions};
-    QueuePointShare m_queue_points{m_actions};
-    RegisterStyleShare m_register_styles{m_actions};
-    QuestShare m_quests{{&m_money, &m_shelves, &m_charts}};
-    StoryShare m_story{m_customers};
-    ChallengeShare m_challenges;
-    UnlockShare m_unlocks;
-    KeyPickupShare m_key_pickups{m_notices};
-    KeyBuyShare m_key_buys{m_notices};
+    BuildingParts m_parts{m_actions};
+    QuestSystems m_progress{{&m_economy.money, &m_shelves, &m_economy.charts}, m_customers, m_notices};
     DecalDesignShare m_decal_designs;
     CollectibleShare m_collectibles{m_actions, m_notices};
     MailShare m_mail;
-    EventShare m_events;
-    DennisShare m_dennis{m_actions, m_customers, m_puppets};
-    ElvisShare m_elvis;
-    ThiefShare m_thief;
-    DesyncCheck m_desync{m_money, m_clock, m_shelves, m_warehouse, m_fuel_tank, m_building};
+    EventSystems m_station_events{m_actions, m_customers, m_puppets};
+    DesyncCheck m_desync{m_economy.money, m_economy.clock, m_shelves, m_warehouse, m_fuel_tank, m_building};
     // In tick order; stopped in reverse.
     std::vector<Entry> m_list;
     SyncRouter m_router;
