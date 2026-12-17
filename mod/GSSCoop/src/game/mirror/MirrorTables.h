@@ -32,6 +32,8 @@ struct FieldEntry
                                 // the written object if it is of the function's class, else on that class's
                                 // live object; or nullptr
     ConfigSwitch gate;          // the entry's own switch, or nullptr for only CopyHostValues
+    const char* changed_by;     // full path of a function that changes the fields: after it runs on the host
+                                // they are read on the next tick, not at the period; or nullptr
 };
 
 struct CallEntry

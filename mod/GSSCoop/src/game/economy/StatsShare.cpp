@@ -18,6 +18,7 @@ namespace
 using namespace RC::Unreal;
 
 constexpr const char* k_system = "stats";
+const core::LogCat k_cat = core::log_cat_of(k_system);
 constexpr const char* k_add_value = "/Script/GSS2.StatKeeper:AddValue";
 // Calls UStatKeeper::AddValue directly, so the hook above never sees it: TIP_TIMES +1 for the local
 // player when a fill ends within 0.25 L of the target.
@@ -221,7 +222,7 @@ void StatsShare::tick(SyncContext& ctx)
             {
                 ctx.out.to_host(msg);
                 ++m_stats_forwarded;
-                log_verbose(k_system, std::format("sent stat {} {:+.2f} to the host", msg.stat, msg.amount));
+                trace(k_cat, k_system, "sent stat {} {:+.2f} to the host", msg.stat, msg.amount);
             }
         }
     }
@@ -257,7 +258,10 @@ void StatsShare::report_local(SyncContext& ctx, const core::CounterReading& loca
     }
     for (const auto& c : changes)
     {
-        log_verbose(k_system, std::format("sent local {} {:.2f}", counter_name(c.counter), c.value));
+        if (log_on(k_cat))
+        {
+            log_verbose(k_system, std::format("sent local {} {:.2f}", counter_name(c.counter), c.value));
+        }
     }
     m_changes += changes.size();
     ctx.out.to_host(core::StationChangesMsg{std::move(changes)});
@@ -279,16 +283,22 @@ void StatsShare::on_totals(SyncContext& ctx, const core::StationTotalsMsg& m)
     }
     // Report a change made since the last poll before overwriting it, or it would be lost.
     report_local(ctx, m_counters.read(ctx.now));
+    const bool named = m_first_totals || log_on(k_cat);
+    bool wrote = false;
     std::string applied;
     for (const auto& total : m.totals)
     {
         if (total.counter < core::k_station_counters.size() && m_counters.write(total.counter, total.value, ctx.now))
         {
             m_sync.set_known(total.counter, total.value);
-            applied += std::format(" {}={:.2f}", counter_name(total.counter), total.value);
+            wrote = true;
+            if (named)
+            {
+                applied += std::format(" {}={:.2f}", counter_name(total.counter), total.value);
+            }
         }
     }
-    if (applied.empty())
+    if (!wrote)
     {
         return;
     }
@@ -309,6 +319,7 @@ void StatsShare::on_changes(SyncContext& ctx, core::PlayerId from, const core::S
         return;
     }
     const core::CounterReading current = m_counters.read(ctx.now);
+    const std::size_t before = m_changes;
     for (const auto& change : m.changes)
     {
         if (change.counter >= current.size() || !current[change.counter])
@@ -325,9 +336,17 @@ void StatsShare::on_changes(SyncContext& ctx, core::PlayerId from, const core::S
         if (m_counters.write(change.counter, *merged, ctx.now))
         {
             ++m_changes;
-            log_verbose(k_system, std::format("player {} {} {:.2f}, now {:.2f}", from, counter_name(change.counter),
-                                              change.value, *merged));
+            if (log_on(k_cat))
+            {
+                log_verbose(k_system, std::format("player {} {} {:.2f}, now {:.2f}", from, counter_name(change.counter),
+                                                  change.value, *merged));
+            }
         }
+    }
+    // The new totals go to everyone on the next tick, not at the next poll.
+    if (m_changes != before)
+    {
+        m_poll.reset();
     }
 }
 
@@ -345,7 +364,11 @@ void StatsShare::on_stat_added(SyncContext& ctx, core::PlayerId from, const core
         return;
     }
     ++m_stats_forwarded;
-    log_verbose(k_system, std::format("player {} {}; the host's own count is kept", from, stat_text(m.stat, m.amount)));
+    if (log_on(k_cat))
+    {
+        log_verbose(k_system,
+                    std::format("player {} {}; the host's own count is kept", from, stat_text(m.stat, m.amount)));
+    }
 }
 
 UObject* StatsShare::keeper(double now)

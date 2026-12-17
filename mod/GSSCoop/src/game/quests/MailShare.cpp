@@ -48,6 +48,8 @@ void MailShare::stop()
     m_host_list.clear();
     m_mail.reset();
     m_poll.reset();
+    m_stamp.reset();
+    m_changed = true;
     m_send = false;
     m_seeded = false;
     m_have_host = false;
@@ -60,6 +62,14 @@ void MailShare::tick(SyncContext& ctx)
     {
         return;
     }
+    // The poll's answer only moves with the history or with what other machines said since.
+    const auto stamp = m_mail.stamp(ctx.now);
+    if (stamp && stamp == m_stamp && !m_changed && !m_send)
+    {
+        return;
+    }
+    m_stamp = stamp;
+    m_changed = false;
     poll(ctx);
 }
 
@@ -154,6 +164,8 @@ void MailShare::add_missing(const std::vector<core::MailEntry>& local, double no
         return;
     }
     const auto added = m_mail.add(missing, now);
+    // A mail whose class isn't loaded yet is tried again at the next poll.
+    m_changed = !added || added->size() < missing.size();
     if (!added || added->empty())
     {
         return;
@@ -196,6 +208,7 @@ void MailShare::on_opened(core::PlayerId from, const core::MailOpenedMsg& m)
     if (const auto added = m_sync.learn(m.mails); !added.empty())
     {
         m_send = true;
+        m_changed = true;
         m_poll.reset();
         log_info(k_system, std::format("player {} read {}", from, names(added)));
     }
@@ -216,6 +229,7 @@ void MailShare::on_read(const core::MailReadMsg& m)
     {
         log_info(k_system, std::format("read elsewhere: {}", names(added)));
     }
+    m_changed = true;
     m_poll.reset();
 }
 
@@ -226,6 +240,7 @@ void MailShare::on_list(const core::MailListMsg& m)
         return;
     }
     m_host_list = m.mails;
+    m_changed = true;
     m_poll.reset();
 }
 

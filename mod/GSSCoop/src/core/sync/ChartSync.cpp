@@ -73,20 +73,38 @@ std::string chart_map_text(const std::vector<std::pair<std::string, const std::s
 ChartSource::Changes ChartSource::scan(const ChartScan& scan)
 {
     Changes out;
+    // The usual scan: the same keys in the same order, so only the totals are compared.
+    if (m_started && std::ranges::equal(scan, m_keys, {}, &ChartKey::key))
+    {
+        for (std::size_t i = 0; i < scan.size(); ++i)
+        {
+            if (std::exchange(m_totals[i], bits(scan[i].total)) != bits(scan[i].total))
+            {
+                out.entries.push_back(scan[i].key);
+            }
+        }
+        return out;
+    }
+    std::map<std::string_view, std::uint32_t> old;
+    for (std::size_t i = 0; i < m_keys.size(); ++i)
+    {
+        old[m_keys[i]] = m_totals[i];
+    }
     std::vector<std::string> keys;
-    std::map<std::string, std::uint32_t, std::less<>> totals;
+    std::vector<std::uint32_t> totals;
     keys.reserve(scan.size());
+    totals.reserve(scan.size());
     for (const ChartKey& k : scan)
     {
         keys.push_back(k.key);
-        totals[k.key] = bits(k.total);
-        const auto old = m_totals.find(k.key);
-        if (m_started && (old == m_totals.end() || old->second != bits(k.total)))
+        totals.push_back(bits(k.total));
+        const auto was = old.find(k.key);
+        if (m_started && (was == old.end() || was->second != bits(k.total)))
         {
             out.entries.push_back(k.key);
         }
     }
-    out.keys_changed = m_started && keys != m_keys;
+    out.keys_changed = m_started;
     m_keys = std::move(keys);
     m_totals = std::move(totals);
     m_started = true;
@@ -157,16 +175,18 @@ ChartReplica::Plan ChartReplica::plan(const ChartScan& local) const
     {
         return out;
     }
-    const bool all = complete();
-    if (all && !same_keys(local))
+    const bool aligned = same_keys(local);
+    if (!aligned && complete())
     {
         out.rebuild = true;
         return out;
     }
-    for (const std::string& key : m_keys)
+    for (std::size_t i = 0; i < m_keys.size(); ++i)
     {
+        const std::string& key = m_keys[i];
         const auto it = m_entries.find(key);
-        const ChartKey* here = find_key(local, key);
+        // Once the charts match, the local entry sits at the same place as the host's key.
+        const ChartKey* here = aligned ? &local[i] : find_key(local, key);
         if (it == m_entries.end() || !it->second.whole || !here)
         {
             continue;

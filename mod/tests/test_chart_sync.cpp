@@ -83,6 +83,47 @@ TEST(chart_source_sends_changed_and_new_entries_after_the_baseline)
     CHECK(changes.entries.empty() && changes.keys_changed);
 }
 
+TEST(chart_source_compares_totals_alone_while_the_keys_stay)
+{
+    ChartSource source;
+    source.scan(scan_of({{"1_0", 10.f}, {"1_1", 5.f}, {"2_0", 1.f}}));
+    auto changes = source.scan(scan_of({{"1_0", 10.f}, {"1_1", 6.f}, {"2_0", 1.f}}));
+    CHECK_EQ(changes.entries, (std::vector<std::string>{"1_1"}));
+    CHECK(!changes.keys_changed);
+    // the new total is the base now
+    changes = source.scan(scan_of({{"1_0", 10.f}, {"1_1", 6.f}, {"2_0", 1.f}}));
+    CHECK(changes.entries.empty() && !changes.keys_changed);
+    // the same entries in another order: the keys go out again, no entry does
+    changes = source.scan(scan_of({{"2_0", 1.f}, {"1_0", 10.f}, {"1_1", 6.f}}));
+    CHECK(changes.entries.empty() && changes.keys_changed);
+    CHECK_EQ(source.keys(), (std::vector<std::string>{"2_0", "1_0", "1_1"}));
+    changes = source.scan(scan_of({{"2_0", 1.f}, {"1_0", 11.f}, {"1_1", 6.f}}));
+    CHECK_EQ(changes.entries, (std::vector<std::string>{"1_0"}));
+    source.reset();
+    changes = source.scan(scan_of({{"2_0", 3.f}}));
+    CHECK(changes.entries.empty() && !changes.keys_changed);
+}
+
+TEST(chart_replica_plans_by_place_once_the_keys_match)
+{
+    ChartReplica replica;
+    replica.on_keys({"1_0", "1_1", "2_0"});
+    deliver(replica, "1_0", "(Day=1)");
+    deliver(replica, "1_1", "(Day=1)");
+    deliver(replica, "2_0", "(Day=2)");
+    const ChartScan local = scan_of({{"1_0", 1.f}, {"1_1", 2.f}, {"2_0", 3.f}});
+    auto plan = replica.plan(local);
+    CHECK(!plan.rebuild);
+    CHECK_EQ(plan.entries.size(), std::size_t{3});
+    CHECK(replica.applied(plan, local));
+    CHECK(replica.plan(local).empty());
+    // only the entry whose total moved here is written again
+    plan = replica.plan(scan_of({{"1_0", 1.f}, {"1_1", 2.5f}, {"2_0", 3.f}}));
+    CHECK_EQ(plan.entries, (std::vector<std::string>{"1_1"}));
+    // the same keys in another order are not the host's chart
+    CHECK(replica.plan(scan_of({{"1_1", 2.f}, {"1_0", 1.f}, {"2_0", 3.f}})).rebuild);
+}
+
 TEST(chart_replica_writes_in_place_until_the_history_is_complete)
 {
     ChartReplica replica;

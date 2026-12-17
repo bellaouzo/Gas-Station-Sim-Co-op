@@ -60,6 +60,13 @@ void DennisShare::install(HookRegistry& hooks)
             }
             return m_running && m_show;
         });
+        // Host: the pawn it spawned is found on the next tick, not at the next scan.
+        hooks.post(path, k_system, [this](HookCall&) {
+            if (m_running && m_role == core::Role::Host)
+            {
+                m_scan.reset();
+            }
+        });
     }
     hooks.post(k_pawn_sound, k_system, [this](HookCall& call) { on_sound_played(call, true); });
     hooks.post(k_anim_sound, k_system, [this](HookCall& call) { on_sound_played(call, false); });

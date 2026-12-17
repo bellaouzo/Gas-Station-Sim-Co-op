@@ -40,9 +40,14 @@ std::vector<UnlockTag> unlock_changes(std::span<const UnlockTag> host, std::span
     return out;
 }
 
+bool UnlockBroadcast::same(const UnlockTagsMsg& now) const
+{
+    return m_last && m_last->gameplay == now.gameplay && m_last->ui == now.ui;
+}
+
 bool UnlockBroadcast::changed(const UnlockTagsMsg& now)
 {
-    if (m_last && m_last->gameplay == now.gameplay && m_last->ui == now.ui)
+    if (same(now))
     {
         return false;
     }

@@ -1,5 +1,6 @@
 #include "UnlockTags.h"
 
+#include "core/Hash.h"
 #include "core/sync/UnlockSync.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -7,7 +8,9 @@
 #include "game/engine/RawTypes.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
+#include <span>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
 #include <vector>
@@ -53,6 +56,22 @@ std::optional<std::vector<core::UnlockTag>> read_array(const ArrayLayout& layout
     return core::normalize_unlocks(std::move(out));
 }
 
+bool hash_array(const ArrayLayout& layout, UObject* manager, core::Fnv1a& hash)
+{
+    const RawArray* arr = layout.array(manager);
+    if (!arr || arr->num < 0 || arr->num > k_max_entries || (arr->num > 0 && !arr->data))
+    {
+        return false;
+    }
+    hash.add_int(arr->num);
+    for (std::int32_t i = 0; i < arr->num; ++i)
+    {
+        // the tag and its state, without the padding after them
+        hash.add(std::span<const std::uint8_t>(layout.entry(*arr, i), offsetof(RawUnlockState, pad)));
+    }
+    return true;
+}
+
 bool call_setter(UObject* manager, const wchar_t* function, const char* param, const std::string& tag,
                  std::uint8_t state)
 {
@@ -92,6 +111,16 @@ std::optional<core::UnlockTagsMsg> UnlockTags::read(UObject* manager)
         return std::nullopt;
     }
     return core::UnlockTagsMsg{std::move(*gameplay), std::move(*ui)};
+}
+
+std::optional<std::uint64_t> UnlockTags::stamp(UObject* manager)
+{
+    core::Fnv1a hash;
+    if (!manager || !hash_array(k_gameplay, manager, hash) || !hash_array(k_ui, manager, hash))
+    {
+        return std::nullopt;
+    }
+    return hash.value();
 }
 
 bool UnlockTags::set_gameplay(UObject* manager, const std::string& tag, std::uint8_t state)

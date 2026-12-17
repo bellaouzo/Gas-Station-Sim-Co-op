@@ -24,6 +24,8 @@ class UnlockTags
 
     // Both tag arrays, normalized; nullopt if they can't be read.
     static std::optional<core::UnlockTagsMsg> read(RC::Unreal::UObject* manager);
+    // A number that changes when either array does, without building a name; nullopt if they can't be read.
+    static std::optional<std::uint64_t> stamp(RC::Unreal::UObject* manager);
 
     // The game's own setters, which also tell the HUD and the stations listening for the change.
     static bool set_gameplay(RC::Unreal::UObject* manager, const std::string& tag, std::uint8_t state);

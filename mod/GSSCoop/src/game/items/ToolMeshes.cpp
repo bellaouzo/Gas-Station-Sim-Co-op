@@ -13,6 +13,7 @@
 #include <format>
 #include <Unreal/AActor.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
+#include <Unreal/FMemory.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
@@ -87,13 +88,13 @@ std::string path_of(UObject* obj)
 }
 
 // The anim Blueprint class in Blueprint mode, or the animation a single-node component plays.
-std::string anim_of(UObject* component)
+UObject* anim_object(UObject* component)
 {
     constexpr std::uint8_t k_single_node = 1; // EAnimationMode::AnimationSingleNode
     const auto mode = k_animation_mode.get(component);
     if (!mode || *mode != k_single_node)
     {
-        return path_of(field_object(component, STR("AnimClass")));
+        return field_object(component, STR("AnimClass"));
     }
     FunctionCall instance(component, STR("GetAnimInstance"));
     UObject* single = instance.invoke() ? instance.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
@@ -102,11 +103,26 @@ std::string anim_of(UObject* component)
     {
         if (UObject* playing = asset.get<UObject*>("ReturnValue").value_or(nullptr))
         {
-            return path_of(playing);
+            return playing;
         }
     }
     const SingleAnimData* data = k_animation_data.ptr(component);
-    return path_of(data ? data->anim_to_play : nullptr);
+    return data ? data->anim_to_play : nullptr;
+}
+
+std::string anim_of(UObject* component)
+{
+    return path_of(anim_object(component));
+}
+
+const std::string& kept_path(UObject* obj, FWeakObjectPtr& kept, std::string& path)
+{
+    if (kept.Get() != obj || (obj && path.empty()))
+    {
+        kept = obj ? FWeakObjectPtr(obj) : FWeakObjectPtr();
+        path = path_of(obj);
+    }
+    return path;
 }
 
 UObject* actor_mesh(UObject* actor, bool skeletal)
@@ -164,10 +180,15 @@ std::vector<FWeakObjectPtr> tool_meshes(UObject* tool)
             out.emplace_back(component);
         }
     }
+    // The engine allocated the returned array and nothing else frees it.
+    if (found.data && GMalloc && *GMalloc)
+    {
+        (*GMalloc)->Free(found.data);
+    }
     return out;
 }
 
-bool read_part(UObject* component, const core::Pose& tool, core::ToolPart& out)
+bool read_part(UObject* component, const core::Pose& tool, ToolPartPaths& paths, core::ToolPart& out)
 {
     if (!component || component->IsUnreachable() || !shown(component))
     {
@@ -183,10 +204,16 @@ bool read_part(UObject* component, const core::Pose& tool, core::ToolPart& out)
     at.rot = read_component<core::Rot3>(component, STR("K2_GetComponentRotation"), {});
     const core::Vec3 scale = read_component<core::Vec3>(component, STR("K2_GetComponentScale"), {1.f, 1.f, 1.f});
     out = core::part_in_tool(at, scale, tool);
-    out.mesh = narrow(mesh->GetPathName());
+    out.mesh = kept_path(mesh, paths.mesh, paths.mesh_path);
     out.skeletal = skeletal(component);
-    out.anim = out.skeletal ? anim_of(component) : std::string();
+    out.anim = out.skeletal ? kept_path(anim_object(component), paths.anim, paths.anim_path) : std::string();
     return true;
+}
+
+bool read_part(UObject* component, const core::Pose& tool, core::ToolPart& out)
+{
+    ToolPartPaths once;
+    return read_part(component, tool, once, out);
 }
 
 core::Rot3 view_rotation(UObject* pawn)

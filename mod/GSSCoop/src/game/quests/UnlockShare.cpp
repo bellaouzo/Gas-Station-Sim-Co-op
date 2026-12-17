@@ -1,5 +1,6 @@
 #include "UnlockShare.h"
 
+#include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "UnlockTags.h"
 
@@ -37,6 +38,20 @@ void log_changes(const char* what, const std::vector<core::UnlockTag>& changes, 
 
 } // namespace
 
+// Host: a quest step is what opens most tags, so the tags are read on the next tick after one.
+void UnlockShare::install(HookRegistry& hooks)
+{
+    for (const char* path : {"/Script/GSS2.ObjectiveBase:FinishObjective", "/Script/GSS2.ObjectiveBase:StartObjective"})
+    {
+        hooks.post(path, k_system, [this](HookCall&) {
+            if (m_running && m_role == core::Role::Host)
+            {
+                m_poll.reset();
+            }
+        });
+    }
+}
+
 void UnlockShare::routes(SyncRouter& router)
 {
     router.on<core::UnlockTagsMsg>([this](SyncContext&, core::PlayerId, const core::UnlockTagsMsg& m) {
@@ -63,6 +78,7 @@ void UnlockShare::stop()
     m_singletons.clear();
     m_poll.reset();
     m_broadcast.reset();
+    m_stamp.reset();
     m_host.reset();
     m_pending = false;
     m_missing_logged = false;
@@ -99,25 +115,35 @@ void UnlockShare::tick(SyncContext& ctx)
 
 void UnlockShare::host_poll(SyncContext& ctx)
 {
-    const auto now = UnlockTags::read(manager(ctx.now));
+    UObject* m = manager(ctx.now);
+    const auto stamp = UnlockTags::stamp(m);
+    if (stamp && stamp == m_stamp && m_broadcast.last())
+    {
+        return;
+    }
+    const auto now = UnlockTags::read(m);
     if (!now)
     {
         return;
     }
-    const auto before = m_broadcast.last();
-    if (!m_broadcast.changed(*now))
+    m_stamp = stamp;
+    if (m_broadcast.same(*now))
     {
         return;
     }
+    const auto& before = m_broadcast.last();
+    const auto gameplay =
+        before ? core::unlock_changes(now->gameplay, before->gameplay) : std::vector<core::UnlockTag>{};
+    const auto ui = before ? core::unlock_changes(now->ui, before->ui) : std::vector<core::UnlockTag>{};
+    const bool first = !before;
+    m_broadcast.changed(*now);
     ctx.out.broadcast(*now);
     ++m_sent;
-    if (!before)
+    if (first)
     {
         log_info(k_system, std::format("sent {} gameplay and {} UI unlock tags", now->gameplay.size(), now->ui.size()));
         return;
     }
-    const auto gameplay = core::unlock_changes(now->gameplay, before->gameplay);
-    const auto ui = core::unlock_changes(now->ui, before->ui);
     log_info(k_system, std::format("unlock tags changed here ({} gameplay, {} UI); sent to everyone", gameplay.size(),
                                    ui.size()));
     log_changes("host:", gameplay, false);

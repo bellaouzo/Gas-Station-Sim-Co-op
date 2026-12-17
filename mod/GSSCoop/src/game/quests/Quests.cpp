@@ -101,18 +101,31 @@ std::int32_t index_of_quest(UObject* line, UObject* quest)
     return -1;
 }
 
+// The name a soft pointer to this class holds, found without adding it; none if the engine has no such name.
+FName path_name(const std::string& class_path)
+{
+    return class_path.empty() ? FName() : FName(widen(class_path).c_str(), FNAME_Find);
+}
+
+bool points_at(const RawSoftPtr& soft, const FName& name)
+{
+    FName held;
+    std::memcpy(&held, soft.asset_path, sizeof(held));
+    return held == name;
+}
+
 std::int32_t index_of_objective(UObject* quest, const std::string& objective_class)
 {
     const RawArray* order = k_objective_order.array(quest);
-    if (!order || objective_class.empty())
+    const FName wanted = path_name(objective_class);
+    if (!order || !wanted)
     {
         return -1;
     }
-    const std::wstring wanted = widen(objective_class);
     const auto* items = reinterpret_cast<const RawSoftPtr*>(order->data);
     for (std::int32_t i = 0; i < order->num; ++i)
     {
-        if (soft_ptr_path(items[i]) == wanted)
+        if (points_at(items[i], wanted))
         {
             return i;
         }
@@ -221,13 +234,13 @@ std::vector<Quests::Live> Quests::read(double now)
 bool Quests::finished(const std::string& objective_class, double now)
 {
     const RawArray* done = k_finished_objectives.array(m_cache.find(L"QuestSubsystem", now));
-    if (!done || objective_class.empty())
+    const FName wanted = path_name(objective_class);
+    if (!done || !wanted)
     {
         return false;
     }
-    const std::wstring wanted = widen(objective_class);
     const auto* items = reinterpret_cast<const RawSoftPtr*>(done->data);
-    return std::any_of(items, items + done->num, [&](const RawSoftPtr& p) { return soft_ptr_path(p) == wanted; });
+    return std::any_of(items, items + done->num, [&](const RawSoftPtr& p) { return points_at(p, wanted); });
 }
 
 bool Quests::counts(UObject* objective)

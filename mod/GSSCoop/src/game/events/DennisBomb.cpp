@@ -25,6 +25,10 @@ constexpr const char* k_system = "events";
 // every machine, which slows the player standing in it there.
 void DennisShare::aim_bombs(SyncContext& ctx)
 {
+    if (m_pawns.empty())
+    {
+        return;
+    }
     std::vector<core::DennisBombPlayer> players;
     for (const core::PlayerView& player : ctx.session.players())
     {

@@ -80,6 +80,8 @@ void CollectibleShare::stop()
     m_manager = FWeakObjectPtr();
     m_scan.reset();
     m_poll.reset();
+    m_reapply.reset();
+    m_apply = false;
     m_active = false;
     m_dirty = false;
     m_had_list = false;
@@ -110,8 +112,11 @@ void CollectibleShare::tick(SyncContext& ctx)
     if (m_poll.due(ctx.now) && m_local.game_loading(ctx.now) != true)
     {
         poll_removed();
-        if (m_role == core::Role::Client)
+        // Applied when the list changed, and now and then for a card whose level streamed in since.
+        const bool again = m_reapply.due(ctx.now);
+        if (m_role == core::Role::Client && (m_apply || again))
         {
+            m_apply = false;
             apply();
         }
     }
@@ -137,7 +142,10 @@ void CollectibleShare::scan()
         if (!m_cards.contains(path) && !m_sync.is_taken(path))
         {
             m_cards[path] = class_path(card);
-            log_verbose(k_system, std::format("watching the collectible card {}", card_name(path)));
+            if (log_on(core::LogCat::Items))
+            {
+                log_verbose(k_system, std::format("watching the collectible card {}", card_name(path)));
+            }
         }
     }
 }
@@ -155,6 +163,7 @@ void CollectibleShare::poll_removed()
     {
         m_manager = FWeakObjectPtr(manager);
         m_read_world = false;
+        m_apply = true;
         m_seen.clear();
         if (m_role == core::Role::Host)
         {
@@ -207,6 +216,12 @@ void CollectibleShare::poll_host(const std::vector<std::string>& removed, bool f
 
 bool CollectibleShare::on_click(HookCall& call)
 {
+    if (m_active && m_role == core::Role::Host)
+    {
+        // The pickup runs now: its RemovedCards entry is read on the next tick.
+        m_poll.reset();
+        return false;
+    }
     if (!m_active || m_role != core::Role::Client || m_replaying || !live_actor(call.self()))
     {
         return false;
@@ -255,6 +270,7 @@ void CollectibleShare::finish(const Answer& answer)
     if (answer.status == core::ActionStatus::Denied && answer.why == core::CardRefusal::Taken)
     {
         m_sync.take(card);
+        m_apply = true;
         if (answer.click.replay)
         {
             remove_here(card);
@@ -266,6 +282,7 @@ void CollectibleShare::finish(const Answer& answer)
     if (answer.status == core::ActionStatus::Accepted)
     {
         m_sync.take(card);
+        m_apply = true;
         log_info(k_system, std::format("the host gave this player the collectible card {}", name));
     }
     else
@@ -315,6 +332,7 @@ void CollectibleShare::on_list(const core::CollectiblesTakenMsg& msg)
         return;
     }
     std::size_t gone = 0;
+    m_apply = true;
     for (const std::string& card : m_sync.add_all(msg.cards))
     {
         if (!m_sync.asking(card, m_now) && remove_here(card))

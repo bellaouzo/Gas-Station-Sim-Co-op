@@ -9,6 +9,7 @@
 #include "game/SyncSystem.h"
 #include "ToolBodyAnim.h"
 #include "ToolHand.h"
+#include "ToolMeshes.h"
 #include "ToolPartPool.h"
 
 #include <cstdint>
@@ -87,7 +88,9 @@ class ToolCarry final : public SyncSystem
     core::ToolCarryMsg m_local;
     RC::Unreal::FWeakObjectPtr m_local_tool;
     std::vector<RC::Unreal::FWeakObjectPtr> m_local_meshes;
+    std::vector<ToolPartPaths> m_local_paths; // one per mesh
     double m_rescan_at{};
+    double m_pose_at{};        // when the tool's pose is read next
     std::size_t m_described{}; // meshes the last tool log line covered
     std::string m_logged_tool;
     bool m_pressed{};

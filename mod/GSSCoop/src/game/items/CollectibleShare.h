@@ -88,9 +88,11 @@ class CollectibleShare final : public SyncSystem
     LocalPlayer m_local;
     core::Every m_scan{5.0};
     core::Every m_poll{1.0};
+    core::Every m_reapply{10.0}; // client
     double m_now{};
     bool m_active{};
     bool m_dirty{};      // host: the list changed since it was sent
+    bool m_apply{};      // client: the taken list or this world changed since apply() ran
     bool m_had_list{};   // client: the first list is the join's, with no toast
     bool m_read_world{}; // this world's RemovedCards were read once
     bool m_replaying{};

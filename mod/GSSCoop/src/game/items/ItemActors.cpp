@@ -190,9 +190,21 @@ UObject* find_loose(const std::string& item_class, const core::Vec3& origin, flo
     find_all_of(widen(short_class_name(item_class)), found);
     UObject* best = nullptr;
     float best_distance = tolerance;
+    // Most of what is found shares one class, so its path is built once and not for every actor.
+    UClass* wanted = nullptr;
+    UClass* other = nullptr;
     for (UObject* obj : found)
     {
-        if (!item_exists(obj) || class_path(obj) != item_class || (skip && skip(obj)))
+        if (!item_exists(obj))
+        {
+            continue;
+        }
+        UClass* cls = obj->GetClassPrivate();
+        if (cls != wanted && cls != other)
+        {
+            (class_path(obj) == item_class ? wanted : other) = cls;
+        }
+        if (cls != wanted || (skip && skip(obj)))
         {
             continue;
         }

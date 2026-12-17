@@ -298,7 +298,7 @@ void ItemShare::report_phase(SyncContext& ctx, OwnedItem& item)
 
 void ItemShare::send_poses(SyncContext& ctx, double now)
 {
-    if (m_send.waiting(now))
+    if (m_held.owned().empty() || m_send.waiting(now))
     {
         return;
     }

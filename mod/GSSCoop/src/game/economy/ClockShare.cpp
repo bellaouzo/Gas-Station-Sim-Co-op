@@ -164,7 +164,7 @@ void ClockShare::on_sync(const core::TimeSyncMsg& host, double now)
     }
     else
     {
-        log_verbose("time", std::format("clock corrected to {} (was {})", text(host), text(*local)));
+        trace(core::LogCat::Money, "time", "clock corrected to {} (was {})", text(host), text(*local));
     }
     if (m_sync.snapped(now))
     {
