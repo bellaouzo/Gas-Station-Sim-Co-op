@@ -50,8 +50,22 @@ std::size_t Outbox::size() const
 
 void Outbox::flush(Session& session)
 {
-    const auto queue = std::exchange(m_queue, {});
-    for (const auto& e : queue)
+    // Nothing queued, or a send that came back in here: what it queued goes with the next flush.
+    if (m_queue.empty() || !m_sending.empty())
+    {
+        return;
+    }
+    std::swap(m_queue, m_sending);
+    // Emptied on the way out, also when a send throws, or the next flush would send nothing.
+    struct Emptied
+    {
+        std::vector<Entry>& batch;
+        ~Emptied()
+        {
+            batch.clear();
+        }
+    } emptied{m_sending};
+    for (const auto& e : m_sending)
     {
         const bool reliable = e.channel == Channel::Reliable;
         switch (e.target)

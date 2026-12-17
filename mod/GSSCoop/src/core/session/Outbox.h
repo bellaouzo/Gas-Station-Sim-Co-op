@@ -38,6 +38,8 @@ class Outbox
     struct Entry;
 
     std::vector<Entry> m_queue;
+    // the batch being sent; kept so its storage is used again next flush
+    std::vector<Entry> m_sending;
 };
 
 } // namespace gsscoop::core

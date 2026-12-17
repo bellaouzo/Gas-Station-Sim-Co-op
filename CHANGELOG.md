@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- **Faster reactions between players.** Many things now reach the other players sooner: door, lever and switch clicks, a quest step finishing and what it unlocks, a customer becoming ready to serve at a pump or register, delivery truck doors and cargo, dropped litter, put-down shelves and decorations, queue points and roof or floor changes, station claims, the tanker hose, register wear, collectible cards, Dennis and Elvis, and popularity. Anything a player does that the game reports to the mod is sent in the same frame instead of the next one.
+- **Other players move closer to real time.** Their characters are shown 75 ms behind instead of 100 ms, and a destroyed customer or car disappears on clients at once instead of standing frozen for up to half a second.
+- **Less work every frame.** Customer and car copies on a client are moved only when they moved, the shelf, warehouse, wall, litter, trunk, mail, chart and unlock checks stop early when nothing changed, a held tool is read at its send rate, the HUD draw reuses its calls, and the mod's calls into the game no longer allocate each time. A player standing still sends one position a second instead of twenty.
+- **Smaller, more useful logs.** The log is written to disk at most twice a second (at once for warnings and errors), the list of hooked functions at start is a summary line unless verbose logging is on, and a repeated quest notice is logged once. The slow frame line names the three parts that took longest and the slowest message, and every message type has a name in the net lines.
+
 ### Fixed
 
 - **Stretched pump hoses.** A pump's hose no longer stays stuck in the air, stretched out to where another player held the nozzle. It hangs down again once the nozzle is back on the pump, for the host and for clients.

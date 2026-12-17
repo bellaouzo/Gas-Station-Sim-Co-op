@@ -63,6 +63,7 @@ class GSSCoopMod final : public RC::CppUserModBase
             }
         }
         m_controller.reset(); // stops the network thread
+        game::flush_log();
     }
 
     auto on_unreal_init() -> void override

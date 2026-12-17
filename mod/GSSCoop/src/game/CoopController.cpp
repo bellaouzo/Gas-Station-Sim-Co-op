@@ -100,6 +100,7 @@ CoopController::~CoopController()
 
 void CoopController::tick()
 {
+    flush_log_if_due();
     if (m_quitting)
     {
         return;

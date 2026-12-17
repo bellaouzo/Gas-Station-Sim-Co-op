@@ -21,10 +21,14 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
                                       │                 Session::handle() → SessionEvents
                                       │                 SyncSystems: MessageRouter hands each message to the
                                       │                 systems that registered for it; Outbox flushed
-                                      ├─ send_local_pose (20 Hz): LocalPlayer::sample()
+                                      ├─ send_local_pose: LocalPlayer::sample() at 20 Hz; PoseStream
+                                      │                 sends it on change and once a second at rest
                                       │                 Session::send_local_pose() ──queue──▶ enet send
                                       └─ SyncSystems::update / tick: Interpolator → move puppets and
                                                         replicas; poll and send shared state
+
+ EngineTick post-hook: CoopController::after_tick() sends what hook callbacks queued during the game's own
+ tick, so it does not wait for the next frame.
 ```
 
 ## Codemap (`mod/GSSCoop/src`)
@@ -64,7 +68,8 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
   - The hello and welcome checks are in `SessionHandshake.cpp`. Every synced-state message reaches the game layer as one `ev::Received{from, msg}`.
   - Every send goes through `transmit()`, and every received packet is counted before it's decoded, in `NetStats` (packets and bytes in and out per message type). `send_failures()` is the transport's count since the session started.
 - **`MessageRouter`:** per message type, the handlers systems registered. It reads each message's direction from its `k_dir`; a message arriving from the wrong side reaches no handler.
-- **`Outbox`:** `to_host`, `broadcast`, `broadcast_except` and `to_player`, with the channel. Systems queue sends here, from hooks too; it is flushed after every session event and at the end of each tick.
+- **`PoseStream`:** decides which of the local player's 20 Hz pose samples are sent: one on every change, a zero-velocity one on a stop, one a second at rest, and the resting pose again just before the first changed one, so the receiver's interpolator starts the move from a fresh sample.
+- **`Outbox`:** `to_host`, `broadcast`, `broadcast_except` and `to_player`, with the channel. Systems queue sends here, from hooks too; it is flushed after every session event, at the end of each tick, and again after the engine tick for what hooks queued during it. It keeps its storage between flushes.
 - **`NetWindow`:** a 30 s window over `NetStats` for the `[perf] net over 30 s` line: bytes and packets per second in and out, and the busiest message types.
 - **`RoomCode`:** making, normalizing and matching room codes, and the hash a code-hosted Steam lobby is tagged with.
 - **`RejoinTable`, `RejoinTicket`, `RejoinRetry`:** the host's player ids held for clients whose connection dropped, the client's `rejoin.txt` format, and when a client retries a lost host.
@@ -100,7 +105,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`CustomerRoster`:** the host's live customers and their cars by net id. The host side dedupes spawns, reuses a car's id for a second passenger and reports gone actors; the client side mirrors `CustomerSpawn` / `CustomerGone`.
 - **`ItemTable`:** every shared item and who owns it. On the host it decides: one holder per item (a moving item can be caught), and only the owner releases, rests, streams or removes it; a leaving player's items go to the host. Clients mirror it.
 - **`ItemMotion`:** `RestDetector` (a released item is at rest once its pose stays put for 0.75 s, or after 20 s) and `PoseGate` (send a pose when it changed, and once a second anyway).
-- **`Interpolator`:** a snapshot buffer per remote player or replica, played 100 ms behind and up to 100 ms more when snapshots arrive unevenly.
+- **`Interpolator`:** a snapshot buffer per remote player or replica, played 100 ms behind (75 ms for player puppets) and up to 100 ms more when snapshots arrive unevenly.
   - Maps the sender's clock onto the local clock with a running minimum offset.
   - Carries the last step on briefly when snapshots stop arriving, then blends back to the track when the next one lands. A large jump snaps.
 
@@ -314,14 +319,14 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 
 #### `game/ui/hud/`
 - **`Overlay`:** the co-op HUD on the game's canvas. It draws from a post hook on `GSS_NewHUD_BP_C:ReceiveDrawHUD` and hides while F1 or photo mode hides the game's HUD (`GSS_NewHud:ToggleHudWidgets`). Each frame it draws name tags, the status bar, toasts and the player list, in that order; with none of them to show it builds no canvas, so solo play costs next to nothing. Sizes are 1080p pixels scaled by `max(0.75, height / 1080)`.
-- **`HudCanvas`:** the HUD's `DrawText`, `DrawRect`, `DrawLine`, `DrawTexture`, `GetTextSize`, `Project` and `Deproject`, called through `FunctionCall` (`docs/systems/ui.md`). Colours are picked as sRGB and converted to linear, since the canvas applies display gamma. Text sizes are cached across frames in `TextMetrics`.
+- **`HudCanvas`:** the HUD's `DrawText`, `DrawRect`, `DrawLine`, `DrawTexture`, `GetTextSize`, `Project` and `Deproject`, called through `FunctionCall` (`docs/systems/ui.md`). Colours are picked as sRGB and converted to linear, since the canvas applies display gamma. Text sizes are cached across frames in `TextMetrics`, and `HudCalls` keeps the calls bound to the HUD object across frames.
 - **`HudStyle`:** colours, player colours and ping quality. **`HudFrame`:** what the overlay draws, set once per tick by `SessionUi`.
 - **`HudIcons`:** the icon PNGs in `Mods/GSSCoop/ui/`, imported once with `KismetRenderingLibrary:ImportFileAsTexture2D` and kept in the root set. Missing icons fall back to text or nothing.
 - **`StatusBar`, `ToastStack`, `PlayerList`, `NameTags`:** one element each. Name tags fade with distance and switch to a smaller size past about 20 m (two fixed sizes, since every new text size makes the engine draw its glyphs again), and players out of view get a marker at the screen edge. The camera axes for that come from deprojecting the screen centre and two edges, as the HUD has no camera accessor.
 - **`players/StyleShare`, `PuppetTint`, `ui/LookMenu`:** player colours and characters (`docs/systems/players.md`). A client sends `StyleChoice` from `[Player] Colour` / `Character`; the host settles Auto colours (`core/sync/PlayerStyles`) and broadcasts `PlayerStyles`. `HudStyle`'s `player_color` reads the settled colours (game thread only), a new character respawns the puppet in that class, and `PuppetTint` gives the puppet's top a dynamic material instance in the player's colour. `LookMenu` is the main menu's Co-op look screen.
 - **`ui/chat/ChatShare`, `ChatBox`, `hud/ChatPanel`:** text chat (`docs/systems/ui.md`). `ChatBox` adds an `EditableTextBox` to the game's HUD overlay canvas and takes UI-only input while it's open; `ChatShare` sends `ChatSay` and the host cleans, rate-limits and broadcasts `ChatLine` (`core/sync/ChatSync`); `ChatPanel` draws the recent lines on the HUD canvas.
 - **`MarkerTags`, `ScreenEdge`:** player markers drawn as a pin with a label, or an edge chip when off screen; `ScreenEdge` holds the camera and screen-edge helpers name tags use too. `players/MarkerShare` traces what the player looks at (`players/LookTrace`) and sends `PlayerMarker` / `MarkerClear` through the host; `core/sync/Markers` holds the labels, the one-per-player board and the rate limits.
-- **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a per-tick check). The menu stays the game's own.
+- **`PauseGuard`:** while a session is up, undoes the world pause the ESC menu causes (post hook on `GSSPlayerCharacter:SetPauseMenu`, plus a check every tick while the menu is open and five times a second otherwise). The menu stays the game's own.
 - **`CoopKeys`, `KeysMenu`:** the co-op keys from `[Keys]` (`platform/KeyBinds`), polled once a tick on the game thread while the game window has focus. `KeysMenu` is the main menu's Co-op keys screen, built like `WorldsMenu`: pick a row, press the new key (Esc cancels), saved to the ini at once. The Co-op tab's Keys table queues the same rebind through `UiBridge`.
 - **`MainMenuButtons`:** adds "Host co-op" and "Join co-op" (`MainButton_C` widgets) to the main menu under Load, each opening a choice in the same list (Steam or room code) plus an `EditableTextBox` for typing a code. It detects clicks with post hooks on the button's click and `OnPressedSelect` (mouse, Enter and gamepad), and runs the menu's own Continue to load the latest save. `MenuWidgets` holds the UMG helpers it calls through reflection.
 - **`WorldsMenu`:** the co-op worlds screen that Host co-op opens, built in the main menu's button box from the game's own `MainButton_C` widgets while the game's buttons are collapsed. Pages: the world list (5 per page), a world's choices, new world, rename and delete. If it can't be built, Host co-op hosts the latest save as before.
@@ -329,7 +334,7 @@ The mod currently syncs player positions, money, the clock, shelves, the warehou
 - **`HostToolsPanel`, `HostToolsBridge`; `tools/HostTools` and the `*Tools` sets; `CoopTools.cpp`:** the "Host tools" tab, only with `[Debug] HostTools`. The panel reads a row snapshot and queues commands like `CoopPanel`; `HostTools::tick` runs them on the game thread through the existing sync paths (wallet, warehouse, tank, buildings, clock), so clients follow. `core/tools` holds the search, log and pins, and `platform/SaveBackups` the save folder copies behind the restore row. `tools/FeatureTools` opens single features through their unlock tags, building raises and the game's own door, lever and ruin functions; `tools/WorkerTools` hires through the PC's hire card (`customers/WorkerWidgets`) and the `ShiftsManager` calls in `customers/ManagerCall.h`. `docs/HOST-TOOLS.md` lists every row.
 
 ### Other
-- **`dllmain.cpp`:** the UE4SS entry (`start_mod`/`uninstall_mod`), keybinds, the EngineTick hook registration, and the Co-op tab. It owns the `UiBridge`, which outlives the panel and the controller.
+- **`dllmain.cpp`:** the UE4SS entry (`start_mod`/`uninstall_mod`), keybinds, the EngineTick pre and post hook registration, and the Co-op tab. It owns the `UiBridge`, which outlives the panel and the controller.
 - **`mod/tests/`:** one standalone test executable for every mod's pure code (GSSCoop core + net + ENet loopback, GSSTracer `TraceFilter`, `TraceText`, `TraceHeader` and `TracerConfig`), with no UE4SS. Run it with `scripts/build.ps1 -Tests`.
 
 ## Research tooling (not shipped)
