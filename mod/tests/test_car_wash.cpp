@@ -158,15 +158,15 @@ TEST(car_wash_client_progress_goes_in_steps_ahead_of_the_host)
     CHECK(!s.progress_to_send({12, k_wash_automatic, 0}, 20).has_value());
     CHECK(!s.progress_to_send({12, k_wash_done, 100}, 100).has_value());
     CHECK(!s.progress_to_send({12, 0, 0}, 3).has_value());
-    CHECK(s.progress_to_send({12, 0, 0}, 7) == std::optional<std::uint8_t>{7});
+    CHECK(s.progress_to_send({12, 0, 0}, 7) == 7);
     CHECK(!s.progress_to_send({12, 0, 0}, 10).has_value());
-    CHECK(s.progress_to_send({12, 0, 5}, 12) == std::optional<std::uint8_t>{12});
+    CHECK(s.progress_to_send({12, 0, 5}, 12) == 12);
     CHECK(!s.progress_to_send({12, 0, 30}, 20).has_value());
-    CHECK(s.progress_to_send({12, 0, 30}, 98) == std::optional<std::uint8_t>{98});
-    CHECK(s.progress_to_send({12, 0, 30}, 100) == std::optional<std::uint8_t>{100});
+    CHECK(s.progress_to_send({12, 0, 30}, 98) == 98);
+    CHECK(s.progress_to_send({12, 0, 30}, 100) == 100);
     CHECK(!s.progress_to_send({12, 0, 30}, 100).has_value());
     s.reset();
-    CHECK(s.progress_to_send({12, 0, 0}, 5) == std::optional<std::uint8_t>{5});
+    CHECK(s.progress_to_send({12, 0, 0}, 5) == 5);
 }
 
 TEST(car_wash_texture_share_follows_the_target)
