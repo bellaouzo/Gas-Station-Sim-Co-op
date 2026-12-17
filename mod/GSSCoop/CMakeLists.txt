@@ -46,6 +46,7 @@ add_library(${TARGET} SHARED
     src/core/session/SaveFollowUp.cpp
     src/core/session/Session.cpp
     src/core/session/SessionHandshake.cpp
+    src/core/session/SessionSend.cpp
     src/core/session/SessionWorld.cpp
     src/core/session/WorldTransfer.cpp
 
@@ -197,9 +198,12 @@ add_library(${TARGET} SHARED
     src/platform/update/UpdateFiles.cpp
     src/platform/update/Updater.cpp
 
+    src/game/CoopCommands.cpp
     src/game/CoopController.cpp
     src/game/CoopDebug.cpp
+    src/game/CoopEvents.cpp
     src/game/CoopJoin.cpp
+    src/game/CoopMenu.cpp
     src/game/CoopRejoin.cpp
     src/game/CoopServe.cpp
     src/game/CoopTools.cpp
@@ -208,6 +212,8 @@ add_library(${TARGET} SHARED
     src/game/CoopWorldHost.cpp
     src/game/PlayerActions.cpp
     src/game/SyncSystems.cpp
+    src/game/SyncSystemsList.cpp
+    src/game/SyncSystemsPlayers.cpp
 
     src/game/building/BuildingBuy.cpp
     src/game/building/BuildingDecorations.cpp

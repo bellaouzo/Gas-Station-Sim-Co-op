@@ -211,6 +211,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/SaveFollowUp.cpp"
     "${COOP_SRC}/core/session/Session.cpp"
     "${COOP_SRC}/core/session/SessionHandshake.cpp"
+    "${COOP_SRC}/core/session/SessionSend.cpp"
     "${COOP_SRC}/core/session/SessionWorld.cpp"
     "${COOP_SRC}/core/session/WorldTransfer.cpp"
     "${COOP_SRC}/core/sync/Achievements.cpp"
