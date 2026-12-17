@@ -221,6 +221,7 @@ add_library(${TARGET} SHARED
     src/game/building/LevelStreams.cpp
     src/game/building/MapPurchases.cpp
     src/game/building/MapUnlocks.cpp
+    src/game/building/PlacementClient.cpp
     src/game/building/PlacementReceive.cpp
     src/game/building/Placements.cpp
     src/game/building/PlacementShare.cpp
@@ -233,11 +234,14 @@ add_library(${TARGET} SHARED
     src/game/building/RegisterStyleShare.cpp
     src/game/building/RoofFloorShare.cpp
     src/game/building/StationPower.cpp
+    src/game/building/ToggleHost.cpp
     src/game/building/ToggleShare.cpp
     src/game/building/ToggleTable.cpp
+    src/game/building/WallLayout.cpp
     src/game/building/WallPaintReceive.cpp
     src/game/building/WallPaintShare.cpp
     src/game/building/WallParts.cpp
+    src/game/building/WallReplace.cpp
     src/game/building/Walls.cpp
     src/game/building/WallSwapShare.cpp
 
@@ -280,6 +284,7 @@ add_library(${TARGET} SHARED
     src/game/economy/EconomyChart.cpp
     src/game/economy/LevelUpCutscene.cpp
     src/game/economy/LoanBikerShare.cpp
+    src/game/economy/LoanCalls.cpp
     src/game/economy/LoanShare.cpp
     src/game/economy/MoneyPopups.cpp
     src/game/economy/MoneyShare.cpp
@@ -287,6 +292,7 @@ add_library(${TARGET} SHARED
     src/game/economy/PopularityShare.cpp
     src/game/economy/StatCredit.cpp
     src/game/economy/StationCounters.cpp
+    src/game/economy/StatsReceive.cpp
     src/game/economy/StatsShare.cpp
     src/game/economy/Wallet.cpp
 
@@ -321,15 +327,18 @@ add_library(${TARGET} SHARED
     src/game/events/ThiefShare.cpp
 
     src/game/items/CardShop.cpp
+    src/game/items/CollectiblePickup.cpp
     src/game/items/CollectibleShare.cpp
     src/game/items/HeldItems.cpp
     src/game/items/ItemActors.cpp
     src/game/items/ItemReceive.cpp
     src/game/items/ItemReplicas.cpp
+    src/game/items/ItemReport.cpp
     src/game/items/ItemShare.cpp
     src/game/items/RemovedCards.cpp
     src/game/items/ToolBodyAnim.cpp
     src/game/items/ToolCarry.cpp
+    src/game/items/ToolCopies.cpp
     src/game/items/ToolHand.cpp
     src/game/items/ToolMeshes.cpp
     src/game/items/ToolPartPool.cpp
@@ -339,9 +348,14 @@ add_library(${TARGET} SHARED
     src/game/maintenance/BrushWashHook.cpp
     src/game/maintenance/CarWashStrokes.cpp
     src/game/maintenance/CarWashClient.cpp
+    src/game/maintenance/CarWashHost.cpp
+    src/game/maintenance/CarWashLayout.cpp
+    src/game/maintenance/CarWashMesh.cpp
     src/game/maintenance/CarWashParts.cpp
     src/game/maintenance/CarWashShare.cpp
     src/game/maintenance/CashWear.cpp
+    src/game/maintenance/GarageClient.cpp
+    src/game/maintenance/GarageHost.cpp
     src/game/maintenance/GarageParts.cpp
     src/game/maintenance/GarageShare.cpp
     src/game/maintenance/GarbageOrders.cpp
@@ -354,12 +368,14 @@ add_library(${TARGET} SHARED
     src/game/maintenance/LitterShare.cpp
     src/game/maintenance/RegisterWearShare.cpp
     src/game/maintenance/RestoredLifts.cpp
+    src/game/maintenance/RepairCopies.cpp
     src/game/maintenance/RepairReads.cpp
     src/game/maintenance/RepairStats.cpp
     src/game/maintenance/RepairWatch.cpp
     src/game/maintenance/ScratchDecals.cpp
     src/game/maintenance/TrashBins.cpp
     src/game/maintenance/WashPistolParts.cpp
+    src/game/maintenance/WashPistolRead.cpp
     src/game/maintenance/WashPistolShare.cpp
 
     src/game/mirror/CallForward.cpp
