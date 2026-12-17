@@ -70,6 +70,7 @@ void RegisterTotalsShare::stop()
     m_poll.reset();
     m_announced.clear();
     m_reporters.clear();
+    m_seen.clear();
     m_sent = 0;
     m_reports = 0;
     m_applied = 0;
@@ -96,15 +97,42 @@ void RegisterTotalsShare::tick(SyncContext& ctx)
     }
 }
 
+// The register's counts, read again only when its counters or its number of checkouts moved. The mod's
+// own writes drop the register from m_seen, since they can change the times alone.
+const core::RegisterCounts* RegisterTotalsShare::counts_of(core::NetId id, UObject* station, bool& fresh)
+{
+    fresh = false;
+    const auto mark = read_mark(station);
+    auto it = m_seen.find(id);
+    if (mark && it != m_seen.end() && it->second.mark == *mark)
+    {
+        return &it->second.counts;
+    }
+    auto counts = mark ? read_counts(station) : std::nullopt;
+    if (!counts)
+    {
+        m_seen.erase(id);
+        return nullptr;
+    }
+    fresh = true;
+    Seen& seen = m_seen[id] = Seen{*mark, std::move(*counts)};
+    return &seen.counts;
+}
+
 void RegisterTotalsShare::host_tick(SyncContext& ctx)
 {
     std::map<core::NetId, core::RegisterCounts> now;
     for (const auto& [id, station] : cash::registers(ctx.entities))
     {
-        if (auto counts = read_counts(station))
+        bool fresh = false;
+        if (const auto* counts = counts_of(id, station, fresh); counts && fresh)
         {
-            now[id] = std::move(*counts);
+            now[id] = *counts;
         }
+    }
+    if (now.empty())
+    {
+        return;
     }
     for (const auto& msg : m_sync.changed(now))
     {
@@ -126,12 +154,14 @@ void RegisterTotalsShare::client_tick(SyncContext& ctx)
 {
     for (const auto& [id, station] : cash::registers(ctx.entities))
     {
-        const auto local = read_counts(station);
+        bool fresh = false;
+        const core::RegisterCounts* local = counts_of(id, station, fresh);
         if (!local)
         {
             continue;
         }
-        if (auto counted = m_sync.observe(id, *local, ctx.now))
+        // A reading that didn't move adds nothing to report; the host's totals may still be due.
+        if (auto counted = fresh ? m_sync.observe(id, *local, ctx.now) : std::nullopt)
         {
             trace(k_cat, k_system, "register {} counted here: +{} products, +{} scanned, +{} missed, {} time(s)", id,
                   counted->products, counted->scanned, counted->failed, counted->times.size());
@@ -140,14 +170,17 @@ void RegisterTotalsShare::client_tick(SyncContext& ctx)
         }
         else if (const auto host = m_sync.due(id, *local, ctx.now, k_hold))
         {
+            const std::int32_t had_scanned = local->scanned;
+            const std::int32_t had_products = local->products;
             const bool written = write_totals(station, *host);
+            m_seen.erase(id); // local is gone with it
             ++m_applied;
             if (auto after = read_counts(station))
             {
                 m_sync.applied(id, *after);
             }
             const std::string line = std::format("register {} ({}) set to the host's totals: {} (had {} of {}){}", id,
-                                                 name_of(station), describe(*host), local->scanned, local->products,
+                                                 name_of(station), describe(*host), had_scanned, had_products,
                                                  written ? "" : ", but they couldn't be written");
             if (m_announced.insert(id).second || !written)
             {
@@ -178,6 +211,7 @@ void RegisterTotalsShare::on_counted(SyncContext& ctx, core::PlayerId from, cons
     ++m_reports;
     const core::RegisterCounts next = core::add_counted(*local, msg);
     const bool written = write_counts(station, next);
+    m_seen.erase(msg.station);
     if (m_reporters.insert({from, msg.station}).second || !written)
     {
         log_info(k_system,

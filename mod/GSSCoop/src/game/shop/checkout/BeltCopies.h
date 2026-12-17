@@ -42,6 +42,7 @@ class BeltCopies
         float scale{1.f};
         core::Interpolator motion{0.15, 0.25};
         RC::Unreal::FWeakObjectPtr actor;
+        ActorPlacement placement;
         std::uint8_t flags{};
         bool spawn_failed{};
         bool hidden{};

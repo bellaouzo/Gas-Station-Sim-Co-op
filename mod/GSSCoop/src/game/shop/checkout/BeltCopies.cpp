@@ -103,7 +103,7 @@ void BeltCopies::update(UWorld* world, double now)
             trace(k_cat, cash::k_system, "player {}: showing {} on the counter", key.first,
                   short_class_name(copy.product));
         }
-        place_actor(actor, *pose);
+        copy.placement.place(actor, *pose, now); // most copies lie still on the counter
         const bool hidden = (copy.flags & core::k_belt_hidden) != 0;
         if (hidden != copy.hidden)
         {
@@ -129,6 +129,7 @@ UObject* BeltCopies::spawn(UWorld* world, Copy& copy, const core::Pose& pose)
     }
     set_scale(actor, copy.scale);
     copy.actor = FWeakObjectPtr(actor);
+    copy.placement.reset();
     copy.hidden = false;
     return actor;
 }

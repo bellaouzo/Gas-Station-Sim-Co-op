@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
@@ -17,6 +18,7 @@
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -28,6 +30,9 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "nozzle";
 // The hose keeps simulating this long after the nozzle is back, so it can hang down again.
 constexpr double k_settle_for = 3.0;
+// The pump's event for a nozzle taken or put back, here or by the game.
+constexpr const char* k_user_changed =
+    "/Game/Blueprints/Buildings/FuelStation/FuelStation_Bp.FuelStation_Bp_C:OnPistolUserchanged";
 
 // FComponentReference, which starts with OtherActor
 struct ComponentRef
@@ -93,6 +98,11 @@ void tie_hose(UObject* cable, UObject* pistol, UObject* pump)
 
 } // namespace
 
+void NozzleShare::install(HookRegistry& hooks)
+{
+    hooks.post(k_user_changed, k_system, [this](HookCall&) { m_look_now = true; });
+}
+
 void NozzleShare::routes(SyncRouter& router)
 {
     // On a client, the host relays every player's pose and names the player in it.
@@ -137,6 +147,9 @@ void NozzleShare::stop()
     m_hose_checked.clear();
     m_scan.reset();
     m_read.reset();
+    m_look.reset();
+    m_tick_check.reset();
+    m_look_now = false;
 }
 
 void NozzleShare::find_pumps(double now)
@@ -168,24 +181,31 @@ void NozzleShare::update(UWorld*, UObject* pawn, double now)
     if (!m_read.waiting(now))
     {
         m_read.wait(now);
-        read_mine(pawn, now);
+        read_mine(pawn, now, std::exchange(m_look_now, false) || m_look.due(now));
     }
     for (const core::NetId station : m_table.expire(now))
     {
         log_info(k_system, std::format("nothing heard about the nozzle of pump {} for a while", station));
         put_back(station, now);
     }
-    place_shown(now);
-    settle(now);
+    const bool check_tick = m_tick_check.due(now);
+    place_shown(now, check_tick);
+    settle(now, check_tick);
 }
 
-void NozzleShare::read_mine(UObject* pawn, double now)
+// Only a nozzle in this player's hand moves. The other pumps are looked at when the pump says its nozzle
+// changed hands, and a few times a second in case that was missed.
+void NozzleShare::read_mine(UObject* pawn, double now, bool all)
 {
     for (const core::NetId id : m_pumps)
     {
+        auto it = m_mine.find(id);
+        if (!all && it == m_mine.end())
+        {
+            continue;
+        }
         UObject* pistol = pistol_of(m_entities->actor(id));
         const bool holding = pawn && pistol && user_of(pistol) == pawn;
-        auto it = m_mine.find(id);
         if (!holding)
         {
             if (it != m_mine.end())
@@ -344,7 +364,7 @@ void NozzleShare::put_back(core::NetId station, double now)
     m_shown.erase(it);
 }
 
-void NozzleShare::place_shown(double now)
+void NozzleShare::place_shown(double now, bool check_tick)
 {
     for (auto it = m_shown.begin(); it != m_shown.end();)
     {
@@ -366,12 +386,15 @@ void NozzleShare::place_shown(double now)
         {
             place_actor(pistol, *pose);
         }
-        keep_ticking(shown.cable.Get());
+        if (check_tick)
+        {
+            keep_ticking(shown.cable.Get());
+        }
         ++it;
     }
 }
 
-void NozzleShare::settle(double now)
+void NozzleShare::settle(double now, bool check_tick)
 {
     std::erase_if(m_settling, [&](const Settling& s) {
         UObject* cable = s.cable.Get();
@@ -381,7 +404,10 @@ void NozzleShare::settle(double now)
         }
         if (now < s.until)
         {
-            keep_ticking(cable);
+            if (check_tick)
+            {
+                keep_ticking(cable);
+            }
             return false;
         }
         // A nozzle the local player took meanwhile is the pump's to handle.

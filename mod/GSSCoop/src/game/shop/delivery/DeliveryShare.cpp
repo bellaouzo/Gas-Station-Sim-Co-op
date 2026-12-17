@@ -47,12 +47,16 @@ void DeliveryShare::install(HookRegistry& hooks)
     hooks.block(k_crate_click, k_system, [this](HookCall& call) { return on_crate_click(call); });
     for (const char* path : k_door_clicks)
     {
-        hooks.post(path, k_system, [this](HookCall& call) { on_door_click(call.self()); });
+        hooks.post(path, k_system, [this](HookCall& call) {
+            on_door_click(call.self());
+            m_poll_now = true; // the host's own door goes out on the next tick
+        });
     }
     hooks.post(k_interact_mode, k_system, [this](HookCall& call) {
         if (m_running && m_role == core::Role::Host && call.self())
         {
             m_parked[handle_of(call.self())] = call.get<bool>("bEnable").value_or(false);
+            m_poll_now = true;
         }
     });
     hooks.block(k_order, k_system, [this](HookCall& call) {
@@ -149,6 +153,7 @@ void DeliveryShare::stop()
     m_outgoing.clear();
     m_queued = 0;
     m_hold.clear();
+    m_poll_now = false;
 }
 
 std::string DeliveryShare::dump() const
@@ -191,11 +196,15 @@ void DeliveryShare::tick(SyncContext& ctx)
         ask(ctx);
     }
     watch_pallet(ctx.now);
-    if (m_poll.waiting(ctx.now))
+    // A change a hook or a message just announced is handled now, without moving the regular poll.
+    if (!std::exchange(m_poll_now, false))
     {
-        return;
+        if (m_poll.waiting(ctx.now))
+        {
+            return;
+        }
+        m_poll.wait(ctx.now);
     }
-    m_poll.wait(ctx.now);
     if (m_role == core::Role::Host)
     {
         poll_trucks(ctx);
@@ -325,6 +334,7 @@ core::ActionReply DeliveryShare::on_take(core::PlayerId from, core::NetId truck)
         return core::ActionReply{core::ActionStatus::Denied};
     }
     refresh_crate(parts);
+    m_poll_now = true;
     log_info(k_system, std::format("player {} takes the pallet of truck {} ({}); the truck is empty now", from, truck,
                                    describe(cargo)));
     core::ActionReply reply;
@@ -341,6 +351,7 @@ void DeliveryShare::on_door(const core::TruckDoorMsg& msg)
     if (open && *open != msg.open)
     {
         toggle_door(door);
+        m_poll_now = true;
         log_info(k_system, std::format("a client {} the {} door of truck {}", msg.open ? "opened" : "closed",
                                        msg.door == 0 ? "left" : "right", msg.truck));
     }

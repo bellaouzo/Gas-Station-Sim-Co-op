@@ -186,9 +186,13 @@ std::uint8_t queued_kinds(UObject* game_state)
 {
     const RawArray* arr = coming_vehicles(game_state ? field_object(game_state, STR("AIManager")) : nullptr);
     std::uint8_t out = 0;
+    if (!arr || arr->num == 0)
+    {
+        return out;
+    }
     for (const auto& v : core::k_delivery_vehicles)
     {
-        if (arr && find_coming(*arr, widen(v.vehicle_class)) >= 0)
+        if (find_coming(*arr, widen(v.vehicle_class)) >= 0)
         {
             out |= v.bit;
         }

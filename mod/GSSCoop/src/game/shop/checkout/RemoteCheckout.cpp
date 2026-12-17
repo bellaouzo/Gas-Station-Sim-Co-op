@@ -40,6 +40,7 @@ void RemoteCheckout::install(HookRegistry& hooks)
 {
     m_client.install(hooks);
     m_fuel.install(hooks);
+    m_host.install(hooks);
     // A replica must never pay locally. One handler for both, since only the first handler that blocks
     // a function sees the call.
     hooks.block(k_task_result, cash::k_system, [this](HookCall& call) {
@@ -58,8 +59,10 @@ void RemoteCheckout::routes(SyncRouter& router)
         [this](SyncContext&, core::PlayerId from, const core::CheckoutResultMsg& m) { m_host.on_result(from, m); });
     router.on<core::CheckoutBasketMsg>(
         [this](SyncContext&, core::PlayerId, const core::CheckoutBasketMsg& m) { m_client.on_basket(m); });
-    router.on<core::CustomerTaskMsg>(
-        [this](SyncContext&, core::PlayerId, const core::CustomerTaskMsg& m) { m_client.on_task(m); });
+    router.on<core::CustomerTaskMsg>([this](SyncContext&, core::PlayerId, const core::CustomerTaskMsg& m) {
+        m_client.on_task(m);
+        m_fuel.on_task(m);
+    });
     router.on<core::CustomerGoneMsg>(
         [this](SyncContext&, core::PlayerId, const core::CustomerGoneMsg& m) { on_customer_gone(m.id); }, true);
 }

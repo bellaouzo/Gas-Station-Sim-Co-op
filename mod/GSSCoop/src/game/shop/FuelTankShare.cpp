@@ -81,7 +81,7 @@ void FuelTankShare::tick(SyncContext& ctx)
         else if (const auto delta = m_sync.observe(local->level))
         {
             ctx.out.to_host(core::TankDeltaMsg{k_gas_station, *delta});
-            log_verbose(k_system, std::format("sent tank change {:+.2f} L", *delta));
+            trace(core::LogCat::Fuel, k_system, "sent tank change {:+.2f} L", *delta);
         }
         return;
     }
@@ -136,8 +136,8 @@ void FuelTankShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::
     const FuelTank::Reading after = m_tank.read(ctx.now).value_or(*local);
     m_sync.set_known(after.level);
     broadcast(ctx, after);
-    log_verbose(k_system, std::format("player {} changed the fuel tank by {:+.2f} L; it holds {:.2f} L", from, d.delta,
-                                      after.level));
+    trace(core::LogCat::Fuel, k_system, "player {} changed the fuel tank by {:+.2f} L; it holds {:.2f} L", from,
+          d.delta, after.level);
 }
 
 void FuelTankShare::on_level(SyncContext& ctx, const core::TankLevelMsg& level)

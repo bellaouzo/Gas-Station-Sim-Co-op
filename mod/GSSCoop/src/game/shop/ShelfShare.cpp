@@ -9,6 +9,7 @@
 #include "game/engine/RawTypes.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -26,6 +27,7 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "shelves";
 constexpr auto k_cat = core::LogCat::Shelves;
 constexpr std::int64_t k_max_count = std::numeric_limits<std::int32_t>::max();
+constexpr std::int32_t k_unread = std::numeric_limits<std::int32_t>::min(); // GetItemAmount could not be called
 
 // AShelf.Products is TArray<FProductsStruct>; each entry starts with the product's UClass*.
 const ArrayLayout k_products{L"Products", 0x10, {{L"ItemClass", 0x0, 8}}};
@@ -74,6 +76,7 @@ void ShelfShare::start(SyncContext& ctx)
     m_sweep.reset();
     m_stock.reset();
     m_paths.clear();
+    m_reads.clear();
     m_unknown_logged.clear();
 }
 
@@ -83,6 +86,7 @@ void ShelfShare::stop()
     m_sweep.reset();
     m_stock.reset();
     m_paths.clear();
+    m_reads.clear();
     m_unknown_logged.clear();
 }
 
@@ -169,41 +173,70 @@ std::optional<std::int32_t> ShelfShare::amount(UObject* shelf, UClass* item)
     return call.get<std::int32_t>("ReturnValue");
 }
 
-core::StockCounts ShelfShare::read(core::NetId id, UObject* shelf)
+// Items that just sold out may already be gone from Products, so they are asked for too.
+std::vector<FWeakObjectPtr> ShelfShare::known_classes(core::NetId id)
 {
-    core::StockCounts counts;
-    std::vector<UClass*> classes;
+    std::vector<FWeakObjectPtr> out;
+    if (const core::StockCounts* known = m_stock.known_counts(id))
+    {
+        for (const auto& [item, amount] : *known)
+        {
+            if (UClass* cls = item_class(item))
+            {
+                out.emplace_back(cls);
+            }
+        }
+    }
+    return out;
+}
+
+ShelfShare::Reading ShelfShare::reading(UObject* shelf, const std::vector<FWeakObjectPtr>& known)
+{
+    Reading out;
+    const auto add = [&out](UClass* cls) {
+        if (cls && std::find(out.classes.begin(), out.classes.end(), cls) == out.classes.end())
+        {
+            out.classes.push_back(cls);
+        }
+    };
     if (const RawArray* products = k_products.array(shelf);
         products && products->data && products->num > 0 && products->num < 1000)
     {
         for (std::int32_t i = 0; i < products->num; ++i)
         {
-            auto* cls = *reinterpret_cast<UClass**>(k_products.entry(*products, i));
-            if (cls && std::find(classes.begin(), classes.end(), cls) == classes.end())
-            {
-                classes.push_back(cls);
-            }
+            add(*reinterpret_cast<UClass**>(k_products.entry(*products, i)));
         }
     }
-    // Items that just sold out may already be gone from Products; ask for them by name.
-    if (const core::StockCounts* known = m_stock.known_counts(id))
+    for (const FWeakObjectPtr& cls : known)
     {
-        for (const auto& [item, amount] : *known)
-        {
-            if (UClass* cls = item_class(item); cls && std::find(classes.begin(), classes.end(), cls) == classes.end())
-            {
-                classes.push_back(cls);
-            }
-        }
+        add(static_cast<UClass*>(cls.Get()));
     }
-    for (UClass* cls : classes)
+    FunctionCall call(shelf, STR("GetItemAmount"));
+    out.amounts.reserve(out.classes.size());
+    for (UClass* cls : out.classes)
     {
-        if (const auto n = amount(shelf, cls))
+        const bool ok = call.set<UClass*>("ItemToCheck", cls) && call.invoke();
+        out.amounts.push_back(ok ? call.get<std::int32_t>("ReturnValue").value_or(k_unread) : k_unread);
+    }
+    return out;
+}
+
+core::StockCounts ShelfShare::counts_of(const Reading& reading)
+{
+    core::StockCounts counts;
+    for (std::size_t i = 0; i < reading.classes.size(); ++i)
+    {
+        if (reading.amounts[i] != k_unread)
         {
-            counts[path_of(cls)] = *n;
+            counts[path_of(reading.classes[i])] = reading.amounts[i];
         }
     }
     return counts;
+}
+
+core::StockCounts ShelfShare::read(core::NetId id, UObject* shelf)
+{
+    return counts_of(reading(shelf, known_classes(id)));
 }
 
 std::optional<std::int32_t> ShelfShare::set_amount(UObject* shelf, const std::string& item, std::int32_t target)
@@ -262,6 +295,7 @@ void ShelfShare::forget_removed(SyncContext& ctx)
     const core::EntityTable& table = ctx.entities.table();
     for (const core::NetId id : m_stock.drop_unlisted([&](core::NetId shelf) { return table.desc(shelf) != nullptr; }))
     {
+        m_reads.erase(id);
         trace(k_cat, k_system, "shelf {} is gone; forgot its counts", id);
     }
 }
@@ -295,7 +329,21 @@ void ShelfShare::sweep_shelves(SyncContext& ctx, const std::set<core::NetId>& sk
 void ShelfShare::poll_shelf(SyncContext& ctx, core::NetId id, UObject* shelf)
 {
     const bool first = !m_stock.has_baseline(id);
-    const core::StockCounts counts = read(id, shelf);
+    // Most readings find the shelf as the last one left it. Those are told apart by product class and
+    // amount alone, before any path or count map is built. Whatever else changes the known counts drops
+    // the shelf from m_reads.
+    ShelfRead& seen = m_reads[id];
+    const bool kept = !first && seen.shelf.Get() == shelf;
+    if (!kept)
+    {
+        seen = ShelfRead{FWeakObjectPtr(shelf), known_classes(id), {}};
+    }
+    Reading now = reading(shelf, seen.known);
+    if (kept && now == seen.last)
+    {
+        return;
+    }
+    const core::StockCounts counts = counts_of(now);
     // A shelf that streamed in mid-session: players already here never got its contents.
     if (first && m_role == core::Role::Host)
     {
@@ -321,6 +369,8 @@ void ShelfShare::poll_shelf(SyncContext& ctx, core::NetId id, UObject* shelf)
             ctx.out.to_host(core::ShelfDeltaMsg{id, change.item, change.delta, seq});
         }
     }
+    seen.last = std::move(now);
+    seen.known = known_classes(id);
 }
 
 void ShelfShare::before_replay(SyncContext& ctx)
@@ -338,6 +388,7 @@ void ShelfShare::after_replay(SyncContext& ctx)
         return;
     }
     int changed = 0;
+    m_reads.clear();
     for (const auto& [id, shelf] : shelves(ctx.entities))
     {
         if (m_stock.has_baseline(id))
@@ -400,6 +451,7 @@ void ShelfShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::She
     trace(k_cat, k_system, "player {} changed shelf {} {} by {:+} (change {}); applied, now {}", from, d.shelf,
           core::short_path(d.item), d.delta, d.seq, *actual);
     m_stock.set_known(d.shelf, d.item, *actual);
+    m_reads.erase(d.shelf);
     ctx.out.broadcast(core::ShelfStockMsg{d.shelf, d.item, *actual, from, d.seq});
 }
 
@@ -467,6 +519,7 @@ std::set<core::NetId> ShelfShare::apply_pending(SyncContext& ctx, EntityRegistry
             return actual;
         };
         const auto result = m_stock.apply(id, read(id, shelf), set, ctx.now);
+        m_reads.erase(id);
         for (const auto& change : result.local)
         {
             const std::uint32_t seq = m_stock.sent(id, change.item, ctx.now);

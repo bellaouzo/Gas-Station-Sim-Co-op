@@ -3,6 +3,7 @@
 // customer at a pump becomes the pump's queued customer, so the nozzle and the fill work as for a real
 // one; the result goes to the host, which pays. Game thread only.
 #include "core/Every.h"
+#include "core/protocol/CustomerMessages.h"
 #include "core/protocol/MessageList.h"
 #include "core/session/Outbox.h"
 #include "core/sync/ServeClaims.h"
@@ -38,6 +39,8 @@ class FuelClient
     void detach();
 
     void tick(double now, core::Outbox& out);
+    // A host customer changed task: the pumps are looked at again on the next tick.
+    void on_task(const core::CustomerTaskMsg& task);
     void on_customer_gone(core::NetId id); // before the replica goes
     // A replica's task ended here. Reports it if it was fuelled at a pump; true for any replica.
     bool on_task_result(HookCall& call);
@@ -74,6 +77,7 @@ class FuelClient
     core::MessageList m_outgoing;
     core::ServeTracker m_serve;
     core::Every m_refresh{0.5};
+    bool m_refresh_now{};
     ReplicaSpawner m_classes;
     EntityRegistry* m_entities{};
     CustomerShare* m_customers{};

@@ -75,6 +75,24 @@ template <class F> void each_slot(UObject* inv, F&& fn)
     }
 }
 
+// Every slot's item name and quantity as they sit in memory.
+void raw_slots(UObject* inv, std::vector<std::pair<std::uint64_t, std::int32_t>>& out)
+{
+    out.clear();
+    const RawArray* slots = k_slots.array(inv);
+    if (!slots || !slots->data || slots->num <= 0 || slots->num > 10000)
+    {
+        return;
+    }
+    for (std::int32_t i = 0; i < slots->num; ++i)
+    {
+        const std::uint8_t* slot = k_slots.entry(*slots, i);
+        std::uint64_t name = 0;
+        std::memcpy(&name, reinterpret_cast<const RawSoftPtr*>(slot)->asset_path, sizeof(name));
+        out.emplace_back(name, *reinterpret_cast<const std::int32_t*>(slot + k_slot_quantity));
+    }
+}
+
 std::int32_t amount_in(UObject* inv, const std::string& item)
 {
     std::int32_t total = 0;
@@ -117,6 +135,7 @@ void WarehouseShare::start(SyncContext& ctx)
     m_stock.reset();
     m_expected.clear();
     m_owed.clear();
+    m_seen_valid = false;
 }
 
 void WarehouseShare::stop()
@@ -125,6 +144,7 @@ void WarehouseShare::stop()
     m_stock.reset();
     m_expected.clear();
     m_owed.clear();
+    m_seen_valid = false;
 }
 
 std::string WarehouseShare::dump() const
@@ -216,6 +236,21 @@ std::optional<std::int32_t> WarehouseShare::set_amount(UObject* inv, const std::
     return amount_in(inv, item);
 }
 
+// Most polls find the slots exactly as the last one compared them with the known counts; then there is
+// nothing to report and no count map to build. Whatever else changes the known counts clears m_seen_valid.
+bool WarehouseShare::same_slots(UObject* inv)
+{
+    raw_slots(inv, m_slots);
+    if (m_seen_valid && m_seen_inventory == inv && m_slots == m_seen)
+    {
+        return true;
+    }
+    m_seen.swap(m_slots);
+    m_seen_inventory = inv;
+    m_seen_valid = true;
+    return false;
+}
+
 void WarehouseShare::tick(SyncContext& ctx)
 {
     const double now = ctx.now;
@@ -247,6 +282,7 @@ void WarehouseShare::tick(SyncContext& ctx)
             return actual;
         };
         auto result = m_stock.apply(k_store, read(inv), set, now);
+        m_seen_valid = false;
         if (!result.done)
         {
             trace(k_cat, k_system, "some of the host's warehouse counts could not be set; retrying");
@@ -259,6 +295,10 @@ void WarehouseShare::tick(SyncContext& ctx)
         send_deltas(ctx, std::move(result.local));
     }
     answer_owed(ctx, inv);
+    if (same_slots(inv))
+    {
+        return;
+    }
     auto changes = m_stock.observe(k_store, read(inv));
     if (m_role != core::Role::Host)
     {
@@ -331,6 +371,7 @@ void WarehouseShare::on_delta(SyncContext& ctx, core::PlayerId from, const core:
         trace(k_cat, k_system, "player {} changed warehouse {} by {:+} (change {}); applied, now {}", from,
               core::short_path(d.item), d.delta, d.seq, *actual);
         m_stock.set_known(k_store, d.item, *actual);
+        m_seen_valid = false;
         ctx.out.broadcast(core::WarehouseStockMsg{d.item, *actual, from, d.seq});
     }
     else

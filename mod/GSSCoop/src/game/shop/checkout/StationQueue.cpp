@@ -12,8 +12,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -31,8 +33,14 @@ std::vector<std::pair<core::NetId, UObject*>> stations_of(const EntityRegistry& 
         UClass* cls{};
         std::string key;
     };
-    static std::map<std::wstring, Known> classes; // native classes never unload
-    Known& known = classes[native_class];
+    static std::map<std::wstring, Known, std::less<>> classes; // native classes never unload
+    const std::wstring_view name(native_class);
+    auto it = classes.find(name);
+    if (it == classes.end())
+    {
+        it = classes.emplace(name, Known{}).first;
+    }
+    Known& known = it->second;
     if (!known.cls)
     {
         known.cls = find_object_as<UClass>(native_class);

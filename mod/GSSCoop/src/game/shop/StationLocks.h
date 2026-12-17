@@ -69,6 +69,7 @@ class StationLocks final : public SyncSystem
     std::set<core::NetId> m_using;
     std::set<core::NetId> m_block_logged;
     core::Every m_poll{0.2};
+    bool m_poll_now{};
     RC::Unreal::UClass* m_register_class{};
     RC::Unreal::UClass* m_pump_class{};
     RC::Unreal::UClass* m_wash_class{};

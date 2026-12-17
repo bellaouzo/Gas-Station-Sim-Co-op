@@ -86,6 +86,10 @@ void DeliveryQueue::tick(UObject* game_state, double now)
     }
     const auto queued_at = m_call.queued_at();
     const auto step = m_call.update(seen(game_state), now);
+    if (step == core::VehicleCall::Step::None)
+    {
+        return;
+    }
     const std::string name = narrow(m_name);
     switch (step)
     {

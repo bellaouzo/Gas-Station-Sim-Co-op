@@ -60,6 +60,7 @@ class TankerHose final : public SyncSystem
     bool recording() const;
     // host
     void poll(SyncContext& ctx);
+    void find_tankers();
     core::HoseState read(RC::Unreal::UObject* tanker, core::NetId id, double now);
     // client
     void apply(double now);
@@ -71,6 +72,7 @@ class TankerHose final : public SyncSystem
     std::map<core::EntityHandle, Use> m_uses;     // per nozzle
     std::map<core::EntityHandle, Sound> m_sounds; // per tanker
     std::map<core::NetId, core::PourWatch> m_pours;
+    std::map<core::NetId, RC::Unreal::FWeakObjectPtr> m_tankers; // host: the cars that are tankers
     core::HoseHost m_host;
     core::HoseClient m_client;
     std::map<core::NetId, Applied> m_applied; // client: what each replica shows
@@ -78,6 +80,8 @@ class TankerHose final : public SyncSystem
     bool m_show{};
     bool m_notice{}; // client: the "Fuel delivery" side notification is ours
     core::Every m_poll{0.25};
+    core::Every m_scan{2.0}; // host: looking for tankers among the cars
+    bool m_poll_now{};
 };
 
 } // namespace gsscoop::game
