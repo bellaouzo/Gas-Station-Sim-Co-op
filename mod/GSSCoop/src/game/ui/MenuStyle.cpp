@@ -192,7 +192,8 @@ UObject* add_menu_text(UObject* tree, UObject* box, UObject* template_button, Me
     {
         return nullptr;
     }
-    const auto [left, top, right, bottom] = slot_padding(template_button);
+    const std::array<float, 4> padding = slot_padding(template_button);
+    const auto [left, top, right, bottom] = padding;
     switch (kind)
     {
     case MenuText::Title:

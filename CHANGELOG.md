@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Other players move closer to real time.** Their characters are shown 75 ms behind instead of 100 ms, and a destroyed customer or car disappears on clients at once instead of standing frozen for up to half a second.
 - **Less work every frame.** Customer and car copies on a client are moved only when they moved, the shelf, warehouse, wall, litter, trunk, mail, chart and unlock checks stop early when nothing changed, a held tool is read at its send rate, the HUD draw reuses its calls, and the mod's calls into the game no longer allocate each time. A player standing still sends one position a second instead of twenty.
 - **Smaller, more useful logs.** The log is written to disk at most twice a second (at once for warnings and errors), the list of hooked functions at start is a summary line unless verbose logging is on, and a repeated quest notice is logged once. The slow frame line names the three parts that took longest and the slowest message, and every message type has a name in the net lines.
+- **Fewer false warnings in the log.** A Blueprint function that isn't loaded yet, a Host tools row that fails and trash bins that get their ids within a few seconds are logged as info. A missing native function still warns, and bins still warn if they have no ids after 6 s.
 
 ### Fixed
 

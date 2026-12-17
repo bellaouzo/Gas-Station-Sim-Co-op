@@ -11,7 +11,7 @@
 
 #include <algorithm>
 #include <format>
-#include <Unreal/UClass.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/World.hpp>
 

@@ -7,7 +7,6 @@
 #include <cstdlib>
 #include <format>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
-#include <Unreal/FProperty.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
