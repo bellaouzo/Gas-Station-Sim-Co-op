@@ -54,6 +54,7 @@ class WarehouseShare final : public SyncSystem
     std::optional<std::int32_t> set_amount(RC::Unreal::UObject* inventory, const std::string& item,
                                            std::int32_t target);
     void answer_owed(SyncContext& ctx, RC::Unreal::UObject* inventory);
+    bool same_slots(RC::Unreal::UObject* inventory);
 
     void send_deltas(SyncContext& ctx, std::vector<core::StockChange> changes); // client
 
@@ -63,6 +64,11 @@ class WarehouseShare final : public SyncSystem
     bool m_owner_logged{};
     CachedObject m_inventory;
     std::set<std::string> m_failed_logged;
+    // the slots' names and quantities the known counts were last compared with, and this poll's
+    std::vector<std::pair<std::uint64_t, std::int32_t>> m_seen;
+    std::vector<std::pair<std::uint64_t, std::int32_t>> m_slots;
+    RC::Unreal::UObject* m_seen_inventory{}; // only compared, never read through
+    bool m_seen_valid{};
     // host: deltas that arrived while the warehouse couldn't be found; each sender gets the real count later,
     // answering its newest one
     std::map<std::pair<core::PlayerId, std::string>, std::uint32_t> m_owed;

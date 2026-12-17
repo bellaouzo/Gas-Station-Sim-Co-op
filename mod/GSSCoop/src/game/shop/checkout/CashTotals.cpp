@@ -81,6 +81,19 @@ bool check_totals_layout(std::string_view system)
     return check_layout(system, k_layout);
 }
 
+std::optional<CountsMark> read_mark(UObject* station)
+{
+    const auto products = k_products.get(station);
+    const auto scanned = k_scanned.get(station);
+    const auto failed = k_failed.get(station);
+    const RawArray* arr = k_times.array(station);
+    if (!products || !scanned || !failed || !arr)
+    {
+        return std::nullopt;
+    }
+    return CountsMark{*products, *scanned, *failed, arr->num};
+}
+
 std::optional<core::RegisterCounts> read_counts(UObject* station)
 {
     const auto products = k_products.get(station);

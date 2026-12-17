@@ -27,11 +27,13 @@ namespace gsscoop::game
 
 class CustomerShare;
 class EntityRegistry;
+class HookRegistry;
 class PuppetManager;
 
 class CheckoutHost
 {
   public:
+    void install(HookRegistry& hooks);
     void start(EntityRegistry& entities, CustomerShare& customers, const PuppetManager& puppets);
     // Takes the clients' puppets off the customers they were serving.
     void stop();
@@ -62,6 +64,7 @@ class CheckoutHost
     core::ServeClaims m_claims;                            // customers a client is checking out now
     std::set<core::NetId> m_claim_logged;                  // claims whose assistant was lost, logged once
     core::Every m_poll{0.5};
+    bool m_poll_now{};
     double m_now{};
     SingletonCache m_singletons;
     EntityRegistry* m_entities{};

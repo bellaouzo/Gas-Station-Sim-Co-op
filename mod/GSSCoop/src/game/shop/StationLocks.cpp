@@ -16,6 +16,7 @@
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -81,6 +82,7 @@ void StationLocks::start(SyncContext& ctx)
     m_using.clear();
     m_block_logged.clear();
     m_poll.reset();
+    m_poll_now = false;
 }
 
 void StationLocks::stop()
@@ -146,6 +148,8 @@ bool StationLocks::blocks(UObject* station)
     const core::NetId id = m_entities->id_of(station);
     if (id == core::k_no_entity || !m_locks.blocked_for(id, m_local))
     {
+        // The click goes through, so this player may be using the station by the next tick.
+        m_poll_now = m_poll_now || id != core::k_no_entity;
         return false;
     }
     trace(k_cat, k_system, "blocked station {}: player {} holds it", id, m_locks.holder(id));
@@ -272,11 +276,18 @@ void StationLocks::tick(SyncContext& ctx)
     const double now = ctx.now;
     m_entities = &entities;
     m_local = ctx.session.local_id();
-    if (!m_running || m_local == core::k_no_player || m_poll.waiting(now))
+    if (!m_running || m_local == core::k_no_player)
     {
         return;
     }
-    m_poll.wait(now);
+    if (!std::exchange(m_poll_now, false))
+    {
+        if (m_poll.waiting(now))
+        {
+            return;
+        }
+        m_poll.wait(now);
+    }
     for (const core::NetId id : stations(entities))
     {
         UObject* obj = entities.actor(id);

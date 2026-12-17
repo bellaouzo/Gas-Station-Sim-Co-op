@@ -129,6 +129,7 @@ class DeliveryShare final : public SyncSystem
     bool m_show{};
     double m_now{};
     core::Every m_poll{0.25};
+    bool m_poll_now{};
 };
 
 } // namespace gsscoop::game

@@ -78,6 +78,10 @@ UObject* LotteryShare::machine(double now)
 
 bool LotteryShare::on_press(LotteryButton button)
 {
+    if (m_running && host() && !m_replaying)
+    {
+        m_poll.reset(); // the host's own press: the screen goes out on the next tick
+    }
     if (!m_running || host() || m_replaying)
     {
         return false;

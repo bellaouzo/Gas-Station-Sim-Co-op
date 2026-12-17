@@ -32,6 +32,7 @@ class NozzleShare final : public SyncSystem
   public:
     explicit NozzleShare(const StationLocks& locks) : m_lock_table(locks) {}
 
+    void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
     void start(SyncContext& ctx) override;
     // Puts every nozzle shown for another player back on its pump.
@@ -66,12 +67,12 @@ class NozzleShare final : public SyncSystem
     };
 
     void find_pumps(double now);
-    void read_mine(RC::Unreal::UObject* pawn, double now);
+    void read_mine(RC::Unreal::UObject* pawn, double now, bool all);
     void show(core::NetId station, core::PlayerId from, const core::NozzlePoseMsg& msg, double now);
     void set_up(Shown& shown, RC::Unreal::UObject* pump, RC::Unreal::UObject* pistol);
     void put_back(core::NetId station, double now);
-    void place_shown(double now);
-    void settle(double now);
+    void place_shown(double now, bool check_tick);
+    void settle(double now, bool check_tick);
 
     EntityRegistry* m_entities{};
     const StationLocks& m_lock_table;
@@ -81,6 +82,9 @@ class NozzleShare final : public SyncSystem
     std::vector<core::NetId> m_pumps;
     core::Every m_scan{2.0};
     core::Every m_read{core::k_send_interval};
+    core::Every m_look{0.25};       // every pump, for a nozzle this player took
+    core::Every m_tick_check{0.25}; // the hoses of shown and settling nozzles
+    bool m_look_now{};
     std::map<core::NetId, core::PoseGate> m_mine;
     std::vector<core::NozzlePoseMsg> m_outgoing;
     std::uint32_t m_seq{};

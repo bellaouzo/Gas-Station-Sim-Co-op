@@ -50,10 +50,26 @@ class ShelfShare final : public SyncSystem
         RC::Unreal::FWeakObjectPtr cls;
         std::string path;
     };
+    // One pass over a shelf: its product classes and GetItemAmount of each.
+    struct Reading
+    {
+        std::vector<RC::Unreal::UClass*> classes;
+        std::vector<std::int32_t> amounts;
+        bool operator==(const Reading&) const = default;
+    };
+    struct ShelfRead
+    {
+        RC::Unreal::FWeakObjectPtr shelf;
+        std::vector<RC::Unreal::FWeakObjectPtr> known; // the classes of the counts the shelf is known by
+        Reading last;                                  // what those counts were last compared with
+    };
 
     std::vector<core::NetId> shelf_ids(EntityRegistry& entities);
     std::vector<std::pair<core::NetId, RC::Unreal::UObject*>> shelves(EntityRegistry& entities);
     core::StockCounts read(core::NetId id, RC::Unreal::UObject* shelf);
+    Reading reading(RC::Unreal::UObject* shelf, const std::vector<RC::Unreal::FWeakObjectPtr>& known);
+    std::vector<RC::Unreal::FWeakObjectPtr> known_classes(core::NetId id);
+    core::StockCounts counts_of(const Reading& reading);
     const std::string& path_of(RC::Unreal::UClass* cls);
     std::optional<std::int32_t> amount(RC::Unreal::UObject* shelf, RC::Unreal::UClass* item);
     std::optional<std::int32_t> set_amount(RC::Unreal::UObject* shelf, const std::string& item, std::int32_t target);
@@ -74,6 +90,7 @@ class ShelfShare final : public SyncSystem
     RC::Unreal::UClass* m_shelf_class{};
     std::unordered_map<std::string, RC::Unreal::FWeakObjectPtr> m_classes;
     std::unordered_map<RC::Unreal::UClass*, ClassPath> m_paths;
+    std::unordered_map<core::NetId, ShelfRead> m_reads; // shelves whose last reading still matches the counts
     std::set<std::string> m_missing_logged;
     std::set<std::string> m_failed_logged;
     std::set<core::NetId> m_unknown_logged;

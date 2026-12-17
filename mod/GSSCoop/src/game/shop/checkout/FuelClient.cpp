@@ -200,6 +200,7 @@ void FuelClient::detach()
     m_outgoing.clear();
     m_serve.clear();
     m_refresh.reset();
+    m_refresh_now = false;
     m_running = false;
 }
 
@@ -217,7 +218,12 @@ void FuelClient::tick(double now, core::Outbox& out)
     {
         return;
     }
-    if (!m_refresh.waiting(now))
+    // A task that just arrived is looked at now, without moving the regular check.
+    if (std::exchange(m_refresh_now, false))
+    {
+        refresh();
+    }
+    else if (!m_refresh.waiting(now))
     {
         m_refresh.wait(now);
         refresh();
@@ -408,6 +414,23 @@ void FuelClient::keep_at_head(core::NetId pump, Staged& staged)
     staged.replica = FWeakObjectPtr(replica);
 }
 
+void FuelClient::on_task(const core::CustomerTaskMsg& task)
+{
+    if (!m_running)
+    {
+        return;
+    }
+    bool staged = task.task == k_fuel_task_name;
+    for (const auto& [pump, s] : m_staged)
+    {
+        staged = staged || s.customer == task.id;
+    }
+    if (staged)
+    {
+        m_refresh_now = true;
+    }
+}
+
 // The replica is destroyed next, so a fill in progress on it has to end first.
 void FuelClient::on_customer_gone(core::NetId id)
 {
@@ -449,7 +472,8 @@ void FuelClient::end_fill(core::NetId pump, core::NetId customer)
 
 bool FuelClient::staged_replica(UObject* actor) const
 {
-    if (!m_running || !actor)
+    // Asked on every AI state query in the game, so the common case leaves first.
+    if (!m_running || m_staged.empty() || !actor)
     {
         return false;
     }

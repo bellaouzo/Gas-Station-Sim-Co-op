@@ -46,6 +46,7 @@ void DeliveryShare::on_state(const core::DeliveryTruckMsg& msg)
     const std::uint8_t old_flags = before ? before->flags : 0;
     const bool known = before != nullptr;
     m_client.on_state(msg);
+    m_poll_now = true; // shown on the next tick
     if (msg.flags & core::k_truck_gone)
     {
         m_applied.erase(msg.truck);

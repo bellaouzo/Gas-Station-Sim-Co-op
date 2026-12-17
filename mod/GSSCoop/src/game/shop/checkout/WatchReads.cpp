@@ -12,6 +12,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <Unreal/UObject.hpp>
 #include <vector>
 
@@ -85,8 +89,31 @@ float scale_of(UObject* actor)
     return std::isfinite(s) && s > 0.f && s <= 100.f ? s : 1.f;
 }
 
+// A product's class and scale only go out when it first shows, so each actor is asked once.
+struct Product
+{
+    FWeakObjectPtr actor;
+    std::string path;
+    float scale{1.f};
+    std::uint32_t pass{};
+};
+std::unordered_map<core::EntityHandle, Product> g_products;
+std::uint32_t g_pass = 0;
+
+const Product& product_of(UObject* actor)
+{
+    Product& p = g_products[handle_of(actor)];
+    if (p.actor.Get() != actor)
+    {
+        p = Product{FWeakObjectPtr(actor), class_path(actor), scale_of(actor)};
+    }
+    p.pass = g_pass;
+    return p;
+}
+
 core::RegisterReading read_one(core::NetId id, UObject* station)
 {
+    ++g_pass;
     core::RegisterReading reading;
     reading.station = id;
     reading.counters = {count_of(station, cash::k_minigame_products), count_of(station, cash::k_minigame_scanned),
@@ -109,9 +136,10 @@ core::RegisterReading read_one(core::NetId id, UObject* station)
             break;
         }
         core::BeltReading item;
+        const Product& product = product_of(actor);
         item.key = handle_of(actor);
-        item.product = class_path(actor);
-        item.scale = scale_of(actor);
+        item.product = product.path;
+        item.scale = product.scale;
         read_pose(actor, item.pos, item.rot);
         item.flags = static_cast<std::uint8_t>(
             (actor == held ? core::k_belt_held : 0) |
@@ -119,6 +147,7 @@ core::RegisterReading read_one(core::NetId id, UObject* station)
             (actor_hidden(actor) ? core::k_belt_hidden : 0));
         reading.items.push_back(std::move(item));
     }
+    std::erase_if(g_products, [](const auto& entry) { return entry.second.pass != g_pass; });
     return reading;
 }
 
@@ -150,6 +179,7 @@ std::optional<core::RegisterReading> read_register(const EntityRegistry& entitie
             return read_one(id, station);
         }
     }
+    g_products.clear();
     return std::nullopt;
 }
 

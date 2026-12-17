@@ -105,6 +105,7 @@ void TankerHose::install(HookRegistry& hooks)
         {
             m_uses[handle_of(call.self())] =
                 Use{FWeakObjectPtr(call.self()), FWeakObjectPtr(call.get<UObject*>("UserActor").value_or(nullptr))};
+            m_poll_now = m_running; // the hose moved: sent on the next tick
         }
     });
     hooks.post(k_spawn_sound, k_system, [this](HookCall& call) {
@@ -116,6 +117,7 @@ void TankerHose::install(HookRegistry& hooks)
         m_sounds[handle_of(call.self())] =
             Sound{FWeakObjectPtr(call.self()), sound ? narrow(sound->GetPathName()) : std::string{},
                   call.get<core::Vec3>("Location").value_or(core::Vec3{})};
+        m_poll_now = m_running;
     });
 }
 
@@ -134,6 +136,7 @@ void TankerHose::routes(SyncRouter& router)
                                    : std::format("host tanker {}: {}", m.tanker, hose_text(core::hose_state(m))));
         }
         m_client.on_msg(m);
+        m_poll_now = true; // shown on the next tick
     });
 }
 
@@ -149,6 +152,7 @@ void TankerHose::start(SyncContext& ctx)
     m_running = true;
     m_show = ctx.role == core::Role::Client && ctx.suppressed;
     m_poll.reset();
+    m_scan.reset();
 }
 
 void TankerHose::stop()
@@ -165,6 +169,8 @@ void TankerHose::stop()
     m_running = false;
     m_show = false;
     m_notice = false;
+    m_poll_now = false;
+    m_tankers.clear();
     m_pours.clear();
     m_host.clear();
     m_client.clear();
@@ -183,11 +189,24 @@ std::string TankerHose::dump() const
 void TankerHose::tick(SyncContext& ctx)
 {
     m_show = ctx.role == core::Role::Client && ctx.suppressed;
-    if (!m_running || m_poll.waiting(ctx.now))
+    if (!m_running)
     {
         return;
     }
-    m_poll.wait(ctx.now);
+    // A hose the hook or the host just reported is handled now, without moving the regular poll.
+    const bool at_once = std::exchange(m_poll_now, false);
+    if (!at_once)
+    {
+        if (m_poll.waiting(ctx.now))
+        {
+            return;
+        }
+        m_poll.wait(ctx.now);
+    }
+    if (at_once || m_scan.due(ctx.now))
+    {
+        find_tankers();
+    }
     if (m_role == core::Role::Host)
     {
         poll(ctx);
@@ -210,14 +229,33 @@ void TankerHose::on_join(SyncContext& ctx, core::PlayerId id)
     }
 }
 
+// Which of the host's cars are tankers changes rarely, so the cars are only gone through every few
+// seconds and when a hose moves; a new tanker's hose stays stowed until its UsePistol.
+void TankerHose::find_tankers()
+{
+    if (m_role != core::Role::Host)
+    {
+        return;
+    }
+    m_tankers.clear();
+    for (const auto& [id, car] : m_customers.host_cars())
+    {
+        if (is_tanker(car))
+        {
+            m_tankers[id] = FWeakObjectPtr(car);
+        }
+    }
+}
+
 void TankerHose::poll(SyncContext& ctx)
 {
     std::erase_if(m_uses, [](const auto& e) { return !e.second.pistol.Get(); });
     std::erase_if(m_sounds, [](const auto& e) { return !e.second.tanker.Get(); });
     std::set<core::NetId> live;
-    for (const auto& [id, car] : m_customers.host_cars())
+    for (const auto& [id, weak] : m_tankers)
     {
-        if (!is_tanker(car))
+        UObject* car = weak.Get();
+        if (!live_actor(car))
         {
             continue;
         }

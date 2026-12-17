@@ -10,6 +10,7 @@
 #include "game/economy/StatCredit.h"
 #include "game/engine/EntityRegistry.h"
 #include "game/engine/FunctionCall.h"
+#include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "game/players/PuppetManager.h"
@@ -34,6 +35,9 @@ constexpr double k_basket_wait = 15.0; // seconds a customer may stand next in l
 constexpr std::uint8_t k_shop_customer_served = 0; // ERenown_Reasons::SHOP_CUSTOMER_SERVED
 constexpr std::uint8_t k_fuel_customer_served = 1; // ERenown_Reasons::FUEL_CUSTOMER_SERVED
 const Prop<std::uint8_t> k_fuel_type{L"FuelType"}; // AFuelStation, EFuelMagazine
+// A customer reaching the counter calls these two in a row; the second fills the basket.
+constexpr const char* k_basket_calls[] = {"/Script/GSS2.CashShop:PutProductByCustomer",
+                                          "/Script/GSS2.CashShop:ShowProducts"};
 
 // TaskBase:StartAssistant is how the register, the pump nozzle and the cashier employee mark a customer as
 // being served; StopAssistant clears it.
@@ -53,6 +57,14 @@ const char* serving_text(Assistant by)
 }
 
 } // namespace
+
+void CheckoutHost::install(HookRegistry& hooks)
+{
+    for (const char* path : k_basket_calls)
+    {
+        hooks.post(path, k_system, [this](HookCall&) { m_poll_now = true; });
+    }
+}
 
 void CheckoutHost::start(EntityRegistry& entities, CustomerShare& customers, const PuppetManager& puppets)
 {
@@ -85,13 +97,23 @@ void CheckoutHost::detach()
     m_claim_logged.clear();
     m_singletons.clear();
     m_poll.reset();
+    m_poll_now = false;
     m_running = false;
 }
 
 void CheckoutHost::tick(double now, core::Outbox& out)
 {
     m_now = now;
-    if (m_running && !m_poll.waiting(now))
+    if (!m_running)
+    {
+        return;
+    }
+    // A customer that just reached a counter is read now, without moving the regular poll.
+    if (std::exchange(m_poll_now, false))
+    {
+        poll_registers(now, out);
+    }
+    else if (!m_poll.waiting(now))
     {
         m_poll.wait(now);
         poll_registers(now, out);
