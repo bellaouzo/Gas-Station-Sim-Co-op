@@ -10,6 +10,8 @@
 #include "GarageParts.h"
 
 #include <algorithm>
+#include <Unreal/FMemory.hpp>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
@@ -43,7 +45,31 @@ std::vector<UObject*> mesh_components(UObject* actor)
         UObject* component = reinterpret_cast<UObject* const*>(found.data)[i];
         out.push_back(component && !component->IsUnreachable() ? component : nullptr);
     }
+    // The return value is never destroyed (FunctionCall), so the array the engine made for it is freed here.
+    if (found.data && GMalloc && *GMalloc)
+    {
+        (*GMalloc)->Free(found.data);
+    }
     return out;
+}
+
+// A minigame is read ten times a second and is made of the same components each time, so what only
+// depends on the component is kept per place in the list. The weak pointer tells a new component at a
+// freed address from the one read before.
+bool ghost_mesh(std::size_t slot, UObject* mesh)
+{
+    static std::vector<std::pair<FWeakObjectPtr, bool>> known;
+    if (slot >= known.size())
+    {
+        known.resize(slot + 1);
+    }
+    auto& [component, ghost] = known[slot];
+    if (component.Get() != mesh)
+    {
+        component = FWeakObjectPtr(mesh);
+        ghost = narrow(mesh->GetName()).find("Ghost") != std::string::npos;
+    }
+    return ghost;
 }
 
 UObject* owner_of(UObject* component)
@@ -71,6 +97,32 @@ std::optional<core::HiddenPart> hidden_part(UObject* component, UObject* car, co
         out.owner = static_cast<std::uint8_t>(it - parts.begin());
     }
     return out.valid() ? std::optional{out} : std::nullopt;
+}
+
+std::optional<core::HiddenPart> hidden_slot(std::size_t slot, UObject* component, UObject* car,
+                                            const std::vector<UObject*>& parts)
+{
+    struct Known
+    {
+        FWeakObjectPtr component;
+        FWeakObjectPtr car;
+        std::optional<core::HiddenPart> part;
+    };
+    static std::vector<Known> known;
+    if (slot >= core::k_max_repair_hidden * 4)
+    {
+        return hidden_part(component, car, parts);
+    }
+    if (slot >= known.size())
+    {
+        known.resize(slot + 1);
+    }
+    Known& k = known[slot];
+    if (k.component.Get() != component || k.car.Get() != car)
+    {
+        k = Known{FWeakObjectPtr(component), FWeakObjectPtr(car), hidden_part(component, car, parts)};
+    }
+    return k.part;
 }
 
 } // namespace
@@ -111,8 +163,7 @@ std::optional<core::RepairReading> read_minigame(UObject* camera, UObject* car, 
     {
         core::RepairMesh mesh;
         mesh.slot = static_cast<std::uint8_t>(i);
-        if (!meshes[i] || narrow(meshes[i]->GetName()).find("Ghost") != std::string::npos ||
-            !read_part(meshes[i], frame, mesh.part))
+        if (!meshes[i] || ghost_mesh(i, meshes[i]) || !read_part(meshes[i], frame, mesh.part))
         {
             continue;
         }
@@ -130,7 +181,7 @@ std::optional<core::RepairReading> read_minigame(UObject* camera, UObject* car, 
         UObject* component = *reinterpret_cast<UObject**>(k_parts_to_hide.entry(*hide, i));
         if (component && !component->IsUnreachable())
         {
-            if (auto hidden = hidden_part(component, car, parts))
+            if (auto hidden = hidden_slot(static_cast<std::size_t>(i), component, car, parts))
             {
                 out.hidden.push_back(std::move(*hidden));
             }

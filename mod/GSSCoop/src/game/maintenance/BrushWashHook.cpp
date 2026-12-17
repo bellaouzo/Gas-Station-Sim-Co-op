@@ -49,9 +49,10 @@ void on_apply(void* mesh, const RawArray* uvs)
     // Called from the game's native code, so nothing may unwind out of here.
     try
     {
-        std::vector<core::WashPoint> points(static_cast<std::size_t>(uvs->num));
-        std::memcpy(points.data(), uvs->data, points.size() * sizeof(core::WashPoint));
-        g_watcher(static_cast<RC::Unreal::UObject*>(mesh), points);
+        // An FVector2D is two floats, as a WashPoint is.
+        g_watcher(static_cast<RC::Unreal::UObject*>(mesh),
+                  std::span<const core::WashPoint>(reinterpret_cast<const core::WashPoint*>(uvs->data),
+                                                   static_cast<std::size_t>(uvs->num)));
     }
     catch (...)
     {

@@ -310,6 +310,7 @@ void CarWashShare::on_car(const core::CarWashCarMsg& msg)
     {
         client_done(*it);
     }
+    m_poll.reset();
 }
 
 // The host's game hid the car's dirt and swapped its wash mesh back for its own meshes; the replica gets the

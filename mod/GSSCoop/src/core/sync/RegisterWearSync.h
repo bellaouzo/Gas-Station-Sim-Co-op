@@ -50,6 +50,8 @@ class RegisterWearSync
     // Client: the host's value when the local one differs from it and this game changed nothing for hold
     // seconds, so a scan or sponge in progress isn't pulled back by an answer that is still on its way.
     std::optional<RegisterWear> due(NetId station, const RegisterWear& local, double now, double hold) const;
+    // Client: this game changed the register within the last hold seconds, so due() gives nothing yet.
+    bool holding(NetId station, double now, double hold) const;
     // Client: the mod set the register itself; the next reading compares against this.
     void applied(NetId station, float current);
 

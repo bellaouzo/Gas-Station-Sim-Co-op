@@ -92,6 +92,7 @@ void WashPistolShare::stop()
     m_entities = nullptr;
     m_locks = nullptr;
     m_stations.clear();
+    m_pistols.clear();
     m_mine.clear();
     m_outgoing.clear();
     m_table.clear();
@@ -136,6 +137,7 @@ void WashPistolShare::find_stations(double now)
             m_stations.push_back(id);
         }
     }
+    m_pistols.assign(m_stations.size(), FWeakObjectPtr());
 }
 
 void WashPistolShare::update(UWorld*, UObject* pawn, double now)
@@ -161,16 +163,23 @@ void WashPistolShare::update(UWorld*, UObject* pawn, double now)
 
 void WashPistolShare::read_mine(UObject* pawn, double now)
 {
-    for (const core::NetId id : m_stations)
+    for (std::size_t i = 0; i < m_stations.size(); ++i)
     {
-        UObject* station = m_entities->actor(id);
-        UObject* pistol = station ? station_pistol(station) : nullptr;
+        const core::NetId id = m_stations[i];
+        UObject* pistol = m_pistols[i].Get();
+        if (!pistol)
+        {
+            UObject* station = m_entities->actor(id);
+            pistol = station ? station_pistol(station) : nullptr;
+            m_pistols[i] = FWeakObjectPtr(pistol);
+        }
         if (!pawn || !pistol || pistol_holder(pistol) != pawn)
         {
             if (m_mine.drop(id))
             {
                 m_outgoing.push_back(Outgoing{{core::k_no_player, id, ++m_seq, now, 0, 0, {}, {}}, true});
-                log_info(k_system, std::format("this player put down the pistol of {}", name_of(station)));
+                log_info(k_system,
+                         std::format("this player put down the pistol of {}", name_of(m_entities->actor(id))));
             }
             continue;
         }
@@ -189,7 +198,7 @@ void WashPistolShare::read_mine(UObject* pawn, double now)
         if (picked_up)
         {
             log_info(k_system, std::format("this player took the pistol of {}; its pose and spray go to the others",
-                                           name_of(station)));
+                                           name_of(m_entities->actor(id))));
         }
         else if (send == core::PistolSend::Change)
         {

@@ -4,6 +4,7 @@
 #include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
+#include "game/engine/Prop.h"
 
 #include <cmath>
 #include <format>
@@ -37,8 +38,12 @@ bool flag_set(UObject* obj, const wchar_t* name)
 // it is moving in EditedActor.
 void busy_actors(UObject* pawn, UObject*& held, UObject*& edited)
 {
-    held = pawn ? actor_field(pawn, L"HandleActor") : nullptr;
-    edited = held ? actor_field(held, L"EditedActor") : nullptr;
+    static const Prop<UObject*> handle_actor{L"HandleActor", Miss::Quiet};
+    static const Prop<UObject*> edited_actor{L"EditedActor", Miss::Quiet};
+    held = pawn ? handle_actor.object(pawn) : nullptr;
+    held = live_actor(held) ? held : nullptr;
+    edited = held ? edited_actor.object(held) : nullptr;
+    edited = live_actor(edited) ? edited : nullptr;
 }
 
 std::string world_prefix(UWorld* world)
@@ -113,6 +118,21 @@ core::PieceSeen Placements::seen_of(UObject* actor, UObject* held, UObject* edit
     s.settled = actor != held && actor != edited && steady;
     s.persistent = known.persistent;
     return s;
+}
+
+bool Placements::let_go(UObject* pawn)
+{
+    UObject* held = nullptr;
+    UObject* edited = nullptr;
+    busy_actors(pawn, held, edited);
+    const bool released = (m_held_piece && held != m_held) || (m_edited && edited != m_edited);
+    if (held != m_held)
+    {
+        m_held = held;
+        m_held_piece = held && (is_piece(held) || is_a(held, L"PlaceableActor"));
+    }
+    m_edited = edited;
+    return released;
 }
 
 core::PieceSeen Placements::describe(UObject* actor, UWorld* world, UObject* pawn) const

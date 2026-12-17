@@ -49,16 +49,26 @@ bool has_tag(UObject* actor, const char* tag)
            has.get<bool>("ReturnValue").value_or(false);
 }
 
+// The hammer keeps pointing at the floor it edited last, and this is asked every frame it is in the hand,
+// so the answer for that one actor is kept. An actor's tags don't change while it lives.
 std::optional<std::uint8_t> floor_kind(UObject* actor)
 {
-    for (std::uint8_t kind = 0; kind < core::k_floor_kinds; ++kind)
+    static FWeakObjectPtr last;
+    static std::optional<std::uint8_t> last_kind;
+    if (last.Get() == actor)
+    {
+        return last_kind;
+    }
+    last = FWeakObjectPtr(actor);
+    last_kind.reset();
+    for (std::uint8_t kind = 0; kind < core::k_floor_kinds && !last_kind; ++kind)
     {
         if (has_tag(actor, core::floor_tag(kind)))
         {
-            return kind;
+            last_kind = kind;
         }
     }
-    return std::nullopt;
+    return last_kind;
 }
 
 UObject* floor_mesh(UObject* actor)

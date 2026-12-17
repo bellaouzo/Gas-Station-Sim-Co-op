@@ -8,12 +8,14 @@
 #include "core/Types.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <set>
 #include <span>
 #include <string>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -89,7 +91,17 @@ class WallSwapSync
 
     static bool within(const std::map<std::string, double>& times, const std::string& slot, double now, double window);
 
-    std::map<std::string, EntityHandle> m_seen;
+    struct Place
+    {
+        EntityHandle handle{};
+        EntityHandle before{}; // its handle on the scan before the newest
+        std::uint32_t scan{};  // the newest scan it was in
+        bool fresh{};          // that scan was its first
+    };
+
+    // Kept from scan to scan, so a scan that finds every wall where it was allocates nothing.
+    std::unordered_map<std::string, Place> m_seen;
+    std::uint32_t m_scan{};
     bool m_scanned{};
     std::map<std::string, double> m_touched;
     std::map<std::string, double> m_applying;

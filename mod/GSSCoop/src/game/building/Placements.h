@@ -27,12 +27,18 @@ class Placements
         m_actors.clear();
         m_known.clear();
         m_prefix.clear();
+        m_held = nullptr;
+        m_edited = nullptr;
+        m_held_piece = false;
     }
 
     // Every live piece. Remembers each actor for actor() until the next scan. pawn is the local player:
     // what it holds or edits with the hammer is not settled, nor a piece that moved since the last scan.
     std::vector<core::PieceSeen> scan(RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn);
     RC::Unreal::UObject* actor(core::EntityHandle handle) const;
+    // Called every frame: true when the local player put down the piece it held, or its hammer let go of
+    // the one it was moving.
+    bool let_go(RC::Unreal::UObject* pawn);
     // The same tests scan() makes, for one actor.
     core::PieceSeen describe(RC::Unreal::UObject* actor, RC::Unreal::UWorld* world, RC::Unreal::UObject* pawn) const;
 
@@ -72,6 +78,10 @@ class Placements
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;
     std::unordered_map<core::EntityHandle, Known> m_known;
     std::string m_prefix; // of the world m_known was read in
+    // What the local player held and edited on the last let_go(); compared only, never dereferenced.
+    RC::Unreal::UObject* m_held{};
+    RC::Unreal::UObject* m_edited{};
+    bool m_held_piece{};
     ReplicaSpawner m_spawner;
 };
 

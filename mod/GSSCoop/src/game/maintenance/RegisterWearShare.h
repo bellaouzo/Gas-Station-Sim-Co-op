@@ -42,7 +42,7 @@ class RegisterWearShare final : public SyncSystem
                const core::RegisterLook& look, const std::string& why);
     core::RegisterLook look_of(RC::Unreal::UObject* station, core::NetId id);
     void on_worn(SyncContext& ctx, core::PlayerId from, const core::RegisterWornMsg& msg); // host
-    void on_wear(const core::RegisterWearMsg& msg);                                        // client
+    void on_wear(const core::RegisterWearMsg& msg, double now);                            // client
 
     core::RegisterWearSync m_sync;
     core::StreamSet<core::NetId> m_streams; // host

@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -72,8 +73,13 @@ class LitterSync
     std::vector<NetId> ids() const;
     std::size_t size() const { return m_records.size(); }
 
+    // The class of the live actor behind a handle, or null if no such actor is there now.
+    using ClassOf = std::function<const std::string*(EntityHandle)>;
+
     // Ids whose actor was not in this scan (or is now another class), and the scanned actors that have no id.
     std::vector<NetId> vanished(const std::vector<LitterSeen>& scan) const;
+    // The same from a lookup, for a scan that keeps its records where they are.
+    std::vector<NetId> vanished(const ClassOf& class_of) const;
     std::vector<LitterSeen> strangers(const std::vector<LitterSeen>& scan) const;
     // Client: the records this machine has no actor for yet.
     std::map<NetId, LitterRecord> unbound() const;
@@ -82,6 +88,8 @@ class LitterSync
     // Each comes back once; forget_stranger lets a handle come back again.
     std::vector<LitterSeen> due(const std::vector<LitterSeen>& strangers, double now, double grace);
     void forget_stranger(EntityHandle handle);
+    // Client: how many of the strangers last given to due() have come back from it.
+    std::size_t announced() const { return m_returned.size(); }
     // Strangers lying within cm of where the previous call saw them. A piece still falling or being carried
     // is named once it lies still, not where it was in the air.
     std::vector<LitterSeen> settled(const std::vector<LitterSeen>& strangers, float cm);

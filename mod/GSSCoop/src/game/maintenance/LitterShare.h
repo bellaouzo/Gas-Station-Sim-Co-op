@@ -42,12 +42,16 @@ class LitterShare final : public SyncSystem
     static constexpr float k_match_cm = 50.f;
     static constexpr float k_announce_match_cm = 100.f;
     static constexpr double k_scan_interval = 1.0;
+    // While a piece waits for its name: one that just appeared is shared within a few of these.
+    static constexpr double k_busy_scan_interval = 0.25;
     // A client's own new piece waits this long for the host's name before it is announced.
     static constexpr double k_stranger_grace = 2.0;
     // A new piece is named once it has moved less than this between two scans.
     static constexpr float k_settled_cm = 5.f;
 
     bool host() const { return m_role == core::Role::Host; }
+    void scan_now();
+    std::vector<core::NetId> vanished() const;
     void host_scan(SyncContext& ctx, const std::vector<core::LitterSeen>& seen);
     void client_scan(SyncContext& ctx, const std::vector<core::LitterSeen>& seen);
     void client_bind(const std::vector<core::LitterSeen>& seen);
@@ -77,6 +81,8 @@ class LitterShare final : public SyncSystem
     core::PlayerId m_local{core::k_no_player};
     double m_now{};
     core::Every m_scan{k_scan_interval};
+    core::Every m_busy_scan{k_busy_scan_interval};
+    bool m_unnamed{}; // the last scan left a piece waiting for its name
     core::LitterPushes m_pushes;
     core::Every m_push_send{core::LitterPushes::k_interval};
     std::vector<core::NetId> m_cleaned; // host: removed by a client's action, still to announce

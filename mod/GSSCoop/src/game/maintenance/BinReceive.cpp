@@ -52,6 +52,11 @@ bool BinShare::blocks_overlap(UObject* bin, UObject* other)
 
 void BinShare::on_fill(HookCall& call)
 {
+    if (m_running && host())
+    {
+        m_poll.reset(); // the new level goes out on the next tick
+        return;
+    }
     if (!m_running || host() || m_applying || (!m_using.inside(HookRegistry::frame()) && m_landing == 0))
     {
         return;

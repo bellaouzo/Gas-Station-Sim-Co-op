@@ -17,6 +17,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
@@ -84,7 +85,7 @@ class CarWashShare final : public SyncSystem
     void client_done(Bay& bay);
     void on_shine(RC::Unreal::UObject* pistol, bool pressed);
     // strokes (CarWashStrokes.cpp)
-    void on_brush(RC::Unreal::UObject* mesh, const std::vector<core::WashPoint>& points);
+    void on_brush(RC::Unreal::UObject* mesh, std::span<const core::WashPoint> points);
     void on_strokes(SyncContext& ctx, core::PlayerId from, const core::CarWashStrokesMsg& msg);
     void stroke_tick(SyncContext& ctx);
     void measure_tick(double now);
@@ -109,6 +110,13 @@ class CarWashShare final : public SyncSystem
     core::StrokeBatch m_stroke_batch;
     std::vector<core::CarWashStrokesMsg> m_stroke_out; // closed batches, sent on the next tick
     std::set<core::NetId> m_stroked;                   // cars another player's real strokes arrived for
+    // The car the local spray last painted, looked up again every k_brush_lookup: the spray paints the same
+    // car every frame. The mesh is compared only.
+    static constexpr double k_brush_lookup = 0.25;
+    RC::Unreal::UObject* m_brush_mesh{};
+    RC::Unreal::FWeakObjectPtr m_brush_station;
+    core::NetId m_brush_vehicle{core::k_no_entity};
+    double m_brush_at{};
     double m_now{};
     std::size_t m_strokes_sent{};
     std::size_t m_strokes_drawn{};

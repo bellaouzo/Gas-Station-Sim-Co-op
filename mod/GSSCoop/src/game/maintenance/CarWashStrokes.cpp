@@ -55,15 +55,23 @@ core::NetId CarWashShare::vehicle_of_mesh(UObject* mesh, UObject*& station)
 }
 
 // The game here just painted this player's spray into a car's dirt.
-void CarWashShare::on_brush(UObject* mesh, const std::vector<core::WashPoint>& points)
+void CarWashShare::on_brush(UObject* mesh, std::span<const core::WashPoint> points)
 {
     if (!m_running)
     {
         return;
     }
-    UObject* station = nullptr;
-    const core::NetId vehicle = vehicle_of_mesh(mesh, station);
-    if (vehicle == core::k_no_entity)
+    if (mesh != m_brush_mesh || m_now - m_brush_at > k_brush_lookup)
+    {
+        UObject* found = nullptr;
+        m_brush_vehicle = vehicle_of_mesh(mesh, found);
+        m_brush_station = FWeakObjectPtr(found);
+        m_brush_mesh = mesh;
+        m_brush_at = m_now;
+    }
+    UObject* station = m_brush_station.Get();
+    const core::NetId vehicle = m_brush_vehicle;
+    if (vehicle == core::k_no_entity || !station)
     {
         return;
     }
@@ -73,7 +81,7 @@ void CarWashShare::on_brush(UObject* mesh, const std::vector<core::WashPoint>& p
         m_measure.stroked(vehicle, m_now);
     }
     const float strength = nozzle_strength(station_pistol(station)).value_or(1.f);
-    if (auto closed = m_stroke_batch.add(vehicle, strength, points, m_now))
+    if (auto closed = m_stroke_batch.add(vehicle, strength, std::vector(points.begin(), points.end()), m_now))
     {
         m_stroke_out.push_back(std::move(*closed));
     }

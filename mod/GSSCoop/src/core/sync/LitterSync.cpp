@@ -183,6 +183,14 @@ std::vector<NetId> LitterSync::vanished(const std::vector<LitterSeen>& scan) con
     {
         present.emplace(s.handle, &s.record.item_class);
     }
+    return vanished([&](EntityHandle handle) {
+        const auto it = present.find(handle);
+        return it == present.end() ? nullptr : it->second;
+    });
+}
+
+std::vector<NetId> LitterSync::vanished(const ClassOf& class_of) const
+{
     std::vector<NetId> out;
     for (const auto& [id, entry] : m_records)
     {
@@ -191,8 +199,8 @@ std::vector<NetId> LitterSync::vanished(const std::vector<LitterSeen>& scan) con
             continue;
         }
         // A new actor at a freed address is a different piece.
-        auto it = present.find(*entry.handle);
-        if (it == present.end() || *it->second != entry.record.item_class)
+        const std::string* now = class_of(*entry.handle);
+        if (!now || *now != entry.record.item_class)
         {
             out.push_back(id);
         }

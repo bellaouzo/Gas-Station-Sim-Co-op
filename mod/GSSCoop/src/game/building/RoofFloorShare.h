@@ -48,6 +48,7 @@ class RoofFloorShare final : public SyncSystem
     };
 
     bool host() const { return m_role == core::Role::Host; }
+    void set_busy(const std::string& key, bool busy, double now);
     std::optional<std::string> read(const std::string& key, double now);
     bool apply(const std::string& key, const std::string& value, double now);
     static void send(const std::string& key, const std::string& value,

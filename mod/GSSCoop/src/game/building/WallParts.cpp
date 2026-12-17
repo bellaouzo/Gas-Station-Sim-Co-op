@@ -131,6 +131,17 @@ std::string soft_path_text(const RawSoftPath* soft)
     return path == "None" ? std::string() : path;
 }
 
+// The path's name as a number: equal while the path is the same.
+std::uint64_t soft_path_bits(const RawSoftPath* soft)
+{
+    std::uint64_t bits = 0;
+    if (soft)
+    {
+        std::memcpy(&bits, soft->asset_path, sizeof(bits));
+    }
+    return bits;
+}
+
 RawString string_of(const std::wstring& text)
 {
     if (text.empty())
@@ -247,8 +258,9 @@ bool WallParts::check_layout(std::string_view system)
 
 void WallParts::clear()
 {
-    m_actors.clear();
     m_cache.clear();
+    m_seen.clear();
+    m_seen_versions.clear();
     m_last_edited = FWeakObjectPtr();
     m_last_slot.clear();
 }
@@ -265,24 +277,46 @@ const WallParts::Cached& WallParts::describe(UObject* wall)
             c.slot = narrow(wall->GetPathName());
         }
         c.changed = k_type_edited.get(wall).value_or(false);
+        c.look.part_class = class_path(wall);
+        c.look.mesh.clear();
+        c.mesh = nullptr;
+        c.material0 = ~std::uint64_t{0};
+        c.material1 = ~std::uint64_t{0};
+        c.version = ++m_versions;
     }
-    c.look.part_class = class_path(wall);
+    // Scanned twice a second for every wall: the paths are only built when what they come from changed.
     UObject* component = k_main_mesh.object(wall);
     UObject* mesh = component ? field_object(component, STR("StaticMesh")) : nullptr;
-    c.look.mesh = mesh ? narrow(mesh->GetPathName()) : std::string();
-    c.look.material0 = soft_path_text(k_material0.ptr(wall));
-    c.look.material1 = soft_path_text(k_material1.ptr(wall));
+    if (mesh != c.mesh)
+    {
+        c.mesh = mesh;
+        c.look.mesh = mesh ? narrow(mesh->GetPathName()) : std::string();
+        c.version = ++m_versions;
+    }
+    const RawSoftPath* material0 = k_material0.ptr(wall);
+    if (const std::uint64_t bits = soft_path_bits(material0); bits != c.material0)
+    {
+        c.material0 = bits;
+        c.look.material0 = soft_path_text(material0);
+        c.version = ++m_versions;
+    }
+    const RawSoftPath* material1 = k_material1.ptr(wall);
+    if (const std::uint64_t bits = soft_path_bits(material1); bits != c.material1)
+    {
+        c.material1 = bits;
+        c.look.material1 = soft_path_text(material1);
+        c.version = ++m_versions;
+    }
     return c;
 }
 
-std::vector<core::WallSeen> WallParts::scan(UObject* pawn)
+const std::vector<core::WallSeen>& WallParts::scan(UObject* pawn)
 {
     std::vector<UObject*> found;
     find_all_of(STR("CustomizationHousePart"), found);
     UObject* hammer = hammer_of(pawn);
     UObject* preview = hammer ? k_preview_wall.object(hammer) : nullptr;
-    m_actors.clear();
-    std::vector<core::WallSeen> out;
+    std::size_t count = 0;
     for (UObject* wall : found)
     {
         if (!live_actor(wall) || wall == preview)
@@ -291,17 +325,29 @@ std::vector<core::WallSeen> WallParts::scan(UObject* pawn)
         }
         const Cached& c = describe(wall);
         const core::EntityHandle handle = handle_of(wall);
-        m_actors[handle] = FWeakObjectPtr(wall);
-        out.push_back(core::WallSeen{c.slot, handle, c.changed, c.look});
+        if (count == m_seen.size())
+        {
+            m_seen.emplace_back();
+            m_seen_versions.push_back(0);
+        }
+        // The game lists its walls in the same order from scan to scan, so most entries are already right.
+        if (m_seen[count].handle != handle || m_seen_versions[count] != c.version)
+        {
+            m_seen[count] = core::WallSeen{c.slot, handle, c.changed, c.look};
+            m_seen_versions[count] = c.version;
+        }
+        ++count;
     }
+    m_seen.resize(count);
+    m_seen_versions.resize(count);
     std::erase_if(m_cache, [](const auto& e) { return !e.second.weak.Get(); });
-    return out;
+    return m_seen;
 }
 
 UObject* WallParts::actor(core::EntityHandle handle) const
 {
-    auto it = m_actors.find(handle);
-    UObject* obj = it == m_actors.end() ? nullptr : it->second.Get();
+    auto it = m_cache.find(handle);
+    UObject* obj = it == m_cache.end() ? nullptr : it->second.weak.Get();
     return live_actor(obj) ? obj : nullptr;
 }
 

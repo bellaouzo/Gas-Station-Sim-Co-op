@@ -84,19 +84,24 @@ void RoofFloorShare::update(RC::Unreal::UWorld*, RC::Unreal::UObject* pawn, doub
     {
         return;
     }
-    m_busy.clear();
     const HammerOpen open = m_edits.open(pawn);
-    if (open.edit == HammerEdit::Roof)
+    set_busy(k_keys[0], open.edit == HammerEdit::Roof, now);
+    for (std::uint8_t kind = 0; kind < core::k_floor_kinds; ++kind)
     {
-        m_busy.insert(k_roof);
+        set_busy(k_keys[1 + kind], open.floor == kind, now);
     }
-    if (open.floor)
+}
+
+void RoofFloorShare::set_busy(const std::string& key, bool busy, double now)
+{
+    if (busy)
     {
-        m_busy.insert(core::floor_tag(*open.floor));
-    }
-    for (const auto& key : m_busy)
-    {
+        m_busy.insert(key);
         m_sync.touched(key, now);
+    }
+    else if (m_busy.erase(key) > 0)
+    {
+        m_scan.reset(); // closed: what was chosen is read on the next tick
     }
 }
 

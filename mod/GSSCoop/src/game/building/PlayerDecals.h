@@ -29,6 +29,7 @@ class PlayerDecals
     {
         m_actors.clear();
         m_kept.clear();
+        m_on_wreck.clear();
     }
     // The save's sticker layout against the engine's; false turns the feature off.
     bool check_layout(std::string_view system);
@@ -53,6 +54,9 @@ class PlayerDecals
 
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors;
     std::unordered_map<core::EntityHandle, Kept> m_kept;
+    // Stickers found on a junkyard wreck. They are never named, so without this each one would be asked
+    // about again on every scan.
+    std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_on_wreck;
     ReplicaSpawner m_spawner;
     bool m_layout_ok{};
 };

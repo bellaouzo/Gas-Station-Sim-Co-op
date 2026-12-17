@@ -62,6 +62,8 @@ void PlacementShare::stop()
     m_pawn = FWeakObjectPtr();
     m_local = core::k_no_player;
     m_scan.reset();
+    m_release_scan.reset();
+    m_released_at = -k_release_window;
     m_outgoing.clear();
     m_spawn_failed.clear();
     m_named = false;
@@ -83,6 +85,12 @@ void PlacementShare::update(UWorld* world, UObject* pawn, double now)
     m_world = FWeakObjectPtr(world);
     m_pawn = FWeakObjectPtr(pawn);
     m_now = now;
+    if (m_actors.let_go(pawn))
+    {
+        m_released_at = now;
+        m_scan.reset();
+        m_release_scan.reset();
+    }
 }
 
 UWorld* PlacementShare::world() const
@@ -109,11 +117,13 @@ void PlacementShare::tick(SyncContext& ctx)
         ctx.out.broadcast(msg);
     }
     m_outgoing.clear();
-    if (m_scan.waiting(ctx.now) || !world())
+    const bool released = ctx.now - m_released_at < k_release_window;
+    if ((released ? m_release_scan : m_scan).waiting(ctx.now) || !world())
     {
         return;
     }
     m_scan.wait(ctx.now);
+    m_release_scan.wait(ctx.now);
     if (!host() && !m_synced)
     {
         return;

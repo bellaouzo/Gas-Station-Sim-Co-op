@@ -86,8 +86,8 @@ void LitterShare::on_announce(SyncContext& ctx, core::PlayerId from, const core:
     const core::NetId id = ctx.entities.allocate_id();
     // Item sync may already have made a copy of it here, if the player picked it up.
     const auto seen = m_actors.scan([this](core::EntityHandle h) { return m_table.id_of(h) != core::k_no_entity; });
-    const auto match = core::match_litter(std::map<core::NetId, core::LitterRecord>{{id, record}},
-                                          m_table.strangers(seen), k_announce_match_cm);
+    const auto match =
+        core::match_litter(std::map<core::NetId, core::LitterRecord>{{id, record}}, seen, k_announce_match_cm);
     core::EntityHandle handle = match.empty() ? 0 : match.front().handle;
     if (!handle)
     {
@@ -116,7 +116,12 @@ void LitterShare::on_spawn(const core::LitterSpawnMsg& msg)
     m_table.put(msg.id, core::record_of(msg));
     if (msg.token == 0)
     {
-        return; // matched or spawned on the next scan
+        // Matched or spawned by a scan: the next tick's once the host's first list is in.
+        if (m_synced)
+        {
+            scan_now();
+        }
+        return;
     }
     if (const auto handle = m_table.take_token(msg.token); handle && m_actors.actor(*handle))
     {
@@ -149,7 +154,7 @@ void LitterShare::on_synced(const core::LitterSyncedMsg& msg)
     }
     m_synced = true;
     m_purge_due = true;
-    m_scan.reset();
+    scan_now();
     log_info(k_system,
              std::format("the host has {} pieces of trash and dirt; matching them on the next scan", msg.count));
 }

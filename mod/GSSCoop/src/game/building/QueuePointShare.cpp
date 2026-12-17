@@ -46,6 +46,8 @@ void QueuePointShare::stop()
     m_running = false;
     m_sync.clear();
     m_open = FWeakObjectPtr();
+    m_closed = FWeakObjectPtr();
+    m_closed_at = 0.0;
     m_scan.reset();
     m_incoming.clear();
     m_sent = 0;
@@ -53,11 +55,24 @@ void QueuePointShare::stop()
     m_failed = 0;
 }
 
-void QueuePointShare::update(UWorld*, UObject* pawn, double)
+void QueuePointShare::update(UWorld*, UObject* pawn, double now)
 {
-    if (m_running)
+    if (!m_running)
     {
-        m_open = FWeakObjectPtr(hammer_open(pawn).cash_desk);
+        return;
+    }
+    UObject* before = m_open.Get();
+    UObject* open = hammer_open(pawn).cash_desk;
+    if (open != before)
+    {
+        m_open = FWeakObjectPtr(open);
+        if (before)
+        {
+            // Closed: its queue is read on the next tick, and still counts as this player's.
+            m_closed = FWeakObjectPtr(before);
+            m_closed_at = now;
+            m_scan.reset();
+        }
     }
 }
 
@@ -86,6 +101,11 @@ void QueuePointShare::tick(SyncContext& ctx)
         {
             m_sync.touched(id, ctx.now);
             continue;
+        }
+        if (desk == m_closed.Get())
+        {
+            m_sync.touched(id, m_closed_at);
+            m_closed = FWeakObjectPtr();
         }
         const auto here = read_queue(desk);
         if (!here || here->empty())

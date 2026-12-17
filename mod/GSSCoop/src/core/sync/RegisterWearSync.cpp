@@ -97,12 +97,17 @@ std::optional<RegisterWear> RegisterWearSync::due(NetId station, const RegisterW
     {
         return std::nullopt;
     }
-    if (auto it = m_local.find(station);
-        it != m_local.end() && it->second.changed_at && now - *it->second.changed_at < hold)
+    if (holding(station, now, hold))
     {
         return std::nullopt;
     }
     return host->second;
+}
+
+bool RegisterWearSync::holding(NetId station, double now, double hold) const
+{
+    const auto it = m_local.find(station);
+    return it != m_local.end() && it->second.changed_at && now - *it->second.changed_at < hold;
 }
 
 void RegisterWearSync::applied(NetId station, float current)

@@ -52,7 +52,8 @@ void LitterShare::stop()
     m_actors.clear();
     m_world = FWeakObjectPtr();
     m_local = core::k_no_player;
-    m_scan.reset();
+    scan_now();
+    m_unnamed = false;
     m_cleaned.clear();
     m_pushes.clear();
     m_push_send.reset();
@@ -88,17 +89,18 @@ void LitterShare::tick(SyncContext& ctx)
     }
     m_cleaned.clear();
     send_pushes(ctx);
-    if (m_scan.waiting(ctx.now) || !m_world.Get())
+    if ((m_unnamed ? m_busy_scan : m_scan).waiting(ctx.now) || !m_world.Get())
     {
         return;
     }
     m_scan.wait(ctx.now);
+    m_busy_scan.wait(ctx.now);
+    m_unnamed = false;
+    // Only the pieces without a name come back.
     auto seen = m_actors.scan([this](core::EntityHandle h) { return m_table.id_of(h) != core::k_no_entity; });
     // A piece in a hand or in the air belongs to item sync. Named now, its copies elsewhere would be made
     // where it is at this moment and hang there, since a litter copy has no physics.
-    std::erase_if(seen, [this](const core::LitterSeen& s) {
-        return m_table.id_of(s.handle) == core::k_no_entity && m_items.moving(m_actors.actor(s.handle));
-    });
+    std::erase_if(seen, [this](const core::LitterSeen& s) { return m_items.moving(m_actors.actor(s.handle)); });
     if (host())
     {
         host_scan(ctx, seen);
@@ -109,9 +111,20 @@ void LitterShare::tick(SyncContext& ctx)
     }
 }
 
+void LitterShare::scan_now()
+{
+    m_scan.reset();
+    m_busy_scan.reset();
+}
+
+std::vector<core::NetId> LitterShare::vanished() const
+{
+    return m_table.vanished([this](core::EntityHandle h) { return m_actors.class_of(h); });
+}
+
 void LitterShare::host_scan(SyncContext& ctx, const std::vector<core::LitterSeen>& seen)
 {
-    for (const core::NetId id : m_table.vanished(seen))
+    for (const core::NetId id : vanished())
     {
         const core::LitterRecord* r = m_table.find(id);
         log_info(k_system, std::format("{} {} was cleaned up or destroyed here; removing it for everyone",
@@ -119,7 +132,8 @@ void LitterShare::host_scan(SyncContext& ctx, const std::vector<core::LitterSeen
         forget(id);
         ctx.out.broadcast(core::LitterGoneMsg{id});
     }
-    const auto strangers = m_table.settled(m_table.strangers(seen), k_settled_cm);
+    const auto strangers = m_table.settled(seen, k_settled_cm);
+    m_unnamed = strangers.size() < seen.size();
     for (const auto& s : strangers)
     {
         const core::NetId id = ctx.entities.allocate_id();
@@ -158,7 +172,7 @@ void LitterShare::name_wall(core::EntityHandle handle, core::LitterRecord& recor
 
 void LitterShare::client_scan(SyncContext& ctx, const std::vector<core::LitterSeen>& seen)
 {
-    for (const core::NetId id : m_table.vanished(seen))
+    for (const core::NetId id : vanished())
     {
         const core::LitterRecord* r = m_table.find(id);
         if (r && !core::reports_clean(*r))
@@ -188,7 +202,7 @@ void LitterShare::client_bind(const std::vector<core::LitterSeen>& seen)
     {
         return;
     }
-    const auto matches = core::match_litter(unbound, m_table.strangers(seen), k_match_cm);
+    const auto matches = core::match_litter(unbound, seen, k_match_cm);
     for (const auto& m : matches)
     {
         m_table.bind(m.id, m.handle);
@@ -252,6 +266,7 @@ void LitterShare::client_strangers(SyncContext& ctx, const std::vector<core::Lit
         log_info(k_system, std::format("this game made a {} at {}; asking the host to share it",
                                        short_class_name(s.record.item_class), where(s.record.pos)));
     }
+    m_unnamed = loose.size() > m_table.announced();
 }
 
 void LitterShare::report_clean(SyncContext& ctx, core::NetId id)
