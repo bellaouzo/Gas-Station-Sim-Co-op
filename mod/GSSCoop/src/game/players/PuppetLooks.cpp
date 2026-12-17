@@ -2,6 +2,7 @@
 
 #include "core/sync/PlayerStyles.h"
 #include "core/sync/PuppetLookPick.h"
+#include "game/engine/AssetLoads.h"
 #include "game/engine/Log.h"
 #include "game/engine/Prop.h"
 #include "game/engine/RawTypes.h"
@@ -11,6 +12,7 @@
 #include <format>
 #include <iterator>
 #include <Unreal/UObject.hpp>
+#include <Unreal/World.hpp>
 
 namespace gsscoop::game
 {
@@ -89,6 +91,16 @@ bool PuppetLooks::resolve(ReplicaSpawner& spawner, double now)
     UObject* const* manager_ptr = k_ai_manager.ptr(gs);
     UObject* manager = manager_ptr ? *manager_ptr : nullptr;
     if (!manager)
+    {
+        return false;
+    }
+    // Loading these on the game thread held it for up to 0.2 s, so they load in the background first.
+    bool loaded = true;
+    for (const auto& body : core::k_bodies)
+    {
+        loaded = class_ready(gs->GetWorld(), body.class_path, now) && loaded;
+    }
+    if (!loaded)
     {
         return false;
     }

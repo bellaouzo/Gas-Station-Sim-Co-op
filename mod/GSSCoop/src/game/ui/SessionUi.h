@@ -9,7 +9,9 @@
 
 #include <filesystem>
 #include <map>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace gsscoop::game
@@ -18,17 +20,16 @@ namespace gsscoop::game
 // the text with its first letter capitalized, for showing a lower-case reason on its own
 std::string sentence(std::string text);
 
+// One tick's view of the session. players and version are only read during update().
 struct SessionView
 {
     core::UiState::Status status; // the player count is filled in from players
-    std::vector<core::PlayerView> players;
+    std::span<const core::PlayerView> players;
     std::vector<NameTag> name_tags;
     std::vector<MarkerTag> markers;
     std::vector<core::ChatLineView> chat;
     bool chat_open{};
-    bool steam_available{};
-    bool can_invite{};
-    std::string version; // for the player list's footer
+    std::string_view version; // for the player list's footer
 };
 
 class SessionUi
@@ -46,11 +47,11 @@ class SessionUi
     void on_event(const core::SessionEvent& event, bool is_host, double now);
 
     // once per tick, with or without a session: the in-game overlay and the menu line
-    void update(const SessionView& view, double now);
+    void update(SessionView&& view, double now);
     // The Co-op tab is being drawn and its snapshot is due: a few times a second, never while the tab is
-    // hidden. Build the settings and call publish only then.
+    // hidden. Build the settings and call publish only then; the session's part comes from the last update.
     bool panel_due(double now);
-    void publish(const SessionView& view, UiSnapshot settings, double now);
+    void publish(UiSnapshot settings, double now);
 
     // the status line for the main menu, from the last update
     core::UiState::MenuLine menu_line(double now) const { return m_state.menu_line(now); }

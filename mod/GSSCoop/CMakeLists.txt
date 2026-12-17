@@ -37,6 +37,7 @@ add_library(${TARGET} SHARED
     src/core/session/NetWindow.cpp
     src/core/session/Outbox.cpp
     src/core/session/PlayerRecord.cpp
+    src/core/session/PoseStream.cpp
     src/core/session/RejoinRetry.cpp
     src/core/session/RejoinTable.cpp
     src/core/session/RejoinTicket.cpp
@@ -200,6 +201,7 @@ add_library(${TARGET} SHARED
     src/game/CoopRejoin.cpp
     src/game/CoopServe.cpp
     src/game/CoopTools.cpp
+    src/game/CoopUi.cpp
     src/game/CoopUpdate.cpp
     src/game/CoopWorldHost.cpp
     src/game/PlayerActions.cpp

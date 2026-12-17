@@ -226,6 +226,30 @@ TEST(interp_two_missed_packets_keep_moving)
     CHECK_NEAR(shown.worst_step, 200.0 * k_frame, 0.01); // and no jump after it
 }
 
+// Player puppets play 0.075 s behind: still more than one 20 Hz interval plus the usual jitter.
+TEST(interp_short_delay_is_smooth_with_jitter)
+{
+    Interpolator interp(0.075);
+    const auto arrive = [](int k) {
+        constexpr double late[] = {0.0, 0.015, 0.005, 0.02, 0.01};
+        return k * k_send + late[k % 5];
+    };
+    const Shown shown = play(interp, walk, arrive, 80, 0.5, 3.9);
+    CHECK(shown.least_step > 0.0);
+    CHECK(shown.worst_step < 1.5 * 200.0 * k_frame);
+    CHECK(interp.delay_at(3.9) >= 0.075);
+    CHECK(interp.delay_at(3.9) < 0.1);
+}
+
+TEST(interp_short_delay_hides_one_missed_packet)
+{
+    Interpolator interp(0.075);
+    const Shown shown = play(interp, walk, [](int k) { return k == 10 ? k_lost : k * k_send; }, 40, 0.3, 1.9);
+    CHECK_NEAR(shown.least_step, 200.0 * k_frame, 0.01);
+    CHECK_NEAR(shown.worst_step, 200.0 * k_frame, 0.01);
+    CHECK_NEAR(interp.delay_at(1.9), 0.075, 1e-9);
+}
+
 TEST(interp_wrong_guess_blends_back)
 {
     // walks out, turns round at 0.6 s while three packets are lost

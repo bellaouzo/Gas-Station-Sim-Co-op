@@ -51,7 +51,7 @@ void TextSizeCache::drop(double now, bool restart)
 
 std::optional<TextSize> TextSizeCache::find(std::string_view text, float px) const
 {
-    const auto it = m_sizes.find(std::make_pair(std::string(text), px));
+    const auto it = m_sizes.find(KeyView{text, px});
     return it != m_sizes.end() ? std::optional(it->second) : std::nullopt;
 }
 

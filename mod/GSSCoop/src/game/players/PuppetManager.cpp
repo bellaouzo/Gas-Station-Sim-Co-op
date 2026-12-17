@@ -36,6 +36,7 @@ using RC::Unreal::UClass;
 using RC::Unreal::UObject;
 
 constexpr double k_spawn_retry = 2.0;
+constexpr double k_capsule_refresh = 1.0;
 constexpr float k_tag_margin = 30.f;       // cm above the capsule top
 constexpr float k_head_tag_margin = 40.f;  // cm above a seated driver's head bone
 constexpr float k_cube_tag_height = 120.f; // the cube is 180 cm tall, centred on its location
@@ -384,14 +385,32 @@ std::vector<NameTag> PuppetManager::name_tags() const
     return tags;
 }
 
+std::optional<core::Capsule> PuppetManager::local_capsule(UObject* pawn, double now)
+{
+    if (!pawn)
+    {
+        return std::nullopt;
+    }
+    if (!m_capsule || m_capsule_pawn.Get() != pawn || now - m_capsule_read >= k_capsule_refresh)
+    {
+        m_capsule = pawn_capsule(pawn);
+        m_capsule_pawn = RC::Unreal::FWeakObjectPtr(pawn);
+        m_capsule_read = now;
+        return m_capsule;
+    }
+    m_capsule->centre = actor_location(pawn);
+    return m_capsule;
+}
+
 void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, double now)
 {
     if (!world)
     {
         return;
     }
+    m_looks.warm(m_spawner, now);
     // Every player has the same pawn class, so the local capsule says how high a remote one's centre is.
-    const auto player = pawn_capsule(local_pawn);
+    const auto player = local_capsule(local_pawn, now);
     const float player_half = player ? player->half_height : 0.f;
     for (auto& [id, p] : m_puppets)
     {

@@ -6,7 +6,9 @@
 #include "HudStyle.h"
 
 #include <optional>
+#include <string>
 #include <string_view>
+#include <Unreal/FWeakObjectPtr.hpp>
 
 namespace RC::Unreal
 {
@@ -33,6 +35,27 @@ class TextMetrics
     core::TextSizeCache m_sizes;
 };
 
+// The HUD's draw functions, looked up once per HUD object instead of every frame.
+class HudCalls
+{
+  public:
+    struct Set
+    {
+        explicit Set(RC::Unreal::UObject* hud);
+
+        FunctionCall text, size, rect, project, line, texture, deproject;
+        std::wstring wide; // the text being drawn or measured
+    };
+
+    // The calls for this HUD, made again when it is another object than last time. The HUD's functions
+    // are native, so they live as long as it does.
+    Set& bind(RC::Unreal::UObject* hud);
+
+  private:
+    RC::Unreal::FWeakObjectPtr m_hud;
+    std::optional<Set> m_set;
+};
+
 // Draw calls on the HUD canvas, which only exists while ReceiveDrawHUD runs. Positions and sizes are in
 // 1080p pixels and get scaled by ui; text sizes are pixel heights, and text is UTF-8.
 class HudCanvas
@@ -43,7 +66,7 @@ class HudCanvas
         core::Vec3 origin, dir;
     };
 
-    HudCanvas(RC::Unreal::UObject* hud, RC::Unreal::UObject* font, float ui, TextMetrics& metrics);
+    HudCanvas(HudCalls::Set& calls, RC::Unreal::UObject* font, float ui, TextMetrics& metrics);
 
     bool valid() const { return m_text.valid() && m_size.valid() && m_rect.valid() && m_project.valid(); }
     bool failed() const { return m_failed; }
@@ -67,14 +90,16 @@ class HudCanvas
     void track(bool ok) { m_failed = m_failed || !ok; }
     // Runs a text call and logs one that stalls the frame, with the text and size that did it.
     void invoke_text(FunctionCall& call, const char* what, std::string_view text, float size, bool ready);
+    const std::wstring& wide(std::string_view text);
 
-    FunctionCall m_text;
-    FunctionCall m_size;
-    FunctionCall m_rect;
-    FunctionCall m_project;
-    FunctionCall m_line;
-    FunctionCall m_texture;
-    FunctionCall m_deproject;
+    FunctionCall& m_text;
+    FunctionCall& m_size;
+    FunctionCall& m_rect;
+    FunctionCall& m_project;
+    FunctionCall& m_line;
+    FunctionCall& m_texture;
+    FunctionCall& m_deproject;
+    std::wstring& m_wide;
     RC::Unreal::UObject* m_font;
     float m_ui;
     TextMetrics& m_metrics;

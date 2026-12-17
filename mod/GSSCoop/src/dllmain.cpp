@@ -55,7 +55,7 @@ class GSSCoopMod final : public RC::CppUserModBase
 
     ~GSSCoopMod() override
     {
-        for (const auto id : {m_tick_id, m_load_map_id, m_end_play_id})
+        for (const auto id : {m_tick_id, m_post_tick_id, m_load_map_id, m_end_play_id})
         {
             if (id != RC::Unreal::Hook::ERROR_ID)
             {
@@ -72,6 +72,11 @@ class GSSCoopMod final : public RC::CppUserModBase
                 guarded("tick", m_tick_threw, [this] { m_controller->tick(); });
             },
             {false, false, STR("GSSCoop"), STR("GameThreadTick")});
+        m_post_tick_id = RC::Unreal::Hook::RegisterEngineTickPostCallback(
+            [this](auto&, RC::Unreal::UEngine*, float, bool) {
+                guarded("after tick", m_post_tick_threw, [this] { m_controller->after_tick(); });
+            },
+            {false, false, STR("GSSCoop"), STR("GameThreadAfterTick")});
         m_load_map_id = RC::Unreal::Hook::RegisterLoadMapPreCallback(
             [this](auto&, RC::Unreal::UEngine*, auto&, auto url, auto*, auto&) {
                 guarded("map load", m_load_map_threw,
@@ -163,10 +168,12 @@ class GSSCoopMod final : public RC::CppUserModBase
     bool m_panel_threw{};
     bool m_tools_threw{};
     core::FaultCounter m_tick_threw;
+    core::FaultCounter m_post_tick_threw;
     core::FaultCounter m_load_map_threw;
     core::FaultCounter m_quit_threw;
     std::unique_ptr<game::CoopController> m_controller;
     RC::Unreal::Hook::GlobalCallbackId m_tick_id{RC::Unreal::Hook::ERROR_ID};
+    RC::Unreal::Hook::GlobalCallbackId m_post_tick_id{RC::Unreal::Hook::ERROR_ID};
     RC::Unreal::Hook::GlobalCallbackId m_load_map_id{RC::Unreal::Hook::ERROR_ID};
     RC::Unreal::Hook::GlobalCallbackId m_end_play_id{RC::Unreal::Hook::ERROR_ID};
 };

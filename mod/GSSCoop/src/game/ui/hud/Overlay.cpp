@@ -50,9 +50,8 @@ void Overlay::install(HookRegistry& hooks, std::filesystem::path icon_dir)
     });
 }
 
-void Overlay::set_frame(OverlayFrame frame)
+void Overlay::frame_set()
 {
-    m_frame = std::move(frame);
     check_draw_seen(platform::now_seconds());
 }
 
@@ -150,7 +149,7 @@ void Overlay::draw(HookCall& call)
     const auto h = static_cast<float>(*size_y);
     const float ui = std::max(0.75f, h / 1080.f);
     m_metrics.begin_frame(ui, *size_x, *size_y, now);
-    HudCanvas canvas(call.self(), hud_font, ui, m_metrics);
+    HudCanvas canvas(m_calls.bind(call.self()), hud_font, ui, m_metrics);
     if (!canvas.valid())
     {
         m_broken = true;

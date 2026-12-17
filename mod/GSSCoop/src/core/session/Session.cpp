@@ -79,6 +79,11 @@ void Session::handle(const TransportEvent& event)
 
 void Session::tick(double now)
 {
+    if (now >= m_next_ping)
+    {
+        m_next_ping = now + k_ping_interval;
+        m_players_stale = true;
+    }
     if (m_config.role != Role::Host)
     {
         return;
@@ -163,6 +168,7 @@ void Session::host_disconnected(PeerId peer, bool lost)
     }
     const Remote gone = std::move(*it);
     m_remotes.erase(it);
+    m_players_stale = true;
     if (gone.id == k_no_player)
     {
         return;
@@ -200,6 +206,7 @@ void Session::client_end(std::string reason, bool reached_host, bool timed_out)
     }
     m_remotes.clear();
     m_local_id = k_no_player;
+    m_players_stale = true;
     m_connected = false;
     m_ended = true;
     m_events.emplace_back(ev::Ended{std::move(reason), reached_host, was_joined, timed_out});
@@ -246,11 +253,13 @@ void Session::client_receive(Message& msg)
     else if (const auto* j = std::get_if<PlayerJoinedMsg>(&msg))
     {
         m_remotes.push_back(Remote{m_host_peer, j->player.id, j->player.name});
+        m_players_stale = true;
         m_events.emplace_back(ev::RemoteJoined{j->player});
     }
     else if (const auto* l = std::get_if<PlayerLeftMsg>(&msg))
     {
         std::erase_if(m_remotes, [&](const Remote& r) { return r.id == l->id; });
+        m_players_stale = true;
         m_events.emplace_back(ev::RemoteLeft{l->id});
     }
     else if (const auto* t = std::get_if<TransformMsg>(&msg))
@@ -276,9 +285,14 @@ bool Session::has_player(PlayerId id) const
             std::any_of(m_remotes.begin(), m_remotes.end(), [&](const Remote& r) { return r.id == id; }));
 }
 
-std::vector<PlayerView> Session::players() const
+const std::vector<PlayerView>& Session::players() const
 {
-    std::vector<PlayerView> out;
+    if (!std::exchange(m_players_stale, false))
+    {
+        return m_players;
+    }
+    std::vector<PlayerView>& out = m_players;
+    out.clear();
     if (!active())
     {
         return out;
@@ -324,6 +338,7 @@ bool Session::kick(PlayerId id)
     }
     const PeerId peer = it->peer;
     m_remotes.erase(it);
+    m_players_stale = true;
     reject(peer, RejectReason::Kicked, reject_reason_text(RejectReason::Kicked));
     m_events.emplace_back(ev::RemoteLeft{id, false});
     send_to_clients(PlayerLeftMsg{id}, Channel::Reliable, peer);

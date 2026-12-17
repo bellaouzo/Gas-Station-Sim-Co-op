@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -40,7 +41,7 @@ std::vector<std::string> words_of(const std::string& text)
 } // namespace
 
 // Word-wrapped to two lines at most; the second ends in "..." when the text doesn't fit.
-std::vector<std::string> ToastStack::lines(HudCanvas& canvas, const std::string& text)
+const std::vector<std::string>& ToastStack::lines(HudCanvas& canvas, const std::string& text)
 {
     if (const auto it = m_lines.find(text); it != m_lines.end())
     {
@@ -74,8 +75,7 @@ std::vector<std::string> ToastStack::lines(HudCanvas& canvas, const std::string&
         }
         last += "...";
     }
-    m_lines[text] = out;
-    return out;
+    return m_lines.insert_or_assign(text, std::move(out)).first->second;
 }
 
 void ToastStack::draw(HudCanvas& canvas, const std::vector<core::ToastView>& toasts, float top, float screen_w,
@@ -86,7 +86,7 @@ void ToastStack::draw(HudCanvas& canvas, const std::vector<core::ToastView>& toa
     for (const auto& toast : toasts)
     {
         shown.insert(toast.text);
-        const auto text_lines = lines(canvas, toast.text);
+        const auto& text_lines = lines(canvas, toast.text);
         float text_w = 0;
         for (const auto& line : text_lines)
         {

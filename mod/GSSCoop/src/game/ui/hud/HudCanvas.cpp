@@ -4,7 +4,9 @@
 #include "game/engine/Log.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <Unreal/UObject.hpp>
@@ -27,9 +29,29 @@ struct LinearColor
 };
 static_assert(sizeof(LinearColor) == 16); // FLinearColor
 
-float to_linear(float c)
+float srgb_to_linear(float c)
 {
     return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+}
+
+// Every HUD colour is picked as 8-bit sRGB, so the 256 values are converted once.
+float to_linear(float c)
+{
+    static const std::array<float, 256> table = [] {
+        std::array<float, 256> t{};
+        for (std::size_t i = 0; i < t.size(); ++i)
+        {
+            t[i] = srgb_to_linear(static_cast<float>(i) / 255.f);
+        }
+        return t;
+    }();
+    const float scaled = c * 255.f;
+    const float nearest = std::round(scaled);
+    if (nearest < 0.f || nearest > 255.f || std::abs(scaled - nearest) > 1e-3f)
+    {
+        return srgb_to_linear(c);
+    }
+    return table[static_cast<std::size_t>(nearest)];
 }
 
 // The canvas applies display gamma, so it wants linear colour.
@@ -60,11 +82,44 @@ void TextMetrics::begin_frame(float ui, int view_w, int view_h, double now)
     }
 }
 
-HudCanvas::HudCanvas(UObject* hud, UObject* font, float ui, TextMetrics& metrics)
-    : m_text(hud, STR("DrawText")), m_size(hud, STR("GetTextSize")), m_rect(hud, STR("DrawRect")),
-      m_project(hud, STR("Project")), m_line(hud, STR("DrawLine")), m_texture(hud, STR("DrawTexture")),
-      m_deproject(hud, STR("Deproject")), m_font(font), m_ui(ui), m_metrics(metrics)
+HudCalls::Set::Set(UObject* hud)
+    : text(hud, STR("DrawText")), size(hud, STR("GetTextSize")), rect(hud, STR("DrawRect")),
+      project(hud, STR("Project")), line(hud, STR("DrawLine")), texture(hud, STR("DrawTexture")),
+      deproject(hud, STR("Deproject"))
 {
+}
+
+HudCalls::Set& HudCalls::bind(UObject* hud)
+{
+    if (!m_set || m_hud.Get() != hud)
+    {
+        m_set.emplace(hud);
+        m_hud = RC::Unreal::FWeakObjectPtr(hud);
+    }
+    return *m_set;
+}
+
+HudCanvas::HudCanvas(HudCalls::Set& calls, UObject* font, float ui, TextMetrics& metrics)
+    : m_text(calls.text), m_size(calls.size), m_rect(calls.rect), m_project(calls.project), m_line(calls.line),
+      m_texture(calls.texture), m_deproject(calls.deproject), m_wide(calls.wide), m_font(font), m_ui(ui),
+      m_metrics(metrics)
+{
+}
+
+// Most HUD text is ASCII, which needs no conversion call.
+const std::wstring& HudCanvas::wide(std::string_view text)
+{
+    const bool ascii =
+        std::all_of(text.begin(), text.end(), [](char c) { return static_cast<unsigned char>(c) < 0x80; });
+    if (ascii)
+    {
+        m_wide.assign(text.begin(), text.end());
+    }
+    else
+    {
+        m_wide = platform::utf8_to_wide(text);
+    }
+    return m_wide;
 }
 
 float HudCanvas::em()
@@ -94,7 +149,7 @@ TextSize HudCanvas::measure(std::string_view text, float size)
         return *cached;
     }
     invoke_text(m_size, "measuring", text, size,
-                m_size.set_string("Text", platform::utf8_to_wide(text)) && m_size.set<UObject*>("Font", m_font) &&
+                m_size.set_string("Text", wide(text)) && m_size.set<UObject*>("Font", m_font) &&
                     m_size.set<float>("Scale", size / em() * m_ui));
     const TextSize result{m_size.get<float>("OutWidth").value_or(0.f) / m_ui,
                           m_size.get<float>("OutHeight").value_or(0.f) / m_ui};
@@ -116,8 +171,7 @@ void HudCanvas::text(std::string_view text, float x, float y, Color color, float
     }
     size = snap_text(size, m_ui);
     invoke_text(m_text, "drawing", text, size,
-                m_text.set_string("Text", platform::utf8_to_wide(text)) &&
-                    m_text.set<LinearColor>("TextColor", canvas_color(color)) &&
+                m_text.set_string("Text", wide(text)) && m_text.set<LinearColor>("TextColor", canvas_color(color)) &&
                     m_text.set<float>("ScreenX", px(x, m_ui)) && m_text.set<float>("ScreenY", px(y, m_ui)) &&
                     m_text.set<UObject*>("Font", m_font) && m_text.set<float>("Scale", size / em() * m_ui) &&
                     m_text.set<bool>("bScalePosition", false));

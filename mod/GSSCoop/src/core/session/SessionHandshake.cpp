@@ -48,6 +48,7 @@ void Session::host_hello(PeerId peer, const HelloMsg& hello)
     }
     client->id = id;
     client->name = hello.name;
+    m_players_stale = true;
     client->token = token;
     client->key = hello.player_key;
     transmit(peer, encode_checked(welcome), Channel::Reliable);
@@ -144,6 +145,7 @@ void Session::client_welcome(const WelcomeMsg& welcome)
         return;
     }
     m_local_id = welcome.your_id;
+    m_players_stale = true;
     m_events.emplace_back(ev::Welcomed{welcome.your_id, welcome.rejoin_token});
     std::string host_name;
     for (const auto& p : welcome.players)

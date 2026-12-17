@@ -318,6 +318,26 @@ TEST(handshake_players_on_host_and_client)
     CHECK(lb.client(1).session.players().empty());
 }
 
+TEST(handshake_players_reads_pings_twice_a_second)
+{
+    Loopback lb;
+    lb.connect("A");
+    lb.host().transport.rtt[Loopback::peer_of(0)] = 30;
+    lb.host().session.tick(10.0);
+    CHECK(lb.host().session.players().size() == 2 && lb.host().session.players()[1].ping_ms == 30);
+
+    // The transport is asked again only once the next reading is due.
+    lb.host().transport.rtt[Loopback::peer_of(0)] = 80;
+    lb.host().session.tick(10.2);
+    CHECK(lb.host().session.players().size() == 2 && lb.host().session.players()[1].ping_ms == 30);
+    lb.host().session.tick(10.0 + k_ping_interval);
+    CHECK(lb.host().session.players().size() == 2 && lb.host().session.players()[1].ping_ms == 80);
+
+    // A new player shows at once.
+    lb.connect("B");
+    CHECK_EQ(lb.host().session.players().size(), std::size_t{3});
+}
+
 TEST(handshake_reject_reason_text)
 {
     CHECK_EQ(std::string(reject_reason_text(RejectReason::GameBuild)), std::string("different game version"));

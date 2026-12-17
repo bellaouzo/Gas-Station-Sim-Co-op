@@ -87,6 +87,9 @@ class PuppetManager
     void sweep_leftovers(double now);
 
   private:
+    // Players are played back this far behind: one 20 Hz send plus room for uneven arrival.
+    static constexpr double k_delay = 0.075;
+
     struct Puppet
     {
         std::string name;
@@ -94,7 +97,7 @@ class PuppetManager
         std::uint8_t body{};
         std::optional<std::uint32_t> tint;
         bool tinted{}; // the tint is on the spawned character, or there is none to put on
-        core::Interpolator interp;
+        core::Interpolator interp{k_delay};
         RC::Unreal::FWeakObjectPtr actor;
         double next_spawn_attempt{};
         bool character{};        // false for the cube
@@ -135,6 +138,8 @@ class PuppetManager
                           const std::optional<core::Capsule>& player);
     static void stand(Puppet& p);
     float player_walk_speed();
+    // The local pawn's capsule where it stands now; its size is read again once a second.
+    std::optional<core::Capsule> local_capsule(RC::Unreal::UObject* pawn, double now);
 
     std::map<core::PlayerId, Puppet> m_puppets;
     ReplicaSpawner m_spawner;
@@ -145,6 +150,9 @@ class PuppetManager
     RC::Unreal::UObject* m_cube_mesh{};
     bool m_cube_resolved{};
     float m_walk_speed{-1.f}; // the player pawn's default MaxWalkSpeed, 0 if unknown
+    RC::Unreal::FWeakObjectPtr m_capsule_pawn;
+    std::optional<core::Capsule> m_capsule;
+    double m_capsule_read{};
 };
 
 } // namespace gsscoop::game

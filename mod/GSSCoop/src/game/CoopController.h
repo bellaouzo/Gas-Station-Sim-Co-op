@@ -5,6 +5,7 @@
 #include "core/protocol/ActionMessages.h"
 #include "core/protocol/SessionMessages.h"
 #include "core/session/Actions.h"
+#include "core/session/PoseStream.h"
 #include "core/session/RejoinRetry.h"
 #include "core/session/RejoinTicket.h"
 #include "core/session/Session.h"
@@ -53,6 +54,8 @@ class CoopController
 
     // game thread only
     void tick();
+    // After the engine's own tick: sends what the game's calls queued during it, instead of next frame.
+    void after_tick();
     // Before the engine loads any map (menu, load game, reload). The old world is about to go.
     // map is the URL's map, a short name or a package path.
     void on_load_map(std::wstring_view map);
@@ -112,7 +115,9 @@ class CoopController
     // The player left (Co-op tab or key). A client goes back to the main menu like in leave_host.
     void leave(std::string_view reason, double now);
     void return_to_menu(bool joined, double now);
+    // CoopUi.cpp: the overlay, the menu line and the Co-op tab's snapshot
     void update_ui(double now);
+    void publish_panel(double now);
     void handle_menu(double now);
     // CoopWorldHost.cpp: the co-op worlds screen's choices, and loading a world to host it
     void handle_world_choice(const MainMenuButtons::Choice& choice, double now);
@@ -213,6 +218,7 @@ class CoopController
     bool m_auto_hosting{};            // the pending host came from GSSCOOP_AUTO: no Steam invite overlay
     double m_invite_continue_at{};    // when Continue ran for a pending invite; 0 = not yet
     core::Every m_send{core::k_send_interval};
+    core::PoseStream m_pose_stream;
     double m_join_deadline{}; // client only, until the host welcomes us
     std::string m_end_notice; // why the host ended our session, shown as the status for a while
     double m_end_notice_until{};
@@ -248,9 +254,10 @@ class CoopController
     core::RejoinTicket m_ticket;   // client: from the host's Welcome, kept while joined or rejoining
     core::RejoinRetry m_rejoin;
     std::uint64_t m_sent_token{}; // the rejoin token in this session's Hello
-    core::Every m_ticket_write{30.0};
+    core::Every m_ticket_write{120.0};
     std::unique_ptr<platform::Updater> m_updater;
     core::UpdateStatus m_update; // the updater's status as of this tick
+    std::string m_version_line;  // for the player list's footer, from m_update
     std::uint64_t m_update_revision{};
     bool m_update_announced{};
 };

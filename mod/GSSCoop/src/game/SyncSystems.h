@@ -133,6 +133,14 @@ class SyncSystems
     void tick(core::Session& session, double now);
     // false if no sync system takes this event
     bool apply(core::Session& session, const core::SessionEvent& event, double now);
+    // Sends what hooks queued since the last tick, if anything.
+    void flush_queued(core::Session& session)
+    {
+        if (m_out.size() != 0)
+        {
+            m_out.flush(session);
+        }
+    }
 
     // session is null without one; done then gets TimedOut
     void request_action(core::Session* session, core::ActionId action, core::NetId entity, core::Bytes args,

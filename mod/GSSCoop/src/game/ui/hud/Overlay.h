@@ -26,7 +26,9 @@ class Overlay
 {
   public:
     void install(HookRegistry& hooks, std::filesystem::path icon_dir);
-    void set_frame(OverlayFrame frame);
+    // What the next draw shows. Call frame_set() after changing it.
+    OverlayFrame& frame() { return m_frame; }
+    void frame_set();
     // The PlayerList key, only while our window has focus.
     bool list_key_held() const;
     void set_list_key(const platform::KeyChord& key) { m_list_key = key; }
@@ -53,6 +55,7 @@ class Overlay
     double m_last_draw{-1.0};
     bool m_had_content{};
     TextMetrics m_metrics;
+    HudCalls m_calls;
     HudIcons m_icons;
     ToastStack m_toasts;
     PlayerList m_list;

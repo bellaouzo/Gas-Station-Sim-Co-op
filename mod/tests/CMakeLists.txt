@@ -21,6 +21,7 @@ add_executable(GSSCoopTests
     test_protocol_fuzz.cpp
     test_fields.cpp
     test_interpolator.cpp
+    test_pose_stream.cpp
     test_settle_blend.cpp
     test_seated_poses.cpp
     test_car_jumps.cpp
@@ -200,6 +201,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/session/NetWindow.cpp"
     "${COOP_SRC}/core/session/Outbox.cpp"
     "${COOP_SRC}/core/session/PlayerRecord.cpp"
+    "${COOP_SRC}/core/session/PoseStream.cpp"
     "${COOP_SRC}/core/session/RejoinRetry.cpp"
     "${COOP_SRC}/core/session/RejoinTable.cpp"
     "${COOP_SRC}/core/session/RejoinTicket.cpp"
