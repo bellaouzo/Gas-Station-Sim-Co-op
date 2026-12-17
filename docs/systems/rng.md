@@ -90,7 +90,7 @@ The game rolls dice in 53 Blueprint classes (86 calls in 68 functions) and in ma
 | `AICharacterBase:CalculateHappyAngry` with `FEmployeeStatByLevelStruct.HappyPercentChance`, `AngryPercentChance` (native, no Blueprint caller) | Whether a served customer turns happy or angry | per service (hypothesis) | Runs wherever the employee runs | (a) host only once the client's copies are frozen |
 | `ShiftsManager:NextShiftStartsCheck` | Shift change (not known to roll) | hour | Blocked | (a) done |
 
-### Maintenance, building and world (`maintenance.md`, `building.md`, `world.md`)
+### Maintenance, building and world (`maintenance.md`, `carwash.md`, `building.md`, `world.md`)
 
 | Site | Rolls / decides | When | Reaches clients today | Plan |
 |---|---|---|---|---|

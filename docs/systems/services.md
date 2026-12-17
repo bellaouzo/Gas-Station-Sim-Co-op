@@ -16,7 +16,7 @@ Services are things the station offers or buys beyond fuel, the shop and the gar
 | Air or water for tyres | no | | `FUEL_AIR_CLOCK_C` is the fuel minigame gauge and `Decoration_Outside_Wall_AirPump` is a decoration with no logic |
 | EV charging | no | | No charger class, task or yield type in the dumps |
 | Vending machines | no | | No class in the dumps. Shop machines that exist are in `machines.md` |
-| Car wash | yes | | `maintenance.md` (host-owned) |
+| Car wash | yes | | `carwash.md` (host-owned) |
 | Garage repairs and tyres | yes | | `garage.md` |
 | Garbage truck (PC Services) | yes | | `GarbageOrders`, action 190 |
 | Bank loans, lottery, ice cream, popcorn | yes | | `money.md`, `machines.md` |

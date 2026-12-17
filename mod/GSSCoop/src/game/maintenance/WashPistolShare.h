@@ -1,5 +1,5 @@
 #pragma once
-// Car wash pistols in other players' hands (docs/systems/maintenance.md). Only the look and sound: the game
+// Car wash pistols in other players' hands (docs/systems/carwash.md). Only the look and sound: the game
 // here still has the pistol on its station with no holder. The holder streams the pistol's pose, spray and
 // nozzle; the host relays them. Game thread only.
 #include "core/Every.h"

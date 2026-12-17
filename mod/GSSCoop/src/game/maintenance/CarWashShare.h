@@ -1,5 +1,5 @@
 #pragma once
-// The car wash (docs/systems/maintenance.md, "Implemented: car wash"). The host owns the pump pressure and
+// The car wash (docs/systems/carwash.md, "Implemented: car wash"). The host owns the pump pressure and
 // the customer cars in the wash stations. A client's washing uses pressure in its own game and is reported;
 // its own pressure counter stays at 0, so its game never drops pump trash of its own. A client that washes
 // a host car clean asks the host to finish it. Game thread only.
