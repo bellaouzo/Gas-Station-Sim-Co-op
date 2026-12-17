@@ -14,10 +14,10 @@
 #include <cstring>
 #include <format>
 #include <optional>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FMemory.hpp>
 #include <Unreal/NameTypes.hpp>
 #include <Unreal/UObject.hpp>
-#include <Unreal/UScriptStruct.hpp>
 
 namespace gsscoop::game
 {

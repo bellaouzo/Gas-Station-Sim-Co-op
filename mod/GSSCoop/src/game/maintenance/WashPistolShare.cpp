@@ -14,7 +14,7 @@
 #include <format>
 #include <string>
 #include <Unreal/AActor.hpp>
-#include <Unreal/UClass.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectGlobals.hpp>
 

@@ -15,8 +15,8 @@
 #include <format>
 #include <optional>
 #include <string>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FMemory.hpp>
-#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <utility>
 #include <vector>

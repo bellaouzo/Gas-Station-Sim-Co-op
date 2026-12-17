@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <string_view>
 #include <Unreal/AActor.hpp>
-#include <Unreal/UClass.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game

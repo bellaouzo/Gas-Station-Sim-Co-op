@@ -9,9 +9,9 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/Engine/UDataTable.hpp>
 #include <Unreal/FText.hpp>
-#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game

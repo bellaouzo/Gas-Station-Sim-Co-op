@@ -9,8 +9,8 @@
 
 #include <format>
 #include <set>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FWeakObjectPtr.hpp>
-#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 #include <utility>
 

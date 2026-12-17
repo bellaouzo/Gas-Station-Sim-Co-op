@@ -8,7 +8,6 @@
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <Unreal/NameTypes.hpp>
-#include <Unreal/UFunction.hpp>
 #include <Unreal/UObject.hpp>
 #include <utility>
 

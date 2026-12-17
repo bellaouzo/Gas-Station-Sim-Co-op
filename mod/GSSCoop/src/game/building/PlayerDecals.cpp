@@ -14,8 +14,8 @@
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FMemory.hpp>
-#include <Unreal/UClass.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game

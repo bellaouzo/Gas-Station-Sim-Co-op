@@ -9,8 +9,7 @@
 #include <format>
 #include <string_view>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
-#include <Unreal/FProperty.hpp>
-#include <Unreal/UClass.hpp>
+#include <Unreal/CoreUObject/UObject/UnrealType.hpp>
 #include <Unreal/UObject.hpp>
 #include <utility>
 

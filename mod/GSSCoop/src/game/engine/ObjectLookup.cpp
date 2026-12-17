@@ -11,7 +11,6 @@
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/FWeakObjectPtr.hpp>
 #include <Unreal/NameTypes.hpp>
-#include <Unreal/UClass.hpp>
 #include <Unreal/UnrealInitializer.hpp>
 #include <Unreal/UObject.hpp>
 #include <Unreal/UObjectArray.hpp>

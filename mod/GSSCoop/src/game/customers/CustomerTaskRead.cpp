@@ -9,7 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <Unreal/UClass.hpp>
+#include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
