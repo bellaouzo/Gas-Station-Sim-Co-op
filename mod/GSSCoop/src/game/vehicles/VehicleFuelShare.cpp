@@ -121,8 +121,9 @@ void VehicleFuelShare::poll(SyncContext& ctx, core::NetId id, UObject* actor)
         return;
     }
     // Before the host's level is in, changes here are this world loading, not the player's.
-    const auto delta = m_sync.observe(id, fuel->level);
-    if (delta && m_following.contains(id))
+    const bool following = m_following.contains(id);
+    const auto delta = following ? m_sync.report(id, fuel->level, ctx.now) : m_sync.observe(id, fuel->level);
+    if (delta && following)
     {
         ctx.out.to_host(core::VehicleFuelDeltaMsg{id, *delta});
         log_verbose(k_system, std::format("sent {:+.2f} L of {}'s fuel to the host", *delta, name_of(actor)));
@@ -173,7 +174,12 @@ void VehicleFuelShare::on_delta(SyncContext& ctx, core::PlayerId from, const cor
                                        name_of(actor)));
     }
     const auto after = read_fuel(actor).value_or(*before);
-    m_sync.resend(d.vehicle);
+    // The level goes out when it changed. If the tank couldn't take the whole delta it goes out anyway,
+    // since the sender's copy is off by the rest.
+    if (std::fabs(after.level - (before->level + d.delta)) >= k_epsilon)
+    {
+        m_sync.resend(d.vehicle);
+    }
     if (const auto msg = m_sync.to_send(d.vehicle, after.level, after.capacity))
     {
         ctx.out.broadcast(*msg);

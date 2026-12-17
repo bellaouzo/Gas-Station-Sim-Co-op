@@ -1,7 +1,9 @@
 #include "CustomerReplicas.h"
 
+#include "ActorPose.h"
 #include "CustomerAnimState.h"
 #include "game/customers/CustomerActors.h"
+#include "game/engine/ActorRead.h"
 #include "game/engine/Log.h"
 
 #include <format>
@@ -38,6 +40,7 @@ void CustomerReplicas::clear()
     m_cars.clear();
     m_walkers.clear();
     m_started = -1.0;
+    m_last_update = -1.0;
     m_fast_sweep.reset();
     m_slow_sweep.reset();
     m_removed = 0;
@@ -64,7 +67,7 @@ void CustomerReplicas::play_montage(const core::CustomerMontageMsg& montage)
     m_walkers.play_montage(montage);
 }
 
-void CustomerReplicas::update(RC::Unreal::UWorld* world, double now)
+void CustomerReplicas::update(RC::Unreal::UWorld* world, RC::Unreal::UObject* viewer, double now)
 {
     // Both games load the same save, so this game's customers would sit exactly under the host's
     // replicas. Replicas have no AI controller, so they are never among them.
@@ -82,9 +85,17 @@ void CustomerReplicas::update(RC::Unreal::UWorld* world, double now)
                                               removed, m_removed));
         }
     }
+    core::PlaceView view;
+    view.frame_seconds = m_last_update < 0.0 ? 0.0 : now - m_last_update;
+    m_last_update = now;
+    if (live_actor(viewer))
+    {
+        view.at = quick_location(viewer);
+        view.known = true;
+    }
     int spawn_budget = k_spawns_per_frame;
-    m_cars.update(world, now, spawn_budget);
-    m_walkers.update(world, now, m_cars, spawn_budget);
+    m_cars.update(world, now, spawn_budget, view);
+    m_walkers.update(world, now, m_cars, spawn_budget, view);
 }
 
 } // namespace gsscoop::game

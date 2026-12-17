@@ -2,6 +2,8 @@
 // When a released item has come to rest, and when an owned item's pose is worth sending.
 #include "core/Types.h"
 
+#include <cstdint>
+
 namespace gsscoop::core
 {
 
@@ -46,6 +48,24 @@ class PoseGate
     Rot3 m_rot;
 };
 
+// PoseGate for a pose that goes out with flags, without an interval. New flags go out at once and again on the
+// next k_repeats sends: the packets are unreliable, and a pose that stands still isn't sent again for a second.
+class FlagPoseGate
+{
+  public:
+    static constexpr std::uint8_t k_repeats = 2;
+
+    bool due(double now, const Vec3& pos, const Rot3& rot, std::uint8_t flags);
+    // For a pose sent for another reason.
+    void mark_sent(double now, const Vec3& pos, const Rot3& rot, std::uint8_t flags);
+
+  private:
+    void note(std::uint8_t flags);
+
+    PoseGate m_gate;
+    std::uint8_t m_flags{};
+    std::uint8_t m_repeats{};
+};
 // The poses for an item another player moves. An owner sends at least once a second (PoseGate), so a
 // long silence means its item went without a word and the copy here should stop waiting in mid-air.
 class StreamWatch

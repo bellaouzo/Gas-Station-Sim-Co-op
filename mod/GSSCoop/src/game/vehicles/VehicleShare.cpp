@@ -212,6 +212,11 @@ void VehicleShare::read_mine(double now)
         {
             owner.cancel();
         }
+        // Parked and not streamed from here: reading it in full would only end in nothing to send.
+        if (!driving && !owner.active() && !m_reset_pending)
+        {
+            continue;
+        }
         const VehicleRead r = read_vehicle(vehicle);
         const std::uint8_t state = (r.full ? core::k_drive_full : 0) | (driving ? core::k_drive_seated : 0) |
                                    (r.pouring ? core::k_drive_pouring : 0) | (r.boost ? core::k_drive_boost : 0) |

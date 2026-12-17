@@ -105,3 +105,47 @@ TEST(vehicle_fuel_messages_reject_bad_values)
     CHECK(!(VehicleFuelDeltaMsg{0, 1.f}.valid()));
     CHECK(!(VehicleFuelDeltaMsg{12, std::numeric_limits<float>::infinity()}.valid()));
 }
+
+TEST(vehicle_fuel_report_holds_a_slow_drain_back)
+{
+    VehicleFuelSync s;
+    CHECK(!s.report(12, 40.f, 0.0).has_value()); // baseline
+    CHECK(!s.report(12, 39.98f, 0.25).has_value());
+    CHECK(!s.report(12, 39.96f, 0.50).has_value());
+    CHECK(!s.report(12, 39.94f, 1.00).has_value());
+    const auto d = s.report(12, 39.92f, 0.25 + VehicleFuelSync::k_report_every);
+    CHECK(d.has_value());
+    CHECK_NEAR(*d, -0.08f, 0.001);
+    // the next drain starts its own wait
+    CHECK(!s.report(12, 39.90f, 1.50).has_value());
+    CHECK(s.report(12, 39.90f, 2.50).has_value());
+    CHECK(!s.report(12, 39.90f, 9.00).has_value()); // nothing new to report
+}
+
+TEST(vehicle_fuel_report_sends_a_pour_a_big_drain_and_an_empty_tank_at_once)
+{
+    VehicleFuelSync s;
+    s.report(12, 10.f, 0.0);
+    const auto pour = s.report(12, 15.f, 0.25);
+    CHECK(pour.has_value());
+    CHECK_NEAR(*pour, 5.f, 0.001);
+    const auto big = s.report(12, 15.f - VehicleFuelSync::k_report_now, 0.50);
+    CHECK(big.has_value());
+    s.report(13, 0.05f, 0.0);
+    const auto empty = s.report(13, 0.f, 0.25);
+    CHECK(empty.has_value());
+    CHECK_NEAR(*empty, -0.05f, 0.001);
+}
+
+TEST(vehicle_fuel_report_keeps_the_drain_across_a_host_level)
+{
+    VehicleFuelSync s;
+    s.report(12, 40.f, 0.0);
+    CHECK(!s.report(12, 39.95f, 0.25).has_value());
+    // the host's level arrives; the tank is set to it plus the drain not reported yet
+    const float target = s.follow(12, 50.f, 39.95f);
+    CHECK_NEAR(target, 49.95f, 0.001);
+    const auto d = s.report(12, 49.93f, 0.25 + VehicleFuelSync::k_report_every);
+    CHECK(d.has_value());
+    CHECK_NEAR(*d, -0.07f, 0.001);
+}

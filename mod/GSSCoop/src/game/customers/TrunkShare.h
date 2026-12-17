@@ -52,6 +52,16 @@ class TrunkShare final : public SyncSystem
 
   private:
     static constexpr double k_poll_interval = 0.5;
+    // Host: reading a trunk is its lock, its inventory and its cards. One is read a few polls in a row when
+    // its car is new, when something is known to have touched it, and in a sweep of them all.
+    static constexpr double k_sweep_interval = 5.0;
+    static constexpr std::uint8_t k_early_reads = 3;
+
+    struct Reads
+    {
+        std::uint8_t early{k_early_reads};
+        bool touched{};
+    };
 
     // true skips the game's own open
     bool on_open(HookCall& call);
@@ -67,6 +77,9 @@ class TrunkShare final : public SyncSystem
     RC::Unreal::UObject* replica_trunk(core::NetId vehicle) const;
     core::NetId host_vehicle_of(RC::Unreal::UObject* trunk) const;
     core::NetId replica_vehicle_of(RC::Unreal::UObject* trunk) const;
+    // Host: something just changed this trunk, or is about to; it is read on the next tick.
+    void touch(core::NetId vehicle);
+    bool read_due(core::NetId vehicle);
 
     core::ActionReply on_loot(core::PlayerId from, core::NetId vehicle);     // host
     core::ActionReply on_level_loot(core::PlayerId from, core::NetId trunk); // host
@@ -89,6 +102,8 @@ class TrunkShare final : public SyncSystem
     core::TrunkFails m_fails;                                    // client: failed or quit picks not sent yet
     bool m_show{};                                               // client: shows the host's cars
     core::Every m_poll{k_poll_interval};
+    core::Every m_sweep{k_sweep_interval}; // host
+    std::map<core::NetId, Reads> m_reads;  // host
     std::size_t m_loots{};
     std::vector<std::pair<core::PlayerId, std::vector<core::TrunkItem>>> m_card_grants; // host
 };

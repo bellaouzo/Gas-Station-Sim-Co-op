@@ -278,3 +278,38 @@ TEST(items_client_gets_host_item_events)
     const auto gone = received_of<ItemGoneMsg>(events);
     CHECK(gone.size() == 1 && gone[0].msg.id == 7 && gone[0].from == k_host_player);
 }
+
+TEST(items_flag_pose_gate_repeats_new_flags_on_a_still_pose)
+{
+    FlagPoseGate gate;
+    const Vec3 pos{10.f, 20.f, 30.f};
+    const Rot3 rot{};
+    CHECK(gate.due(0.00, pos, rot, 0));
+    CHECK(!gate.due(0.05, pos, rot, 0));
+    // new flags go out at once and on the next sends, then the still pose waits for the keepalive again
+    CHECK(gate.due(0.10, pos, rot, 4));
+    for (int i = 1; i <= FlagPoseGate::k_repeats; ++i)
+    {
+        CHECK(gate.due(0.10 + i * 0.05, pos, rot, 4));
+    }
+    const double last = 0.10 + FlagPoseGate::k_repeats * 0.05;
+    CHECK(!gate.due(last + 0.05, pos, rot, 4));
+    CHECK(!gate.due(last + PoseGate::k_keepalive - 0.01, pos, rot, 4));
+    CHECK(gate.due(last + PoseGate::k_keepalive + 0.01, pos, rot, 4));
+    CHECK(!gate.due(last + PoseGate::k_keepalive + 0.05, pos, rot, 4));
+}
+
+TEST(items_flag_pose_gate_sends_a_moving_pose_as_before)
+{
+    FlagPoseGate gate;
+    CHECK(gate.due(0.00, {0.f, 0.f, 0.f}, {}, 2));
+    CHECK(gate.due(0.05, {5.f, 0.f, 0.f}, {}, 2));
+    CHECK(gate.due(0.10, {10.f, 0.f, 0.f}, {}, 2));
+    // the repeats were used up while it moved
+    CHECK(!gate.due(0.15, {10.f, 0.f, 0.f}, {}, 2));
+    // a pose sent another way with new flags is repeated too
+    gate.mark_sent(0.20, {500.f, 0.f, 0.f}, {}, 3);
+    CHECK(gate.due(0.25, {500.f, 0.f, 0.f}, {}, 3));
+    CHECK(gate.due(0.30, {500.f, 0.f, 0.f}, {}, 3));
+    CHECK(!gate.due(0.35, {500.f, 0.f, 0.f}, {}, 3));
+}

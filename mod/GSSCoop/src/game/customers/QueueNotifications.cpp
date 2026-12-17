@@ -89,6 +89,7 @@ void QueueNotifications::stop()
     m_running = false;
     m_manager.reset();
     m_tick.reset();
+    m_counted = k_never;
     m_set.clear();
     m_stuck.clear();
     m_moved.clear();
@@ -117,10 +118,16 @@ void QueueNotifications::tick(SyncContext& ctx)
 
 void QueueNotifications::count(const core::CustomerTasks& tasks, double now, bool services)
 {
-    if (!m_tick.due(now))
+    const bool changed = tasks.revision() != m_counted;
+    if (!changed && !m_tick.due(now))
     {
         return;
     }
+    if (changed)
+    {
+        m_tick.wait(now);
+    }
+    m_counted = tasks.revision();
     if (UObject* m = manager(now))
     {
         show(m, notice::k_register, static_cast<std::int32_t>(tasks.count_arrived(core::CustomerStage::Paying)));

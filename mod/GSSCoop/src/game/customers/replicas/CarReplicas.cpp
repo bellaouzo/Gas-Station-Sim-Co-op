@@ -1,6 +1,8 @@
 #include "CarReplicas.h"
 
+#include "ActorPose.h"
 #include "CarPaint.h"
+#include "core/sync/ItemMotion.h"
 #include "game/engine/AssetLoads.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
@@ -22,6 +24,10 @@ using namespace RC::Unreal;
 constexpr const char* k_system = "customers";
 constexpr double k_spawn_retry = 2.0;
 constexpr float k_moved_cm = 2.f;
+constexpr float k_turned_deg = 2.f;
+// A pose this close to the one shown isn't worth moving the car and all its parts for.
+constexpr float k_same_cm = 0.05f;
+constexpr float k_same_deg = 0.02f;
 const Prop<std::uint8_t> k_setup{L"VehicleOptymalizeType"}; // AGSSWheeledVehicle
 
 // The replica only follows the host: no physics, no driving logic of its own.
@@ -112,12 +118,13 @@ void CarReplicas::snap(const core::AiSnapMsg& msg, double now)
         t.pose.rot = p.rot;
         car.interp.cut(t, now);
         car.settle.reset();
+        car.placed = false; // shown there on the next frame, near or far
         log_info(k_system, std::format("car {} jumped {:.0f} cm on the host; placed there at once", p.id,
                                        std::sqrt(dx * dx + dy * dy + dz * dz)));
     }
 }
 
-void CarReplicas::update(UWorld* world, double now, int& spawn_budget)
+void CarReplicas::update(UWorld* world, double now, int& spawn_budget, const core::PlaceView& view)
 {
     if (!world)
     {
@@ -141,7 +148,7 @@ void CarReplicas::update(UWorld* world, double now, int& spawn_budget)
             }
             --spawn_budget;
             car.next_spawn = now + k_spawn_retry;
-            if (car.shown && !std::exchange(car.lost_logged, true))
+            if (car.was_shown && !std::exchange(car.lost_logged, true))
             {
                 log_warn(k_system, std::format("car {} was removed by this game; showing it again", id));
             }
@@ -151,12 +158,46 @@ void CarReplicas::update(UWorld* world, double now, int& spawn_budget)
             {
                 continue;
             }
-            car.shown = true;
-            car.placement.reset();
+            car.was_shown = true;
+            car.placed = false;
+            car.skip.stagger(id);
+        }
+        car.target = pose;
+        if (!car.placed)
+        {
+            put(car, actor, pose);
+            continue;
+        }
+        if (!car.skip.due(view.stride(pose.pos)))
+        {
+            continue;
         }
         keep_in_place(id, car, actor);
-        car.placement.place(actor, pose, now);
+        if (core::pose_moved(pose.pos, pose.rot, car.shown.pos, car.shown.rot, k_same_cm, k_same_deg))
+        {
+            put(car, actor, pose);
+        }
     }
+}
+
+void CarReplicas::put(Car& car, UObject* actor, const core::Pose& pose)
+{
+    place_actor(actor, pose);
+    car.shown = pose;
+    car.placed = true;
+    quick_pose(actor, car.read_pos, car.read_rot);
+}
+
+bool CarReplicas::poses(core::NetId id, core::Pose& target, core::Pose& shown) const
+{
+    const auto it = m_cars.find(id);
+    if (it == m_cars.end() || !it->second.placed || !it->second.actor.Get())
+    {
+        return false;
+    }
+    target = it->second.target;
+    shown = it->second.shown;
+    return true;
 }
 
 void CarReplicas::put_back(core::NetId id)
@@ -170,12 +211,22 @@ void CarReplicas::put_back(core::NetId id)
 
 void CarReplicas::keep_in_place(core::NetId id, Car& car, UObject* actor)
 {
-    const float moved = car.placement.drift(actor);
-    if (moved <= k_moved_cm)
+    if (!car.placed || !actor)
     {
         return;
     }
-    car.placement.put_back(actor);
+    core::Vec3 pos;
+    core::Rot3 rot;
+    quick_pose(actor, pos, rot);
+    if (!core::pose_moved(pos, rot, car.read_pos, car.read_rot, k_moved_cm, k_turned_deg))
+    {
+        return;
+    }
+    const float dx = pos.x - car.read_pos.x;
+    const float dy = pos.y - car.read_pos.y;
+    const float dz = pos.z - car.read_pos.z;
+    const float moved = std::sqrt(dx * dx + dy * dy + dz * dz);
+    put(car, actor, car.shown);
     if (!std::exchange(car.moved_logged, true))
     {
         log_info(k_system,

@@ -22,6 +22,22 @@ std::optional<float> VehicleFuelSync::observe(NetId vehicle, float level)
     return m_tanks[vehicle].observe(level);
 }
 
+std::optional<float> VehicleFuelSync::report(NetId vehicle, float level, double now)
+{
+    FuelTankSync& tank = m_tanks[vehicle];
+    const float unsent = tank.known() ? level - *tank.known() : 0.f;
+    if (differs(unsent, 0.f))
+    {
+        const double since = m_drain_since.try_emplace(vehicle, now).first->second;
+        if (unsent < 0.f && unsent > -k_report_now && level >= k_epsilon && now - since < k_report_every)
+        {
+            return std::nullopt;
+        }
+    }
+    m_drain_since.erase(vehicle);
+    return tank.observe(level);
+}
+
 void VehicleFuelSync::set_known(NetId vehicle, float level)
 {
     m_tanks[vehicle].set_known(level);
@@ -41,6 +57,7 @@ float VehicleFuelSync::follow(NetId vehicle, float host_level, float local_level
 void VehicleFuelSync::rebase(NetId vehicle)
 {
     m_tanks[vehicle].rebase();
+    m_drain_since.erase(vehicle);
 }
 
 std::optional<VehicleFuelMsg> VehicleFuelSync::take_held(NetId vehicle)
@@ -90,6 +107,7 @@ void VehicleFuelSync::reset()
     m_held.clear();
     m_last_host.clear();
     m_sent.clear();
+    m_drain_since.clear();
 }
 
 float vehicle_fuel_adjust(float level, float delta, float capacity)

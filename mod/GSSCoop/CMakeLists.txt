@@ -108,6 +108,7 @@ add_library(${TARGET} SHARED
     src/core/sync/MoneySync.cpp
     src/core/sync/NozzleTable.cpp
     src/core/sync/PlacementSync.cpp
+    src/core/sync/PlaceStride.cpp
     src/core/sync/PlayerDecalSync.cpp
     src/core/sync/PlayerStyles.cpp
     src/core/sync/PurchaseRefusal.cpp
@@ -262,6 +263,7 @@ add_library(${TARGET} SHARED
     src/game/customers/WorkerStats.cpp
     src/game/customers/WorkerWidgets.cpp
 
+    src/game/customers/replicas/ActorPose.cpp
     src/game/customers/replicas/CarPaint.cpp
     src/game/customers/replicas/CarReplicas.cpp
     src/game/customers/replicas/CustomerAnimState.cpp

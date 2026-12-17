@@ -72,6 +72,38 @@ void PoseGate::mark_sent(double now, const Vec3& pos, const Rot3& rot)
     m_rot = rot;
 }
 
+bool FlagPoseGate::due(double now, const Vec3& pos, const Rot3& rot, std::uint8_t flags)
+{
+    if (!m_gate.due(now, 0.0, pos, rot))
+    {
+        if (flags == m_flags && m_repeats == 0)
+        {
+            return false;
+        }
+        m_gate.mark_sent(now, pos, rot);
+    }
+    note(flags);
+    return true;
+}
+
+void FlagPoseGate::mark_sent(double now, const Vec3& pos, const Rot3& rot, std::uint8_t flags)
+{
+    m_gate.mark_sent(now, pos, rot);
+    note(flags);
+}
+
+void FlagPoseGate::note(std::uint8_t flags)
+{
+    if (flags != m_flags)
+    {
+        m_repeats = k_repeats;
+    }
+    else if (m_repeats > 0)
+    {
+        --m_repeats;
+    }
+    m_flags = flags;
+}
 void StreamWatch::heard(double now)
 {
     m_heard = now;

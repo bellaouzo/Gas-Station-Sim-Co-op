@@ -18,6 +18,12 @@ class VehicleFuelSync
   public:
     // A change the game made since the last known level; the first reading is the baseline.
     std::optional<float> observe(NetId vehicle, float level);
+    // client: observe() for a tank that follows the host. Driving drains it a little all the time, so a small
+    // drain is held back and goes out as one change after k_report_every; a pour, a drain of k_report_now or an
+    // empty tank goes out at once.
+    static constexpr float k_report_now = 0.25f;
+    static constexpr double k_report_every = 1.0;
+    std::optional<float> report(NetId vehicle, float level, double now);
     // After the mod changed the tank itself, so that change isn't reported as a local one.
     void set_known(NetId vehicle, float level);
     std::optional<float> known(NetId vehicle) const;
@@ -47,6 +53,7 @@ class VehicleFuelSync
     std::map<NetId, VehicleFuelMsg> m_held;
     std::map<NetId, VehicleFuelMsg> m_last_host;
     std::map<NetId, VehicleFuelMsg> m_sent;
+    std::map<NetId, double> m_drain_since; // client: when the drain not reported yet began
 };
 
 // host: what to add to a tank holding level for a client's delta, kept between empty and the capacity.
