@@ -247,14 +247,13 @@ std::size_t replay_strokes(UObject* car, UObject* pistol, float strength, const 
     }
     ModBrushCalls mine;
     std::size_t done = 0;
+    FunctionCall call(mesh, STR("ApplyBrushWashes"));
     for (const core::WashStroke& stroke : strokes)
     {
-        // The block is never destroyed, so the array can borrow the points for the call.
-        std::vector<core::WashPoint> points = stroke.points;
-        FunctionCall call(mesh, STR("ApplyBrushWashes"));
-        if (!call.set<RawArray>("WashUvs", RawArray{reinterpret_cast<std::uint8_t*>(points.data()),
-                                                    static_cast<std::int32_t>(points.size()),
-                                                    static_cast<std::int32_t>(points.size())}) ||
+        // The block is never destroyed and the game only reads the array, so it borrows the stroke's points.
+        auto* points = const_cast<core::WashPoint*>(stroke.points.data());
+        const auto count = static_cast<std::int32_t>(stroke.points.size());
+        if (!call.set<RawArray>("WashUvs", RawArray{reinterpret_cast<std::uint8_t*>(points), count, count}) ||
             !call.invoke())
         {
             break;

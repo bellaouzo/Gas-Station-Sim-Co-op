@@ -86,6 +86,9 @@ class WashPistolShare final : public SyncSystem
     RC::Unreal::UClass* m_station_class{};
     bool m_looked_up{};
     std::vector<core::NetId> m_stations;
+    // Each station's pistol, in step with m_stations and looked up again with it, so the read that runs
+    // while nobody holds one is a single field per station.
+    std::vector<RC::Unreal::FWeakObjectPtr> m_pistols;
     core::Every m_scan{2.0};
     core::Every m_read{core::k_send_interval};
     core::PistolStream m_mine;

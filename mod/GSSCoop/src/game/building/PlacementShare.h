@@ -40,6 +40,10 @@ class PlacementShare final : public SyncSystem
 
   private:
     static constexpr double k_scan_interval = 0.5;
+    // After the player lets go of a piece: scans this often for k_release_window, so the put-down is seen
+    // steady and sent without waiting out two ordinary scans.
+    static constexpr double k_release_scan_interval = 0.1;
+    static constexpr double k_release_window = 0.5;
     // A save spawns its pieces on the same spot everywhere; this allows for a snap after the load.
     static constexpr float k_match_cm = 50.f;
     // A request repeated after a lost answer lands on the spot the first one did.
@@ -85,6 +89,8 @@ class PlacementShare final : public SyncSystem
     core::PlayerId m_local{core::k_no_player};
     double m_now{};
     core::Every m_scan{k_scan_interval};
+    core::Every m_release_scan{k_release_scan_interval};
+    double m_released_at{-k_release_window};
     core::MessageList m_outgoing;         // host: from action handlers, sent on the next tick
     std::set<core::NetId> m_spawn_failed; // client: logged once each
     bool m_named{};                       // host: the pieces there at the start are named

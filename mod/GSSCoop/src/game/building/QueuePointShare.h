@@ -58,7 +58,9 @@ class QueuePointShare final : public SyncSystem
 
     PlayerActions& m_actions;
     core::HammerEditSync<core::NetId, Points> m_sync;
-    RC::Unreal::FWeakObjectPtr m_open; // the register whose queue the local hammer has open
+    RC::Unreal::FWeakObjectPtr m_open;   // the register whose queue the local hammer has open
+    RC::Unreal::FWeakObjectPtr m_closed; // the one it had open last, until a scan has read it
+    double m_closed_at{};
     double m_now{};
     core::Every m_scan{k_scan_interval};
     std::map<core::NetId, Incoming> m_incoming;

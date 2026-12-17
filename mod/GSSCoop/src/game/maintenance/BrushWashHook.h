@@ -4,7 +4,7 @@
 #include "core/protocol/CarWashMessages.h"
 
 #include <functional>
-#include <vector>
+#include <span>
 
 namespace RC::Unreal
 {
@@ -14,7 +14,8 @@ class UObject;
 namespace gsscoop::game
 {
 
-using BrushWatcher = std::function<void(RC::Unreal::UObject* mesh, const std::vector<core::WashPoint>& points)>;
+// points is the game's own array and only lasts for the call.
+using BrushWatcher = std::function<void(RC::Unreal::UObject* mesh, std::span<const core::WashPoint> points)>;
 
 // Finds the function by its bytes and installs the detour once. False, with one log line, when its byte pattern
 // matches no place or more than one in this game build.

@@ -75,45 +75,58 @@ core::LitterRecord describe_litter(UObject* actor)
 
 std::vector<core::LitterSeen> LitterActors::scan(const Named& named)
 {
-    m_actors.clear();
-    std::unordered_map<core::EntityHandle, Kept> kept;
+    ++m_scan;
     std::vector<core::LitterSeen> out;
+    std::vector<UObject*> found;
     for (const wchar_t* name : k_classes)
     {
-        std::vector<UObject*> found;
+        found.clear();
         find_all_of(name, found);
         for (UObject* obj : found)
         {
+            if (!exists(obj))
+            {
+                continue;
+            }
             const core::EntityHandle h = handle_of(obj);
-            if (!exists(obj) || m_actors.contains(h))
-            {
-                continue;
-            }
-            m_actors.emplace(h, FWeakObjectPtr(obj));
+            const auto [it, added] = m_kept.try_emplace(h);
+            Kept& kept = it->second;
             // The weak pointer tells a new actor at a freed address from the one read before.
-            const auto old = m_kept.find(h);
-            if (named && old != m_kept.end() && old->second.actor.Get() == obj && named(h))
+            const bool same = !added && kept.actor.Get() == obj;
+            if (same && kept.scan == m_scan)
             {
-                out.push_back(old->second.seen);
-                kept.insert(m_kept.extract(old));
                 continue;
             }
-            out.push_back(core::LitterSeen{h, litter_record(obj), !attached(obj)});
-            if (named)
+            kept.scan = m_scan;
+            const bool known = named && named(h);
+            if (same && known)
             {
-                kept.emplace(h, Kept{FWeakObjectPtr(obj), out.back()});
+                continue;
+            }
+            core::LitterSeen seen{h, litter_record(obj), !attached(obj)};
+            kept.actor = FWeakObjectPtr(obj);
+            kept.item_class = seen.record.item_class;
+            if (!known)
+            {
+                out.push_back(std::move(seen));
             }
         }
     }
-    m_kept = std::move(kept);
+    std::erase_if(m_kept, [this](const auto& kv) { return kv.second.scan != m_scan; });
     return out;
 }
 
 UObject* LitterActors::actor(core::EntityHandle handle) const
 {
-    auto it = m_actors.find(handle);
-    UObject* obj = it == m_actors.end() ? nullptr : it->second.Get();
+    auto it = m_kept.find(handle);
+    UObject* obj = it == m_kept.end() ? nullptr : it->second.actor.Get();
     return exists(obj) ? obj : nullptr;
+}
+
+const std::string* LitterActors::class_of(core::EntityHandle handle) const
+{
+    const auto it = m_kept.find(handle);
+    return it == m_kept.end() ? nullptr : &it->second.item_class;
 }
 
 UObject* LitterActors::spawn(UWorld* world, const core::LitterRecord& record)
@@ -145,22 +158,22 @@ UObject* LitterActors::spawn(UWorld* world, const core::LitterRecord& record)
                                        "this wall will not remove it",
                                        record.pos.x, record.pos.y, record.pos.z));
     }
-    m_actors.emplace(handle_of(obj), FWeakObjectPtr(obj));
+    m_kept.insert_or_assign(handle_of(obj), Kept{FWeakObjectPtr(obj), record.item_class, m_scan});
     return obj;
 }
 
 void LitterActors::destroy(core::EntityHandle handle)
 {
-    auto it = m_actors.find(handle);
-    if (it == m_actors.end())
+    auto it = m_kept.find(handle);
+    if (it == m_kept.end())
     {
         return;
     }
-    if (exists(it->second.Get()))
+    if (exists(it->second.actor.Get()))
     {
-        destroy_actor(it->second);
+        destroy_actor(it->second.actor);
     }
-    m_actors.erase(it);
+    m_kept.erase(it);
 }
 
 } // namespace gsscoop::game

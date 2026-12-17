@@ -99,6 +99,40 @@ TEST(litter_a_reused_address_is_a_new_piece)
     CHECK_EQ(s.id_of(10), k_no_entity);
 }
 
+TEST(litter_vanished_from_a_lookup_matches_the_scan)
+{
+    LitterSync s;
+    s.put(1, at(k_cup, 0.f));
+    s.bind(1, 10);
+    s.put(2, at(k_feet, 5.f));
+    s.bind(2, 11);
+    s.put(3, at(k_cup, 9.f)); // no actor yet: never vanished
+    const std::map<EntityHandle, std::string> world{{10, k_feet}, {12, k_cup}};
+    const auto gone = s.vanished([&](EntityHandle h) {
+        const auto it = world.find(h);
+        return it == world.end() ? nullptr : &it->second;
+    });
+    // 1 is another class at its address now, 2 is not there at all.
+    CHECK_EQ(gone.size(), std::size_t{2});
+    CHECK_EQ(gone[0], NetId{1});
+    CHECK_EQ(gone[1], NetId{2});
+}
+
+TEST(litter_announced_counts_the_strangers_that_came_back)
+{
+    LitterSync s;
+    const std::vector<LitterSeen> strangers{seen(30, k_cup, 0.f), seen(31, k_cup, 9.f)};
+    s.due(strangers, 0.0, 2.0);
+    CHECK_EQ(s.announced(), std::size_t{0});
+    CHECK_EQ(s.due(strangers, 2.0, 2.0).size(), std::size_t{2});
+    CHECK_EQ(s.announced(), std::size_t{2});
+    // One left the scan: only the other still counts.
+    s.due({seen(31, k_cup, 9.f)}, 3.0, 2.0);
+    CHECK_EQ(s.announced(), std::size_t{1});
+    s.forget_stranger(31);
+    CHECK_EQ(s.announced(), std::size_t{0});
+}
+
 TEST(litter_unbound_lists_records_without_an_actor)
 {
     LitterSync s;

@@ -7,6 +7,7 @@
 #include "core/protocol/WallMessages.h"
 #include "core/sync/WallPaintSync.h"
 #include "game/SyncSystem.h"
+#include "Walls.h"
 
 #include <cstddef>
 #include <map>
@@ -43,7 +44,8 @@ class WallPaintShare final : public SyncSystem
     void refresh_walls(SyncContext& ctx);
     void refresh_painting();
     bool busy(core::WallSideKey key) const;
-    core::WallSides read_sides() const;
+    const core::WallSides& read_sides();
+    void drop_sides(core::NetId wall);
     void host_tick(SyncContext& ctx);
     void take_incoming(SyncContext& ctx); // host
     void client_tick(SyncContext& ctx);
@@ -54,7 +56,11 @@ class WallPaintShare final : public SyncSystem
 
     core::WallPaintSync m_sync;
     EntityRegistry* m_entities{};
-    std::vector<core::NetId> m_walls;
+    std::vector<core::NetId> m_walls; // sorted
+    // Each wall's paint as last read, and the bytes it was read from. A wall is read again only when its
+    // bytes change, so a poll of walls nobody painted builds nothing.
+    std::map<core::NetId, WallPaintImage> m_images;
+    core::WallSides m_sides;
     std::set<core::NetId> m_painting; // walls whose paint minigame is open here
     std::map<core::WallSideKey, Incoming> m_incoming;
     double m_now{};

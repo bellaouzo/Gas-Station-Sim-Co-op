@@ -4,6 +4,7 @@
 #include "game/engine/Log.h"
 #include "Walls.h"
 
+#include <algorithm>
 #include <format>
 #include <Unreal/UObject.hpp>
 #include <utility>
@@ -42,6 +43,8 @@ void WallPaintShare::stop()
     m_sync.clear();
     m_entities = nullptr;
     m_walls.clear();
+    m_images.clear();
+    m_sides.clear();
     m_painting.clear();
     m_incoming.clear();
     m_poll.reset();
@@ -67,6 +70,21 @@ void WallPaintShare::refresh_walls(SyncContext& ctx)
             m_walls.push_back(id);
         }
     }
+    std::sort(m_walls.begin(), m_walls.end());
+    for (auto it = m_images.begin(); it != m_images.end();)
+    {
+        const core::NetId id = (it++)->first;
+        if (!std::binary_search(m_walls.begin(), m_walls.end(), id))
+        {
+            drop_sides(id);
+        }
+    }
+}
+
+void WallPaintShare::drop_sides(core::NetId wall)
+{
+    m_images.erase(wall);
+    m_sides.erase(m_sides.lower_bound(core::WallSideKey{wall, 0}), m_sides.upper_bound(core::WallSideKey{wall, 255}));
 }
 
 void WallPaintShare::refresh_painting()
@@ -101,22 +119,29 @@ bool WallPaintShare::busy(core::WallSideKey key) const
     return m_painting.contains(key.wall) || m_sync.pending(key);
 }
 
-core::WallSides WallPaintShare::read_sides() const
+const core::WallSides& WallPaintShare::read_sides()
 {
-    core::WallSides out;
     for (const core::NetId id : m_walls)
     {
         UObject* wall = m_entities ? m_entities->actor(id) : nullptr;
         if (!is_wall(wall))
         {
+            drop_sides(id);
             continue;
         }
+        const WallPaintImage image = wall_paint_image(wall);
+        if (const auto known = m_images.find(id); known != m_images.end() && known->second == image)
+        {
+            continue;
+        }
+        drop_sides(id);
+        m_images.emplace(id, image);
         for (auto& [side, paint] : wall_paint(wall))
         {
-            out.emplace(core::WallSideKey{id, side}, std::move(paint));
+            m_sides.emplace(core::WallSideKey{id, side}, std::move(paint));
         }
     }
-    return out;
+    return m_sides;
 }
 
 void WallPaintShare::tick(SyncContext& ctx)
@@ -157,7 +182,7 @@ void WallPaintShare::host_tick(SyncContext& ctx)
 
 void WallPaintShare::client_tick(SyncContext& ctx)
 {
-    const core::WallSides local = read_sides();
+    const core::WallSides& local = read_sides();
     for (const auto& [key, paint] : m_sync.finished(local, ctx.now, m_painting))
     {
         ctx.out.to_host(core::WallPaintedMsg{key.wall, key.side, paint});

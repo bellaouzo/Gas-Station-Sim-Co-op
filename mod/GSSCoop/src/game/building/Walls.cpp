@@ -194,6 +194,38 @@ std::vector<std::pair<std::uint8_t, core::WallPaint>> wall_paint(UObject* wall)
     return out;
 }
 
+WallPaintImage wall_paint_image(UObject* wall)
+{
+    WallPaintImage image;
+    const RawArray* arr = materials(wall);
+    if (!arr || !arr->data || arr->num <= 0 || arr->num > k_max_entries)
+    {
+        return image;
+    }
+    const auto put = [&image](const void* from, std::size_t size) {
+        std::memcpy(image.bytes.data() + image.size, from, size);
+        image.size += size;
+    };
+    for (std::int32_t i = 0; i < arr->num; ++i)
+    {
+        const std::uint8_t* entry = k_materials.entry(*arr, i);
+        put(entry, k_materials.stride());
+        if (entry[k_type_offset] == core::k_wallpaper_type)
+        {
+            // The wallpaper's path comes from the side's material, which can change under the same entry.
+            UObject* mid = nullptr;
+            std::memcpy(&mid, entry, sizeof(mid));
+            const UObject* parent = mid && !mid->IsUnreachable() ? field_object(mid, STR("Parent")) : nullptr;
+            put(&parent, sizeof(parent));
+        }
+    }
+    if (const RawSoftPath* soft = k_wallpaper.ptr(wall))
+    {
+        put(soft->asset_path, sizeof(soft->asset_path));
+    }
+    return image;
+}
+
 bool paint_wall(UObject* wall, std::uint8_t side, const core::WallPaint& paint)
 {
     std::uint8_t* entry = entry_for(wall, side);

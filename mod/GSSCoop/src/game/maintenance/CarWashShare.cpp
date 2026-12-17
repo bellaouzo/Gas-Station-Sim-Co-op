@@ -119,8 +119,7 @@ void CarWashShare::start(SyncContext& ctx)
     m_running = check_car_wash_layout(k_system);
     if (m_running && m_brush_hooked)
     {
-        set_brush_watcher(
-            [this](UObject* mesh, const std::vector<core::WashPoint>& points) { on_brush(mesh, points); });
+        set_brush_watcher([this](UObject* mesh, std::span<const core::WashPoint> points) { on_brush(mesh, points); });
     }
 }
 
@@ -135,6 +134,7 @@ void CarWashShare::stop()
         }
     }
     set_brush_watcher({});
+    m_brush_mesh = nullptr;
     m_running = false;
     m_sync.reset();
     m_wash.reset();

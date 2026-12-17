@@ -51,6 +51,39 @@ TEST(wall_swap_a_new_part_the_hammer_had_open_is_the_players)
     CHECK(s.scan({at(k_door, 3, part("Window"), true), at(k_pillar, 2, part("Pillar"))}, 2.0).empty());
 }
 
+TEST(wall_swap_a_place_that_was_gone_for_a_scan_is_only_remembered)
+{
+    WallSwapSync s;
+    s.scan({at(k_door, 1, part("Wall")), at(k_pillar, 2, part("Pillar"))}, 0.0);
+    s.touched(k_door, 0.4);
+    // Its level streamed out and back in with the save's changed part.
+    CHECK(s.scan({at(k_pillar, 2, part("Pillar"))}, 0.5).empty());
+    CHECK(s.scan({at(k_door, 3, part("Window"), true), at(k_pillar, 2, part("Pillar"))}, 1.0).empty());
+    // From here it is watched again.
+    s.touched(k_door, 1.2);
+    CHECK_EQ(s.scan({at(k_door, 4, part("Wall"), true), at(k_pillar, 2, part("Pillar"))}, 1.5).size(), std::size_t{1});
+}
+
+TEST(wall_swap_a_place_listed_twice_compares_with_the_scan_before)
+{
+    WallSwapSync s;
+    s.scan({at(k_pillar, 2, part("Pillar"))}, 0.0);
+    s.touched(k_door, 0.1);
+    s.touched(k_pillar, 0.1);
+    // New and listed twice: still only remembered.
+    CHECK(
+        s.scan({at(k_door, 5, part("Wall"), true), at(k_door, 6, part("Wall"), true), at(k_pillar, 2, part("Pillar"))},
+               0.5)
+            .empty());
+    // Known and listed twice: each is compared with the handle of the scan before, and the last one stays.
+    s.touched(k_pillar, 0.9);
+    const auto changes = s.scan(
+        {at(k_door, 6, part("Wall"), true), at(k_pillar, 2, part("Pillar")), at(k_pillar, 9, part("Wall"), true)}, 1.0);
+    CHECK_EQ(changes.size(), std::size_t{1});
+    CHECK_EQ(changes[0].handle, EntityHandle{9});
+    CHECK(s.scan({at(k_door, 6, part("Wall"), true), at(k_pillar, 9, part("Wall"), true)}, 1.5).empty());
+}
+
 TEST(wall_swap_a_change_without_the_hammer_is_not_reported)
 {
     WallSwapSync s;

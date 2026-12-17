@@ -84,7 +84,7 @@ void WallSwapShare::tick(SyncContext& ctx)
     }
     m_scan.wait(ctx.now);
     UObject* pawn = m_pawn.Get();
-    const auto seen = m_parts.scan(pawn);
+    const std::vector<core::WallSeen>& seen = m_parts.scan(pawn);
     log_first(seen);
     const auto busy = m_parts.busy(pawn);
     report(ctx, m_sync.scan(seen, ctx.now));

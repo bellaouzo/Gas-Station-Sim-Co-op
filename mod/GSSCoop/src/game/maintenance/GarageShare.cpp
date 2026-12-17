@@ -157,6 +157,8 @@ void GarageShare::stop()
     m_fixing_car = core::k_no_entity;
     m_fixing_part = core::k_no_part;
     m_poll.reset();
+    m_idle_poll.reset();
+    m_idle = false;
     m_garage_bp = FWeakObjectPtr{};
     m_find_garage.reset();
     m_outline_logged = false;
@@ -205,7 +207,11 @@ void GarageShare::tick(SyncContext& ctx)
     }
     if (m_role == core::Role::Host)
     {
-        poll(ctx);
+        if (!m_idle || !m_idle_poll.waiting(ctx.now))
+        {
+            m_idle_poll.wait(ctx.now);
+            poll(ctx);
+        }
     }
     else if (ctx.suppressed && m_customers.showing_replicas())
     {
@@ -306,6 +312,7 @@ void GarageShare::poll(SyncContext& ctx)
     }
     lock_parts(lock);
     m_restored.update(ctx.entities, m_pawn.Get(), ctx.now);
+    m_idle = live.empty() && seats.empty() && mine.empty();
 }
 
 core::ActionReply GarageShare::on_busy(core::PlayerId from, core::NetId vehicle, std::uint8_t part)

@@ -55,6 +55,19 @@ TEST(register_wear_client_holds_its_own_change_then_takes_the_host)
     CHECK(!s.due(3, local, 2.4, 1.0).has_value());
 }
 
+TEST(register_wear_client_is_holding_while_its_own_change_is_fresh)
+{
+    RegisterWearSync s;
+    CHECK(!s.holding(3, 0.0, 1.0)); // never read
+    s.on_host(3, {50.f, 100.f, false});
+    s.observe(3, 50.f, 0.0);
+    CHECK(!s.holding(3, 0.5, 1.0)); // read, but this game changed nothing
+    s.observe(3, 55.f, 1.0);
+    CHECK(s.holding(3, 1.5, 1.0));
+    CHECK(!s.holding(3, 2.0, 1.0));
+    CHECK(!s.holding(4, 1.5, 1.0));
+}
+
 TEST(register_wear_client_takes_a_host_change_and_does_not_echo_it)
 {
     RegisterWearSync s;

@@ -241,8 +241,13 @@ std::vector<core::LitterSeen> PlayerDecals::scan(const Named& named)
             kept.insert(m_kept.extract(old));
             continue;
         }
+        if (const auto wreck = m_on_wreck.find(h); wreck != m_on_wreck.end() && wreck->second.Get() == obj)
+        {
+            continue;
+        }
         if (on_wreck(obj))
         {
+            m_on_wreck.insert_or_assign(h, FWeakObjectPtr(obj));
             continue;
         }
         m_actors.emplace(h, FWeakObjectPtr(obj));
@@ -253,6 +258,7 @@ std::vector<core::LitterSeen> PlayerDecals::scan(const Named& named)
         }
     }
     m_kept = std::move(kept);
+    std::erase_if(m_on_wreck, [](const auto& kv) { return !kv.second.Get(); });
     return out;
 }
 

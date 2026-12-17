@@ -92,6 +92,7 @@ void ToggleShare::routes(SyncRouter& router)
         {
             m_targets.set(s);
         }
+        m_read.reset();
     });
 }
 
@@ -260,6 +261,10 @@ void ToggleShare::send_changes(SyncContext& ctx)
 bool ToggleShare::blocks(std::uint8_t row, UObject* actor)
 {
     const ToggleEntry* entry = entry_at(row);
+    if (m_running && m_role == core::Role::Host)
+    {
+        m_read.reset(); // the host's own click goes out on the next tick
+    }
     if (!m_running || m_role != core::Role::Client || m_applying || replaying() || !entry || !live_actor(actor))
     {
         return false;
@@ -405,6 +410,7 @@ core::ActionReply ToggleShare::on_request(core::PlayerId from, std::span<const s
         log_warn(k_system, std::format("could not use the {} here", entry->name));
         return {core::ActionStatus::Denied, {}, std::nullopt};
     }
+    m_read.reset();
     const auto after = read_toggle(*entry, actor, gs);
     log_info(k_system, std::format("player {} used the {}; {}", from, entry->name,
                                    before != after && after ? std::format("it is now {}", int{*after})

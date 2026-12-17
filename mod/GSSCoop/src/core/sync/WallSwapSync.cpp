@@ -31,6 +31,7 @@ bool same_part(const WallLook& a, const WallLook& b)
 void WallSwapSync::clear()
 {
     m_seen.clear();
+    m_scan = 0;
     m_scanned = false;
     m_touched.clear();
     m_applying.clear();
@@ -57,12 +58,21 @@ bool WallSwapSync::within(const std::map<std::string, double>& times, const std:
 std::vector<WallSeen> WallSwapSync::scan(const std::vector<WallSeen>& seen, double now)
 {
     std::vector<WallSeen> out;
-    std::map<std::string, EntityHandle> next;
+    ++m_scan;
+    std::size_t places = 0;
     for (const WallSeen& s : seen)
     {
-        next[s.slot] = s.handle;
-        auto it = m_seen.find(s.slot);
-        if (!m_scanned || it == m_seen.end() || it->second == s.handle)
+        const auto [it, added] = m_seen.try_emplace(s.slot);
+        Place& place = it->second;
+        if (place.scan != m_scan)
+        {
+            place.fresh = added;
+            place.before = place.handle;
+            place.scan = m_scan;
+            ++places;
+        }
+        place.handle = s.handle;
+        if (!m_scanned || place.fresh || place.before == s.handle)
         {
             continue;
         }
@@ -76,7 +86,10 @@ std::vector<WallSeen> WallSwapSync::scan(const std::vector<WallSeen>& seen, doub
             out.push_back(s);
         }
     }
-    m_seen = std::move(next);
+    if (places != m_seen.size())
+    {
+        std::erase_if(m_seen, [this](const auto& p) { return p.second.scan != m_scan; });
+    }
     m_scanned = true;
     std::erase_if(m_touched, [&](const auto& t) { return now - t.second > k_touch_window; });
     std::erase_if(m_applying, [&](const auto& t) { return now - t.second > k_apply_window; });

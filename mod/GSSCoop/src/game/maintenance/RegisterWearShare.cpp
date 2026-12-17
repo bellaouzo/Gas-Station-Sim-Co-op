@@ -74,7 +74,7 @@ void RegisterWearShare::routes(SyncRouter& router)
     router.on<core::RegisterWornMsg>(
         [this](SyncContext& ctx, core::PlayerId from, const core::RegisterWornMsg& m) { on_worn(ctx, from, m); });
     router.on<core::RegisterWearMsg>(
-        [this](SyncContext&, core::PlayerId, const core::RegisterWearMsg& m) { on_wear(m); });
+        [this](SyncContext& ctx, core::PlayerId, const core::RegisterWearMsg& m) { on_wear(m, ctx.now); });
 }
 
 void RegisterWearShare::start(SyncContext& ctx)
@@ -271,9 +271,10 @@ void RegisterWearShare::on_worn(SyncContext& ctx, core::PlayerId from, const cor
     }
     const core::RegisterWear next{core::wear_target(local->current, msg.delta, local->max), local->max, msg.critical};
     apply(station, msg.station, next, msg.look, std::format("player {}'s change of {:+.3f}", from, msg.delta));
+    m_poll.reset();
 }
 
-void RegisterWearShare::on_wear(const core::RegisterWearMsg& msg)
+void RegisterWearShare::on_wear(const core::RegisterWearMsg& msg, double now)
 {
     if (m_running && m_newest.newer(msg.station, msg.seq))
     {
@@ -281,6 +282,12 @@ void RegisterWearShare::on_wear(const core::RegisterWearMsg& msg)
         if (!msg.look.empty())
         {
             m_host_look[msg.station] = msg.look;
+        }
+        // Taken on the next tick, unless this game is changing the register itself: an early poll then
+        // would only send its own change again sooner than the rate allows.
+        if (!m_sync.holding(msg.station, now, k_hold))
+        {
+            m_poll.reset();
         }
     }
 }
