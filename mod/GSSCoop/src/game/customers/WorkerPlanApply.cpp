@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <format>
+#include <unordered_map>
 #include <Unreal/UObject.hpp>
 
 namespace gsscoop::game
@@ -47,6 +48,15 @@ void WorkerPlans::on_roster(const core::WorkerRosterMsg& roster)
 // the roster through the game's own hire call; every setting then comes from the host's plan.
 void WorkerPlans::apply()
 {
+    // Read once: looking each worker's entry up in the game's roster reads the whole roster again.
+    std::unordered_map<UObject*, UObject*> shifts;
+    for (UObject* shift : owned_shifts())
+    {
+        if (UObject* pawn = shift_pawn(shift))
+        {
+            shifts.emplace(pawn, shift);
+        }
+    }
     for (const auto& [id, plan] : m_book.all())
     {
         UObject* pawn = m_workers.pawn_of(id);
@@ -54,7 +64,8 @@ void WorkerPlans::apply()
         {
             continue;
         }
-        UObject* shift = shift_of(pawn);
+        const auto known = shifts.find(pawn);
+        UObject* shift = known != shifts.end() ? known->second : nullptr;
         if (!shift)
         {
             if (m_refused.contains(id))

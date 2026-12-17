@@ -74,6 +74,7 @@ bool CustomerTasks::observe(const CustomerTaskMsg& now)
     if (it == m_tasks.end())
     {
         m_tasks.emplace(now.id, Entry{now, ++m_clock});
+        ++m_revision;
         return true;
     }
     CustomerTaskMsg& old = it->second.task;
@@ -87,16 +88,18 @@ bool CustomerTasks::observe(const CustomerTaskMsg& now)
         it->second.since = ++m_clock; // a new place in the queue
     }
     old = now;
+    ++m_revision;
     return true;
 }
 
 void CustomerTasks::forget(NetId id)
 {
-    m_tasks.erase(id);
+    m_revision += m_tasks.erase(id);
 }
 
 void CustomerTasks::clear()
 {
+    m_revision += m_tasks.empty() ? 0 : 1;
     m_tasks.clear();
 }
 

@@ -60,13 +60,23 @@ std::set<NetId> ids(const std::vector<AiTransformsMsg>& parts)
 TEST(seated_poses_skip_a_driver_who_sits_still_in_a_moving_car)
 {
     SeatSkip skip;
-    const AiPose car1 = car_at(0.f, 0.f);
-    CHECK_EQ(ids(skip.pack(tick(1, {car1, driver_in(car1)}), car_of, 0.05)), (std::set<NetId>{k_car, k_driver}));
-    const AiPose car2 = car_at(80.f, 15.f);
-    CHECK_EQ(ids(skip.pack(tick(2, {car2, driver_in(car2)}), car_of, 0.10)), std::set<NetId>{k_car});
+    std::uint32_t seq = 0;
+    // a new seat goes out, and again on the next sends in case that packet is lost
+    for (int i = 0; i <= SeatSkip::k_flag_repeats; ++i)
+    {
+        ++seq;
+        const AiPose car = car_at(seq * 80.f, seq * 15.f);
+        CHECK_EQ(ids(skip.pack(tick(seq, {car, driver_in(car)}), car_of, seq * 0.05)),
+                 (std::set<NetId>{k_car, k_driver}));
+    }
+    CHECK_EQ(skip.take_skipped(), std::size_t{0});
+    ++seq;
+    const AiPose car2 = car_at(seq * 80.f, seq * 15.f);
+    CHECK_EQ(ids(skip.pack(tick(seq, {car2, driver_in(car2)}), car_of, seq * 0.05)), std::set<NetId>{k_car});
     CHECK_EQ(skip.take_skipped(), std::size_t{1});
     // without its car in the tick the driver goes out as before
-    CHECK_EQ(ids(skip.pack(tick(3, {driver_in(car2)}), car_of, 0.15)), std::set<NetId>{k_driver});
+    ++seq;
+    CHECK_EQ(ids(skip.pack(tick(seq, {driver_in(car2)}), car_of, seq * 0.05)), std::set<NetId>{k_driver});
 }
 
 TEST(seated_poses_send_a_new_seat_new_flags_and_now_and_then)
@@ -80,11 +90,60 @@ TEST(seated_poses_send_a_new_seat_new_flags_and_now_and_then)
     AiPose flagged = moved;
     flagged.flags |= k_pose_anim_entered;
     CHECK(ids(skip.pack(tick(3, {car, flagged}), car_of, 0.10)).contains(k_driver));
-    CHECK(!ids(skip.pack(tick(4, {car, flagged}), car_of, 0.15)).contains(k_driver));
-    CHECK(ids(skip.pack(tick(5, {car, flagged}), car_of, 0.10 + SeatSkip::k_keepalive)).contains(k_driver));
+    // the new flags are repeated, then the seat is left out until the keepalive
+    CHECK(ids(skip.pack(tick(4, {car, flagged}), car_of, 0.15)).contains(k_driver));
+    CHECK(ids(skip.pack(tick(5, {car, flagged}), car_of, 0.20)).contains(k_driver));
+    CHECK(!ids(skip.pack(tick(6, {car, flagged}), car_of, 0.25)).contains(k_driver));
+    CHECK(!ids(skip.pack(tick(7, {car, flagged}), car_of, 0.30)).contains(k_driver));
+    CHECK(ids(skip.pack(tick(8, {car, flagged}), car_of, 0.21 + SeatSkip::k_keepalive)).contains(k_driver));
     AiPose out = flagged;
     out.flags = 0;
-    CHECK(ids(skip.pack(tick(6, {car, out}), car_of, 1.2)).contains(k_driver));
+    CHECK(ids(skip.pack(tick(9, {car, out}), car_of, 1.3)).contains(k_driver));
+}
+
+TEST(seated_poses_pack_starts_over_on_every_call)
+{
+    SeatSkip skip;
+    AiTransformsMsg big = tick(1, {});
+    for (NetId id = 100; id < 100 + 2 * k_max_poses_per_packet; ++id)
+    {
+        big.poses.push_back(AiPose{id, {1.f, 2.f, 3.f}, {}, 0});
+    }
+    CHECK_EQ(skip.pack(big, car_of, 0.0).size(), std::size_t{2});
+    const auto& small = skip.pack(tick(2, {car_at(0.f, 0.f)}), car_of, 0.05);
+    CHECK_EQ(small.size(), std::size_t{1});
+    CHECK_EQ(small[0].seq, std::uint32_t{2});
+    CHECK_EQ(small[0].poses.size(), std::size_t{1});
+    CHECK(skip.pack(tick(3, {}), car_of, 0.10).empty());
+}
+
+TEST(seated_poses_index_finds_the_first_pose_of_an_id)
+{
+    PoseIndex index;
+    index.build({AiPose{7, {}, {}, 0}, AiPose{3, {}, {}, 0}, AiPose{7, {}, {}, 0}});
+    CHECK_EQ(index.find(7), std::size_t{0});
+    CHECK_EQ(index.find(3), std::size_t{1});
+    CHECK_EQ(index.find(4), PoseIndex::k_none);
+    index.build({AiPose{4, {}, {}, 0}});
+    CHECK_EQ(index.find(4), std::size_t{0});
+    CHECK_EQ(index.find(7), PoseIndex::k_none);
+}
+
+TEST(seated_poses_seat_of_a_pose_puts_the_rider_back)
+{
+    const Pose car{{500.f, -200.f, 30.f}, {2.f, 135.f, -1.f}, {}};
+    const Pose rider{{460.f, -170.f, 75.f}, {0.f, 140.f, 0.f}, {}};
+    const Pose seat = seat_in(car, rider);
+    const Pose back = rider_at(car, seat);
+    CHECK_NEAR(back.pos.x, rider.pos.x, 0.01f);
+    CHECK_NEAR(back.pos.y, rider.pos.y, 0.01f);
+    CHECK_NEAR(back.pos.z, rider.pos.z, 0.01f);
+    CHECK_NEAR(std::remainder(back.rot.yaw - rider.rot.yaw, 360.f), 0.f, 0.05f);
+    // the same seat in a car that moved on
+    const Pose later{{900.f, 100.f, 30.f}, {2.f, 135.f, -1.f}, {}};
+    const Pose moved = rider_at(later, seat);
+    CHECK_NEAR(moved.pos.x - rider.pos.x, 400.f, 0.01f);
+    CHECK_NEAR(moved.pos.y - rider.pos.y, 300.f, 0.01f);
 }
 
 TEST(seated_poses_keep_a_driver_in_the_packet_of_its_car)

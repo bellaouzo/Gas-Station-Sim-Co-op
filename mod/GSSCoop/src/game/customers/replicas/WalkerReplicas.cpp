@@ -1,5 +1,7 @@
 #include "WalkerReplicas.h"
 
+#include "core/sync/ItemMotion.h"
+#include "core/sync/SeatedPoses.h"
 #include "CustomerAnimState.h"
 #include "game/engine/AssetLoads.h"
 #include "game/engine/FunctionCall.h"
@@ -20,6 +22,11 @@ using namespace RC::Unreal;
 
 constexpr const char* k_system = "customers";
 constexpr double k_spawn_retry = 2.0;
+// A seated replica is put in its seat again when the host's seat for it moved this far, and now and then
+// in case something here moved it.
+constexpr float k_seat_cm = 0.5f;
+constexpr float k_seat_deg = 0.5f;
+constexpr double k_seat_refresh = 0.5;
 const Prop<core::Vec3> k_velocity{L"Velocity"}; // UMovementComponent
 
 // Meshes whose animation Blueprints handle the customer's one-off animations: the body
@@ -81,6 +88,7 @@ bool WalkerReplicas::adopt(core::NetId id, UObject* actor)
         return false;
     }
     attach(actor, it->second);
+    it->second.skip.stagger(id);
     it->second.adopted = true;
     return true;
 }
@@ -147,7 +155,8 @@ void WalkerReplicas::push(const core::AiTransformsMsg& msg, double now)
     }
 }
 
-void WalkerReplicas::update(UWorld* world, double now, const CarReplicas& cars, int& spawn_budget)
+void WalkerReplicas::update(UWorld* world, double now, const CarReplicas& cars, int& spawn_budget,
+                            const core::PlaceView& view)
 {
     if (!world)
     {
@@ -171,7 +180,7 @@ void WalkerReplicas::update(UWorld* world, double now, const CarReplicas& cars, 
                 continue;
             }
         }
-        move(actor, w, pose, now, w.in_car ? cars.actor(w.vehicle) : nullptr);
+        move(actor, w, pose, now, cars, view.stride(pose.pos));
     }
 }
 
@@ -273,7 +282,8 @@ UObject* WalkerReplicas::spawn(UWorld* world, core::NetId id, Walker& w, const c
         return nullptr;
     }
     attach(actor, w);
-    log_verbose(k_system, std::format("customer {} ({}) shown", id, short_class_name(w.character_class)));
+    w.skip.stagger(id);
+    trace(core::LogCat::Customers, k_system, "customer {} ({}) shown", id, short_class_name(w.character_class));
     return actor;
 }
 
@@ -289,14 +299,17 @@ void WalkerReplicas::attach(UObject* actor, Walker& w)
     w.velocity = k_velocity.ptr(movement);
     w.still = false;
     w.placement.reset();
+    w.fresh = true;
     w.actor = FWeakObjectPtr(actor);
     w.hidden_shown = false;
     w.seated = FWeakObjectPtr();
     w.last_time = -1.0;
 }
 
-void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, double now, UObject* car)
+void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, double now, const CarReplicas& cars,
+                          int stride)
 {
+    UObject* car = w.in_car ? cars.actor(w.vehicle) : nullptr;
     w.anim.write(actor, w.anim_flags, w.movement_type);
     if (w.hidden != w.hidden_shown)
     {
@@ -310,6 +323,7 @@ void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, dou
         w.placement.place(actor, pose, now);
         seat_in_car(actor, car); // from here the car carries it, like the host's customer
         w.seated = FWeakObjectPtr(car);
+        w.seat_placed = false;
         w.still = true; // seating zeroed the velocity
         return;
     }
@@ -319,13 +333,43 @@ void WalkerReplicas::move(UObject* actor, Walker& w, const core::Pose& pose, dou
         w.seated = FWeakObjectPtr();
         w.last_time = -1.0;
         w.placement.reset();
+        w.fresh = true;
     }
-    // Also while seated: the host's pose is the seat, nothing else may move it.
-    const bool moved = w.placement.place(actor, pose, now);
-    if (!car)
+    if (car)
     {
-        set_velocity(w, pose, now, moved);
+        keep_seat(actor, w, pose, now, cars);
+        return;
     }
+    if (!w.skip.due(stride) && !w.fresh)
+    {
+        return;
+    }
+    w.fresh = false;
+    set_velocity(w, pose, now, w.placement.place(actor, pose, now));
+}
+
+// Attached, the replica rides with its car. Placing it again every frame because its world pose changed
+// would move it twice; it is placed only when its seat in the car does (getting in, shifting).
+void WalkerReplicas::keep_seat(UObject* actor, Walker& w, const core::Pose& pose, double now, const CarReplicas& cars)
+{
+    core::Pose car_target;
+    core::Pose car_shown;
+    if (!cars.poses(w.vehicle, car_target, car_shown))
+    {
+        w.placement.place(actor, pose, now);
+        return;
+    }
+    const core::Pose seat = core::seat_in(car_target, pose);
+    if (w.seat_placed && now < w.seat_refresh &&
+        !core::pose_moved(seat.pos, seat.rot, w.seat.pos, w.seat.rot, k_seat_cm, k_seat_deg))
+    {
+        return;
+    }
+    // From where the replica car is, which for a far car can be a frame or two behind the host's pose.
+    place_actor(actor, core::rider_at(car_shown, seat));
+    w.seat = seat;
+    w.seat_placed = true;
+    w.seat_refresh = now + k_seat_refresh;
 }
 
 void WalkerReplicas::set_velocity(Walker& w, const core::Pose& pose, double now, bool moved)

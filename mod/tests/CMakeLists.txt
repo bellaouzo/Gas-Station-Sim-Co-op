@@ -23,6 +23,7 @@ add_executable(GSSCoopTests
     test_interpolator.cpp
     test_settle_blend.cpp
     test_seated_poses.cpp
+    test_place_stride.cpp
     test_car_jumps.cpp
     test_session.cpp
     test_rejoin.cpp
@@ -265,6 +266,7 @@ add_executable(GSSCoopTests
     "${COOP_SRC}/core/sync/MoneySync.cpp"
     "${COOP_SRC}/core/sync/NozzleTable.cpp"
     "${COOP_SRC}/core/sync/PlacementSync.cpp"
+    "${COOP_SRC}/core/sync/PlaceStride.cpp"
     "${COOP_SRC}/core/sync/PlayerDecalSync.cpp"
     "${COOP_SRC}/core/sync/PlayerStyles.cpp"
     "${COOP_SRC}/core/sync/PurchaseRefusal.cpp"

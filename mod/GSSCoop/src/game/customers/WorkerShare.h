@@ -29,10 +29,12 @@ namespace gsscoop::game
 {
 
 class EntityRegistry;
+class HookRegistry;
 
 class WorkerShare final : public SyncSystem, public WorkerLookup
 {
   public:
+    void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
     void start(SyncContext& ctx) override;
     void stop() override;
@@ -55,12 +57,6 @@ class WorkerShare final : public SyncSystem, public WorkerLookup
     RC::Unreal::UObject* worker(core::NetId id) const override;
 
   private:
-    struct SentPose
-    {
-        core::PoseGate gate;
-        std::uint8_t flags{};
-    };
-
     void scan(SyncContext& ctx);
     void drop_dead(SyncContext& ctx);
     void send_poses(SyncContext& ctx, double now);
@@ -71,12 +67,15 @@ class WorkerShare final : public SyncSystem, public WorkerLookup
 
     core::WorkerRoster m_roster;
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors; // host only
-    std::map<core::NetId, SentPose> m_sent;                                      // host
+    std::map<core::NetId, core::FlagPoseGate> m_sent;                            // host
     WalkerReplicas m_replicas;                                                   // client only
     CarReplicas m_no_cars;                                                       // workers never ride in one
     std::vector<RC::Unreal::FWeakObjectPtr> m_retired; // client: copies of fired workers, kept hidden
     std::function<void(RC::Unreal::UObject*)> m_before_gone;
-    core::Every m_scan{0.5};
+    // Finding the pawns walks every object in the game. A hire or a fire asks for a scan at once, so the
+    // timer only catches what those hooks miss.
+    core::Every m_scan{2.0};
+    bool m_dead_seen{}; // host: the pose send met a destroyed pawn
     core::Every m_send{core::k_send_interval};
     core::Every m_pair{1.0};
     std::uint32_t m_seq{};

@@ -58,8 +58,11 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     // Host: also send the animations of the pawns this returns an id for (the workers).
     void also_animate(std::function<core::NetId(core::EntityHandle)> id_of) { m_other_id = std::move(id_of); }
     // Host: a customer's pawn and its id.
-    RC::Unreal::UObject* host_customer(core::NetId id) const;
+    RC::Unreal::UObject* host_customer(core::NetId id) const { return host_actor(id, true); }
     core::NetId customer_id(RC::Unreal::UObject* pawn) const override;
+    // Host: one live car by the id clients know it by, and the id of a car.
+    RC::Unreal::UObject* host_car(core::NetId id) const { return host_actor(id, false); }
+    core::NetId host_car_id(RC::Unreal::UObject* car) const;
     // Client: a host customer's replica and its id.
     RC::Unreal::UObject* replica(core::NetId id) const override { return m_replicas.actor(id); }
     core::NetId replica_id(RC::Unreal::UObject* actor) const { return m_replicas.id_of(actor); }
@@ -92,21 +95,22 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     core::NetId animated_id(RC::Unreal::UObject* pawn) const;
     core::NetId car_id_of(core::NetId customer) const;
     void on_montage_started(RC::Unreal::UObject* mesh, RC::Unreal::UObject* montage, float rate, float start);
-
-    struct SentPose
-    {
-        core::PoseGate gate;
-        std::uint8_t flags{};
-    };
+    RC::Unreal::UObject* host_actor(core::NetId id, bool customer) const;
+    // Host: everything kept for a customer or car that is gone.
+    void forget(core::NetId id);
 
     core::CustomerRoster m_roster;
     core::CustomerTasks m_tasks;
     TaskArrivals m_arrivals;
+    TaskReader m_task_reader;                                                    // host
     std::unordered_map<core::EntityHandle, RC::Unreal::FWeakObjectPtr> m_actors; // host only
-    std::map<core::NetId, SentPose> m_sent; // host: the pose and flags clients last got
-    core::CarJumps m_jumps;                 // host
-    core::SeatSkip m_seat_skip;             // host
-    core::SeatFollow m_seat_follow;         // client
+    std::unordered_map<core::NetId, RC::Unreal::FWeakObjectPtr> m_by_id;         // host: the same actors by id
+    std::map<core::NetId, core::FlagPoseGate> m_sent; // host: the pose and flags clients last got
+    core::CarJumps m_jumps;                           // host
+    core::SeatSkip m_seat_skip;                       // host
+    core::SeatFollow m_seat_follow;                   // client
+    core::AiTransformsMsg m_poses;                    // host: the poses of one send, kept for its storage
+    core::AiTransformsMsg m_filled;                   // client: the same for one message with its seats put back
     core::MessageList m_outgoing;
     std::function<core::NetId(core::EntityHandle)> m_other_id;
     std::set<std::string> m_montages_seen; // host, for the first-time log line
@@ -114,9 +118,10 @@ class CustomerShare final : public SyncSystem, public CustomerLookup
     EntityRegistry* m_entities{};
     bool m_scanned{};
     bool m_show_cars{};
+    bool m_dead_seen{}; // host: the pose send met a destroyed actor
     core::Every m_check{0.5};
     core::Every m_send{core::k_send_interval};
-    core::Every m_task_poll{0.2};
+    core::Every m_task_poll{0.1};
     std::uint32_t m_seq{};
 };
 

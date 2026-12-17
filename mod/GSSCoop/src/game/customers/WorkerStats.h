@@ -28,7 +28,7 @@ class WorkerStats final : public SyncSystem
 
     const WorkerLookup& m_workers;
     core::WorkerEnergy m_energy;
-    core::Every m_poll{0.5};
+    core::Every m_poll{2.0};
     bool m_failed{};
     bool m_logged{}; // the first applied value is logged at info level, later ones verbose
 };

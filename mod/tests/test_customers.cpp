@@ -424,3 +424,27 @@ TEST(customers_messages_reject_out_of_range_values)
     CHECK(rejected(CheckoutResultMsg{0, 51, 0, 1.f}));
     CHECK(rejected(CheckoutResultMsg{7, 51, 0, nan}));
 }
+
+TEST(customers_tasks_revision_moves_only_with_a_change)
+{
+    CustomerTasks tasks;
+    const auto start = tasks.revision();
+    tasks.clear();
+    tasks.forget(51);
+    CHECK_EQ(tasks.revision(), start);
+    tasks.observe({51, "TakeFood_C", 3, 0, 2});
+    const auto added = tasks.revision();
+    CHECK(added != start);
+    tasks.observe({51, "TakeFood_C", 3, 0, 2});
+    CHECK_EQ(tasks.revision(), added);
+    tasks.observe({51, "GoToCash_C", 7, 0, 2});
+    const auto changed = tasks.revision();
+    CHECK(changed != added);
+    tasks.forget(51);
+    const auto forgotten = tasks.revision();
+    CHECK(forgotten != changed);
+    tasks.observe({52, "GoToCash_C", 7, 0, 2});
+    const auto again = tasks.revision();
+    tasks.clear();
+    CHECK(tasks.revision() != again);
+}

@@ -50,6 +50,8 @@ class CustomerTasks
     // Customers whose current task is this class ("GoToCarWash_C").
     std::size_t count_task(std::string_view task) const;
     std::vector<NetId> with_task(std::string_view task) const;
+    // Goes up whenever a task is added, changed or forgotten, so a reader can tell whether to count again.
+    std::uint64_t revision() const { return m_revision; }
 
   private:
     struct Entry
@@ -60,6 +62,7 @@ class CustomerTasks
 
     std::map<NetId, Entry> m_tasks;
     std::uint64_t m_clock{};
+    std::uint64_t m_revision{};
 };
 
 } // namespace gsscoop::core

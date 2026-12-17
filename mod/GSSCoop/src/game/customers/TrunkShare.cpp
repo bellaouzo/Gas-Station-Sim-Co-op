@@ -94,6 +94,8 @@ void TrunkShare::stop()
     m_written.clear();
     m_to_ask.clear();
     m_fails.clear();
+    m_reads.clear();
+    m_sweep.reset();
     m_poll.reset();
     m_loots = 0;
 }
@@ -178,6 +180,10 @@ bool TrunkShare::on_open(HookCall& call)
     }
     if (!call.get<bool>("Opened").value_or(false))
     {
+        if (m_role == core::Role::Host)
+        {
+            touch(host_vehicle_of(trunk)); // the failed open takes its money and zeroes its lock
+        }
         return on_failed_pick(trunk);
     }
     if (m_role == core::Role::Host)
@@ -185,6 +191,7 @@ bool TrunkShare::on_open(HookCall& call)
         if (const core::NetId vehicle = host_vehicle_of(trunk); vehicle != core::k_no_entity)
         {
             m_host.mark_looted(vehicle);
+            touch(vehicle);
             log_info(k_system, std::format("trunk {} was looted here", vehicle));
         }
         return false;
@@ -224,7 +231,17 @@ bool TrunkShare::on_failed_pick(UObject* trunk)
 // right after it replaces this report.
 void TrunkShare::on_clean(HookCall& call)
 {
-    if (!m_running || m_role != core::Role::Client || !m_show || !called_by_lockpicking(call.caller()))
+    if (!m_running || !called_by_lockpicking(call.caller()))
+    {
+        return;
+    }
+    if (m_role == core::Role::Host)
+    {
+        // the host's own player left the minigame: the picks it used and the emptied items go out
+        touch(host_vehicle_of(field_object(call.caller_self(), STR("FocusedActor"))));
+        return;
+    }
+    if (!m_show)
     {
         return;
     }
@@ -237,23 +254,58 @@ void TrunkShare::on_clean(HookCall& call)
     log_info(k_system, std::format("left the lockpick on car {}'s trunk here; the host empties its items", vehicle));
 }
 
+void TrunkShare::touch(core::NetId vehicle)
+{
+    if (vehicle != core::k_no_entity)
+    {
+        m_reads[vehicle].touched = true;
+        m_poll.reset();
+    }
+}
+
+bool TrunkShare::read_due(core::NetId vehicle)
+{
+    Reads& reads = m_reads[vehicle];
+    if (std::exchange(reads.touched, false))
+    {
+        return true;
+    }
+    if (reads.early == 0)
+    {
+        return false;
+    }
+    --reads.early;
+    return true;
+}
+
 void TrunkShare::poll_host(SyncContext& ctx)
 {
     const auto send = [&](UObject* trunk, core::NetId id) {
-        if (const auto msg = m_host.observe(read_trunk(trunk, id)))
+        const auto msg = m_host.observe(read_trunk(trunk, id));
+        if (msg)
         {
             ctx.out.broadcast(*msg);
+        }
+        if (msg && log_on(core::LogCat::Customers))
+        {
             log_verbose(k_system, std::format("trunk {}: {}", id, describe(*msg)));
         }
     };
+    const bool sweep = m_sweep.due(ctx.now);
+    const bool level_scan = m_levels.scan_due(ctx.now);
     std::set<core::NetId> live;
     std::set<UObject*> car_trunks;
     for (const auto& [vehicle, car] : m_customers.host_cars())
     {
         live.insert(vehicle);
-        if (UObject* trunk = trunk_of(car))
+        const bool read = read_due(vehicle) || sweep;
+        UObject* trunk = read || level_scan ? trunk_of(car) : nullptr;
+        if (trunk)
         {
             car_trunks.insert(trunk);
+        }
+        if (trunk && read)
+        {
             send(trunk, vehicle);
         }
     }
@@ -261,12 +313,14 @@ void TrunkShare::poll_host(SyncContext& ctx)
     for (const core::NetId id : m_levels.ids())
     {
         live.insert(id);
-        if (UObject* trunk = LevelTrunks::trunk(ctx.entities, id))
+        UObject* trunk = read_due(id) || sweep ? LevelTrunks::trunk(ctx.entities, id) : nullptr;
+        if (trunk)
         {
             send(trunk, id);
         }
     }
     m_host.keep_only(live);
+    std::erase_if(m_reads, [&live](const auto& entry) { return !live.contains(entry.first); });
 }
 
 void TrunkShare::write_replicas(SyncContext& ctx)
@@ -290,7 +344,11 @@ void TrunkShare::write_replicas(SyncContext& ctx)
             {
                 m_client.written(vehicle);
                 written = FWeakObjectPtr(trunk);
-                log_verbose(k_system, std::format("trunk of car {} set to the host's: {}", vehicle, describe(*state)));
+                if (log_on(core::LogCat::Customers))
+                {
+                    log_verbose(k_system,
+                                std::format("trunk of car {} set to the host's: {}", vehicle, describe(*state)));
+                }
             }
             continue;
         }
@@ -374,6 +432,7 @@ core::ActionReply TrunkShare::on_level_loot(core::PlayerId from, core::NetId id)
         return core::ActionReply{core::ActionStatus::Denied, {}, {}};
     }
     const auto loot = m_levels.open_for_other(trunk, m_now);
+    touch(id);
     if (!loot)
     {
         return core::ActionReply{core::ActionStatus::Denied, {}, {}};
@@ -405,6 +464,7 @@ core::ActionReply TrunkShare::on_loot(core::PlayerId from, core::NetId vehicle)
         return core::ActionReply{core::ActionStatus::Denied, {}, {}};
     }
     empty_trunk(trunk);
+    touch(vehicle);
     ++m_loots;
     if (!current.cards.empty())
     {
@@ -425,6 +485,7 @@ core::ActionReply TrunkShare::on_lock(core::PlayerId from, core::NetId vehicle, 
     }
     const core::TrunkLock merged = core::merge_lock(read_lock(trunk), *reported);
     write_lock(trunk, merged);
+    touch(vehicle);
     log_info(k_system, std::format("player {} picked at car {}'s trunk: {} picks left, {}", from, vehicle, merged.picks,
                                    merged.locked ? "locked" : "open"));
     return core::ActionReply{};
@@ -442,12 +503,12 @@ core::ActionReply TrunkShare::on_fail(core::PlayerId from, core::NetId vehicle, 
     {
         return core::ActionReply{core::ActionStatus::Denied, {}, {}};
     }
+    touch(vehicle);
     if (fail->quit)
     {
         const bool cleared = quit_pick(trunk);
         log_info(k_system, std::format("player {} left the lockpick on car {}'s trunk; items {}", from, vehicle,
                                        cleared ? "cleared" : "not cleared"));
-        m_poll.reset();
         return core::ActionReply{};
     }
     const FailedPick done = fail_pick(trunk, fail->items_cleared);
@@ -459,12 +520,9 @@ core::ActionReply TrunkShare::on_fail(core::PlayerId from, core::NetId vehicle, 
 
 UObject* TrunkShare::host_trunk(core::NetId vehicle) const
 {
-    for (const auto& [id, car] : m_customers.host_cars())
+    if (UObject* car = m_customers.host_car(vehicle))
     {
-        if (id == vehicle)
-        {
-            return trunk_of(car);
-        }
+        return trunk_of(car);
     }
     return m_levels.contains(vehicle) && m_entities ? LevelTrunks::trunk(*m_entities, vehicle) : nullptr;
 }

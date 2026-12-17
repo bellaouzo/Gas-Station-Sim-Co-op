@@ -27,6 +27,8 @@ class LevelTrunks
   public:
     // host: registers the level trunks it doesn't know yet, every few seconds (sublevels stream in)
     void scan(EntityRegistry& entities, const std::set<RC::Unreal::UObject*>& car_trunks, double now);
+    // Whether scan() will look now, which is when it needs every car's trunk.
+    bool scan_due(double now) const { return !m_scan.waiting(now); }
     bool contains(core::NetId id) const { return m_ids.contains(id); }
     const std::set<core::NetId>& ids() const { return m_ids; }
     void clear();

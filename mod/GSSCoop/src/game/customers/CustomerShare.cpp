@@ -113,13 +113,22 @@ void CustomerShare::install(HookRegistry& hooks)
             on_teleport(call.self());
         }
     });
+    // Both run for every montage in the game, so a machine that isn't hosting leaves before reading anything.
     hooks.post(k_play_montage_node, k_system, [this](HookCall& call) {
+        if (!m_running || m_role != core::Role::Host)
+        {
+            return;
+        }
         on_montage_started(call.get<UObject*>("InSkeletalMeshComponent").value_or(nullptr),
                            call.get<UObject*>("MontageToPlay").value_or(nullptr),
                            call.get<float>("PlayRate").value_or(1.f),
                            call.get<float>("StartingPosition").value_or(0.f));
     });
     hooks.post(k_montage_play, k_system, [this](HookCall& call) {
+        if (!m_running || m_role != core::Role::Host)
+        {
+            return;
+        }
         UObject* instance = call.self();
         on_montage_started(
             instance ? instance->GetOuterPrivate() : nullptr, call.get<UObject*>("MontageToPlay").value_or(nullptr),
@@ -182,10 +191,13 @@ void CustomerShare::stop()
     m_running = false;
     m_scanned = false;
     m_show_cars = false;
+    m_dead_seen = false;
     m_roster.clear();
     m_tasks.clear();
+    m_task_reader.clear();
     m_arrivals.clear();
     m_actors.clear();
+    m_by_id.clear();
     m_sent.clear();
     m_jumps.clear();
     m_seat_skip.clear();
@@ -250,6 +262,12 @@ void CustomerShare::tick(SyncContext& ctx)
     {
         m_send.wait(now);
         send_transforms(ctx, now);
+    }
+    // The pose send looks at every actor anyway, so a destroyed one is dropped in the tick that finds it
+    // and doesn't stand frozen on the clients until the next check.
+    if (std::exchange(m_dead_seen, false))
+    {
+        drop_dead(ctx);
     }
 }
 
@@ -363,16 +381,19 @@ std::vector<std::pair<core::NetId, UObject*>> CustomerShare::host_cars() const
     return out;
 }
 
-UObject* CustomerShare::host_customer(core::NetId id) const
+UObject* CustomerShare::host_actor(core::NetId id, bool customer) const
 {
-    for (const auto& [handle, weak] : m_actors)
-    {
-        if (id != core::k_no_entity && m_roster.id_of(handle) == id && m_roster.find(id))
-        {
-            return weak.Get();
-        }
-    }
-    return nullptr;
+    const auto it = m_by_id.find(id);
+    const bool wanted = it != m_by_id.end() && (m_roster.find(id) != nullptr) == customer;
+    UObject* actor = wanted ? it->second.Get() : nullptr;
+    // The address of a destroyed actor may belong to a new one already.
+    return actor && m_roster.id_of(handle_of(actor)) == id ? actor : nullptr;
+}
+
+core::NetId CustomerShare::host_car_id(UObject* car) const
+{
+    const core::NetId id = car ? m_roster.id_of(handle_of(car)) : core::k_no_entity;
+    return id != core::k_no_entity && host_car(id) == car ? id : core::k_no_entity;
 }
 
 core::NetId CustomerShare::customer_id(UObject* pawn) const
@@ -388,8 +409,8 @@ void CustomerShare::on_task(const core::CustomerTaskMsg& task)
         return;
     }
     m_tasks.apply(task);
-    log_verbose(k_system, std::format("customer {}: {} ({}), station {}, served by player {}", task.id, task.task,
-                                      core::stage_name(core::stage_of(task.task)), task.target, task.assistant));
+    trace(core::LogCat::Customers, k_system, "customer {}: {} ({}), station {}, served by player {}", task.id,
+          task.task, core::stage_name(core::stage_of(task.task)), task.target, task.assistant);
 }
 
 void CustomerShare::on_anim(const core::CustomerAnimMsg& anim)
@@ -405,9 +426,9 @@ void CustomerShare::on_transforms(const core::AiTransformsMsg& msg, double now)
     if (m_show_cars)
     {
         // the host leaves out customers who sit still in a car that moves
-        core::AiTransformsMsg filled = msg;
-        m_seat_follow.fill(filled, [this](core::NetId id) { return car_id_of(id); });
-        m_replicas.push(filled, now);
+        m_filled = msg;
+        m_seat_follow.fill(m_filled, [this](core::NetId id) { return car_id_of(id); });
+        m_replicas.push(m_filled, now);
     }
 }
 
@@ -442,12 +463,22 @@ void CustomerShare::on_teleport(UObject* movement)
     log_info(k_system, std::format("car {} teleported onto its road by the game; clients place it at once", id));
 }
 
-void CustomerShare::update(UWorld* world, UObject*, double now)
+void CustomerShare::update(UWorld* world, UObject* pawn, double now)
 {
     if (m_show_cars)
     {
-        m_replicas.update(world, now);
+        m_replicas.update(world, pawn, now);
     }
+}
+
+void CustomerShare::forget(core::NetId id)
+{
+    m_by_id.erase(id);
+    m_sent.erase(id);
+    m_seat_skip.forget(id);
+    m_jumps.forget(id);
+    m_tasks.forget(id);
+    m_task_reader.forget(id);
 }
 
 void CustomerShare::track(UObject* controller)
@@ -467,8 +498,7 @@ void CustomerShare::track(UObject* controller)
             m_actors.erase(it);
             if (const core::NetId gone = m_roster.remove(handle_of(obj)); gone != core::k_no_entity)
             {
-                m_sent.erase(gone);
-                m_seat_skip.forget(gone);
+                forget(gone);
                 m_outgoing.push(core::CustomerGoneMsg{gone});
             }
         }
@@ -488,9 +518,11 @@ void CustomerShare::track(UObject* controller)
         return; // StartAI's second call, or a customer the start-up scan already found
     }
     m_actors[handle_of(pawn)] = FWeakObjectPtr(pawn);
+    m_by_id[msg->id] = FWeakObjectPtr(pawn);
     if (vehicle)
     {
         m_actors[handle_of(vehicle)] = FWeakObjectPtr(vehicle);
+        m_by_id[msg->vehicle] = FWeakObjectPtr(vehicle);
     }
     m_outgoing.push(*msg);
     log_info(k_system, std::format("customer {} spawned: {}{}", msg->id, short_name(msg->character_class),
@@ -524,6 +556,7 @@ void CustomerShare::add_late_cars(SyncContext& ctx)
             continue;
         }
         m_actors[handle_of(car)] = FWeakObjectPtr(car);
+        m_by_id[msg->vehicle] = FWeakObjectPtr(car);
         ctx.out.broadcast(*msg);
         log_info(k_system, std::format("customer {} was announced on foot but is in car {} ({}, setup {}); sent "
                                        "again with its car",
@@ -560,19 +593,17 @@ void CustomerShare::drop_dead(SyncContext& ctx)
         m_actors.erase(handle);
         if (const core::NetId id = m_roster.remove(handle); id != core::k_no_entity)
         {
-            m_sent.erase(id);
-            m_seat_skip.forget(id);
-            m_jumps.forget(id);
-            m_tasks.forget(id);
+            forget(id);
             ctx.out.broadcast(core::CustomerGoneMsg{id});
-            log_verbose(k_system, std::format("{} gone, {} customers left", id, m_roster.customers()));
+            trace(core::LogCat::Customers, k_system, "{} gone, {} customers left", id, m_roster.customers());
         }
     }
 }
 
 void CustomerShare::send_transforms(SyncContext& ctx, double now)
 {
-    core::AiTransformsMsg msg;
+    core::AiTransformsMsg& msg = m_poses;
+    msg.poses.clear();
     msg.seq = ++m_seq;
     msg.time = now;
     core::AiSnapMsg snaps{msg.seq, now, {}};
@@ -580,37 +611,37 @@ void CustomerShare::send_transforms(SyncContext& ctx, double now)
     {
         UObject* actor = weak.Get();
         const core::NetId id = m_roster.id_of(handle);
-        if (actor && id != core::k_no_entity)
+        if (!actor)
         {
-            std::uint8_t flags = actor_hidden(actor) ? core::k_pose_hidden : 0;
-            const bool customer = m_roster.find(id) != nullptr;
-            if (customer)
-            {
-                flags |= (attached_to_car(actor) ? core::k_pose_in_vehicle : 0) | read_anim_flags(actor);
-                flags |= static_cast<std::uint8_t>((read_movement_type(actor) << core::k_pose_movement_shift) &
-                                                   core::k_pose_movement_mask);
-            }
-            core::AiPose pose{id, {}, {}, flags};
-            read_pose(actor, pose.pos, pose.rot);
-            SentPose& sent = m_sent[id];
-            if (!customer && m_jumps.observe(id, pose.pos, now))
-            {
-                snaps.poses.push_back(pose);
-                log_info(k_system,
-                         std::format("car {} jumped {:.0f} cm; clients place it at once", id, m_jumps.last_step(id)));
-                sent.gate.mark_sent(now, pose.pos, pose.rot);
-            }
-            else if (!sent.gate.due(now, 0.0, pose.pos, pose.rot))
-            {
-                if (sent.flags == flags)
-                {
-                    continue;
-                }
-                sent.gate.mark_sent(now, pose.pos, pose.rot);
-            }
-            sent.flags = flags;
-            msg.poses.push_back(pose);
+            m_dead_seen = true;
         }
+        if (!actor || id == core::k_no_entity)
+        {
+            continue;
+        }
+        std::uint8_t flags = actor_hidden(actor) ? core::k_pose_hidden : 0;
+        const bool customer = m_roster.find(id) != nullptr;
+        if (customer)
+        {
+            flags |= (attached_to_car(actor) ? core::k_pose_in_vehicle : 0) | read_anim_flags(actor);
+            flags |= static_cast<std::uint8_t>((read_movement_type(actor) << core::k_pose_movement_shift) &
+                                               core::k_pose_movement_mask);
+        }
+        core::AiPose pose{id, {}, {}, flags};
+        read_pose(actor, pose.pos, pose.rot);
+        core::FlagPoseGate& sent = m_sent[id];
+        if (!customer && m_jumps.observe(id, pose.pos, now))
+        {
+            snaps.poses.push_back(pose);
+            log_info(k_system,
+                     std::format("car {} jumped {:.0f} cm; clients place it at once", id, m_jumps.last_step(id)));
+            sent.mark_sent(now, pose.pos, pose.rot, flags);
+        }
+        else if (!sent.due(now, pose.pos, pose.rot, flags))
+        {
+            continue;
+        }
+        msg.poses.push_back(pose);
     }
     for (const auto& part : core::split_snaps(snaps))
     {
@@ -633,15 +664,18 @@ void CustomerShare::poll_tasks(SyncContext& ctx)
         {
             continue; // gone, or a car
         }
-        const auto task = read_task(pawn, id, *m_entities, m_arrivals);
-        if (!m_tasks.observe(task))
+        const auto task = m_task_reader.changed(pawn, id, *m_entities, m_arrivals);
+        if (!task || !m_tasks.observe(*task))
         {
             continue;
         }
-        ctx.out.broadcast(task);
-        log_verbose(k_system, std::format("customer {}: {} ({}), target {} (station {}), served by player {}", id,
-                                          task.task, core::stage_name(core::stage_of(task.task)), target_name(pawn),
-                                          task.target, task.assistant));
+        ctx.out.broadcast(*task);
+        if (log_on(core::LogCat::Customers)) // the target's name is text made for the line
+        {
+            log_verbose(k_system, std::format("customer {}: {} ({}), target {} (station {}), served by player {}", id,
+                                              task->task, core::stage_name(core::stage_of(task->task)),
+                                              target_name(pawn), task->target, task->assistant));
+        }
     }
 }
 

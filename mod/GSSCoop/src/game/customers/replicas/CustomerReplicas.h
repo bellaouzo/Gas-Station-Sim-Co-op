@@ -27,8 +27,9 @@ class CustomerReplicas
     void play_montage(const core::CustomerMontageMsg& montage);
     // Also removes this game's own customers, which would stand under the replicas: every second at
     // first, since a client that joins as its world finishes loading gets the save's customers only
-    // after that, then every 10 seconds.
-    void update(RC::Unreal::UWorld* world, double now);
+    // after that, then every 10 seconds. viewer is the local player's pawn: replicas far from it are moved
+    // on fewer frames.
+    void update(RC::Unreal::UWorld* world, RC::Unreal::UObject* viewer, double now);
 
     RC::Unreal::UObject* actor(core::NetId id) const { return m_walkers.actor(id); }
     core::NetId id_of(RC::Unreal::UObject* actor) const { return m_walkers.id_of(actor); }
@@ -40,6 +41,7 @@ class CustomerReplicas
     CarReplicas m_cars;
     WalkerReplicas m_walkers;
     double m_started{-1.0};
+    double m_last_update{-1.0};
     core::Every m_fast_sweep{1.0};
     core::Every m_slow_sweep{10.0};
     int m_removed{};

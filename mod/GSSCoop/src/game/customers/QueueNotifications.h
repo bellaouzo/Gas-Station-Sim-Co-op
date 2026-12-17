@@ -34,6 +34,8 @@ class QueueNotifications final : public SyncSystem
     void stop() override;
 
   private:
+    static constexpr std::uint64_t k_never = ~std::uint64_t{0};
+
     // Car lifts or wash stations here, found again every few seconds.
     struct Holders
     {
@@ -55,7 +57,9 @@ class QueueNotifications final : public SyncSystem
     const platform::Config& m_config;
     const CustomerShare& m_customers;
     CachedObject m_manager;
+    // The lines are counted when a task changes, and now and then for what no task says (a car on a lift).
     core::Every m_tick{0.5};
+    std::uint64_t m_counted{k_never};
     Holders m_lifts;
     Holders m_stations;
     std::set<std::uint8_t> m_logged;

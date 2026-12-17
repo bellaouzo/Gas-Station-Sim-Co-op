@@ -6,6 +6,7 @@
 #include "game/customers/replicas/CustomerAnimState.h"
 #include "game/engine/ActorRead.h"
 #include "game/engine/EntityRegistry.h"
+#include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ReplicaSpawn.h"
 #include "WorkerRead.h"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <format>
 #include <Unreal/UObject.hpp>
+#include <utility>
 
 namespace gsscoop::game
 {
@@ -26,6 +28,11 @@ constexpr const char* k_system = "workers";
 // the join waits this long for its copy before a replica is spawned.
 constexpr double k_wait_for_save = 15.0;
 constexpr int k_spawns_per_frame = 2;
+// Natives the game's Blueprints call when a worker joins or leaves the roster (workers.md, Hook points).
+constexpr const char* k_roster_changes[] = {
+    "/Script/GSS2.ShiftsManager:EmployeeHired",
+    "/Script/GSS2.ShiftsManager:EmployeeFired",
+};
 
 core::Pose pose_of(const core::WorkerSpawnMsg& spawn)
 {
@@ -33,6 +40,19 @@ core::Pose pose_of(const core::WorkerSpawnMsg& spawn)
 }
 
 } // namespace
+
+void WorkerShare::install(HookRegistry& hooks)
+{
+    for (const char* path : k_roster_changes)
+    {
+        hooks.post(path, k_system, [this](HookCall&) {
+            if (m_running && m_role == core::Role::Host)
+            {
+                m_scan.reset();
+            }
+        });
+    }
+}
 
 void WorkerShare::routes(SyncRouter& router)
 {
@@ -73,6 +93,8 @@ void WorkerShare::stop()
     m_running = false;
     m_show = false;
     m_pair_now = false;
+    m_dead_seen = false;
+    m_scan.reset();
     m_roster.clear();
     m_actors.clear();
     m_sent.clear();
@@ -128,6 +150,10 @@ void WorkerShare::tick(SyncContext& ctx)
         m_send.wait(ctx.now);
         send_poses(ctx, ctx.now);
     }
+    if (std::exchange(m_dead_seen, false))
+    {
+        drop_dead(ctx);
+    }
 }
 
 std::vector<std::pair<core::NetId, UObject*>> WorkerShare::workers() const
@@ -179,6 +205,10 @@ void WorkerShare::scan(SyncContext& ctx)
 {
     for (UObject* pawn : worker_pawns())
     {
+        if (m_actors.contains(handle_of(pawn)))
+        {
+            continue; // announced already; describing it again would only be thrown away
+        }
         const auto spawn = m_roster.add(handle_of(pawn), describe(pawn), [&ctx] { return ctx.entities.allocate_id(); });
         if (!spawn)
         {
@@ -246,6 +276,10 @@ void WorkerShare::send_poses(SyncContext& ctx, double now)
     {
         UObject* pawn = weak.Get();
         const core::NetId id = m_roster.id_of(handle);
+        if (!pawn)
+        {
+            m_dead_seen = true;
+        }
         if (!pawn || id == core::k_no_entity)
         {
             continue;
@@ -255,16 +289,10 @@ void WorkerShare::send_poses(SyncContext& ctx, double now)
                                            core::k_pose_movement_mask);
         core::AiPose pose{id, {}, {}, flags};
         read_pose(pawn, pose.pos, pose.rot);
-        SentPose& sent = m_sent[id];
-        if (!sent.gate.due(now, 0.0, pose.pos, pose.rot))
+        if (!m_sent[id].due(now, pose.pos, pose.rot, flags))
         {
-            if (sent.flags == flags)
-            {
-                continue;
-            }
-            sent.gate.mark_sent(now, pose.pos, pose.rot);
+            continue;
         }
-        sent.flags = flags;
         msg.poses.push_back(pose);
     }
     if (msg.poses.empty())

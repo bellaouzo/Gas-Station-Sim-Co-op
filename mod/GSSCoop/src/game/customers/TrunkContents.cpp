@@ -49,6 +49,16 @@ struct RawCard
 };
 
 const Prop<float> k_money{L"money"}; // the trunk's UInventoryComponent
+// Both the trunk (ABackMask) and its BP_LockComponent have these two.
+const Prop<std::int32_t> k_lock_difficulty{L"LockDifficulty", Miss::Quiet};
+const Prop<std::int32_t> k_lock_picks{L"AvailableLockPicks", Miss::Quiet};
+const Prop<bool> k_locked{L"Locked?", Miss::Quiet};
+const Prop<UObject*> k_lock_component{L"BP_LockComponent", Miss::Quiet};
+const Prop<UObject*> k_item_inventory{L"ItemInventory", Miss::Quiet};
+const Prop<UObject*> k_card_inventory{L"CollectiblesItemsInventory", Miss::Quiet};
+const Prop<UObject*> k_mask_back{L"MaskBack", Miss::Quiet};     // AGSSWheeledVehicle
+const Prop<UObject*> k_child_actor{L"ChildActor", Miss::Quiet}; // UChildActorComponent
+const ArrayLayout k_card_slots{L"CollectibleSlots", k_card_slot_size};
 const Prop<RawCard> k_card_defaults{L"CollectibleCardStruct", {{L"CollectibleStruct", 0x0, 0x90}}}; // ACollectibleCard
 
 std::set<std::string> g_logged;
@@ -61,45 +71,24 @@ void log_once(const std::string& what)
     }
 }
 
-std::int32_t* int_field(UObject* obj, const wchar_t* name)
+std::int32_t read_int(UObject* obj, const Prop<std::int32_t>& field)
 {
-    return prop_named<std::int32_t>(name).ptr(obj);
-}
-
-std::int32_t read_int(UObject* obj, const wchar_t* name)
-{
-    const std::int32_t* p = int_field(obj, name);
-    return p ? *p : 0;
-}
-
-void write_int(UObject* obj, const wchar_t* name, std::int32_t value)
-{
-    if (std::int32_t* p = int_field(obj, name))
-    {
-        *p = value;
-    }
+    return field.get(obj).value_or(0);
 }
 
 UObject* lock_component(UObject* trunk)
 {
-    return field_object(trunk, STR("BP_LockComponent"));
+    return k_lock_component.object(trunk);
 }
 
 // The trunk's card slots, if they are laid out as expected.
 RawArray* card_slots(UObject* cards)
 {
-    FProperty* prop = cards ? cards->GetPropertyByNameInChain(STR("CollectibleSlots")) : nullptr;
-    if (!prop || !prop->IsA<FArrayProperty>())
-    {
-        return nullptr;
-    }
-    FProperty* inner = static_cast<FArrayProperty*>(prop)->GetInner();
-    if (!inner || static_cast<std::size_t>(inner->GetSize()) != k_card_slot_size)
+    RawArray* slots = k_card_slots.array(cards);
+    if (cards && !slots)
     {
         log_once("trunk card slots are not laid out as expected; cards are left out");
-        return nullptr;
     }
-    auto* slots = prop->ContainerPtrToValuePtr<RawArray>(cards);
     return slots && slots->num >= 0 && slots->num <= 10000 ? slots : nullptr;
 }
 
@@ -186,12 +175,12 @@ UObject* call_for_actor(UObject* self, const wchar_t* function)
     return call.invoke() ? call.get<UObject*>("ReturnValue").value_or(nullptr) : nullptr;
 }
 
-void set_mask_int(UObject* trunk, const wchar_t* setter, const char* param, const wchar_t* field)
+void set_mask_int(UObject* trunk, const wchar_t* setter, const char* param, const Prop<std::int32_t>& field)
 {
     FunctionCall set(trunk, setter);
     if (!(set.set<std::int32_t>(param, 0) && set.invoke()))
     {
-        write_int(trunk, field, 0);
+        field.set(trunk, 0);
     }
 }
 
@@ -199,37 +188,35 @@ void set_mask_int(UObject* trunk, const wchar_t* setter, const char* param, cons
 
 UObject* trunk_of(UObject* car)
 {
-    UObject* component = car ? field_object(car, STR("MaskBack")) : nullptr;
-    UObject* trunk = component ? field_object(component, STR("ChildActor")) : nullptr;
+    UObject* trunk = k_child_actor.object(k_mask_back.object(car));
     return live_actor(trunk) && is_a(trunk, STR("BackMask")) ? trunk : nullptr;
 }
 
 core::TrunkLock read_lock(UObject* trunk)
 {
     UObject* lock = lock_component(trunk);
-    return core::TrunkLock{read_int(lock, STR("AvailableLockPicks")),
-                           prop_named<bool>(STR("Locked?")).get(lock).value_or(false)};
+    return core::TrunkLock{read_int(lock, k_lock_picks), k_locked.get(lock).value_or(false)};
 }
 
 void write_lock(UObject* trunk, const core::TrunkLock& lock)
 {
     UObject* component = lock_component(trunk);
-    write_int(component, STR("AvailableLockPicks"), lock.picks);
-    prop_named<bool>(STR("Locked?")).set(component, lock.locked);
+    k_lock_picks.set(component, lock.picks);
+    k_locked.set(component, lock.locked);
 }
 
 core::TrunkLootMsg read_trunk(UObject* trunk, core::NetId vehicle)
 {
     core::TrunkLootMsg out;
     out.vehicle = vehicle;
-    out.mask_difficulty = read_int(trunk, STR("LockDifficulty"));
-    out.mask_picks = read_int(trunk, STR("AvailableLockPicks"));
+    out.mask_difficulty = read_int(trunk, k_lock_difficulty);
+    out.mask_picks = read_int(trunk, k_lock_picks);
     UObject* lock = lock_component(trunk);
-    out.lock_difficulty = read_int(lock, STR("LockDifficulty"));
+    out.lock_difficulty = read_int(lock, k_lock_difficulty);
     const core::TrunkLock l = read_lock(trunk);
     out.lock_picks = l.picks;
     out.locked = l.locked;
-    if (UObject* inventory = field_object(trunk, STR("ItemInventory")))
+    if (UObject* inventory = k_item_inventory.object(trunk))
     {
         if (const float* money = k_money.ptr(inventory))
         {
@@ -240,7 +227,7 @@ core::TrunkLootMsg read_trunk(UObject* trunk, core::NetId vehicle)
             out.items.push_back(core::TrunkItem{item, amount});
         }
     }
-    out.cards = read_cards(field_object(trunk, STR("CollectiblesItemsInventory")));
+    out.cards = read_cards(k_card_inventory.object(trunk));
     return out;
 }
 
@@ -251,9 +238,9 @@ bool write_trunk(UObject* trunk, const core::TrunkLootMsg& state, ReplicaSpawner
     {
         return false;
     }
-    write_int(trunk, STR("LockDifficulty"), state.mask_difficulty);
-    write_int(trunk, STR("AvailableLockPicks"), state.mask_picks);
-    write_int(lock_component(trunk), STR("LockDifficulty"), state.lock_difficulty);
+    k_lock_difficulty.set(trunk, state.mask_difficulty);
+    k_lock_picks.set(trunk, state.mask_picks);
+    k_lock_difficulty.set(lock_component(trunk), state.lock_difficulty);
     write_lock(trunk, core::lock_of(state));
     for (const auto& item : state.items)
     {
@@ -355,8 +342,8 @@ FailedPick fail_pick(UObject* trunk, bool clear_items)
     }
     FunctionCall home(owner, STR("GoToHome"));
     out.sent_home = home.set<FName>("Reason", FName(STR("Stealing"), FNAME_Add)) && home.invoke();
-    set_mask_int(trunk, STR("SetAvailableLockPicks"), "InAvailableLockPicks", STR("AvailableLockPicks"));
-    set_mask_int(trunk, STR("SetLockDifficulty"), "InLockDifficulty", STR("LockDifficulty"));
+    set_mask_int(trunk, STR("SetAvailableLockPicks"), "InAvailableLockPicks", k_lock_picks);
+    set_mask_int(trunk, STR("SetLockDifficulty"), "InLockDifficulty", k_lock_difficulty);
     return out;
 }
 
