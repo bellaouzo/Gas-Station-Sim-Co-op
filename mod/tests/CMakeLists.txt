@@ -50,6 +50,7 @@ add_executable(GSSCoopTests
     test_saveguard.cpp
     test_actions.cpp
     test_customers.cpp
+    test_customer_tasks.cpp
     test_pose_packing.cpp
     test_steam_transport.cpp
     test_steam_lobby.cpp

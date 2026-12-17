@@ -70,6 +70,9 @@ class FuelClient
     void end_fill(core::NetId pump, core::NetId customer);
     bool is_replica_task(HookCall& call) const;
     bool staged_replica(RC::Unreal::UObject* actor) const; // queued at a pump and not reported yet
+    // An object's name for the log, "none" for null.
+    static std::string name_of(RC::Unreal::UObject* obj);
+    static std::string child_actors(RC::Unreal::UObject* car);
 
     std::map<core::NetId, Staged> m_staged; // by pump
     std::set<core::NetId> m_reported;       // customers whose fill went to the host

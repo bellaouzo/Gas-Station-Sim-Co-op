@@ -67,6 +67,9 @@ class TankerHose final : public SyncSystem
     void apply_one(core::NetId id, const core::HoseState& want, Applied& a);
     void stow(Applied& a);
     void show_notice(bool show);
+    // The nozzle actor on a tanker's hose, and the game's call that puts it on a target or back on the tanker.
+    static RC::Unreal::UObject* pistol_of(RC::Unreal::UObject* tanker);
+    static bool use_pistol(RC::Unreal::UObject* tanker, RC::Unreal::UObject* target);
 
     CustomerShare& m_customers;
     std::map<core::EntityHandle, Use> m_uses;     // per nozzle
