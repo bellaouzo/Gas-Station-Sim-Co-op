@@ -1,5 +1,5 @@
 #pragma once
-// When a car's dirt is measured (docs/systems/maintenance.md, "Implemented: car wash"). A measure reads a
+// When a car's dirt is measured (docs/systems/carwash.md, "Implemented: car wash"). A measure reads a
 // render target back from the GPU and stalls the game thread, so a car is measured only after strokes
 // were drawn on it since the last time, and at an interval that shortens near the finish.
 #include "core/Types.h"

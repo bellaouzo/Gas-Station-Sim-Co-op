@@ -1,5 +1,5 @@
 #pragma once
-// Car wash (docs/systems/maintenance.md, "Implemented: car wash"); part of the Message variant in Protocol.h.
+// Car wash (docs/systems/carwash.md, "Implemented: car wash"); part of the Message variant in Protocol.h.
 #include "Checks.h"
 #include "core/Types.h"
 #include "MsgType.h"

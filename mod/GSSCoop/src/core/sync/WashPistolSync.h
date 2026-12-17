@@ -1,5 +1,5 @@
 #pragma once
-// Car wash pistols in players' hands (docs/systems/maintenance.md, "the pistol in another player's hands").
+// Car wash pistols in players' hands (docs/systems/carwash.md, "the pistol in another player's hands").
 #include "core/sync/ItemMotion.h"
 #include "core/Types.h"
 
