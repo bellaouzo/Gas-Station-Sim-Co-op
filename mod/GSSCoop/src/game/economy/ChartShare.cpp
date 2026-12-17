@@ -53,6 +53,8 @@ void ChartShare::stop()
     m_joiners.clear();
     m_poll.reset();
     m_join_pace.reset();
+    m_stamp.reset();
+    m_changed = true;
 }
 
 std::optional<core::ChartScan> ChartShare::read(RC::Unreal::UObject* economy)
@@ -101,6 +103,14 @@ void ChartShare::tick(SyncContext& ctx)
     {
         return;
     }
+    // The poll's answer only moves with the chart or with what the host sent since.
+    const auto stamp = m_chart.stamp(economy);
+    if (stamp && stamp == m_stamp && !m_changed)
+    {
+        return;
+    }
+    m_stamp = stamp;
+    m_changed = false;
     if (m_role == core::Role::Host)
     {
         host_poll(ctx, economy);
@@ -132,7 +142,7 @@ void ChartShare::host_poll(SyncContext& ctx, RC::Unreal::UObject* economy)
     }
     if (!changes.entries.empty())
     {
-        log_verbose(k_system, std::format("sent {} changed PC economy chart entries", changes.entries.size()));
+        trace(core::log_cat_of(k_system), k_system, "sent {} changed PC economy chart entries", changes.entries.size());
     }
 }
 
@@ -224,6 +234,7 @@ void ChartShare::before_replay(SyncContext& ctx)
     if (const auto local = economy ? read(economy) : std::nullopt)
     {
         m_adds.forward(ctx, m_chart, economy, *local, m_replica);
+        m_changed = true;
     }
 }
 
@@ -233,6 +244,7 @@ void ChartShare::after_replay(SyncContext& ctx)
     if (const auto local = economy ? read(economy) : std::nullopt)
     {
         m_adds.rebase(m_chart, economy, *local);
+        m_changed = true;
     }
 }
 
@@ -241,6 +253,7 @@ void ChartShare::on_keys(const core::EconomyDayKeysMsg& m)
     if (m_running)
     {
         m_replica.on_keys(m.keys);
+        m_changed = true;
     }
 }
 
@@ -249,6 +262,7 @@ void ChartShare::on_part(const core::EconomyDayMsg& m)
     if (m_running)
     {
         m_replica.on_part(m);
+        m_changed = true;
     }
 }
 

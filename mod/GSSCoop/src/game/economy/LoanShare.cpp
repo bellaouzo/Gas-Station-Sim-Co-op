@@ -40,6 +40,9 @@ constexpr const char* k_q32_finish_path =
 // The loan biker's whole graph, latent parts included: it pays the debt from the wallet with PayLoan.
 constexpr const char* k_biker_path =
     "/Game/Blueprints/Events/EventsDisplay/DE_LoanBiker.DE_LoanBiker_C:ExecuteUbergraph_DE_LoanBiker";
+// What starts or changes a loan; RequestLoan adds its credits without calling the AddCredits UFunction.
+constexpr const char* k_credit_paths[] = {"/Script/GSS2.GSSPlayerState:AddCredits",
+                                          "/Script/GSS2.PC_BankTab:RequestLoan"};
 constexpr const char* k_event_path = "/Game/Blueprints/Events/Events/Event_LoanPrologueEnd.Event_LoanPrologueEnd_C";
 constexpr const wchar_t* k_event_class = STR("Event_LoanPrologueEnd_C");
 constexpr const wchar_t* k_bank_class = STR("PC_Bank_WBP_C");
@@ -109,6 +112,13 @@ void LoanShare::install(HookRegistry& hooks)
     hooks.on(
         k_biker_path, k_system, [this](HookCall&) { guard_money(false, "the loan biker"); },
         [this](HookCall&) { guard_money(true, "the loan biker"); });
+    for (const char* path : k_credit_paths)
+    {
+        hooks.post(path, k_system, [this](HookCall&) {
+            m_poll.reset();
+            m_idle.reset();
+        });
+    }
     m_actions.handle(core::k_action_pay_loan,
                      [this](core::PlayerId from, core::NetId, auto args) { return on_pay(from, args); });
 }
@@ -134,6 +144,7 @@ void LoanShare::stop()
     m_host.reset();
     m_client.reset();
     m_poll.reset();
+    m_idle.reset();
     m_requests.clear();
     m_money_before.reset();
     m_applied.reset();
@@ -148,7 +159,7 @@ void LoanShare::tick(SyncContext& ctx)
         return;
     }
     send_requests(ctx);
-    if (!m_poll.due(ctx.now))
+    if (!m_poll.due(ctx.now) || (idle() && !m_idle.due(ctx.now)))
     {
         return;
     }
@@ -169,8 +180,15 @@ void LoanShare::tick(SyncContext& ctx)
                                                             core::loan_clock_text(changed->left), changed->credits)
                                               : std::format("the loan timer ended, credits {:.2f}", changed->credits));
         }
-        log_verbose(k_system, std::format("sent credits {:.2f}", changed->credits));
+        trace(core::LogCat::Money, k_system, "sent credits {:.2f}", changed->credits);
     }
+}
+
+// Nothing owed and no deadline: the credit hooks say when that changes, and a slower look covers the rest.
+bool LoanShare::idle() const
+{
+    const std::optional<core::LoanStateMsg> state = m_role == core::Role::Host ? m_host.last() : m_client.host();
+    return state && !state->timer && std::fabs(state->credits) < core::k_credit_epsilon;
 }
 
 void LoanShare::on_join(SyncContext& ctx, core::PlayerId id)
@@ -305,7 +323,7 @@ void LoanShare::follow_credits()
     }
     else
     {
-        log_verbose(k_system, std::format("credits {:.2f}, the host's", host));
+        trace(core::LogCat::Money, k_system, "credits {:.2f}, the host's", host);
     }
     m_applied = host;
     refresh_bank_tabs();

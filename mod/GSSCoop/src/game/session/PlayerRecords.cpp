@@ -9,6 +9,7 @@
 #include "game/PlayerActions.h"
 #include "game/players/PuppetManager.h"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <utility>
@@ -107,9 +108,15 @@ void PlayerRecords::note(core::PlayerRecord& record, core::PlayerId id) const
 
 void PlayerRecords::refresh(SyncContext& ctx)
 {
+    if (m_keys.empty())
+    {
+        return;
+    }
+    const auto players = ctx.session.players();
     for (const auto& [id, key] : m_keys)
     {
-        note(m_book.at(key, name_of(ctx.session, id)), id);
+        const auto it = std::ranges::find(players, id, &core::PlayerView::id);
+        note(m_book.at(key, it == players.end() ? std::string() : it->name), id);
     }
 }
 

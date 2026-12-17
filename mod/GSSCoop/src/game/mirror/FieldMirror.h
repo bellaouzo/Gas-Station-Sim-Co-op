@@ -7,15 +7,18 @@
 #include "platform/Config.h"
 #include "WorkerLookup.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <vector>
 
 namespace RC::Unreal
 {
 class UObject;
-}
+class FProperty;
+} // namespace RC::Unreal
 
 namespace gsscoop::game
 {
@@ -31,6 +34,7 @@ class FieldMirror final : public SyncSystem
     // config and workers must outlive this
     FieldMirror(const platform::Config& config, const WorkerLookup& workers) : m_config(config), m_workers(workers) {}
 
+    void install(HookRegistry& hooks) override;
     void routes(SyncRouter& router) override;
     void start(SyncContext& ctx) override;
     void stop() override;
@@ -57,7 +61,9 @@ class FieldMirror final : public SyncSystem
 
     void read_entry(SyncContext& ctx, EntityRegistry& entities, std::uint16_t index, double now);
     void send_changes(SyncContext& ctx, std::uint16_t index, core::NetId entity, RC::Unreal::UObject* obj);
-    std::optional<std::string> read_field(std::uint16_t index, RC::Unreal::UObject* obj, const std::string& name);
+    std::optional<std::string> read_field(std::uint16_t index, std::size_t field, RC::Unreal::UObject* obj);
+    // The property behind one field of an entry on this object, looked up by name once per class.
+    RC::Unreal::FProperty* property(std::uint16_t index, std::size_t field, RC::Unreal::UObject* obj);
     // false if the object isn't there (yet); recheck: the host's kept values, put back if this game changed them
     bool apply(EntityRegistry& entities, const core::FieldValuesMsg& msg, double now, bool recheck = false);
     bool write_field(std::uint16_t index, RC::Unreal::UObject* obj, const core::TextValue& value);
@@ -69,7 +75,15 @@ class FieldMirror final : public SyncSystem
     const platform::Config& m_config;
     const WorkerLookup& m_workers;
     std::vector<bool> m_active;
+    struct KnownProperty
+    {
+        RC::Unreal::FWeakObjectPtr cls;
+        RC::Unreal::FProperty* prop{};
+    };
+
     std::vector<std::vector<std::string>> m_fields;
+    // Per entry and field, the property for each class it was read on. Dropped with the session.
+    std::vector<std::vector<std::vector<KnownProperty>>> m_props;
     core::FieldSync m_sync;
     SingletonCache m_singletons;
     ProblemLog m_problems;

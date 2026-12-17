@@ -117,6 +117,10 @@ bool ElvisShare::on_appear(HookCall& call)
     const core::EntityHandle handle = handle_of(call.self());
     if (appear || m_roster.id_of(handle) == core::k_no_entity)
     {
+        if (appear)
+        {
+            m_scan.reset(); // he is announced on the next tick
+        }
         return false;
     }
     const core::NetId id = m_roster.remove(handle);

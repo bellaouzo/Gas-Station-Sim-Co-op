@@ -27,8 +27,18 @@ bool is_tool(RC::Unreal::UObject* actor);
 // The tool's visible mesh components that have a mesh set, at most k_max_tool_parts.
 std::vector<RC::Unreal::FWeakObjectPtr> tool_meshes(RC::Unreal::UObject* tool);
 
+// What read_part keeps of one component between reads, so a path is built only when its object changes.
+struct ToolPartPaths
+{
+    RC::Unreal::FWeakObjectPtr mesh;
+    std::string mesh_path;
+    RC::Unreal::FWeakObjectPtr anim;
+    std::string anim_path;
+};
+
 // The component's mesh, animation and where it is from the tool actor's root at tool. False if it is gone,
 // hidden or has no mesh.
+bool read_part(RC::Unreal::UObject* component, const core::Pose& tool, ToolPartPaths& paths, core::ToolPart& out);
 bool read_part(RC::Unreal::UObject* component, const core::Pose& tool, core::ToolPart& out);
 // Where the pawn looks; its rotation if it has no controller.
 core::Rot3 view_rotation(RC::Unreal::UObject* pawn);

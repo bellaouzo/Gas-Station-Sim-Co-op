@@ -116,7 +116,9 @@ void ToolCarry::stop()
     m_local = {};
     m_local_tool = FWeakObjectPtr();
     m_local_meshes.clear();
+    m_local_paths.clear();
     m_rescan_at = 0.0;
+    m_pose_at = 0.0;
     m_described = 0;
     m_logged_tool.clear();
     m_pressed = false;
@@ -148,33 +150,45 @@ void ToolCarry::read_local(UObject* pawn, double now)
         m_local = {};
         m_local_tool = FWeakObjectPtr();
         m_local_meshes.clear();
+        m_local_paths.clear();
         m_described = 0;
         m_pressed = false;
         return;
     }
     const bool new_tool = m_local_tool.Get() != tool;
-    if (new_tool || now >= m_rescan_at)
+    const bool rescan = new_tool || now >= m_rescan_at;
+    if (new_tool)
+    {
+        m_local.tool_class = class_path(tool);
+    }
+    if (rescan)
     {
         m_local_tool = FWeakObjectPtr(tool);
         m_local_meshes = tool_meshes(tool);
+        m_local_paths.assign(m_local_meshes.size(), ToolPartPaths{});
         m_rescan_at = now + k_rescan_interval;
         if (new_tool || m_described != m_local_meshes.size())
         {
             m_described = m_local_meshes.size();
-            log_info(k_system, std::format("this player's {}: {}", short_class_name(class_path(tool)),
+            log_info(k_system, std::format("this player's {}: {}", short_class_name(m_local.tool_class),
                                            describe_tool(tool, m_local_meshes)));
         }
     }
+    read_use(pawn, tool);
+    // Where the tool and its meshes sit goes out at most every k_interval, so it is read no more often.
+    if (!rescan && now < m_pose_at)
+    {
+        return;
+    }
+    m_pose_at = now + core::ToolReporter::k_interval;
     core::Pose at;
     read_pose(tool, at.pos, at.rot);
-    m_local.tool_class = class_path(tool);
     m_local.grip = core::relative(view_rotation(pawn), at.rot);
-    read_use(pawn, tool);
     m_local.parts.clear();
-    for (auto& component : m_local_meshes)
+    for (std::size_t i = 0; i < m_local_meshes.size(); ++i)
     {
         core::ToolPart part;
-        if (read_part(component.Get(), at, part) && part.valid())
+        if (read_part(m_local_meshes[i].Get(), at, m_local_paths[i], part) && part.valid())
         {
             m_local.parts.push_back(std::move(part));
         }
@@ -191,7 +205,7 @@ void ToolCarry::read_use(UObject* pawn, UObject* tool)
         if (m_use_logged.Get() != tool)
         {
             m_use_logged = FWeakObjectPtr(tool);
-            log_info(k_system, std::format("this player uses the tool {}", short_class_name(class_path(tool))));
+            log_info(k_system, std::format("this player uses the tool {}", short_class_name(m_local.tool_class)));
         }
     }
     m_pressed = pressed;

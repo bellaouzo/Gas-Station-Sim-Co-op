@@ -30,6 +30,8 @@ class EconomyChart
     RC::Unreal::UObject* economy(double now);
     // nullopt if the map doesn't look like one
     std::optional<core::ChartScan> scan(RC::Unreal::UObject* economy) const;
+    // A number that changes when scan() would read other keys or totals; nullopt where scan() gives nothing.
+    std::optional<std::uint64_t> stamp(RC::Unreal::UObject* economy) const;
     std::optional<std::string> export_entry(RC::Unreal::UObject* economy, std::string_view key) const;
     // An entry that is already in the map.
     bool write_entry(RC::Unreal::UObject* economy, std::string_view key, std::string_view text) const;

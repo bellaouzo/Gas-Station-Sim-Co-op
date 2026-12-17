@@ -8,6 +8,7 @@
 
 #include <set>
 #include <string>
+#include <Unreal/FWeakObjectPtr.hpp>
 #include <utility>
 #include <vector>
 
@@ -43,6 +44,7 @@ class QuestShare final : public SyncSystem
     void on_finish(RC::Unreal::UObject* objective, RC::Unreal::UFunction* caller);
     void report_done(const std::string& path);
     void drop_rewards(RC::Unreal::UObject* objective);
+    void host_stepped(RC::Unreal::UObject* objective, bool finished);
 
     void host_poll(SyncContext& ctx);
     void on_report(SyncContext& ctx, core::PlayerId from, const core::QuestReportMsg& report); // host
@@ -62,6 +64,7 @@ class QuestShare final : public SyncSystem
 
     // host
     core::QuestBroadcast m_broadcast;
+    RC::Unreal::FWeakObjectPtr m_host_finished; // the objective whose finish last sent the lines early
 
     // client
     std::vector<core::QuestLine> m_host_lines;

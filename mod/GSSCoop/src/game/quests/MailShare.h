@@ -6,6 +6,8 @@
 #include "game/SyncSystem.h"
 #include "Mail.h"
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,8 +41,10 @@ class MailShare final : public SyncSystem
     std::vector<core::MailListEntry> m_host_list; // client
     Mail m_mail;
     core::Every m_poll{0.5};
-    bool m_send{};   // host: the set grew since it was last sent
-    bool m_seeded{}; // host: mail read before the session is learned
+    std::optional<std::uint64_t> m_stamp; // Mail::stamp at the last poll
+    bool m_changed{true};                 // the read set or the host's list changed since the last poll
+    bool m_send{};                        // host: the set grew since it was last sent
+    bool m_seeded{};                      // host: mail read before the session is learned
     bool m_have_host{};
     bool m_red_dot_noted{};
 };

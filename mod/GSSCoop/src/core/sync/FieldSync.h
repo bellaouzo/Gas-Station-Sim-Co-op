@@ -26,6 +26,8 @@ class FieldSync
   public:
     // host: true once per period for each entry, the first time at once
     bool due(std::uint16_t entry, double now, double period);
+    // host: the entry's next due() is true whatever its period
+    void mark_due(std::uint16_t entry) { m_next.erase(entry); }
 
     // host: the fields whose text differs from the last call, remembered as sent. A missing reading
     // (nullopt) is never sent and doesn't forget the last value. Texts over k_max_mirror_text are

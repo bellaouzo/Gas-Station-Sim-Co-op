@@ -134,7 +134,7 @@ void CallForward::on_post(std::uint16_t index)
     if (msg)
     {
         problem(index, Sent, "sent a call to the clients; later ones are logged only with ExtraLogging");
-        log_verbose(k_system, std::format("sending {}", call_entries()[index].path));
+        trace(core::LogCat::Mirror, k_system, "sending {}", call_entries()[index].path);
         m_outgoing.push(*msg);
     }
 }
@@ -231,7 +231,7 @@ void CallForward::on_call(EntityRegistry& entities, const core::ForwardedCallMsg
         obj->ProcessEvent(fn, parms.data());
     }
     problem(msg.entry, Replayed, "repeated the host's call; later ones are logged only with ExtraLogging");
-    log_verbose(k_system, std::format("repeated {}", entry.path));
+    trace(core::LogCat::Mirror, k_system, "repeated {}", entry.path);
 }
 
 UObject* CallForward::target(EntityRegistry& entities, std::uint16_t index, core::NetId entity, double now)

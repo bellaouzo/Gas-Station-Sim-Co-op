@@ -1,5 +1,6 @@
 #include "Mail.h"
 
+#include "core/Hash.h"
 #include "game/engine/FunctionCall.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
@@ -179,6 +180,25 @@ std::vector<core::MailEntry> Mail::read(double now)
         }
     }
     return out;
+}
+
+std::optional<std::uint64_t> Mail::stamp(double now)
+{
+    UObject* game_state = m_cache.find(L"GSSGameState", now);
+    const RawArray* arr = history(game_state);
+    if (!arr)
+    {
+        return std::nullopt;
+    }
+    core::Fnv1a hash;
+    hash.add_int(reinterpret_cast<std::uintptr_t>(game_state));
+    hash.add_int(reinterpret_cast<std::uintptr_t>(arr->data)).add_int(arr->num);
+    const auto* items = reinterpret_cast<const RawQuestHistory*>(arr->data);
+    for (std::int32_t i = 0; i < arr->num; ++i)
+    {
+        hash.add_int(reinterpret_cast<std::uintptr_t>(items[i].mail)).add_int(items[i].opened ? 1 : 0);
+    }
+    return hash.value();
 }
 
 UClass* Mail::mail_class(const std::string& path)

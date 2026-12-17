@@ -55,6 +55,7 @@ class LoanShare final : public SyncSystem
     void send_requests(SyncContext& ctx);
 
     bool client() const { return m_running && m_role == core::Role::Client; }
+    bool idle() const;
     RC::Unreal::UObject* loan_event();
     void redraw(RC::Unreal::UObject* event);
 
@@ -66,6 +67,7 @@ class LoanShare final : public SyncSystem
     core::LoanHost m_host;
     core::LoanClient m_client;
     core::Every m_poll{0.25};
+    core::Every m_idle{1.0}; // the poll while there is no loan
     std::vector<float> m_requests;
     std::optional<float> m_money_before;
     std::optional<float> m_applied; // the host's credits as last applied here

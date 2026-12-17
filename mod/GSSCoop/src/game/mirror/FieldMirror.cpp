@@ -1,6 +1,7 @@
 #include "FieldMirror.h"
 
 #include "game/engine/EntityRegistry.h"
+#include "game/engine/HookRegistry.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/PropertyText.h"
@@ -24,6 +25,22 @@ constexpr const char* k_system = "mirror";
 
 } // namespace
 
+void FieldMirror::install(HookRegistry& hooks)
+{
+    for (std::uint16_t i = 0; i < field_entries().size(); ++i)
+    {
+        if (const char* path = field_entries()[i].changed_by)
+        {
+            hooks.post(path, k_system, [this, i](HookCall&) {
+                if (m_running && m_role == core::Role::Host)
+                {
+                    m_sync.mark_due(i);
+                }
+            });
+        }
+    }
+}
+
 void FieldMirror::routes(SyncRouter& router)
 {
     router.on<core::FieldValuesMsg>([this](SyncContext& ctx, core::PlayerId, const core::FieldValuesMsg& m) {
@@ -46,6 +63,7 @@ void FieldMirror::start(SyncContext& ctx)
         {
             names.emplace_back(name);
         }
+        m_props.emplace_back(names.size());
         m_fields.push_back(std::move(names));
         if (m_active.back())
         {
@@ -60,6 +78,7 @@ void FieldMirror::stop()
     m_running = false;
     m_active.clear();
     m_fields.clear();
+    m_props.clear();
     m_sync.clear();
     m_singletons.clear();
     m_problems.clear();
@@ -190,9 +209,9 @@ void FieldMirror::send_changes(SyncContext& ctx, std::uint16_t index, core::NetI
     const auto& names = m_fields[index];
     std::vector<std::optional<std::string>> texts;
     texts.reserve(names.size());
-    for (const auto& name : names)
+    for (std::size_t field = 0; field < names.size(); ++field)
     {
-        texts.push_back(read_field(index, obj, name));
+        texts.push_back(read_field(index, field, obj));
     }
     std::vector<std::uint8_t> too_long;
     auto values = m_sync.changed(index, entity, texts, &too_long);
@@ -208,13 +227,34 @@ void FieldMirror::send_changes(SyncContext& ctx, std::uint16_t index, core::NetI
     }
 }
 
-std::optional<std::string> FieldMirror::read_field(std::uint16_t index, UObject* obj, const std::string& name)
+FProperty* FieldMirror::property(std::uint16_t index, std::size_t field, UObject* obj)
 {
-    FProperty* prop = find_property(obj, name);
+    UObject* cls = obj->GetClassPrivate();
+    auto& known = m_props[index][field];
+    for (const KnownProperty& k : known)
+    {
+        if (k.cls.Get() == cls)
+        {
+            return k.prop;
+        }
+    }
+    FProperty* prop = find_property(obj, m_fields[index][field]);
+    if (prop && cls)
+    {
+        // A class that is gone no longer matches, so its entry can go when the next one is added.
+        std::erase_if(known, [](const KnownProperty& k) { return !k.cls.Get(); });
+        known.push_back({FWeakObjectPtr(cls), prop});
+    }
+    return prop;
+}
+
+std::optional<std::string> FieldMirror::read_field(std::uint16_t index, std::size_t field, UObject* obj)
+{
+    FProperty* prop = property(index, field, obj);
     if (!prop)
     {
         const std::string cls = narrow(obj->GetClassPrivate()->GetName());
-        problem(index, NoProperty, std::format("{} has no property '{}'", cls, name));
+        problem(index, NoProperty, std::format("{} has no property '{}'", cls, m_fields[index][field]));
         return std::nullopt;
     }
     return export_text(prop, prop->ContainerPtrToValuePtr<void>(obj), obj);
@@ -271,7 +311,7 @@ bool FieldMirror::write_field(std::uint16_t index, UObject* obj, const core::Tex
         problem(index, Unknown, std::format("the host sent field {} of {}", value.index, names.size()));
         return false;
     }
-    FProperty* prop = find_property(obj, names[value.index]);
+    FProperty* prop = property(index, value.index, obj);
     if (!prop)
     {
         problem(index, NoProperty, std::format("no property '{}' here", names[value.index]));
@@ -289,7 +329,7 @@ bool FieldMirror::write_field(std::uint16_t index, UObject* obj, const core::Tex
         problem(index, BadText, std::format("'{}' didn't take the host's text: {}", names[value.index], text));
         return false;
     }
-    log_verbose(k_system, std::format("{}.{} = {}", field_entries()[index].name, names[value.index], text));
+    trace(core::LogCat::Mirror, k_system, "{}.{} = {}", field_entries()[index].name, names[value.index], text);
     return true;
 }
 

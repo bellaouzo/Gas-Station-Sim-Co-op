@@ -28,6 +28,8 @@ class UnlockBroadcast
   public:
     // true when they differ from the last call's, which is then forgotten
     bool changed(const UnlockTagsMsg& now);
+    // the tags changed() would take as no change
+    bool same(const UnlockTagsMsg& now) const;
     void reset() { m_last.reset(); }
     const std::optional<UnlockTagsMsg>& last() const { return m_last; }
 

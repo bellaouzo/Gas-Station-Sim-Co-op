@@ -6,6 +6,7 @@
 #include "game/SyncSystem.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <map>
 #include <optional>
@@ -50,6 +51,8 @@ class ChartShare final : public SyncSystem
     ChartForwarding m_adds;
     core::Every m_poll{1.0};
     core::Every m_join_pace{0.25};
+    std::optional<std::uint64_t> m_stamp;                        // EconomyChart::stamp at the last poll
+    bool m_changed{true};                                        // the host's entries changed since the last poll
     std::map<core::PlayerId, std::deque<std::string>> m_joiners; // host: entries still to send
     std::size_t m_sent{};
     std::size_t m_written{};

@@ -60,10 +60,14 @@ TEST(unlocks_host_sends_only_on_change)
     CHECK(b.changed(first));
     CHECK(!b.changed(first));
     CHECK(b.last().has_value());
+    CHECK(b.same(first));
+    CHECK(!b.same(UnlockTagsMsg{{{"A", 1}}, {{"UI.X", 1}}}));
+    CHECK(b.last()->gameplay[0].state == 0); // same() takes nothing
     CHECK(b.changed(UnlockTagsMsg{{{"A", 1}}, {{"UI.X", 1}}}));
     CHECK(b.changed(UnlockTagsMsg{{{"A", 1}}, {{"UI.X", 2}}}));
     b.reset();
     CHECK(!b.last().has_value());
+    CHECK(!b.same(first));
     CHECK(b.changed(UnlockTagsMsg{{{"A", 1}}, {{"UI.X", 2}}}));
 }
 

@@ -45,7 +45,7 @@ class ChartSource
 
   private:
     std::vector<std::string> m_keys;
-    std::map<std::string, std::uint32_t, std::less<>> m_totals;
+    std::vector<std::uint32_t> m_totals; // one per key
     bool m_started{};
 };
 

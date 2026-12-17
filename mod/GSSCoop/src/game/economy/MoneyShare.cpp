@@ -75,7 +75,7 @@ void MoneyShare::tick(SyncContext& ctx)
     else
     {
         send_delta(ctx, *delta);
-        log_verbose("money", std::format("sent local change {:+.2f}", *delta));
+        trace(core::LogCat::Money, "money", "sent local change {:+.2f}", *delta);
     }
 }
 
@@ -148,8 +148,8 @@ void MoneyShare::on_delta(SyncContext& ctx, core::PlayerId from, const core::Mon
     {
         m_sync.set_known(*actual);
         ctx.out.broadcast(core::MoneyStateMsg{*actual, from, msg.seq});
-        log_verbose("money",
-                    std::format("player {} {:+.2f} (change {}), shared balance {:.2f}", from, delta, msg.seq, *actual));
+        trace(core::LogCat::Money, "money", "player {} {:+.2f} (change {}), shared balance {:.2f}", from, delta,
+              msg.seq, *actual);
     }
 }
 

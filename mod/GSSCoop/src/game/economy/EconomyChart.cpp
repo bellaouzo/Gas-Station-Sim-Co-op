@@ -1,6 +1,7 @@
 #include "EconomyChart.h"
 
 #include "common/Platform.h"
+#include "core/Hash.h"
 #include "core/sync/ChartAdds.h"
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
@@ -13,6 +14,7 @@
 #include <cstring>
 #include <exception>
 #include <format>
+#include <span>
 #include <Unreal/CoreUObject/UObject/Class.hpp>
 #include <Unreal/CoreUObject/UObject/FStrProperty.hpp>
 #include <Unreal/CoreUObject/UObject/UnrealType.hpp>
@@ -251,6 +253,41 @@ std::optional<core::ChartScan> EconomyChart::scan(UObject* economy) const
         return std::nullopt;
     }
     return out;
+}
+
+std::optional<std::uint64_t> EconomyChart::stamp(UObject* economy) const
+{
+    const RawMap* raw = map(economy);
+    if (!raw)
+    {
+        return std::nullopt;
+    }
+    core::Fnv1a hash;
+    hash.add_int(raw->num).add_int(raw->num_free);
+    std::int32_t used = 0;
+    for (std::int32_t i = 0; i < raw->num; ++i)
+    {
+        if (!raw->used(i))
+        {
+            continue;
+        }
+        ++used;
+        const std::uint8_t* element = raw->data + static_cast<std::size_t>(i) * k_element_size;
+        RawString key;
+        std::memcpy(&key, element, sizeof(key));
+        if (key.num <= 1 || key.num > static_cast<std::int32_t>(core::k_max_chart_key) + 1 || !key.data)
+        {
+            return std::nullopt;
+        }
+        const auto* chars = reinterpret_cast<const std::uint8_t*>(key.data);
+        hash.add_int(i).add(std::span(chars, static_cast<std::size_t>(key.num - 1) * sizeof(wchar_t)));
+        hash.add(std::span(element + k_value_offset + k_total_offset, sizeof(float)));
+    }
+    if (used != raw->num - raw->num_free)
+    {
+        return std::nullopt;
+    }
+    return hash.value();
 }
 
 std::uint8_t* EconomyChart::find_value(UObject* economy, std::string_view key) const

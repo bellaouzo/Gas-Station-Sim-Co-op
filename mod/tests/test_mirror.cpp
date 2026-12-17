@@ -47,6 +47,20 @@ TEST(mirror_due_once_per_period)
     CHECK(s.due(0, 11.1, 1.0));
 }
 
+TEST(mirror_entry_marked_due_is_read_before_its_period)
+{
+    FieldSync s;
+    CHECK(s.due(0, 10.0, 1.0));
+    CHECK(s.due(1, 10.0, 1.0));
+    s.mark_due(0);
+    CHECK(s.due(0, 10.1, 1.0));
+    CHECK(!s.due(1, 10.1, 1.0));
+    CHECK(!s.due(0, 10.2, 1.0)); // back on its period
+    CHECK(s.due(0, 11.1, 1.0));
+    s.mark_due(7); // one never read
+    CHECK(s.due(7, 11.1, 1.0));
+}
+
 TEST(mirror_sends_only_changes)
 {
     FieldSync s;

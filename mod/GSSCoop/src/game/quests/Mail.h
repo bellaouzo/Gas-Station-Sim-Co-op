@@ -4,6 +4,7 @@
 #include "game/engine/ReplicaSpawn.h"
 #include "game/mirror/MirrorTargets.h"
 
+#include <cstdint>
 #include <optional>
 #include <set>
 #include <string>
@@ -20,6 +21,9 @@ class Mail
     bool check_layout(std::string_view system) const;
     // Empty without a game state.
     std::vector<core::MailEntry> read(double now);
+    // A number that changes when the history's mails or their read marks do, without building a path;
+    // nullopt where read() gives nothing.
+    std::optional<std::uint64_t> stamp(double now);
     // Appends these to the history, as the game adds DLC mail, without the arrival events that start or
     // finish objectives. Classes that aren't loadable mail are skipped. nullopt without a game state.
     std::optional<std::vector<core::MailListEntry>> add(const std::vector<core::MailListEntry>& mails, double now);

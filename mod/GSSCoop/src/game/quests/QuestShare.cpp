@@ -57,9 +57,12 @@ void QuestShare::install(HookRegistry& hooks)
 {
     constexpr const char* k_finish = "/Script/GSS2.ObjectiveBase:FinishObjective";
     hooks.block_overrides(k_finish, k_system, [this](HookCall& call) { return blocks_finish(call.self()); });
-    hooks.pre(k_finish, k_system, [this](HookCall& call) { on_finish(call.self(), call.caller()); });
-    hooks.pre("/Script/GSS2.ObjectiveBase:StartObjective", k_system,
-              [this](HookCall& call) { drop_rewards(call.self()); });
+    hooks.on(
+        k_finish, k_system, [this](HookCall& call) { on_finish(call.self(), call.caller()); },
+        [this](HookCall& call) { host_stepped(call.self(), true); });
+    hooks.on(
+        "/Script/GSS2.ObjectiveBase:StartObjective", k_system, [this](HookCall& call) { drop_rewards(call.self()); },
+        [this](HookCall& call) { host_stepped(call.self(), false); });
     m_tutorial.install(hooks, [this] { return client_session(); });
 }
 
@@ -91,6 +94,7 @@ void QuestShare::stop()
     m_sequence.reset();
     m_applying = nullptr;
     m_caught_up.clear();
+    m_host_finished = RC::Unreal::FWeakObjectPtr();
     m_tutorial.reset();
 }
 
@@ -128,15 +132,40 @@ void QuestShare::on_finish(UObject* objective, UFunction* caller)
     {
         return;
     }
+    // Some objectives are finished again for everything their handler hears afterwards (a toilet's, for
+    // each piece of dirt cleaned), so only the first one counts.
+    if (!m_noted.insert("native " + path).second)
+    {
+        return;
+    }
     const std::string by = caller ? narrow(caller->GetName()) : std::string("the game");
     if (Quests::host_decides(objective) || Quests::counts(objective))
     {
-        note_once("early " + path, std::format("{} finished here ahead of the host ({}); the host's game decides it",
-                                               short_name(path), by));
+        log_info(k_system, std::format("{} finished here ahead of the host ({}); the host's game decides it",
+                                       short_name(path), by));
         return;
     }
     log_info(k_system, std::format("{} finished {} here and it can't be stopped", by, short_name(path)));
     report_done(path);
+}
+
+// Host: an objective started or finished, so the lines go out on the next tick instead of the next poll.
+// A finish repeated on the same objective changes nothing more.
+void QuestShare::host_stepped(UObject* objective, bool finished)
+{
+    if (!m_running || m_role != core::Role::Host || !objective)
+    {
+        return;
+    }
+    if (finished)
+    {
+        if (m_host_finished.Get() == objective)
+        {
+            return;
+        }
+        m_host_finished = RC::Unreal::FWeakObjectPtr(objective);
+    }
+    m_poll.reset();
 }
 
 void QuestShare::report_done(const std::string& path)
@@ -303,8 +332,13 @@ void QuestShare::report_progress(SyncContext& ctx, const std::vector<Quests::Liv
 
 void QuestShare::follow(SyncContext& ctx, const core::QuestLine& host, const Quests::Live* local)
 {
-    const bool host_done_here = local && m_quests.finished(host.objective, ctx.now);
-    const core::QuestStep step = core::plan_line(host, local ? &local->line : nullptr, host_done_here);
+    const core::QuestLine* mine_line = local ? &local->line : nullptr;
+    core::QuestStep step = core::plan_line(host, mine_line, false);
+    // Only a line that looks behind needs this game's finished objectives read.
+    if (step == core::QuestStep::FinishLocal && m_quests.finished(host.objective, ctx.now))
+    {
+        step = core::plan_line(host, mine_line, true);
+    }
     switch (step)
     {
     case core::QuestStep::SetProgress: {
@@ -315,7 +349,7 @@ void QuestShare::follow(SyncContext& ctx, const core::QuestLine& host, const Que
         }
         Quests::set_progress(local->objective, host.progress, host.max, host.progress > mine.progress);
         m_watch.set_known(mine.objective, host.progress);
-        log_verbose(k_system, std::format("took the host's count, {}", describe(host)));
+        trace(core::LogCat::Quests, k_system, "took the host's count, {}", describe(host));
         return;
     }
     case core::QuestStep::FinishLocal:
