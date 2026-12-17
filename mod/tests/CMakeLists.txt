@@ -20,6 +20,7 @@ add_executable(GSSCoopTests
     test_protocol.cpp
     test_protocol_fuzz.cpp
     test_fields.cpp
+    test_field_layouts.cpp
     test_interpolator.cpp
     test_pose_stream.cpp
     test_settle_blend.cpp
@@ -27,6 +28,7 @@ add_executable(GSSCoopTests
     test_place_stride.cpp
     test_car_jumps.cpp
     test_session.cpp
+    test_session_pump.cpp
     test_rejoin.cpp
     test_player_records.cpp
     test_player_files.cpp
@@ -65,6 +67,7 @@ add_executable(GSSCoopTests
     test_serve.cpp
     test_items.cpp
     test_tools.cpp
+    test_tool_hold.cpp
     test_body_anim_pick.cpp
     test_gestures.cpp
     test_markers.cpp

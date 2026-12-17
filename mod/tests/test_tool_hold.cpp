@@ -1,0 +1,229 @@
+#include "Check.h"
+#include "core/sync/ToolHold.h"
+#include "core/sync/ToolSync.h"
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+using namespace gsscoop::core;
+
+namespace
+{
+
+bool near(float a, float b)
+{
+    return std::abs(a - b) < 0.01f;
+}
+
+bool near(const Vec3& a, const Vec3& b)
+{
+    return near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z);
+}
+
+bool same_turn(const Rot3& a, const Rot3& b)
+{
+    const Vec3 x{1.f, 0.f, 0.f}, z{0.f, 0.f, 1.f};
+    return near(rotate(a, x), rotate(b, x)) && near(rotate(a, z), rotate(b, z));
+}
+
+} // namespace
+
+TEST(tools_rotators_match_unreal_axes)
+{
+    CHECK(near(rotate({0.f, 90.f, 0.f}, {1.f, 0.f, 0.f}), {0.f, 1.f, 0.f}));
+    CHECK(near(rotate({90.f, 0.f, 0.f}, {1.f, 0.f, 0.f}), {0.f, 0.f, 1.f}));
+    CHECK(near(rotate({0.f, 0.f, -90.f}, {0.f, 1.f, 0.f}), {0.f, 0.f, 1.f}));
+    const Rot3 r{-20.f, 100.f, 5.f};
+    CHECK(near(unrotate(r, rotate(r, {3.f, -4.f, 5.f})), {3.f, -4.f, 5.f}));
+}
+
+TEST(tools_compose_and_relative_undo_each_other)
+{
+    const Rot3 parent{10.f, -60.f, 20.f};
+    const Rot3 child{-35.f, 25.f, 70.f};
+    const Rot3 world = compose(parent, child);
+    CHECK(same_turn(relative(parent, world), child));
+    const Rot3 yaw = compose({0.f, 30.f, 0.f}, {0.f, 45.f, 0.f});
+    CHECK(near(yaw.yaw, 75.f));
+    CHECK(near(yaw.pitch, 0.f));
+}
+
+TEST(tools_part_is_from_the_tool_root)
+{
+    const Pose tool{{100.f, 200.f, 90.f}, {0.f, 90.f, 0.f}, {}};
+    // 50 cm along the tool's forward (+y in the world), 20 cm to its right (-x), 30 cm up.
+    const Pose mesh{{80.f, 250.f, 120.f}, {0.f, 100.f, 5.f}, {}};
+    const ToolPart p = part_in_tool(mesh, {2.f, 2.f, 2.f}, tool);
+    CHECK(near(p.offset, {50.f, 20.f, 30.f}));
+    CHECK(same_turn(p.rot, {0.f, 10.f, 5.f}));
+    CHECK(near(p.scale.z, 2.f));
+    const Pose back = part_pose(tool, p);
+    CHECK(near(back.pos, mesh.pos));
+    CHECK(same_turn(back.rot, mesh.rot));
+}
+
+TEST(tools_part_yaw_wraps)
+{
+    const Pose tool{{}, {0.f, 170.f, 0.f}, {}};
+    const Pose mesh{{}, {0.f, -170.f, 0.f}, {}};
+    CHECK(near(part_in_tool(mesh, {1.f, 1.f, 1.f}, tool).rot.yaw, 20.f));
+}
+
+TEST(tools_hold_is_found_by_class_name)
+{
+    CHECK(hold_for({"BigTrashBag_BP_C", "BigTrashBag", "KeyItem"}).style == HoldStyle::Upright);
+    CHECK(hold_for({"Broom_BP_C"}).grip_height < 1.f);
+    CHECK(hold_for({"Hammer_BP_C", "Hammer", "KeyItem"}).style == HoldStyle::AsSeen);
+    CHECK(hold_for({}).style == HoldStyle::AsSeen);
+}
+
+TEST(tools_as_seen_keeps_the_view_turn_in_the_facing)
+{
+    const ToolHold hold;
+    const Pose root = tool_root(hold, {-30.f, 10.f, 0.f}, {}, {100.f, 0.f, 50.f}, 90.f);
+    CHECK(near(root.pos, {100.f, 0.f, 50.f}));
+    CHECK(same_turn(root.rot, {-30.f, 100.f, 0.f}));
+}
+
+TEST(tools_upright_hangs_from_the_top)
+{
+    const ToolHold bag = hold_for({"BigTrashBag"});
+    const Box box{{-10.f, -10.f, 0.f}, {10.f, 10.f, 40.f}};
+    const Vec3 hand{0.f, 0.f, 100.f};
+    const Pose root = tool_root(bag, {50.f, 0.f, 0.f}, box, hand, 0.f);
+    // The top middle of the box is at the hand (with the hold's offset), whatever the view turn.
+    CHECK(near(part_pose(root, ToolPart{"/B.B", false, "", {0.f, 0.f, 40.f}, {}, {}}).pos,
+               {hand.x + bag.offset.x, hand.y + bag.offset.y, hand.z + bag.offset.z}));
+    CHECK(near(root.rot.pitch, 0.f));
+}
+
+TEST(tools_upright_stands_a_long_tool_on_end)
+{
+    ToolHold pole;
+    pole.style = HoldStyle::Upright;
+    pole.grip_height = 0.75f;
+    const Box lying{{0.f, -5.f, -5.f}, {120.f, 5.f, 5.f}}; // long along x
+    const Pose root = tool_root(pole, {}, lying, {0.f, 0.f, 100.f}, 0.f);
+    const Vec3 end = part_pose(root, ToolPart{"/B.B", false, "", {120.f, 0.f, 0.f}, {}, {}}).pos;
+    const Vec3 start = part_pose(root, ToolPart{"/B.B", false, "", {0.f, 0.f, 0.f}, {}, {}}).pos;
+    CHECK(near(end.z - start.z, 120.f));
+    CHECK(near(start.z, 100.f - 90.f));
+}
+
+TEST(tools_long_tool_stands_on_the_end_its_holder_sees_ahead)
+{
+    const ToolHold broom = hold_for({"Broom_BP_C", "Broom", "KeyItem"});
+    CHECK(broom.far_end_down);
+    const Box lying{{-30.f, -5.f, -5.f}, {120.f, 5.f, 5.f}}; // long along x, the root nearer the low end
+    // The tool's +x points ahead of and below the view: the high end is the working end.
+    const Rot3 ahead{-40.f, 0.f, 0.f};
+    float lean = 0.f;
+    CHECK_EQ(down_end(broom, ahead, lying, &lean), 1);
+    CHECK(lean > 0.9f);
+    // +x up and back toward the eye: the low end works.
+    CHECK_EQ(down_end(broom, {140.f, 0.f, 0.f}, lying, nullptr), -1);
+    // Across the view, nothing to tell: the low end.
+    CHECK_EQ(down_end(broom, {0.f, 90.f, 0.f}, lying, &lean), -1);
+    CHECK(lean < 0.2f);
+    // Holds without the flag keep the low end whatever the grip.
+    CHECK_EQ(down_end(hold_for({"BigTrashBag"}), ahead, lying, nullptr), -1);
+
+    ToolHold pole = broom;
+    pole.rot = {};
+    pole.offset = {};
+    const Vec3 hand{0.f, 0.f, 100.f};
+    const Pose root = tool_root(pole, ahead, lying, hand, 0.f, 1);
+    const Vec3 high = part_pose(root, ToolPart{"/B.B", false, "", {120.f, 0.f, 0.f}, {}, {}}).pos;
+    const Vec3 low = part_pose(root, ToolPart{"/B.B", false, "", {-30.f, 0.f, 0.f}, {}, {}}).pos;
+    CHECK(near(low.z - high.z, 150.f));
+    CHECK(near(low.z, 100.f + 150.f * 0.25f)); // held three quarters of the way up from the working end
+}
+
+TEST(tools_upright_flips_on_any_long_axis)
+{
+    ToolHold pole;
+    pole.style = HoldStyle::Upright;
+    pole.grip_height = 1.f;
+    const Vec3 hand{0.f, 0.f, 0.f};
+    const Box along_y{{-5.f, 0.f, -5.f}, {5.f, 100.f, 5.f}};
+    const Box along_z{{-5.f, -5.f, 0.f}, {5.f, 5.f, 100.f}};
+    for (const Box& box : {along_y, along_z})
+    {
+        for (int down : {-1, 1})
+        {
+            const Pose root = tool_root(pole, {}, box, hand, 30.f, down);
+            const Vec3 low = part_pose(root, ToolPart{"/B.B", false, "", box.min, {}, {}}).pos;
+            const Vec3 high = part_pose(root, ToolPart{"/B.B", false, "", box.max, {}, {}}).pos;
+            const float under = down < 0 ? low.z : high.z;
+            const float over = down < 0 ? high.z : low.z;
+            CHECK(near(over, 0.f));
+            CHECK(near(under, -100.f));
+        }
+    }
+}
+
+TEST(tools_use_motion_turns_about_the_hand)
+{
+    CHECK(near(use_motion(UseMotion::None, 0.3f, 1.f).pos, {}));
+    CHECK(near(use_motion(UseMotion::Sweep, 0.3f, 0.f).rot.roll, 0.f));
+    const Pose swing = use_motion(UseMotion::Sweep, 0.2f, 1.f);
+    CHECK(std::abs(swing.rot.roll) > 10.f);
+
+    const Vec3 pivot{100.f, 50.f, 90.f};
+    const Pose root{{100.f, 50.f, 10.f}, {}}; // hanging 80 under the hand
+    const Pose turned = swing_about(root, pivot, 90.f, Pose{{}, {0.f, 0.f, 30.f}});
+    // Facing +y, a roll swings the low end sideways along x and lifts it a little.
+    CHECK(near(turned.pos.x, 100.f - 80.f * std::sin(30.f * 3.14159265f / 180.f)) ||
+          near(turned.pos.x, 100.f + 80.f * std::sin(30.f * 3.14159265f / 180.f)));
+    CHECK(near(turned.pos.y, 50.f));
+    CHECK(near(turned.pos.z, 90.f - 80.f * std::cos(30.f * 3.14159265f / 180.f)));
+    const Pose still = swing_about(root, pivot, 90.f, Pose{});
+    CHECK(near(still.pos, root.pos));
+    CHECK(same_turn(still.rot, root.rot));
+    const Pose moved = swing_about(root, pivot, 90.f, Pose{{10.f, 0.f, 0.f}, {}});
+    CHECK(near(moved.pos, {100.f, 60.f, 10.f})); // forward is +y
+}
+
+TEST(tools_use_clock_eases_in_and_out)
+{
+    ToolUseClock c;
+    CHECK(!c.at(0.0).has_value());
+    c.update(false, 4, 1.0); // a count from before is not a press
+    CHECK(!c.at(1.0).has_value());
+    c.update(true, 5, 2.0);
+    CHECK(c.at(2.0).has_value());
+    CHECK(near(c.at(2.0)->weight, 0.f));
+    CHECK(near(c.at(2.3)->weight, 1.f));
+    CHECK(near(c.at(2.3)->t, 0.3f));
+    CHECK(near(c.at(10.0)->weight, 1.f)); // held
+    c.update(false, 5, 10.0);
+    CHECK(near(c.at(10.0)->weight, 1.f));
+    CHECK(c.at(10.0 + ToolUseClock::k_ease_out / 2)->weight < 0.6f);
+    CHECK(!c.at(11.0).has_value());
+}
+
+TEST(tools_use_clock_plays_a_short_click)
+{
+    ToolUseClock c;
+    c.update(false, 0, 0.0);
+    c.update(false, 1, 1.0); // pressed and let go between two sends
+    CHECK(c.at(1.2).has_value());
+    CHECK(near(c.at(1.0 + ToolUseClock::k_min_use)->weight, 1.f));
+    CHECK(!c.at(1.0 + ToolUseClock::k_min_use + ToolUseClock::k_ease_out + 0.01).has_value());
+    c.update(false, 1, 3.0);
+    CHECK(!c.at(3.0).has_value());
+    c.reset();
+    c.update(true, 0, 4.0); // the first message already in use
+    CHECK(c.at(4.5).has_value());
+}
+
+TEST(tools_hand_bone_is_picked_by_name)
+{
+    CHECK_EQ(pick_hand_bone({"root", "pelvis", "hand_l", "hand_r", "ik_hand_r"}), 3);
+    CHECK_EQ(pick_hand_bone({"Bip01", "Bip01 L Hand", "Bip01 R Hand", "Bip01 R Finger0"}), 2);
+    CHECK_EQ(pick_hand_bone({"LeftHand", "RightHandThumb1", "RightHand"}), 2);
+    CHECK_EQ(pick_hand_bone({"spine", "R_Hand_Twist", "Hand_R_Prop"}), 2);
+    CHECK_EQ(pick_hand_bone({"spine", "hand_l", "index_01_r"}), -1);
+    CHECK_EQ(pick_hand_bone({}), -1);
+}
