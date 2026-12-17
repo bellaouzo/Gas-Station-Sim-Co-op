@@ -1,5 +1,6 @@
 #include "HookRegistry.h"
 
+#include "HookTiming.h"
 #include "Log.h"
 #include "ObjectLookup.h"
 
@@ -23,125 +24,18 @@ namespace
 {
 
 using namespace RC::Unreal;
+using namespace hook_timing;
 
 const Hook::FCallbackOptions k_options{false, false, STR("GSSCoop"), STR("HookRegistry")};
 
 // The script callbacks are captureless, so they reach the registry through this.
 HookRegistry* g_registry = nullptr;
 
-int g_own_work = 0;
 double g_now = 0.0; // the last tick's, for the callbacks
 std::uint64_t g_frame = 0;
-int g_timed_depth = 0; // a callback can call a hooked function itself; only the outer one adds to the frame
-double g_frame_seconds = 0.0;
-std::uint64_t g_checked = 0;
-std::vector<HookEntry*> g_frame_entries; // the entries with frame_seconds this frame
-// Below this a frame's hooks aren't worth naming.
-constexpr double k_name_top = 0.001;
-
-// Times one callback into its hook's totals and, outside the mod's own work, into the frame's.
-class Timed
-{
-  public:
-    explicit Timed(HookEntry& entry) : m_entry(entry), m_start(std::chrono::steady_clock::now()) { ++g_timed_depth; }
-    ~Timed()
-    {
-        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_start).count();
-        --g_timed_depth;
-        ++m_entry.calls;
-        m_entry.seconds += seconds;
-        if (g_timed_depth == 0 && g_own_work == 0)
-        {
-            g_frame_seconds += seconds;
-            if (m_entry.frame_seconds == 0.0)
-            {
-                g_frame_entries.push_back(&m_entry);
-            }
-            m_entry.frame_seconds += std::max(seconds, 1e-9); // nonzero, so it is listed once
-        }
-    }
-    Timed(const Timed&) = delete;
-    Timed& operator=(const Timed&) = delete;
-
-  private:
-    HookEntry& m_entry;
-    std::chrono::steady_clock::time_point m_start;
-};
-
-std::string hook_name(const HookEntry& entry)
-{
-    const auto dot = entry.path.rfind('.');
-    return entry.system + " " + (dot == std::string::npos ? entry.path : entry.path.substr(dot + 1));
-}
 
 void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post,
-                  void* result = nullptr, FFrame* frame = nullptr, FFrame* caller_frame = nullptr);
-
-} // namespace
-
-UFunction* HookCall::function() const
-{
-    return m_entry.function;
-}
-
-const std::string& HookCall::path() const
-{
-    return m_entry.path;
-}
-
-void* HookCall::param_ptr(std::string_view name, std::size_t size) const
-{
-    if (!m_locals || !m_entry.function)
-    {
-        return nullptr;
-    }
-    auto it = m_entry.params.find(name);
-    if (it == m_entry.params.end())
-    {
-        HookEntry::ParamSlot slot;
-        const std::wstring wide = widen(name);
-        FProperty* prop = m_entry.function->FindProperty(FName(wide.c_str(), FNAME_Find));
-        if (!prop || !prop->HasAnyPropertyFlags(CPF_Parm))
-        {
-            log_error("hooks", std::format("{}: '{}' has no parameter '{}'", m_entry.system, m_entry.path, name));
-        }
-        else if (static_cast<std::size_t>(prop->GetSize()) != size)
-        {
-            log_error("hooks", std::format("{}: '{}' parameter '{}' is {} bytes, read as {}", m_entry.system,
-                                           m_entry.path, name, prop->GetSize(), size));
-        }
-        else
-        {
-            slot.offset = prop->GetOffset_Internal();
-            slot.size = prop->GetSize();
-        }
-        it = m_entry.params.emplace(std::string(name), slot).first;
-    }
-    return it->second.offset < 0 ? nullptr : m_locals + it->second.offset;
-}
-
-void* HookCall::out_ptr(std::string_view name, std::size_t size) const
-{
-    void* local = param_ptr(name, size);
-    if (!local || !m_frame)
-    {
-        return local;
-    }
-    const std::wstring wide = widen(name);
-    FProperty* prop = m_entry.function->FindProperty(FName(wide.c_str(), FNAME_Find));
-    if (!prop || !prop->HasAnyPropertyFlags(CPF_OutParm))
-    {
-        return local;
-    }
-    // Null when the caller passed no variable for it: then nothing the caller reads can be set.
-    return FindOutParamValueAddress(*m_frame, prop);
-}
-
-namespace
-{
-
-void run_callback(HookEntry& entry, const HookFn& fn, UObject* self, std::uint8_t* locals, bool post, void* result,
-                  FFrame* frame, FFrame* caller_frame)
+                  void* result = nullptr, FFrame* frame = nullptr, FFrame* caller_frame = nullptr)
 {
     if (!fn)
     {
@@ -238,57 +132,6 @@ void native_post(UnrealScriptFunctionCallableContext& ctx, void* data)
 
 } // namespace
 
-HookRegistry::OwnWork::OwnWork()
-{
-    ++g_own_work;
-}
-
-HookRegistry::OwnWork::~OwnWork()
-{
-    --g_own_work;
-}
-
-HookRegistry::FrameTime HookRegistry::take_frame()
-{
-    FrameTime out{g_frame_seconds, g_checked};
-    const HookEntry* top = nullptr;
-    for (HookEntry* entry : g_frame_entries)
-    {
-        if (!top || entry->frame_seconds > top->frame_seconds)
-        {
-            top = entry;
-        }
-    }
-    if (top && out.seconds >= k_name_top)
-    {
-        out.top = hook_name(*top);
-        out.top_seconds = top->frame_seconds;
-    }
-    for (HookEntry* entry : g_frame_entries)
-    {
-        entry->frame_seconds = 0.0;
-    }
-    g_frame_entries.clear();
-    g_frame_seconds = 0.0;
-    g_checked = 0;
-    return out;
-}
-
-std::vector<core::HookTime> HookRegistry::take_window()
-{
-    std::vector<core::HookTime> out;
-    for (auto& entry : m_entries)
-    {
-        if (entry->calls > 0)
-        {
-            out.push_back(core::HookTime{hook_name(*entry), entry->calls, entry->seconds});
-        }
-        entry->calls = 0;
-        entry->seconds = 0.0;
-    }
-    return out;
-}
-
 HookRegistry::HookRegistry()
 {
     g_registry = this;
@@ -312,42 +155,6 @@ HookRegistry::~HookRegistry()
     m_event.clear();
     m_overrides.clear();
     g_registry = nullptr;
-}
-
-std::optional<core::HookId> HookRegistry::on(std::string_view path, std::string_view system, HookFn pre, HookFn post)
-{
-    return add(path, system, std::move(pre), std::move(post), {});
-}
-
-std::optional<core::HookId> HookRegistry::block(std::string_view path, std::string_view system, BlockFn fn)
-{
-    return add(path, system, {}, {}, std::move(fn));
-}
-
-std::optional<core::HookId> HookRegistry::block_overrides(std::string_view path, std::string_view system, BlockFn fn)
-{
-    return add(path, system, {}, {}, std::move(fn), true);
-}
-
-std::optional<core::HookId> HookRegistry::add(std::string_view path, std::string_view system, HookFn pre, HookFn post,
-                                              BlockFn block, bool overrides)
-{
-    if (!core::parse_hook_path(path))
-    {
-        log_error("hooks", std::format("{}: '{}' is not a UFunction path (\"/Package.Class:Function\")", system, path));
-        return std::nullopt;
-    }
-    const core::HookId id = m_table.add(std::string(path), std::string(system));
-    auto entry = std::make_unique<HookEntry>();
-    entry->id = id;
-    entry->path = path;
-    entry->system = system;
-    entry->pre = std::move(pre);
-    entry->post = std::move(post);
-    entry->block = std::move(block);
-    entry->overrides = overrides;
-    m_entries.push_back(std::move(entry));
-    return id;
 }
 
 std::uint64_t HookRegistry::frame()
@@ -378,69 +185,6 @@ void HookRegistry::tick(double now)
     }
 }
 
-void HookRegistry::resolve(core::HookId id, double now)
-{
-    HookEntry& entry = *m_entries[id];
-    auto* fn = find_object_as<UFunction>(widen(entry.path));
-    if (!fn)
-    {
-        if (m_table.missing(id, now))
-        {
-            entry.reported_missing = true;
-            log_warn("hooks", std::format("{}: '{}' not found yet; retrying every 2 s (Blueprint functions appear "
-                                          "once their map loads)",
-                                          entry.system, entry.path));
-        }
-        return;
-    }
-    entry.function = fn;
-    entry.weak = FWeakObjectPtr(fn);
-    entry.params.clear();
-    entry.native = fn->HasAnyFunctionFlags(FUNC_Native);
-    bool ok = true;
-    if (!entry.native)
-    {
-        ok = attach_script(entry);
-    }
-    else
-    {
-        if (entry.pre || entry.post)
-        {
-            ok = attach_native(entry);
-        }
-        if (ok && entry.block)
-        {
-            attach_event(entry);
-        }
-        if (ok && entry.block && entry.overrides && !attach_overrides(entry))
-        {
-            entry.overrides = false;
-        }
-    }
-    if (ok)
-    {
-        m_table.resolved(id);
-        const char* kind = !entry.native     ? "Blueprint"
-                           : entry.overrides ? "native, blockable through ProcessEvent and in Blueprint overrides"
-                           : entry.block     ? "native, blockable only through ProcessEvent"
-                                             : "native";
-        ++m_hooked_now;
-        // A hook that was reported missing gets its own line, so the log shows it turned up. The rest are
-        // counted in one line a tick.
-        const bool was_missing = std::exchange(entry.reported_missing, false);
-        if (was_missing || log_on(core::LogCat::General))
-        {
-            log(was_missing ? LogLevel::Info : LogLevel::Verbose, "hooks",
-                std::format("{}: hooked '{}' ({})", entry.system, entry.path, kind));
-        }
-    }
-    else
-    {
-        entry.function = nullptr;
-        m_table.unsupported(id);
-    }
-}
-
 bool HookRegistry::attach_native(HookEntry& entry)
 {
     try
@@ -453,50 +197,6 @@ bool HookRegistry::attach_native(HookEntry& entry)
         log_error("hooks", std::format("{}: UE4SS can't hook '{}': {}", entry.system, entry.path, e.what()));
         return false;
     }
-}
-
-bool HookRegistry::attach_script(HookEntry& entry)
-{
-    // A non-native function under /Script is a Blueprint event declared in C++. Only the Blueprint's
-    // override ever executes, so a hook on the declaration would silently never fire.
-    if (entry.path.starts_with("/Script/"))
-    {
-        log_error("hooks", std::format("{}: '{}' is a Blueprint event declared in C++; hook the Blueprint's "
-                                       "override (/Game/...) instead",
-                                       entry.system, entry.path));
-        return false;
-    }
-    if (!UObject::ProcessLocalScriptFunctionInternal.is_ready())
-    {
-        log_error("hooks", std::format("{}: can't hook Blueprint function '{}': ProcessLocalScriptFunction "
-                                       "was not found by UE4SS",
-                                       entry.system, entry.path));
-        return false;
-    }
-    ensure_script_callbacks();
-    m_script[entry.function].push_back(&entry);
-    return true;
-}
-
-void HookRegistry::attach_event(HookEntry& entry)
-{
-    ensure_event_callbacks();
-    m_event[entry.function].push_back(&entry);
-}
-
-bool HookRegistry::attach_overrides(HookEntry& entry)
-{
-    if (!UObject::ProcessLocalScriptFunctionInternal.is_ready())
-    {
-        log_error("hooks", std::format("{}: can't block Blueprint overrides of '{}': ProcessLocalScriptFunction "
-                                       "was not found by UE4SS",
-                                       entry.system, entry.path));
-        return false;
-    }
-    ensure_script_callbacks();
-    m_overrides[entry.function].push_back(&entry);
-    m_override_of.clear();
-    return true;
 }
 
 // A Blueprint override's SuperStruct is the function it overrides. The name and class check covers an
@@ -528,73 +228,6 @@ UFunction* HookRegistry::overridden_native(UFunction* fn)
     }
     m_override_of.emplace(fn, found);
     return found;
-}
-
-void HookRegistry::detach(HookEntry& entry)
-{
-    auto& map = entry.native ? m_event : m_script;
-    if (auto it = map.find(entry.function); it != map.end())
-    {
-        std::erase(it->second, &entry);
-        if (it->second.empty())
-        {
-            map.erase(it);
-        }
-    }
-    if (auto it = m_overrides.find(entry.function); it != m_overrides.end())
-    {
-        std::erase(it->second, &entry);
-        if (it->second.empty())
-        {
-            m_overrides.erase(it);
-        }
-        m_override_of.clear();
-    }
-    // UE4SS stores native hooks on the UFunction itself, so a dead native has nothing left to unregister.
-    entry.function = nullptr;
-    entry.params.clear();
-}
-
-void HookRegistry::validate(double now)
-{
-    for (auto& entry : m_entries)
-    {
-        if (m_table.state(entry->id) == core::HookState::Active && !entry->weak.Get())
-        {
-            detach(*entry);
-            m_table.lost(entry->id, now);
-            log_info("hooks", std::format("{}: '{}' was unloaded; waiting for it again", entry->system, entry->path));
-        }
-    }
-}
-
-void HookRegistry::detach_blueprint()
-{
-    if (m_dispatching > 0)
-    {
-        m_detach_pending = true; // a callback is iterating the maps; tick() does it
-        return;
-    }
-    detach_blueprint_now();
-}
-
-void HookRegistry::detach_blueprint_now()
-{
-    m_override_of.clear();
-    std::size_t count = 0;
-    for (auto& entry : m_entries)
-    {
-        if (!entry->native && m_table.state(entry->id) == core::HookState::Active)
-        {
-            detach(*entry);
-            m_table.lost(entry->id, m_now);
-            ++count;
-        }
-    }
-    if (count > 0)
-    {
-        log_info("hooks", std::format("map change: {} Blueprint hook(s) will be looked up again", count));
-    }
 }
 
 void HookRegistry::ensure_script_callbacks()

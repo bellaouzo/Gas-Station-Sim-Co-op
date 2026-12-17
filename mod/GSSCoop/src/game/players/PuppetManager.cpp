@@ -9,7 +9,7 @@
 #include "game/engine/Log.h"
 #include "game/engine/ObjectLookup.h"
 #include "game/engine/Prop.h"
-#include "PuppetTint.h"
+#include "PuppetLayout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -42,61 +42,11 @@ constexpr float k_head_tag_margin = 40.f;  // cm above a seated driver's head bo
 constexpr float k_cube_tag_height = 120.f; // the cube is 180 cm tall, centred on its location
 constexpr float k_face_min_cm = 30.f;      // closer than this, facing a target would spin the puppet
 
-// Running starts above this share of the player's walk speed and stops below the second one.
-constexpr float k_run_enter = 1.2f;
-constexpr float k_run_exit = 1.1f;
-constexpr float k_speed_smoothing = 0.15f; // seconds
-constexpr float k_moving = 10.f;           // cm/s
-constexpr float k_min_walk_rate = 0.5f;
-constexpr float k_max_walk_rate = 2.f;
-constexpr float k_walk_rate_step = 0.01f; // smaller changes aren't visible
-// EMovementGroundType
-constexpr std::uint8_t k_ground_walk = 0;
-constexpr std::uint8_t k_ground_run = 2;
-
-// Engine meshes that are usually cooked into shipping games; first one found wins.
-constexpr const RC::CharType* k_cube_meshes[] = {
-    STR("/Engine/BasicShapes/Cube.Cube"),
-    STR("/Engine/BasicShapes/Cylinder.Cylinder"),
-    STR("/Engine/EngineMeshes/Sphere.Sphere"),
-};
-
-// AAICharacterBase
-const Prop<float> k_walk_speed_multiplier{L"AnimationWalkSpeedMultiplier"};
-const Prop<float> k_base_walk_speed{L"BaseWalkAnimationMovementSpeed"};
-// The new body animation Blueprints; the older models' one has none.
-const Prop<float> k_anim_walk_speed_multiplier{L"Animation Walk Speed Multiplier", Miss::Quiet};
-const Prop<float> k_max_walk_speed{L"MaxWalkSpeed"};
-const LayoutTable k_layout{
-    "player puppets",
-    {{L"/Script/GSS2.AICharacterBase", {&k_walk_speed_multiplier, &k_base_walk_speed}},
-     {L"/Script/Engine.CharacterMovementComponent", {&k_max_walk_speed}},
-     {L"/Game/Assets/Characters/NewBaseMesh/NPC_NBM_Male_AnimBp.NPC_NBM_Male_AnimBp_C",
-      {&k_anim_walk_speed_multiplier}},
-     {L"/Game/Assets/Characters/NewBaseMesh/Female/NPC_NBM_Female_AnimBp.NPC_NBM_Female_AnimBp_C",
-      {&k_anim_walk_speed_multiplier}}}};
-
-void set_ground_type(UObject* actor, std::uint8_t type)
-{
-    FunctionCall call(actor, STR("SetMovementGroundType"));
-    if (call.set<std::uint8_t>("NewMovementGroundType", type))
-    {
-        call.invoke();
-    }
-}
-
-// The character keeps it and its body animation copies it; set both so the walk cycle matches at once.
-void set_walk_rate(UObject* actor, float rate)
-{
-    k_walk_speed_multiplier.set(actor, rate);
-    k_anim_walk_speed_multiplier.set(anim_instance(field_object(actor, STR("Mesh"))), rate);
-}
-
 } // namespace
 
 bool PuppetManager::check_layout(std::string_view system)
 {
-    const bool own = game::check_layout(system, k_layout);
+    const bool own = game::check_layout(system, puppet::k_layout);
     const bool collision = PuppetCollision::check_layout(system);
     return check_anim_layout(system) && own && collision;
 }
@@ -306,44 +256,6 @@ bool PuppetManager::is_puppet(const UObject* actor) const
     return false;
 }
 
-void PuppetManager::sweep_leftovers(double now)
-{
-    const auto classes = m_looks.player_only_classes(m_spawner, now);
-    if (classes.empty())
-    {
-        return; // AI manager not there yet, or every look is also an NPC's
-    }
-    m_sweep_due = false;
-    std::size_t removed = 0;
-    for (const auto& name : classes)
-    {
-        const auto wide = widen(name);
-        std::vector<UObject*> found;
-        find_all_of(wide, found);
-        for (UObject* obj : found)
-        {
-            // FindAllOf also returns subclasses, and every NBM customer derives from the bare NBM bodies.
-            if (!live_actor(obj) || is_puppet(obj) || obj->GetClassPrivate()->GetName() != wide)
-            {
-                continue;
-            }
-            // The game's own despawn ends its tasks and frees any queue spot; a car it had goes too.
-            RC::Unreal::FWeakObjectPtr car(actor_field(obj, STR("Vehicle")));
-            RC::Unreal::FWeakObjectPtr weak(obj);
-            if (!FunctionCall(obj, STR("DestroySelf")).invoke())
-            {
-                destroy_actor(weak);
-            }
-            destroy_actor(car);
-            ++removed;
-        }
-    }
-    if (removed > 0)
-    {
-        log_info("game", std::format("removed {} player character(s) the loaded save still had", removed));
-    }
-}
-
 UObject* PuppetManager::character(core::PlayerId id) const
 {
     const auto it = m_puppets.find(id);
@@ -473,214 +385,6 @@ void PuppetManager::update(RC::Unreal::UWorld* world, UObject* local_pawn, doubl
             animate(actor, p, *pose, now);
         }
     }
-}
-
-UObject* PuppetManager::spawn(RC::Unreal::UWorld* world, core::PlayerId id, Puppet& p, const core::Pose& pose,
-                              double now)
-{
-    if (p.look.empty())
-    {
-        p.look = pick_look(id, p, now);
-        if (p.look.empty())
-        {
-            return nullptr; // the game's AI manager isn't there yet
-        }
-    }
-    p.collision = PuppetCollision{};
-    UObject* actor = spawn_character(world, p, pose);
-    if (!actor)
-    {
-        actor = spawn_cube(world, pose);
-        p.character = false;
-        p.half_height = 0.f;
-    }
-    if (!actor)
-    {
-        log_warn("game", std::format("could not spawn puppet for '{}'", p.name));
-        return nullptr;
-    }
-    p.actor = RC::Unreal::FWeakObjectPtr(actor);
-    p.last_time = -1.0;
-    p.sitting = false;
-    p.seated = PuppetSeat{};
-    p.seat_failed = RC::Unreal::FWeakObjectPtr();
-    p.riding = Riding{};
-    p.ride_failed = RC::Unreal::FWeakObjectPtr();
-    p.tinted = false;
-    log_info("game",
-             std::format("spawned puppet for '{}' ({})", p.name, p.character ? short_class_name(p.look) : "cube"));
-    return actor;
-}
-
-std::string PuppetManager::pick_look(core::PlayerId id, const Puppet& p, double now)
-{
-    if (std::string chosen = m_looks.chosen(p.body, m_spawner, now); !chosen.empty())
-    {
-        return chosen;
-    }
-    std::string look = m_looks.for_player(id, m_spawner, now);
-    if (p.body != core::k_style_auto && !look.empty())
-    {
-        log_warn("game", std::format("player {} chose {}, which isn't loaded or is an NPC's here; showing {}", id,
-                                     core::body_name(p.body), short_class_name(look)));
-    }
-    return look;
-}
-
-void PuppetManager::apply_tint(UObject* actor, core::PlayerId id, Puppet& p)
-{
-    p.tinted = true;
-    if (!p.tint || !p.character)
-    {
-        return;
-    }
-    const std::size_t slots = tint_puppet(actor, p.look, *p.tint);
-    if (slots == 0)
-    {
-        log_info("game", std::format("player {}'s character {} keeps its own colours", id, short_class_name(p.look)));
-        return;
-    }
-    log_info("game", std::format("player {}'s top is now {:06X} ({} material slots)", id, *p.tint, slots));
-}
-
-UObject* PuppetManager::spawn_character(RC::Unreal::UWorld* world, Puppet& p, const core::Pose& pose)
-{
-    UObject* actor = m_spawner.spawn(world, p.look, pose);
-    if (!actor)
-    {
-        return nullptr;
-    }
-    if (!p.collision.setup(actor))
-    {
-        log_warn("game", std::format("could not set up collision for '{}'; players walk through them", p.name));
-    }
-    else
-    {
-        log_info("game", std::format("'{}' blocks other players with {}", p.name,
-                                     p.collision.on_mesh() ? "its body's shape" : "a capsule as wide as its body"));
-    }
-    // Without a controller the movement component would zero the velocity the animation reads.
-    if (UObject* movement = field_object(actor, STR("CharacterMovement")))
-    {
-        set_component_tick(movement, false);
-    }
-    p.character = true;
-    const auto capsule = pawn_capsule(actor);
-    p.half_height = capsule ? capsule->half_height : 0.f;
-    p.anim_base_speed = k_base_walk_speed.get(actor).value_or(0.f);
-    p.speed = 0.f;
-    p.running = false;
-    p.walk_rate = -1.f;
-    log_info("game", std::format("puppet walk cycle {:.0f} cm/s, player walks at {:.0f} cm/s", p.anim_base_speed,
-                                 player_walk_speed()));
-    return actor;
-}
-
-float PuppetManager::player_walk_speed()
-{
-    if (m_walk_speed < 0.f)
-    {
-        UObject* cdo =
-            find_object_as<UObject>(STR("/Game/Blueprints/PlayerCharacter_BP.Default__PlayerCharacter_BP_C"));
-        m_walk_speed = k_max_walk_speed.get(field_object(cdo, STR("CharacterMovement"))).value_or(0.f);
-        if (m_walk_speed <= 0.f)
-        {
-            log_warn("game", "can't read the player's walk speed; puppets won't run");
-        }
-    }
-    return m_walk_speed;
-}
-
-void PuppetManager::animate(UObject* actor, Puppet& p, const core::Pose& pose, double now)
-{
-    p.anim.write(actor, core::k_pose_anim_ground, 0); // on foot, walking
-    const double dt = now - p.last_time;
-    const bool have_last = p.last_time >= 0.0 && dt > 0.0;
-    const core::Vec3 last = p.last_pos;
-    p.last_pos = pose.pos;
-    p.last_time = now;
-    if (!have_last)
-    {
-        return;
-    }
-    // Horizontal only: the customer animation has no jump or fall, so a jump in place stays idle.
-    const auto inv = static_cast<float>(1.0 / dt);
-    const core::Vec3 vel{(pose.pos.x - last.x) * inv, (pose.pos.y - last.y) * inv, 0.f};
-    UObject* movement = field_object(actor, STR("CharacterMovement"));
-    set_velocity(movement, vel);
-
-    const float alpha = std::min(1.f, static_cast<float>(dt) / k_speed_smoothing);
-    p.speed += (std::sqrt(vel.x * vel.x + vel.y * vel.y) - p.speed) * alpha;
-    const float walk = player_walk_speed();
-    const bool running = walk > 0.f && p.speed > walk * (p.running ? k_run_exit : k_run_enter);
-    if (running != p.running)
-    {
-        p.running = running;
-        set_ground_type(actor, running ? k_ground_run : k_ground_walk);
-    }
-    // Play the walk cycle as fast as the player moves so the feet don't slide. The run keeps its own rate.
-    float rate = -1.f;
-    if (!running && p.speed > k_moving && p.anim_base_speed > 0.f)
-    {
-        rate = std::clamp(p.speed / p.anim_base_speed, k_min_walk_rate, k_max_walk_rate);
-    }
-    else if (running)
-    {
-        rate = 1.f;
-    }
-    if (rate >= 0.f && std::abs(rate - p.walk_rate) >= k_walk_rate_step)
-    {
-        p.walk_rate = rate;
-        set_walk_rate(actor, rate);
-    }
-}
-
-UObject* PuppetManager::spawn_cube(RC::Unreal::UWorld* world, const core::Pose& pose)
-{
-    if (!m_cube_resolved)
-    {
-        m_cube_resolved = true;
-        m_cube_class = find_object_as<UClass>(STR("/Script/Engine.StaticMeshActor"));
-        for (const auto* path : k_cube_meshes)
-        {
-            m_cube_mesh = find_object_as<UObject>(path);
-            if (m_cube_mesh)
-            {
-                break;
-            }
-        }
-        if (!m_cube_class || !m_cube_mesh)
-        {
-            log_error("game", "no puppet character and no engine mesh to fall back on; puppets disabled");
-        }
-    }
-    if (!m_cube_class || !m_cube_mesh)
-    {
-        return nullptr;
-    }
-    const FVector loc(pose.pos.x, pose.pos.y, pose.pos.z);
-    const FRotator rot(0.f, pose.rot.yaw, 0.f);
-    AActor* actor = world->SpawnActor(static_cast<UClass*>(m_cube_class), &loc, &rot);
-    if (!actor)
-    {
-        return nullptr;
-    }
-    actor->SetActorEnableCollision(false);
-    actor->SetActorScale3D(FVector(0.5, 0.5, 1.8)); // roughly person-sized, centred on the capsule
-    if (UObject* comp = field_object(actor, STR("StaticMeshComponent")))
-    {
-        FunctionCall mobility(comp, STR("SetMobility"));
-        if (mobility.set<std::uint8_t>("NewMobility", 2)) // EComponentMobility::Movable
-        {
-            mobility.invoke();
-        }
-        FunctionCall mesh(comp, STR("SetStaticMesh"));
-        if (mesh.set<UObject*>("NewMesh", m_cube_mesh))
-        {
-            mesh.invoke();
-        }
-    }
-    return actor;
 }
 
 } // namespace gsscoop::game

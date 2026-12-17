@@ -292,9 +292,14 @@ add_library(${TARGET} SHARED
     src/game/engine/Broadcast.cpp
     src/game/engine/CachedObject.cpp
     src/game/engine/EntityRegistry.cpp
+    src/game/engine/EntityResolve.cpp
+    src/game/engine/EntityScan.cpp
     src/game/engine/FunctionCall.cpp
+    src/game/engine/HookAttach.cpp
+    src/game/engine/HookCall.cpp
     src/game/engine/HookProbe.cpp
     src/game/engine/HookRegistry.cpp
+    src/game/engine/HookTiming.cpp
     src/game/engine/Log.cpp
     src/game/engine/MaterialOverrides.cpp
     src/game/engine/ObjectLookup.cpp
@@ -366,10 +371,13 @@ add_library(${TARGET} SHARED
     src/game/players/MarkerShare.cpp
     src/game/players/PuppetCollision.cpp
     src/game/players/PuppetGestures.cpp
+    src/game/players/PuppetLayout.cpp
     src/game/players/PuppetLooks.cpp
     src/game/players/PuppetManager.cpp
     src/game/players/PuppetSeat.cpp
+    src/game/players/PuppetSpawn.cpp
     src/game/players/PuppetTint.cpp
+    src/game/players/PuppetWalk.cpp
     src/game/players/Riding.cpp
     src/game/players/StyleShare.cpp
 
@@ -390,6 +398,7 @@ add_library(${TARGET} SHARED
 
     src/game/session/ClientSaves.cpp
     src/game/session/CoopWorldList.cpp
+    src/game/session/CoopWorldSaves.cpp
     src/game/session/CoopWorlds.cpp
     src/game/session/DesyncCheck.cpp
     src/game/session/IntroWatch.cpp
@@ -450,6 +459,7 @@ add_library(${TARGET} SHARED
     src/game/story/StoryShare.cpp
     src/game/story/VipMarker.cpp
 
+    src/game/tools/BuildingRaise.cpp
     src/game/tools/BuildingTools.cpp
     src/game/tools/CarWashTools.cpp
     src/game/tools/ChallengeTools.cpp

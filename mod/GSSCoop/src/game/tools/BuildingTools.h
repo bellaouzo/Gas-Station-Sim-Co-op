@@ -55,6 +55,9 @@ class BuildingTools final : public ToolSet
         double at{};
     };
 
+    static std::string class_name(RC::Unreal::UObject* obj);
+    // The building's top level; nullopt if it can't be read.
+    static std::optional<std::int32_t> max_level(RC::Unreal::UObject* building);
     void load_maps(const ToolContext& ctx);
     ToolResult start_raise(const ToolContext& ctx, RC::Unreal::UObject* building, std::int32_t level,
                            std::int32_t target, std::int32_t top);
